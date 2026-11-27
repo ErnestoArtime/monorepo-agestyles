@@ -137,6 +137,11 @@ export default function PurchaseDetailsScreen() {
               />
             ) : null}
           </View>
+          <OrderSteps
+            statuses={(trackingByOrder[order.id]?.lines ?? []).map((line) => line.status)}
+            fallback={order.fulfillment_status ?? order.status}
+            colors={colors}
+          />
           {order.items.map((item) => (
             <View key={item.id} style={styles.item}>
               <Text style={[styles.itemTitle, { color: colors.text }]}>{item.title}</Text>
@@ -170,6 +175,81 @@ export default function PurchaseDetailsScreen() {
   );
 }
 
+const STEPS = ["Pedido recibido", "En preparación", "Listo", "Despachado", "Entregado"] as const;
+const NEXT_HINT = [
+  "La tienda empezará a preparar tu pedido.",
+  "La tienda está preparando tus artículos.",
+  "Tu pedido está listo; la tienda lo despachará pronto.",
+  "Tu pedido va en camino. Confirma la recepción con la tienda.",
+  "",
+];
+/** How far along (0–4) a tracking/fulfillment status is. */
+const STEP_OF: Record<string, number> = {
+  not_fulfilled: 0,
+  unprepared: 0,
+  preparing: 1,
+  partially_prepared: 1,
+  partially_fulfilled: 1,
+  ready: 2,
+  fulfilled: 2,
+  partially_shipped: 3,
+  shipped: 3,
+  partially_delivered: 3,
+  delivered: 4,
+};
+
+/** Order progress as a short list of steps, so the buyer sees what is done and what comes next. */
+function OrderSteps({
+  statuses,
+  fallback,
+  colors,
+}: {
+  statuses: string[];
+  fallback: string;
+  colors: ThemeColors;
+}) {
+  if (fallback === "canceled" || statuses.includes("canceled")) return null;
+  const known = (statuses.length ? statuses : [fallback]).map((status) => STEP_OF[status] ?? 0);
+  const current = Math.min(...known);
+  return (
+    <View style={styles.steps} accessibilityLabel={`Seguimiento: ${STEPS[current]}`}>
+      {STEPS.map((label, index) => {
+        const done = index <= current;
+        return (
+          <View key={label} style={styles.step}>
+            <View
+              style={[
+                styles.stepDot,
+                {
+                  backgroundColor: done ? colors.tint : "transparent",
+                  borderColor: done ? colors.tint : colors.icon,
+                },
+              ]}
+            />
+            <Text
+              style={{
+                color: done ? colors.text : colors.icon,
+                fontWeight: index === current ? "700" : "400",
+                fontSize: 14,
+              }}
+            >
+              {label}
+              {index === current && index < 4 ? " · ahora" : ""}
+            </Text>
+          </View>
+        );
+      })}
+      {NEXT_HINT[current] ? (
+        <Text style={[styles.muted, { color: colors.icon }]}>{NEXT_HINT[current]}</Text>
+      ) : (
+        <Text style={[styles.muted, { color: colors.icon }]}>
+          ¡Pedido entregado! Gracias por tu compra.
+        </Text>
+      )}
+    </View>
+  );
+}
+
 function TrackingLine({
   tracking,
   itemId,
@@ -193,12 +273,12 @@ function TrackingLine({
 
   return (
     <View style={styles.trackingDetails}>
-      <Text style={{ color: colors.icon, textTransform: "capitalize" }}>
+      <Text style={{ color: colors.icon }}>
         {getStatusLabel(line.status)}
         {line.shipped_quantity > 0
           ? ` · ${line.shipped_quantity} de ${line.quantity} enviados`
           : line.preparing_quantity + line.ready_quantity > 0
-            ? ` · ${Math.min(line.quantity, line.preparing_quantity + line.ready_quantity)} de ${line.quantity} artículos`
+            ? ` · ${Math.min(line.quantity, line.preparing_quantity + line.ready_quantity)} de ${line.quantity} en preparación`
             : ""}
       </Text>
       {shipments.map(({ number, url }, index) => {
@@ -231,6 +311,9 @@ const styles = StyleSheet.create({
   title: { fontSize: 30, fontWeight: "700", letterSpacing: -0.4, marginBottom: 6 },
   sellerSection: { marginBottom: 12 },
   badges: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
+  steps: { gap: 6, paddingVertical: 8 },
+  step: { flexDirection: "row", alignItems: "center", gap: 10 },
+  stepDot: { width: 12, height: 12, borderRadius: 6, borderWidth: 2 },
   sellerHeading: {
     flexDirection: "row",
     justifyContent: "space-between",

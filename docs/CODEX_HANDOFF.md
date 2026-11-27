@@ -2212,3 +2212,10 @@ El commit `6d90e8b` corrigió el tipo de error de autorización: `MedusaError.Ty
 - `apps/commerce-api/src/lib/platform-overview.ts`, ruta `GET /admin/agestyles/overview` (regla en `admin-gateway.mjs`), prueba `test/platform-overview.test.mjs` (pasa) y pantalla `apps/business-app/app/admin/resumen.tsx` (primera sección de Administración; `/admin` redirige a ella).
 - `tsc` de API y Negocio sin errores. Sin prueba con datos reales ni despliegue. La consulta usa el enlace `order_seller` con `order.items`: confirmar el campo `status` de `seller` en el primer uso.
 - Lo que sigue depende de Ernesto: ver la fila AG-71 del tablero.
+
+## 27 nov 2026 · claude · AG-72 pruebas de punta a punta en producción
+
+- Autorizado por Ernesto («prueba lo»): flujo real en Chromium (Playwright, `/tmp/.../e2e`). Detalle y hallazgos en la fila AG-72 del tablero.
+- Código nuevo (sin desplegar, commits locales): regla `POST /store/customers` en `buyer-lab-gateway.mjs`; `api/admin/agestyles/orders/[id]/advance/route.ts` + botón en `app/admin/pedidos.tsx` + regla en `admin-gateway.mjs`; pasos de seguimiento en `account/orders/[id].tsx`. `tsc` de API, Negocio y Tienda sin errores.
+- Para revisión de codex: la ruta `advance` delega en la de la tienda con un `seller_context` fijado desde `order_seller` (comprobar que no abre un camino a otra tienda); y que `POST /store/customers` solo funciona con el token de registro (Medusa lo exige).
+- Ernesto aclaró: **no habrá devoluciones** de momento; solo como acción administrativa para corregir un problema. AG-20 queda reducida a eso.
