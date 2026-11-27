@@ -2206,3 +2206,9 @@ El commit `6d90e8b` corrigió el tipo de error de autorización: `MedusaError.Ty
 - `tools/catalog/families-proposal.json` (12 familias, todas con campos opcionales) y `tools/catalog/apply-families.mjs` (dry-run; `--apply` solo con autorización). Propuesta validada con `validateCatalogFields`.
 - API: `api/vendor/agestyles/products/[id]/specifications` (GET/POST; propiedad por oferta, solo propietario o administración escribe; valida con `validateCatalogSpecifications`). Regla en `seller-lab-gateway.mjs`. UI: `components/product-specifications.tsx` en el detalle de producto.
 - Comprobado: `tsc` de API y Negocio sin errores. Sin prueba HTTP ni despliegue. Revisión cruzada de codex: aislamiento por tienda de la ruta nueva.
+
+## 27 nov 2026 · claude · AG-71 resumen global de administración
+
+- `apps/commerce-api/src/lib/platform-overview.ts`, ruta `GET /admin/agestyles/overview` (regla en `admin-gateway.mjs`), prueba `test/platform-overview.test.mjs` (pasa) y pantalla `apps/business-app/app/admin/resumen.tsx` (primera sección de Administración; `/admin` redirige a ella).
+- `tsc` de API y Negocio sin errores. Sin prueba con datos reales ni despliegue. La consulta usa el enlace `order_seller` con `order.items`: confirmar el campo `status` de `seller` en el primer uso.
+- Lo que sigue depende de Ernesto: ver la fila AG-71 del tablero.
