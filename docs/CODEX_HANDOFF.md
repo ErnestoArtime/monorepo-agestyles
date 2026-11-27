@@ -2194,3 +2194,15 @@ El commit `6d90e8b` corrigió el tipo de error de autorización: `MedusaError.Ty
 - **APK:** Tienda 1.5.2 (código 8) y Negocio 1.3.2 (código 7), ARM64, mismas firmas (comprobadas en el script de compilación), con Firebase y proyecto de Expo. SHA-256 públicos = locales: Tienda `9a5321e56b70f5e3fd38bf909c171d25d16b0c99d387bb5ae79244490d1e0b0c`, Negocio `08fdfb873c6960f97bb7e555cbf2bf16973b3720474f7d8d93b14d018623bedf`. Índice de Descargas actualizado (copia previa `index.before-ag70.html`). Negocio ya lleva su icono.
 - **Dificultad:** Gradle moría («daemon disappeared») por memoria: el VPS tiene ~2,5 GB libres y el swap lleno. Se resolvió con la compilación nativa a un solo trabajo (`ninja -j1`, envoltorio temporal del SDK ya restaurado) y Gradle a 1 GB. Quedan directorios generados `apps/{buyer,business}-app/android-*` sin versionar (excluidos con `.git/info/exclude`); se pueden borrar.
 - **No comprobado:** nada de AG-69 ni AG-70 en un Android real; seguir una tienda con cuenta real y recibir el aviso de producto nuevo; los toasts de Negocio con datos reales.
+
+## 27 nov 2026 · claude · AG-42 familias (pantalla de administración)
+
+- Añadido `listVersions` a `packages/catalog-pim/src/service.ts`, ruta `GET /admin/catalog-families/:id`, pestaña «Familias» en `apps/business-app/app/admin/codificadores.tsx` (componente `components/families-tab.tsx`) y reglas en `tools/scripts/admin-gateway.mjs` para `/admin/catalog-families*` y `/admin/products/prod_*/catalog-family` (POST/DELETE).
+- Comprobado: `tsc --noEmit` de `apps/business-app` y `apps/commerce-api` sin errores; `nx test catalog-pim` pasa; `node --check` del gateway.
+- No hecho: commit, despliegue, creación de familias ni asignación a productos en producción (requieren autorización). Para revisión de codex: regex del gateway y que el cliente genere `attribute_handle` desde el nombre (no enlaza con un atributo de Mercur).
+
+## 27 nov 2026 · claude · AG-28 propuesta de familias y características por tienda
+
+- `tools/catalog/families-proposal.json` (12 familias, todas con campos opcionales) y `tools/catalog/apply-families.mjs` (dry-run; `--apply` solo con autorización). Propuesta validada con `validateCatalogFields`.
+- API: `api/vendor/agestyles/products/[id]/specifications` (GET/POST; propiedad por oferta, solo propietario o administración escribe; valida con `validateCatalogSpecifications`). Regla en `seller-lab-gateway.mjs`. UI: `components/product-specifications.tsx` en el detalle de producto.
+- Comprobado: `tsc` de API y Negocio sin errores. Sin prueba HTTP ni despliegue. Revisión cruzada de codex: aislamiento por tienda de la ruta nueva.

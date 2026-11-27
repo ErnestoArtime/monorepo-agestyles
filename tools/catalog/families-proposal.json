@@ -1,0 +1,119 @@
+{
+  "_nota": "Propuesta AG-28/42 (27 nov 2026). Una familia por categoría; los productos usan la de su categoría o la del ascendiente más cercano. Ningún campo es obligatorio al inicio: así no se bloquea a las tiendas ni se inventan valores.",
+  "families": [
+    {
+      "category": "Calzado",
+      "name": "Calzado",
+      "fields": [
+        { "key": "Género", "type": "select", "options": ["Hombre", "Mujer", "Unisex", "Niños"], "filterable": true },
+        { "key": "Material", "type": "select", "options": ["Cuero", "Sintético", "Textil", "Goma"], "filterable": true },
+        { "key": "Uso", "type": "select", "options": ["Deportivo", "Casual", "Formal", "Trabajo"], "filterable": true }
+      ]
+    },
+    {
+      "category": "Moda",
+      "name": "Ropa",
+      "fields": [
+        { "key": "Género", "type": "select", "options": ["Hombre", "Mujer", "Unisex", "Niños"], "filterable": true },
+        { "key": "Material", "type": "select", "options": ["Algodón", "Poliéster", "Mezclilla", "Lino", "Mezcla"], "filterable": true },
+        { "key": "Ajuste", "type": "select", "options": ["Ajustado", "Regular", "Holgado"] },
+        { "key": "Cuidados", "type": "text", "comparable": false }
+      ]
+    },
+    {
+      "category": "Ropa, calzado y accesorios",
+      "name": "Ropa y accesorios",
+      "fields": [
+        { "key": "Género", "type": "select", "options": ["Hombre", "Mujer", "Unisex", "Niños"], "filterable": true },
+        { "key": "Material", "type": "text" },
+        { "key": "Tipo de prenda", "type": "text", "comparable": false }
+      ]
+    },
+    {
+      "category": "Electricidad",
+      "name": "Electricidad",
+      "fields": [
+        { "key": "Voltaje", "type": "number", "unit": "V", "filterable": true },
+        { "key": "Potencia", "type": "number", "unit": "W", "filterable": true },
+        { "key": "Amperaje", "type": "number", "unit": "A" },
+        { "key": "Longitud", "type": "number", "unit": "m" },
+        { "key": "Garantía", "type": "number", "unit": "meses" }
+      ]
+    },
+    {
+      "category": "Ferretería",
+      "name": "Ferretería",
+      "fields": [
+        { "key": "Material", "type": "text" },
+        { "key": "Medida", "type": "number", "unit": "mm" },
+        { "key": "Peso", "type": "number", "unit": "kg" }
+      ]
+    },
+    {
+      "category": "Electrónica",
+      "name": "Electrónica",
+      "fields": [
+        { "key": "Conectividad", "type": "multiselect", "options": ["Bluetooth", "Wi-Fi", "USB", "Jack 3,5 mm", "Cable"] },
+        { "key": "Potencia", "type": "number", "unit": "W", "filterable": true },
+        { "key": "Batería", "type": "number", "unit": "mAh", "filterable": true },
+        { "key": "Garantía", "type": "number", "unit": "meses" }
+      ]
+    },
+    {
+      "category": "Electrodomésticos",
+      "name": "Electrodomésticos",
+      "fields": [
+        { "key": "Potencia", "type": "number", "unit": "W", "filterable": true },
+        { "key": "Voltaje", "type": "number", "unit": "V", "filterable": true },
+        { "key": "Capacidad", "type": "number", "unit": "L", "filterable": true },
+        { "key": "Garantía", "type": "number", "unit": "meses" }
+      ]
+    },
+    {
+      "category": "Alimentos y bebidas",
+      "name": "Alimentos y bebidas",
+      "fields": [
+        { "key": "Contenido neto", "type": "number", "unit": "g", "filterable": true },
+        { "key": "Conservación", "type": "select", "options": ["Ambiente", "Refrigerado", "Congelado"], "filterable": true },
+        { "key": "País de origen", "type": "text" },
+        { "key": "Apto vegano", "type": "boolean", "filterable": true }
+      ]
+    },
+    {
+      "category": "Belleza y cuidado personal",
+      "name": "Belleza y cuidado personal",
+      "fields": [
+        { "key": "Contenido", "type": "number", "unit": "ml", "filterable": true },
+        { "key": "Tipo de piel", "type": "multiselect", "options": ["Normal", "Seca", "Grasa", "Mixta", "Sensible"] },
+        { "key": "Hipoalergénico", "type": "boolean", "filterable": true }
+      ]
+    },
+    {
+      "category": "Suplementos vitamínicos",
+      "name": "Suplementos vitamínicos",
+      "fields": [
+        { "key": "Presentación", "type": "select", "options": ["Cápsulas", "Tabletas", "Polvo", "Líquido", "Gomitas"], "filterable": true },
+        { "key": "Unidades por envase", "type": "number", "unit": "uds" },
+        { "key": "Apto vegano", "type": "boolean", "filterable": true }
+      ]
+    },
+    {
+      "category": "Juguetes",
+      "name": "Juguetes",
+      "fields": [
+        { "key": "Edad mínima", "type": "number", "unit": "años", "filterable": true },
+        { "key": "Material", "type": "text" },
+        { "key": "Requiere pilas", "type": "boolean", "filterable": true }
+      ]
+    },
+    {
+      "category": "Papelería",
+      "name": "Papelería",
+      "fields": [
+        { "key": "Tipo", "type": "text" },
+        { "key": "Hojas", "type": "number", "unit": "hojas" },
+        { "key": "Tamaño", "type": "select", "options": ["A4", "A5", "Carta", "Otro"], "filterable": true }
+      ]
+    }
+  ]
+}

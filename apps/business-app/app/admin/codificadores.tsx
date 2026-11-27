@@ -7,6 +7,7 @@ import * as ImagePicker from "expo-image-picker";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Image, Platform, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import { CategoryPicker, type CategoryNode } from "../../components/category-picker";
+import { FamiliesTab } from "../../components/families-tab";
 import { OperationList, Section } from "../../components/operation-list";
 import { useAdmin } from "../../context/admin-context";
 import { useBusinessTheme } from "../../hooks/use-business-theme";
@@ -32,12 +33,13 @@ type Category = CategoryNode & {
   metadata: Record<string, unknown> | null;
   product_count: number;
 };
-type Tab = "categories" | "sizes" | "brands";
+type Tab = "categories" | "sizes" | "brands" | "families";
 
 const TABS: { value: Tab; label: string }[] = [
   { value: "categories", label: "Categorías" },
   { value: "sizes", label: "Tallas" },
   { value: "brands", label: "Marcas" },
+  { value: "families", label: "Familias" },
 ];
 
 /** API messages written in Spanish by our routes are shown as they are. */
@@ -100,7 +102,7 @@ export default function CodifiersScreen() {
   return (
     <OperationList
       title="Codificadores"
-      subtitle="Categorías, tallas y marcas que usan todas las tiendas del catálogo."
+      subtitle="Categorías, tallas, marcas y familias de características que usan todas las tiendas."
       loading={loading && !categories.length}
       error={error}
       onRefresh={() => void load()}
@@ -117,6 +119,8 @@ export default function CodifiersScreen() {
         <CategoriesTab categories={categories} onDone={done} onFail={fail} />
       ) : tab === "sizes" ? (
         <SizesTab attributes={attributes.filter(isSizeAttribute)} onDone={done} onFail={fail} />
+      ) : tab === "families" ? (
+        <FamiliesTab categories={categories} onDone={done} onFail={fail} />
       ) : (
         <BrandsTab
           attribute={attributes.find(isBrandAttribute) ?? null}
