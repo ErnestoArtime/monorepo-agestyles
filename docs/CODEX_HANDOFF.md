@@ -2236,3 +2236,10 @@ El commit `6d90e8b` corrigió el tipo de error de autorización: `MedusaError.Ty
 - Los titulares entran en «Configurar mi tienda» desde «Más» o el menú de escritorio. Los cuatro pasos abren los formularios existentes y se actualizan al volver. El estado de publicación aparece aparte y el enlace al catálogo está disponible para tiendas abiertas.
 - Pasaron los tipos y el lint de Negocio, la exportación web y la prueba con Chromium y API simulada en escritorio claro y móvil oscuro. La prueba cubrió el guardado del perfil, la actualización del progreso, el error parcial con reintento, la visibilidad y el acceso de solo lectura.
 - El alta de negocios nuevos y su revisión en Administración quedan pendientes. AG-74 queda aparcada por decisión de Ernesto. Producción sin cambios.
+
+## 1 dic 2026 · claude · AG-77 revisión móvil y web
+
+- Rama `claude/ag77-revision-movil` (copia de trabajo `~/proyectos/agestyles-ag77`) sobre `origin/main` `c7b58bd`; no se hizo push ni despliegue. Detalle en la fila AG-77 del tablero.
+- Verificado: `pnpm lint` (0 errores), `pnpm typecheck`, `pnpm test` y `format:check` contra `origin/main`; Chromium con API simulada para checkout, service worker y página sin conexión.
+- Posibles cruces con AG-76 en curso: `apps/commerce-api/package.json` (añado `web-push`) y `pnpm-lock.yaml` (`web-push`, `expo-location`, `react-native-webview`). No toqué `_layout.tsx`, `admin/tiendas.tsx`, alta de negocio, login/registro, `config.ts` ni middlewares.
+- En la copia principal (`monorepo-agestyles`) quedan sin confirmar restos de mis primeros cambios de AG-77 en `apps/` y `packages/` (ya están en la rama): no incluirlos en commits de AG-76.

@@ -235,7 +235,7 @@ export function StoreInfoEditor({ title, subtitle, backLabel, load, save }: Stor
     }
   }
 
-  async function useMyLocation() {
+  async function locateStore() {
     const result = await currentPosition();
     if (result.ok) {
       setDraft((current) => ({
@@ -256,7 +256,7 @@ export function StoreInfoEditor({ title, subtitle, backLabel, load, save }: Stor
       "error",
       result.reason === "blocked"
         ? { label: "Ajustes", onPress: () => void Linking.openSettings().catch(() => undefined) }
-        : { label: "Reintentar", onPress: () => void useMyLocation() },
+        : { label: "Reintentar", onPress: () => void locateStore() },
     );
   }
 
@@ -441,7 +441,7 @@ export function StoreInfoEditor({ title, subtitle, backLabel, load, save }: Stor
             <Button
               title="Usar mi ubicación actual"
               variant="secondary"
-              onPress={() => void useMyLocation()}
+              onPress={() => void locateStore()}
             />
             <MapPicker
               value={mapPoint}
