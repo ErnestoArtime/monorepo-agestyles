@@ -156,6 +156,16 @@ export function WebSidebar({
     {
       title: "Tienda",
       items: [
+        ...(member?.is_owner
+          ? [
+              {
+                label: "Configurar mi tienda",
+                icon: "list" as IconName,
+                href: "/store-setup",
+                match: (p: string) => p === "/store-setup",
+              },
+            ]
+          : []),
         {
           label: "Perfil de la tienda",
           icon: "store",

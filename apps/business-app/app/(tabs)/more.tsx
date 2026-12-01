@@ -61,6 +61,13 @@ export default function MoreScreen() {
           title={seller?.name ?? "Tienda"}
           detail={`${role} · ${seller?.handle ? `@${seller.handle}` : "AgeStyles"}`}
         />
+        {member?.is_owner ? (
+          <Row
+            title="Configurar mi tienda"
+            detail="Revisa el perfil, contacto, entrega y catálogo."
+            action={() => router.push("/store-setup")}
+          />
+        ) : null}
         <Row
           title="Perfil de la tienda"
           detail="Logo, portada y descripción que ven los compradores."

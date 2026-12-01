@@ -110,7 +110,7 @@ export default function StoreProfileScreen() {
         { description: description.trim() || null, logo, banner },
       );
       setProfile(data.seller);
-      setNotice("Perfil guardado. Los compradores ya lo ven en la Tienda.");
+      setNotice("Perfil guardado.");
     } catch {
       setError("No se pudo guardar el perfil. Prueba otra vez.");
     } finally {

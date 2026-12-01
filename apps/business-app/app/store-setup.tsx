@@ -1,0 +1,220 @@
+import type { StoreInfo } from "@agestyles/api-client/store-info";
+import { Button, KeyValueRow } from "@agestyles/ui-native";
+import { useIsFocused } from "@react-navigation/native";
+import { useRouter, type Href } from "expo-router";
+import { useEffect, useState } from "react";
+import { Linking, StyleSheet, Text, View } from "react-native";
+import { OperationList, Row, Section } from "../components/operation-list";
+import { useBusiness } from "../context/business-context";
+import { useBusinessTheme } from "../hooks/use-business-theme";
+
+type Profile = {
+  id: string;
+  name: string;
+  description?: string | null;
+  handle?: string;
+  status?: string;
+};
+type Data = { profile?: Profile; info?: StoreInfo; published?: number };
+type Step = { title: string; detail: string; done?: boolean; href: Href };
+
+const CATALOG = "https://catalogo.eav-labs.com";
+
+export default function StoreSetupScreen() {
+  const { seller, member, ready, loading: sessionLoading } = useBusiness();
+
+  if (!ready || sessionLoading || (seller && !member)) {
+    return <OperationList title="Configurar mi tienda" subtitle="" loading error="" />;
+  }
+  if (!seller || !member?.is_owner) {
+    return (
+      <OperationList
+        title="Configurar mi tienda"
+        subtitle=""
+        loading={false}
+        error="Selecciona una tienda de la que seas titular para abrir el asistente."
+      />
+    );
+  }
+  return <StoreChecklist key={seller.id} sellerId={seller.id} name={seller.name} />;
+}
+
+function StoreChecklist({ sellerId, name }: { sellerId: string; name: string }) {
+  const router = useRouter();
+  const theme = useBusinessTheme();
+  const { request } = useBusiness();
+  const [data, setData] = useState<Data>({});
+  const [loading, setLoading] = useState(true);
+  const [refresh, setRefresh] = useState(0);
+  const [previewError, setPreviewError] = useState(false);
+  const focused = useIsFocused();
+
+  useEffect(() => {
+    if (!focused) return;
+    let current = true;
+    setLoading(true);
+    setPreviewError(false);
+
+    void Promise.allSettled([
+      request<{ seller: Profile }>("/vendor/sellers/me?fields=id,name,description,handle,status"),
+      request<{ info: StoreInfo }>("/vendor/agestyles/store-info"),
+      request<{ count: number }>("/vendor/products?limit=1&fields=id&status[]=published"),
+    ]).then(([profile, info, products]) => {
+      if (!current) return;
+      const shop =
+        profile.status === "fulfilled" && profile.value.seller?.id === sellerId
+          ? profile.value.seller
+          : undefined;
+      const count = products.status === "fulfilled" ? products.value.count : undefined;
+      setData({
+        profile: shop,
+        info: info.status === "fulfilled" ? info.value.info : undefined,
+        published:
+          typeof count === "number" && Number.isInteger(count) && count >= 0 ? count : undefined,
+      });
+      setLoading(false);
+    });
+
+    return () => {
+      current = false;
+    };
+  }, [focused, request, sellerId, refresh]);
+
+  const { profile, info, published } = data;
+  const hasContact = info && Boolean(info.whatsapp || info.email || info.phones.length);
+  const services =
+    info &&
+    [info.fulfillment.pickup && "Recogida", info.fulfillment.delivery && "Envío"].filter(Boolean);
+
+  const steps: Step[] = [
+    {
+      title: "Perfil de la tienda",
+      detail: profile?.description?.trim()
+        ? "Tu descripción ya está guardada."
+        : "Describe qué vendes y añade tu logo si lo tienes.",
+      done: profile && Boolean(profile.name.trim() && profile.description?.trim()),
+      href: "/store-profile",
+    },
+    {
+      title: "Contacto",
+      detail: hasContact
+        ? "Ya tienes un medio de contacto visible."
+        : "Añade WhatsApp, un teléfono o un correo.",
+      done: hasContact,
+      href: "/store-info",
+    },
+    {
+      title: "Entrega y recogida",
+      detail: services?.length ? services.join(" y ") : "Indica cómo atenderás los pedidos.",
+      done: services && services.length > 0,
+      href: "/store-info",
+    },
+    {
+      title: "Catálogo",
+      detail: published
+        ? `${published} ${published === 1 ? "producto publicado" : "productos publicados"}`
+        : "Comprueba que al menos un producto figure como publicado.",
+      done: published === undefined ? undefined : published > 0,
+      href: "/(tabs)/products",
+    },
+  ];
+
+  const checked = steps.filter(({ done }) => done === true).length;
+  const unavailable = steps.some(({ done }) => done === undefined);
+  const preview =
+    profile?.status === "open" && profile.handle
+      ? `${CATALOG}/tiendas/${encodeURIComponent(profile.handle)}`
+      : null;
+
+  return (
+    <OperationList
+      title="Configurar mi tienda"
+      subtitle=""
+      loading={loading}
+      error=""
+      onRefresh={() => setRefresh((value) => value + 1)}
+    >
+      <Section title="Preparación de la tienda">
+        <View style={styles.summary}>
+          <Text style={{ color: theme.text, fontSize: 17, fontWeight: "600" }}>{name}</Text>
+          <KeyValueRow label="Pasos completos" value={`${checked} de ${steps.length}`} emphasis />
+          <View
+            accessibilityRole="progressbar"
+            accessibilityLabel="Preparación de la tienda"
+            accessibilityValue={{ min: 0, max: steps.length, now: checked }}
+            style={[
+              styles.track,
+              { backgroundColor: theme.quietSurface, borderColor: theme.border },
+            ]}
+          >
+            <View
+              style={{
+                width: `${(checked / steps.length) * 100}%`,
+                height: "100%",
+                backgroundColor: theme.action,
+              }}
+            />
+          </View>
+        </View>
+
+        {steps.map((step) => (
+          <Row
+            key={step.title}
+            title={step.title}
+            detail={step.done === undefined ? "No se pudo consultar este paso." : step.detail}
+            trailing={
+              step.done === undefined ? "Por verificar" : step.done ? "Completo" : "Pendiente"
+            }
+            action={() => router.push(step.href)}
+          />
+        ))}
+        {unavailable ? (
+          <View style={styles.summary}>
+            <Button
+              title="Volver a consultar"
+              variant="secondary"
+              loading={loading}
+              onPress={() => setRefresh((value) => value + 1)}
+            />
+          </View>
+        ) : null}
+      </Section>
+
+      {profile ? (
+        <Section title="Visibilidad de la tienda">
+          <View style={styles.summary}>
+            <Text style={{ color: theme.text }}>
+              {profile.status === "open"
+                ? "Tu tienda es visible en el catálogo."
+                : profile.status === "pending_approval"
+                  ? "Tu tienda está pendiente de aprobación."
+                  : profile.status === "suspended"
+                    ? "Tu tienda está suspendida."
+                    : "Consulta el estado de publicación con Administración."}
+            </Text>
+            {preview ? (
+              <Button
+                title="Ver mi tienda en el catálogo"
+                variant="secondary"
+                onPress={() => {
+                  setPreviewError(false);
+                  void Linking.openURL(preview).catch(() => setPreviewError(true));
+                }}
+              />
+            ) : null}
+            {previewError ? (
+              <Text accessibilityRole="alert" style={{ color: theme.error }}>
+                No se pudo abrir el catálogo.
+              </Text>
+            ) : null}
+          </View>
+        </Section>
+      ) : null}
+    </OperationList>
+  );
+}
+
+const styles = StyleSheet.create({
+  summary: { padding: 16, gap: 12 },
+  track: { height: 8, borderRadius: 4, borderWidth: StyleSheet.hairlineWidth, overflow: "hidden" },
+});

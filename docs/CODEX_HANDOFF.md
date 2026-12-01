@@ -2224,3 +2224,15 @@ El commit `6d90e8b` corrigió el tipo de error de autorización: `MedusaError.Ty
 
 - Reorganicé el recibo de Negocio con un encabezado de venta registrada, el importe y la forma de pago en el resumen, artículos alineados por cantidad y precio, y «Nueva venta» como acción separada. Reutiliza iconos y colores de AgeStyles y admite texto largo en pantallas estrechas.
 - El laboratorio volvió a confirmar que un reintento conserva el pedido original y descuenta una sola unidad. El checkout web y el POS compitieron por la última unidad y solo se confirmó el checkout web.
+
+## Turno 2026-12-01 — Codex: preparación de publicación de AG-74
+
+- PostgreSQL de producción, en transacción de solo lectura: tienda AgeStyles, almacén AgeStyles Oficial, región Cuba en USD y opción de recogida gratuita confirmados. 31 ofertas cumplen los requisitos del piloto, 15 tienen existencias (26 unidades en total). La configuración `AGESTYLES_POS_PILOT` quedó preparada en un archivo privado separado del entorno activo.
+- Exporté Negocio para producción desde `09dec76` y construí la imagen local `agestyles/seller-web:ag74-09dec76`. Contenedor temporal en loopback: `/healthz` y `/pos` correctos. La API y el gateway públicos siguen con la versión anterior. La nueva API lleva la migración `Migration20261201120000` de AG-73, aún pendiente en producción.
+- Android: ADB sin dispositivos, VPS sin KVM y sin AVD. La comprobación de disponibilidad del proyecto Expo de Negocio devuelve `available: false`. Quedan la autorización del despliegue y de la migración, la publicación de la API y la prueba en un Android.
+
+## Turno 2026-12-01 — Codex: AG-75 configuración guiada de tiendas
+
+- Los titulares entran en «Configurar mi tienda» desde «Más» o el menú de escritorio. Los cuatro pasos abren los formularios existentes y se actualizan al volver. El estado de publicación aparece aparte y el enlace al catálogo está disponible para tiendas abiertas.
+- Pasaron los tipos y el lint de Negocio, la exportación web y la prueba con Chromium y API simulada en escritorio claro y móvil oscuro. La prueba cubrió el guardado del perfil, la actualización del progreso, el error parcial con reintento, la visibilidad y el acceso de solo lectura.
+- El alta de negocios nuevos y su revisión en Administración quedan pendientes. AG-74 queda aparcada por decisión de Ernesto. Producción sin cambios.
