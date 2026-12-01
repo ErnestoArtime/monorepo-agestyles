@@ -179,7 +179,8 @@ export default function CheckoutScreen() {
     }
   }, [currentStep, fetchShippingOptions, fetchPaymentProviders]);
 
-  // A signed-in customer with an empty form starts from their main saved address.
+  // A signed-in customer with an empty form starts from their main saved address (also after a
+  // cart reload, which resets the form).
   useEffect(() => {
     const main = addressBook.addresses[0];
     if (!main) return;
@@ -189,7 +190,7 @@ export default function CheckoutScreen() {
         : { ...fieldsFromSaved(main), countryCode: main.country_code || current.countryCode },
     );
     setEmail((current) => current || customer?.email || "");
-  }, [addressBook.addresses, customer?.email]);
+  }, [addressBook.addresses, customer?.email, cart]);
 
   const handleDeliveryNext = async () => {
     // Validate shipping address

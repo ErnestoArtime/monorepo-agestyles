@@ -10,13 +10,21 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import Constants, { ExecutionEnvironment } from "expo-constants";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Platform } from "react-native";
+import {
+  askBrowserPermission,
+  browserPermission,
+  browserPushConfigured,
+  browserPushSupported,
+  browserPushToken,
+  browserUnsubscribe,
+} from "./browser-push";
 import { useNotifications } from "./provider";
 
 export type AppName = "buyer" | "business";
 
 /**
- * - unsupported: web, or Android inside Expo Go (remote push needs a development build)
- * - unconfigured: the build has no EAS project id, so Expo cannot issue a token
+ * - unsupported: a browser without push, or Android inside Expo Go (needs a development build)
+ * - unconfigured: the build has no EAS project id (apps) or no VAPID public key (web)
  * - denied / undetermined: the person has not allowed notifications (yet)
  * - granted: allowed, but this device is not registered with the server yet
  * - registered: this device receives push for the signed-in account
@@ -105,6 +113,7 @@ export async function unregisterThisDevice(
     // An already removed or unreachable device is harmless: the server revokes dead tokens.
   }
   await AsyncStorage.removeItem(deviceKey(scope));
+  if (browserPushSupported()) await browserUnsubscribe().catch(() => undefined);
 }
 
 /**
@@ -118,8 +127,37 @@ export function usePushRegistration(app: AppName) {
   const latestFetcher = useRef(fetcher);
   latestFetcher.current = fetcher;
 
+  const syncBrowser = useCallback(
+    async (request: boolean) => {
+      if (!browserPushConfigured()) return setStatus("unconfigured");
+      try {
+        let permission = browserPermission();
+        if (permission === "default" && request) permission = await askBrowserPermission();
+        if (permission !== "granted") {
+          return setStatus(permission === "denied" ? "denied" : "undetermined");
+        }
+        // Without the explicit request, only a device that was already activated re-registers.
+        if (!request && !(await AsyncStorage.getItem(deviceKey(scope)))) {
+          return setStatus("granted");
+        }
+        const { device } = await registerPushDevice(latestFetcher.current, scope, {
+          token: await browserPushToken(),
+          app,
+          platform: "web",
+          appVersion: Constants.expoConfig?.version,
+        });
+        await AsyncStorage.setItem(deviceKey(scope), device.id);
+        setStatus("registered");
+      } catch {
+        setStatus("granted");
+      }
+    },
+    [app, scope],
+  );
+
   const sync = useCallback(
     async (request: boolean) => {
+      if (browserPushSupported()) return syncBrowser(request);
       if (!pushSupported()) return setStatus("unsupported");
       if (!easProjectId()) return setStatus("unconfigured");
       try {
@@ -137,7 +175,7 @@ export function usePushRegistration(app: AppName) {
         setStatus("granted");
       }
     },
-    [app, scope],
+    [app, scope, syncBrowser],
   );
 
   useEffect(() => {

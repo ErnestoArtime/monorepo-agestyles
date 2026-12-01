@@ -11,6 +11,7 @@ import {
   memberReceives,
   nextAllowedPushTime,
   parseDeviceInput,
+  parseWebPushToken,
   quietHoursFromEnv,
   parsePreferencesInput,
   preferencesMatrix,
@@ -219,6 +220,35 @@ assert.equal(
 assert.deepEqual(
   [...new Set(preferencesMatrix("member", []).map((row) => row.group))],
   ["orders", "payments", "inventory", "commissions", "catalog"],
+);
+
+// Browser subscriptions (installed web app): only the browsers' own push services.
+const subscription = (endpoint: string) =>
+  `webpush:${JSON.stringify({ endpoint, keys: { p256dh: "B".repeat(87), auth: "a".repeat(22) } })}`;
+const chrome = subscription("https://fcm.googleapis.com/fcm/send/abc");
+assert.equal(parseDeviceInput({ token: chrome, app: "buyer", platform: "web" }).platform, "web");
+assert.equal(
+  parseWebPushToken(subscription("https://web.push.apple.com/abc"))?.endpoint,
+  "https://web.push.apple.com/abc",
+);
+for (const endpoint of [
+  "http://fcm.googleapis.com/x",
+  "https://127.0.0.1/x",
+  "https://fcm.googleapis.com.evil.example/x",
+  "https://fcm.googleapis.com:8443/x",
+  "https://user@fcm.googleapis.com/x",
+]) {
+  assert.equal(parseWebPushToken(subscription(endpoint)), null, endpoint);
+}
+invalid(() => parseDeviceInput({ token: chrome, app: "buyer", platform: "android" }), /token/);
+invalid(
+  () =>
+    parseDeviceInput({
+      token: "ExponentPushToken[abcdEFGH12345]",
+      app: "buyer",
+      platform: "web",
+    }),
+  /token/,
 );
 
 // Devices

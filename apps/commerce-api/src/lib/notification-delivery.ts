@@ -18,6 +18,7 @@ import {
   type PushResult,
 } from "@agestyles/notifications";
 import { emailEnabled, notificationsService, queryGraph } from "./notifications";
+import { sendWebPush, webPushEnabled } from "./web-push";
 
 const BATCH = 100;
 const RECEIPT_MIN_AGE_MS = 15 * 60_000;
@@ -98,8 +99,15 @@ async function deliverPush(
 ) {
   const service = notificationsService(container);
   const quiet = quietHoursFromEnv(process.env.AGESTYLES_NOTIFICATIONS_QUIET_HOURS);
-  const prepared: { delivery: DeliveryRecord; devices: DeviceRecord[]; messages: PushMessage[] }[] =
-    [];
+  const prepared: {
+    delivery: DeliveryRecord;
+    /** Native devices, sent through Expo. */
+    devices: DeviceRecord[];
+    messages: PushMessage[];
+    /** Installed web apps, sent straight to the browser's push service. */
+    browsers: DeviceRecord[];
+    notification: NotificationRecord;
+  }[] = [];
 
   for (const delivery of deliveries) {
     const notification = notifications.get(delivery.notification_id);
@@ -115,17 +123,23 @@ async function deliverPush(
       });
       continue;
     }
-    const devices = await service.activeDevices({
+    const registered = await service.activeDevices({
       actor_type: notification.recipient_type,
       actor_id: notification.recipient_id,
     });
-    if (devices.length === 0) {
+    const devices = registered.filter((device) => device.platform !== "web");
+    const browsers = webPushEnabled()
+      ? registered.filter((device) => device.platform === "web")
+      : [];
+    if (devices.length === 0 && browsers.length === 0) {
       await skip(container, delivery, "no_device", summary);
       continue;
     }
     prepared.push({
       delivery,
       devices,
+      browsers,
+      notification,
       messages: devices.map((device) => ({
         to: device.token,
         title: notification.title,
@@ -136,13 +150,15 @@ async function deliverPush(
   }
   if (prepared.length === 0) return;
 
-  let results: PushResult[];
-  try {
-    results = await expoClient().send(prepared.flatMap((item) => item.messages));
-  } catch (error) {
-    const code = error instanceof ExpoRequestError ? error.message : "push_failed";
-    for (const item of prepared) await scheduleRetry(container, item.delivery, code, now, summary);
-    return;
+  const messages = prepared.flatMap((item) => item.messages);
+  let results: PushResult[] = [];
+  let expoError: string | null = null;
+  if (messages.length) {
+    try {
+      results = await expoClient().send(messages);
+    } catch (error) {
+      expoError = error instanceof ExpoRequestError ? error.message : "push_failed";
+    }
   }
 
   let cursor = 0;
@@ -150,7 +166,8 @@ async function deliverPush(
     const own = results.slice(cursor, cursor + item.devices.length);
     cursor += item.devices.length;
     const delivered: { deviceId: string; ticketId: string }[] = [];
-    let retryCode: string | null = null;
+    let browsersReached = 0;
+    let retryCode: string | null = item.devices.length ? expoError : null;
     let fatalCode: string | null = null;
     for (const [index, result] of own.entries()) {
       const device = item.devices[index];
@@ -164,7 +181,17 @@ async function deliverPush(
         fatalCode = result.code;
       }
     }
-    if (delivered.length > 0) {
+    for (const device of item.browsers) {
+      const result = await sendWebPush(device.token, {
+        title: item.notification.title,
+        body: item.notification.body,
+        data: { notification_id: item.notification.id, target: item.notification.target },
+      });
+      if (result === "sent") browsersReached += 1;
+      else if (result === "gone") await service.revokeDevice(device.id, now);
+      else retryCode = "web_push_failed";
+    }
+    if (delivered.length > 0 || browsersReached > 0) {
       await service.finishDelivery(item.delivery.id, {
         status: "sent",
         attempts: item.delivery.attempts + 1,

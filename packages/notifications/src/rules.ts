@@ -596,6 +596,42 @@ export function parsePreferencesInput(body: unknown): PreferenceRow[] {
 
 const EXPO_TOKEN = /^(?:Expo|Exponent)PushToken\[[A-Za-z0-9_-]{8,}\]$/;
 
+/** Marks a browser subscription (installed web app) among the device tokens. */
+export const WEB_PUSH_PREFIX = "webpush:";
+
+export type WebPushSubscription = {
+  endpoint: string;
+  keys: { p256dh: string; auth: string };
+};
+
+// The server posts to the endpoint, so only the browsers' own push services are accepted.
+const WEB_PUSH_HOSTS = [
+  /^fcm\.googleapis\.com$/,
+  /^updates\.push\.services\.mozilla\.com$/,
+  /^[a-z0-9.-]+\.push\.apple\.com$/,
+  /^[a-z0-9.-]+\.notify\.windows\.com$/,
+];
+const BASE64URL = /^[A-Za-z0-9_-]{8,200}=*$/;
+
+/** The subscription inside a `webpush:` token, or `null` when it is not a valid one. */
+export function parseWebPushToken(token: unknown): WebPushSubscription | null {
+  if (typeof token !== "string" || !token.startsWith(WEB_PUSH_PREFIX) || token.length > 2048) {
+    return null;
+  }
+  try {
+    const value = JSON.parse(token.slice(WEB_PUSH_PREFIX.length)) as WebPushSubscription;
+    const url = new URL(value.endpoint);
+    if (url.protocol !== "https:" || url.port || url.username || url.password) return null;
+    if (!WEB_PUSH_HOSTS.some((host) => host.test(url.hostname))) return null;
+    if (!BASE64URL.test(value.keys?.p256dh ?? "") || !BASE64URL.test(value.keys?.auth ?? "")) {
+      return null;
+    }
+    return { endpoint: value.endpoint, keys: { p256dh: value.keys.p256dh, auth: value.keys.auth } };
+  } catch {
+    return null;
+  }
+}
+
 export type DeviceInput = {
   token: string;
   app: AppName;
@@ -605,7 +641,11 @@ export type DeviceInput = {
 
 export function parseDeviceInput(body: unknown): DeviceInput {
   const item = (body ?? {}) as Record<string, unknown>;
-  if (typeof item.token !== "string" || !EXPO_TOKEN.test(item.token)) {
+  const web = item.platform === "web";
+  if (
+    typeof item.token !== "string" ||
+    (web ? !parseWebPushToken(item.token) : !EXPO_TOKEN.test(item.token))
+  ) {
     throw new NotificationValidationError("El token del dispositivo no es válido.");
   }
   if (!APPS.includes(item.app as AppName)) {
