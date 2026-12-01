@@ -4,7 +4,7 @@
  * or by distance between the store and the address — and may let each store set its own
  * amounts. Pure rules shared by the API and the apps, so both quote the same figure.
  */
-import { findMunicipality } from "@agestyles/domain/havana";
+import { findMunicipality } from "./havana.ts";
 
 export const DELIVERY_MODES = ["fixed", "municipality", "distance"] as const;
 export type DeliveryMode = (typeof DELIVERY_MODES)[number];
