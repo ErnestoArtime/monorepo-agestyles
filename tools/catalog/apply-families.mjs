@@ -43,7 +43,9 @@ function toFields(fields) {
   return fields.map((field) => {
     const options = field.options ?? [];
     return {
-      attribute_handle: handle(field.key).replace(/^[^a-z]+/, "a$&").slice(0, 79),
+      attribute_handle: handle(field.key)
+        .replace(/^[^a-z]+/, "a$&")
+        .slice(0, 79),
       key: field.key,
       scope: "product",
       type: field.type,
