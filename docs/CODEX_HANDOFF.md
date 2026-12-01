@@ -2304,3 +2304,10 @@ El commit `6d90e8b` corrigió el tipo de error de autorización: `MedusaError.Ty
 - Publicadas en Descargas y comprobadas de extremo a extremo con descarga HTTPS completa y SHA-256. Tienda `2701d62f9b864dbd256ecc58c1f586be81c38b6f9d7249e0fe670b041bdee39f`, Negocio `87c5e24df47fc4f3bd4b483b06eea3cd1a1f69d062def8d1037ec14184efac35`. Las APK anteriores se conservan; índice previo en `~/.local/share/agestyles-deploy/apks/index.before-and53.html`.
 - Expo 54 usa una interfaz de extracción previa a `tar` 8. Para el prebuild se usó un adaptador privado y acotado al proceso, manteniendo la dependencia parcheada. Ante el timeout del proceso Java se reanudó Tienda con hilos limitados y caché de Gradle. Se conservaron los logs en el directorio privado de la publicación.
 - Sin dispositivo conectado para probar las pantallas nativas. AG-74 sigue aparcada y la configuración del POS de producción sigue desactivada.
+
+## 2 dic 2026 · claude · AG-77 gateways, AG-78 y AG-79
+
+- **Corrección a AG-77 (importante antes de redesplegar los gateways):** las rutas `/admin/agestyles/delivery`, `/admin/agestyles/delivery/options` y `/vendor/agestyles/delivery` existían en la API pero ningún gateway las permitía (las pantallas Entregas y Entrega a domicilio habrían dado 404). Commit `b0afb38` en `claude/ag77-revision-movil` (local, sin push) con las tres reglas. Hay que integrarlo en `main` y redesplegar los gateways de Administración y tienda.
+- Comprobado sobre `cb9034f`: `typecheck` 23/23, `test` 17/17, lint 0 errores, `format:check` sin pendientes. No ejecutado: `verify-delivery-pricing.mjs` con API real (queda para el CI).
+- Revisión cruzada de AG-76 (lectura): conforme; sin límite por IP al crear solicitudes (la aprobación de Administración es el filtro). AG-73: pendiente de revisar el aislamiento de la imagen privada.
+- Nuevos documentos, sin código: [AG-78](design/AG-78-doble-moneda.md) y [AG-79](design/AG-79-hoja-de-ruta-competitiva.md). Filas en el tablero.
