@@ -29,6 +29,12 @@
       "expo-router",
       "expo-notifications",
       [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "AgeStyles usa tu ubicación solo cuando pulsas «Usar mi ubicación» para calcular la entrega."
+        }
+      ],
+      [
         "expo-image-picker",
         {
           "photosPermission": "AgeStyles usa la biblioteca para adjuntar tu comprobante de pago.",

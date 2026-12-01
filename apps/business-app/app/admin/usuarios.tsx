@@ -3,10 +3,11 @@ import { useNotice } from "../../hooks/use-notice";
 import { Icon } from "@agestyles/icons";
 import { Button, PillGroup, SearchField, StatusBadge } from "@agestyles/ui-native";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Alert, Platform, Pressable, Share, StyleSheet, Text, TextInput, View } from "react-native";
+import { Platform, Pressable, Share, StyleSheet, Text, TextInput, View } from "react-native";
 import { OperationList, Section } from "../../components/operation-list";
 import { useAdmin } from "../../context/admin-context";
 import { useBusinessTheme } from "../../hooks/use-business-theme";
+import { confirmAction } from "../../lib/confirm";
 import { adminError, inviteLink, personName, shortDate, STORE_ROLES } from "../../lib/admin";
 import { memberRoleLabel } from "../../lib/roles";
 import { UserDirectoryTable, type UserSort } from "../../components/admin-user-directory";
@@ -76,17 +77,6 @@ function actionError(cause: unknown, fallback: string) {
   const message = (cause as { message?: string })?.message;
   if ((status === 400 || status === 409) && message) return message;
   return adminError(cause, fallback);
-}
-
-function confirmAction(message: string): Promise<boolean> {
-  if (Platform.OS === "web")
-    return Promise.resolve(typeof window === "undefined" || window.confirm(message));
-  return new Promise((resolve) =>
-    Alert.alert("Confirmar", message, [
-      { text: "Cancelar", style: "cancel", onPress: () => resolve(false) },
-      { text: "Sí, continuar", style: "destructive", onPress: () => resolve(true) },
-    ]),
-  );
 }
 
 /**
@@ -253,6 +243,7 @@ export default function AdminUsersScreen() {
   }
 
   async function revoke(item: Invite) {
+    if (!(await confirmAction(`¿Retirar la invitación para ${item.email}?`, "Sí, retirar"))) return;
     setBusy(true);
     try {
       await adminRequest(`/admin/invites/${item.id}`, "DELETE");

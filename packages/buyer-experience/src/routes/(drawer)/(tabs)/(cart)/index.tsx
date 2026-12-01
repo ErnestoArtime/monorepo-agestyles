@@ -74,9 +74,6 @@ export default function CartScreen() {
         {cart.shipping_total ? (
           <KeyValueRow label="Envío" value={formatPrice(cart.shipping_total, currency)} />
         ) : null}
-        {cart.tax_total ? (
-          <KeyValueRow label="Impuestos" value={formatPrice(cart.tax_total, currency)} />
-        ) : null}
         <KeyValueRow label="Total" value={formatPrice(cart.total, currency)} emphasis />
         {cup ? (
           cupSource ? (

@@ -12,20 +12,23 @@ import {
 import { Icon } from "@agestyles/icons";
 import { AppSwitch, Button, Card, useUiTheme } from "@agestyles/ui-native";
 import React, { useCallback, useEffect, useState } from "react";
-import { ActivityIndicator, Linking, StyleSheet, Text, View } from "react-native";
+import { ActivityIndicator, Linking, Platform, StyleSheet, Text, View } from "react-native";
 import { useNotifications } from "./provider";
 import { usePushRegistration, type AppName, type PushStatus } from "./push";
 
+const WEB = Platform.OS === "web";
 const PUSH_COPY: Record<PushStatus, string> = {
   checking: "Comprobando este dispositivo…",
-  unsupported:
-    "Los avisos en el móvil solo están disponibles en la app instalada de Android o iOS.",
-  unconfigured: "Los avisos en el móvil aún no están disponibles en esta versión de la app.",
-  denied: "Has bloqueado las notificaciones. Actívalas en los ajustes del dispositivo.",
-  undetermined:
-    "Recibe un aviso en el móvil cuando haya novedades, aunque no tengas la app abierta.",
+  unsupported: WEB
+    ? "Este navegador no admite avisos. En iPhone, añade la web a la pantalla de inicio y ábrela desde su icono."
+    : "Los avisos en el móvil solo están disponibles en la app instalada de Android o iOS.",
+  unconfigured: "Los avisos aún no están disponibles en esta versión.",
+  denied: WEB
+    ? "Has bloqueado las notificaciones. Actívalas en los permisos del sitio de tu navegador."
+    : "Has bloqueado las notificaciones. Actívalas en los ajustes del dispositivo.",
+  undetermined: "Recibe un aviso cuando haya novedades, aunque no tengas la app abierta.",
   granted: "Las notificaciones están permitidas, pero este dispositivo aún no está activado.",
-  registered: "Los avisos en el móvil están activados en este dispositivo.",
+  registered: "Los avisos están activados en este dispositivo.",
 };
 
 /**
@@ -82,19 +85,15 @@ export function NotificationPreferences({ app }: { app: AppName }) {
       <Card style={styles.card}>
         <View style={styles.pushHead}>
           <Icon name="bell" size={20} color={color.action} />
-          <Text style={[styles.cardTitle, { color: color.text }]}>Avisos en este móvil</Text>
+          <Text style={[styles.cardTitle, { color: color.text }]}>Avisos en este dispositivo</Text>
         </View>
         <Text style={[styles.cardText, { color: color.muted }]} accessibilityLiveRegion="polite">
           {PUSH_COPY[push.status]}
         </Text>
         {canAsk ? (
-          <Button
-            title="Activar avisos en el móvil"
-            loading={push.busy}
-            onPress={() => void push.enable()}
-          />
+          <Button title="Activar avisos" loading={push.busy} onPress={() => void push.enable()} />
         ) : null}
-        {push.status === "denied" ? (
+        {push.status === "denied" && !WEB ? (
           <Button
             title="Abrir ajustes"
             variant="secondary"
@@ -103,7 +102,7 @@ export function NotificationPreferences({ app }: { app: AppName }) {
         ) : null}
         {push.status === "registered" ? (
           <Button
-            title="Desactivar en este móvil"
+            title="Desactivar en este dispositivo"
             variant="secondary"
             loading={push.busy}
             onPress={() => void push.disable()}

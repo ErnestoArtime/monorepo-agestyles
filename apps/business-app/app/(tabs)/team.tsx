@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useNotice } from "../../hooks/use-notice";
-import { Alert, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
+import { Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import { Icon } from "@agestyles/icons";
 import { OperationList, Section } from "../../components/operation-list";
 import { useBusiness } from "../../context/business-context";
+import { confirmAction } from "../../lib/confirm";
 import { useBusinessTheme } from "../../hooks/use-business-theme";
 import { useResponsive } from "../../hooks/use-responsive";
 
@@ -122,29 +123,22 @@ export default function TeamScreen() {
 
   function revokeMember(target: SellerMember) {
     if (!membersPath || target.is_owner) return;
-    Alert.alert(
-      "Revocar acceso",
-      `Se quitará a ${memberName(target)} de ${seller?.name ?? "esta tienda"}.`,
-      [
-        { text: "Cancelar", style: "cancel" },
-        {
-          text: "Revocar",
-          style: "destructive",
-          onPress: () => {
-            setSaving(true);
-            setError("");
-            setNotice("");
-            void request(`${membersPath}/${target.id}`, "DELETE")
-              .then(async () => {
-                setNotice(`Se revocó el acceso de ${memberName(target)}.`);
-                await loadMembers();
-              })
-              .catch((cause) => setError("No se pudo revocar el acceso."))
-              .finally(() => setSaving(false));
-          },
-        },
-      ],
-    );
+    void confirmAction(
+      `¿Quitar a ${memberName(target)} de ${seller?.name ?? "esta tienda"}? Perderá el acceso.`,
+      "Revocar",
+    ).then((accepted) => {
+      if (!accepted) return;
+      setSaving(true);
+      setError("");
+      setNotice("");
+      void request(`${membersPath}/${target.id}`, "DELETE")
+        .then(async () => {
+          setNotice(`Se revocó el acceso de ${memberName(target)}.`);
+          await loadMembers();
+        })
+        .catch(() => setError("No se pudo revocar el acceso."))
+        .finally(() => setSaving(false));
+    });
   }
 
   if (!canManageMembers) {

@@ -26,6 +26,7 @@ import {
   hasVariantCombination,
   type VariantAxis,
 } from "../../lib/variant-options";
+import { ProductSpecifications } from "../../components/product-specifications";
 import { loadOfferSkus, withOfferSkus } from "../../lib/offer-skus";
 
 type SellerProduct = {
@@ -760,6 +761,7 @@ export default function ProductsScreen() {
                         )}
                       </View>
                     ) : null}
+                    <ProductSpecifications productId={item.id} />
                     {editingId === item.id ? (
                       <View style={styles.editor}>
                         <Text style={styles.label}>Nombre del producto</Text>

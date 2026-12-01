@@ -20,7 +20,16 @@
         "foregroundImage": "./assets/images/icon.png"
       }
     },
-    "plugins": ["expo-router", "expo-notifications"],
+    "plugins": [
+      "expo-router",
+      "expo-notifications",
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "AgeStyles Negocio usa tu ubicación solo cuando pulsas «Usar mi ubicación actual» para marcar dónde está tu tienda."
+        }
+      ]
+    ],
     "experiments": {
       "typedRoutes": true
     },

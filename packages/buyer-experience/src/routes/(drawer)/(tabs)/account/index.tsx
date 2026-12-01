@@ -1,3 +1,4 @@
+import { HAVANA_COUNTRY_CODE } from "@agestyles/api-client/havana";
 import { Icon, type IconName } from "@agestyles/icons";
 import { listBuyerOrderGroups, type BuyerOrderGroup } from "@agestyles/api-client/buyer-orders";
 import { unreadLabel } from "@agestyles/api-client/notifications";
@@ -13,7 +14,6 @@ import { Button } from "../../../../components/ui/button";
 import { buyerHref, buyerPath, sdk } from "../../../../config";
 import { Colors } from "../../../../constants/theme";
 import { useCustomer } from "../../../../context/customer-context";
-import { useRegion } from "../../../../context/region-context";
 import { useColorScheme } from "../../../../hooks/use-color-scheme";
 import { useResponsive } from "../../../../hooks/use-responsive";
 import {
@@ -482,8 +482,6 @@ function AddressesSection({
   book: ReturnType<typeof useSavedAddresses>;
 }) {
   const { customer } = useCustomer();
-  const { selectedRegion } = useRegion();
-  const countries = selectedRegion?.countries ?? [];
   const [editing, setEditing] = useState<SavedAddress | "new" | null>(null);
   const [fields, setFields] = useState<AddressFields>(EMPTY_ADDRESS);
   const [label, setLabel] = useState("");
@@ -500,7 +498,7 @@ function AddressesSection({
         firstName: customer?.first_name ?? "",
         lastName: customer?.last_name ?? "",
         phone: customer?.phone ?? "",
-        countryCode: countries.length === 1 ? (countries[0].iso_2 ?? "") : "",
+        countryCode: HAVANA_COUNTRY_CODE,
       });
       setLabel("");
       setIsDefault(book.addresses.length === 0);
@@ -577,16 +575,13 @@ function AddressesSection({
             lastName={fields.lastName}
             address={fields.address}
             city={fields.city}
-            postalCode={fields.postalCode}
-            countryCode={fields.countryCode}
             phone={fields.phone}
-            countries={countries}
+            location={fields.location}
+            onLocationChange={(point) => setFields((current) => ({ ...current, location: point }))}
             onFirstNameChange={set("firstName")}
             onLastNameChange={set("lastName")}
             onAddressChange={set("address")}
             onCityChange={set("city")}
-            onPostalCodeChange={set("postalCode")}
-            onCountryCodeChange={set("countryCode")}
             onPhoneChange={set("phone")}
           />
           <View style={styles.switchRow}>
@@ -642,9 +637,7 @@ function AddressesSection({
                 {[item.first_name, item.last_name].filter(Boolean).join(" ")}
               </Text>
               <Text style={styles.muted}>
-                {[item.address_1, [item.postal_code, item.city].filter(Boolean).join(" ")]
-                  .filter(Boolean)
-                  .join(", ")}
+                {[item.address_1, item.city].filter(Boolean).join(", ")}
               </Text>
               {item.phone ? <Text style={styles.muted}>Tel. {item.phone}</Text> : null}
               <View style={styles.linkRow}>

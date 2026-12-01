@@ -1,0 +1,39 @@
+import React, { useEffect, useMemo, useRef } from "react";
+import { View, useColorScheme } from "react-native";
+import { WebView } from "react-native-webview";
+import { mapHtml, parseMapMessage } from "./map-html";
+import type { MapPickerProps } from "./map-picker";
+
+/** Phone version of `MapPicker`: the same Leaflet page inside a WebView. */
+export function MapPicker({ value, onChange, height = 320 }: MapPickerProps) {
+  const dark = useColorScheme() === "dark";
+  const webview = useRef<WebView | null>(null);
+  const html = useMemo(() => mapHtml(value, dark), [dark]);
+
+  useEffect(() => {
+    if (!value) return;
+    webview.current?.injectJavaScript(
+      `window.postMessage(${JSON.stringify(
+        JSON.stringify({ type: "agestyles-map-set", lat: value.lat, lng: value.lng }),
+      )},"*");true;`,
+    );
+  }, [value?.lat, value?.lng]);
+
+  return (
+    <View style={{ height, borderRadius: 12, overflow: "hidden" }}>
+      <WebView
+        ref={webview}
+        originWhitelist={["*"]}
+        source={{ html }}
+        javaScriptEnabled
+        geolocationEnabled
+        nestedScrollEnabled
+        onMessage={(event) => {
+          const point = parseMapMessage(event.nativeEvent.data);
+          if (point) onChange(point);
+        }}
+        accessibilityLabel="Mapa para elegir la ubicación"
+      />
+    </View>
+  );
+}

@@ -1,6 +1,6 @@
 import { mediaVariant } from "@agestyles/api-client/media";
 import { useNotice } from "../hooks/use-notice";
-import { Button, PillGroup } from "@agestyles/ui-native";
+import { BottomSheet, Button, ConfirmDialog, PillGroup } from "@agestyles/ui-native";
 import { Icon } from "@agestyles/icons";
 import { manipulateAsync, SaveFormat } from "expo-image-manipulator";
 import * as ImagePicker from "expo-image-picker";
@@ -129,6 +129,9 @@ export function HomeEditor({
   const [dirty, setDirty] = useState(false);
   const [saving, setSaving] = useState(false);
   const [editing, setEditing] = useState<Banner | null>(null);
+  const [removing, setRemoving] = useState<{ kind: "banner" | "featured"; id: string } | null>(
+    null,
+  );
   const [uploading, setUploading] = useState(false);
   const [productQuery, setProductQuery] = useState("");
   // Browsing list of products to feature (not only by search); grows on demand.
@@ -343,18 +346,149 @@ export function HomeEditor({
               <IconButton
                 icon="trash"
                 label="Eliminar"
-                onPress={() =>
-                  change({ ...content, banners: content.banners.filter((b) => b.id !== banner.id) })
-                }
+                onPress={() => setRemoving({ kind: "banner", id: banner.id })}
               />
             </View>
           </View>
         ))}
+        {editing ? null : content.banners.length < MAX_BANNERS ? (
+          <View style={styles.pad}>
+            <Button
+              title="Añadir banner"
+              variant="secondary"
+              onPress={() => {
+                setEditing(emptyBanner());
+                setLinkQuery("");
+              }}
+            />
+          </View>
+        ) : null}
+      </Section>
+
+      <Section title={`Destacados (${content.featured_product_ids.length}/${MAX_FEATURED})`}>
+        <Text style={[styles.muted, styles.pad]}>{featuredHelp}</Text>
+        {content.featured_product_ids.map((id, index) => {
+          const product = productById.get(id);
+          return (
+            <View key={id} style={styles.row}>
+              <View style={styles.thumb}>
+                {product?.thumbnail ? (
+                  <Image
+                    source={{ uri: mediaVariant(product.thumbnail, 400) }}
+                    style={StyleSheet.absoluteFill}
+                    resizeMode="cover"
+                  />
+                ) : (
+                  <Icon name="package" size={20} color={theme.muted} />
+                )}
+              </View>
+              <View style={styles.flex}>
+                <Text style={styles.rowTitle}>{product?.title ?? "Producto no publicado"}</Text>
+              </View>
+              <View style={styles.tools}>
+                <IconButton
+                  icon="chevronUp"
+                  label="Subir"
+                  disabled={index === 0}
+                  onPress={() =>
+                    change({
+                      ...content,
+                      featured_product_ids: move(content.featured_product_ids, index, -1),
+                    })
+                  }
+                />
+                <IconButton
+                  icon="chevronDown"
+                  label="Bajar"
+                  disabled={index === content.featured_product_ids.length - 1}
+                  onPress={() =>
+                    change({
+                      ...content,
+                      featured_product_ids: move(content.featured_product_ids, index, 1),
+                    })
+                  }
+                />
+                <IconButton
+                  icon="trash"
+                  label="Quitar"
+                  onPress={() => setRemoving({ kind: "featured", id })}
+                />
+              </View>
+            </View>
+          );
+        })}
+        {content.featured_product_ids.length < MAX_FEATURED ? (
+          <View style={[styles.pad, styles.choices]}>
+            <TextInput
+              value={productQuery}
+              onChangeText={setProductQuery}
+              placeholder="Filtrar la lista de productos"
+              placeholderTextColor={theme.muted}
+              accessibilityLabel="Filtrar la lista de productos"
+              style={styles.input}
+            />
+            <Text style={styles.muted}>
+              {candidatePool.length
+                ? `Pulsa un producto para destacarlo (${candidatePool.length} disponibles).`
+                : "No hay más productos que coincidan."}
+            </Text>
+            <View style={styles.pickGrid}>
+              {featuredCandidates.map((product) => (
+                <Pressable
+                  key={product.id}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Destacar ${product.title}`}
+                  onPress={() =>
+                    change({
+                      ...content,
+                      featured_product_ids: [...content.featured_product_ids, product.id],
+                    })
+                  }
+                  style={({ hovered }: { hovered?: boolean }) => [
+                    styles.pick,
+                    hovered && { borderColor: theme.action },
+                  ]}
+                >
+                  <View style={styles.pickThumb}>
+                    {product.thumbnail ? (
+                      <Image
+                        source={{ uri: mediaVariant(product.thumbnail, 400) }}
+                        style={StyleSheet.absoluteFill}
+                        resizeMode="cover"
+                      />
+                    ) : (
+                      <Icon name="package" size={20} color={theme.muted} />
+                    )}
+                  </View>
+                  <Text style={styles.pickText} numberOfLines={2}>
+                    {product.title}
+                  </Text>
+                  <Icon name="plus" size={16} color={theme.action} />
+                </Pressable>
+              ))}
+            </View>
+            {candidatePool.length > featuredCandidates.length ? (
+              <Button
+                title={`Ver más (${candidatePool.length - featuredCandidates.length})`}
+                variant="secondary"
+                onPress={() => setListSize(listSize + 24)}
+              />
+            ) : null}
+          </View>
+        ) : null}
+      </Section>
+      <BottomSheet
+        visible={!!editing}
+        onClose={() => setEditing(null)}
+        title={
+          editing && content.banners.some((b) => b.id === editing.id)
+            ? "Editar banner"
+            : "Nuevo banner"
+        }
+      >
         {editing ? (
           <View style={styles.editor}>
-            <Text style={styles.rowTitle}>
-              {content.banners.some((b) => b.id === editing.id) ? "Editar banner" : "Nuevo banner"}
-            </Text>
+            <Text style={styles.rowTitle}></Text>
             <View style={styles.preview}>
               {editing.image_url ? (
                 <Image
@@ -459,137 +593,34 @@ export function HomeEditor({
               </Pressable>
             </View>
           </View>
-        ) : content.banners.length < MAX_BANNERS ? (
-          <View style={styles.pad}>
-            <Button
-              title="Añadir banner"
-              variant="secondary"
-              onPress={() => {
-                setEditing(emptyBanner());
-                setLinkQuery("");
-              }}
-            />
-          </View>
         ) : null}
-      </Section>
-
-      <Section title={`Destacados (${content.featured_product_ids.length}/${MAX_FEATURED})`}>
-        <Text style={[styles.muted, styles.pad]}>{featuredHelp}</Text>
-        {content.featured_product_ids.map((id, index) => {
-          const product = productById.get(id);
-          return (
-            <View key={id} style={styles.row}>
-              <View style={styles.thumb}>
-                {product?.thumbnail ? (
-                  <Image
-                    source={{ uri: mediaVariant(product.thumbnail, 400) }}
-                    style={StyleSheet.absoluteFill}
-                    resizeMode="cover"
-                  />
-                ) : (
-                  <Icon name="package" size={20} color={theme.muted} />
-                )}
-              </View>
-              <View style={styles.flex}>
-                <Text style={styles.rowTitle}>{product?.title ?? "Producto no publicado"}</Text>
-              </View>
-              <View style={styles.tools}>
-                <IconButton
-                  icon="chevronUp"
-                  label="Subir"
-                  disabled={index === 0}
-                  onPress={() =>
-                    change({
-                      ...content,
-                      featured_product_ids: move(content.featured_product_ids, index, -1),
-                    })
-                  }
-                />
-                <IconButton
-                  icon="chevronDown"
-                  label="Bajar"
-                  disabled={index === content.featured_product_ids.length - 1}
-                  onPress={() =>
-                    change({
-                      ...content,
-                      featured_product_ids: move(content.featured_product_ids, index, 1),
-                    })
-                  }
-                />
-                <IconButton
-                  icon="trash"
-                  label="Quitar"
-                  onPress={() =>
-                    change({
-                      ...content,
-                      featured_product_ids: content.featured_product_ids.filter((x) => x !== id),
-                    })
-                  }
-                />
-              </View>
-            </View>
-          );
-        })}
-        {content.featured_product_ids.length < MAX_FEATURED ? (
-          <View style={[styles.pad, styles.choices]}>
-            <TextInput
-              value={productQuery}
-              onChangeText={setProductQuery}
-              placeholder="Filtrar la lista de productos"
-              placeholderTextColor={theme.muted}
-              accessibilityLabel="Filtrar la lista de productos"
-              style={styles.input}
-            />
-            <Text style={styles.muted}>
-              {candidatePool.length
-                ? `Pulsa un producto para destacarlo (${candidatePool.length} disponibles).`
-                : "No hay más productos que coincidan."}
-            </Text>
-            <View style={styles.pickGrid}>
-              {featuredCandidates.map((product) => (
-                <Pressable
-                  key={product.id}
-                  accessibilityRole="button"
-                  accessibilityLabel={`Destacar ${product.title}`}
-                  onPress={() =>
-                    change({
-                      ...content,
-                      featured_product_ids: [...content.featured_product_ids, product.id],
-                    })
-                  }
-                  style={({ hovered }: { hovered?: boolean }) => [
-                    styles.pick,
-                    hovered && { borderColor: theme.action },
-                  ]}
-                >
-                  <View style={styles.pickThumb}>
-                    {product.thumbnail ? (
-                      <Image
-                        source={{ uri: mediaVariant(product.thumbnail, 400) }}
-                        style={StyleSheet.absoluteFill}
-                        resizeMode="cover"
-                      />
-                    ) : (
-                      <Icon name="package" size={20} color={theme.muted} />
-                    )}
-                  </View>
-                  <Text style={styles.pickText} numberOfLines={2}>
-                    {product.title}
-                  </Text>
-                  <Icon name="plus" size={16} color={theme.action} />
-                </Pressable>
-              ))}
-            </View>
-            {candidatePool.length > featuredCandidates.length ? (
-              <Button
-                title={`Ver más (${candidatePool.length - featuredCandidates.length})`}
-                variant="secondary"
-                onPress={() => setListSize(listSize + 24)}
-              />
-            ) : null}
-          </View>
-        ) : null}
-      </Section>
+      </BottomSheet>
+      <ConfirmDialog
+        visible={!!removing}
+        tone="warning"
+        title={removing?.kind === "banner" ? "Eliminar banner" : "Quitar destacado"}
+        message={
+          removing?.kind === "banner"
+            ? "El banner dejará de mostrarse en la portada. Esta acción no se puede deshacer."
+            : "El producto dejará de aparecer entre los destacados."
+        }
+        primary={{
+          label: removing?.kind === "banner" ? "Sí, eliminar" : "Sí, quitar",
+          onPress: () => {
+            if (!removing) return;
+            if (removing.kind === "banner")
+              change({ ...content, banners: content.banners.filter((b) => b.id !== removing.id) });
+            else
+              change({
+                ...content,
+                featured_product_ids: content.featured_product_ids.filter((x) => x !== removing.id),
+              });
+            setRemoving(null);
+          },
+        }}
+        secondary={{ label: "Cancelar", onPress: () => setRemoving(null) }}
+        onClose={() => setRemoving(null)}
+      />
     </OperationList>
   );
 }
@@ -691,6 +722,7 @@ const createStyles = (theme: ReturnType<typeof useBusinessTheme>) =>
       paddingHorizontal: 14,
       paddingVertical: 10,
       flexDirection: "row",
+      flexWrap: "wrap",
       alignItems: "center",
       gap: 12,
       borderBottomColor: theme.border,
@@ -712,7 +744,7 @@ const createStyles = (theme: ReturnType<typeof useBusinessTheme>) =>
       alignItems: "center",
       justifyContent: "center",
     },
-    flex: { flex: 1, gap: 3 },
+    flex: { flex: 1, minWidth: 140, gap: 3 },
     tools: { flexDirection: "row", gap: 2, flexWrap: "wrap", justifyContent: "flex-end" },
     iconButton: {
       width: 36,

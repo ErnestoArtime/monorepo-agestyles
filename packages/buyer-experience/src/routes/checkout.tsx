@@ -3,6 +3,14 @@ import {
   listShippingOptions,
   type ShippingOptions,
 } from "@agestyles/api-client/store";
+import { validPoint } from "@agestyles/api-client/delivery";
+import {
+  findMunicipality,
+  HAVANA_COUNTRY_CODE,
+  HAVANA_PROVINCE,
+} from "@agestyles/api-client/havana";
+import { useToast } from "@agestyles/ui-native";
+import { CheckoutSummary } from "../components/checkout/checkout-summary";
 import { DeliveryStep } from "../components/checkout/delivery-step";
 import { PaymentStep } from "../components/checkout/payment-step";
 import { ShippingStep } from "../components/checkout/shipping-step";
@@ -10,14 +18,15 @@ import { Colors } from "../constants/theme";
 import { useCart } from "../context/cart-context";
 import { useCustomer } from "../context/customer-context";
 import { useColorScheme } from "../hooks/use-color-scheme";
+import { useResponsive } from "../hooks/use-responsive";
 import { buyerPath, sdk } from "../config";
 import { forgetAgentCode } from "../lib/agent-code";
-import { fieldsFromSaved, isSaved, useSavedAddresses } from "../lib/addresses";
+import { fieldsFromSaved, isSaved, useSavedAddresses, type AddressFields } from "../lib/addresses";
 import { rememberOrderWhatsAppLinks, snapshotCartBySeller } from "../lib/order-whatsapp";
 import type { HttpTypes } from "@medusajs/types";
 import { useRouter } from "expo-router";
 import React, { useCallback, useEffect, useState } from "react";
-import { Alert, StyleSheet, Text, View } from "react-native";
+import { StyleSheet, Text, View } from "react-native";
 
 type CheckoutStep = "delivery" | "shipping" | "payment";
 
@@ -31,6 +40,8 @@ const STEP_LABELS: Record<CheckoutStep, string> = {
 
 export default function CheckoutScreen() {
   const router = useRouter();
+  const toast = useToast();
+  const { isWideWeb } = useResponsive();
   const colorScheme = useColorScheme();
   const colors = Colors[colorScheme ?? "light"];
   const { cart, refreshCart, clearCart } = useCart();
@@ -41,7 +52,7 @@ export default function CheckoutScreen() {
 
   // Contact & Address state
   const [email, setEmail] = useState("");
-  const [shippingAddress, setShippingAddress] = useState({
+  const [shippingAddress, setShippingAddress] = useState<AddressFields>({
     firstName: "",
     lastName: "",
     address: "",
@@ -49,6 +60,7 @@ export default function CheckoutScreen() {
     postalCode: "",
     countryCode: "",
     phone: "",
+    location: null,
   });
   const [useSameForBilling, setUseSameForBilling] = useState(true);
   const [billingAddress, setBillingAddress] = useState({
@@ -89,8 +101,11 @@ export default function CheckoutScreen() {
       address: cart?.shipping_address?.address_1 || "",
       city: cart?.shipping_address?.city || "",
       postalCode: cart?.shipping_address?.postal_code || "",
-      countryCode: cart?.shipping_address?.country_code || "",
+      countryCode: cart?.shipping_address?.country_code || HAVANA_COUNTRY_CODE,
       phone: cart?.shipping_address?.phone || "",
+      location: validPoint(
+        (cart?.shipping_address?.metadata as { location?: unknown } | null)?.location,
+      ),
     });
 
     // Billing address - check if different from shipping
@@ -106,7 +121,7 @@ export default function CheckoutScreen() {
       address: cart?.billing_address?.address_1 || "",
       city: cart?.billing_address?.city || "",
       postalCode: cart?.billing_address?.postal_code || "",
-      countryCode: cart?.billing_address?.country_code || "",
+      countryCode: cart?.billing_address?.country_code || HAVANA_COUNTRY_CODE,
       phone: cart?.billing_address?.phone || "",
     });
 
@@ -118,6 +133,7 @@ export default function CheckoutScreen() {
     }
   }, [cart]);
 
+  // Runs again after a cart reload, which resets the form, so the customer's name stays.
   useEffect(() => {
     if (!customer) return;
     setEmail((current) => current || customer.email);
@@ -126,7 +142,7 @@ export default function CheckoutScreen() {
       firstName: current.firstName || customer.first_name || "",
       lastName: current.lastName || customer.last_name || "",
     }));
-  }, [customer]);
+  }, [customer, cart]);
 
   const fetchShippingOptions = useCallback(async () => {
     if (!cart) return;
@@ -137,7 +153,7 @@ export default function CheckoutScreen() {
       setShippingOptions(shipping_options);
     } catch (err) {
       console.error("Failed to fetch shipping options:", err);
-      Alert.alert("Aviso", "No se pudieron cargar las opciones de envío");
+      toast.show("No se pudieron cargar las opciones de envío", "error");
     } finally {
       setLoading(false);
     }
@@ -154,7 +170,7 @@ export default function CheckoutScreen() {
       setPaymentProviders(payment_providers || []);
     } catch (err) {
       console.error("Failed to fetch payment providers:", err);
-      Alert.alert("Aviso", "No se pudieron cargar los métodos de pago");
+      toast.show("No se pudieron cargar los métodos de pago", "error");
     } finally {
       setLoading(false);
     }
@@ -168,7 +184,8 @@ export default function CheckoutScreen() {
     }
   }, [currentStep, fetchShippingOptions, fetchPaymentProviders]);
 
-  // A signed-in customer with an empty form starts from their main saved address.
+  // A signed-in customer with an empty form starts from their main saved address (also after a
+  // cart reload, which resets the form).
   useEffect(() => {
     const main = addressBook.addresses[0];
     if (!main) return;
@@ -178,7 +195,7 @@ export default function CheckoutScreen() {
         : { ...fieldsFromSaved(main), countryCode: main.country_code || current.countryCode },
     );
     setEmail((current) => current || customer?.email || "");
-  }, [addressBook.addresses, customer?.email]);
+  }, [addressBook.addresses, customer?.email, cart]);
 
   const handleDeliveryNext = async () => {
     // Validate shipping address
@@ -187,12 +204,10 @@ export default function CheckoutScreen() {
       !shippingAddress.firstName ||
       !shippingAddress.lastName ||
       !shippingAddress.address ||
-      !shippingAddress.city ||
-      !shippingAddress.postalCode ||
-      !shippingAddress.countryCode ||
+      !findMunicipality(shippingAddress.city) ||
       !shippingAddress.phone
     ) {
-      Alert.alert("Aviso", "Completa todos los campos de la dirección de envío");
+      toast.show("Completa nombre, dirección, municipio y teléfono.", "error");
       return;
     }
 
@@ -202,12 +217,10 @@ export default function CheckoutScreen() {
         !billingAddress.firstName ||
         !billingAddress.lastName ||
         !billingAddress.address ||
-        !billingAddress.city ||
-        !billingAddress.postalCode ||
-        !billingAddress.countryCode ||
+        !findMunicipality(billingAddress.city) ||
         !billingAddress.phone
       ) {
-        Alert.alert("Aviso", "Completa todos los campos de la dirección de facturación");
+        toast.show("Completa la dirección de facturación y su municipio.", "error");
         return;
       }
     }
@@ -222,8 +235,11 @@ export default function CheckoutScreen() {
         address_1: shippingAddress.address,
         city: shippingAddress.city,
         postal_code: shippingAddress.postalCode,
-        country_code: shippingAddress.countryCode,
+        country_code: shippingAddress.countryCode || HAVANA_COUNTRY_CODE,
+        province: HAVANA_PROVINCE,
         phone: shippingAddress.phone,
+        // The map point travels with the address: stores that price delivery by distance use it.
+        metadata: { location: shippingAddress.location ?? null },
       };
 
       const billingAddressData = useSameForBilling
@@ -234,7 +250,8 @@ export default function CheckoutScreen() {
             address_1: billingAddress.address,
             city: billingAddress.city,
             postal_code: billingAddress.postalCode,
-            country_code: billingAddress.countryCode,
+            country_code: billingAddress.countryCode || HAVANA_COUNTRY_CODE,
+            province: HAVANA_PROVINCE,
             phone: billingAddress.phone,
           };
 
@@ -254,7 +271,7 @@ export default function CheckoutScreen() {
       setCurrentStep("shipping");
     } catch (err) {
       console.error("Failed to update cart:", err);
-      Alert.alert("Aviso", "No se pudo guardar la información de entrega");
+      toast.show("No se pudo guardar la información de entrega", "error");
     } finally {
       setLoading(false);
     }
@@ -269,7 +286,7 @@ export default function CheckoutScreen() {
 
   const handleShippingNext = async () => {
     if (!shippingComplete || !cart) {
-      Alert.alert("Aviso", "Selecciona un envío para cada vendedor");
+      toast.show("Selecciona un envío para cada vendedor", "error");
       return;
     }
 
@@ -284,7 +301,7 @@ export default function CheckoutScreen() {
       setCurrentStep("payment");
     } catch (err) {
       console.error("Failed to add shipping method:", err);
-      Alert.alert("Aviso", "No se pudo guardar el método de envío");
+      toast.show("No se pudo guardar el método de envío", "error");
     } finally {
       setLoading(false);
     }
@@ -292,7 +309,7 @@ export default function CheckoutScreen() {
 
   const handlePlaceOrder = async () => {
     if (!selectedPaymentProvider || !cart) {
-      Alert.alert("Aviso", "Selecciona un método de pago");
+      toast.show("Selecciona un método de pago", "error");
       return;
     }
 
@@ -307,9 +324,9 @@ export default function CheckoutScreen() {
       const sellerSnapshots = await snapshotCartBySeller(sdk.client, cart.id);
       const result = await completeCart(sdk.client, cart.id);
       if (result.type !== "order_group") {
-        Alert.alert(
-          "Aviso",
+        toast.show(
           "No se pudo completar el pedido. Revisa los datos e inténtalo de nuevo.",
+          "error",
         );
         return;
       }
@@ -326,10 +343,7 @@ export default function CheckoutScreen() {
       await forgetAgentCode();
     } catch (err: any) {
       console.error("Failed to complete order:", err);
-      Alert.alert(
-        "Aviso",
-        "No se pudo completar el pedido. Revisa los datos e inténtalo de nuevo.",
-      );
+      toast.show("No se pudo completar el pedido. Revisa los datos e inténtalo de nuevo.", "error");
     } finally {
       setLoading(false);
     }
@@ -348,85 +362,95 @@ export default function CheckoutScreen() {
   const stepIndex = STEP_ORDER.indexOf(currentStep);
 
   return (
-    <View style={[styles.container, { backgroundColor: colors.background }]}>
-      <View
-        style={[styles.steps, { borderBottomColor: colors.border }]}
-        accessibilityRole="progressbar"
-        accessibilityLabel={`Paso ${stepIndex + 1} de 3: ${STEP_LABELS[currentStep]}`}
-      >
-        <Text style={[styles.stepCaption, { color: colors.icon }]}>Paso {stepIndex + 1} de 3</Text>
-        <Text style={[styles.stepTitle, { color: colors.text }]}>{STEP_LABELS[currentStep]}</Text>
-        <View style={styles.segments}>
-          {STEP_ORDER.map((step, index) => (
-            <View
-              key={step}
-              style={[
-                styles.segment,
-                { backgroundColor: index <= stepIndex ? colors.tint : colors.border },
-              ]}
+    <View
+      style={[styles.container, isWideWeb && styles.wide, { backgroundColor: colors.background }]}
+    >
+      <View style={[styles.main, isWideWeb && [styles.mainWide, { borderColor: colors.border }]]}>
+        <View
+          style={[styles.steps, { borderBottomColor: colors.border }]}
+          accessibilityRole="progressbar"
+          accessibilityLabel={`Paso ${stepIndex + 1} de 3: ${STEP_LABELS[currentStep]}`}
+        >
+          <Text style={[styles.stepCaption, { color: colors.icon }]}>
+            Paso {stepIndex + 1} de 3
+          </Text>
+          <Text style={[styles.stepTitle, { color: colors.text }]}>{STEP_LABELS[currentStep]}</Text>
+          <View style={styles.segments}>
+            {STEP_ORDER.map((step, index) => (
+              <View
+                key={step}
+                style={[
+                  styles.segment,
+                  { backgroundColor: index <= stepIndex ? colors.tint : colors.border },
+                ]}
+              />
+            ))}
+          </View>
+        </View>
+
+        <View style={styles.content}>
+          {currentStep === "delivery" && (
+            <DeliveryStep
+              email={email}
+              shippingAddress={shippingAddress}
+              billingAddress={billingAddress}
+              useSameForBilling={useSameForBilling}
+              loading={loading}
+              onEmailChange={setEmail}
+              onShippingAddressChange={(field, value) =>
+                setShippingAddress((prev) => ({ ...prev, [field]: value }))
+              }
+              onShippingLocationChange={(location) =>
+                setShippingAddress((prev) => ({ ...prev, location }))
+              }
+              onBillingAddressChange={(field, value) =>
+                setBillingAddress((prev) => ({ ...prev, [field]: value }))
+              }
+              onUseSameForBillingChange={setUseSameForBilling}
+              onNext={handleDeliveryNext}
+              savedAddresses={addressBook.addresses}
+              onUseSavedAddress={(saved) =>
+                setShippingAddress((current) => ({
+                  ...fieldsFromSaved(saved),
+                  countryCode: saved.country_code || current.countryCode,
+                }))
+              }
+              canSaveAddress={canSaveAddress}
+              saveAddress={saveAddress}
+              onSaveAddressChange={setSaveAddress}
             />
-          ))}
+          )}
+
+          {currentStep === "shipping" && (
+            <ShippingStep
+              shippingOptions={shippingOptions}
+              selectedShipping={selectedShipping}
+              shippingComplete={shippingComplete}
+              currencyCode={cart.currency_code}
+              loading={loading}
+              onSelectOption={(sellerId, optionId) =>
+                setSelectedShipping((current) => ({ ...current, [sellerId]: optionId }))
+              }
+              onBack={() => setCurrentStep("delivery")}
+              onNext={handleShippingNext}
+            />
+          )}
+
+          {currentStep === "payment" && (
+            <PaymentStep
+              cart={cart}
+              paymentProviders={paymentProviders}
+              selectedPaymentProvider={selectedPaymentProvider}
+              loading={loading}
+              onSelectProvider={setSelectedPaymentProvider}
+              onBack={() => setCurrentStep("shipping")}
+              onPlaceOrder={handlePlaceOrder}
+              onCartChanged={refreshCart}
+            />
+          )}
         </View>
       </View>
-
-      <View style={styles.content}>
-        {currentStep === "delivery" && (
-          <DeliveryStep
-            email={email}
-            shippingAddress={shippingAddress}
-            billingAddress={billingAddress}
-            useSameForBilling={useSameForBilling}
-            loading={loading}
-            onEmailChange={setEmail}
-            onShippingAddressChange={(field, value) =>
-              setShippingAddress((prev) => ({ ...prev, [field]: value }))
-            }
-            onBillingAddressChange={(field, value) =>
-              setBillingAddress((prev) => ({ ...prev, [field]: value }))
-            }
-            onUseSameForBillingChange={setUseSameForBilling}
-            onNext={handleDeliveryNext}
-            savedAddresses={addressBook.addresses}
-            onUseSavedAddress={(saved) =>
-              setShippingAddress((current) => ({
-                ...fieldsFromSaved(saved),
-                countryCode: saved.country_code || current.countryCode,
-              }))
-            }
-            canSaveAddress={canSaveAddress}
-            saveAddress={saveAddress}
-            onSaveAddressChange={setSaveAddress}
-          />
-        )}
-
-        {currentStep === "shipping" && (
-          <ShippingStep
-            shippingOptions={shippingOptions}
-            selectedShipping={selectedShipping}
-            shippingComplete={shippingComplete}
-            currencyCode={cart.currency_code}
-            loading={loading}
-            onSelectOption={(sellerId, optionId) =>
-              setSelectedShipping((current) => ({ ...current, [sellerId]: optionId }))
-            }
-            onBack={() => setCurrentStep("delivery")}
-            onNext={handleShippingNext}
-          />
-        )}
-
-        {currentStep === "payment" && (
-          <PaymentStep
-            cart={cart}
-            paymentProviders={paymentProviders}
-            selectedPaymentProvider={selectedPaymentProvider}
-            loading={loading}
-            onSelectProvider={setSelectedPaymentProvider}
-            onBack={() => setCurrentStep("shipping")}
-            onPlaceOrder={handlePlaceOrder}
-            onCartChanged={refreshCart}
-          />
-        )}
-      </View>
+      {isWideWeb ? <CheckoutSummary cart={cart} /> : null}
     </View>
   );
 }
@@ -455,6 +479,17 @@ const styles = StyleSheet.create({
   content: {
     flex: 1,
   },
+  // Wide browsers: a centred form with the order next to it instead of a full-screen flow.
+  wide: {
+    flexDirection: "row",
+    alignItems: "flex-start",
+    justifyContent: "center",
+    gap: 24,
+    paddingHorizontal: 24,
+    paddingBottom: 24,
+  },
+  main: { flex: 1, alignSelf: "stretch" },
+  mainWide: { maxWidth: 680, borderWidth: 1, borderRadius: 16, overflow: "hidden" },
   errorText: {
     fontSize: 16,
     textAlign: "center",

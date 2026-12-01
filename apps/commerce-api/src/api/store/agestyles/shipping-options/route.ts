@@ -1,6 +1,8 @@
 import type { MedusaRequest, MedusaResponse } from "@medusajs/framework/http";
 import { ContainerRegistrationKeys, MedusaError } from "@medusajs/framework/utils";
 import { listSellerShippingOptionsForCartWorkflow } from "@mercurjs/core/workflows";
+import { cartDeliveryContext, DELIVERY_PROVIDER } from "../../../../lib/delivery";
+import { quoteFromLocation, type DeliveryAddress } from "../../../../lib/delivery-quote";
 import {
   confirmsSellerShippingStock,
   type ShippingLine,
@@ -12,6 +14,8 @@ type StoreRequest = MedusaRequest & {
 
 type ShippingOptionProjection = {
   insufficient_inventory?: boolean;
+  provider_id?: string;
+  data?: Record<string, unknown> | null;
   service_zone?: { fulfillment_set?: { location?: { id?: string } } };
 };
 
@@ -36,6 +40,8 @@ export async function GET(req: StoreRequest, res: MedusaResponse) {
     entity: "cart",
     fields: [
       "sales_channel_id",
+      "shipping_address.city",
+      "shipping_address.metadata",
       "items.quantity",
       "items.offer.id",
       "items.offer.seller_id",
@@ -47,7 +53,9 @@ export async function GET(req: StoreRequest, res: MedusaResponse) {
     ],
     filters: { id: cartId },
   });
-  const cart = carts[0] as { sales_channel_id: string | null; items?: CartLine[] } | undefined;
+  const cart = carts[0] as
+    | { sales_channel_id: string | null; shipping_address?: DeliveryAddress; items?: CartLine[] }
+    | undefined;
   if (!cart?.sales_channel_id || !channelIds.includes(cart.sales_channel_id)) {
     throw new MedusaError(MedusaError.Types.NOT_FOUND, "No se encontró el carrito.");
   }
@@ -95,6 +103,26 @@ export async function GET(req: StoreRequest, res: MedusaResponse) {
       }),
     ]),
   );
+  // Calculated home delivery (AG-77): quote it here with the same rules the provider applies,
+  // and say why when a store cannot deliver to this address.
+  const delivery = await cartDeliveryContext(req.scope, cartId);
+  for (const [sellerId, options] of Object.entries(shippingOptions)) {
+    shippingOptions[sellerId] = await Promise.all(
+      options.map(async (option) => {
+        const projected = option as typeof option & ShippingOptionProjection;
+        if (projected.provider_id !== DELIVERY_PROVIDER) return option;
+        const quote = await quoteFromLocation({
+          delivery,
+          locationId: projected.service_zone?.fulfillment_set?.location?.id,
+          optionData: projected.data,
+          address: cart.shipping_address,
+        });
+        return quote.ok
+          ? { ...option, amount: quote.amount, delivery_detail: quote.detail }
+          : { ...option, amount: undefined, delivery_unavailable: quote.reason };
+      }),
+    );
+  }
   res.setHeader("cache-control", "private, no-store");
   res.json({ shipping_options: shippingOptions });
 }

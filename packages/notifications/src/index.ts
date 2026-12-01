@@ -40,6 +40,8 @@ export {
   memberReceives,
   nextAllowedPushTime,
   parseDeviceInput,
+  parseWebPushToken,
+  WEB_PUSH_PREFIX,
   parsePreferencesInput,
   preferencesMatrix,
   quietHoursFromEnv,
@@ -68,6 +70,7 @@ export type {
   RecipientType,
   Rendered,
   Target,
+  WebPushSubscription,
 } from "./rules";
 export type {
   Actor,

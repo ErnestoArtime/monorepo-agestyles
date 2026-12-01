@@ -12,6 +12,7 @@ import {
 } from "@agestyles/ui-native";
 import { deliverCsv } from "../lib/inventory-movements";
 import { useBusiness } from "../context/business-context";
+import { confirmAction } from "../lib/confirm";
 import { useBusinessTheme } from "../hooks/use-business-theme";
 import {
   agentLink,
@@ -678,11 +679,18 @@ export default function CommissionsScreen() {
                 <Pressable
                   disabled={!!busy}
                   onPress={() =>
-                    void run(
-                      rule.id,
-                      () => request(`${COMMISSIONS.rules}/${rule.id}`, "DELETE"),
-                      "Comisión del producto eliminada.",
-                      "No se pudo eliminar la comisión.",
+                    void confirmAction(
+                      "¿Eliminar la comisión de este producto? Esta acción no se puede deshacer.",
+                      "Sí, eliminar",
+                    ).then(
+                      (ok) =>
+                        ok &&
+                        run(
+                          rule.id,
+                          () => request(`${COMMISSIONS.rules}/${rule.id}`, "DELETE"),
+                          "Comisión del producto eliminada.",
+                          "No se pudo eliminar la comisión.",
+                        ),
                     )
                   }
                   accessibilityRole="button"

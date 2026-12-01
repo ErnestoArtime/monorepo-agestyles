@@ -115,12 +115,6 @@ export function PaymentStep({
                 {formatPrice(cart.shipping_total || 0, cart.currency_code)}
               </Text>
             </View>
-            <View style={styles.summaryRow}>
-              <Text style={[styles.summaryLabel, { color: colors.text }]}>Impuesto</Text>
-              <Text style={[styles.summaryValue, { color: colors.text }]}>
-                {formatPrice(cart.tax_total || 0, cart.currency_code)}
-              </Text>
-            </View>
             <View style={[styles.summaryRow, styles.totalRow, { borderTopColor: colors.border }]}>
               <Text style={[styles.totalLabel, { color: colors.text }]}>Total</Text>
               <Text style={[styles.totalValue, { color: colors.tint }]}>

@@ -7,10 +7,12 @@ import { useBusinessTheme } from "../hooks/use-business-theme";
 import { useResponsive } from "../hooks/use-responsive";
 
 const SECTIONS = [
+  { value: "/admin/resumen", label: "Resumen" },
   { value: "/admin/avisos", label: "Avisos" },
   { value: "/admin/usuarios", label: "Usuarios" },
   { value: "/admin/tiendas", label: "Tiendas" },
   { value: "/admin/pedidos", label: "Pedidos" },
+  { value: "/admin/entregas", label: "Entregas" },
   { value: "/admin/revision", label: "Revisión" },
   { value: "/admin/portada", label: "Portada" },
   { value: "/admin/codificadores", label: "Codificadores" },

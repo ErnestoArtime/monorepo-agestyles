@@ -1,3 +1,9 @@
+import { validPoint, type GeoPoint } from "@agestyles/api-client/delivery";
+import {
+  findMunicipality,
+  HAVANA_COUNTRY_CODE,
+  HAVANA_PROVINCE,
+} from "@agestyles/api-client/havana";
 import type { HttpTypes } from "@medusajs/types";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { sdk } from "../config";
@@ -12,6 +18,8 @@ export type AddressFields = {
   postalCode: string;
   countryCode: string;
   phone: string;
+  /** Point marked on the map, used by stores that price delivery by distance (AG-77). */
+  location?: GeoPoint | null;
 };
 
 export type SavedAddress = HttpTypes.StoreCustomerAddress;
@@ -35,6 +43,7 @@ export function fieldsFromSaved(saved: SavedAddress): AddressFields {
     postalCode: saved.postal_code ?? "",
     countryCode: saved.country_code ?? "",
     phone: saved.phone ?? "",
+    location: validPoint((saved.metadata as { location?: unknown } | null)?.location),
   };
 }
 
@@ -44,23 +53,25 @@ export function savedFromFields(fields: AddressFields, name?: string) {
     first_name: fields.firstName.trim(),
     last_name: fields.lastName.trim(),
     address_1: fields.address.trim(),
-    city: fields.city.trim(),
+    city: findMunicipality(fields.city) ?? fields.city.trim(),
+    province: HAVANA_PROVINCE,
     postal_code: fields.postalCode.trim(),
-    country_code: fields.countryCode.trim().toLowerCase() || undefined,
+    country_code: fields.countryCode.trim().toLowerCase() || HAVANA_COUNTRY_CODE,
     phone: fields.phone.trim(),
+    metadata: fields.location ? { location: fields.location } : null,
   };
 }
 
 /** One line to recognise an address: street, city and who receives it. */
 export function addressSummary(saved: SavedAddress) {
   const who = [saved.first_name, saved.last_name].filter(Boolean).join(" ");
-  return [saved.address_1, saved.city, saved.postal_code, who].filter(Boolean).join(" · ");
+  return [saved.address_1, saved.city, who].filter(Boolean).join(" · ");
 }
 
 export function missingAddressField(fields: AddressFields): string | null {
   if (!fields.firstName.trim()) return "Escribe el nombre de quien recibe.";
   if (!fields.address.trim()) return "Escribe la dirección.";
-  if (!fields.city.trim()) return "Escribe la ciudad.";
+  if (!findMunicipality(fields.city)) return "Elige el municipio de La Habana.";
   if (!fields.phone.trim()) return "Escribe un teléfono de contacto.";
   return null;
 }

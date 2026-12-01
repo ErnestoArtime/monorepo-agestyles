@@ -7,6 +7,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { Image, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import { OperationList, Section } from "../components/operation-list";
 import { useBusiness } from "../context/business-context";
+import { confirmAction } from "../lib/confirm";
 import { useBusinessTheme } from "../hooks/use-business-theme";
 
 type StoreSection = { id: string; name: string; product_ids: string[] };
@@ -206,7 +207,12 @@ export default function StoreSectionsScreen() {
                 <IconButton
                   icon="trash"
                   label="Eliminar"
-                  onPress={() => change(sections.filter((s) => s.id !== section.id))}
+                  onPress={() =>
+                    void confirmAction(
+                      `¿Eliminar la sección «${section.name}»? Esta acción no se puede deshacer.`,
+                      "Sí, eliminar",
+                    ).then((ok) => ok && change(sections.filter((s) => s.id !== section.id)))
+                  }
                 />
               </View>
             ) : null}

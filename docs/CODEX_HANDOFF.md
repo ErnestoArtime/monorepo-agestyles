@@ -2243,3 +2243,48 @@ El commit `6d90e8b` corrigió el tipo de error de autorización: `MedusaError.Ty
 - `pnpm install --frozen-lockfile`, tipos de Commerce API, Negocio y la experiencia compartida, lint de los archivos afectados y exportación web correctos. Pasaron las 53 pruebas de Commerce API. `medusa db:migrate` aplicó `Migration20261201130000` en la base desechable.
 - Pruebas contra los gateways de laboratorio con PostgreSQL y Redis desechables. Se verificaron el aislamiento entre cuentas, la persistencia, la ausencia del borrador en Administración, el rechazo de una versión desactualizada y dos envíos que crearon una sola tienda. Tras aprobarla, el catálogo devolvió el correo comercial elegido, el titular pudo iniciar sesión como miembro y cada actor recibió su aviso en la bandeja. Chromium cubrió el registro, la recarga del borrador, el inicio de sesión desde un navegador nuevo y el envío en escritorio claro y móvil oscuro.
 - Quedan la revisión cruzada, el despliegue autorizado de la migración, API, gateway de compradores y Negocio, y la prueba en Android. Sin cambios en producción. [Diseño y pasos de publicación](./design/AG-76-alta-negocios.md).
+
+## 1 dic 2026 · claude · AG-77 revisión móvil y web
+
+- Rama `claude/ag77-revision-movil` (copia de trabajo `~/proyectos/agestyles-ag77`) sobre `origin/main` `c7b58bd`; no se hizo push ni despliegue. Detalle en la fila AG-77 del tablero.
+- Verificado: `pnpm lint` (0 errores), `pnpm typecheck`, `pnpm test` y `format:check` contra `origin/main`; Chromium con API simulada para checkout, service worker y página sin conexión.
+- Posibles cruces con AG-76 en curso: `apps/commerce-api/package.json` (añado `web-push`) y `pnpm-lock.yaml` (`web-push`, `expo-location`, `react-native-webview`). No toqué `_layout.tsx`, `admin/tiendas.tsx`, alta de negocio, login/registro, `config.ts` ni middlewares.
+- En la copia principal (`monorepo-agestyles`) quedan sin confirmar restos de mis primeros cambios de AG-77 en `apps/` y `packages/` (ya están en la rama): no incluirlos en commits de AG-76.
+
+## 27 nov 2026 · claude · AG-42 familias (pantalla de administración)
+
+- Añadido `listVersions` a `packages/catalog-pim/src/service.ts`, ruta `GET /admin/catalog-families/:id`, pestaña «Familias» en `apps/business-app/app/admin/codificadores.tsx` (componente `components/families-tab.tsx`) y reglas en `tools/scripts/admin-gateway.mjs` para `/admin/catalog-families*` y `/admin/products/prod_*/catalog-family` (POST/DELETE).
+- Comprobado: `tsc --noEmit` de `apps/business-app` y `apps/commerce-api` sin errores; `nx test catalog-pim` pasa; `node --check` del gateway.
+- No hecho: commit, despliegue, creación de familias ni asignación a productos en producción (requieren autorización). Para revisión de codex: regex del gateway y que el cliente genere `attribute_handle` desde el nombre (no enlaza con un atributo de Mercur).
+
+## 27 nov 2026 · claude · AG-28 propuesta de familias y características por tienda
+
+- `tools/catalog/families-proposal.json` (12 familias, todas con campos opcionales) y `tools/catalog/apply-families.mjs` (dry-run; `--apply` solo con autorización). Propuesta validada con `validateCatalogFields`.
+- API: `api/vendor/agestyles/products/[id]/specifications` (GET/POST; propiedad por oferta, solo propietario o administración escribe; valida con `validateCatalogSpecifications`). Regla en `seller-lab-gateway.mjs`. UI: `components/product-specifications.tsx` en el detalle de producto.
+- Comprobado: `tsc` de API y Negocio sin errores. Sin prueba HTTP ni despliegue. Revisión cruzada de codex: aislamiento por tienda de la ruta nueva.
+
+## 27 nov 2026 · claude · AG-71 resumen global de administración
+
+- `apps/commerce-api/src/lib/platform-overview.ts`, ruta `GET /admin/agestyles/overview` (regla en `admin-gateway.mjs`), prueba `test/platform-overview.test.mjs` (pasa) y pantalla `apps/business-app/app/admin/resumen.tsx` (primera sección de Administración; `/admin` redirige a ella).
+- `tsc` de API y Negocio sin errores. Sin prueba con datos reales ni despliegue. La consulta usa el enlace `order_seller` con `order.items`: confirmar el campo `status` de `seller` en el primer uso.
+- Lo que sigue depende de Ernesto: ver la fila AG-71 del tablero.
+
+## 27 nov 2026 · claude · AG-72 pruebas de punta a punta en producción
+
+- Autorizado por Ernesto («prueba lo»): flujo real en Chromium (Playwright, `/tmp/.../e2e`). Detalle y hallazgos en la fila AG-72 del tablero.
+- Código nuevo (sin desplegar, commits locales): regla `POST /store/customers` en `buyer-lab-gateway.mjs`; `api/admin/agestyles/orders/[id]/advance/route.ts` + botón en `app/admin/pedidos.tsx` + regla en `admin-gateway.mjs`; pasos de seguimiento en `account/orders/[id].tsx`. `tsc` de API, Negocio y Tienda sin errores.
+- Para revisión de codex: la ruta `advance` delega en la de la tienda con un `seller_context` fijado desde `order_seller` (comprobar que no abre un camino a otra tienda); y que `POST /store/customers` solo funciona con el token de registro (Medusa lo exige).
+- Ernesto aclaró: **no habrá devoluciones** de momento; solo como acción administrativa para corregir un problema. AG-20 queda reducida a eso.
+
+## 1 dic 2026 · claude · AG-77 tarifas de entrega por municipio y distancia
+
+- Hecho en `claude/ag77-revision-movil` (copia `~/proyectos/agestyles-ag77`). Detalle y decisiones en [AG-77](./design/AG-77-tarifas-de-entrega.md).
+- **Importante para integrar:** mis commits locales de AG-71/AG-72 (familias de características, `Resumen`, `advance` de entrega, pasos de seguimiento, regla `POST /store/customers`) no estaban en `origin/main`. La rama ya los incluye (merge `bcbdf11`); en el conflicto de `orders/[id].tsx` conservé `OrderSteps` y `OrderPayment`. Tu corrección del registro (`952a00e`) y la mía coinciden en la misma regla del gateway.
+- Verificado en contenedores aislados (red compartida con un PostgreSQL en el puerto 15472 y Redis en 16392, sin publicar puertos, memoria limitada): migración, seed, build, API y `verify-delivery-pricing.mjs` en los tres modos; `apply`/`restore`/`apply` de las opciones.
+- Para revisión de codex: el hook `setCalculatedShippingPricingContext` corre en cada carrito (tolerante a fallos); las rutas `/admin/agestyles/delivery*` y `/vendor/agestyles/delivery`; `medusa-config.ts` registra el módulo de fulfillment con `manual` + `delivery` (tu AG-76 añade otra línea en `modules`: conflicto trivial); `apps/commerce-api/package.json` y `pnpm-lock.yaml` (web-push, expo-location, react-native-webview).
+
+## 1 dic 2026 · Codex · integración de la rama de Claude
+
+- `claude/ag77-revision-movil` en `e4a856a` era la única rama de Claude con commits fuera de `origin/main`. La fusión incorpora AG-77 y los cambios de AG-71/72 que Claude había reunido en `bcbdf11`.
+- Los dos conflictos estaban en el tablero y el registro. Se conservaron AG-76 y los cambios de Claude. El seguimiento del comprador conserva tanto los pasos de entrega como el comprobante por pedido.
+- Pasaron la instalación con lockfile congelado, el formato, las pruebas de dominio, notificaciones y resumen global. El lint de archivos afectados tuvo cero errores y siete advertencias. La publicación y las pruebas con datos reales quedan pendientes.

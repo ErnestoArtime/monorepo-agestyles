@@ -57,6 +57,9 @@ export default function AdminOrdersScreen() {
     typeof pedido === "string" && /^order_[a-z0-9_-]+$/i.test(pedido) ? pedido : null;
   const [detail, setDetail] = useState<Order | null>(null);
   const [detailError, setDetailError] = useState("");
+  const [reloadDetail, setReloadDetail] = useState(0);
+  const [advancing, setAdvancing] = useState(false);
+  const [confirmAdvance, setConfirmAdvance] = useState(false);
   const [orders, setOrders] = useState<Order[]>([]);
   const [payments, setPayments] = useState<ManualPayment[]>([]);
   const [loading, setLoading] = useState(true);
@@ -136,7 +139,22 @@ export default function AdminOrdersScreen() {
     return () => {
       active = false;
     };
-  }, [adminRequest, detailId]);
+  }, [adminRequest, detailId, reloadDetail]);
+
+  async function advanceOrder() {
+    setConfirmAdvance(false);
+    if (!detailId) return;
+    setAdvancing(true);
+    try {
+      await adminRequest(`/admin/agestyles/orders/${detailId}/advance`, "POST", {});
+      setReloadDetail((value) => value + 1);
+      void load();
+    } catch (cause) {
+      setDetailError(adminError(cause, "No se pudo avanzar la entrega."));
+    } finally {
+      setAdvancing(false);
+    }
+  }
 
   const orderNumber = (orderId: string) =>
     orders.find((order) => order.id === orderId)?.display_id ?? orderId.slice(-6);
@@ -316,7 +334,24 @@ export default function AdminOrdersScreen() {
           onClose={() => router.setParams({ pedido: "" })}
         >
           {detail ? (
-            <OrderDetails order={detail} />
+            <>
+              <OrderDetails order={detail} />
+              {detail.status !== "canceled" &&
+              !["delivered", "canceled"].includes(detail.fulfillment_status ?? "") ? (
+                <View style={styles.pad}>
+                  <Button
+                    title="Avanzar entrega (administración)"
+                    variant="secondary"
+                    loading={advancing}
+                    onPress={() => setConfirmAdvance(true)}
+                  />
+                  <Text style={styles.muted}>
+                    Lleva el pedido a su siguiente etapa en nombre de la tienda: preparar, listo,
+                    despachado, entregado.
+                  </Text>
+                </View>
+              ) : null}
+            </>
           ) : (
             <Text accessibilityLiveRegion="polite" style={[styles.muted, styles.pad]}>
               {detailError || "Cargando el detalle…"}
@@ -324,6 +359,19 @@ export default function AdminOrdersScreen() {
           )}
         </ManagementPanel>
       ) : null}
+
+      <ConfirmDialog
+        visible={confirmAdvance}
+        tone="warning"
+        title="Avanzar entrega"
+        message="Se registrará la siguiente etapa de entrega de este pedido como si la tienda la hubiera hecho. El comprador recibirá el aviso. ¿Continuar?"
+        primary={{
+          label: "Avanzar",
+          onPress: () => void advanceOrder(),
+        }}
+        secondary={{ label: "Cancelar", onPress: () => setConfirmAdvance(false) }}
+        onClose={() => setConfirmAdvance(false)}
+      />
 
       <ConfirmDialog
         visible={!!verify}

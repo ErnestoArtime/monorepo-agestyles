@@ -179,6 +179,12 @@ export function WebSidebar({
           match: (p) => p.startsWith("/store-info"),
         },
         {
+          label: "Entrega a domicilio",
+          icon: "truck",
+          href: "/store-delivery",
+          match: (p) => p.startsWith("/store-delivery"),
+        },
+        {
           label: "Portada de mi tienda",
           icon: "home",
           href: "/store-home",
@@ -242,6 +248,12 @@ export function WebSidebar({
     title: "Administración",
     items: [
       {
+        label: "Resumen",
+        icon: "chart",
+        href: "/admin/resumen",
+        match: (p) => p.startsWith("/admin/resumen"),
+      },
+      {
         label: "Avisos",
         icon: "bell",
         href: "/admin/avisos",
@@ -264,6 +276,12 @@ export function WebSidebar({
         icon: "list",
         href: "/admin/pedidos",
         match: (p) => p.startsWith("/admin/pedidos"),
+      },
+      {
+        label: "Entregas",
+        icon: "truck",
+        href: "/admin/entregas",
+        match: (p) => p.startsWith("/admin/entregas"),
       },
       {
         label: "Productos en revisión",

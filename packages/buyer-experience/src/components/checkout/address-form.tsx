@@ -1,88 +1,80 @@
-import { IconSymbol } from "../ui/icon-symbol";
+import { findMunicipality, HAVANA_MUNICIPALITIES } from "@agestyles/api-client/havana";
+import { Button, MapPicker, useToast, currentPosition, type MapPoint } from "@agestyles/ui-native";
 import { Colors } from "../../constants/theme";
 import { useColorScheme } from "../../hooks/use-color-scheme";
-import type { HttpTypes } from "@medusajs/types";
 import { Picker } from "@react-native-picker/picker";
 import React, { useRef, useState } from "react";
-import { Modal, Platform, StyleSheet, Text, TextInput, TouchableOpacity, View } from "react-native";
+import { Linking } from "react-native";
+import { Platform, StyleSheet, Text, TextInput, View } from "react-native";
 
 interface AddressFormProps {
   firstName: string;
   lastName: string;
   address: string;
+  /** Municipality of La Habana, kept in the address `city`. */
   city: string;
-  postalCode: string;
-  countryCode: string;
   phone: string;
-  countries: HttpTypes.StoreRegionCountry[];
+  /** Point marked on the map (optional); stores that price delivery by distance need it. */
+  location?: MapPoint | null;
+  onLocationChange?: (point: MapPoint | null) => void;
   onFirstNameChange: (value: string) => void;
   onLastNameChange: (value: string) => void;
   onAddressChange: (value: string) => void;
   onCityChange: (value: string) => void;
-  onPostalCodeChange: (value: string) => void;
-  onCountryCodeChange: (value: string) => void;
   onPhoneChange: (value: string) => void;
 }
 
+/** Delivery address inside La Habana: who receives it, street, municipality and phone. */
 export function AddressForm({
   firstName,
   lastName,
   address,
   city,
-  postalCode,
-  countryCode,
   phone,
-  countries,
+  location,
+  onLocationChange,
   onFirstNameChange,
   onLastNameChange,
   onAddressChange,
   onCityChange,
-  onPostalCodeChange,
-  onCountryCodeChange,
   onPhoneChange,
 }: AddressFormProps) {
   const colorScheme = useColorScheme();
   const colors = Colors[colorScheme ?? "light"];
-  const [showPicker, setShowPicker] = useState(false);
-  const [tempCountryCode, setTempCountryCode] = useState(countryCode);
-
-  // Create refs for each input field
   const lastNameRef = useRef<TextInput>(null);
   const addressRef = useRef<TextInput>(null);
-  const cityRef = useRef<TextInput>(null);
-  const postalCodeRef = useRef<TextInput>(null);
-  const phoneRef = useRef<TextInput>(null);
+  const municipality = findMunicipality(city) ?? "";
+  const toast = useToast();
+  const [mapOpen, setMapOpen] = useState(Boolean(location));
 
-  const selectedCountry = countries.find((c) => (c.iso_2 || c.id) === countryCode);
-  const selectedCountryName = selectedCountry
-    ? selectedCountry.display_name ||
-      selectedCountry.name ||
-      selectedCountry.iso_2 ||
-      selectedCountry.id
-    : "Seleccionar país";
-
-  const handleDone = () => {
-    onCountryCodeChange(tempCountryCode);
-    setShowPicker(false);
-    // Focus phone field after country selection
-    setTimeout(() => phoneRef.current?.focus(), 100);
-  };
-
-  const handleCancel = () => {
-    setTempCountryCode(countryCode);
-    setShowPicker(false);
-  };
+  async function locateMe() {
+    const result = await currentPosition();
+    if (result.ok) {
+      onLocationChange?.({ lat: result.lat, lng: result.lng });
+      setMapOpen(true);
+      return toast.show("Ubicación colocada en el mapa.", "success");
+    }
+    toast.show(
+      result.reason === "unavailable"
+        ? "No se pudo obtener tu ubicación. Márcala en el mapa."
+        : result.reason === "blocked"
+          ? "El permiso de ubicación está bloqueado. Actívalo en los ajustes."
+          : "Necesitamos el permiso de ubicación para usar tu posición.",
+      "error",
+      result.reason === "blocked"
+        ? { label: "Ajustes", onPress: () => void Linking.openSettings().catch(() => undefined) }
+        : { label: "Reintentar", onPress: () => void locateMe() },
+    );
+  }
+  const field = [styles.input, { color: colors.text, borderColor: colors.icon + "30" }];
 
   return (
     <>
       <View style={styles.row}>
         <TextInput
-          style={[
-            styles.input,
-            styles.halfInput,
-            { color: colors.text, borderColor: colors.icon + "30" },
-          ]}
+          style={[field, styles.halfInput]}
           placeholder="Nombre"
+          accessibilityLabel="Nombre"
           placeholderTextColor={colors.icon}
           value={firstName}
           onChangeText={onFirstNameChange}
@@ -91,12 +83,9 @@ export function AddressForm({
         />
         <TextInput
           ref={lastNameRef}
-          style={[
-            styles.input,
-            styles.halfInput,
-            { color: colors.text, borderColor: colors.icon + "30" },
-          ]}
+          style={[field, styles.halfInput]}
           placeholder="Apellido"
+          accessibilityLabel="Apellido"
           placeholderTextColor={colors.icon}
           value={lastName}
           onChangeText={onLastNameChange}
@@ -107,112 +96,62 @@ export function AddressForm({
 
       <TextInput
         ref={addressRef}
-        style={[styles.input, { color: colors.text, borderColor: colors.icon + "30" }]}
-        placeholder="Dirección"
+        style={field}
+        placeholder="Calle, número y entrecalles"
+        accessibilityLabel="Dirección"
         placeholderTextColor={colors.icon}
         value={address}
         onChangeText={onAddressChange}
-        returnKeyType="next"
-        onSubmitEditing={() => cityRef.current?.focus()}
       />
 
-      <View style={styles.row}>
-        <TextInput
-          ref={cityRef}
+      <Text style={[styles.label, { color: colors.icon }]}>Municipio de La Habana</Text>
+      <View style={[styles.pickerBox, { borderColor: colors.icon + "30" }]}>
+        <Picker
+          accessibilityLabel="Municipio de La Habana"
+          selectedValue={municipality}
+          onValueChange={(value) => onCityChange(String(value))}
+          dropdownIconColor={colors.icon}
           style={[
-            styles.input,
-            styles.halfInput,
-            { color: colors.text, borderColor: colors.icon + "30" },
+            styles.picker,
+            { color: colors.text },
+            Platform.OS === "web" && { backgroundColor: colors.background },
           ]}
-          placeholder="Ciudad"
-          placeholderTextColor={colors.icon}
-          value={city}
-          onChangeText={onCityChange}
-          returnKeyType="next"
-          onSubmitEditing={() => postalCodeRef.current?.focus()}
-        />
-        <TextInput
-          ref={postalCodeRef}
-          style={[
-            styles.input,
-            styles.halfInput,
-            { color: colors.text, borderColor: colors.icon + "30" },
-          ]}
-          placeholder="Código postal"
-          placeholderTextColor={colors.icon}
-          value={postalCode}
-          onChangeText={onPostalCodeChange}
-          returnKeyType="next"
-          onSubmitEditing={() => {
-            setTempCountryCode(countryCode);
-            setShowPicker(true);
-          }}
-        />
+        >
+          <Picker.Item label="Elige el municipio" value="" />
+          {HAVANA_MUNICIPALITIES.map((name) => (
+            <Picker.Item key={name} label={name} value={name} />
+          ))}
+        </Picker>
       </View>
 
-      <TouchableOpacity
-        style={[styles.input, styles.pickerButton, { borderColor: colors.icon + "30" }]}
-        onPress={() => {
-          setTempCountryCode(countryCode);
-          setShowPicker(true);
-        }}
-      >
-        <Text style={[styles.pickerButtonText, { color: countryCode ? colors.text : colors.icon }]}>
-          {selectedCountryName}
-        </Text>
-        <IconSymbol size={20} name="chevron.down" color={colors.icon} />
-      </TouchableOpacity>
-
-      <Modal
-        visible={showPicker}
-        transparent={true}
-        animationType="none"
-        onRequestClose={handleCancel}
-      >
-        <TouchableOpacity style={styles.modalOverlay} activeOpacity={1} onPress={handleCancel}>
-          <TouchableOpacity
-            activeOpacity={1}
-            style={[styles.modalContent, { backgroundColor: colors.background }]}
-            onPress={(e) => e.stopPropagation()}
-          >
-            <View style={[styles.modalHeader, { borderBottomColor: colors.icon + "30" }]}>
-              <TouchableOpacity onPress={handleCancel}>
-                <Text style={[styles.modalButton, { color: colors.tint }]}>Cancelar</Text>
-              </TouchableOpacity>
-              <Text style={[styles.modalTitle, { color: colors.text }]}>Seleccionar país</Text>
-              <TouchableOpacity onPress={handleDone}>
-                <Text style={[styles.modalButton, { color: colors.tint }]}>Listo</Text>
-              </TouchableOpacity>
-            </View>
-            <Picker
-              selectedValue={tempCountryCode}
-              onValueChange={(value) => {
-                setTempCountryCode(value);
-                if (Platform.OS === "android") {
-                  onCountryCodeChange(value);
-                  setShowPicker(false);
-                  // Focus phone field after country selection on Android
-                  setTimeout(() => phoneRef.current?.focus(), 100);
-                }
-              }}
-              style={[styles.picker, Platform.OS === "android" && { color: colors.text }]}
-              itemStyle={Platform.OS === "ios" ? styles.pickerItemIOS : undefined}
-            >
-              <Picker.Item label="Seleccionar país" value="" enabled={false} />
-              {countries.map((country) => {
-                const code = country.iso_2 || country.id;
-                const name = country.display_name || country.name || country.iso_2 || country.id;
-                return <Picker.Item key={code} label={name} value={code} />;
-              })}
-            </Picker>
-          </TouchableOpacity>
-        </TouchableOpacity>
-      </Modal>
+      {onLocationChange ? (
+        <View style={styles.mapBox}>
+          <Text style={[styles.label, { color: colors.icon }]}>
+            Ubicación en el mapa (opcional). Algunas tiendas calculan la entrega por distancia.
+          </Text>
+          <View style={styles.mapActions}>
+            <Button
+              title={mapOpen ? "Ocultar mapa" : "Marcar en el mapa"}
+              variant="secondary"
+              onPress={() => setMapOpen((value) => !value)}
+            />
+            <Button title="Usar mi ubicación" variant="secondary" onPress={() => void locateMe()} />
+          </View>
+          {mapOpen ? (
+            <MapPicker value={location ?? null} onChange={(point) => onLocationChange(point)} />
+          ) : null}
+          {location ? (
+            <Text style={[styles.label, { color: colors.icon }]}>
+              Punto marcado. Puedes moverlo en el mapa.
+            </Text>
+          ) : null}
+        </View>
+      ) : null}
 
       <TextInput
-        ref={phoneRef}
-        style={[styles.input, { color: colors.text, borderColor: colors.icon + "30" }]}
+        style={field}
         placeholder="Número de teléfono"
+        accessibilityLabel="Número de teléfono"
         placeholderTextColor={colors.icon}
         value={phone}
         onChangeText={onPhoneChange}
@@ -237,46 +176,17 @@ const styles = StyleSheet.create({
   },
   halfInput: {
     flex: 1,
+    minWidth: 0,
   },
-  pickerButton: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-  },
-  pickerButtonText: {
-    fontSize: 16,
-    flex: 1,
-  },
-  modalOverlay: {
-    flex: 1,
-    backgroundColor: "rgba(0, 0, 0, 0.5)",
-    justifyContent: "flex-end",
-  },
-  modalContent: {
-    borderTopLeftRadius: 20,
-    borderTopRightRadius: 20,
-    maxHeight: "50%",
-  },
-  modalHeader: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-    padding: 16,
-    borderBottomWidth: 1,
-  },
-  modalTitle: {
-    fontSize: 18,
-    fontWeight: "600",
-  },
-  modalButton: {
-    fontSize: 16,
-    fontWeight: "600",
-  },
+  label: { fontSize: 13, marginBottom: 6 },
+  mapBox: { gap: 8, marginBottom: 12 },
+  mapActions: { flexDirection: "row", gap: 8, flexWrap: "wrap" },
+  pickerBox: { borderWidth: 1, borderRadius: 8, marginBottom: 12, overflow: "hidden" },
   picker: {
     width: "100%",
-    height: Platform.OS === "ios" ? 250 : 48,
-  },
-  pickerItemIOS: {
-    height: 200,
+    height: Platform.OS === "web" ? 46 : 54,
+    borderWidth: 0,
+    paddingHorizontal: 8,
+    fontSize: 16,
   },
 });

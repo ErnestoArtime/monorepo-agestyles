@@ -10,13 +10,14 @@ import {
   type StoreInfo,
 } from "@agestyles/api-client/store-info";
 import { useNotice } from "../hooks/use-notice";
-import { AppSwitch, Button } from "@agestyles/ui-native";
+import { AppSwitch, Button, MapPicker, useToast } from "@agestyles/ui-native";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { StyleSheet, Text, TextInput, View, type KeyboardTypeOptions } from "react-native";
+import { Linking, StyleSheet, Text, TextInput, View, type KeyboardTypeOptions } from "react-native";
 import { OperationList, Section } from "./operation-list";
 import { useBusinessTheme, type BusinessTheme } from "../hooks/use-business-theme";
 import { useResponsive } from "../hooks/use-responsive";
 import { serverMessage } from "../lib/admin";
+import { currentPosition } from "../lib/geolocate";
 
 /**
  * «Información de la tienda» (AG-55): how the store serves orders, how to reach it, where it is,
@@ -184,6 +185,7 @@ export function StoreInfoEditor({ title, subtitle, backLabel, load, save }: Stor
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useNotice();
+  const toast = useToast();
   const [dirty, setDirty] = useState(false);
 
   const refresh = useCallback(async () => {
@@ -233,27 +235,38 @@ export function StoreInfoEditor({ title, subtitle, backLabel, load, save }: Stor
     }
   }
 
-  function useMyLocation() {
-    const geo = typeof navigator !== "undefined" ? navigator.geolocation : undefined;
-    if (!geo) {
-      setError("Este dispositivo no permite obtener la ubicación. Escribe las coordenadas.");
+  async function locateStore() {
+    const result = await currentPosition();
+    if (result.ok) {
+      setDraft((current) => ({
+        ...current,
+        lat: result.lat.toFixed(6),
+        lng: result.lng.toFixed(6),
+      }));
+      setDirty(true);
+      toast.show("Ubicación actual colocada en el mapa.", "success");
       return;
     }
-    geo.getCurrentPosition(
-      (position) => {
-        setDraft((current) => ({
-          ...current,
-          lat: position.coords.latitude.toFixed(6),
-          lng: position.coords.longitude.toFixed(6),
-        }));
-        setDirty(true);
-        setError("");
-      },
-      () =>
-        setError("No se pudo obtener la ubicación. Revisa el permiso o escribe las coordenadas."),
-      { timeout: 10_000 },
+    toast.show(
+      result.reason === "unavailable"
+        ? "No se pudo obtener la ubicación. Elígela en el mapa."
+        : result.reason === "blocked"
+          ? "El permiso de ubicación está bloqueado. Actívalo en los ajustes."
+          : "Necesitamos el permiso de ubicación para usar tu posición.",
+      "error",
+      result.reason === "blocked"
+        ? { label: "Ajustes", onPress: () => void Linking.openSettings().catch(() => undefined) }
+        : { label: "Reintentar", onPress: () => void locateStore() },
     );
   }
+
+  const mapPoint = useMemo(() => {
+    const lat = Number(draft.lat);
+    const lng = Number(draft.lng);
+    return draft.lat && draft.lng && Number.isFinite(lat) && Number.isFinite(lng)
+      ? { lat, lng }
+      : null;
+  }, [draft.lat, draft.lng]);
 
   const preview = useMemo(() => {
     if (!draft.publishHours) return null;
@@ -424,7 +437,24 @@ export function StoreInfoEditor({ title, subtitle, backLabel, load, save }: Stor
           dirección.
         </Text>
         {canEdit ? (
-          <Button title="Usar mi ubicación actual" variant="secondary" onPress={useMyLocation} />
+          <>
+            <Button
+              title="Usar mi ubicación actual"
+              variant="secondary"
+              onPress={() => void locateStore()}
+            />
+            <MapPicker
+              value={mapPoint}
+              onChange={(point) => {
+                setDraft((current) => ({
+                  ...current,
+                  lat: point.lat.toFixed(6),
+                  lng: point.lng.toFixed(6),
+                }));
+                setDirty(true);
+              }}
+            />
+          </>
         ) : null}
       </View>
     </Section>
