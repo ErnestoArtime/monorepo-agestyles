@@ -2195,6 +2195,11 @@ El commit `6d90e8b` corrigió el tipo de error de autorización: `MedusaError.Ty
 - **Dificultad:** Gradle moría («daemon disappeared») por memoria: el VPS tiene ~2,5 GB libres y el swap lleno. Se resolvió con la compilación nativa a un solo trabajo (`ninja -j1`, envoltorio temporal del SDK ya restaurado) y Gradle a 1 GB. Quedan directorios generados `apps/{buyer,business}-app/android-*` sin versionar (excluidos con `.git/info/exclude`); se pueden borrar.
 - **No comprobado:** nada de AG-69 ni AG-70 en un Android real; seguir una tienda con cuenta real y recibir el aviso de producto nuevo; los toasts de Negocio con datos reales.
 
+## Codex · AG-72, registro de compradores
+
+- Separada de `b7f0c35` la regla `POST /store/customers` sobre el commit publicado `fded4a2`. Medusa exige autenticación de cliente o token de registro sin perfil previo. Una instancia temporal del gateway contra el laboratorio comprobó CORS, rechazo sin token y el flujo de alta, login y lectura del perfil de una cuenta ficticia.
+- Desplegada únicamente la regla del gateway de compradores. Se comprobó que el archivo en el VPS era idéntico al probado y se guardó una configuración de reversión privada. La solicitud preflight de producción pasó de 404 a 204. POST con clave publicable sin token devuelve 401; origen ajeno 403; método GET 404; portada Tienda 200. No se creó una cuenta en producción. Los cuatro commits locales y ediciones ajenas quedan en su checkout original.
+
 ## Turno 2026-12-01 — Codex: AG-73 comprobantes por tienda
 
 - En Tienda → Mis pedidos, cada pedido muestra el importe en su moneda y el contacto de la tienda para acordar el pago. El comprador indica método y referencia, adjunta una imagen y consulta si está en revisión, fue rechazada o quedó verificada. La configuración actual de contacto se conserva.

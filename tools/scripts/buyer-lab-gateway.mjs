@@ -102,6 +102,8 @@ const rules = [
   ["POST", /^\/store\/agestyles\/legacy-login$/],
   // Choose a new password from the emailed link (AG-19); the token travels as a bearer.
   ["POST", /^\/auth\/customer\/emailpass\/(reset-password|update)$/],
+  // Create the customer profile right after registering (the registration token travels as a bearer).
+  ["POST", /^\/store\/customers$/],
   ["GET POST", /^\/store\/customers\/me$/],
   // Saved delivery addresses of the signed-in customer (Mi cuenta and checkout).
   ["GET POST", /^\/store\/customers\/me\/addresses$/],
