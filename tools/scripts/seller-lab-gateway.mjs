@@ -89,6 +89,7 @@ const rules = [
   ["GET", /^\/vendor\/(orders|inventory-items)$/],
   ["GET", /^\/vendor\/orders\/order_[a-z0-9_-]+$/i],
   ["GET", /^\/vendor\/stock-locations$/],
+  ["GET POST", /^\/vendor\/agestyles\/pos$/],
   ["POST", /^\/vendor\/agestyles\/orders\/order_[a-z0-9_-]+\/fulfillments$/i],
   ["GET POST", /^\/vendor\/products\/[a-z0-9_-]+$/i],
   ["GET POST", /^\/vendor\/products\/[a-z0-9_-]+\/variants$/i],

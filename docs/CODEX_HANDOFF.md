@@ -2212,3 +2212,10 @@ El commit `6d90e8b` corrigió el tipo de error de autorización: `MedusaError.Ty
 - Integrados en `main` los commits del registro de clientes y los comprobantes de pago por tienda. Se conservaron las dos entradas de este registro al resolver el conflicto de fusión.
 - La auditoría del PR #8 reportó fallos en `cross-spawn` y React Router. El lockfile usa `cross-spawn` 7.1.0, `react-router` 7.18.5 y `react-router-dom` 7.18.5. La auditoría local con umbral alto pasó con siete resultados moderados y cero altos o críticos.
 - `AGENTS.md` recoge el flujo solicitado por Ernesto: integrar directamente en `main` y abrir PR solo por petición expresa. La publicación y migración de AG-73 conservan su propio paso de producción.
+
+## Turno 2026-12-01 — Codex: AG-74 punto de venta piloto
+
+- Negocio añade «Más → Punto de venta» a la tienda habilitada con permisos de pedidos. El operador selecciona almacén, productos y cobro manual, solicita el importe y ve el recibo al confirmar. El presupuesto se conserva localmente hasta conocer el resultado.
+- API `/vendor/agestyles/pos` y regla del gateway de vendedores. El POS usa el carrito y los flujos de precios, reserva, pedido, cobro manual y entrega de Medusa y Mercur. El token de presupuesto es opaco y está ligado al miembro y la tienda. El pedido lleva el canal `pos`. Activación por `AGESTYLES_POS_PILOT`, con tienda, región y recogida por almacén. Sin nueva migración.
+- Laboratorio desechable: con efectivo, repetir la misma referencia devolvió el mismo recibo y descontó una sola unidad. El checkout web y el POS compitieron por la última unidad y solo se confirmó el checkout web. Chromium comprobó una transferencia desde Negocio web, recarga con el presupuesto y recibo en pantalla estrecha con tema oscuro. Tipos de Negocio y API correctos, exportación web correcta.
+- Pendientes para el piloto operativo: revisión cruzada, activar tienda oficial, publicar API, gateway y Negocio, y probar en Android. Sin cambios en producción en este turno.

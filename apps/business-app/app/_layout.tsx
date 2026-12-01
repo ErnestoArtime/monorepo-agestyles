@@ -52,6 +52,7 @@ function Shell() {
       <Stack.Screen name="reset-password" options={{ headerShown: false }} />
       <Stack.Screen name="aceptar-invitacion" options={{ headerShown: false }} />
       {/* Page names for the phone header (Spanish; the route names are not user-facing). */}
+      <Stack.Screen name="pos" options={{ title: "Punto de venta" }} />
       <Stack.Screen name="analytics" options={{ title: "Análisis" }} />
       <Stack.Screen name="catalog-import" options={{ title: "Importar catálogo" }} />
       <Stack.Screen name="category-requests" options={{ title: "Solicitar categoría" }} />

@@ -1,3 +1,4 @@
+import { useEffect, useState } from "react";
 import { useOptionalNotifications } from "@agestyles/features-notifications";
 import { useRouter } from "expo-router";
 import { Alert, Pressable, StyleSheet, Text, View } from "react-native";
@@ -12,9 +13,26 @@ export default function MoreScreen() {
   const theme = useBusinessTheme();
   const styles = createStyles(theme);
   const router = useRouter();
-  const { seller, sellers, member, selectSeller, logout } = useBusiness();
+  const { seller, sellers, member, request, selectSeller, logout } = useBusiness();
   const unread = useOptionalNotifications()?.unreadCount ?? 0;
   const { admin } = useAdmin();
+  const [posSeller, setPosSeller] = useState<string | null>(null);
+  const salesRight = member?.permissions?.orders;
+  const maySell = member?.is_owner || salesRight === "edit" || salesRight === "manage";
+  useEffect(() => {
+    if (!seller || !maySell) return;
+    let active = true;
+    void request("/vendor/agestyles/pos")
+      .then(() => {
+        if (active) setPosSeller(seller.id);
+      })
+      .catch(() => {
+        if (active) setPosSeller(null);
+      });
+    return () => {
+      active = false;
+    };
+  }, [seller, maySell, request]);
   async function switchTo(item: Seller) {
     try {
       await selectSeller(item);
@@ -73,6 +91,13 @@ export default function MoreScreen() {
             title="Equipo y permisos"
             detail="Invita personas y administra su acceso."
             action={() => router.push("/(tabs)/team")}
+          />
+        ) : null}
+        {maySell && seller && posSeller === seller.id ? (
+          <Row
+            title="Punto de venta"
+            detail="Registra una venta presencial."
+            action={() => router.push("/pos")}
           />
         ) : null}
         <Row
