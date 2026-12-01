@@ -1,4 +1,5 @@
 import type { HttpTypes } from "@medusajs/types";
+import type { DeliveryUnavailable } from "@agestyles/domain/delivery";
 import type { StoreClient } from "./transport";
 
 export type { StoreClient } from "./transport";
@@ -15,6 +16,10 @@ export type Offer = {
 
 export type SellerShippingOption = HttpTypes.StoreCartShippingOption & {
   seller: { id: string; name: string };
+  /** Home delivery priced by municipality or distance (AG-77): what the price depends on. */
+  delivery_detail?: string | null;
+  /** Why this store cannot deliver to the address, when it cannot. */
+  delivery_unavailable?: DeliveryUnavailable;
 };
 
 export type ShippingOptions = Record<string, SellerShippingOption[]>;

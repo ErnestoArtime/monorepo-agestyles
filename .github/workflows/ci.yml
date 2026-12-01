@@ -275,6 +275,25 @@ jobs:
           AGESTYLES_LAB_SEEDED_PASSWORD: ci_lab_password_0123456789
         run: node apps/commerce-api/scripts/verify-store-follows.mjs
 
+      - name: Verify delivery pricing by municipality, distance and fixed over HTTP
+        env:
+          DATABASE_URL: postgres://agestyles_lab:0123456789abcdef@127.0.0.1:15472/agestyles_mercur_lab
+          REDIS_URL: redis://127.0.0.1:16392
+          JWT_SECRET: ci_jwt_0123456789abcdef0123456789abcdef
+          COOKIE_SECRET: ci_cookie_0123456789abcdef0123456789abcdef
+          EXPO_PUBLIC_MEDUSA_URL: http://127.0.0.1:19081
+          AGESTYLES_CI_DISPOSABLE: "true"
+        run: |
+          set -euo pipefail
+          for scenario in municipality distance fixed; do
+            docker run --rm --network host \
+              --env DATABASE_URL --env REDIS_URL --env JWT_SECRET --env COOKIE_SECRET \
+              --env DELIVERY_SCENARIO="${scenario}" \
+              agestyles/commerce-api:ci \
+              pnpm exec medusa exec ./src/scripts/setup-delivery-lab.ts
+            node apps/commerce-api/scripts/verify-delivery-pricing.mjs "${scenario}"
+          done
+
       - name: Verify variant removal permissions over HTTP on disposable data
         env:
           EXPO_PUBLIC_MEDUSA_URL: http://127.0.0.1:19081

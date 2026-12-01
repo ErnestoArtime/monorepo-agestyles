@@ -2268,3 +2268,10 @@ El commit `6d90e8b` corrigió el tipo de error de autorización: `MedusaError.Ty
 - Código nuevo (sin desplegar, commits locales): regla `POST /store/customers` en `buyer-lab-gateway.mjs`; `api/admin/agestyles/orders/[id]/advance/route.ts` + botón en `app/admin/pedidos.tsx` + regla en `admin-gateway.mjs`; pasos de seguimiento en `account/orders/[id].tsx`. `tsc` de API, Negocio y Tienda sin errores.
 - Para revisión de codex: la ruta `advance` delega en la de la tienda con un `seller_context` fijado desde `order_seller` (comprobar que no abre un camino a otra tienda); y que `POST /store/customers` solo funciona con el token de registro (Medusa lo exige).
 - Ernesto aclaró: **no habrá devoluciones** de momento; solo como acción administrativa para corregir un problema. AG-20 queda reducida a eso.
+
+## 1 dic 2026 · claude · AG-77 tarifas de entrega por municipio y distancia
+
+- Hecho en `claude/ag77-revision-movil` (copia `~/proyectos/agestyles-ag77`). Detalle y decisiones en [AG-77](./design/AG-77-tarifas-de-entrega.md).
+- **Importante para integrar:** mis commits locales de AG-71/AG-72 (familias de características, `Resumen`, `advance` de entrega, pasos de seguimiento, regla `POST /store/customers`) no estaban en `origin/main`. La rama ya los incluye (merge `bcbdf11`); en el conflicto de `orders/[id].tsx` conservé `OrderSteps` y `OrderPayment`. Tu corrección del registro (`952a00e`) y la mía coinciden en la misma regla del gateway.
+- Verificado en contenedores aislados (red compartida con un PostgreSQL en el puerto 15472 y Redis en 16392, sin publicar puertos, memoria limitada): migración, seed, build, API y `verify-delivery-pricing.mjs` en los tres modos; `apply`/`restore`/`apply` de las opciones.
+- Para revisión de codex: el hook `setCalculatedShippingPricingContext` corre en cada carrito (tolerante a fallos); las rutas `/admin/agestyles/delivery*` y `/vendor/agestyles/delivery`; `medusa-config.ts` registra el módulo de fulfillment con `manual` + `delivery` (tu AG-76 añade otra línea en `modules`: conflicto trivial); `apps/commerce-api/package.json` y `pnpm-lock.yaml` (web-push, expo-location, react-native-webview).

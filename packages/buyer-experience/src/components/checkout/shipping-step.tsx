@@ -4,6 +4,7 @@ import { Colors } from "../../constants/theme";
 import { useColorScheme } from "../../hooks/use-color-scheme";
 import { formatPrice } from "../../lib/format-price";
 import { Icon } from "@agestyles/icons";
+import { DELIVERY_UNAVAILABLE_LABEL } from "@agestyles/api-client/delivery";
 import type { ShippingOptions } from "@agestyles/api-client/store";
 import React from "react";
 import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from "react-native";
@@ -52,17 +53,20 @@ export function ShippingStep({
                   {options[0]?.seller?.name || "Vendedor"}
                 </Text>
                 {options.map((option) => {
-                  const selected = selectedShipping[sellerId] === option.id;
+                  const unavailable = option.delivery_unavailable;
+                  const selected = !unavailable && selectedShipping[sellerId] === option.id;
                   return (
                     <TouchableOpacity
                       key={option.id}
                       accessibilityRole="radio"
-                      accessibilityState={{ checked: selected }}
+                      accessibilityState={{ checked: selected, disabled: Boolean(unavailable) }}
+                      disabled={Boolean(unavailable)}
                       style={[
                         styles.optionCard,
                         {
                           backgroundColor: selected ? colors.tint + "20" : "transparent",
                           borderColor: selected ? colors.tint : colors.icon + "30",
+                          opacity: unavailable ? 0.6 : 1,
                         },
                       ]}
                       onPress={() => onSelectOption(sellerId, option.id)}
@@ -76,9 +80,16 @@ export function ShippingStep({
                         >
                           {option.name}
                         </Text>
-                        <Text style={[styles.optionPrice, { color: colors.text }]}>
-                          {formatPrice(option.amount, currencyCode)}
-                        </Text>
+                        {unavailable ? (
+                          <Text style={[styles.optionPrice, { color: colors.icon }]}>
+                            {DELIVERY_UNAVAILABLE_LABEL[unavailable]}
+                          </Text>
+                        ) : (
+                          <Text style={[styles.optionPrice, { color: colors.text }]}>
+                            {formatPrice(option.amount, currencyCode)}
+                            {option.delivery_detail ? ` · ${option.delivery_detail}` : ""}
+                          </Text>
+                        )}
                       </View>
                       {selected && <Icon name="check" size={20} color={colors.tint} />}
                     </TouchableOpacity>

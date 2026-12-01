@@ -216,7 +216,8 @@ export async function switchDeliveryOptions(scope: Scope, action: "apply" | "res
     if (action === "apply" ? ours : !ours) continue;
     const locationId = option.service_zone?.fulfillment_set?.location?.id;
     if (action === "apply") {
-      const price = option.prices?.find((item) => item.currency_code === "usd");
+      const price =
+        option.prices?.find((item) => item.currency_code === "usd") ?? option.prices?.[0];
       if (!locationId || option.price_type !== "flat" || !price) {
         skipped.push(option.id);
         continue;
@@ -236,7 +237,11 @@ export async function switchDeliveryOptions(scope: Scope, action: "apply" | "res
             id: option.id,
             price_type: "calculated",
             provider_id: DELIVERY_PROVIDER,
-            data: { id: "agestyles-delivery", fixed_amount: Number(price.amount) },
+            data: {
+              id: "agestyles-delivery",
+              fixed_amount: Number(price.amount),
+              fixed_currency: price.currency_code,
+            },
           },
         ],
       });
@@ -253,7 +258,9 @@ export async function switchDeliveryOptions(scope: Scope, action: "apply" | "res
             price_type: "flat",
             provider_id: MANUAL_PROVIDER,
             data: { id: "manual-fulfillment" },
-            prices: [{ currency_code: "usd", amount: fixed }],
+            prices: [
+              { currency_code: String(option.data?.fixed_currency ?? "usd"), amount: fixed },
+            ],
           },
         ],
       });

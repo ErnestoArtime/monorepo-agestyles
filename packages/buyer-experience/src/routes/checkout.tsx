@@ -3,6 +3,7 @@ import {
   listShippingOptions,
   type ShippingOptions,
 } from "@agestyles/api-client/store";
+import { validPoint } from "@agestyles/api-client/delivery";
 import {
   findMunicipality,
   HAVANA_COUNTRY_CODE,
@@ -20,7 +21,7 @@ import { useColorScheme } from "../hooks/use-color-scheme";
 import { useResponsive } from "../hooks/use-responsive";
 import { buyerPath, sdk } from "../config";
 import { forgetAgentCode } from "../lib/agent-code";
-import { fieldsFromSaved, isSaved, useSavedAddresses } from "../lib/addresses";
+import { fieldsFromSaved, isSaved, useSavedAddresses, type AddressFields } from "../lib/addresses";
 import { rememberOrderWhatsAppLinks, snapshotCartBySeller } from "../lib/order-whatsapp";
 import type { HttpTypes } from "@medusajs/types";
 import { useRouter } from "expo-router";
@@ -51,7 +52,7 @@ export default function CheckoutScreen() {
 
   // Contact & Address state
   const [email, setEmail] = useState("");
-  const [shippingAddress, setShippingAddress] = useState({
+  const [shippingAddress, setShippingAddress] = useState<AddressFields>({
     firstName: "",
     lastName: "",
     address: "",
@@ -59,6 +60,7 @@ export default function CheckoutScreen() {
     postalCode: "",
     countryCode: "",
     phone: "",
+    location: null,
   });
   const [useSameForBilling, setUseSameForBilling] = useState(true);
   const [billingAddress, setBillingAddress] = useState({
@@ -101,6 +103,9 @@ export default function CheckoutScreen() {
       postalCode: cart?.shipping_address?.postal_code || "",
       countryCode: cart?.shipping_address?.country_code || HAVANA_COUNTRY_CODE,
       phone: cart?.shipping_address?.phone || "",
+      location: validPoint(
+        (cart?.shipping_address?.metadata as { location?: unknown } | null)?.location,
+      ),
     });
 
     // Billing address - check if different from shipping
@@ -233,6 +238,8 @@ export default function CheckoutScreen() {
         country_code: shippingAddress.countryCode || HAVANA_COUNTRY_CODE,
         province: HAVANA_PROVINCE,
         phone: shippingAddress.phone,
+        // The map point travels with the address: stores that price delivery by distance use it.
+        metadata: { location: shippingAddress.location ?? null },
       };
 
       const billingAddressData = useSameForBilling
@@ -392,6 +399,9 @@ export default function CheckoutScreen() {
               onEmailChange={setEmail}
               onShippingAddressChange={(field, value) =>
                 setShippingAddress((prev) => ({ ...prev, [field]: value }))
+              }
+              onShippingLocationChange={(location) =>
+                setShippingAddress((prev) => ({ ...prev, location }))
               }
               onBillingAddressChange={(field, value) =>
                 setBillingAddress((prev) => ({ ...prev, [field]: value }))

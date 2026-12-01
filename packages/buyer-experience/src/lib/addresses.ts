@@ -1,3 +1,4 @@
+import { validPoint, type GeoPoint } from "@agestyles/api-client/delivery";
 import {
   findMunicipality,
   HAVANA_COUNTRY_CODE,
@@ -17,6 +18,8 @@ export type AddressFields = {
   postalCode: string;
   countryCode: string;
   phone: string;
+  /** Point marked on the map, used by stores that price delivery by distance (AG-77). */
+  location?: GeoPoint | null;
 };
 
 export type SavedAddress = HttpTypes.StoreCustomerAddress;
@@ -40,6 +43,7 @@ export function fieldsFromSaved(saved: SavedAddress): AddressFields {
     postalCode: saved.postal_code ?? "",
     countryCode: saved.country_code ?? "",
     phone: saved.phone ?? "",
+    location: validPoint((saved.metadata as { location?: unknown } | null)?.location),
   };
 }
 
@@ -54,6 +58,7 @@ export function savedFromFields(fields: AddressFields, name?: string) {
     postal_code: fields.postalCode.trim(),
     country_code: fields.countryCode.trim().toLowerCase() || HAVANA_COUNTRY_CODE,
     phone: fields.phone.trim(),
+    metadata: fields.location ? { location: fields.location } : null,
   };
 }
 

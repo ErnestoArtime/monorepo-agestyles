@@ -1,1 +1,1 @@
-export * from "@agestyles/domain/delivery"
+export * from "@agestyles/domain/delivery";

@@ -576,6 +576,8 @@ function AddressesSection({
             address={fields.address}
             city={fields.city}
             phone={fields.phone}
+            location={fields.location}
+            onLocationChange={(point) => setFields((current) => ({ ...current, location: point }))}
             onFirstNameChange={set("firstName")}
             onLastNameChange={set("lastName")}
             onAddressChange={set("address")}

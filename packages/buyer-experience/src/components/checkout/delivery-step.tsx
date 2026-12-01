@@ -1,4 +1,5 @@
 import { AddressForm } from "./address-form";
+import type { GeoPoint } from "@agestyles/api-client/delivery";
 import { findMunicipality } from "@agestyles/api-client/havana";
 import { AppSwitch } from "@agestyles/ui-native";
 import { addressSummary, type SavedAddress } from "../../lib/addresses";
@@ -26,6 +27,7 @@ interface Address {
   postalCode: string;
   countryCode: string;
   phone: string;
+  location?: GeoPoint | null;
 }
 
 interface DeliveryStepProps {
@@ -36,6 +38,7 @@ interface DeliveryStepProps {
   loading: boolean;
   onEmailChange: (value: string) => void;
   onShippingAddressChange: (field: keyof Address, value: string) => void;
+  onShippingLocationChange: (point: GeoPoint | null) => void;
   onBillingAddressChange: (field: keyof Address, value: string) => void;
   onUseSameForBillingChange: (value: boolean) => void;
   onNext: () => void;
@@ -56,6 +59,7 @@ export function DeliveryStep({
   loading,
   onEmailChange,
   onShippingAddressChange,
+  onShippingLocationChange,
   onBillingAddressChange,
   onUseSameForBillingChange,
   onNext,
@@ -191,6 +195,8 @@ export function DeliveryStep({
               address={shippingAddress.address}
               city={shippingAddress.city}
               phone={shippingAddress.phone}
+              location={shippingAddress.location}
+              onLocationChange={onShippingLocationChange}
               onFirstNameChange={(value) => onShippingAddressChange("firstName", value)}
               onLastNameChange={(value) => onShippingAddressChange("lastName", value)}
               onAddressChange={(value) => onShippingAddressChange("address", value)}

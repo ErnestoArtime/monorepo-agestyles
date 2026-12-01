@@ -18,3 +18,4 @@ export { ToastProvider, useToast, type ToastAction, type ToastTone } from "./toa
 export { SkeletonBlock, SkeletonCards, SkeletonRows, SkeletonStats } from "./skeleton";
 export { MapPicker, type MapPickerProps } from "./map-picker";
 export { HAVANA, type MapPoint } from "./map-html";
+export { currentPosition, type GeoResult } from "./geolocate";
