@@ -8,11 +8,12 @@ import React, {
   useRef,
   useState,
 } from "react";
-import { Animated, Easing, StyleSheet, Text, View } from "react-native";
+import { Animated, Easing, Pressable, StyleSheet, Text, View } from "react-native";
 import { useUiTheme } from "./theme";
 
 export type ToastTone = "success" | "error" | "info";
-type ToastValue = { show: (message: string, tone?: ToastTone) => void };
+export type ToastAction = { label: string; onPress: () => void };
+type ToastValue = { show: (message: string, tone?: ToastTone, action?: ToastAction) => void };
 
 const noop: ToastValue = { show: () => undefined };
 const ToastContext = createContext<ToastValue>(noop);
@@ -20,7 +21,7 @@ const ToastContext = createContext<ToastValue>(noop);
 /** Feedback for any action: `const toast = useToast(); toast.show("Añadido a favoritos")`. */
 export const useToast = () => useContext(ToastContext);
 
-type Entry = { id: number; message: string; tone: ToastTone };
+type Entry = { id: number; message: string; tone: ToastTone; action?: ToastAction };
 
 /**
  * Short message at the bottom of the screen, above the tab bar, that disappears by itself. A new
@@ -36,9 +37,9 @@ export function ToastProvider({
 }) {
   const [entry, setEntry] = useState<Entry | null>(null);
   const counter = useRef(0);
-  const show = useCallback((message: string, tone: ToastTone = "success") => {
+  const show = useCallback((message: string, tone: ToastTone = "success", action?: ToastAction) => {
     counter.current += 1;
-    setEntry({ id: counter.current, message, tone });
+    setEntry({ id: counter.current, message, tone, action });
   }, []);
   const value = useMemo(() => ({ show }), [show]);
   return (
@@ -81,7 +82,7 @@ function ToastView({
           ({ finished }) => finished && onDone(),
         );
       },
-      entry.tone === "error" ? 4200 : 2600,
+      entry.action ? 7000 : entry.tone === "error" ? 4200 : 2600,
     );
     return () => clearTimeout(timer);
     // The effect restarts for each new message only.
@@ -91,7 +92,7 @@ function ToastView({
   const accent =
     entry.tone === "error" ? color.error : entry.tone === "success" ? color.success : color.action;
   return (
-    <View pointerEvents="none" style={[styles.layer, { bottom: bottomOffset }]}>
+    <View pointerEvents="box-none" style={[styles.layer, { bottom: bottomOffset }]}>
       <Animated.View
         accessibilityRole="alert"
         accessibilityLiveRegion="polite"
@@ -111,6 +112,19 @@ function ToastView({
           color={accent}
         />
         <Text style={[styles.text, { color: color.text }]}>{entry.message}</Text>
+        {entry.action ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={entry.action.label}
+            hitSlop={8}
+            onPress={() => {
+              entry.action?.onPress();
+              onDone();
+            }}
+          >
+            <Text style={[styles.action, { color: color.action }]}>{entry.action.label}</Text>
+          </Pressable>
+        ) : null}
       </Animated.View>
     </View>
   );
@@ -134,4 +148,5 @@ const styles = StyleSheet.create({
     elevation: 8,
   },
   text: { flexShrink: 1, fontSize: 14, fontWeight: "600" },
+  action: { fontSize: 14, fontWeight: "700", paddingLeft: 6 },
 });

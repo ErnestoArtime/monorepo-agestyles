@@ -1,0 +1,53 @@
+import React, { useEffect, useMemo, useRef } from "react";
+import { View, useColorScheme } from "react-native";
+import { mapHtml, parseMapMessage, type MapPoint } from "./map-html";
+
+export type MapPickerProps = {
+  /** Current point, if any; moving it from outside recentres the map. */
+  value: MapPoint | null;
+  onChange: (point: MapPoint) => void;
+  height?: number;
+};
+
+/**
+ * Interactive map of La Habana to choose a location (store position, delivery address). Reused by
+ * Negocio (store information) and Tienda (delivery address). Web version: an iframe.
+ */
+export function MapPicker({ value, onChange, height = 320 }: MapPickerProps) {
+  const dark = useColorScheme() === "dark";
+  const frame = useRef<HTMLIFrameElement | null>(null);
+  const html = useMemo(() => mapHtml(value, dark), [dark]);
+  const initial = useRef(value);
+  initial.current = value;
+
+  useEffect(() => {
+    const listener = (event: MessageEvent) => {
+      if (event.source !== frame.current?.contentWindow) return;
+      const point = parseMapMessage(event.data);
+      if (point) onChange(point);
+    };
+    window.addEventListener("message", listener);
+    return () => window.removeEventListener("message", listener);
+  }, [onChange]);
+
+  useEffect(() => {
+    if (!value) return;
+    frame.current?.contentWindow?.postMessage(
+      { type: "agestyles-map-set", lat: value.lat, lng: value.lng },
+      "*",
+    );
+  }, [value?.lat, value?.lng]);
+
+  return (
+    <View style={{ height, borderRadius: 12, overflow: "hidden" }}>
+      {React.createElement("iframe", {
+        ref: frame,
+        srcDoc: html,
+        title: "Mapa para elegir la ubicación",
+        style: { border: 0, width: "100%", height: "100%" },
+        sandbox: "allow-scripts",
+        referrerPolicy: "strict-origin-when-cross-origin",
+      })}
+    </View>
+  );
+}

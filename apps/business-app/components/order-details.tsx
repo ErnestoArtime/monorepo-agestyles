@@ -52,7 +52,6 @@ export function OrderDetails({
     ["Subtotal", order.subtotal],
     ["Descuentos", order.discount_total],
     ["Envío", order.shipping_total],
-    ["Impuestos", order.tax_total],
     ["Total", order.total],
   ] as const;
 
