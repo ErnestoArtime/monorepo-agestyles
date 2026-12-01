@@ -6,6 +6,7 @@ import { manipulateAsync, SaveFormat } from "expo-image-manipulator";
 import * as ImagePicker from "expo-image-picker";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Image, Platform, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
+import { ALL_PRESET_BRANDS } from "../../lib/brand-presets";
 import { CategoryPicker, type CategoryNode } from "../../components/category-picker";
 import { OperationList, Section } from "../../components/operation-list";
 import { useAdmin } from "../../context/admin-context";
@@ -646,6 +647,34 @@ function BrandsTab({ attribute, onDone, onFail }: TabProps & { attribute: Attrib
     }
   }
 
+  const missingBrands = ALL_PRESET_BRANDS.filter(
+    (brand) =>
+      !(attribute?.values ?? []).some((value) => value.name.toLowerCase() === brand.toLowerCase()),
+  );
+
+  async function addPresets() {
+    if (!attribute || !missingBrands.length) return;
+    setBusy("presets");
+    try {
+      const existing = sortedValues(attribute);
+      await adminRequest(`/admin/product-attributes/${attribute.id}/values`, "POST", {
+        values: [
+          ...existing.map((value) => ({ id: value.id })),
+          ...missingBrands.map((brand, index) => ({
+            name: brand,
+            rank: existing.length + index,
+            metadata: { logo_url: null },
+          })),
+        ],
+      });
+      await onDone(`Añadidas ${missingBrands.length} marcas.`);
+    } catch (cause) {
+      onFail(cause, "No se pudieron añadir las marcas.");
+    } finally {
+      setBusy("");
+    }
+  }
+
   async function toggle(value: AttributeValue) {
     if (!attribute) return;
     try {
@@ -680,6 +709,21 @@ function BrandsTab({ attribute, onDone, onFail }: TabProps & { attribute: Attrib
 
   return (
     <>
+      {missingBrands.length ? (
+        <Section title="Marcas más usadas">
+          <View style={styles.form}>
+            <Text style={styles.muted}>
+              {`Hay ${missingBrands.length} marcas frecuentes sin añadir: ropa, calzado, electrónica, electrodomésticos, ferretería, belleza, alimentos y más. Luego puedes desactivar las que no uses.`}
+            </Text>
+            <Button
+              title={`Añadir ${missingBrands.length} marcas`}
+              variant="secondary"
+              loading={busy === "presets"}
+              onPress={() => void addPresets()}
+            />
+          </View>
+        </Section>
+      ) : null}
       <Section title={editing ? "Editar marca" : "Nueva marca"}>
         <View style={styles.form}>
           <Field label="Nombre" value={name} onChange={setName} />

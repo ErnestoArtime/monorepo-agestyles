@@ -28,8 +28,9 @@ html,body,#map{height:100%;margin:0;background:${bg};font-family:system-ui,sans-
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script>
 var hasStart=${initial ? "true" : "false"};
-var map=L.map("map",{zoomControl:true}).setView([${start.lat},${start.lng}],${initial ? 17 : 12});
+var map=L.map("map",{zoomControl:false}).setView([${start.lat},${start.lng}],${initial ? 17 : 12});
 L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:19,attribution:"© OpenStreetMap"}).addTo(map);
+L.control.zoom({position:"bottomleft"}).addTo(map);
 var marker=null;
 function send(p){var m=JSON.stringify({type:"agestyles-map",lat:p.lat,lng:p.lng});
  if(window.ReactNativeWebView)window.ReactNativeWebView.postMessage(m);else parent.postMessage(JSON.parse(m),"*");}
