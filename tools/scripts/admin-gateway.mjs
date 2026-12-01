@@ -81,6 +81,9 @@ const rules = [
   // A store's public information, editable by the administration (AG-55).
   ["GET POST", new RegExp(`^/admin/agestyles/stores/sel_[A-Za-z0-9]+/info$`)],
   ["GET", /^\/admin\/agestyles\/overview$/],
+  // Tarifas de entrega a domicilio (AG-77): ajustes y aplicación a las tiendas.
+  ["GET POST", /^\/admin\/agestyles\/delivery$/],
+  ["POST", /^\/admin\/agestyles\/delivery\/options$/],
   // Llevar un pedido a su siguiente etapa de entrega en nombre de la tienda (pruebas o correcciones).
   ["POST", /^\/admin\/agestyles\/orders\/order_[A-Za-z0-9_-]+\/advance$/],
   ["GET", /^\/admin\/agestyles\/category-requests$/],
