@@ -80,6 +80,9 @@ const rules = [
   ["GET POST", /^\/admin\/agestyles\/home$/],
   // A store's public information, editable by the administration (AG-55).
   ["GET POST", new RegExp(`^/admin/agestyles/stores/sel_[A-Za-z0-9]+/info$`)],
+  ["GET", /^\/admin\/agestyles\/overview$/],
+  // Llevar un pedido a su siguiente etapa de entrega en nombre de la tienda (pruebas o correcciones).
+  ["POST", /^\/admin\/agestyles\/orders\/order_[A-Za-z0-9_-]+\/advance$/],
   ["GET", /^\/admin\/agestyles\/category-requests$/],
   ["GET", /^\/admin\/agestyles\/notifications$/],
   ["GET POST", /^\/admin\/agestyles\/maintenance$/],
@@ -88,6 +91,13 @@ const rules = [
   // and values are deactivated, never deleted, so products keep their data.
   ["GET", /^\/admin\/agestyles\/codifiers\/categories$/],
   ["DELETE", /^\/admin\/agestyles\/codifiers\/categories\/pcat_[A-Za-z0-9]+$/],
+  // Familias de características (AG-42): la administración las define por categoría y publica
+  // versiones; la asignación a un producto valida los valores contra la versión publicada.
+  ["GET POST", /^\/admin\/catalog-families$/],
+  ["GET", /^\/admin\/catalog-families\/[A-Za-z0-9_]+$/],
+  ["POST", /^\/admin\/catalog-families\/[A-Za-z0-9_]+\/versions$/],
+  ["POST", /^\/admin\/catalog-families\/[A-Za-z0-9_]+\/versions\/[A-Za-z0-9_]+\/publish$/],
+  ["POST DELETE", /^\/admin\/products\/prod_[A-Za-z0-9]+\/catalog-family$/],
   ["GET POST", /^\/admin\/product-categories$/],
   ["GET POST", /^\/admin\/product-categories\/pcat_[A-Za-z0-9]+$/],
   ["GET POST", /^\/admin\/product-attributes$/],

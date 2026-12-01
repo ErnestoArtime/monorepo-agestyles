@@ -242,6 +242,12 @@ export function WebSidebar({
     title: "Administración",
     items: [
       {
+        label: "Resumen",
+        icon: "chart",
+        href: "/admin/resumen",
+        match: (p) => p.startsWith("/admin/resumen"),
+      },
+      {
         label: "Avisos",
         icon: "bell",
         href: "/admin/avisos",

@@ -2243,3 +2243,28 @@ El commit `6d90e8b` corrigió el tipo de error de autorización: `MedusaError.Ty
 - Verificado: `pnpm lint` (0 errores), `pnpm typecheck`, `pnpm test` y `format:check` contra `origin/main`; Chromium con API simulada para checkout, service worker y página sin conexión.
 - Posibles cruces con AG-76 en curso: `apps/commerce-api/package.json` (añado `web-push`) y `pnpm-lock.yaml` (`web-push`, `expo-location`, `react-native-webview`). No toqué `_layout.tsx`, `admin/tiendas.tsx`, alta de negocio, login/registro, `config.ts` ni middlewares.
 - En la copia principal (`monorepo-agestyles`) quedan sin confirmar restos de mis primeros cambios de AG-77 en `apps/` y `packages/` (ya están en la rama): no incluirlos en commits de AG-76.
+
+## 27 nov 2026 · claude · AG-42 familias (pantalla de administración)
+
+- Añadido `listVersions` a `packages/catalog-pim/src/service.ts`, ruta `GET /admin/catalog-families/:id`, pestaña «Familias» en `apps/business-app/app/admin/codificadores.tsx` (componente `components/families-tab.tsx`) y reglas en `tools/scripts/admin-gateway.mjs` para `/admin/catalog-families*` y `/admin/products/prod_*/catalog-family` (POST/DELETE).
+- Comprobado: `tsc --noEmit` de `apps/business-app` y `apps/commerce-api` sin errores; `nx test catalog-pim` pasa; `node --check` del gateway.
+- No hecho: commit, despliegue, creación de familias ni asignación a productos en producción (requieren autorización). Para revisión de codex: regex del gateway y que el cliente genere `attribute_handle` desde el nombre (no enlaza con un atributo de Mercur).
+
+## 27 nov 2026 · claude · AG-28 propuesta de familias y características por tienda
+
+- `tools/catalog/families-proposal.json` (12 familias, todas con campos opcionales) y `tools/catalog/apply-families.mjs` (dry-run; `--apply` solo con autorización). Propuesta validada con `validateCatalogFields`.
+- API: `api/vendor/agestyles/products/[id]/specifications` (GET/POST; propiedad por oferta, solo propietario o administración escribe; valida con `validateCatalogSpecifications`). Regla en `seller-lab-gateway.mjs`. UI: `components/product-specifications.tsx` en el detalle de producto.
+- Comprobado: `tsc` de API y Negocio sin errores. Sin prueba HTTP ni despliegue. Revisión cruzada de codex: aislamiento por tienda de la ruta nueva.
+
+## 27 nov 2026 · claude · AG-71 resumen global de administración
+
+- `apps/commerce-api/src/lib/platform-overview.ts`, ruta `GET /admin/agestyles/overview` (regla en `admin-gateway.mjs`), prueba `test/platform-overview.test.mjs` (pasa) y pantalla `apps/business-app/app/admin/resumen.tsx` (primera sección de Administración; `/admin` redirige a ella).
+- `tsc` de API y Negocio sin errores. Sin prueba con datos reales ni despliegue. La consulta usa el enlace `order_seller` con `order.items`: confirmar el campo `status` de `seller` en el primer uso.
+- Lo que sigue depende de Ernesto: ver la fila AG-71 del tablero.
+
+## 27 nov 2026 · claude · AG-72 pruebas de punta a punta en producción
+
+- Autorizado por Ernesto («prueba lo»): flujo real en Chromium (Playwright, `/tmp/.../e2e`). Detalle y hallazgos en la fila AG-72 del tablero.
+- Código nuevo (sin desplegar, commits locales): regla `POST /store/customers` en `buyer-lab-gateway.mjs`; `api/admin/agestyles/orders/[id]/advance/route.ts` + botón en `app/admin/pedidos.tsx` + regla en `admin-gateway.mjs`; pasos de seguimiento en `account/orders/[id].tsx`. `tsc` de API, Negocio y Tienda sin errores.
+- Para revisión de codex: la ruta `advance` delega en la de la tienda con un `seller_context` fijado desde `order_seller` (comprobar que no abre un camino a otra tienda); y que `POST /store/customers` solo funciona con el token de registro (Medusa lo exige).
+- Ernesto aclaró: **no habrá devoluciones** de momento; solo como acción administrativa para corregir un problema. AG-20 queda reducida a eso.
