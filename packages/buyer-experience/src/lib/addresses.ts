@@ -1,3 +1,8 @@
+import {
+  findMunicipality,
+  HAVANA_COUNTRY_CODE,
+  HAVANA_PROVINCE,
+} from "@agestyles/api-client/havana";
 import type { HttpTypes } from "@medusajs/types";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { sdk } from "../config";
@@ -44,9 +49,10 @@ export function savedFromFields(fields: AddressFields, name?: string) {
     first_name: fields.firstName.trim(),
     last_name: fields.lastName.trim(),
     address_1: fields.address.trim(),
-    city: fields.city.trim(),
+    city: findMunicipality(fields.city) ?? fields.city.trim(),
+    province: HAVANA_PROVINCE,
     postal_code: fields.postalCode.trim(),
-    country_code: fields.countryCode.trim().toLowerCase() || undefined,
+    country_code: fields.countryCode.trim().toLowerCase() || HAVANA_COUNTRY_CODE,
     phone: fields.phone.trim(),
   };
 }
@@ -54,13 +60,13 @@ export function savedFromFields(fields: AddressFields, name?: string) {
 /** One line to recognise an address: street, city and who receives it. */
 export function addressSummary(saved: SavedAddress) {
   const who = [saved.first_name, saved.last_name].filter(Boolean).join(" ");
-  return [saved.address_1, saved.city, saved.postal_code, who].filter(Boolean).join(" · ");
+  return [saved.address_1, saved.city, who].filter(Boolean).join(" · ");
 }
 
 export function missingAddressField(fields: AddressFields): string | null {
   if (!fields.firstName.trim()) return "Escribe el nombre de quien recibe.";
   if (!fields.address.trim()) return "Escribe la dirección.";
-  if (!fields.city.trim()) return "Escribe la ciudad.";
+  if (!findMunicipality(fields.city)) return "Elige el municipio de La Habana.";
   if (!fields.phone.trim()) return "Escribe un teléfono de contacto.";
   return null;
 }

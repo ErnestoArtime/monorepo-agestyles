@@ -17,7 +17,8 @@
     "./catalog-comparison": "./src/catalog-comparison.ts",
     "./notifications": "./src/notifications.ts",
     "./store-follows": "./src/store-follows.ts",
-    "./media": "./src/media.ts"
+    "./media": "./src/media.ts",
+    "./havana": "./src/havana.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit",

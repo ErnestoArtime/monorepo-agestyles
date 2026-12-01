@@ -1,9 +1,9 @@
 import { AddressForm } from "./address-form";
+import { findMunicipality } from "@agestyles/api-client/havana";
 import { AppSwitch } from "@agestyles/ui-native";
 import { addressSummary, type SavedAddress } from "../../lib/addresses";
 import { Button } from "../ui/button";
 import { Colors } from "../../constants/theme";
-import { useRegion } from "../../context/region-context";
 import { useColorScheme } from "../../hooks/use-color-scheme";
 import React, { useEffect, useRef, useState } from "react";
 import {
@@ -67,11 +67,19 @@ export function DeliveryStep({
 }: DeliveryStepProps) {
   const colorScheme = useColorScheme();
   const colors = Colors[colorScheme ?? "light"];
-  const { selectedRegion } = useRegion();
   const scrollViewRef = useRef<ScrollView>(null);
   const [isKeyboardVisible, setKeyboardVisible] = useState(false);
 
-  const countries = selectedRegion?.countries || [];
+  // With saved addresses the customer just picks one; the form opens for a new one, or when the
+  // chosen address still lacks a municipality (saved before La Habana's list).
+  const [writingNew, setWritingNew] = useState(false);
+  const chosen = savedAddresses.find(
+    (saved) =>
+      saved.address_1 === shippingAddress.address &&
+      (saved.first_name ?? "") === shippingAddress.firstName,
+  );
+  const showForm =
+    writingNew || !chosen || !findMunicipality(chosen.city) || !shippingAddress.phone;
 
   useEffect(() => {
     const keyboardWillShowListener = Keyboard.addListener(
@@ -128,14 +136,14 @@ export function DeliveryStep({
           {savedAddresses.length ? (
             <View style={styles.saved} accessibilityLabel="Tus direcciones guardadas">
               {savedAddresses.map((saved) => {
-                const selected =
-                  saved.address_1 === shippingAddress.address &&
-                  saved.city === shippingAddress.city &&
-                  (saved.first_name ?? "") === shippingAddress.firstName;
+                const selected = !writingNew && chosen?.id === saved.id;
                 return (
                   <Pressable
                     key={saved.id}
-                    onPress={() => onUseSavedAddress?.(saved)}
+                    onPress={() => {
+                      setWritingNew(false);
+                      onUseSavedAddress?.(saved);
+                    }}
                     accessibilityRole="radio"
                     accessibilityState={{ checked: selected }}
                     style={[
@@ -147,6 +155,7 @@ export function DeliveryStep({
                     ]}
                   >
                     <Text style={[styles.savedName, { color: colors.text }]}>
+                      {selected ? "● " : "○ "}
                       {saved.address_name || (saved.is_default_shipping ? "Principal" : "Guardada")}
                     </Text>
                     <Text style={{ color: colors.icon }} numberOfLines={2}>
@@ -155,29 +164,40 @@ export function DeliveryStep({
                   </Pressable>
                 );
               })}
-              <Text style={[styles.savedHint, { color: colors.icon }]}>
-                Elige una o escribe otra debajo.
-              </Text>
+              <Pressable
+                onPress={() => {
+                  setWritingNew(true);
+                  onShippingAddressChange("address", "");
+                  onShippingAddressChange("city", "");
+                }}
+                accessibilityRole="radio"
+                accessibilityState={{ checked: writingNew }}
+                style={[
+                  styles.savedItem,
+                  { borderColor: writingNew ? colors.tint : colors.border, borderStyle: "dashed" },
+                ]}
+              >
+                <Text style={[styles.savedName, { color: colors.text }]}>
+                  {writingNew ? "● " : "+ "}Usar otra dirección
+                </Text>
+              </Pressable>
             </View>
           ) : null}
 
-          <AddressForm
-            firstName={shippingAddress.firstName}
-            lastName={shippingAddress.lastName}
-            address={shippingAddress.address}
-            city={shippingAddress.city}
-            postalCode={shippingAddress.postalCode}
-            countryCode={shippingAddress.countryCode}
-            phone={shippingAddress.phone}
-            countries={countries}
-            onFirstNameChange={(value) => onShippingAddressChange("firstName", value)}
-            onLastNameChange={(value) => onShippingAddressChange("lastName", value)}
-            onAddressChange={(value) => onShippingAddressChange("address", value)}
-            onCityChange={(value) => onShippingAddressChange("city", value)}
-            onPostalCodeChange={(value) => onShippingAddressChange("postalCode", value)}
-            onCountryCodeChange={(value) => onShippingAddressChange("countryCode", value)}
-            onPhoneChange={(value) => onShippingAddressChange("phone", value)}
-          />
+          {showForm ? (
+            <AddressForm
+              firstName={shippingAddress.firstName}
+              lastName={shippingAddress.lastName}
+              address={shippingAddress.address}
+              city={shippingAddress.city}
+              phone={shippingAddress.phone}
+              onFirstNameChange={(value) => onShippingAddressChange("firstName", value)}
+              onLastNameChange={(value) => onShippingAddressChange("lastName", value)}
+              onAddressChange={(value) => onShippingAddressChange("address", value)}
+              onCityChange={(value) => onShippingAddressChange("city", value)}
+              onPhoneChange={(value) => onShippingAddressChange("phone", value)}
+            />
+          ) : null}
 
           {canSaveAddress ? (
             <View style={styles.switchContainer}>
@@ -206,16 +226,11 @@ export function DeliveryStep({
                 lastName={billingAddress.lastName}
                 address={billingAddress.address}
                 city={billingAddress.city}
-                postalCode={billingAddress.postalCode}
-                countryCode={billingAddress.countryCode}
                 phone={billingAddress.phone}
-                countries={countries}
                 onFirstNameChange={(value) => onBillingAddressChange("firstName", value)}
                 onLastNameChange={(value) => onBillingAddressChange("lastName", value)}
                 onAddressChange={(value) => onBillingAddressChange("address", value)}
                 onCityChange={(value) => onBillingAddressChange("city", value)}
-                onPostalCodeChange={(value) => onBillingAddressChange("postalCode", value)}
-                onCountryCodeChange={(value) => onBillingAddressChange("countryCode", value)}
                 onPhoneChange={(value) => onBillingAddressChange("phone", value)}
               />
             </>
