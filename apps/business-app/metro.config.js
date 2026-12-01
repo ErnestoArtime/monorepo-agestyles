@@ -25,6 +25,16 @@ const isAppLibrary = (request) =>
 
 config.resolver.resolveRequest = (context, moduleName, platform) => {
   const fromSharedPackage = context.originModulePath.startsWith(packagesDir);
+  const workspaceName =
+    fromSharedPackage && context.originModulePath.slice(packagesDir.length).split(path.sep)[0];
+  // Metro follows workspace dependencies but misses a package's own public exports.
+  if (workspaceName && packageName(moduleName) === `@agestyles/${workspaceName}`) {
+    return context.resolveRequest(
+      context,
+      createRequire(context.originModulePath).resolve(moduleName),
+      platform,
+    );
+  }
   const target =
     fromSharedPackage && isAppLibrary(moduleName)
       ? { ...context, originModulePath: appOrigin }
