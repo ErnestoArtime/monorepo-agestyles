@@ -19,7 +19,8 @@
     "./store-follows": "./src/store-follows.ts",
     "./media": "./src/media.ts",
     "./havana": "./src/havana.ts",
-    "./delivery": "./src/delivery.ts"
+    "./delivery": "./src/delivery.ts",
+    "./store-directory": "./src/store-directory.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit",

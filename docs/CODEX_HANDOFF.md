@@ -2311,3 +2311,9 @@ El commit `6d90e8b` corrigió el tipo de error de autorización: `MedusaError.Ty
 - Comprobado sobre `cb9034f`: `typecheck` 23/23, `test` 17/17, lint 0 errores, `format:check` sin pendientes. No ejecutado: `verify-delivery-pricing.mjs` con API real (queda para el CI).
 - Revisión cruzada de AG-76 (lectura): conforme; sin límite por IP al crear solicitudes (la aprobación de Administración es el filtro). AG-73: pendiente de revisar el aislamiento de la imagen privada.
 - Nuevos documentos, sin código: [AG-78](design/AG-78-doble-moneda.md) y [AG-79](design/AG-79-hoja-de-ruta-competitiva.md). Filas en el tablero.
+
+## 2 dic 2026 · claude · AG-80 descubrir tiendas por municipio y cercanía
+
+- Nuevo: `packages/domain/src/store-directory.ts` (+ prueba), `packages/api-client/src/store-directory.ts`, `apps/commerce-api/src/lib/store-directory.ts` y ruta `GET /store/agestyles/store-directory` (regla en `buyer-lab-gateway.mjs`: **redesplegar ese gateway junto con la API**), pantalla `routes/(drawer)/(tabs)/stores.tsx` con filtros y selector de municipio en `store-info-editor.tsx`.
+- Prueba de la ruta con contenedor simulado (`test/store-directory.test.mjs`); dominio, typecheck de dominio/API/Tienda/Negocio y lint sin errores. Sin Chromium ni API real todavía.
+- Para revisión de codex: la ruta solo expone lo que ya muestra la página pública de la tienda y solo para tiendas `open`; el filtro por `status: "open"` usa el mismo criterio que `readPublicInfo`.

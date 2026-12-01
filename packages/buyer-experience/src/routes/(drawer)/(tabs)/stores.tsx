@@ -1,5 +1,15 @@
 import { mediaVariant } from "@agestyles/api-client/media";
+import {
+  distanceLabel,
+  listStoreDirectory,
+  municipalityCounts,
+  searchDirectory,
+  type DirectoryEntry,
+  type DirectoryStore,
+} from "@agestyles/api-client/store-directory";
+import type { HavanaMunicipality } from "@agestyles/api-client/havana";
 import { Icon } from "@agestyles/icons";
+import { currentPosition, useToast, type MapPoint } from "@agestyles/ui-native";
 import { Colors } from "../../../constants/theme";
 import { useColorScheme } from "../../../hooks/use-color-scheme";
 import { sdk } from "../../../config";
@@ -9,43 +19,45 @@ import React, { useCallback, useEffect, useMemo, useState } from "react";
 import {
   ActivityIndicator,
   FlatList,
+  Linking,
   Pressable,
   RefreshControl,
+  ScrollView,
   StyleSheet,
   Text,
+  TextInput,
   View,
 } from "react-native";
 import { buyerPath } from "../../../config";
 import { CONTENT_MAX, useResponsive } from "../../../hooks/use-responsive";
 
-type Store = {
-  id: string;
-  name: string;
-  handle?: string | null;
-  description?: string | null;
-  logo?: string | null;
-  banner?: string | null;
-};
-
-/** Store directory, as in the legacy catalog's «Tiendas». Opens the store's products in the catalog. */
+/**
+ * Store directory, as in the legacy catalog's «Tiendas», which opens the store's products in the
+ * catalog. It can be narrowed by municipality of La Habana, by service (delivery, pickup) and by
+ * text, and ordered by distance from the buyer once they share their position (AG-80).
+ */
 export default function StoresScreen() {
   const colors = Colors[useColorScheme() ?? "light"];
   const styles = useMemo(() => createStyles(colors), [colors]);
   const router = useRouter();
   const { isWideWeb, width } = useResponsive();
   const columns = isWideWeb ? (width >= 1180 ? 3 : 2) : 1;
-  const [stores, setStores] = useState<Store[]>([]);
+  const toast = useToast();
+  const [stores, setStores] = useState<DirectoryStore[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [municipality, setMunicipality] = useState<HavanaMunicipality | null>(null);
+  const [delivery, setDelivery] = useState(false);
+  const [pickup, setPickup] = useState(false);
+  const [query, setQuery] = useState("");
+  const [near, setNear] = useState<MapPoint | null>(null);
+  const [locating, setLocating] = useState(false);
 
   const load = useCallback(async () => {
     setLoading(true);
     setError("");
     try {
-      const { sellers } = await sdk.client.fetch<{ sellers: Store[] }>("/store/sellers", {
-        query: { limit: 100, fields: "id,name,handle,description,logo,banner" },
-      });
-      setStores([...sellers].sort((a, b) => a.name.localeCompare(b.name, "es")));
+      setStores(await listStoreDirectory(sdk.client));
     } catch {
       setError("No se pudieron cargar las tiendas. Inténtalo de nuevo.");
     } finally {
@@ -56,6 +68,34 @@ export default function StoresScreen() {
   useEffect(() => {
     void load();
   }, [load]);
+
+  const shown: DirectoryEntry[] = useMemo(
+    () => searchDirectory(stores, { municipality, delivery, pickup, query, near }),
+    [stores, municipality, delivery, pickup, query, near],
+  );
+  const municipalities = useMemo(() => municipalityCounts(stores), [stores]);
+  const filtering = Boolean(municipality || delivery || pickup || query.trim());
+
+  async function locateMe() {
+    setLocating(true);
+    const result = await currentPosition();
+    setLocating(false);
+    if (result.ok) {
+      setNear({ lat: result.lat, lng: result.lng });
+      return toast.show("Ordenadas de la más cercana a la más lejana.", "success");
+    }
+    toast.show(
+      result.reason === "unavailable"
+        ? "No se pudo obtener tu ubicación. Elige tu municipio."
+        : result.reason === "blocked"
+          ? "El permiso de ubicación está bloqueado. Actívalo en los ajustes."
+          : "Necesitamos el permiso de ubicación para ordenar por cercanía.",
+      "error",
+      result.reason === "blocked"
+        ? { label: "Ajustes", onPress: () => void Linking.openSettings().catch(() => undefined) }
+        : { label: "Reintentar", onPress: () => void locateMe() },
+    );
+  }
 
   if (loading && !stores.length) {
     return (
@@ -69,7 +109,7 @@ export default function StoresScreen() {
     <FlatList
       style={styles.page}
       contentContainerStyle={styles.content}
-      data={stores}
+      data={shown}
       key={`stores-${columns}`}
       numColumns={columns}
       columnWrapperStyle={columns > 1 ? styles.row : undefined}
@@ -78,15 +118,81 @@ export default function StoresScreen() {
         <RefreshControl refreshing={loading} onRefresh={load} tintColor={colors.tint} />
       }
       ListHeaderComponent={
-        error ? (
-          <Pressable onPress={load} accessibilityRole="button" style={styles.message}>
-            <Text style={styles.error}>{error}</Text>
-            <Text style={styles.retry}>Reintentar</Text>
-          </Pressable>
-        ) : null
+        <View style={styles.filters}>
+          {error ? (
+            <Pressable onPress={load} accessibilityRole="button" style={styles.message}>
+              <Text style={styles.error}>{error}</Text>
+              <Text style={styles.retry}>Reintentar</Text>
+            </Pressable>
+          ) : null}
+          <TextInput
+            value={query}
+            onChangeText={setQuery}
+            placeholder="Buscar una tienda"
+            placeholderTextColor={colors.icon}
+            accessibilityLabel="Buscar una tienda"
+            returnKeyType="search"
+            style={[styles.search, { color: colors.text, borderColor: colors.border }]}
+          />
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={styles.chips}
+          >
+            <Chip
+              label={near ? "Cerca de ti ✓" : locating ? "Buscando…" : "Cerca de mí"}
+              selected={Boolean(near)}
+              onPress={() => (near ? setNear(null) : void locateMe())}
+              colors={colors}
+            />
+            <Chip
+              label="Con envío"
+              selected={delivery}
+              onPress={() => setDelivery(!delivery)}
+              colors={colors}
+            />
+            <Chip
+              label="Recogida"
+              selected={pickup}
+              onPress={() => setPickup(!pickup)}
+              colors={colors}
+            />
+          </ScrollView>
+          {municipalities.length ? (
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              contentContainerStyle={styles.chips}
+            >
+              <Chip
+                label="Todos los municipios"
+                selected={!municipality}
+                onPress={() => setMunicipality(null)}
+                colors={colors}
+              />
+              {municipalities.map((entry) => (
+                <Chip
+                  key={entry.municipality}
+                  label={`${entry.municipality} · ${entry.count}`}
+                  selected={municipality === entry.municipality}
+                  onPress={() =>
+                    setMunicipality(municipality === entry.municipality ? null : entry.municipality)
+                  }
+                  colors={colors}
+                />
+              ))}
+            </ScrollView>
+          ) : null}
+        </View>
       }
       ListEmptyComponent={
-        !error ? <Text style={styles.empty}>Todavía no hay tiendas publicadas.</Text> : null
+        !error ? (
+          <Text style={styles.empty}>
+            {filtering
+              ? "Ninguna tienda coincide con estos filtros."
+              : "Todavía no hay tiendas publicadas."}
+          </Text>
+        ) : null
       }
       renderItem={({ item }) => (
         <Pressable
@@ -127,6 +233,11 @@ export default function StoresScreen() {
             </View>
             <View style={styles.text}>
               <Text style={styles.name}>{item.name}</Text>
+              {item.municipality || item.distance_km !== null ? (
+                <Text style={styles.place} numberOfLines={1}>
+                  {[item.municipality, distanceLabel(item.distance_km)].filter(Boolean).join(" · ")}
+                </Text>
+              ) : null}
               {item.description ? (
                 <Text style={styles.description} numberOfLines={2}>
                   {item.description}
@@ -140,6 +251,48 @@ export default function StoresScreen() {
     />
   );
 }
+
+function Chip({
+  label,
+  selected,
+  onPress,
+  colors,
+}: {
+  label: string;
+  selected: boolean;
+  onPress: () => void;
+  colors: (typeof Colors)[keyof typeof Colors];
+}) {
+  return (
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityState={{ selected }}
+      style={[
+        chipStyles.chip,
+        {
+          borderColor: selected ? colors.tint : colors.border,
+          backgroundColor: selected ? colors.tint : colors.cardBackground,
+        },
+      ]}
+    >
+      <Text style={[chipStyles.label, { color: selected ? colors.onTint : colors.text }]}>
+        {label}
+      </Text>
+    </Pressable>
+  );
+}
+
+const chipStyles = StyleSheet.create({
+  chip: {
+    minHeight: 40,
+    justifyContent: "center",
+    paddingHorizontal: 14,
+    borderRadius: 20,
+    borderWidth: 1,
+  },
+  label: { fontSize: 13, fontWeight: "600" },
+});
 
 const createStyles = (colors: (typeof Colors)[keyof typeof Colors]) =>
   StyleSheet.create({
@@ -180,6 +333,16 @@ const createStyles = (colors: (typeof Colors)[keyof typeof Colors]) =>
     text: { flex: 1, gap: 4 },
     name: { color: colors.text, fontSize: 16, fontWeight: "600" },
     description: { color: colors.icon, fontSize: 13 },
+    filters: { gap: 10, marginBottom: 4 },
+    search: {
+      minHeight: 44,
+      borderWidth: 1,
+      borderRadius: 12,
+      paddingHorizontal: 14,
+      fontSize: 15,
+    },
+    chips: { gap: 8, paddingVertical: 2 },
+    place: { color: colors.tint, fontSize: 12, fontWeight: "600" },
     message: { gap: 6, marginBottom: 12 },
     error: { color: colors.text, fontSize: 14 },
     retry: { color: colors.tint, fontSize: 14, fontWeight: "600" },

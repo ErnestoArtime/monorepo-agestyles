@@ -1,0 +1,75 @@
+import type { MedusaContainer } from "@medusajs/framework/types";
+import { ContainerRegistrationKeys } from "@medusajs/framework/utils";
+import type { DirectoryStore } from "@agestyles/domain/store-directory" with {
+  "resolution-mode": "import",
+};
+import type { StoreInfo } from "@agestyles/domain/store-info" with { "resolution-mode": "import" };
+
+/**
+ * AG-80: the public directory of open stores, with the municipality and map point each one
+ * published in its «Información» (AG-55). It exposes only what that page already shows, and only
+ * for stores that are open; a store that published nothing still appears, without a location.
+ * `@agestyles/domain` is ESM and this app compiles to CommonJS, hence the dynamic imports.
+ */
+type Rules = {
+  readStoreInfo(stored: unknown): StoreInfo;
+  storeMunicipality(address: StoreInfo["address"]): DirectoryStore["municipality"];
+  storeLocation(value: unknown): DirectoryStore["location"];
+};
+let rules: Promise<Rules> | undefined;
+const loadRules = () =>
+  (rules ??= Promise.all([
+    import("@agestyles/domain/store-info"),
+    import("@agestyles/domain/store-directory"),
+  ]).then(([info, directory]) => ({
+    readStoreInfo: info.readStoreInfo,
+    storeMunicipality: directory.storeMunicipality,
+    storeLocation: directory.storeLocation,
+  })));
+
+type SellerRow = {
+  id: string;
+  name: string;
+  handle?: string | null;
+  description?: string | null;
+  logo?: string | null;
+  banner?: string | null;
+  metadata?: Record<string, unknown> | null;
+};
+
+const MAX_STORES = 300;
+
+export async function listPublicDirectory(
+  scope: Pick<MedusaContainer, "resolve">,
+): Promise<DirectoryStore[]> {
+  const query = scope.resolve(ContainerRegistrationKeys.QUERY) as unknown as {
+    graph(input: {
+      entity: string;
+      fields: string[];
+      filters: Record<string, unknown>;
+      pagination: { take: number };
+    }): Promise<{ data: SellerRow[] }>;
+  };
+  const { data } = await query.graph({
+    entity: "seller",
+    fields: ["id", "name", "handle", "description", "logo", "banner", "metadata"],
+    filters: { status: "open" },
+    pagination: { take: MAX_STORES },
+  });
+  const { readStoreInfo, storeMunicipality, storeLocation } = await loadRules();
+  return data.map((seller) => {
+    const info = readStoreInfo(seller.metadata?.agestyles_info);
+    return {
+      id: seller.id,
+      handle: seller.handle ?? null,
+      name: seller.name,
+      description: seller.description ?? null,
+      logo: seller.logo ?? null,
+      banner: seller.banner ?? null,
+      municipality: storeMunicipality(info.address),
+      location: storeLocation(info.location),
+      pickup: info.fulfillment.pickup,
+      delivery: info.fulfillment.delivery,
+    };
+  });
+}

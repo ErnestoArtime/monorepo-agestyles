@@ -9,10 +9,19 @@ import {
   type SocialKey,
   type StoreInfo,
 } from "@agestyles/api-client/store-info";
+import { findMunicipality, HAVANA_MUNICIPALITIES } from "@agestyles/api-client/havana";
 import { useNotice } from "../hooks/use-notice";
 import { AppSwitch, Button, MapPicker, useToast } from "@agestyles/ui-native";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Linking, StyleSheet, Text, TextInput, View, type KeyboardTypeOptions } from "react-native";
+import {
+  Linking,
+  Pressable,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+  type KeyboardTypeOptions,
+} from "react-native";
 import { OperationList, Section } from "./operation-list";
 import { useBusinessTheme, type BusinessTheme } from "../hooks/use-business-theme";
 import { useResponsive } from "../hooks/use-responsive";
@@ -403,6 +412,27 @@ export function StoreInfoEditor({ title, subtitle, backLabel, load, save }: Stor
             />
           </View>
         </View>
+        <View style={styles.municipalities}>
+          <Text style={styles.hint}>
+            Elige tu municipio para aparecer cuando los compradores buscan tiendas por zona.
+          </Text>
+          <View style={styles.chipRow}>
+            {HAVANA_MUNICIPALITIES.map((name) => {
+              const selected = findMunicipality(draft.area) === name;
+              return (
+                <Pressable
+                  key={name}
+                  onPress={() => change("area", name)}
+                  accessibilityRole="button"
+                  accessibilityState={{ selected }}
+                  style={[styles.chip, selected && styles.chipSelected]}
+                >
+                  <Text style={[styles.chipText, selected && styles.chipTextSelected]}>{name}</Text>
+                </Pressable>
+              );
+            })}
+          </View>
+        </View>
         <Field
           {...common}
           label="Referencia"
@@ -619,6 +649,19 @@ const createStyles = (theme: BusinessTheme) =>
     field: { gap: 6 },
     label: { color: theme.text, fontSize: 14, fontWeight: "600" },
     hint: { color: theme.muted, fontSize: 12, lineHeight: 17 },
+    municipalities: { gap: 8 },
+    chipRow: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
+    chip: {
+      minHeight: 40,
+      justifyContent: "center",
+      paddingHorizontal: 12,
+      borderRadius: 20,
+      borderWidth: 1,
+      borderColor: theme.border,
+    },
+    chipSelected: { backgroundColor: theme.action, borderColor: theme.action },
+    chipText: { color: theme.text, fontSize: 13 },
+    chipTextSelected: { color: theme.onAction, fontWeight: "600" },
     input: {
       minHeight: 44,
       borderWidth: 1,
