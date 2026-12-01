@@ -2219,3 +2219,8 @@ El commit `6d90e8b` corrigió el tipo de error de autorización: `MedusaError.Ty
 - API `/vendor/agestyles/pos` y regla del gateway de vendedores. El POS usa el carrito y los flujos de precios, reserva, pedido, cobro manual y entrega de Medusa y Mercur. El token de presupuesto es opaco y está ligado al miembro y la tienda. El pedido lleva el canal `pos`. Activación por `AGESTYLES_POS_PILOT`, con tienda, región y recogida por almacén. Sin nueva migración.
 - Laboratorio desechable: con efectivo, repetir la misma referencia devolvió el mismo recibo y descontó una sola unidad. El checkout web y el POS compitieron por la última unidad y solo se confirmó el checkout web. Chromium comprobó una transferencia desde Negocio web, recarga con el presupuesto y recibo en pantalla estrecha con tema oscuro. Tipos de Negocio y API correctos, exportación web correcta.
 - Pendientes para el piloto operativo: revisión cruzada, activar tienda oficial, publicar API, gateway y Negocio, y probar en Android. Sin cambios en producción en este turno.
+
+## Turno 2026-12-01 — Codex: presentación del recibo del POS
+
+- Reorganicé el recibo de Negocio con un encabezado de venta registrada, el importe y la forma de pago en el resumen, artículos alineados por cantidad y precio, y «Nueva venta» como acción separada. Reutiliza iconos y colores de AgeStyles y admite texto largo en pantallas estrechas.
+- El laboratorio volvió a confirmar que un reintento conserva el pedido original y descuenta una sola unidad. El checkout web y el POS compitieron por la última unidad y solo se confirmó el checkout web.

@@ -1,7 +1,8 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
+import { Icon } from "@agestyles/icons";
 import { Button, KeyValueRow, PillGroup, SearchField } from "@agestyles/ui-native";
 import { useEffect, useRef, useState } from "react";
-import { Text, View } from "react-native";
+import { StyleSheet, Text, View } from "react-native";
 import { OperationList, Row, Section } from "../components/operation-list";
 import { useBusiness } from "../context/business-context";
 import { useBusinessTheme } from "../hooks/use-business-theme";
@@ -205,27 +206,7 @@ function Register({
   return (
     <OperationList title="Punto de venta" subtitle={storeName} loading={loading} error={error}>
       {receipt ? (
-        <Section title={`Recibo #${receipt.display_id}`}>
-          <View style={{ padding: 14, gap: 12 }}>
-            {receipt.items.map((item, index) => (
-              <KeyValueRow
-                key={index}
-                label={`${item.quantity} × ${item.title}`}
-                value={amount(item.quantity * item.unit_price, receipt.currency_code)}
-              />
-            ))}
-            <KeyValueRow
-              label="Forma de pago"
-              value={PAYMENT.find(({ value }) => value === receipt.payment_method)?.label}
-            />
-            <KeyValueRow
-              label="Total cobrado"
-              value={amount(receipt.total, receipt.currency_code)}
-              emphasis
-            />
-            <Button title="Nueva venta" onPress={() => setReceipt(null)} />
-          </View>
-        </Section>
+        <SaleReceipt receipt={receipt} storeName={storeName} onNewSale={() => setReceipt(null)} />
       ) : saved ? (
         <Section title="Confirmar venta">
           <View style={{ padding: 14, gap: 12 }}>
@@ -339,3 +320,130 @@ function Register({
     </OperationList>
   );
 }
+
+function SaleReceipt({
+  receipt,
+  storeName,
+  onNewSale,
+}: {
+  receipt: Receipt;
+  storeName: string;
+  onNewSale: () => void;
+}) {
+  const theme = useBusinessTheme();
+  const payment = PAYMENT.find(({ value }) => value === receipt.payment_method)?.label;
+  const units = receipt.items.reduce((total, item) => total + item.quantity, 0);
+
+  return (
+    <View style={receiptStyles.page}>
+      <View
+        style={[receiptStyles.card, { backgroundColor: theme.surface, borderColor: theme.border }]}
+      >
+        <View style={receiptStyles.header}>
+          <View style={receiptStyles.heading}>
+            <Icon name="check" size={18} color={theme.success} />
+            <Text accessibilityRole="header" style={[receiptStyles.title, { color: theme.text }]}>
+              Venta registrada
+            </Text>
+          </View>
+          <Text style={[receiptStyles.label, { color: theme.muted }]}>
+            {storeName} · Recibo #{receipt.display_id}
+          </Text>
+        </View>
+
+        <View
+          style={[
+            receiptStyles.summary,
+            { backgroundColor: theme.quietSurface, borderColor: theme.border },
+          ]}
+        >
+          <Text style={[receiptStyles.label, { color: theme.muted }]}>Total cobrado</Text>
+          <Text selectable style={[receiptStyles.total, { color: theme.text }]}>
+            {amount(receipt.total, receipt.currency_code)}
+          </Text>
+          <View style={receiptStyles.line}>
+            <Text style={[receiptStyles.label, { color: theme.muted }]}>Forma de pago</Text>
+            <Text style={[receiptStyles.payment, { color: theme.text }]}>{payment}</Text>
+          </View>
+        </View>
+
+        <View style={receiptStyles.items}>
+          <View style={receiptStyles.line}>
+            <Text
+              accessibilityRole="header"
+              style={[receiptStyles.itemsTitle, { color: theme.text }]}
+            >
+              Artículos
+            </Text>
+            <Text style={[receiptStyles.label, { color: theme.muted }]}>
+              {units} {units === 1 ? "unidad" : "unidades"}
+            </Text>
+          </View>
+          {receipt.items.map((item, index) => (
+            <View key={index} style={[receiptStyles.item, { borderColor: theme.border }]}>
+              <Text style={[receiptStyles.quantity, { color: theme.muted }]}>
+                {item.quantity} ×
+              </Text>
+              <Text style={[receiptStyles.itemName, { color: theme.text }]}>{item.title}</Text>
+              <Text style={[receiptStyles.itemAmount, { color: theme.text }]}>
+                {amount(item.quantity * item.unit_price, receipt.currency_code)}
+              </Text>
+            </View>
+          ))}
+        </View>
+      </View>
+      <Button title="Nueva venta" onPress={onNewSale} />
+    </View>
+  );
+}
+
+const receiptStyles = StyleSheet.create({
+  page: { width: "100%", maxWidth: 520, alignSelf: "center", gap: 16 },
+  card: { borderWidth: 1, borderRadius: 16, overflow: "hidden" },
+  header: { gap: 6, paddingVertical: 20, paddingHorizontal: 20 },
+  heading: { flexDirection: "row", alignItems: "center", gap: 8 },
+  title: { flex: 1, fontSize: 22, lineHeight: 28, fontWeight: "700" },
+  label: { fontSize: 14, lineHeight: 20 },
+  summary: {
+    borderTopWidth: 1,
+    borderBottomWidth: 1,
+    paddingVertical: 18,
+    paddingHorizontal: 20,
+    gap: 6,
+  },
+  total: {
+    fontSize: 36,
+    lineHeight: 43,
+    fontWeight: "700",
+    letterSpacing: -0.75,
+    fontVariant: ["tabular-nums"],
+  },
+  line: {
+    flexDirection: "row",
+    alignItems: "baseline",
+    justifyContent: "space-between",
+    flexWrap: "wrap",
+    columnGap: 12,
+    rowGap: 2,
+  },
+  payment: { fontSize: 14, lineHeight: 20, fontWeight: "600", flexShrink: 1 },
+  items: { paddingTop: 16, paddingBottom: 8, paddingHorizontal: 20, gap: 8 },
+  itemsTitle: { fontSize: 16, lineHeight: 22, fontWeight: "700" },
+  item: {
+    flexDirection: "row",
+    borderTopWidth: StyleSheet.hairlineWidth,
+    paddingVertical: 11,
+    alignItems: "baseline",
+    gap: 8,
+  },
+  quantity: { fontSize: 14, lineHeight: 20, fontVariant: ["tabular-nums"] },
+  itemName: { flex: 1, minWidth: 0, fontSize: 14, lineHeight: 20 },
+  itemAmount: {
+    flexShrink: 0,
+    fontSize: 14,
+    lineHeight: 20,
+    fontWeight: "600",
+    fontVariant: ["tabular-nums"],
+    textAlign: "right",
+  },
+});
