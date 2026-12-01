@@ -235,6 +235,9 @@ importers:
       expo-image:
         specifier: ~3.0.10
         version: 3.0.11(expo@54.0.38)(react-native-web@0.21.4(react-dom@19.1.0(react@19.1.0))(react@19.1.0))(react-native@0.81.5(@babel/core@7.29.13)(@types/react@19.1.17)(react@19.1.0))(react@19.1.0)
+      expo-image-picker:
+        specifier: ~17.0.11
+        version: 17.0.11(expo@54.0.38)
       expo-linking:
         specifier: ~8.0.8
         version: 8.0.12(expo@54.0.38)(react-native@0.81.5(@babel/core@7.29.13)(@types/react@19.1.17)(react@19.1.0))(react@19.1.0)
@@ -469,6 +472,9 @@ importers:
       expo-image:
         specifier: ~3.0.10
         version: 3.0.11(expo@54.0.38)(react-native-web@0.21.4(react-dom@19.3.1(react@19.1.0))(react@19.1.0))(react-native@0.81.5(@babel/core@7.29.13)(@types/react@19.1.17)(react@19.1.0))(react@19.1.0)
+      expo-image-picker:
+        specifier: ~17.0.11
+        version: 17.0.11(expo@54.0.38)
       expo-router:
         specifier: ~6.0.13
         version: 6.0.24(6cc6431ebd08ff994f5fa6053a589754)
@@ -11263,7 +11269,7 @@ snapshots:
       wrap-ansi: 7.0.0
       ws: 8.23.0
     optionalDependencies:
-      expo-router: 6.0.24(4855cc8077d10ae5a842267c4ddb751f)
+      expo-router: 6.0.24(5dbf6488a442dabda9cc46c93efbd5c1)
       react-native: 0.81.5(@babel/core@7.29.13)(@types/react@19.1.17)(react@19.1.0)
     transitivePeerDependencies:
       - bufferutil

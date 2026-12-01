@@ -44,11 +44,13 @@ export default function MarketplaceConfirmation() {
         </KeyValueRow>
         <KeyValueRow label="Tiendas" value={String(stores)} />
 
+        {customer ? (
+          <Text style={[styles.help, { color: color.muted }]}>
+            Consulta cómo pagar con cada tienda y adjunta el comprobante en Mis pedidos.
+          </Text>
+        ) : null}
         {whatsappLinks.length > 0 ? (
           <View style={styles.block}>
-            <Text style={[styles.help, { color: color.muted }]}>
-              Escribe a la tienda por WhatsApp para confirmar disponibilidad y forma de pago.
-            </Text>
             {whatsappLinks.map((link) => (
               <Button
                 key={link.sellerId}

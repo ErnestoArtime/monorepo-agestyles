@@ -74,6 +74,7 @@ const rules = [
   ["GET", /^\/admin\/orders$/],
   ["GET", new RegExp(`^/admin/orders/${ID}$`, "i")],
   ["GET", /^\/admin\/manual-payments$/],
+  ["GET", new RegExp(`^/admin/manual-payments/${ID}/receipt$`, "i")],
   ["POST", new RegExp(`^/admin/manual-payments/${ID}/(verify|reject)$`, "i")],
   // Tienda's home: banners and featured products, and the banner images.
   ["GET POST", /^\/admin\/agestyles\/home$/],

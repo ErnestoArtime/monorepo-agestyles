@@ -1,21 +1,19 @@
-import assert from "node:assert/strict"
-import type { ExecArgs } from "@medusajs/framework/types"
-import type {
-  AuthenticatedMedusaRequest,
-  MedusaResponse,
-} from "@medusajs/framework/http"
-import { MedusaError, Modules } from "@medusajs/framework/utils"
-import type {
-  ManualPaymentRecord,
-  ManualPaymentsService,
-} from "@agestyles/manual-payments" with { "resolution-mode": "import" }
+import assert from "node:assert/strict";
+import sharp from "sharp";
+import type { ExecArgs } from "@medusajs/framework/types";
+import type { AuthenticatedMedusaRequest, MedusaResponse } from "@medusajs/framework/http";
+import { MedusaError, Modules } from "@medusajs/framework/utils";
+import type { ManualPaymentRecord, ManualPaymentsService } from "@agestyles/manual-payments" with {
+  "resolution-mode": "import",
+};
 import {
   GET as listOwnPayments,
   POST as submitProof,
-} from "../api/store/orders/[id]/manual-payments/route"
-import { GET as adminList } from "../api/admin/manual-payments/route"
-import { POST as adminVerify } from "../api/admin/manual-payments/[id]/verify/route"
-import { POST as adminReject } from "../api/admin/manual-payments/[id]/reject/route"
+} from "../api/store/orders/[id]/manual-payments/route";
+import { GET as adminReceipt } from "../api/admin/manual-payments/[id]/receipt/route";
+import { GET as adminList } from "../api/admin/manual-payments/route";
+import { POST as adminVerify } from "../api/admin/manual-payments/[id]/verify/route";
+import { POST as adminReject } from "../api/admin/manual-payments/[id]/reject/route";
 
 /**
  * Proves manual payment proofs against the isolated lab:
@@ -31,40 +29,43 @@ import { POST as adminReject } from "../api/admin/manual-payments/[id]/reject/ro
  */
 
 type OrderRecord = {
-  id: string
-  customer_id: string
-  currency_code: string
-  total: number
-  order_group_id?: string | null
-}
+  id: string;
+  customer_id: string;
+  currency_code: string;
+  total: number;
+  order_group_id?: string | null;
+};
 
 type OrderService = {
   listOrders(
     filters: Record<string, unknown>,
     config: Record<string, unknown>,
-  ): Promise<OrderRecord[]>
-}
+  ): Promise<OrderRecord[]>;
+};
 
 type Payments = ManualPaymentsService & {
-  listForOrder(orderId: string): Promise<ManualPaymentRecord[]>
-  deleteManualPayments(ids: string | string[]): Promise<void>
-}
+  listForOrder(orderId: string): Promise<ManualPaymentRecord[]>;
+  deleteManualPayments(ids: string | string[]): Promise<void>;
+};
 
-type RouteState = { statusCode: number; body: unknown }
+type RouteState = { statusCode: number; body: unknown; headers: Record<string, string> };
 
 function createResponse(): { res: MedusaResponse; state: RouteState } {
-  const state: RouteState = { statusCode: 200, body: undefined }
+  const state: RouteState = { statusCode: 200, body: undefined, headers: {} };
   const res = {
     status(code: number) {
-      state.statusCode = code
-      return res
+      state.statusCode = code;
+      return res;
+    },
+    setHeader(name: string, value: string) {
+      state.headers[name] = value;
     },
     json(body: unknown) {
-      state.body = body
-      return res
+      state.body = body;
+      return res;
     },
-  }
-  return { res: res as unknown as MedusaResponse, state }
+  };
+  return { res: res as unknown as MedusaResponse, state };
 }
 
 function request(
@@ -74,11 +75,13 @@ function request(
     params = {},
     query = {},
     actorId,
+    actorType = "customer",
   }: {
-    body?: unknown
-    params?: Record<string, string>
-    query?: Record<string, unknown>
-    actorId?: string
+    body?: unknown;
+    params?: Record<string, string>;
+    query?: Record<string, unknown>;
+    actorId?: string;
+    actorType?: string;
   },
 ) {
   return {
@@ -90,30 +93,28 @@ function request(
       ? {
           auth_context: {
             actor_id: actorId,
-            actor_type: "customer",
+            actor_type: actorType,
             auth_identity_id: actorId,
             app_metadata: {},
             user_metadata: {},
           },
         }
       : {}),
-  } as unknown as AuthenticatedMedusaRequest
+  } as unknown as AuthenticatedMedusaRequest;
 }
 
 export default async function verifyManualPayments({ container }: ExecArgs) {
-  const databaseUrl = process.env.DATABASE_URL ?? ""
+  const databaseUrl = process.env.DATABASE_URL ?? "";
   if (
     !/^postgres(?:ql)?:\/\/agestyles_lab:[a-f0-9]+@127\.0\.0\.1:15472\/agestyles_mercur_lab$/.test(
       databaseUrl,
     )
   ) {
-    throw new Error("This verifier is restricted to the loopback AgeStyles lab database.")
+    throw new Error("This verifier is restricted to the loopback AgeStyles lab database.");
   }
 
-  const orderService = container.resolve(Modules.ORDER) as unknown as OrderService
-  const payments = container.resolve(
-    "agestylesManualPayments",
-  ) as unknown as Payments
+  const orderService = container.resolve(Modules.ORDER) as unknown as OrderService;
+  const payments = container.resolve("agestylesManualPayments") as unknown as Payments;
 
   const [order] = await orderService.listOrders(
     { customer_id: { $ne: null } },
@@ -122,23 +123,23 @@ export default async function verifyManualPayments({ container }: ExecArgs) {
       order: { created_at: "DESC" },
       select: ["id", "customer_id", "currency_code", "total"],
     },
-  )
+  );
   if (!order) {
     throw new Error(
       "The lab needs at least one order with a customer to verify manual payments. Run the checkout verifier first.",
-    )
+    );
   }
 
-  const createdIds: string[] = []
-  const submitted: ManualPaymentRecord[] = []
+  const createdIds: string[] = [];
+  const submitted: ManualPaymentRecord[] = [];
 
   try {
     // Another currency and an amount above the total are rejected before write.
     for (const [name, body] of [
       ["above total", { amount: order.total + 1, currency_code: order.currency_code }],
       ["wrong currency", { amount: 1, currency_code: "usd" }],
-    ] as Array<[string, Record<string, unknown>]>) {
-      const rejected = createResponse()
+    ] as [string, Record<string, unknown>][]) {
+      const rejected = createResponse();
       await assert.rejects(
         () =>
           submitProof(
@@ -153,14 +154,13 @@ export default async function verifyManualPayments({ container }: ExecArgs) {
             }),
             rejected.res,
           ),
-        (error: unknown) =>
-          (error as { type?: string }).type === MedusaError.Types.INVALID_DATA,
+        (error: unknown) => (error as { type?: string }).type === MedusaError.Types.INVALID_DATA,
         `expected rejection: ${name}`,
-      )
+      );
     }
 
     // A customer cannot probe someone else's order.
-    const foreign = createResponse()
+    const foreign = createResponse();
     await assert.rejects(
       () =>
         listOwnPayments(
@@ -170,14 +170,13 @@ export default async function verifyManualPayments({ container }: ExecArgs) {
           }),
           foreign.res,
         ),
-      (error: unknown) =>
-        (error as { type?: string }).type === MedusaError.Types.NOT_FOUND,
+      (error: unknown) => (error as { type?: string }).type === MedusaError.Types.NOT_FOUND,
       "reading another customer's order must 404",
-    )
+    );
 
     // Valid proof as a deposit for part of the order.
-    const deposit = Math.min(10, Number(order.total) / 2)
-    const submittedRes = createResponse()
+    const deposit = Math.min(10, Number(order.total) / 2);
+    const submittedRes = createResponse();
     await submitProof(
       request(container, {
         params: { id: order.id },
@@ -191,17 +190,17 @@ export default async function verifyManualPayments({ container }: ExecArgs) {
         },
       }),
       submittedRes.res,
-    )
-    assert.equal(submittedRes.state.statusCode, 201)
+    );
+    assert.equal(submittedRes.state.statusCode, 201);
     const first = (submittedRes.state.body as { manual_payment: ManualPaymentRecord })
-      .manual_payment
-    submitted.push(first)
-    createdIds.push(first.id)
-    assert.equal(first.status, "pending")
-    assert.equal(first.customer_id, order.customer_id)
+      .manual_payment;
+    submitted.push(first);
+    createdIds.push(first.id);
+    assert.equal(first.status, "pending");
+    assert.equal(first.customer_id, order.customer_id);
 
     // One pending proof per order: a second submit is a duplicate.
-    const duplicate = createResponse()
+    const duplicate = createResponse();
     await assert.rejects(
       () =>
         submitProof(
@@ -217,28 +216,27 @@ export default async function verifyManualPayments({ container }: ExecArgs) {
           }),
           duplicate.res,
         ),
-      (error: unknown) =>
-        (error as { type?: string }).type === MedusaError.Types.DUPLICATE_ERROR,
+      (error: unknown) => (error as { type?: string }).type === MedusaError.Types.DUPLICATE_ERROR,
       "a second open proof must be rejected",
-    )
+    );
 
     // The buyer lists only their own proofs.
-    const ownList = createResponse()
+    const ownList = createResponse();
     await listOwnPayments(
       request(container, {
         params: { id: order.id },
         actorId: order.customer_id,
       }),
       ownList.res,
-    )
+    );
     assert.equal(
       (ownList.state.body as { count: number }).count,
       1,
       "the buyer must see their own proof",
-    )
+    );
 
     // Rejection needs a reason and records the reviewer.
-    const missingReason = createResponse()
+    const missingReason = createResponse();
     await assert.rejects(
       () =>
         adminReject(
@@ -249,12 +247,11 @@ export default async function verifyManualPayments({ container }: ExecArgs) {
           }),
           missingReason.res,
         ),
-      (error: unknown) =>
-        (error as { type?: string }).type === MedusaError.Types.INVALID_DATA,
+      (error: unknown) => (error as { type?: string }).type === MedusaError.Types.INVALID_DATA,
       "rejection without a reason must fail",
-    )
+    );
 
-    const rejectedRes = createResponse()
+    const rejectedRes = createResponse();
     await adminReject(
       request(container, {
         params: { id: first.id },
@@ -262,68 +259,95 @@ export default async function verifyManualPayments({ container }: ExecArgs) {
         body: { reason: "Comprobante ilegible" },
       }),
       rejectedRes.res,
-    )
-    const rejected = (
-      rejectedRes.state.body as { manual_payment: ManualPaymentRecord }
-    ).manual_payment
-    assert.equal(rejected.status, "rejected")
-    assert.equal(rejected.rejection_reason, "Comprobante ilegible")
-    assert.equal(rejected.reviewed_by, "user_admin")
+    );
+    const rejected = (rejectedRes.state.body as { manual_payment: ManualPaymentRecord })
+      .manual_payment;
+    assert.equal(rejected.status, "rejected");
+    assert.equal(rejected.rejection_reason, "Comprobante ilegible");
+    assert.equal(rejected.reviewed_by, "user_admin");
 
-    // After a rejection a new proof is allowed.
-    const resubmittedRes = createResponse()
-    await submitProof(
-      request(container, {
-        params: { id: order.id },
-        actorId: order.customer_id,
-        body: {
-          amount: Number(order.total),
-          currency_code: order.currency_code,
-          method: "transfer",
-          reference: `TRF-${Date.now()}`,
-        },
-      }),
-      resubmittedRes.res,
-    )
-    assert.equal(resubmittedRes.state.statusCode, 201)
-    const second = (
-      resubmittedRes.state.body as { manual_payment: ManualPaymentRecord }
-    ).manual_payment
-    submitted.push(second)
-    createdIds.push(second.id)
+    // After a rejection the buyer can attach a photo to a replacement proof.
+    const receiptImage = await sharp({
+      create: { width: 200, height: 100, channels: 3, background: "white" },
+    })
+      .png()
+      .toBuffer();
+    const receiptBody = {
+      amount: Number(order.total),
+      currency_code: order.currency_code,
+      method: "transfer",
+      reference: `TRF-${Date.now()}`,
+      receipt_image_base64: receiptImage.toString("base64"),
+    };
+    const buyerRequest = (body: unknown, actorId = order.customer_id) =>
+      request(container, { body, actorId, params: { id: order.id } });
+    await assert.rejects(
+      () => submitProof(buyerRequest(receiptBody, "cus_not_the_owner"), createResponse().res),
+      { type: MedusaError.Types.NOT_FOUND },
+    );
+    for (const body of [
+      { ...receiptBody, amount: deposit },
+      { ...receiptBody, receipt_image_base64: Buffer.from("Not an image").toString("base64") },
+    ]) {
+      await assert.rejects(() => submitProof(buyerRequest(body), createResponse().res), {
+        type: MedusaError.Types.INVALID_DATA,
+      });
+    }
+
+    const resubmittedRes = createResponse();
+    await submitProof(buyerRequest(receiptBody), resubmittedRes.res);
+    assert.equal(resubmittedRes.state.statusCode, 201);
+    const second = (resubmittedRes.state.body as { manual_payment: ManualPaymentRecord })
+      .manual_payment;
+    submitted.push(second);
+    createdIds.push(second.id);
+
+    assert.equal(second.has_receipt_image, true);
+    assert.equal("receipt_image" in second, false);
+    const receiptRequest = (actorType?: string) =>
+      request(container, { params: { id: second.id }, actorId: "user_admin", actorType });
+    await assert.rejects(() => adminReceipt(receiptRequest("customer"), createResponse().res), {
+      type: MedusaError.Types.UNAUTHORIZED,
+    });
+    const receipt = createResponse();
+    await adminReceipt(receiptRequest("user"), receipt.res);
+    assert.equal(receipt.state.headers["Cache-Control"], "private, no-store");
+    const { image_base64 } = receipt.state.body as { image_base64: string };
+    const stored = await sharp(Buffer.from(image_base64, "base64")).metadata();
+    assert.equal(stored.format, "jpeg");
+    assert.equal(stored.width, 200);
 
     // Verification reconciles amount and currency with the order.
-    const verifiedRes = createResponse()
+    const verifiedRes = createResponse();
     await adminVerify(
       request(container, {
         params: { id: second.id },
         actorId: "user_admin",
       }),
       verifiedRes.res,
-    )
-    const verified = (
-      verifiedRes.state.body as { manual_payment: ManualPaymentRecord }
-    ).manual_payment
-    assert.equal(verified.status, "verified")
-    assert.ok(verified.reviewed_at)
-    assert.equal(verified.reviewed_by, "user_admin")
+    );
+    const verified = (verifiedRes.state.body as { manual_payment: ManualPaymentRecord })
+      .manual_payment;
+    assert.equal(verified.status, "verified");
+    assert.ok(verified.reviewed_at);
+    assert.equal(verified.reviewed_by, "user_admin");
 
     // Verifying again is idempotent; rejecting a verified proof is not allowed.
-    const alreadyVerified = createResponse()
+    const alreadyVerified = createResponse();
     await adminVerify(
       request(container, { params: { id: second.id }, actorId: "user_admin" }),
       alreadyVerified.res,
-    )
+    );
     assert.equal(
       String(
-        (alreadyVerified.state.body as { manual_payment: ManualPaymentRecord })
-          .manual_payment.reviewed_at,
+        (alreadyVerified.state.body as { manual_payment: ManualPaymentRecord }).manual_payment
+          .reviewed_at,
       ),
       String(verified.reviewed_at),
       "verifying twice must not change the review",
-    )
+    );
 
-    const rejectVerified = createResponse()
+    const rejectVerified = createResponse();
     await assert.rejects(
       () =>
         adminReject(
@@ -334,22 +358,21 @@ export default async function verifyManualPayments({ container }: ExecArgs) {
           }),
           rejectVerified.res,
         ),
-      (error: unknown) =>
-        (error as { type?: string }).type === MedusaError.Types.NOT_ALLOWED,
+      (error: unknown) => (error as { type?: string }).type === MedusaError.Types.NOT_ALLOWED,
       "a verified proof cannot be rejected",
-    )
+    );
 
     // Admin queue filters by status.
-    const pendingQueue = createResponse()
+    const pendingQueue = createResponse();
     await adminList(
       request(container, { actorId: "user_admin", query: { status: "pending" } }),
       pendingQueue.res,
-    )
+    );
     assert.equal(
       (pendingQueue.state.body as { count: number }).count,
       0,
       "no pending proofs remain for this order",
-    )
+    );
 
     console.log(
       JSON.stringify({
@@ -362,13 +385,14 @@ export default async function verifyManualPayments({ container }: ExecArgs) {
         duplicatePendingRejected: true,
         rejectionRequiresReason: true,
         resubmitAfterRejection: true,
+        privateReceiptImageVerified: true,
         verifiedMatchesOrder: true,
         verifyIdempotent: true,
         verifiedCannotBeRejected: true,
       }),
-    )
+    );
   } finally {
-    if (createdIds.length) await payments.deleteManualPayments(createdIds)
-    console.log("Cleaned up manual payment verification proofs")
+    if (createdIds.length) await payments.deleteManualPayments(createdIds);
+    console.log("Cleaned up manual payment verification proofs");
   }
 }

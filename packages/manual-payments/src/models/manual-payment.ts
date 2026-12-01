@@ -1,4 +1,4 @@
-import { model } from "@medusajs/framework/utils"
+import { model } from "@medusajs/framework/utils";
 
 /**
  * Manual payment proof for one order.
@@ -24,6 +24,8 @@ const ManualPayment = model
     /** Bank/operation reference the buyer typed. */
     reference: model.text(),
     receipt_url: model.text().nullable(),
+    receipt_image: model.text().nullable(),
+    has_receipt_image: model.boolean().default(false),
     notes: model.text().nullable(),
     status: model.enum(["pending", "verified", "rejected"]).default("pending"),
     reviewed_by: model.text().nullable(),
@@ -50,6 +52,6 @@ const ManualPayment = model
       unique: true,
       where: "deleted_at IS NULL AND status = 'pending'",
     },
-  ])
+  ]);
 
-export default ManualPayment
+export default ManualPayment;

@@ -9,6 +9,7 @@ import { useAdmin } from "../../context/admin-context";
 import { useBusinessTheme } from "../../hooks/use-business-theme";
 import { adminError, money, shortDate } from "../../lib/admin";
 import { OrderDirectory } from "../../components/order-directory";
+import { PaymentReceiptPreview } from "../../components/payment-receipt-preview";
 import { OrderDetails } from "../../components/order-details";
 import { useResponsive } from "../../hooks/use-responsive";
 import {
@@ -28,6 +29,7 @@ type ManualPayment = {
   method: string;
   reference: string;
   receipt_url: string | null;
+  has_receipt_image?: boolean;
   notes: string | null;
   status: string;
   created_at?: string;
@@ -209,7 +211,9 @@ export default function AdminOrdersScreen() {
                     {payment.created_at ? ` · ${shortDate(payment.created_at)}` : ""}
                   </Text>
                   {payment.notes ? <Text style={styles.muted}>Nota: {payment.notes}</Text> : null}
-                  {payment.receipt_url ? (
+                  {payment.has_receipt_image ? (
+                    <PaymentReceiptPreview paymentId={payment.id} />
+                  ) : payment.receipt_url ? (
                     <Pressable
                       onPress={() => void Linking.openURL(payment.receipt_url as string)}
                       accessibilityRole="link"

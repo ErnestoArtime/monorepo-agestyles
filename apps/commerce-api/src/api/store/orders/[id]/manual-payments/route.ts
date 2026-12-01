@@ -6,13 +6,23 @@ import {
   emitAgestylesEventSafely,
   orderSellerId,
 } from "../../../../../lib/notifications";
-import { assertPaymentWithinOrder, type ManualPaymentsService } from "@agestyles/manual-payments";
+import {
+  assertPaymentMatchesOrder,
+  assertPaymentWithinOrder,
+  type ManualPaymentsService,
+} from "@agestyles/manual-payments";
+
+import {
+  MAX_RECEIPT_BASE64_LENGTH,
+  prepareReceiptImage,
+} from "../../../../../lib/manual-payment-receipt";
 
 type OrderRecord = {
   id: string;
   customer_id: string;
   currency_code: string;
   total: number;
+  status?: string;
 };
 
 type OrderServiceLike = {
@@ -28,7 +38,6 @@ type OrderServiceLike = {
 export const AUTHENTICATE = true;
 
 type ManualPayments = ManualPaymentsService & {
-  submitPayment(input: Record<string, unknown>): Promise<unknown>;
   listForOrder(orderId: string): Promise<unknown[]>;
 };
 
@@ -67,6 +76,7 @@ const manualPaymentBodySchema = z.object({
     }, "receipt_url must be an absolute http(s) URL.")
     .optional()
     .nullable(),
+  receipt_image_base64: z.string().min(4).max(MAX_RECEIPT_BASE64_LENGTH).optional(),
   notes: z.string().trim().max(500).optional().nullable(),
   seller_id: z.string().trim().max(120).optional().nullable(),
 });
@@ -115,6 +125,10 @@ export async function POST(req: AuthenticatedMedusaRequest, res: MedusaResponse)
     );
   }
 
+  if (body.receipt_image_base64 && (!sellerId || order.status === "canceled")) {
+    throw new MedusaError(MedusaError.Types.NOT_ALLOWED, "Este pedido no admite comprobantes.");
+  }
+
   /**
    * Partial payments: a proof for less than the order total is accepted here
    * (`assertPaymentWithinOrder` only caps the amount at the total), but it can
@@ -125,7 +139,10 @@ export async function POST(req: AuthenticatedMedusaRequest, res: MedusaResponse)
    * summed at verification or rejected at submit time instead.
    */
   try {
-    assertPaymentWithinOrder(
+    const validateAmount = body.receipt_image_base64
+      ? assertPaymentMatchesOrder
+      : assertPaymentWithinOrder;
+    validateAmount(
       {
         amount: body.amount,
         currency_code: body.currency_code,
@@ -147,19 +164,25 @@ export async function POST(req: AuthenticatedMedusaRequest, res: MedusaResponse)
   });
 
   const service = req.scope.resolve("agestylesManualPayments") as unknown as ManualPayments;
-  const payment = await service.submitPayment({
-    amount: body.amount,
-    currency_code: body.currency_code,
-    method: body.method,
-    reference: body.reference,
-    receipt_url: body.receipt_url ?? null,
-    notes: body.notes ?? null,
-    order_id: order.id,
-    customer_id: actorId,
-    // Forced from the order (see above): any seller_id in the body is ignored.
-    seller_id: sellerId,
-    order_group_id: groups[0]?.order_group_id ?? null,
-  });
+  const receiptImage = body.receipt_image_base64
+    ? await prepareReceiptImage(body.receipt_image_base64)
+    : undefined;
+  const payment = await service.submitPayment(
+    {
+      amount: body.amount,
+      currency_code: body.currency_code,
+      method: body.method,
+      reference: body.reference,
+      receipt_url: receiptImage ? null : (body.receipt_url ?? null),
+      notes: body.notes ?? null,
+      order_id: order.id,
+      customer_id: actorId,
+      // Forced from the order (see above): any seller_id in the body is ignored.
+      seller_id: sellerId,
+      order_group_id: groups[0]?.order_group_id ?? null,
+    },
+    receiptImage,
+  );
 
   const paymentId = (payment as { id?: string } | null)?.id;
   if (paymentId) {
@@ -180,7 +203,7 @@ async function loadOwnOrder(req: AuthenticatedMedusaRequest, orderId: string, ac
   const orderService = req.scope.resolve(Modules.ORDER) as unknown as OrderServiceLike;
   const order = await orderService
     .retrieveOrder(orderId, {
-      select: ["id", "customer_id", "currency_code", "total"],
+      select: ["id", "customer_id", "currency_code", "total", "status"],
     })
     .catch(() => null);
 

@@ -7,6 +7,7 @@
     "./store": "./src/store.ts",
     "./offers": "./src/offers.ts",
     "./order-quotes": "./src/order-quotes.ts",
+    "./manual-payments": "./src/manual-payments.ts",
     "./buyer-orders": "./src/buyer-orders.ts",
     "./order-tracking": "./src/order-tracking.ts",
     "./exchange-rate": "./src/exchange-rate.ts",

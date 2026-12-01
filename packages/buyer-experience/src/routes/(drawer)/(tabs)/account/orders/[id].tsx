@@ -1,9 +1,10 @@
+import { OrderPayment } from "../../../../../components/order-payment";
 import { Colors } from "../../../../../constants/theme";
 import { useCustomer } from "../../../../../context/customer-context";
 import { formatPrice } from "../../../../../lib/format-price";
 import { fulfillmentStatusView } from "../../../../../lib/order-status";
 import { Card, KeyValueRow, StatusBadge } from "@agestyles/ui-native";
-import { sdk } from "../../../../../config";
+import { buyerHref, sdk } from "../../../../../config";
 import { getBuyerOrderGroup, BuyerOrderGroupDetail } from "@agestyles/api-client/buyer-orders";
 import { getOrderTracking, OrderTracking } from "@agestyles/api-client/order-tracking";
 import { useColorScheme } from "../../../../../hooks/use-color-scheme";
@@ -20,7 +21,6 @@ import {
 } from "react-native";
 
 import { getStatusLabel, PAYMENT_STATUS_LABELS } from "../../../../../lib/status-labels";
-import { buyerHref } from "../../../../../config";
 type ThemeColors = (typeof Colors)[keyof typeof Colors];
 
 export default function PurchaseDetailsScreen() {
@@ -137,6 +137,7 @@ export default function PurchaseDetailsScreen() {
               />
             ) : null}
           </View>
+          <OrderPayment order={order} />
           {order.items.map((item) => (
             <View key={item.id} style={styles.item}>
               <Text style={[styles.itemTitle, { color: colors.text }]}>{item.title}</Text>

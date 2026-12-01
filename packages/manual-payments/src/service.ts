@@ -1,45 +1,73 @@
-import { MedusaError, MedusaService } from "@medusajs/framework/utils"
-import ManualPayment from "./models/manual-payment"
+import { MedusaError, MedusaService } from "@medusajs/framework/utils";
+import ManualPayment from "./models/manual-payment";
 import {
   ManualPaymentValidationError,
   validateManualPaymentInput,
   validateRejectionReason,
   type ManualPaymentInput,
   type ManualPaymentMethod,
-} from "./validation"
+} from "./validation";
 
-export type ManualPaymentStatus = "pending" | "verified" | "rejected"
+export type ManualPaymentStatus = "pending" | "verified" | "rejected";
 
 export type ManualPaymentRecord = {
-  id: string
-  order_id: string
-  order_group_id: string | null
-  customer_id: string
-  seller_id: string | null
-  amount: number
-  currency_code: string
-  method: ManualPaymentMethod
-  reference: string
-  receipt_url: string | null
-  notes: string | null
-  status: ManualPaymentStatus
-  reviewed_by: string | null
-  reviewed_at: Date | string | null
-  rejection_reason: string | null
-  created_at: Date | string
-  updated_at: Date | string
+  id: string;
+  order_id: string;
+  order_group_id: string | null;
+  customer_id: string;
+  seller_id: string | null;
+  amount: number;
+  currency_code: string;
+  method: ManualPaymentMethod;
+  reference: string;
+  receipt_url: string | null;
+  has_receipt_image: boolean;
+  notes: string | null;
+  status: ManualPaymentStatus;
+  reviewed_by: string | null;
+  reviewed_at: Date | string | null;
+  rejection_reason: string | null;
+  created_at: Date | string;
+  updated_at: Date | string;
+};
+
+// Keep the attachment bytes out of every queue, buyer list and review response.
+const PAYMENT_FIELDS = [
+  "id",
+  "order_id",
+  "order_group_id",
+  "customer_id",
+  "seller_id",
+  "amount",
+  "currency_code",
+  "method",
+  "reference",
+  "receipt_url",
+  "has_receipt_image",
+  "notes",
+  "status",
+  "reviewed_by",
+  "reviewed_at",
+  "rejection_reason",
+  "created_at",
+  "updated_at",
+] satisfies (keyof ManualPaymentRecord)[];
+
+function paymentSummary(record: unknown): ManualPaymentRecord {
+  const source = record as ManualPaymentRecord;
+  return Object.fromEntries(PAYMENT_FIELDS.map((key) => [key, source[key]])) as ManualPaymentRecord;
 }
 
 function invalid(message: string): never {
-  throw new MedusaError(MedusaError.Types.INVALID_DATA, message)
+  throw new MedusaError(MedusaError.Types.INVALID_DATA, message);
 }
 
 function notFound(message: string): never {
-  throw new MedusaError(MedusaError.Types.NOT_FOUND, message)
+  throw new MedusaError(MedusaError.Types.NOT_FOUND, message);
 }
 
 function notAllowed(message: string): never {
-  throw new MedusaError(MedusaError.Types.NOT_ALLOWED, message)
+  throw new MedusaError(MedusaError.Types.NOT_ALLOWED, message);
 }
 
 /**
@@ -50,25 +78,30 @@ function notAllowed(message: string): never {
  * or a double click can never create two open proofs for the same order.
  */
 class ManualPaymentsService extends MedusaService({ ManualPayment }) {
-  async submitPayment(raw: unknown): Promise<ManualPaymentRecord> {
-    const input = this.runValidation(() => validateManualPaymentInput(raw))
+  async submitPayment(raw: unknown, receiptImage?: string): Promise<ManualPaymentRecord> {
+    const input = this.runValidation(() => validateManualPaymentInput(raw));
 
-    const pending = await this.listManualPayments({
-      order_id: input.order_id,
-      seller_id: input.seller_id,
-      status: "pending",
-    })
+    const pending = await this.listManualPayments(
+      {
+        order_id: input.order_id,
+        seller_id: input.seller_id,
+        status: receiptImage ? ["pending", "verified"] : "pending",
+      },
+      { select: ["id"], take: 1 },
+    );
     if (pending.length) {
       throw new MedusaError(
         MedusaError.Types.DUPLICATE_ERROR,
-        `Order ${input.order_id} already has a pending payment proof.`,
-      )
+        `Order ${input.order_id} already has a pending or verified payment proof.`,
+      );
     }
 
-    const created = await this.createManualPayments(
-      input as unknown as Record<string, unknown>,
-    )
-    return created as unknown as ManualPaymentRecord
+    const created = await this.createManualPayments({
+      ...input,
+      receipt_image: receiptImage ?? null,
+      has_receipt_image: Boolean(receiptImage),
+    } as unknown as Record<string, unknown>);
+    return paymentSummary(created);
   }
 
   /** Idempotent: verifying a verified proof returns it unchanged. */
@@ -77,17 +110,17 @@ class ManualPaymentsService extends MedusaService({ ManualPayment }) {
     reviewedBy: string,
     reviewedAt: Date = new Date(),
   ): Promise<ManualPaymentRecord> {
-    const payment = await this.retrievePayment(paymentId)
-    if (payment.status === "verified") return payment
+    const payment = await this.retrievePayment(paymentId);
+    if (payment.status === "verified") return payment;
     if (payment.status === "rejected") {
-      notAllowed(`Payment proof ${paymentId} was rejected and cannot be verified.`)
+      notAllowed(`Payment proof ${paymentId} was rejected and cannot be verified.`);
     }
     const reviewer = this.runValidation(() => {
       if (typeof reviewedBy !== "string" || !reviewedBy.trim()) {
-        throw new ManualPaymentValidationError("reviewedBy is required.")
+        throw new ManualPaymentValidationError("reviewedBy is required.");
       }
-      return reviewedBy.trim()
-    })
+      return reviewedBy.trim();
+    });
 
     const updated = await this.updateManualPayments({
       id: paymentId,
@@ -95,8 +128,8 @@ class ManualPaymentsService extends MedusaService({ ManualPayment }) {
       reviewed_by: reviewer,
       reviewed_at: reviewedAt,
       rejection_reason: null,
-    })
-    return updated as unknown as ManualPaymentRecord
+    });
+    return paymentSummary(updated);
   }
 
   /** Idempotent: rejecting a rejected proof returns it unchanged. */
@@ -106,10 +139,10 @@ class ManualPaymentsService extends MedusaService({ ManualPayment }) {
     reviewedBy: string,
     reviewedAt: Date = new Date(),
   ): Promise<ManualPaymentRecord> {
-    const payment = await this.retrievePayment(paymentId)
-    if (payment.status === "rejected") return payment
+    const payment = await this.retrievePayment(paymentId);
+    if (payment.status === "rejected") return payment;
     if (payment.status === "verified") {
-      notAllowed(`Payment proof ${paymentId} was verified and cannot be rejected.`)
+      notAllowed(`Payment proof ${paymentId} was verified and cannot be rejected.`);
     }
     const normalized = this.runValidation(() => ({
       reason: validateRejectionReason(reason),
@@ -117,9 +150,9 @@ class ManualPaymentsService extends MedusaService({ ManualPayment }) {
         typeof reviewedBy === "string" && reviewedBy.trim()
           ? reviewedBy.trim()
           : (() => {
-              throw new ManualPaymentValidationError("reviewedBy is required.")
+              throw new ManualPaymentValidationError("reviewedBy is required.");
             })(),
-    }))
+    }));
 
     const updated = await this.updateManualPayments({
       id: paymentId,
@@ -127,45 +160,50 @@ class ManualPaymentsService extends MedusaService({ ManualPayment }) {
       reviewed_by: normalized.reviewer,
       reviewed_at: reviewedAt,
       rejection_reason: normalized.reason,
-    })
-    return updated as unknown as ManualPaymentRecord
+    });
+    return paymentSummary(updated);
   }
 
   async retrievePayment(paymentId: string): Promise<ManualPaymentRecord> {
-    const payment = await this.retrieveManualPayment(paymentId).catch(() => null)
-    if (!payment) notFound(`Payment proof ${paymentId} was not found.`)
-    return payment as unknown as ManualPaymentRecord
+    const payment = await this.retrieveManualPayment(paymentId, { select: PAYMENT_FIELDS }).catch(
+      () => null,
+    );
+    if (!payment) notFound(`Payment proof ${paymentId} was not found.`);
+    return payment as unknown as ManualPaymentRecord;
+  }
+
+  async retrieveReceiptImage(paymentId: string): Promise<string | null> {
+    const payment = await this.retrieveManualPayment(paymentId, { select: ["receipt_image"] });
+    return payment.receipt_image ?? null;
   }
 
   async listForOrder(orderId: string): Promise<ManualPaymentRecord[]> {
     const payments = await this.listManualPayments(
       { order_id: orderId },
-      { order: { created_at: "DESC" } },
-    )
-    return payments as unknown as ManualPaymentRecord[]
+      { order: { created_at: "DESC" }, select: PAYMENT_FIELDS },
+    );
+    return payments as unknown as ManualPaymentRecord[];
   }
 
-  async listByStatus(
-    status?: ManualPaymentStatus,
-  ): Promise<ManualPaymentRecord[]> {
-    const payments = await this.listManualPayments(
-      status ? { status } : {},
-      { order: { created_at: "ASC" } },
-    )
-    return payments as unknown as ManualPaymentRecord[]
+  async listByStatus(status?: ManualPaymentStatus): Promise<ManualPaymentRecord[]> {
+    const payments = await this.listManualPayments(status ? { status } : {}, {
+      order: { created_at: "ASC" },
+      select: PAYMENT_FIELDS,
+    });
+    return payments as unknown as ManualPaymentRecord[];
   }
 
   private runValidation<T>(fn: () => T): T {
     try {
-      return fn()
+      return fn();
     } catch (error) {
       if (error instanceof ManualPaymentValidationError) {
-        invalid(error.message)
+        invalid(error.message);
       }
-      throw error
+      throw error;
     }
   }
 }
 
-export type { ManualPaymentInput }
-export default ManualPaymentsService
+export type { ManualPaymentInput };
+export default ManualPaymentsService;

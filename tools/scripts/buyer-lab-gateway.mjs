@@ -47,6 +47,7 @@ setInterval(pollMaintenance, 15_000).unref();
 
 const clientRequests = new Map();
 const authAttempts = new Map();
+const receiptAttempts = new Map();
 // Password-reset requests (AG-19): a tighter per-IP bucket than sign-in, so the emailed
 // link cannot be used to spam an inbox or to guess reset tokens.
 const resetAttempts = new Map();
@@ -54,6 +55,7 @@ const reset = setInterval(() => {
   clientRequests.clear();
   authAttempts.clear();
   resetAttempts.clear();
+  receiptAttempts.clear();
 }, 60_000);
 reset.unref();
 
@@ -219,9 +221,17 @@ createServer({ requestTimeout: 30_000, headersTimeout: 10_000 }, (incoming, outg
     );
   }
 
+  const receiptUpload =
+    incoming.method === "POST" && /^\/store\/orders\/order_[a-z0-9]+\/manual-payments$/i.test(path);
+  if (receiptUpload) {
+    const attempts = receiptAttempts.get(client) ?? 0;
+    if (attempts >= 10) return reply(outgoing, 429, "Retry in a minute", corsHeaders);
+    receiptAttempts.set(client, attempts + 1);
+  }
+  const maxBodyBytes = receiptUpload ? 6 * 1024 * 1024 : 65_536;
   if (
     incoming.headers["transfer-encoding"] ||
-    Number(incoming.headers["content-length"]) > 65_536
+    Number(incoming.headers["content-length"]) > maxBodyBytes
   ) {
     return reply(outgoing, 413, "Request body too large", corsHeaders);
   }
