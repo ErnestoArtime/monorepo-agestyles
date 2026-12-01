@@ -1,0 +1,108 @@
+import assert from "node:assert/strict";
+import {
+  DEFAULT_DELIVERY_SETTINGS,
+  distanceKm,
+  effectiveTariff,
+  parseDeliverySettings,
+  parseStoreDelivery,
+  quoteDelivery,
+  validPoint,
+} from "../src/delivery.ts";
+
+const invalid = (run: () => unknown, pattern: RegExp) => assert.throws(run, pattern);
+
+// Settings
+const settings = parseDeliverySettings({
+  mode: "municipality",
+  allow_store_prices: true,
+  municipality_fees: { playa: "3,5", Cerro: 2, Regla: "" },
+  distance: { base: 1, per_km: 0.5, max_km: 15 },
+});
+assert.deepEqual(settings.municipality_fees, { Playa: 3.5, Cerro: 2 });
+invalid(() => parseDeliverySettings({ mode: "otro" }), /Elige cómo/);
+invalid(() => parseDeliverySettings({ mode: "municipality" }), /al menos un municipio/);
+invalid(() => parseDeliverySettings({ mode: "distance" }), /precio base/);
+invalid(
+  () => parseDeliverySettings({ mode: "fixed", municipality_fees: { Santiago: 1 } }),
+  /no válido/,
+);
+invalid(
+  () => parseDeliverySettings({ mode: "fixed", municipality_fees: { Playa: -1 } }),
+  /entre 0/,
+);
+assert.equal(parseDeliverySettings({ mode: "fixed" }).mode, "fixed");
+
+// Store prices only count when allowed and chosen
+const own = parseStoreDelivery({ use_own: true, municipality_fees: { Playa: 1 } }, "municipality");
+assert.equal(effectiveTariff(settings, own).municipality_fees.Playa, 1);
+assert.equal(
+  effectiveTariff({ ...settings, allow_store_prices: false }, own).municipality_fees.Playa,
+  3.5,
+);
+assert.equal(effectiveTariff(settings, { ...own, use_own: false }).municipality_fees.Playa, 3.5);
+invalid(() => parseStoreDelivery({ use_own: true }, "municipality"), /al menos un municipio/);
+
+// Quotes
+const base = {
+  tariff: settings,
+  fixedAmount: 3,
+  municipality: null,
+  destination: null,
+  origin: null,
+};
+assert.deepEqual(quoteDelivery({ ...base, mode: "fixed" }), { ok: true, amount: 3, detail: null });
+assert.deepEqual(quoteDelivery({ ...base, mode: "fixed", fixedAmount: null }), {
+  ok: false,
+  reason: "no_price",
+});
+assert.deepEqual(quoteDelivery({ ...base, mode: "municipality", municipality: "PLAYA" }), {
+  ok: true,
+  amount: 3.5,
+  detail: "Playa",
+});
+assert.deepEqual(quoteDelivery({ ...base, mode: "municipality", municipality: "Regla" }), {
+  ok: false,
+  reason: "municipality_not_covered",
+});
+assert.deepEqual(quoteDelivery({ ...base, mode: "municipality", municipality: "La Habana" }), {
+  ok: false,
+  reason: "no_municipality",
+});
+
+const capitol = { lat: 23.1353, lng: -82.3597 };
+const miramar = { lat: 23.1175, lng: -82.4241 };
+const km = distanceKm(capitol, miramar);
+assert.ok(km > 6.5 && km < 7.2, String(km));
+const quote = quoteDelivery({ ...base, mode: "distance", origin: capitol, destination: miramar });
+assert.ok(quote.ok);
+assert.equal(
+  quote.ok && quote.detail,
+  `${(Math.ceil(km * 10) / 10).toFixed(1).replace(".", ",")} km`,
+);
+assert.equal(
+  quote.ok && quote.amount,
+  Math.round((1 + 0.5 * (Math.ceil(km * 10) / 10)) * 100) / 100,
+);
+assert.deepEqual(quoteDelivery({ ...base, mode: "distance", destination: miramar }), {
+  ok: false,
+  reason: "store_without_location",
+});
+assert.deepEqual(quoteDelivery({ ...base, mode: "distance", origin: capitol }), {
+  ok: false,
+  reason: "no_location",
+});
+assert.deepEqual(
+  quoteDelivery({
+    ...base,
+    mode: "distance",
+    origin: capitol,
+    destination: { lat: 23.4, lng: -82.0 },
+  }),
+  { ok: false, reason: "too_far" },
+);
+
+assert.equal(validPoint({ lat: "", lng: "" }), null);
+assert.equal(validPoint({ lat: 91, lng: 0 }), null);
+assert.deepEqual(validPoint({ lat: "23.1", lng: "-82.3" }), { lat: 23.1, lng: -82.3 });
+assert.equal(DEFAULT_DELIVERY_SETTINGS.mode, "fixed");
+console.log("PASS: tarifas de entrega por municipio y distancia");

@@ -18,7 +18,8 @@
     "./notifications": "./src/notifications.ts",
     "./store-follows": "./src/store-follows.ts",
     "./media": "./src/media.ts",
-    "./havana": "./src/havana.ts"
+    "./havana": "./src/havana.ts",
+    "./delivery": "./src/delivery.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit",
