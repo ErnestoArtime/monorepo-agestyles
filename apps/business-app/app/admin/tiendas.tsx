@@ -15,6 +15,7 @@ import { memberRoleLabel } from "../../lib/roles";
 type Store = {
   id: string;
   name: string;
+  description?: string | null;
   handle: string;
   email?: string | null;
   phone?: string | null;
@@ -80,7 +81,7 @@ export default function AdminStoresScreen() {
     setError("");
     try {
       const data = await adminRequest<{ sellers: Store[] }>(
-        "/admin/sellers?limit=200&fields=id,name,handle,email,phone,status,status_reason,created_at",
+        "/admin/sellers?limit=200&order=-created_at&fields=id,name,description,handle,email,phone,status,status_reason,created_at",
       );
       setStores(data.sellers ?? []);
     } catch (cause) {
@@ -281,6 +282,7 @@ export default function AdminStoresScreen() {
               {open.email ? ` · ${open.email}` : ""}
               {open.phone ? ` · ${open.phone}` : ""}
             </Text>
+            {open.description ? <Text style={styles.muted}>{open.description}</Text> : null}
             {open.status_reason ? (
               <Text style={styles.muted}>Motivo: {open.status_reason}</Text>
             ) : null}

@@ -218,6 +218,7 @@ module.exports = withMercur({
     { resolve: "../../packages/ai-studio" },
     { resolve: "../../packages/notifications" },
     { resolve: "../../packages/category-requests" },
+    { resolve: "../../packages/merchant-onboarding" },
     { resolve: "../../packages/store-follows" },
     { resolve: "../../packages/product-events" },
     ...(emailModule ? [emailModule] : []),

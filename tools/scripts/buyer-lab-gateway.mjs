@@ -121,6 +121,8 @@ const rules = [
   ["GET POST", /^\/store\/agestyles\/notification-preferences$/],
   // Followed stores (AG-70): list, follow, unfollow and the new-product alert of the signed-in customer.
   ["GET POST", /^\/store\/agestyles\/store-follows$/],
+  ["GET POST", /^\/store\/agestyles\/store-application$/],
+  ["POST", /^\/store\/agestyles\/store-application\/submit$/],
   ["POST DELETE", /^\/store\/agestyles\/store-follows\/sel_[a-z0-9]+$/i],
   ["POST", /^\/store\/order-quotes$/],
   ["POST", /^\/store\/order-quotes\/[a-z0-9_-]+\/accept$/i],

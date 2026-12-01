@@ -3,10 +3,10 @@ import { Button } from "../../../../components/ui/button";
 import { Colors } from "../../../../constants/theme";
 import { useCustomer } from "../../../../context/customer-context";
 import { useColorScheme } from "../../../../hooks/use-color-scheme";
-import { Link, router } from "expo-router";
+import { Link, router, useLocalSearchParams } from "expo-router";
 import { useState } from "react";
 import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, View } from "react-native";
-import { buyerHref } from "../../../../config";
+import { buyerHref, merchantOnboardingHref } from "../../../../config";
 
 function signInError(error: unknown) {
   const message = error instanceof Error ? error.message : "";
@@ -16,6 +16,8 @@ function signInError(error: unknown) {
 }
 
 export default function LoginScreen() {
+  const { intent } = useLocalSearchParams<{ intent?: string }>();
+  const onboarding = merchantOnboardingHref(intent);
   const { login } = useCustomer();
   const colorScheme = useColorScheme();
   const colors = Colors[colorScheme ?? "light"];
@@ -35,7 +37,7 @@ export default function LoginScreen() {
     setError(null);
     try {
       await login(normalizedEmail, password);
-      router.replace(buyerHref("/(drawer)/(tabs)/account"));
+      router.replace(onboarding ?? buyerHref("/(drawer)/(tabs)/account"));
     } catch (cause) {
       setError(signInError(cause));
     } finally {
@@ -52,7 +54,9 @@ export default function LoginScreen() {
         <View style={styles.intro}>
           <Text style={[styles.title, { color: colors.text }]}>Bienvenido de nuevo</Text>
           <Text style={[styles.description, { color: colors.icon }]}>
-            Inicia sesión para ver tus compras y seguir comprando.
+            {onboarding
+              ? "Inicia sesión con tu cuenta de AgeStyles para continuar el alta de tu tienda."
+              : "Inicia sesión para ver tus compras y seguir comprando."}
           </Text>
         </View>
 
@@ -103,7 +107,10 @@ export default function LoginScreen() {
         <Text style={[styles.footer, { color: colors.icon }]}>
           ¿Nuevo en AgeStyles?{" "}
           <Link
-            href={buyerHref("/(drawer)/(tabs)/account/register")}
+            href={buyerHref({
+              pathname: "/(drawer)/(tabs)/account/register",
+              params: onboarding ? { intent: "merchant" } : undefined,
+            })}
             style={{ color: colors.tint }}
           >
             Crear una cuenta

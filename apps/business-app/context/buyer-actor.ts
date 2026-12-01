@@ -46,4 +46,5 @@ configureBuyerExperience({
   // Shared product links point to the public Tienda, not to Negocio.
   publicStoreUrl: process.env.EXPO_PUBLIC_STORE_WEB_URL || "https://tienda.eav-labs.com",
   exit: { label: "Mi negocio", href: "/(tabs)" },
+  merchantOnboardingHref: "/alta-negocio",
 });

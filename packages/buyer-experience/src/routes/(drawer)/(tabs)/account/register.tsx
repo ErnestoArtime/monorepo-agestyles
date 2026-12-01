@@ -3,10 +3,10 @@ import { Button } from "../../../../components/ui/button";
 import { Colors } from "../../../../constants/theme";
 import { useCustomer } from "../../../../context/customer-context";
 import { useColorScheme } from "../../../../hooks/use-color-scheme";
-import { Link, router } from "expo-router";
+import { Link, router, useLocalSearchParams } from "expo-router";
 import { useState } from "react";
 import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, View } from "react-native";
-import { buyerHref } from "../../../../config";
+import { buyerHref, merchantOnboardingHref } from "../../../../config";
 
 function registrationError(error: unknown) {
   const message = error instanceof Error ? error.message : "";
@@ -17,6 +17,8 @@ function registrationError(error: unknown) {
 }
 
 export default function RegisterScreen() {
+  const { intent } = useLocalSearchParams<{ intent?: string }>();
+  const onboarding = merchantOnboardingHref(intent);
   const { register } = useCustomer();
   const colorScheme = useColorScheme();
   const colors = Colors[colorScheme ?? "light"];
@@ -45,7 +47,7 @@ export default function RegisterScreen() {
         email: normalizedEmail,
         password,
       });
-      router.replace(buyerHref("/(drawer)/(tabs)/account"));
+      router.replace(onboarding ?? buyerHref("/(drawer)/(tabs)/account"));
     } catch (cause) {
       setError(registrationError(cause));
     } finally {
@@ -62,7 +64,9 @@ export default function RegisterScreen() {
         <View style={styles.intro}>
           <Text style={[styles.title, { color: colors.text }]}>Crea tu cuenta</Text>
           <Text style={[styles.description, { color: colors.icon }]}>
-            Tus compras se guardarán aquí cuando hagas compras mientras estás conectado.
+            {onboarding
+              ? "Usarás esta cuenta para guardar el borrador y consultar el estado de tu tienda."
+              : "Tus compras se guardarán aquí cuando hagas compras mientras estás conectado."}
           </Text>
         </View>
 
@@ -121,7 +125,13 @@ export default function RegisterScreen() {
 
         <Text style={[styles.footer, { color: colors.icon }]}>
           ¿Ya tienes una cuenta?{" "}
-          <Link href={buyerHref("/(drawer)/(tabs)/account/login")} style={{ color: colors.tint }}>
+          <Link
+            href={buyerHref({
+              pathname: "/(drawer)/(tabs)/account/login",
+              params: onboarding ? { intent: "merchant" } : undefined,
+            })}
+            style={{ color: colors.tint }}
+          >
             Iniciar sesión
           </Link>
         </Text>

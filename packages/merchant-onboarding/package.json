@@ -1,0 +1,16 @@
+{
+  "name": "@agestyles/merchant-onboarding",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Borradores privados para el alta de negocios en AgeStyles",
+  "medusaModule": true,
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "peerDependencies": {
+    "@medusajs/framework": "2.22.3"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc --noEmit"
+  }
+}

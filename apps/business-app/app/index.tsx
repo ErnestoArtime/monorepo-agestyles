@@ -1,4 +1,4 @@
-import { useRouter } from "expo-router";
+import { Link, useRouter } from "expo-router";
 import { useEffect, useState } from "react";
 import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import { Icon } from "@agestyles/icons";
@@ -131,6 +131,9 @@ export default function EntryScreen() {
           >
             <Text style={styles.linkText}>¿Olvidaste tu contraseña?</Text>
           </Pressable>
+          <Link href="/alta-negocio" style={styles.linkText}>
+            Crear mi tienda o consultar mi solicitud
+          </Link>
         </View>
       )}
       {error || localError ? (

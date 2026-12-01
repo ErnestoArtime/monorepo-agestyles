@@ -19,6 +19,8 @@ export type BuyerExperienceConfig = {
   publicStoreUrl?: string;
   /** Exit from the store back to the host app (Negocio's «Mi negocio»). */
   exit?: { label: string; href: Href };
+  /** Fixed destination after authentication when a host app starts merchant onboarding. */
+  merchantOnboardingHref?: Href;
 };
 
 let config: BuyerExperienceConfig | null = null;
@@ -70,6 +72,10 @@ export function androidApkUrl(): string | undefined {
 
 export function buyerExit(): BuyerExperienceConfig["exit"] {
   return current().exit;
+}
+
+export function merchantOnboardingHref(intent: string | undefined) {
+  return intent === "merchant" ? current().merchantOnboardingHref : undefined;
 }
 
 /** Public link to a product page, for sharing. */

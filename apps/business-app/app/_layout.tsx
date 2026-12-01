@@ -11,7 +11,7 @@ import { useResponsive } from "../hooks/use-responsive";
 import { useBusinessTheme } from "../hooks/use-business-theme";
 import { ToastProvider, UiThemeProvider } from "@agestyles/ui-native";
 
-const AUTH_PATHS = ["/forgot-password", "/reset-password", "/aceptar-invitacion"];
+const AUTH_PATHS = ["/forgot-password", "/reset-password", "/aceptar-invitacion", "/alta-negocio"];
 
 /** Wide browsers with a store selected get a fixed side menu next to the pages (web layout). */
 function Shell() {
@@ -51,6 +51,7 @@ function Shell() {
       <Stack.Screen name="forgot-password" options={{ headerShown: false }} />
       <Stack.Screen name="reset-password" options={{ headerShown: false }} />
       <Stack.Screen name="aceptar-invitacion" options={{ headerShown: false }} />
+      <Stack.Screen name="alta-negocio" options={{ headerShown: false }} />
       {/* Page names for the phone header (Spanish; the route names are not user-facing). */}
       <Stack.Screen name="pos" options={{ title: "Punto de venta" }} />
       <Stack.Screen name="analytics" options={{ title: "Análisis" }} />

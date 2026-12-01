@@ -1,0 +1,269 @@
+import { Button } from "@agestyles/ui-native";
+import { Link } from "expo-router";
+import { useEffect, useState } from "react";
+import { ActivityIndicator, StyleSheet, Text, TextInput, View } from "react-native";
+import { AuthFrame } from "../components/auth-frame";
+import { buyerSdk } from "../context/buyer-actor";
+import { useBusinessTheme } from "../hooks/use-business-theme";
+
+type Draft = { name: string; description: string; public_email: string };
+type Application = Draft & { status: string };
+type Response = { application: Application | null };
+type LoadState = "loading" | "guest" | "ready" | "failed";
+
+const endpoint = "/store/agestyles/store-application";
+const emptyDraft = { name: "", description: "", public_email: "" };
+
+const statusMessage: Record<string, string> = {
+  pending_approval:
+    "Administración recibió tu solicitud. Tu tienda aparecerá en el catálogo cuando la apruebe.",
+  open: "Administración aprobó tu tienda. Entra en Negocio con el mismo correo y contraseña para configurarla.",
+  suspended: "Tu tienda está suspendida. Puedes consultar el motivo con Administración.",
+  terminated: "La tienda asociada a esta solicitud fue cerrada.",
+};
+
+function httpStatus(cause: unknown) {
+  return (cause as { status?: number } | null)?.status;
+}
+
+export default function MerchantOnboardingScreen() {
+  const theme = useBusinessTheme();
+  const [loadState, setLoadState] = useState<LoadState>("loading");
+  const [retry, setRetry] = useState(0);
+  const [application, setApplication] = useState<Application | null>(null);
+  const [draft, setDraft] = useState<Draft>(emptyDraft);
+  const [busy, setBusy] = useState<"save" | "submit" | null>(null);
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    let active = true;
+    buyerSdk.client.fetch<Response>(endpoint).then(
+      ({ application: current }) => {
+        if (!active) return;
+        setApplication(current);
+        setDraft(current ?? emptyDraft);
+        setLoadState("ready");
+      },
+      (cause: unknown) => {
+        if (!active) return;
+        setLoadState(httpStatus(cause) === 401 ? "guest" : "failed");
+      },
+    );
+    return () => {
+      active = false;
+    };
+  }, [retry]);
+
+  const name = draft.name.trim();
+  const description = draft.description.trim();
+  const publicEmail = draft.public_email.trim().toLowerCase();
+  const validPublicEmail = /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(publicEmail);
+  const changed =
+    !application ||
+    name !== application.name ||
+    description !== application.description ||
+    publicEmail !== application.public_email;
+  const submitted = application && application.status !== "draft";
+  const linkStyle = { color: theme.action, ...styles.link };
+
+  async function update(action: "save" | "submit") {
+    setBusy(action);
+    setError("");
+    try {
+      const { application: current } = await buyerSdk.client.fetch<Response>(
+        action === "submit" ? `${endpoint}/submit` : endpoint,
+        { method: "POST", body: { name, description, public_email: publicEmail } },
+      );
+      if (!current) throw new Error("Missing application");
+      setApplication(current);
+      setDraft(current);
+    } catch (cause) {
+      const status = httpStatus(cause);
+      if (status === 401) {
+        setLoadState("guest");
+      } else {
+        setError(
+          status === 409
+            ? "La solicitud cambió o el correo ya pertenece a un equipo. Vuelve a abrir la solicitud para comprobar su estado."
+            : status === 400
+              ? "Revisa los datos de la tienda antes de continuar."
+              : action === "submit"
+                ? "No pudimos confirmar el envío. Vuelve a intentarlo para comprobar su estado."
+                : "No se pudo guardar el borrador. Inténtalo de nuevo.",
+        );
+      }
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  return (
+    <AuthFrame>
+      <View style={styles.content}>
+        <Text accessibilityRole="header" style={[styles.title, { color: theme.text }]}>
+          Crea tu tienda
+        </Text>
+        {loadState === "loading" ? (
+          <ActivityIndicator accessibilityLabel="Consultando solicitud" color={theme.action} />
+        ) : null}
+        {loadState === "guest" ? (
+          <>
+            <Text style={{ color: theme.muted }}>
+              Usa tu cuenta de AgeStyles para guardar el borrador y enviarlo a revisión cuando esté
+              listo.
+            </Text>
+            <Link
+              href={{ pathname: "/tienda/account/register", params: { intent: "merchant" } }}
+              style={linkStyle}
+            >
+              Crear cuenta
+            </Link>
+            <Link
+              href={{ pathname: "/tienda/account/login", params: { intent: "merchant" } }}
+              style={linkStyle}
+            >
+              Ya tengo cuenta
+            </Link>
+          </>
+        ) : null}
+        {loadState === "failed" ? (
+          <>
+            <Text accessibilityRole="alert" style={{ color: theme.error }}>
+              No se pudo consultar la solicitud.
+            </Text>
+            <Button
+              title="Volver a consultar"
+              onPress={() => {
+                setLoadState("loading");
+                setRetry((value) => value + 1);
+              }}
+            />
+          </>
+        ) : null}
+        {loadState === "ready" && submitted ? (
+          <View style={[styles.status, { backgroundColor: theme.quietSurface }]}>
+            <Text style={[styles.statusTitle, { color: theme.text }]}>{application.name}</Text>
+            <Text accessibilityLiveRegion="polite" style={{ color: theme.text }}>
+              {statusMessage[application.status] ?? "La solicitud ya fue enviada a Administración."}
+            </Text>
+          </View>
+        ) : null}
+        {loadState === "ready" && !submitted ? (
+          <>
+            <Text style={{ color: theme.muted }}>
+              El borrador es privado. Administración verá la tienda cuando envíes la solicitud.
+            </Text>
+            <View style={styles.field}>
+              <Text style={[styles.label, { color: theme.text }]}>Nombre de la tienda</Text>
+              <TextInput
+                accessibilityLabel="Nombre de la tienda"
+                autoComplete="organization"
+                value={draft.name}
+                maxLength={100}
+                onChangeText={(value) => setDraft((current) => ({ ...current, name: value }))}
+                editable={!busy}
+                style={[
+                  styles.input,
+                  { color: theme.text, backgroundColor: theme.surface, borderColor: theme.border },
+                ]}
+              />
+            </View>
+            <View style={styles.field}>
+              <Text style={[styles.label, { color: theme.text }]}>Qué vende tu tienda</Text>
+              <TextInput
+                accessibilityLabel="Qué vende tu tienda"
+                multiline
+                value={draft.description}
+                maxLength={800}
+                onChangeText={(value) =>
+                  setDraft((current) => ({ ...current, description: value }))
+                }
+                editable={!busy}
+                style={[
+                  styles.input,
+                  styles.description,
+                  { color: theme.text, backgroundColor: theme.surface, borderColor: theme.border },
+                ]}
+              />
+              <Text style={{ color: theme.muted }}>
+                Escribe al menos 10 caracteres para enviarla a revisión.
+              </Text>
+            </View>
+            <View style={styles.field}>
+              <Text style={[styles.label, { color: theme.text }]}>Correo público de la tienda</Text>
+              <TextInput
+                accessibilityLabel="Correo público de la tienda"
+                keyboardType="email-address"
+                autoComplete="email"
+                autoCapitalize="none"
+                autoCorrect={false}
+                value={draft.public_email}
+                maxLength={254}
+                onChangeText={(value) =>
+                  setDraft((current) => ({ ...current, public_email: value }))
+                }
+                editable={!busy}
+                style={[
+                  styles.input,
+                  { color: theme.text, backgroundColor: theme.surface, borderColor: theme.border },
+                ]}
+              />
+              <Text style={{ color: theme.muted }}>
+                Se hará público al aprobarse la tienda. Puedes dejarlo vacío en el borrador.
+              </Text>
+            </View>
+            {error ? (
+              <Text accessibilityRole="alert" style={{ color: theme.error }}>
+                {error}
+              </Text>
+            ) : null}
+            {application && !changed ? (
+              <Text accessibilityLiveRegion="polite" style={{ color: theme.text }}>
+                Borrador guardado
+              </Text>
+            ) : null}
+            <Button
+              title="Guardar borrador"
+              variant={application && !changed ? "secondary" : "primary"}
+              loading={busy === "save"}
+              disabled={
+                Boolean(busy) || !changed || name.length < 2 || (!!publicEmail && !validPublicEmail)
+              }
+              onPress={() => void update("save")}
+            />
+            {application ? (
+              <Button
+                title="Enviar a revisión"
+                loading={busy === "submit"}
+                disabled={Boolean(busy) || changed || description.length < 10 || !validPublicEmail}
+                onPress={() => void update("submit")}
+              />
+            ) : null}
+          </>
+        ) : null}
+        <Link href="/" style={linkStyle}>
+          Volver a Negocio
+        </Link>
+      </View>
+    </AuthFrame>
+  );
+}
+
+const styles = StyleSheet.create({
+  content: { gap: 16 },
+  title: { fontSize: 28, fontWeight: "700" },
+  status: { padding: 16, gap: 8, borderRadius: 12 },
+  statusTitle: { fontSize: 17, fontWeight: "600" },
+  field: { gap: 6 },
+  label: { fontSize: 14, fontWeight: "600" },
+  input: {
+    borderWidth: 1,
+    borderRadius: 10,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    minHeight: 48,
+    fontSize: 16,
+  },
+  description: { minHeight: 100, textAlignVertical: "top" },
+  link: { fontSize: 15, fontWeight: "600", paddingVertical: 14 },
+});
