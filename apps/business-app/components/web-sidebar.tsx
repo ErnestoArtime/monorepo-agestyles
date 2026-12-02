@@ -191,6 +191,12 @@ export function WebSidebar({
           match: (p) => p.startsWith("/store-share"),
         },
         {
+          label: "Cupones",
+          icon: "tag",
+          href: "/store-coupons",
+          match: (p) => p.startsWith("/store-coupons"),
+        },
+        {
           label: "Portada de mi tienda",
           icon: "home",
           href: "/store-home",

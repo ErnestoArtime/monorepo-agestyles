@@ -23,7 +23,8 @@
     "./store-directory": "./src/store-directory.ts",
     "./sales-mode": "./src/sales-mode.ts",
     "./qr": "./src/qr.ts",
-    "./xlsx": "./src/xlsx.ts"
+    "./xlsx": "./src/xlsx.ts",
+    "./coupons": "./src/coupons.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit",

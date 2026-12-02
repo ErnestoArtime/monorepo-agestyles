@@ -92,6 +92,8 @@ const rules = [
   ],
   // Anonymous product/store events (AG-59/AG-60): public by design, validated twice in the API.
   ["POST", /^\/store\/agestyles\/events$/],
+  // Coupon code typed in the cart (AG-80); the API finds the store and checks the rules.
+  ["POST DELETE", /^\/store\/agestyles\/cart-coupon$/],
   ["GET", /^\/store\/agestyles\/sales-agents\/[a-z0-9]{4,12}$/i],
   ["GET", /^\/store\/products(?:\/prod_[a-z0-9]+)?$/i],
   ["POST", /^\/store\/carts$/],

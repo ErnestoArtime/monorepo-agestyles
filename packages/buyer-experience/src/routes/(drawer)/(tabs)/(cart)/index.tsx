@@ -1,4 +1,5 @@
 import { CartItem } from "../../../../components/cart-item";
+import { CartCoupon, plainCouponCode } from "../../../../components/cart-coupon";
 import { Loading } from "../../../../components/loading";
 import { useCart } from "../../../../context/cart-context";
 import { useCupRate } from "../../../../hooks/use-cup-rate";
@@ -42,6 +43,9 @@ export default function CartScreen() {
   const currency = cart.currency_code;
   const cup = formatCupEquivalent(cart.total, currency, cupRate);
   const cupSource = cup ? rateSourceLine(cupRate) : null;
+  const appliedCoupon = cart.promotions?.[0]?.code
+    ? plainCouponCode(cart.promotions[0].code)
+    : null;
   const units = cart.items.reduce((sum, item) => sum + item.quantity, 0);
 
   return (
@@ -70,7 +74,11 @@ export default function CartScreen() {
       <View
         style={[styles.footer, { backgroundColor: color.surface, borderTopColor: color.border }]}
       >
+        <CartCoupon appliedCode={appliedCoupon} />
         <KeyValueRow label="Subtotal" value={formatPrice(cart.item_subtotal, currency)} />
+        {cart.discount_total ? (
+          <KeyValueRow label="Descuento" value={`-${formatPrice(cart.discount_total, currency)}`} />
+        ) : null}
         {cart.shipping_total ? (
           <KeyValueRow label="Envío" value={formatPrice(cart.shipping_total, currency)} />
         ) : null}

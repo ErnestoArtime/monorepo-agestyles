@@ -74,7 +74,7 @@ const rules = [
   ["GET POST", /^\/vendor\/sellers\/me$/],
   [
     "GET POST",
-    /^\/vendor\/agestyles\/(store-home|store-sections|store-info|category-requests|delivery|sales-mode)$/,
+    /^\/vendor\/agestyles\/(store-home|store-sections|store-info|category-requests|delivery|sales-mode|coupons)$/,
   ],
   ["GET", /^\/vendor\/agestyles\/analytics$/],
   // Product form (AG-42): marketplace categories, sizes and brands to choose from.
