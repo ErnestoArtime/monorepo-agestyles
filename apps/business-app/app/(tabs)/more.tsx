@@ -79,6 +79,16 @@ export default function MoreScreen() {
           action={() => router.push("/store-info")}
         />
         <Row
+          title="Entrega a domicilio"
+          detail="Cuánto cobra tu tienda por llevar los pedidos."
+          action={() => router.push("/store-delivery")}
+        />
+        <Row
+          title="Compartir mi tienda"
+          detail="Tu enlace, tu código QR y cómo recibes los pedidos."
+          action={() => router.push("/store-share")}
+        />
+        <Row
           title="Portada de mi tienda"
           detail="Carrusel y productos destacados de tu página en la Tienda."
           action={() => router.push("/store-home")}

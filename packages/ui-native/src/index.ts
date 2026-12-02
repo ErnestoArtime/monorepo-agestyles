@@ -19,3 +19,4 @@ export { SkeletonBlock, SkeletonCards, SkeletonRows, SkeletonStats } from "./ske
 export { MapPicker, type MapPickerProps } from "./map-picker";
 export { HAVANA, type MapPoint } from "./map-html";
 export { currentPosition, type GeoResult } from "./geolocate";
+export { QrCode, type QrCodeProps } from "./qr-code";

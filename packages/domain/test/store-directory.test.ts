@@ -10,7 +10,15 @@ import {
 
 /** Run with `node test/store-directory.test.ts` (Node 24 strips the types). */
 
-const base = { handle: null, description: null, logo: null, banner: null, pickup: true };
+const base = {
+  handle: null,
+  description: null,
+  logo: null,
+  banner: null,
+  pickup: true,
+  sales_mode: "marketplace" as const,
+  whatsapp: null,
+};
 const stores: DirectoryStore[] = [
   {
     ...base,

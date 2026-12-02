@@ -10,6 +10,8 @@ import { CONTENT_MAX, useResponsive } from "../hooks/use-responsive";
 import { useCart } from "../context/cart-context";
 import { useRegion } from "../context/region-context";
 import { useCupRate } from "../hooks/use-cup-rate";
+import { useStoreDirectory } from "../hooks/use-store-directory";
+import { buildCatalogOrderUrl } from "@agestyles/api-client/sales-mode";
 import { formatPrice } from "../lib/format-price";
 import { sdk } from "../config";
 import { formatCupEquivalent, rateSourceLine } from "@agestyles/api-client/exchange-rate";
@@ -30,6 +32,7 @@ import { useRouter, type Href } from "expo-router";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ActivityIndicator,
+  Linking,
   Modal,
   Pressable,
   ScrollView,
@@ -195,6 +198,24 @@ export function ProductDetail(
   const cup = formatCupEquivalent(price, currency, cupRate);
   const cupSource = cup ? rateSourceLine(cupRate) : null;
   const inStock = !!selectedOffer;
+  // A store that only shows its catalog takes orders by WhatsApp instead of the cart (AG-80).
+  const orderStore = useStoreDirectory().get(selectedOffer?.seller.id ?? "");
+  const byWhatsapp = orderStore?.sales_mode === "catalog_whatsapp";
+  const whatsappUrl =
+    byWhatsapp && product && selectedOffer
+      ? buildCatalogOrderUrl({
+          phone: orderStore?.whatsapp,
+          storeName: selectedOffer.seller.name,
+          productTitle: product.title ?? "",
+          variant: showOptions ? Object.values(selectedOptions).join(" / ") : null,
+          quantity,
+          unitPrice: selectedOffer.price?.amount,
+          currencyCode: selectedOffer.price?.currency_code ?? currency,
+          productUrl: product.handle
+            ? `https://catalogo.eav-labs.com/productos/${product.handle}`
+            : null,
+        })
+      : null;
 
   async function add() {
     if (!selectedOffer) {
@@ -361,13 +382,22 @@ export function ProductDetail(
     product && !loading && !error ? (
       <>
         <Stepper value={quantity} onChange={setQuantity} min={1} />
-        <Button
-          title={offersLoading ? "Comprobando…" : inStock ? "Añadir al carrito" : "Agotado"}
-          onPress={() => void add()}
-          loading={adding}
-          disabled={offersLoading || !inStock}
-          style={styles.addButton}
-        />
+        {byWhatsapp ? (
+          <Button
+            title={whatsappUrl ? "Pedir por WhatsApp" : "Esta tienda no tiene WhatsApp"}
+            onPress={() => whatsappUrl && void Linking.openURL(whatsappUrl)}
+            disabled={offersLoading || !inStock || !whatsappUrl}
+            style={styles.addButton}
+          />
+        ) : (
+          <Button
+            title={offersLoading ? "Comprobando…" : inStock ? "Añadir al carrito" : "Agotado"}
+            onPress={() => void add()}
+            loading={adding}
+            disabled={offersLoading || !inStock}
+            style={styles.addButton}
+          />
+        )}
       </>
     ) : null;
 

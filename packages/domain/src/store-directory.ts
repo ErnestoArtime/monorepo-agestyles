@@ -5,6 +5,7 @@
  */
 import { distanceKm, validPoint, type GeoPoint } from "@agestyles/domain/delivery";
 import { findMunicipality, type HavanaMunicipality } from "@agestyles/domain/havana";
+import type { SalesMode } from "@agestyles/domain/sales-mode";
 
 export type DirectoryStore = {
   id: string;
@@ -19,6 +20,10 @@ export type DirectoryStore = {
   location: GeoPoint | null;
   pickup: boolean;
   delivery: boolean;
+  /** `catalog_whatsapp`: the store shows its products but takes orders by WhatsApp (AG-80). */
+  sales_mode: SalesMode;
+  /** Public WhatsApp number, the same one its page shows. */
+  whatsapp: string | null;
 };
 
 export type DirectoryEntry = DirectoryStore & {

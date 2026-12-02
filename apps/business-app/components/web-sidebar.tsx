@@ -185,6 +185,12 @@ export function WebSidebar({
           match: (p) => p.startsWith("/store-delivery"),
         },
         {
+          label: "Compartir mi tienda",
+          icon: "share",
+          href: "/store-share",
+          match: (p) => p.startsWith("/store-share"),
+        },
+        {
           label: "Portada de mi tienda",
           icon: "home",
           href: "/store-home",

@@ -20,7 +20,9 @@
     "./media": "./src/media.ts",
     "./havana": "./src/havana.ts",
     "./delivery": "./src/delivery.ts",
-    "./store-directory": "./src/store-directory.ts"
+    "./store-directory": "./src/store-directory.ts",
+    "./sales-mode": "./src/sales-mode.ts",
+    "./qr": "./src/qr.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit",

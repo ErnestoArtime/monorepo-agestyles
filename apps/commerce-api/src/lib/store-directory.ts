@@ -15,13 +15,16 @@ type Rules = {
   readStoreInfo(stored: unknown): StoreInfo;
   storeMunicipality(address: StoreInfo["address"]): DirectoryStore["municipality"];
   storeLocation(value: unknown): DirectoryStore["location"];
+  readSalesMode(stored: unknown): DirectoryStore["sales_mode"];
 };
 let rules: Promise<Rules> | undefined;
 const loadRules = () =>
   (rules ??= Promise.all([
     import("@agestyles/domain/store-info"),
     import("@agestyles/domain/store-directory"),
-  ]).then(([info, directory]) => ({
+    import("@agestyles/domain/sales-mode"),
+  ]).then(([info, directory, sales]) => ({
+    readSalesMode: sales.readSalesMode,
     readStoreInfo: info.readStoreInfo,
     storeMunicipality: directory.storeMunicipality,
     storeLocation: directory.storeLocation,
@@ -38,6 +41,12 @@ type SellerRow = {
 };
 
 const MAX_STORES = 300;
+
+/** The number the order links already used, for stores that never filled in their information. */
+const legacyWhatsapp = (metadata: Record<string, unknown> | null | undefined) => {
+  const value = metadata?.whatsapp_phone;
+  return typeof value === "string" && value.trim() ? value.trim() : null;
+};
 
 export async function listPublicDirectory(
   scope: Pick<MedusaContainer, "resolve">,
@@ -56,7 +65,7 @@ export async function listPublicDirectory(
     filters: { status: "open" },
     pagination: { take: MAX_STORES },
   });
-  const { readStoreInfo, storeMunicipality, storeLocation } = await loadRules();
+  const { readStoreInfo, storeMunicipality, storeLocation, readSalesMode } = await loadRules();
   return data.map((seller) => {
     const info = readStoreInfo(seller.metadata?.agestyles_info);
     return {
@@ -70,6 +79,8 @@ export async function listPublicDirectory(
       location: storeLocation(info.location),
       pickup: info.fulfillment.pickup,
       delivery: info.fulfillment.delivery,
+      sales_mode: readSalesMode(seller.metadata?.agestyles_sales),
+      whatsapp: info.whatsapp ?? legacyWhatsapp(seller.metadata),
     };
   });
 }

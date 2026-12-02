@@ -59,6 +59,8 @@ test("lists open stores with municipality, map point and services from their inf
     location: { lat: 23.14, lng: -82.37 },
     pickup: true,
     delivery: true,
+    sales_mode: "marketplace",
+    whatsapp: null,
   });
   // A store that published nothing still shows, without zone or services.
   assert.equal(stores[1].municipality, null);
