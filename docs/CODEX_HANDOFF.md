@@ -2297,3 +2297,10 @@ El commit `6d90e8b` corrigió el tipo de error de autorización: `MedusaError.Ty
 - Chromium en producción comprobó el registro, la recarga del borrador, la revisión en Administración, la aprobación y la visibilidad del correo comercial. El titular guardó el contacto y el asistente pasó de 1 a 2 de 4. Las tiendas temporales quedaron suspendidas.
 - En el grupo de compra QA existente se adjuntó una imagen, se abrió desde Administración, se rechazó, se reenvió y se verificó. El otro pedido siguió sin comprobantes. El comprador recibió 401 al intentar leer la imagen de Administración. La prueba reutilizó un pedido y no inició un cobro real.
 - `AGESTYLES_POS_PILOT` sigue desactivada. No se configuraron las tarifas calculadas ni las claves de push web durante este despliegue. Queda la validación nativa en Android.
+
+## 2 dic 2026 · Codex · APK de AG-73, AG-75 y AG-76
+
+- Compiladas las APK desde `bab80ae`: Tienda 1.5.3 (código 9) y Negocio 1.3.3 (código 8), ARM64, mínimo Android 7. Conservan identificadores, certificados, Firebase y proyecto Expo. Los paquetes apuntan a la API de producción e incluyen los flujos publicados en web.
+- Publicadas en Descargas y comprobadas de extremo a extremo con descarga HTTPS completa y SHA-256. Tienda `2701d62f9b864dbd256ecc58c1f586be81c38b6f9d7249e0fe670b041bdee39f`, Negocio `87c5e24df47fc4f3bd4b483b06eea3cd1a1f69d062def8d1037ec14184efac35`. Las APK anteriores se conservan; índice previo en `~/.local/share/agestyles-deploy/apks/index.before-and53.html`.
+- Expo 54 usa una interfaz de extracción previa a `tar` 8. Para el prebuild se usó un adaptador privado y acotado al proceso, manteniendo la dependencia parcheada. Ante el timeout del proceso Java se reanudó Tienda con hilos limitados y caché de Gradle. Se conservaron los logs en el directorio privado de la publicación.
+- Sin dispositivo conectado para probar las pantallas nativas. AG-74 sigue aparcada y la configuración del POS de producción sigue desactivada.
