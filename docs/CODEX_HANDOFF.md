@@ -2324,3 +2324,9 @@ El commit `6d90e8b` corrigió el tipo de error de autorización: `MedusaError.Ty
 - **Dependencias:** intenté `pnpm add qrcode-generator` y el lockfile creció ~800 líneas (pnpm volvió a resolver React 19.1.0 → 19.3.1 y otros). Lo revertí y escribí el codificador QR propio; tras revertir hubo que ejecutar `pnpm install --frozen-lockfile` para restaurar `node_modules`. **No hay cambios en `pnpm-lock.yaml`.**
 - Pruebas: dominio (`sales-mode`, `qr` con fixture de otro codificador), API con contenedor simulado (`sales-mode.test.mjs`, `store-directory.test.mjs`), `typecheck` 23/23, `test` 17/17, lint sin errores.
 - Para revisión de codex: el middleware se ejecuta en cada alta de línea al carrito (una consulta de oferta y otra de tienda); el bloqueo solo mira la oferta del cuerpo (`offer_id`); comprobar con la API real que Mercur ejecuta el middleware antes de su handler.
+
+## 2 dic 2026 · claude · AG-80 importar catálogo desde Excel
+
+- Nuevo: `packages/domain/src/xlsx.ts` (+ `test/xlsx.test.ts`), `apps/business-app/lib/spreadsheet-file.ts` y, en `app/catalog-import.tsx`, los botones «Elegir archivo de Excel o CSV» y «Descargar la plantilla» (solo web). El `.xlsx` se convierte al mismo CSV que ya valida `lib/catalog-csv.ts`; el flujo de vista previa y el envío a revisión (AG-05) no cambian.
+- Sin dependencia nueva ni cambio de lockfile. Comprobado con un `.xlsx` generado con `exceljs` (de otro proyecto, solo para crear el archivo) en Node y en Chromium, y la salida pasa por `parseCatalogCsv`.
+- Para revisión de codex: el lector abre un zip del usuario; tiene límites (2000 elementos, 20 MB descomprimidos, 5000 filas, 200 columnas) y solo lee valores, sin fórmulas ni enlaces. Revisar que el tope de tamaño se aplique antes de inflar (usa el tamaño declarado del zip y se vuelve a comprobar después).

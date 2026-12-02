@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import { Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { router } from "expo-router";
 import { useBusiness } from "../context/business-context";
 import { hasPermission, Section } from "../components/operation-list";
@@ -7,6 +7,7 @@ import { useBusinessTheme } from "../hooks/use-business-theme";
 import { useResponsive } from "../hooks/use-responsive";
 import { parseCatalogCsv, type CatalogCsvRow } from "../lib/catalog-csv";
 import { loadOfferSkus, withOfferSkus } from "../lib/offer-skus";
+import { downloadText, pickSpreadsheet } from "../lib/spreadsheet-file";
 
 type SellerVariant = { id: string; title?: string; sku?: string | null };
 type SellerProduct = {
@@ -40,6 +41,7 @@ export default function CatalogImportScreen() {
   const [applying, setApplying] = useState(false);
   const [results, setResults] = useState<string[]>([]);
   const [error, setError] = useState("");
+  const [fileName, setFileName] = useState("");
 
   async function loadSellerProducts(): Promise<SellerProduct[]> {
     const products: SellerProduct[] = [];
@@ -63,6 +65,21 @@ export default function CatalogImportScreen() {
       ...product,
       variants: withOfferSkus(product.variants, skus),
     }));
+  }
+
+  async function chooseFile() {
+    setError("");
+    try {
+      const picked = await pickSpreadsheet();
+      if (!picked) return;
+      setCsvText(picked.text);
+      setPreviewRows([]);
+      setValidationErrors([]);
+      setResults([]);
+      setFileName(picked.name);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "No se pudo leer el archivo.");
+    }
   }
 
   async function createPreview() {
@@ -236,8 +253,8 @@ export default function CatalogImportScreen() {
         </>
       ) : null}
       <Text style={styles.subtitle}>
-        Pega el contenido del archivo. Usa una fila por producto; cada alta debe incluir un SKU
-        único.
+        Elige tu archivo de Excel (.xlsx) o CSV, o pega las celdas copiadas de Excel. Usa una fila
+        por producto; cada alta debe incluir un SKU único.
       </Text>
 
       {!canEdit ? (
@@ -259,6 +276,25 @@ export default function CatalogImportScreen() {
         </Text>
       </Section>
       <Section title="Contenido CSV">
+        {Platform.OS === "web" ? (
+          <View style={styles.fileRow}>
+            <Pressable
+              onPress={() => void chooseFile()}
+              disabled={!canEdit || applying}
+              accessibilityRole="button"
+              style={[styles.button, (!canEdit || applying) && styles.disabled]}
+            >
+              <Text style={styles.buttonText}>Elegir archivo de Excel o CSV</Text>
+            </Pressable>
+            <Pressable
+              onPress={() => downloadText("plantilla-catalogo.csv", CSV_TEMPLATE)}
+              accessibilityRole="button"
+            >
+              <Text style={styles.link}>Descargar la plantilla</Text>
+            </Pressable>
+            {fileName ? <Text style={styles.body}>Archivo: {fileName}</Text> : null}
+          </View>
+        ) : null}
         <TextInput
           accessibilityLabel="Contenido del catálogo CSV"
           value={csvText}
@@ -273,7 +309,7 @@ export default function CatalogImportScreen() {
           editable={canEdit && !applying}
           autoCapitalize="none"
           autoCorrect={false}
-          placeholder="Pega aquí el contenido del CSV"
+          placeholder="Elige un archivo o pega aquí el contenido (también puedes copiar las celdas de Excel)"
           placeholderTextColor={theme.muted}
           style={styles.input}
         />
@@ -352,6 +388,8 @@ const createStyles = (theme: ReturnType<typeof useBusinessTheme>) =>
     title: { color: theme.text, fontSize: 27, fontWeight: "700" },
     subtitle: { color: theme.muted, fontSize: 15, lineHeight: 22 },
     body: { color: theme.text, fontSize: 14, lineHeight: 21 },
+    fileRow: { gap: 8, alignItems: "flex-start" },
+    link: { color: theme.action, fontSize: 14, fontWeight: "600" },
     template: {
       color: theme.text,
       backgroundColor: theme.surface,

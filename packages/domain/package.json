@@ -20,10 +20,11 @@
     "./delivery": "./src/delivery.ts",
     "./store-directory": "./src/store-directory.ts",
     "./sales-mode": "./src/sales-mode.ts",
-    "./qr": "./src/qr.ts"
+    "./qr": "./src/qr.ts",
+    "./xlsx": "./src/xlsx.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit",
-    "test": "node test/publication.test.ts && node test/tracking.test.ts && node test/order-quotes.test.ts && node test/exchange-rate-whatsapp.test.ts && node test/product-copy.test.ts && node test/store-info.test.ts && node test/havana.test.ts && node test/delivery.test.ts && node test/store-directory.test.ts && node test/sales-mode.test.ts && node test/qr.test.ts"
+    "test": "node test/publication.test.ts && node test/tracking.test.ts && node test/order-quotes.test.ts && node test/exchange-rate-whatsapp.test.ts && node test/product-copy.test.ts && node test/store-info.test.ts && node test/havana.test.ts && node test/delivery.test.ts && node test/store-directory.test.ts && node test/sales-mode.test.ts && node test/qr.test.ts && node test/xlsx.test.ts"
   }
 }
