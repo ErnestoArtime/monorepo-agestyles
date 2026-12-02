@@ -18,6 +18,8 @@ import { serverMessage } from "../lib/admin";
 
 const CATALOG = "https://catalogo.eav-labs.com";
 
+type Referrals = { link: string | null; referred: { name: string; label: string }[] };
+
 type Response = {
   mode: SalesMode;
   handle: string | null;
@@ -35,6 +37,7 @@ export default function StoreShareScreen() {
   const styles = createStyles(theme);
   const { request } = useBusiness();
   const [data, setData] = useState<Response | null>(null);
+  const [referrals, setReferrals] = useState<Referrals | null>(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState<SalesMode | null>(null);
   const [error, setError] = useState("");
@@ -45,6 +48,8 @@ export default function StoreShareScreen() {
     setError("");
     try {
       setData(await request<Response>("/vendor/agestyles/sales-mode"));
+      // The invitations are secondary: the screen works without them.
+      setReferrals(await request<Referrals>("/vendor/agestyles/referrals").catch(() => null));
     } catch (cause) {
       setError(serverMessage(cause, "No se pudo cargar la información para compartir."));
     } finally {
@@ -73,14 +78,14 @@ export default function StoreShareScreen() {
     }
   }
 
-  async function copy() {
-    if (!link) return;
+  async function copy(text = link) {
+    if (!text) return;
     try {
       if (Platform.OS === "web" && typeof navigator !== "undefined" && navigator.clipboard) {
-        await navigator.clipboard.writeText(link);
+        await navigator.clipboard.writeText(text);
         setNotice("Enlace copiado.");
       } else {
-        await Share.share({ message: link });
+        await Share.share({ message: text });
       }
     } catch {
       setError("No se pudo copiar el enlace.");
@@ -136,6 +141,37 @@ export default function StoreShareScreen() {
               )}
             </View>
           </Section>
+
+          {referrals?.link ? (
+            <Section title="Invitar a otro negocio">
+              <View style={styles.form}>
+                <Text style={styles.hint}>
+                  Comparte este enlace con otro negocio para que abra su tienda en AgeStyles. Aquí
+                  verás cómo va su solicitud.
+                </Text>
+                <Text selectable style={styles.link}>
+                  {referrals.link}
+                </Text>
+                <View style={styles.actions}>
+                  <Button
+                    title={
+                      Platform.OS === "web" ? "Copiar enlace de invitación" : "Compartir invitación"
+                    }
+                    onPress={() => void copy(referrals.link)}
+                  />
+                </View>
+                {referrals.referred.length ? (
+                  referrals.referred.map((store, index) => (
+                    <Text key={`${store.name}-${index}`} style={styles.label}>
+                      {store.name} · {store.label}
+                    </Text>
+                  ))
+                ) : (
+                  <Text style={styles.hint}>Todavía no se ha registrado nadie con tu enlace.</Text>
+                )}
+              </View>
+            </Section>
+          ) : null}
 
           <Section title="Cómo recibes los pedidos">
             <View style={styles.form}>

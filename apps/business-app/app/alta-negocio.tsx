@@ -1,5 +1,6 @@
 import { Button } from "@agestyles/ui-native";
-import { Link } from "expo-router";
+import AsyncStorage from "@react-native-async-storage/async-storage";
+import { Link, useLocalSearchParams } from "expo-router";
 import { useEffect, useState } from "react";
 import { ActivityIndicator, StyleSheet, Text, TextInput, View } from "react-native";
 import { AuthFrame } from "../components/auth-frame";
@@ -26,8 +27,29 @@ function httpStatus(cause: unknown) {
   return (cause as { status?: number } | null)?.status;
 }
 
+const REFERRAL_KEY = "agestyles_referral";
+
 export default function MerchantOnboardingScreen() {
   const theme = useBusinessTheme();
+  // AG-80: an invitation from another store arrives as `?ref=<handle>`. It is remembered, because
+  // the person may have to sign in or register before submitting.
+  const { ref } = useLocalSearchParams<{ ref?: string }>();
+  const [referral, setReferral] = useState("");
+  useEffect(() => {
+    let active = true;
+    void (async () => {
+      try {
+        if (typeof ref === "string" && ref) await AsyncStorage.setItem(REFERRAL_KEY, ref);
+        const stored = await AsyncStorage.getItem(REFERRAL_KEY);
+        if (active && stored) setReferral(stored);
+      } catch {
+        // Storage can be unavailable; the invitation is optional.
+      }
+    })();
+    return () => {
+      active = false;
+    };
+  }, [ref]);
   const [loadState, setLoadState] = useState<LoadState>("loading");
   const [retry, setRetry] = useState(0);
   const [application, setApplication] = useState<Application | null>(null);
@@ -72,7 +94,15 @@ export default function MerchantOnboardingScreen() {
     try {
       const { application: current } = await buyerSdk.client.fetch<Response>(
         action === "submit" ? `${endpoint}/submit` : endpoint,
-        { method: "POST", body: { name, description, public_email: publicEmail } },
+        {
+          method: "POST",
+          body: {
+            name,
+            description,
+            public_email: publicEmail,
+            ...(action === "submit" && referral ? { referral } : {}),
+          },
+        },
       );
       if (!current) throw new Error("Missing application");
       setApplication(current);

@@ -6,6 +6,7 @@ import type { AuthenticatedMedusaRequest } from "@medusajs/framework/http";
 import { ContainerRegistrationKeys, MedusaError, Modules } from "@medusajs/framework/utils";
 import { createSellerAccountWorkflow } from "@mercurjs/core/workflows";
 import { z } from "zod";
+import { recordReferral } from "./referrals";
 
 const draftInput = z.strictObject({
   name: z.string().trim().min(2).max(100),
@@ -140,7 +141,9 @@ export async function saveStoreApplication(req: AuthenticatedMedusaRequest) {
 }
 
 export async function submitStoreApplication(req: AuthenticatedMedusaRequest) {
-  const expected = draftInput.safeParse(req.body);
+  // `referral` (AG-80) is the inviting store's handle, not part of the draft the text must match.
+  const { referral, ...draftBody } = (req.body ?? {}) as Record<string, unknown>;
+  const expected = draftInput.safeParse(draftBody);
   const { customerId, identityId, service, query, locking, find } = context(req);
   return locking.execute(
     `merchant-onboarding:${customerId}`,
@@ -205,6 +208,8 @@ export async function submitStoreApplication(req: AuthenticatedMedusaRequest) {
             },
           })
         ).result.id;
+
+      if (!existing) await recordReferral(req.scope, sellerId, referral);
 
       const submitted = await service.updateStoreApplications({
         id: draft.id,
