@@ -6,7 +6,7 @@ import {
   type CatalogComparisonResponse,
 } from "@agestyles/api-client/catalog-comparison";
 import { getCupExchangeRate } from "@agestyles/api-client/exchange-rate";
-import { getPublicStoreInfo } from "@agestyles/api-client/store-info";
+import { getPublicStorePage } from "@agestyles/api-client/store-info";
 import { toQuickViewOffers, type QuickViewData } from "./quick-view-model";
 
 const backendUrl = process.env.MEDUSA_BACKEND_URL || process.env.NEXT_PUBLIC_MEDUSA_URL;
@@ -276,10 +276,10 @@ export async function getCatalogComparison(
   return compareStoreProducts(sdk.client, productIds);
 }
 
-/** Public information of an open store (AG-55); null when it published none or on any error. */
-export async function getStoreInfo(handle: string) {
-  if (!sdk) return null;
-  return getPublicStoreInfo(sdk.client, { handle });
+/** Public information and chosen look (AG-80) of an open store, in one request. */
+export async function getStorePage(handle: string) {
+  if (!sdk) return { info: null, template: null };
+  return getPublicStorePage(sdk.client, { handle });
 }
 
 /** Informational CUP-per-USD rate; null when not configured or unreachable. */

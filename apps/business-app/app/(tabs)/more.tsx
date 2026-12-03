@@ -94,6 +94,11 @@ export default function MoreScreen() {
           action={() => router.push("/store-coupons")}
         />
         <Row
+          title="Diseño de mi tienda"
+          detail="Estructura, color, tarjetas y cabecera de tu página pública."
+          action={() => router.push("/store-template")}
+        />
+        <Row
           title="Portada de mi tienda"
           detail="Carrusel y productos destacados de tu página en la Tienda."
           action={() => router.push("/store-home")}

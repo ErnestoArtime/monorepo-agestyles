@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
-import { colors } from "../src/index.ts";
+import { colors, storeAccents } from "../src/index.ts";
 
 function luminance(hex) {
   const rgb = hex.match(/[\da-f]{2}/gi)?.map((part) => Number.parseInt(part, 16) / 255);
@@ -63,3 +63,21 @@ for (const [mode, tokenSet] of Object.entries(colors)) {
 }
 
 console.log("PASS: light/dark semantic color pairs meet WCAG AA and match web CSS tokens");
+
+// AG-80: every accent a store may pick is AA in both schemes and is mirrored in Catálogo's CSS.
+const accentCss = await readFile(
+  new URL("../../../apps/storefront-web/src/app/seller-pages.css", import.meta.url),
+  "utf8",
+);
+for (const [name, schemes] of Object.entries(storeAccents)) {
+  for (const [mode, pair] of Object.entries(schemes)) {
+    assert.ok(
+      contrastRatio(pair.onAction, pair.action) >= 4.5,
+      `accent ${name} (${mode}) ${pair.onAction} on ${pair.action} must meet WCAG AA`,
+    );
+    if (name !== "azul") {
+      assert.match(accentCss, new RegExp(pair.action, "i"), `${name} ${mode} action in CSS`);
+      assert.match(accentCss, new RegExp(pair.onAction, "i"), `${name} ${mode} onAction in CSS`);
+    }
+  }
+}

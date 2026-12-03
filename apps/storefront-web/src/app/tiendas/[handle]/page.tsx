@@ -5,7 +5,12 @@ import type { Metadata } from "next";
 import { ProductExplorer } from "@/components/product-explorer";
 import { StoreViewTracker } from "@/components/product-events-tracker";
 import { StoreInfoCard } from "@/components/store-info-card";
-import { getPublicStoreConfig, getSellerCatalog, getStoreInfo } from "@/lib/catalog";
+import {
+  effectiveCard,
+  fitTemplate,
+  readStoreTemplate,
+} from "@agestyles/api-client/store-template";
+import { getPublicStoreConfig, getSellerCatalog, getStorePage } from "@/lib/catalog";
 import { lowestOfferPrices } from "@/lib/catalog-format";
 
 export const revalidate = 300;
@@ -36,7 +41,12 @@ export default async function StorePage({ params }: PageProps) {
   if (!data) notFound();
 
   const { seller, products, offers, currency } = data;
-  const storeInfo = await getStoreInfo(seller.handle);
+  const { info: storeInfo, template: chosen } = await getStorePage(seller.handle);
+  // The chosen look, degraded when the store lacks what it needs (logo, banner).
+  const look = fitTemplate(readStoreTemplate(chosen), {
+    hasLogo: Boolean(seller.logo),
+    hasBanner: Boolean(seller.banner),
+  });
   const storeConfig = await getPublicStoreConfig();
   const apiConfig = storeConfig
     ? { apiUrl: storeConfig.apiUrl, publishableKey: storeConfig.publishableKey }
@@ -44,7 +54,13 @@ export default async function StorePage({ params }: PageProps) {
   const sortedProducts = [...products].sort((a, b) => a.title.localeCompare(b.title, "es"));
 
   return (
-    <main className="seller-store-page">
+    <main
+      className="seller-store-page"
+      data-structure={look.structure}
+      data-accent={look.accent}
+      data-card={effectiveCard(look)}
+      data-header={look.header}
+    >
       <StoreViewTracker config={apiConfig} sellerId={seller.id} />
       <div className="wrap breadcrumbs">
         <Link href="/">Inicio</Link>

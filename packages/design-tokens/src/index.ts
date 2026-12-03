@@ -76,3 +76,23 @@ export const touchTarget = { minimum: 44 } as const;
 
 export type ColorScheme = keyof typeof colors;
 export type SemanticColor = keyof typeof colors.light;
+
+/**
+ * AG-80: the accents a store may pick for its public page (`@agestyles/domain/store-template`).
+ * Each is an action/onAction pair checked for WCAG AA in both schemes; «azul» is the platform's
+ * own action color. Catálogo mirrors these in `seller-pages.css` (it follows prefers-color-scheme).
+ */
+export const storeAccents = {
+  azul: {
+    light: { action: "#17283D", onAction: "#FFFFFF" },
+    dark: { action: "#B9CBE0", onAction: "#151718" },
+  },
+  verde: {
+    light: { action: "#1F6B45", onAction: "#FFFFFF" },
+    dark: { action: "#7FD1A1", onAction: "#10251A" },
+  },
+  granate: {
+    light: { action: "#8F2A3A", onAction: "#FFFFFF" },
+    dark: { action: "#F0A3AE", onAction: "#2A1015" },
+  },
+} as const;

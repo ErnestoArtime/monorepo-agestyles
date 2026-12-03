@@ -418,3 +418,171 @@
   text-decoration: underline;
   text-underline-offset: 3px;
 }
+
+/*
+ * AG-80: the look a store picks for its page (structure, accent, product card, header). The page
+ * only sets data attributes; every combination is drawn from these rules, so each one is a design
+ * checked in light and dark. Accent pairs mirror `storeAccents` in @agestyles/design-tokens (the
+ * test there checks both): this site follows prefers-color-scheme, the tokens' dark set does not.
+ */
+.seller-store-page[data-accent="verde"] {
+  --cta: #1f6b45;
+  --on-cta: #ffffff;
+}
+.seller-store-page[data-accent="granate"] {
+  --cta: #8f2a3a;
+  --on-cta: #ffffff;
+}
+@media (prefers-color-scheme: dark) {
+  .seller-store-page[data-accent="verde"] {
+    --cta: #7fd1a1;
+    --on-cta: #10251a;
+  }
+  .seller-store-page[data-accent="granate"] {
+    --cta: #f0a3ae;
+    --on-cta: #2a1015;
+  }
+}
+.seller-store-page:not([data-accent="azul"]) .seller-store-stats strong,
+.seller-store-page:not([data-accent="azul"]) .seller-store-copy .eyebrow {
+  color: var(--cta);
+}
+
+/* Header */
+.seller-store-page[data-header="centrado"] .seller-store-intro {
+  flex-direction: column;
+  text-align: center;
+}
+.seller-store-page[data-header="centrado"] .seller-store-copy > p:last-child {
+  margin-left: auto;
+  margin-right: auto;
+}
+.seller-store-page[data-header="texto"] .seller-store-logo {
+  display: none;
+}
+
+/* Structure: banner and intro */
+.seller-store-page[data-structure="catalogo"] .seller-store-banner,
+.seller-store-page[data-structure="menu"] .seller-store-banner {
+  height: 96px;
+}
+.seller-store-page[data-structure="menu"] .seller-store-banner {
+  display: none;
+}
+.seller-store-page[data-structure="escaparate"] .seller-store-banner {
+  height: clamp(240px, 42vw, 440px);
+}
+.seller-store-page[data-structure="escaparate"] .seller-store-copy h1 {
+  font-size: clamp(32px, 5vw, 52px);
+}
+
+/* Structure: product area */
+.seller-store-page[data-structure="catalogo"] .product-grid,
+.seller-store-page[data-structure="menu"] .product-grid {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0;
+}
+.seller-store-page[data-structure="escaparate"] .product-grid {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 44px 24px;
+}
+
+/* Product card */
+.seller-store-page[data-card="cuadrada"] .product-image {
+  aspect-ratio: 1;
+}
+.seller-store-page[data-card="vertical"] .product-image {
+  aspect-ratio: 0.75;
+}
+.seller-store-page[data-card="horizontal"] .product-card {
+  display: grid;
+  grid-template-columns: 96px minmax(0, 1fr) auto;
+  grid-template-areas:
+    "img meta action"
+    "img title action"
+    "img price action";
+  align-items: center;
+  column-gap: 16px;
+  padding: 14px 0;
+  border-bottom: 1px solid var(--line);
+}
+.seller-store-page[data-card="horizontal"] .product-image {
+  grid-area: img;
+  aspect-ratio: 1;
+}
+.seller-store-page[data-card="horizontal"] .product-tag {
+  display: none;
+}
+.seller-store-page[data-card="horizontal"] .product-meta {
+  grid-area: meta;
+  margin: 0 0 4px;
+}
+.seller-store-page[data-card="horizontal"] .product-title {
+  grid-area: title;
+}
+.seller-store-page[data-card="horizontal"] .product-price {
+  grid-area: price;
+  margin: 6px 0 0;
+}
+.seller-store-page[data-card="horizontal"] .product-card .btn-block {
+  grid-area: action;
+  width: auto;
+  min-width: 118px;
+}
+.seller-store-page[data-structure="menu"] .product-image {
+  grid-template-columns: 1fr;
+  width: 72px;
+}
+.seller-store-page[data-structure="menu"] .product-card {
+  grid-template-columns: 72px minmax(0, 1fr) auto;
+}
+.seller-store-page[data-structure="menu"] .product-title {
+  font-size: 16px;
+}
+.seller-store-page[data-structure="menu"] .product-price {
+  font-size: 16px;
+  color: var(--cta);
+}
+
+@media (max-width: 1000px) {
+  .seller-store-page[data-structure="escaparate"] .product-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 680px) {
+  /* Without the left logo column (centered or text header) nothing is indented. */
+  .seller-store-page[data-header="centrado"] .seller-store-intro {
+    align-items: center;
+  }
+  .seller-store-page:not([data-header="izquierda"]) .seller-store-copy {
+    width: 100%;
+  }
+  .seller-store-page:not([data-header="izquierda"]) .seller-store-stats {
+    margin-left: 0;
+  }
+  .seller-store-page[data-header="centrado"] .seller-store-stats {
+    justify-content: center;
+  }
+  .seller-store-page[data-card="horizontal"] .product-card {
+    grid-template-columns: 76px minmax(0, 1fr);
+    grid-template-areas:
+      "img meta"
+      "img title"
+      "img price"
+      "action action";
+    row-gap: 2px;
+  }
+  .seller-store-page[data-structure="menu"] .product-card {
+    grid-template-columns: 64px minmax(0, 1fr);
+  }
+  .seller-store-page[data-structure="menu"] .product-image {
+    width: 64px;
+  }
+  .seller-store-page[data-card="horizontal"] .product-card .btn-block {
+    width: 100%;
+    margin-top: 8px;
+  }
+  .seller-store-page[data-structure="escaparate"] .product-grid {
+    gap: 30px 11px;
+  }
+}

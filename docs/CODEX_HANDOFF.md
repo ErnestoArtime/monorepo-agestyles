@@ -2348,3 +2348,15 @@ El commit `6d90e8b` corrigió el tipo de error de autorización: `MedusaError.Ty
 - **Sin recompensa:** no hay descuento ni comisión por invitar; depende de los planes y precios, que son decisión de Ernesto. Los datos ya permiten medir invitados aprobados.
 - Para revisión de codex (toca el alta en producción): comprobar que el cambio en `submitStoreApplication` no altera el flujo sin `referral` (el cuerpo sin esa clave se valida igual que antes) y que recorrer hasta 1000 vendedores para listar invitados es aceptable; con muchos convendría un campo consultable.
 - **No probado:** el alta real con `ref` contra la API y la pantalla en Chromium.
+
+## 3 dic 2026 · claude · AG-80 plantillas de tienda (cuatro ejes, tres colores)
+
+- La tienda elige una opción en cuatro ejes: estructura (`vitrina`, `catalogo`, `escaparate`, `menu`), color (`azul`, `verde`, `granate`), tarjeta (`cuadrada`, `vertical`, `horizontal`) y cabecera (`centrado`, `izquierda`, `texto`). Reglas, validación y valores por defecto en `packages/domain/src/store-template.ts`; se guarda en `seller.metadata.agestyles_template` (sin migración) con `apps/commerce-api/src/lib/store-template.ts` y `GET/POST /vendor/agestyles/store-template` (solo titular o gestión; regla en `seller-lab-gateway.mjs`).
+- Lo público no usa una ruta nueva: `GET /store/agestyles/store-info` devuelve además `template` (solo tiendas `open`; `null` = diseño original), así no hay regla nueva en el gateway de compradores. `getPublicStorePage` del api-client trae información y diseño en una sola petición.
+- Catálogo: `tiendas/[handle]/page.tsx` pone `data-structure/accent/card/header` en la página y `seller-pages.css` dibuja las combinaciones. `fitTemplate` degrada sin romper: sin portada el escaparate pasa a vitrina y sin logo la cabecera pasa a «solo texto»; catálogo y menú fuerzan la tarjeta horizontal (`effectiveCard`).
+- Colores: `storeAccents` en `@agestyles/design-tokens` (pares acción/sobre-acción AA en claro y oscuro); el CSS del Catálogo los repite y `colors.test.mjs` comprueba contraste y que el CSS contenga los mismos valores.
+- Negocio: pantalla «Diseño de mi tienda» (`app/store-template.tsx`) con vista previa en vivo, «Volver al diseño original» y filas en el menú y la barra lateral.
+- Comprobado: pruebas del dominio y de tokens, pruebas de la API (4 nuevas, más cupones y referidos), pruebas de storefront-web (8), `tsc --noEmit` de Negocio, API y Catálogo, prettier. Maqueta con el mismo HTML y CSS en Chromium en 1200 y 390 px (vitrina, catálogo, escaparate, menú).
+- **No probado:** la página real con la API (solo maqueta), modo oscuro en Chromium, la pantalla de Negocio en Android/web, el guardado contra Medusa.
+- Para revisión de codex: que añadir `template` a la respuesta de `store-info` no rompa a Tienda (ignora claves nuevas) y que el CSS del Catálogo (`.seller-store-page[data-…]`) no afecte a otras páginas.
+- Limitaciones: la app Tienda aún no tiene página de tienda propia, solo el Catálogo web aplica el diseño; Negocio cambia el aspecto en caché de hasta 5 minutos (`revalidate = 300`).

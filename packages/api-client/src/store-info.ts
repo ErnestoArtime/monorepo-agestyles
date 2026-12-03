@@ -1,4 +1,5 @@
 import type { StoreInfo } from "@agestyles/domain/store-info";
+import type { StoreTemplate } from "@agestyles/domain/store-template";
 import type { StoreClient } from "./transport";
 
 export type { StoreInfo, DayHours, OpenStatus, SocialKey } from "@agestyles/domain/store-info";
@@ -27,12 +28,26 @@ export async function getPublicStoreInfo(
   client: StoreClient,
   by: { sellerId?: string; handle?: string },
 ): Promise<StoreInfo | null> {
+  return (await getPublicStorePage(client, by)).info;
+}
+
+/**
+ * Information and chosen look (AG-80) of an open store in one request. `template` is null when
+ * the store is not public or it cannot be read: the page then uses the default look.
+ */
+export async function getPublicStorePage(
+  client: StoreClient,
+  by: { sellerId?: string; handle?: string },
+): Promise<{ info: StoreInfo | null; template: StoreTemplate | null }> {
   try {
-    const result = await client.fetch<{ info: StoreInfo | null }>("/store/agestyles/store-info", {
+    const result = await client.fetch<{
+      info: StoreInfo | null;
+      template?: StoreTemplate | null;
+    }>("/store/agestyles/store-info", {
       query: by.sellerId ? { seller_id: by.sellerId } : { handle: by.handle ?? "" },
     });
-    return result.info ?? null;
+    return { info: result.info ?? null, template: result.template ?? null };
   } catch {
-    return null;
+    return { info: null, template: null };
   }
 }
