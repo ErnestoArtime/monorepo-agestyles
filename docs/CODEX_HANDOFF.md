@@ -2382,3 +2382,12 @@ El commit `6d90e8b` corrigió el tipo de error de autorización: `MedusaError.Ty
 - Límites: sin restricción única en base de datos, así que dos peticiones simultáneas del mismo nombre pueden coexistir como «en revisión»; el servidor lo detecta al aprobar (rechaza si otra tienda lo tiene) y la lista de administración lo marca. La lista recorre hasta 2000 tiendas. No hay detección de nombres parecidos a marcas; lo decide quien revisa.
 - **No probado:** las pantallas en Chromium/Android y el guardado contra Medusa real.
 - Para revisión de codex: reglas de gateway y que `/admin/agestyles/subdomains` quede tras la autenticación de administración como las demás.
+
+## AG-80 animaciones de la página de tienda (Claude)
+
+- Solo CSS en `apps/storefront-web/src/app/seller-pages.css` (bloque final «motion of the store page»); no hay JS nuevo.
+- Todo movimiento va dentro de `prefers-reduced-motion: no-preference`; con movimiento reducido la página queda estática y completa (los cambios de color al pasar el cursor se mantienen). Solo se animan `opacity`, `translate`, `scale`, `rotate`, `clip-path`.
+- Común: banner que se asienta, logo con rebote, textos y cifras que entran escalonados, botón «Agregar» con pulsación y bolsa que se balancea, título que toma el color del acento al pasar.
+- Por estructura: vitrina (la foto se eleva con sombra), escaparate (título en barrido, zoom mayor, tarjetas que entran escalando, banner con parallax por scroll), catálogo y menú (filas que entran desde la izquierda, marca de acento a la izquierda y texto que se desplaza al pasar).
+- Aparición al hacer scroll con `animation-timeline: view()` bajo `@supports`; sin soporte las tarjetas se ven normales.
+- Comprobado en Chromium con maqueta de las 4 estructuras: con movimiento normal corren las animaciones; con `reducedMotion: reduce` hay 0 animaciones y todo con opacidad 1. No probado: página real con API, Safari/Firefox, móvil real.

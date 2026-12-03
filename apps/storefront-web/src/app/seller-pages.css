@@ -586,3 +586,198 @@
     gap: 30px 11px;
   }
 }
+
+/*
+ * AG-80: motion of the store page. Everything that moves is opted in with
+ * prefers-reduced-motion: no-preference, so with reduced motion the page is static and complete
+ * (colour changes on hover stay). Only opacity/transform/translate/scale are animated. Each
+ * structure has its own feel: vitrina lifts, catálogo and menú slide in rows and mark them with
+ * the accent, escaparate reveals big and moves its banner with the scroll.
+ */
+@keyframes store-rise {
+  from {
+    opacity: 0;
+    translate: 0 16px;
+  }
+}
+@keyframes store-pop {
+  from {
+    opacity: 0;
+    scale: 0.6;
+  }
+}
+@keyframes store-settle {
+  from {
+    scale: 1.08;
+  }
+}
+@keyframes store-wipe {
+  from {
+    clip-path: inset(0 100% 0 0);
+    opacity: 0;
+  }
+}
+@keyframes store-bag {
+  30% {
+    rotate: -12deg;
+  }
+  60% {
+    rotate: 9deg;
+  }
+}
+
+/* Hover and press feedback: colour and shadow always; movement only without reduced motion. */
+.seller-store-page .product-card .btn-block {
+  transition:
+    box-shadow 0.2s,
+    filter 0.2s;
+}
+.seller-store-page .product-card .btn-block:hover {
+  box-shadow: 0 6px 18px color-mix(in srgb, var(--cta) 32%, transparent);
+}
+.seller-store-page .product-title {
+  transition: color 0.2s;
+}
+.seller-store-page .product-card:hover .product-title,
+.seller-store-page .product-card:focus-within .product-title {
+  color: var(--cta);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  /* Page load: banner settles, then logo, name and numbers come in one after another. */
+  .seller-store-banner img {
+    animation: store-settle 1.4s cubic-bezier(0.2, 0.65, 0.3, 1) backwards;
+  }
+  .seller-store-logo {
+    animation: store-pop 0.6s linear(0, 0.5 20%, 1.12 45%, 0.97 70%, 1) 0.15s backwards;
+    transition: rotate 0.35s;
+  }
+  .seller-store-logo:hover {
+    rotate: -6deg;
+  }
+  .seller-store-copy .eyebrow {
+    animation: store-rise 0.5s ease-out 0.2s backwards;
+  }
+  .seller-store-copy h1 {
+    animation: store-rise 0.6s ease-out 0.28s backwards;
+  }
+  .seller-store-copy > p:last-child {
+    animation: store-rise 0.6s ease-out 0.38s backwards;
+  }
+  .seller-store-stats span {
+    animation: store-rise 0.5s ease-out 0.5s backwards;
+  }
+  .seller-store-stats span:nth-child(2) {
+    animation-delay: 0.6s;
+  }
+
+  /* Buttons: press and a swinging bag. */
+  .seller-store-page .product-card .btn-block {
+    transition:
+      box-shadow 0.2s,
+      filter 0.2s,
+      scale 0.15s;
+  }
+  .seller-store-page .product-card .btn-block:active {
+    scale: 0.96;
+  }
+  .seller-store-page .product-card .btn-block:hover svg {
+    animation: store-bag 0.6s ease-in-out;
+  }
+
+  /* Vitrina: the photo lifts out of the page. */
+  .seller-store-page[data-structure="vitrina"] .product-image {
+    transition:
+      translate 0.3s cubic-bezier(0.2, 0.65, 0.3, 1),
+      box-shadow 0.3s;
+  }
+  .seller-store-page[data-structure="vitrina"] .product-card:hover .product-image {
+    translate: 0 -5px;
+    box-shadow: 0 14px 28px rgb(0 0 0 / 0.16);
+  }
+
+  /* Escaparate: wide wipe on the name, deeper zoom on the photo. */
+  .seller-store-page[data-structure="escaparate"] .seller-store-copy h1 {
+    animation: store-wipe 0.9s cubic-bezier(0.2, 0.65, 0.3, 1) 0.28s backwards;
+  }
+  .seller-store-page[data-structure="escaparate"] .product-image:hover img {
+    transform: scale(1.08);
+  }
+
+  /* Catálogo and menú: the row is marked with the accent and its text steps aside. */
+  .seller-store-page[data-structure="catalogo"] .product-card,
+  .seller-store-page[data-structure="menu"] .product-card {
+    transition:
+      background-color 0.2s,
+      box-shadow 0.2s;
+  }
+  .seller-store-page[data-structure="catalogo"] .product-card:is(:hover, :focus-within),
+  .seller-store-page[data-structure="menu"] .product-card:is(:hover, :focus-within) {
+    background: color-mix(in srgb, var(--cta) 7%, transparent);
+    box-shadow: inset 3px 0 0 var(--cta);
+  }
+  .seller-store-page[data-structure="catalogo"] .product-meta,
+  .seller-store-page[data-structure="catalogo"] .product-title,
+  .seller-store-page[data-structure="catalogo"] .product-price,
+  .seller-store-page[data-structure="menu"] .product-meta,
+  .seller-store-page[data-structure="menu"] .product-title,
+  .seller-store-page[data-structure="menu"] .product-price {
+    transition: translate 0.25s cubic-bezier(0.2, 0.65, 0.3, 1);
+  }
+  .seller-store-page[data-structure="catalogo"]
+    .product-card:hover
+    :is(.product-meta, .product-title, .product-price),
+  .seller-store-page[data-structure="menu"]
+    .product-card:hover
+    :is(.product-meta, .product-title, .product-price) {
+    translate: 8px 0;
+  }
+
+  /* Entering the screen while scrolling (progressive: without support the cards just show). */
+  @supports ((animation-timeline: view()) and (animation-range: entry)) {
+    @keyframes store-card-in {
+      from {
+        opacity: 0;
+        translate: 0 28px;
+      }
+    }
+    @keyframes store-card-zoom {
+      from {
+        opacity: 0;
+        scale: 0.92;
+        translate: 0 24px;
+      }
+    }
+    @keyframes store-row-in {
+      from {
+        opacity: 0;
+        translate: -28px 0;
+      }
+    }
+    @keyframes store-parallax {
+      to {
+        translate: 0 70px;
+        scale: 1.12;
+      }
+    }
+    .seller-store-page .product-card {
+      animation: store-card-in linear backwards;
+      animation-timeline: view();
+      animation-range: entry 0% entry 55%;
+    }
+    .seller-store-page[data-structure="escaparate"] .product-card {
+      animation-name: store-card-zoom;
+    }
+    .seller-store-page[data-structure="catalogo"] .product-card,
+    .seller-store-page[data-structure="menu"] .product-card {
+      animation-name: store-row-in;
+      animation-range: entry 0% entry 45%;
+    }
+    /* Escaparate: the banner photo drifts slower than the page. */
+    .seller-store-page[data-structure="escaparate"] .seller-store-banner img {
+      animation: store-parallax linear both;
+      animation-timeline: scroll(root);
+      animation-range: 0 60vh;
+    }
+  }
+}
