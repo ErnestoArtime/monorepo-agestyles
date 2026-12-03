@@ -191,6 +191,12 @@ export function WebSidebar({
           match: (p) => p.startsWith("/store-share"),
         },
         {
+          label: "Mi dirección web",
+          icon: "share",
+          href: "/store-subdomain",
+          match: (p) => p.startsWith("/store-subdomain"),
+        },
+        {
           label: "Cupones",
           icon: "tag",
           href: "/store-coupons",
@@ -294,6 +300,12 @@ export function WebSidebar({
         icon: "list",
         href: "/admin/pedidos",
         match: (p) => p.startsWith("/admin/pedidos"),
+      },
+      {
+        label: "Direcciones",
+        icon: "share",
+        href: "/admin/subdominios",
+        match: (p) => p.startsWith("/admin/subdominios"),
       },
       {
         label: "Entregas",

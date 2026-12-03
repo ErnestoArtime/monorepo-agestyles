@@ -89,6 +89,11 @@ export default function MoreScreen() {
           action={() => router.push("/store-share")}
         />
         <Row
+          title="Mi dirección web"
+          detail="Pide un nombre propio para tu tienda, como lacasita."
+          action={() => router.push("/store-subdomain")}
+        />
+        <Row
           title="Cupones"
           detail="Códigos de descuento para los productos de tu tienda."
           action={() => router.push("/store-coupons")}

@@ -2371,3 +2371,14 @@ El commit `6d90e8b` corrigió el tipo de error de autorización: `MedusaError.Ty
 - **No probado:** `next build` y la página real con la API, la instalación como app, imágenes reales (CORS del host de medios), Safari/iOS. La CSP en modo informe no incluye los hosts de imágenes en `connect-src`: solo avisa, no bloquea.
 - Para revisión de codex: que `/sw.js` se sirva desde el contenedor (carpeta `public` copiada) y que el worker no capture rutas que no debe.
 - Limitaciones: la ficha guardada no trae su galería, solo la miniatura; la app Tienda (Expo) no tiene versión sin conexión.
+
+## 3 dic 2026 · claude · AG-80 dirección web propia (petición y revisión)
+
+- Una tienda **pide** un nombre (`lacasita`); la administración comprueba que esté libre y lo aprueba o rechaza con motivo. Reglas compartidas en `packages/domain/src/store-subdomain.ts` (3–30 caracteres, minúsculas, números y guiones en medio, sin `--`, no solo números, lista de nombres reservados, `subdomainConflicts`). Se guarda en `seller.metadata.agestyles_subdomain = { requested, status, reason, requested_at, decided_at }` (sin migración).
+- API: `GET/POST /vendor/agestyles/subdomain` (solo titular o gestión; regla en `seller-lab-gateway.mjs`) y `GET/POST /admin/agestyles/subdomains` (lista con `free`/`clashes_with`; aprobar o rechazar; regla en `admin-gateway.mjs`). Un nombre pedido o aprobado por otra tienda cuenta como ocupado, uno rechazado queda libre. Una tienda con nombre aprobado no puede pedir otro (lo cambia la administración).
+- Negocio: «Mi dirección web» (`store-subdomain.tsx`, vista previa del nombre normalizado y mensajes en español) y Administración → «Direcciones» (`admin/subdominios.tsx`, con motivo obligatorio al rechazar y aprobar desactivado si hay conflicto).
+- Comprobado: pruebas del dominio y 5 de la API con contenedor simulado (reservados, ocupado, aprobada bloqueada, lista con conflictos, decisiones); `tsc --noEmit` de Negocio y API; prettier.
+- **Hace falta decidir:** el dominio base. Con `AGESTYLES_STORE_DOMAIN` sin definir solo se reserva el nombre y las pantallas muestran el nombre sin dominio. **No existe** DNS comodín, certificado comodín ni resolución por `Host` en el Catálogo; sin eso ninguna dirección está activa.
+- Límites: sin restricción única en base de datos, así que dos peticiones simultáneas del mismo nombre pueden coexistir como «en revisión»; el servidor lo detecta al aprobar (rechaza si otra tienda lo tiene) y la lista de administración lo marca. La lista recorre hasta 2000 tiendas. No hay detección de nombres parecidos a marcas; lo decide quien revisa.
+- **No probado:** las pantallas en Chromium/Android y el guardado contra Medusa real.
+- Para revisión de codex: reglas de gateway y que `/admin/agestyles/subdomains` quede tras la autenticación de administración como las demás.

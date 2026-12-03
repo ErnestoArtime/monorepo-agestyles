@@ -83,6 +83,8 @@ const rules = [
   ["GET", /^\/admin\/agestyles\/overview$/],
   // Tarifas de entrega a domicilio (AG-77): ajustes y aplicación a las tiendas.
   ["GET POST", /^\/admin\/agestyles\/delivery$/],
+  // Stores' own web address: requests to review (AG-80).
+  ["GET POST", /^\/admin\/agestyles\/subdomains$/],
   ["POST", /^\/admin\/agestyles\/delivery\/options$/],
   // Llevar un pedido a su siguiente etapa de entrega en nombre de la tienda (pruebas o correcciones).
   ["POST", /^\/admin\/agestyles\/orders\/order_[A-Za-z0-9_-]+\/advance$/],

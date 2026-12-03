@@ -13,6 +13,7 @@ const SECTIONS = [
   { value: "/admin/tiendas", label: "Tiendas" },
   { value: "/admin/pedidos", label: "Pedidos" },
   { value: "/admin/entregas", label: "Entregas" },
+  { value: "/admin/subdominios", label: "Direcciones" },
   { value: "/admin/revision", label: "Revisión" },
   { value: "/admin/portada", label: "Portada" },
   { value: "/admin/codificadores", label: "Codificadores" },
