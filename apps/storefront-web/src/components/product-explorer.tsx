@@ -70,6 +70,8 @@ export function ProductExplorer({
         surface: "vitrina",
       });
     }
+    // Offline, the preview cannot load: follow the link to the saved product page instead.
+    if (!navigator.onLine) return;
     event.preventDefault();
     quickView.open(target);
   };

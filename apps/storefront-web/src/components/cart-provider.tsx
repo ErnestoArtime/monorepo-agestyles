@@ -148,6 +148,11 @@ export function CartProvider({
   const addOffer = useCallback(
     async (offerId: string, quantity: number) => {
       if (!feature || !config) return false;
+      if (!navigator.onLine) {
+        // A saved copy of a page is read-only (AG-80): prices and stock may have changed.
+        setError("Sin conexión: conéctate a internet para agregar productos al carrito.");
+        return false;
+      }
       const ok = await run(async () => {
         const current = cartRef.current ?? (await feature.loadOrCreate(config.regionId));
         return feature.addOffer(current.id, offerId, quantity);

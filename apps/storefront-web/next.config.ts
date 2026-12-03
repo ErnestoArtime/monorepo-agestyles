@@ -19,6 +19,14 @@ const nextConfig: NextConfig = {
   async headers() {
     return [
       {
+        // The service worker must always be fetched fresh so a new version reaches everyone (AG-80).
+        source: "/sw.js",
+        headers: [
+          { key: "Cache-Control", value: "no-cache, no-store, must-revalidate" },
+          { key: "Content-Type", value: "application/javascript; charset=utf-8" },
+        ],
+      },
+      {
         source: "/:path*",
         headers: [
           {

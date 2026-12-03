@@ -2360,3 +2360,14 @@ El commit `6d90e8b` corrigió el tipo de error de autorización: `MedusaError.Ty
 - **No probado:** la página real con la API (solo maqueta), modo oscuro en Chromium, la pantalla de Negocio en Android/web, el guardado contra Medusa.
 - Para revisión de codex: que añadir `template` a la respuesta de `store-info` no rompa a Tienda (ignora claves nuevas) y que el CSS del Catálogo (`.seller-store-page[data-…]`) no afecte a otras páginas.
 - Limitaciones: la app Tienda aún no tiene página de tienda propia, solo el Catálogo web aplica el diseño; Negocio cambia el aspecto en caché de hasta 5 minutos (`revalidate = 300`).
+
+## 3 dic 2026 · claude · AG-80 catálogo sin conexión (solo lectura)
+
+- Alcance: ver sin internet lo ya visitado o guardado en el Catálogo web (`apps/storefront-web`). **No** hay compra, carrito ni stock sin conexión: nada se escribe offline, así que no hace falta sincronizar inventario, solo no mentir sobre su frescura.
+- `public/sw.js` (JS plano, sin dependencias): páginas del catálogo (`/`, `/tiendas`, `/tiendas/<tienda>`, `/productos/<p>`, `/novedades`) con red primero (4 s) y copia como respaldo; cada visita online refresca la copia. Copia con cabecera `x-agestyles-cached-at`; caduca a los 14 días. Nunca guarda `/api`, `/healthz`, POST ni páginas fuera del catálogo; estáticos de `/_next/static` y fuentes en caché primero; imágenes con copia inmediata y refresco. Cachés acotadas (150 páginas, 400 recursos), se borra lo más antiguo.
+- «Guardar para ver sin conexión» (`save-offline.tsx`, en la página de tienda): pide al worker guardar la tienda, hasta 60 productos y sus miniaturas (con CORS; si el host de imágenes no lo envía, hasta 24 opacas).
+- `OfflineSupport` (en el layout) registra el worker solo en producción y muestra un aviso con la fecha de la copia; al volver la red ofrece «Actualizar la página». `addOffer` del carrito y la vista rápida se desactivan sin conexión. `/sin-conexion` lista las tiendas guardadas; `manifest.ts` permite instalarlo.
+- `next.config.ts`: `/sw.js` sin caché. Comprobado: `test/sw.test.ts` (clasificación, claves, caducidad; 13 pruebas del Catálogo), `tsc --noEmit`, prettier, y `scripts/verify-offline.cjs` en Chromium real con un servidor local (tienda y producto guardados se ven offline, lo no guardado y lo fuera del catálogo muestra el respaldo, visita online refresca la copia).
+- **No probado:** `next build` y la página real con la API, la instalación como app, imágenes reales (CORS del host de medios), Safari/iOS. La CSP en modo informe no incluye los hosts de imágenes en `connect-src`: solo avisa, no bloquea.
+- Para revisión de codex: que `/sw.js` se sirva desde el contenedor (carpeta `public` copiada) y que el worker no capture rutas que no debe.
+- Limitaciones: la ficha guardada no trae su galería, solo la miniatura; la app Tienda (Expo) no tiene versión sin conexión.

@@ -6,6 +6,7 @@ import { CartDrawer } from "@/components/cart-drawer";
 import { CartProvider } from "@/components/cart-provider";
 import { CookieBanner } from "@/components/cookie-banner";
 import { GoogleAnalytics } from "@/components/google-analytics";
+import { OfflineSupport } from "@/components/offline-support";
 import { QuickViewProvider } from "@/components/quick-view";
 import { WebVitalsReporter } from "@/components/web-vitals-reporter";
 import { SiteFooter } from "@/components/site-footer";
@@ -65,6 +66,7 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
       <body>
         <GoogleAnalytics />
         <WebVitalsReporter />
+        <OfflineSupport />
         <CartProvider config={config} buyerAppUrl={buyerAppUrl}>
           <QuickViewProvider buyerAppUrl={buyerAppUrl}>
             <SiteHeader />

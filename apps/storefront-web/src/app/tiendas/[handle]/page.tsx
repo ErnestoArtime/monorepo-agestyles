@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import type { Metadata } from "next";
 import { ProductExplorer } from "@/components/product-explorer";
 import { StoreViewTracker } from "@/components/product-events-tracker";
+import { SaveOffline } from "@/components/save-offline";
 import { StoreInfoCard } from "@/components/store-info-card";
 import {
   effectiveCard,
@@ -122,6 +123,24 @@ export default async function StorePage({ params }: PageProps) {
             Ver todas las tiendas <span>↗</span>
           </Link>
         </div>
+        {sortedProducts.length ? (
+          <SaveOffline
+            label="Guardar para ver sin conexión"
+            pages={[
+              `/tiendas/${seller.handle}`,
+              ...sortedProducts
+                .slice(0, 60)
+                .map((product) => `/productos/${product.handle || product.id}`),
+            ]}
+            images={[
+              ...(seller.logo ? [seller.logo] : []),
+              ...(seller.banner ? [seller.banner] : []),
+              ...sortedProducts
+                .slice(0, 60)
+                .flatMap((product) => (product.thumbnail ? [product.thumbnail] : [])),
+            ]}
+          />
+        ) : null}
         {sortedProducts.length ? (
           <ProductExplorer
             products={sortedProducts}
