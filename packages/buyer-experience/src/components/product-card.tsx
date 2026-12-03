@@ -7,11 +7,11 @@ import { ShareButton } from "./share-button";
 import { formatPrice } from "../lib/format-price";
 import { formatCupEquivalent } from "@agestyles/api-client/exchange-rate";
 import { Icon } from "@agestyles/icons";
-import { ProductTile, useUiTheme } from "@agestyles/ui-native";
+import { PopWhen, PressScale, ProductTile, Reveal, useUiTheme } from "@agestyles/ui-native";
 import type { HttpTypes } from "@medusajs/types";
 import { useRouter, type Href } from "expo-router";
 import React from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { StyleSheet, Text, View } from "react-native";
 import { buyerPath } from "../config";
 
 interface ProductCardProps {
@@ -22,6 +22,8 @@ interface ProductCardProps {
   columns?: number;
   /** Offer to add straight to the cart (single variant, single available offer). */
   directOfferId?: string;
+  /** Position in the list: neighbours come in one after another. */
+  index?: number;
 }
 
 /** Grid tile (reference POS style) with favourite toggle and CUP reference price. */
@@ -30,6 +32,7 @@ export const ProductCard = React.memo(function ProductCard({
   onOpen,
   columns = 2,
   directOfferId,
+  index = 0,
 }: ProductCardProps) {
   const { addToCart } = useCart();
   const [adding, setAdding] = React.useState<"idle" | "busy" | "done" | "error">("idle");
@@ -64,7 +67,11 @@ export const ProductCard = React.memo(function ProductCard({
         } as unknown as Href);
 
   return (
-    <View style={[styles.cell, { maxWidth: `${100 / columns}%` }]}>
+    <Reveal
+      id={product.id}
+      index={index % (columns * 3)}
+      style={[styles.cell, { maxWidth: `${100 / columns}%` }]}
+    >
       <ProductTile
         title={product.title ?? "Producto"}
         price={amount === undefined ? "Consultar precio" : formatPrice(amount, currency)}
@@ -75,7 +82,8 @@ export const ProductCard = React.memo(function ProductCard({
         imageUrl={imageUrl}
         onPress={open}
         accessory={
-          <Pressable
+          <PressScale
+            scaleTo={0.88}
             accessibilityRole="button"
             accessibilityLabel={
               favorite
@@ -89,19 +97,22 @@ export const ProductCard = React.memo(function ProductCard({
             style={[styles.favorite, { backgroundColor: color.surface, borderColor: color.border }]}
           >
             {/* A saved favourite is a filled red heart, as in the legacy catalog. */}
-            <Icon
-              name="heart"
-              size={18}
-              color={favorite ? color.error : color.muted}
-              fill={favorite ? color.error : "none"}
-            />
-          </Pressable>
+            <PopWhen active={favorite}>
+              <Icon
+                name="heart"
+                size={18}
+                color={favorite ? color.error : color.muted}
+                fill={favorite ? color.error : "none"}
+              />
+            </PopWhen>
+          </PressScale>
         }
       />
       <View style={styles.actions}>
         {/* With one variant and one available offer «Agregar» adds it at once; otherwise it
             opens the quick view to choose store, variant and quantity (as in the Catálogo). */}
-        <Pressable
+        <PressScale
+          scaleTo={0.95}
           onPress={directOfferId ? () => void addDirect(directOfferId) : open}
           disabled={adding === "busy"}
           accessibilityRole="button"
@@ -114,11 +125,13 @@ export const ProductCard = React.memo(function ProductCard({
             },
           ]}
         >
-          <Icon
-            name={adding === "done" ? "check" : "shoppingBag"}
-            size={16}
-            color={adding === "done" ? color.success : color.text}
-          />
+          <PopWhen active={adding === "done"}>
+            <Icon
+              name={adding === "done" ? "check" : "shoppingBag"}
+              size={16}
+              color={adding === "done" ? color.success : color.text}
+            />
+          </PopWhen>
           <Text style={[styles.addText, { color: adding === "error" ? color.error : color.text }]}>
             {adding === "busy"
               ? "Agregando…"
@@ -128,7 +141,7 @@ export const ProductCard = React.memo(function ProductCard({
                   ? "No se pudo"
                   : "Agregar"}
           </Text>
-        </Pressable>
+        </PressScale>
         {/* Next to «Agregar», not on the photo, so the image keeps all its detail. */}
         <ShareButton
           product={product}
@@ -136,7 +149,7 @@ export const ProductCard = React.memo(function ProductCard({
           variant="button"
         />
       </View>
-    </View>
+    </Reveal>
   );
 });
 

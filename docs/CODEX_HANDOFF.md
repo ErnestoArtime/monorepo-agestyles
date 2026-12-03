@@ -2391,3 +2391,11 @@ El commit `6d90e8b` corrigió el tipo de error de autorización: `MedusaError.Ty
 - Por estructura: vitrina (la foto se eleva con sombra), escaparate (título en barrido, zoom mayor, tarjetas que entran escalando, banner con parallax por scroll), catálogo y menú (filas que entran desde la izquierda, marca de acento a la izquierda y texto que se desplaza al pasar).
 - Aparición al hacer scroll con `animation-timeline: view()` bajo `@supports`; sin soporte las tarjetas se ven normales.
 - Comprobado en Chromium con maqueta de las 4 estructuras: con movimiento normal corren las animaciones; con `reducedMotion: reduce` hay 0 animaciones y todo con opacidad 1. No probado: página real con API, Safari/Firefox, móvil real.
+
+## AG-80 animaciones de la app compradora Tienda (Claude)
+
+- Nuevo `packages/ui-native/src/motion.tsx` (exportado desde `@agestyles/ui-native`): `useReducedMotion` (ajuste «reducir movimiento» del dispositivo, también en web), `Reveal` (entrada con fundido y subida, escalonada por `index`, una sola vez por `id`), `PressScale` (encoge al pulsar con resorte y, en web, se eleva bajo el puntero) y `PopWhen` (rebote al activarse). Solo `Animated` de React Native con `opacity`/`transform`; no añade dependencias.
+- Aplicado en: `Button`, `Card` y `ProductTile` (componentes compartidos, así que también en el modo comprador de Negocio), `ProductCard` (entrada escalonada, corazón y «Añadido» con rebote, botones con pulsación) y la lista de tiendas (`stores.tsx`).
+- Con «reducir movimiento» activo nada se mueve y el contenido se ve de inmediato.
+- Comprobado: `tsc --noEmit` de buyer-app y business-app, eslint de `ui-native`, y `expo export -p web` genera el paquete. No comprobado: ejecución real en Android/iOS o con la API (no hay datos en la exportación local), ni el efecto visual en el navegador.
+- Para revisión cruzada: `PressScale` sustituye a `Pressable` en `Button`/`Card`/`ProductTile`, así que conviene mirar que no cambie el diseño de pantallas que pasen `style` con `flex`.

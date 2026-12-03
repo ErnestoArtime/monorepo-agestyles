@@ -9,7 +9,7 @@ import {
 } from "@agestyles/api-client/store-directory";
 import type { HavanaMunicipality } from "@agestyles/api-client/havana";
 import { Icon } from "@agestyles/icons";
-import { currentPosition, useToast, type MapPoint } from "@agestyles/ui-native";
+import { currentPosition, PressScale, Reveal, useToast, type MapPoint } from "@agestyles/ui-native";
 import { Colors } from "../../../constants/theme";
 import { useColorScheme } from "../../../hooks/use-color-scheme";
 import { sdk } from "../../../config";
@@ -194,59 +194,65 @@ export default function StoresScreen() {
           </Text>
         ) : null
       }
-      renderItem={({ item }) => (
-        <Pressable
-          onPress={() =>
-            router.push({
-              pathname: buyerPath("/(drawer)/(tabs)/(home)"),
-              params: { filtro: "tienda", tienda: item.id, nombre: item.name },
-            })
-          }
-          accessibilityRole="button"
-          accessibilityLabel={`Ver los productos de ${item.name}`}
-          style={({ pressed }) => [
-            styles.card,
-            columns > 1 && { maxWidth: `${100 / columns}%` },
-            pressed && { opacity: 0.7 },
-          ]}
+      renderItem={({ item, index }) => (
+        <Reveal
+          id={`store-${item.id}`}
+          index={index % (columns * 3)}
+          style={{ flex: 1, maxWidth: columns > 1 ? `${100 / columns}%` : undefined }}
         >
-          <View style={styles.cover}>
-            {item.banner ? (
-              <Image
-                source={{ uri: mediaVariant(item.banner, 800) }}
-                style={styles.fill}
-                contentFit="cover"
-              />
-            ) : null}
-          </View>
-          <View style={styles.body}>
-            <View style={[styles.logo, styles.logoFallback]}>
-              {item.logo ? (
+          <PressScale
+            scaleTo={0.97}
+            hoverScale={1.012}
+            onPress={() =>
+              router.push({
+                pathname: buyerPath("/(drawer)/(tabs)/(home)"),
+                params: { filtro: "tienda", tienda: item.id, nombre: item.name },
+              })
+            }
+            accessibilityRole="button"
+            accessibilityLabel={`Ver los productos de ${item.name}`}
+            style={({ pressed }) => [styles.card, pressed && { opacity: 0.7 }]}
+          >
+            <View style={styles.cover}>
+              {item.banner ? (
                 <Image
-                  source={{ uri: mediaVariant(item.logo, 400) }}
+                  source={{ uri: mediaVariant(item.banner, 800) }}
                   style={styles.fill}
                   contentFit="cover"
                 />
-              ) : (
-                <Icon name="store" size={22} color={colors.tint} />
-              )}
-            </View>
-            <View style={styles.text}>
-              <Text style={styles.name}>{item.name}</Text>
-              {item.municipality || item.distance_km !== null ? (
-                <Text style={styles.place} numberOfLines={1}>
-                  {[item.municipality, distanceLabel(item.distance_km)].filter(Boolean).join(" · ")}
-                </Text>
-              ) : null}
-              {item.description ? (
-                <Text style={styles.description} numberOfLines={2}>
-                  {item.description}
-                </Text>
               ) : null}
             </View>
-            <Icon name="chevronRight" size={20} color={colors.icon} />
-          </View>
-        </Pressable>
+            <View style={styles.body}>
+              <View style={[styles.logo, styles.logoFallback]}>
+                {item.logo ? (
+                  <Image
+                    source={{ uri: mediaVariant(item.logo, 400) }}
+                    style={styles.fill}
+                    contentFit="cover"
+                  />
+                ) : (
+                  <Icon name="store" size={22} color={colors.tint} />
+                )}
+              </View>
+              <View style={styles.text}>
+                <Text style={styles.name}>{item.name}</Text>
+                {item.municipality || item.distance_km !== null ? (
+                  <Text style={styles.place} numberOfLines={1}>
+                    {[item.municipality, distanceLabel(item.distance_km)]
+                      .filter(Boolean)
+                      .join(" · ")}
+                  </Text>
+                ) : null}
+                {item.description ? (
+                  <Text style={styles.description} numberOfLines={2}>
+                    {item.description}
+                  </Text>
+                ) : null}
+              </View>
+              <Icon name="chevronRight" size={20} color={colors.icon} />
+            </View>
+          </PressScale>
+        </Reveal>
       )}
     />
   );

@@ -653,8 +653,9 @@ export default function HomeScreen() {
             </View>
           </View>
         }
-        renderItem={({ item }) => (
+        renderItem={({ item, index }) => (
           <ProductCard
+            index={index}
             product={item}
             onOpen={openProduct}
             columns={columns}

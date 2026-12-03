@@ -17,6 +17,7 @@ import {
   type TextInputProps,
   type ViewStyle,
 } from "react-native";
+import { PressScale } from "./motion";
 import { useUiTheme } from "./theme";
 
 /** Large left-aligned screen title, as in the reference POS («Carrito», «Pedidos»). */
@@ -97,9 +98,10 @@ export function Button({
     variant === "primary" ? color.onAction : variant === "danger" ? color.onError : color.text;
   const inactive = disabled || loading;
   return (
-    <Pressable
+    <PressScale
       onPress={onPress}
       disabled={inactive}
+      scaleTo={0.97}
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel ?? title}
       accessibilityState={{ disabled: !!inactive, busy: !!loading }}
@@ -121,7 +123,7 @@ export function Button({
           <Text style={[styles.buttonText, { color: foreground }]}>{title}</Text>
         </>
       )}
-    </Pressable>
+    </PressScale>
   );
 }
 
@@ -306,14 +308,15 @@ export function Card({
   const { color } = useUiTheme();
   const base = [styles.card, { borderColor: color.border, backgroundColor: color.surface }, style];
   return onPress ? (
-    <Pressable
+    <PressScale
       onPress={onPress}
+      scaleTo={0.985}
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel}
       style={({ pressed }) => [base, pressed && { opacity: 0.75 }]}
     >
       {children}
-    </Pressable>
+    </PressScale>
   ) : (
     <View style={base}>{children}</View>
   );
@@ -374,8 +377,10 @@ export function ProductTile({
 }) {
   const { color } = useUiTheme();
   return (
-    <Pressable
+    <PressScale
       onPress={onPress}
+      scaleTo={0.96}
+      hoverScale={1.015}
       accessibilityRole="button"
       accessibilityLabel={`${title}, ${price}`}
       style={({ pressed }) => [styles.tile, pressed && { opacity: 0.8 }]}
@@ -404,7 +409,7 @@ export function ProductTile({
       {secondaryPrice ? (
         <Text style={[styles.tileSecondary, { color: color.muted }]}>{secondaryPrice}</Text>
       ) : null}
-    </Pressable>
+    </PressScale>
   );
 }
 
