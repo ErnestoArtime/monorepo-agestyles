@@ -23,3 +23,4 @@ export { QrCode, type QrCodeProps } from "./qr-code";
 export { PopWhen, PressScale, Reveal, useReducedMotion } from "./motion";
 export { useWebTooltips } from "./web-tooltips";
 export { reverseGeocode, type ReverseAddress } from "./geocode";
+export { ComboBox } from "./combo-box";

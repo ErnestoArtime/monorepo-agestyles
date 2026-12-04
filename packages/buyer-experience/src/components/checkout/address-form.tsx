@@ -1,6 +1,7 @@
 import { findMunicipality, HAVANA_MUNICIPALITIES } from "@agestyles/api-client/havana";
 import {
   Button,
+  ComboBox,
   MapPicker,
   currentPosition,
   reverseGeocode,
@@ -9,7 +10,6 @@ import {
 } from "@agestyles/ui-native";
 import { Colors } from "../../constants/theme";
 import { useColorScheme } from "../../hooks/use-color-scheme";
-import { Picker } from "@react-native-picker/picker";
 import React, { useRef, useState } from "react";
 import { Linking } from "react-native";
 import { Platform, StyleSheet, Text, TextInput, View } from "react-native";
@@ -146,24 +146,16 @@ export function AddressForm({
       ) : null}
 
       <Text style={[styles.label, { color: colors.icon }]}>Municipio de La Habana</Text>
-      <View style={[styles.pickerBox, { borderColor: colors.icon + "30" }]}>
-        <Picker
-          accessibilityLabel="Municipio de La Habana"
-          selectedValue={municipality}
-          onValueChange={(value) => onCityChange(String(value))}
-          dropdownIconColor={colors.icon}
-          style={[
-            styles.picker,
-            { color: colors.text },
-            Platform.OS === "web" && { backgroundColor: colors.background },
-          ]}
-        >
-          <Picker.Item label="Elige el municipio" value="" />
-          {HAVANA_MUNICIPALITIES.map((name) => (
-            <Picker.Item key={name} label={name} value={name} />
-          ))}
-        </Picker>
-      </View>
+      <ComboBox
+        value={city}
+        onChange={onCityChange}
+        options={HAVANA_MUNICIPALITIES}
+        strict
+        placeholder="Escribe y elige el municipio"
+        accessibilityLabel="Municipio de La Habana"
+        inputStyle={field}
+        style={styles.comboSpace}
+      />
     </>
   );
   const map = (
@@ -237,6 +229,7 @@ export function AddressForm({
 }
 
 const styles = StyleSheet.create({
+  comboSpace: { marginBottom: 0 },
   wideRow: { flexDirection: "row", gap: 20, alignItems: "flex-start" },
   wideFields: { flex: 1, minWidth: 0 },
   wideMap: { width: 340 },

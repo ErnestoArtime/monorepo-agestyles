@@ -2484,3 +2484,12 @@ A raíz de capturas de Ernesto en producción (Tienda dentro de Negocio):
 - **Carrito en web ancha:** productos a la izquierda; cupón, totales y botones en una columna «Resumen» a la derecha.
 - **Finalizar compra:** en web ancha (≥740 px de formulario) campos a la izquierda y mapa siempre abierto a la derecha, espaciados compactos y paso de entrega más ancho: cabe sin scroll a 1920×900. «Usar mi ubicación» y cualquier punto del mapa rellenan calle y municipio con Nominatim inverso (`reverseGeocode` en `@agestyles/ui-native`, una petición por segundo como pide su política), sin pisar lo escrito a mano. El buscador del mapa sugiere direcciones mientras se escribe (Photon, `lang=default`, acotado a La Habana; Nominatim prohíbe autocompletar) y al pulsar «Buscar» lista hasta 5 resultados de Nominatim; teclado (flechas, Intro, Esc).
 - Comprobado en Chromium contra copia desechable del laboratorio (borrada): 13/13 (alineación, aviso encima del modal y a 24 px, resumen a la derecha, precio por línea, compra sin scroll a 1920×900, sugerencias, elegir sugerencia rellena la calle, «Usar mi ubicación» rellena «Calle 21 #352, Vedado» y «Plaza de la Revolución», sin errores). **Sin comprobar:** la ventana de la tasa (el laboratorio solo tiene región EUR y la referencia CUP sale con USD), Android.
+
+## 4 dic 2026 · claude · Pago, logo, accesos al alta y municipios (sin publicar, sin probar en navegador)
+
+- Pago: el contenido del paso hace scroll (el código de gestor ya no tapa el resumen); en web ancha se quita «Resumen de la orden» del paso (ya está «Tu pedido») y «Tu pedido» muestra el descuento y usa `item_subtotal`.
+- Tienda web ancha: el menú lateral ya no repite el logo de la barra superior.
+- `/account/login` y `/account/register` con `intent=merchant` redirigen al alta (`merchantOnboardingHref`), que ahora hace la entrada dentro de su tarjeta.
+- Nuevo `ComboBox` en `@agestyles/ui-native` (sugerencias sin acentos ni mayúsculas, teclado, modo estricto); usado en «Información de la tienda» (Negocio, texto libre) y en el municipio de «Finalizar compra» (estricto; sustituye al Picker).
+- Comprobado: tipos de Negocio, Tienda y ui-native; lint sin errores. **Sin probar en Chromium.**
+- Pendiente pedido por Ernesto: eliminar tienda desde Administración › Tiendas; en Análisis, abrir y editar los productos de «Más vistos» y «Próximos a agotarse».

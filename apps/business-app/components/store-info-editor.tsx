@@ -11,7 +11,7 @@ import {
 } from "@agestyles/api-client/store-info";
 import { findMunicipality, HAVANA_MUNICIPALITIES } from "@agestyles/api-client/havana";
 import { useNotice } from "../hooks/use-notice";
-import { AppSwitch, Button, MapPicker, useToast } from "@agestyles/ui-native";
+import { AppSwitch, Button, ComboBox, MapPicker, useToast } from "@agestyles/ui-native";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   Linking,
@@ -394,13 +394,17 @@ export function StoreInfoEditor({ title, subtitle, backLabel, load, save }: Stor
         />
         <View style={styles.twoColumns}>
           <View style={styles.flex}>
-            <Field
-              {...common}
-              label="Municipio o barrio"
-              value={draft.area}
-              placeholder="Miramar, Playa"
-              onChangeText={(value) => change("area", value)}
-            />
+            <View style={styles.field}>
+              <Text style={styles.label}>Municipio o barrio</Text>
+              <ComboBox
+                value={draft.area}
+                onChange={(value) => change("area", value)}
+                options={HAVANA_MUNICIPALITIES}
+                placeholder="Escribe y elige tu municipio"
+                accessibilityLabel="Municipio o barrio"
+                inputStyle={[styles.input, !common.editable && styles.disabled]}
+              />
+            </View>
           </View>
           <View style={styles.flex}>
             <Field
@@ -414,24 +418,9 @@ export function StoreInfoEditor({ title, subtitle, backLabel, load, save }: Stor
         </View>
         <View style={styles.municipalities}>
           <Text style={styles.hint}>
-            Elige tu municipio para aparecer cuando los compradores buscan tiendas por zona.
+            Elige tu municipio de la lista para aparecer cuando los compradores buscan tiendas por
+            zona.
           </Text>
-          <View style={styles.chipRow}>
-            {HAVANA_MUNICIPALITIES.map((name) => {
-              const selected = findMunicipality(draft.area) === name;
-              return (
-                <Pressable
-                  key={name}
-                  onPress={() => change("area", name)}
-                  accessibilityRole="button"
-                  accessibilityState={{ selected }}
-                  style={[styles.chip, selected && styles.chipSelected]}
-                >
-                  <Text style={[styles.chipText, selected && styles.chipTextSelected]}>{name}</Text>
-                </Pressable>
-              );
-            })}
-          </View>
         </View>
         <Field
           {...common}

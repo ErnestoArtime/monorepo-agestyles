@@ -25,7 +25,16 @@ export function CheckoutSummary({ cart }: { cart: HttpTypes.StoreCart }) {
         </View>
       ))}
       <View style={[styles.divider, { backgroundColor: colors.border }]} />
-      <KeyValueRow label="Subtotal" value={formatPrice(cart.item_total ?? 0, currency)} />
+      <KeyValueRow
+        label="Subtotal"
+        value={formatPrice(cart.item_subtotal ?? cart.item_total ?? 0, currency)}
+      />
+      {(cart.discount_total ?? 0) > 0 ? (
+        <KeyValueRow
+          label="Descuento"
+          value={`-${formatPrice(cart.discount_total ?? 0, currency)}`}
+        />
+      ) : null}
       <KeyValueRow label="Envío" value={formatPrice(cart.shipping_total ?? 0, currency)} />
       <KeyValueRow label="Total" value={formatPrice(cart.total ?? 0, currency)} emphasis />
     </Card>

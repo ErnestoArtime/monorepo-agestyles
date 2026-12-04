@@ -8,7 +8,8 @@ import { getPaymentProviderInfo } from "../../lib/payment-providers";
 import { Icon } from "@agestyles/icons";
 import type { HttpTypes } from "@medusajs/types";
 import React from "react";
-import { StyleSheet, Text, TouchableOpacity, View } from "react-native";
+import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from "react-native";
+import { useResponsive } from "../../hooks/use-responsive";
 
 interface PaymentStepProps {
   cart: HttpTypes.StoreCart;
@@ -31,12 +32,14 @@ export function PaymentStep({
   onPlaceOrder,
   onCartChanged,
 }: PaymentStepProps) {
+  const { isWideWeb } = useResponsive();
   const colorScheme = useColorScheme();
   const colors = Colors[colorScheme ?? "light"];
 
   return (
     <View style={styles.container}>
-      <View style={styles.contentWrapper}>
+      {/* Scrolls: the agent code can open below and the order summary must stay reachable. */}
+      <ScrollView style={styles.contentWrapper} keyboardShouldPersistTaps="handled">
         <View style={styles.section}>
           <Text style={[styles.sectionTitle, { color: colors.text }]}>
             Seleccionar método de pago
@@ -94,36 +97,39 @@ export function PaymentStep({
 
           <AgentCodeField cart={cart} onChanged={onCartChanged} />
 
-          <View style={[styles.summary, { borderColor: colors.icon + "30" }]}>
-            <Text style={[styles.summaryTitle, { color: colors.text }]}>Resumen de la orden</Text>
-            <View style={styles.summaryRow}>
-              <Text style={[styles.summaryLabel, { color: colors.text }]}>Subtotal</Text>
-              <Text style={[styles.summaryValue, { color: colors.text }]}>
-                {formatPrice(cart.item_subtotal || 0, cart.currency_code)}
-              </Text>
+          {/* Wide browsers already show «Tu pedido» beside the steps. */}
+          {isWideWeb ? null : (
+            <View style={[styles.summary, { borderColor: colors.icon + "30" }]}>
+              <Text style={[styles.summaryTitle, { color: colors.text }]}>Resumen de la orden</Text>
+              <View style={styles.summaryRow}>
+                <Text style={[styles.summaryLabel, { color: colors.text }]}>Subtotal</Text>
+                <Text style={[styles.summaryValue, { color: colors.text }]}>
+                  {formatPrice(cart.item_subtotal || 0, cart.currency_code)}
+                </Text>
+              </View>
+              <View style={styles.summaryRow}>
+                <Text style={[styles.summaryLabel, { color: colors.text }]}>Descuento</Text>
+                <Text style={[styles.summaryValue, { color: colors.text }]}>
+                  {(cart.discount_total || 0) > 0 ? "-" : ""}
+                  {formatPrice(cart.discount_total || 0, cart.currency_code)}
+                </Text>
+              </View>
+              <View style={styles.summaryRow}>
+                <Text style={[styles.summaryLabel, { color: colors.text }]}>Envío</Text>
+                <Text style={[styles.summaryValue, { color: colors.text }]}>
+                  {formatPrice(cart.shipping_total || 0, cart.currency_code)}
+                </Text>
+              </View>
+              <View style={[styles.summaryRow, styles.totalRow, { borderTopColor: colors.border }]}>
+                <Text style={[styles.totalLabel, { color: colors.text }]}>Total</Text>
+                <Text style={[styles.totalValue, { color: colors.tint }]}>
+                  {formatPrice(cart.total, cart.currency_code)}
+                </Text>
+              </View>
             </View>
-            <View style={styles.summaryRow}>
-              <Text style={[styles.summaryLabel, { color: colors.text }]}>Descuento</Text>
-              <Text style={[styles.summaryValue, { color: colors.text }]}>
-                {(cart.discount_total || 0) > 0 ? "-" : ""}
-                {formatPrice(cart.discount_total || 0, cart.currency_code)}
-              </Text>
-            </View>
-            <View style={styles.summaryRow}>
-              <Text style={[styles.summaryLabel, { color: colors.text }]}>Envío</Text>
-              <Text style={[styles.summaryValue, { color: colors.text }]}>
-                {formatPrice(cart.shipping_total || 0, cart.currency_code)}
-              </Text>
-            </View>
-            <View style={[styles.summaryRow, styles.totalRow, { borderTopColor: colors.border }]}>
-              <Text style={[styles.totalLabel, { color: colors.text }]}>Total</Text>
-              <Text style={[styles.totalValue, { color: colors.tint }]}>
-                {formatPrice(cart.total, cart.currency_code)}
-              </Text>
-            </View>
-          </View>
+          )}
         </View>
-      </View>
+      </ScrollView>
 
       <View
         style={[
