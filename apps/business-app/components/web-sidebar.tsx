@@ -29,6 +29,8 @@ import { useBusiness } from "../context/business-context";
 import { useBusinessTheme, type BusinessTheme } from "../hooks/use-business-theme";
 import { hasPermission } from "../lib/permissions";
 import { memberDisplayName, memberRoleLabel } from "../lib/roles";
+import { usePlan } from "../hooks/use-plan";
+import type { ModuleKey } from "@agestyles/api-client/plans";
 
 type Item = {
   label: string;
@@ -37,6 +39,8 @@ type Item = {
   match: (path: string) => boolean;
   /** Solo si hay un contador real detrás. No inventes insignias. */
   badge?: number;
+  /** Module of the store's plan this entry belongs to (AG-82); hidden when not included. */
+  module?: ModuleKey;
 };
 
 /**
@@ -58,6 +62,7 @@ export function WebSidebar({
   const router = useRouter();
   const pathname = usePathname();
   const { seller, sellers, member, logout } = useBusiness();
+  const plan = usePlan();
   const unread = useOptionalNotifications()?.unreadCount ?? 0;
   const { admin } = useAdmin();
   const isDrawer = variant === "drawer";
@@ -139,6 +144,7 @@ export function WebSidebar({
           ? [
               {
                 label: "Análisis",
+                module: "analytics" as ModuleKey,
                 icon: "chart" as IconName,
                 href: "/analytics",
                 match: (p: string) => p.startsWith("/analytics"),
@@ -147,6 +153,7 @@ export function WebSidebar({
           : []),
         {
           label: "Comisiones",
+          module: "sales_agents" as ModuleKey,
           icon: "creditCard",
           href: "/commissions",
           match: (p) => p.startsWith("/commissions") || p.startsWith("/agent-sale"),
@@ -167,6 +174,12 @@ export function WebSidebar({
             ]
           : []),
         {
+          label: "Mi plan",
+          icon: "creditCard",
+          href: "/my-plan",
+          match: (p) => p.startsWith("/my-plan"),
+        },
+        {
           label: "Perfil de la tienda",
           icon: "store",
           href: "/store-profile",
@@ -180,6 +193,7 @@ export function WebSidebar({
         },
         {
           label: "Entrega a domicilio",
+          module: "delivery" as ModuleKey,
           icon: "truck",
           href: "/store-delivery",
           match: (p) => p.startsWith("/store-delivery"),
@@ -192,18 +206,21 @@ export function WebSidebar({
         },
         {
           label: "Mi dirección web",
+          module: "subdomain" as ModuleKey,
           icon: "share",
           href: "/store-subdomain",
           match: (p) => p.startsWith("/store-subdomain"),
         },
         {
           label: "Cupones",
+          module: "coupons" as ModuleKey,
           icon: "tag",
           href: "/store-coupons",
           match: (p) => p.startsWith("/store-coupons"),
         },
         {
           label: "Diseño de mi tienda",
+          module: "store_design" as ModuleKey,
           icon: "store",
           href: "/store-template",
           match: (p) => p.startsWith("/store-template"),
@@ -230,6 +247,7 @@ export function WebSidebar({
           ? [
               {
                 label: "Importar catálogo",
+                module: "catalog_import" as ModuleKey,
                 icon: "boxes" as IconName,
                 href: "/catalog-import",
                 match: (p: string) => p.startsWith("/catalog-import"),
@@ -306,6 +324,12 @@ export function WebSidebar({
         icon: "share",
         href: "/admin/subdominios",
         match: (p) => p.startsWith("/admin/subdominios"),
+      },
+      {
+        label: "Planes",
+        icon: "creditCard",
+        href: "/admin/planes",
+        match: (p) => p.startsWith("/admin/planes"),
       },
       {
         label: "Entregas",
@@ -489,57 +513,59 @@ export function WebSidebar({
                       {group.title && !collapsed ? (
                         <Text style={styles.heading}>{group.title}</Text>
                       ) : null}
-                      {group.items.map((item) => {
-                        const active = item.match(pathname);
-                        const badge = item.badge ?? 0;
-                        return (
-                          <Pressable
-                            key={item.href}
-                            onPress={() => go(item.href)}
-                            accessibilityRole="link"
-                            accessibilityState={{ selected: active }}
-                            accessibilityLabel={
-                              collapsed
-                                ? badge > 0
-                                  ? `${item.label}, ${badge} sin leer`
-                                  : item.label
-                                : undefined
-                            }
-                            style={({ hovered }: { hovered?: boolean }) => [
-                              styles.item,
-                              collapsed && styles.itemCollapsed,
-                              active && styles.itemActive,
-                              hovered && !active && { backgroundColor: theme.quietSurface },
-                            ]}
-                          >
-                            <View>
-                              <Icon
-                                name={item.icon}
-                                size={18}
-                                color={active ? theme.action : theme.muted}
-                              />
-                              {collapsed && badge > 0 ? <View style={styles.badgeDot} /> : null}
-                            </View>
-                            {collapsed ? null : (
-                              <>
-                                <Text
-                                  style={[styles.itemText, active && styles.itemTextActive]}
-                                  numberOfLines={1}
-                                >
-                                  {item.label}
-                                </Text>
-                                {badge > 0 ? (
-                                  <View style={styles.badge}>
-                                    <Text style={styles.badgeText}>
-                                      {badge > 99 ? "99+" : String(badge)}
-                                    </Text>
-                                  </View>
-                                ) : null}
-                              </>
-                            )}
-                          </Pressable>
-                        );
-                      })}
+                      {group.items
+                        .filter((item) => !item.module || plan.has(item.module))
+                        .map((item) => {
+                          const active = item.match(pathname);
+                          const badge = item.badge ?? 0;
+                          return (
+                            <Pressable
+                              key={item.href}
+                              onPress={() => go(item.href)}
+                              accessibilityRole="link"
+                              accessibilityState={{ selected: active }}
+                              accessibilityLabel={
+                                collapsed
+                                  ? badge > 0
+                                    ? `${item.label}, ${badge} sin leer`
+                                    : item.label
+                                  : undefined
+                              }
+                              style={({ hovered }: { hovered?: boolean }) => [
+                                styles.item,
+                                collapsed && styles.itemCollapsed,
+                                active && styles.itemActive,
+                                hovered && !active && { backgroundColor: theme.quietSurface },
+                              ]}
+                            >
+                              <View>
+                                <Icon
+                                  name={item.icon}
+                                  size={18}
+                                  color={active ? theme.action : theme.muted}
+                                />
+                                {collapsed && badge > 0 ? <View style={styles.badgeDot} /> : null}
+                              </View>
+                              {collapsed ? null : (
+                                <>
+                                  <Text
+                                    style={[styles.itemText, active && styles.itemTextActive]}
+                                    numberOfLines={1}
+                                  >
+                                    {item.label}
+                                  </Text>
+                                  {badge > 0 ? (
+                                    <View style={styles.badge}>
+                                      <Text style={styles.badgeText}>
+                                        {badge > 99 ? "99+" : String(badge)}
+                                      </Text>
+                                    </View>
+                                  ) : null}
+                                </>
+                              )}
+                            </Pressable>
+                          );
+                        })}
                     </View>
                   ))
                 : null}

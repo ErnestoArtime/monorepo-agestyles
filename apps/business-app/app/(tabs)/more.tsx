@@ -8,6 +8,8 @@ import { Seller, useBusiness } from "../../context/business-context";
 import { useAdmin } from "../../context/admin-context";
 import { useBusinessTheme } from "../../hooks/use-business-theme";
 import { memberDisplayName, memberRoleLabel } from "../../lib/roles";
+import { usePlan } from "../../hooks/use-plan";
+import type { ModuleKey } from "@agestyles/api-client/plans";
 
 export default function MoreScreen() {
   const theme = useBusinessTheme();
@@ -17,6 +19,15 @@ export default function MoreScreen() {
   const unread = useOptionalNotifications()?.unreadCount ?? 0;
   const { admin } = useAdmin();
   const [posSeller, setPosSeller] = useState<string | null>(null);
+  const plan = usePlan();
+  /** A module outside the plan stays listed, marked, and opens «Mi plan» instead (AG-82). */
+  const gated = (module: ModuleKey, detail: string, path: string) =>
+    plan.has(module)
+      ? { detail, action: () => router.push(path as never) }
+      : {
+          detail: "No incluido en tu plan · Ver qué incluye",
+          action: () => router.push("/my-plan"),
+        };
   const salesRight = member?.permissions?.orders;
   const maySell = member?.is_owner || salesRight === "edit" || salesRight === "manage";
   useEffect(() => {
@@ -61,6 +72,15 @@ export default function MoreScreen() {
           title={seller?.name ?? "Tienda"}
           detail={`${role} · ${seller?.handle ? `@${seller.handle}` : "AgeStyles"}`}
         />
+        <Row
+          title="Mi plan"
+          detail={
+            plan.access
+              ? `${plan.access.plan.name} · lo que incluye y sus límites`
+              : "Lo que incluye tu plan y sus límites."
+          }
+          action={() => router.push("/my-plan")}
+        />
         {member?.is_owner ? (
           <Row
             title="Configurar mi tienda"
@@ -80,8 +100,11 @@ export default function MoreScreen() {
         />
         <Row
           title="Entrega a domicilio"
-          detail="Cuánto cobra tu tienda por llevar los pedidos."
-          action={() => router.push("/store-delivery")}
+          {...gated(
+            "delivery",
+            "Cuánto cobra tu tienda por llevar los pedidos.",
+            "/store-delivery",
+          )}
         />
         <Row
           title="Compartir mi tienda"
@@ -90,18 +113,27 @@ export default function MoreScreen() {
         />
         <Row
           title="Mi dirección web"
-          detail="Pide un nombre propio para tu tienda, como lacasita."
-          action={() => router.push("/store-subdomain")}
+          {...gated(
+            "subdomain",
+            "Pide un nombre propio para tu tienda, como lacasita.",
+            "/store-subdomain",
+          )}
         />
         <Row
           title="Cupones"
-          detail="Códigos de descuento para los productos de tu tienda."
-          action={() => router.push("/store-coupons")}
+          {...gated(
+            "coupons",
+            "Códigos de descuento para los productos de tu tienda.",
+            "/store-coupons",
+          )}
         />
         <Row
           title="Diseño de mi tienda"
-          detail="Estructura, color, tarjetas y cabecera de tu página pública."
-          action={() => router.push("/store-template")}
+          {...gated(
+            "store_design",
+            "Estructura, color, tarjetas y cabecera de tu página pública.",
+            "/store-template",
+          )}
         />
         <Row
           title="Portada de mi tienda"
@@ -125,7 +157,7 @@ export default function MoreScreen() {
             action={() => router.push("/(tabs)/team")}
           />
         ) : null}
-        {maySell && seller && posSeller === seller.id ? (
+        {maySell && seller && posSeller === seller.id && plan.has("pos") ? (
           <Row
             title="Punto de venta"
             detail="Registra una venta presencial."
@@ -134,13 +166,19 @@ export default function MoreScreen() {
         ) : null}
         <Row
           title="Análisis"
-          detail="Ventas, más vendidos, stock por agotarse y pedidos por atender."
-          action={() => router.push("/analytics")}
+          {...gated(
+            "analytics",
+            "Ventas, más vendidos, stock por agotarse y pedidos por atender.",
+            "/analytics",
+          )}
         />
         <Row
           title="Comisiones"
-          detail="Gestores de venta, ventas registradas, saldo y retiros."
-          action={() => router.push("/commissions")}
+          {...gated(
+            "sales_agents",
+            "Gestores de venta, ventas registradas, saldo y retiros.",
+            "/commissions",
+          )}
         />
         <Row
           title="Cerrar sesión"
@@ -159,6 +197,11 @@ export default function MoreScreen() {
             title="Tiendas"
             detail="Estado, equipo y aprobación de cada tienda."
             action={() => router.push("/admin/tiendas")}
+          />
+          <Row
+            title="Planes"
+            detail="Qué incluye cada plan y qué plan tiene cada tienda."
+            action={() => router.push("/admin/planes")}
           />
           <Row
             title="Avisos de administración"

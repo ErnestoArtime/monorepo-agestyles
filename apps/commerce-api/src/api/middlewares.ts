@@ -5,6 +5,7 @@ import {
   type MedusaRequest,
   type MedusaResponse,
 } from "@medusajs/framework/http";
+import { memberLimit, planModuleGate, productCreateLimit, productUpdateLimit } from "../lib/plans";
 import { assertOfferCanBeCarted } from "../lib/sales-mode";
 
 /** Stores that take orders by WhatsApp (AG-80) cannot receive cart lines. */
@@ -37,6 +38,13 @@ export default defineMiddlewares({
       method: "POST",
       middlewares: [catalogOnlyGate],
     },
+    // Plans (AG-82): a module outside the store's plan answers 403, and limits are checked on add.
+    { matcher: "/vendor/agestyles/*", middlewares: [planModuleGate] },
+    // A regular expression on purpose: Medusa sorts a static `/vendor/products` before Mercur's
+    // `/vendor/*`, which is what authenticates the member and selects the store (AG-82).
+    { matcher: /^\/vendor\/products$/, method: "POST", middlewares: [productCreateLimit] },
+    { matcher: "/vendor/products/:id", method: "POST", middlewares: [productUpdateLimit] },
+    { matcher: "/vendor/sellers/:id/members", method: "POST", middlewares: [memberLimit] },
     {
       matcher: "/store/orders/:id/manual-payments",
       method: "POST",

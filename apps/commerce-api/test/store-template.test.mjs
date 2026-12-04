@@ -48,3 +48,22 @@ test("only an open store has a public look", async () => {
   );
   assert.equal(pending, null);
 });
+
+test("a store whose plan lacks the design shows the default look (AG-82)", async () => {
+  const stored = { structure: "menu", accent: "verde", card: "cuadrada", header: "texto" };
+  const plan = { id: "basico", name: "Básico", modules: [], limits: {} };
+  const seller = {
+    id: "sel_1",
+    status: "open",
+    metadata: { agestyles_template: stored, agestyles_plan: { plan_id: "basico" } },
+  };
+  const scope = {
+    resolve: () => ({
+      graph: async ({ entity }) =>
+        entity === "store"
+          ? { data: [{ id: "store_1", metadata: { agestyles_plans: [plan] } }] }
+          : { data: [seller] },
+    }),
+  };
+  assert.equal(await readPublicTemplate(scope, { handle: "x" }), null);
+});

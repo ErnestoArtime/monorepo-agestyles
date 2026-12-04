@@ -15,6 +15,7 @@ import { useBusiness } from "../context/business-context";
 import { useBusinessTheme } from "../hooks/use-business-theme";
 import { useNotice } from "../hooks/use-notice";
 import { serverMessage } from "../lib/admin";
+import { usePlan } from "../hooks/use-plan";
 
 const CATALOG = "https://catalogo.eav-labs.com";
 
@@ -36,6 +37,8 @@ export default function StoreShareScreen() {
   const theme = useBusinessTheme();
   const styles = createStyles(theme);
   const { request } = useBusiness();
+  const plan = usePlan();
+  const mayChangeMode = plan.has("whatsapp_catalog");
   const [data, setData] = useState<Response | null>(null);
   const [referrals, setReferrals] = useState<Referrals | null>(null);
   const [loading, setLoading] = useState(true);
@@ -181,8 +184,8 @@ export default function StoreShareScreen() {
                   <Pressable
                     key={mode}
                     accessibilityRole="radio"
-                    accessibilityState={{ selected, disabled: !data.can_edit }}
-                    disabled={!data.can_edit || saving !== null}
+                    accessibilityState={{ selected, disabled: !data.can_edit || !mayChangeMode }}
+                    disabled={!data.can_edit || !mayChangeMode || saving !== null}
                     onPress={() => void choose(mode)}
                     style={[styles.option, selected && styles.optionSelected]}
                   >
@@ -194,6 +197,11 @@ export default function StoreShareScreen() {
                   </Pressable>
                 );
               })}
+              {!mayChangeMode ? (
+                <Text style={styles.hint}>
+                  Cambiar cómo recibes los pedidos no está incluido en tu plan (Más › Mi plan).
+                </Text>
+              ) : null}
               {!data.has_whatsapp ? (
                 <Text accessibilityRole="alert" style={styles.warning}>
                   Para recibir pedidos por WhatsApp necesitas tu número en la información de la

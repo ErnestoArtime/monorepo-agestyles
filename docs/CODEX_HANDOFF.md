@@ -2405,3 +2405,11 @@ El commit `6d90e8b` corrigió el tipo de error de autorización: `MedusaError.Ty
 - Nuevo `docs/design/competencia.md`: mapa del mercado, tabla de precios, tabla de funciones frente a nosotros, fichas por rival con URL y fecha de lectura, plan «igualar / superar» y decisiones para Ernesto. Fila AG-81 en el tablero.
 - Fuentes: lectura de las webs públicas el 4 dic 2026 (sin paneles ni cuentas). Varias páginas cargan con JavaScript y no devolvieron planes (TuMiPymeOnline, Tu Merkadito `/planes`, BizneCubano `/pricing`, El Yerro `app.`); quedan marcadas como «sin confirmar».
 - Sin cambios de código.
+
+## AG-82 planes y módulos (Claude)
+
+- Sistema de planes: catálogo fijo de 11 módulos activables y 3 límites en `packages/domain/src/plans.ts`; planes editables por la administración (metadatos del store base) y asignación por tienda con añadidos, quitados, límites propios, fecha y nota (metadatos del vendedor). Detalle en `docs/design/AG-82-planes-y-modulos.md`.
+- Servidor: `planModuleGate` en `/vendor/agestyles/*` (403 en español), límites en `POST /vendor/products` (matcher regex), `/vendor/products/:id` y `/vendor/sellers/:id/members`; diseño y cupones dejan de tener efecto público sin su módulo. Rutas `GET/POST /admin/agestyles/plans`, `GET /vendor/agestyles/plan`; reglas en ambos gateways.
+- Negocio: «Mi plan», Administración › «Planes», `usePlan()`; menús marcan u ocultan lo no incluido; Importar catálogo y el modo de venta respetan el plan.
+- Comandos: `node test/plans.test.ts` y `npm test` en domain; `node --test test/*.test.mjs` en commerce-api (83/83); `tsc --noEmit` en domain, commerce-api y business-app; eslint y prettier de los archivos tocados. Orden de middlewares comprobado con `RoutesSorter` de Medusa 2.22.3 frente a las rutas de Mercur 2.4.1.
+- Para revisión cruzada: la decisión de dejar inventario/movimientos en la base; que el gate dependa de `seller_context` de Mercur; el efecto de bajar de plan sobre el modo WhatsApp ya elegido.

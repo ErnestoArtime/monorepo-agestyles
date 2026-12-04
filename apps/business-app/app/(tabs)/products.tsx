@@ -28,6 +28,7 @@ import {
 } from "../../lib/variant-options";
 import { ProductSpecifications } from "../../components/product-specifications";
 import { loadOfferSkus, withOfferSkus } from "../../lib/offer-skus";
+import { usePlan } from "../../hooks/use-plan";
 
 type SellerProduct = {
   id: string;
@@ -70,6 +71,7 @@ export default function ProductsScreen() {
   const theme = useBusinessTheme();
   const styles = createStyles(theme);
   const { request, seller, member } = useBusiness();
+  const plan = usePlan();
   // Búsqueda que llega desde el sidebar: ?q=texto (web-sidebar.tsx).
   const { q } = useLocalSearchParams<{ q?: string }>();
   const [items, setItems] = useState<SellerProduct[]>([]);
@@ -407,13 +409,15 @@ export default function ProductsScreen() {
               style={styles.importButton}
             />
           ) : null}
-          <Button
-            icon="list"
-            variant="secondary"
-            title="Importar o corregir catálogo por CSV"
-            onPress={() => router.push("/catalog-import")}
-            style={styles.importButton}
-          />
+          {plan.has("catalog_import") ? (
+            <Button
+              icon="list"
+              variant="secondary"
+              title="Importar o corregir catálogo por CSV"
+              onPress={() => router.push("/catalog-import")}
+              style={styles.importButton}
+            />
+          ) : null}
         </View>
       ) : null}
       {items.length ? (

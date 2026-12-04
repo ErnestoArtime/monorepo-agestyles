@@ -77,6 +77,8 @@ const rules = [
     /^\/vendor\/agestyles\/(store-home|store-sections|store-info|category-requests|delivery|sales-mode|coupons|referrals|store-template|subdomain)$/,
   ],
   ["GET", /^\/vendor\/agestyles\/analytics$/],
+  // What the store's plan includes (AG-82); every module route is also checked by the API.
+  ["GET", /^\/vendor\/agestyles\/plan$/],
   // Product form (AG-42): marketplace categories, sizes and brands to choose from.
   ["GET", /^\/vendor\/product-categories$/],
   ["GET", /^\/vendor\/product-attributes$/],

@@ -85,6 +85,8 @@ const rules = [
   ["GET POST", /^\/admin\/agestyles\/delivery$/],
   // Stores' own web address: requests to review (AG-80).
   ["GET POST", /^\/admin\/agestyles\/subdomains$/],
+  // Plans and each store's plan (AG-82).
+  ["GET POST", /^\/admin\/agestyles\/plans$/],
   ["POST", /^\/admin\/agestyles\/delivery\/options$/],
   // Llevar un pedido a su siguiente etapa de entrega en nombre de la tienda (pruebas o correcciones).
   ["POST", /^\/admin\/agestyles\/orders\/order_[A-Za-z0-9_-]+\/advance$/],

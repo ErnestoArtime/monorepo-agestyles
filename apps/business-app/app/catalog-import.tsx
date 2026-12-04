@@ -8,6 +8,7 @@ import { useResponsive } from "../hooks/use-responsive";
 import { parseCatalogCsv, type CatalogCsvRow } from "../lib/catalog-csv";
 import { loadOfferSkus, withOfferSkus } from "../lib/offer-skus";
 import { downloadText, pickSpreadsheet } from "../lib/spreadsheet-file";
+import { usePlan } from "../hooks/use-plan";
 
 type SellerVariant = { id: string; title?: string; sku?: string | null };
 type SellerProduct = {
@@ -33,7 +34,10 @@ export default function CatalogImportScreen() {
   const { isWideWeb } = useResponsive();
   const styles = createStyles(theme);
   const { request, seller, member } = useBusiness();
-  const canEdit = hasPermission(member, "products", "edit");
+  const plan = usePlan();
+  // The import runs in the app, so the plan is checked here; each product it creates is still
+  // counted against the plan's product limit by the API (AG-82).
+  const canEdit = hasPermission(member, "products", "edit") && plan.has("catalog_import");
   const [csvText, setCsvText] = useState("");
   const [previewRows, setPreviewRows] = useState<PreviewRow[]>([]);
   const [validationErrors, setValidationErrors] = useState<string[]>([]);
@@ -257,7 +261,12 @@ export default function CatalogImportScreen() {
         por producto; cada alta debe incluir un SKU único.
       </Text>
 
-      {!canEdit ? (
+      {!plan.has("catalog_import") ? (
+        <Text style={styles.error}>
+          Importar desde Excel no está incluido en el plan de tu tienda. Puedes ver qué incluye en
+          Más › Mi plan.
+        </Text>
+      ) : !canEdit ? (
         <Text style={styles.error}>Tu rol no permite importar ni corregir productos.</Text>
       ) : null}
       {error ? (

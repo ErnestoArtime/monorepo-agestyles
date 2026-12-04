@@ -292,7 +292,9 @@ export async function applyCoupon(scope: Scope, input: { cart_id: unknown; code:
   const sellerOf = new Map(offers.map((offer) => [offer.id as string, offer.seller_id as string]));
 
   for (const sellerId of new Set(sellerOf.values())) {
+    // A store whose plan no longer has coupons keeps them saved, but they stop applying.
     const seller = await findSeller(scope, sellerId);
+    if (!(await sellerHasModule(scope, seller, "coupons"))) continue;
     const record = recordsOf(seller).find((entry) => entry.code === code && entry.active);
     if (!record) continue;
 
@@ -339,4 +341,15 @@ export async function removeCoupons(scope: Scope, cartId: unknown) {
     },
   });
   return { applied: null };
+}
+
+/** Whether a seller's plan includes a module (AG-82), from the base store's plan list. */
+async function sellerHasModule(scope: Scope, seller: Row, module: "coupons"): Promise<boolean> {
+  const { accessFromMetadata, hasModule } = await import("@agestyles/domain/plans");
+  const { data } = await graphOf(scope).graph({ entity: "store", fields: ["id", "metadata"] });
+  const access = accessFromMetadata(
+    data[0]?.metadata?.agestyles_plans,
+    seller.metadata?.agestyles_plan,
+  );
+  return hasModule(access, module);
 }

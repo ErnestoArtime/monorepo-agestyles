@@ -92,5 +92,25 @@ export async function readPublicTemplate(
     by.sellerId ? { id: by.sellerId } : { handle: by.handle ?? "" },
   );
   if (!seller || seller.status !== "open") return null;
+  // A store whose plan no longer includes the design keeps its choice saved but shows the default.
+  if (!(await sellerHasModule(scope, seller, "store_design"))) return null;
   return (await loadRules()).readStoreTemplate(seller.metadata?.[KEY]);
+}
+
+/** Whether a seller's plan includes a module (AG-82), from the base store's plan list. */
+async function sellerHasModule(
+  scope: Scope,
+  seller: SellerRow,
+  module: "store_design",
+): Promise<boolean> {
+  const { accessFromMetadata, hasModule } = await import("@agestyles/domain/plans");
+  const query = scope.resolve(ContainerRegistrationKeys.QUERY) as unknown as {
+    graph(input: { entity: string; fields: string[] }): Promise<{ data: SellerRow[] }>;
+  };
+  const { data } = await query.graph({ entity: "store", fields: ["id", "metadata"] });
+  const access = accessFromMetadata(
+    data[0]?.metadata?.agestyles_plans,
+    seller.metadata?.agestyles_plan,
+  );
+  return hasModule(access, module);
 }

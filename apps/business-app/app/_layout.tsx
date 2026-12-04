@@ -67,6 +67,7 @@ function Shell() {
       <Stack.Screen name="store-sections" options={{ title: "Secciones de mi tienda" }} />
       <Stack.Screen name="store-template" options={{ title: "Diseño de mi tienda" }} />
       <Stack.Screen name="store-subdomain" options={{ title: "Mi dirección web" }} />
+      <Stack.Screen name="my-plan" options={{ title: "Mi plan" }} />
       <Stack.Screen name="agent-sale" options={{ title: "Registrar venta" }} />
       <Stack.Screen name="notifications" options={{ title: "Notificaciones" }} />
       <Stack.Screen name="notification-preferences" options={{ title: "Avisos" }} />
