@@ -8,7 +8,7 @@ import { Suspense, useEffect, useId, useRef, useState } from "react";
 import type { PublicProductCategory } from "@/lib/catalog";
 import { useCart } from "./cart-provider";
 
-type Section = "catalogos" | "novedades" | "tiendas" | null;
+type Section = "catalogos" | "novedades" | "tiendas" | "planes" | null;
 
 /** Which menu entry the current address belongs to. */
 function sectionOf(pathname: string): Section {
@@ -17,6 +17,7 @@ function sectionOf(pathname: string): Section {
   }
   if (pathname.startsWith("/novedades")) return "novedades";
   if (pathname.startsWith("/tiendas")) return "tiendas";
+  if (pathname.startsWith("/planes")) return "planes";
   return null;
 }
 
@@ -149,6 +150,13 @@ export function SiteNav({ categories }: { categories: PublicProductCategory[] })
           >
             Tiendas
           </Link>
+          <Link
+            href="/planes"
+            className={active === "planes" ? "nav-link is-active" : "nav-link"}
+            aria-current={current("planes")}
+          >
+            Vender
+          </Link>
         </nav>
 
         <div className="chrome-actions">
@@ -207,6 +215,9 @@ export function SiteNav({ categories }: { categories: PublicProductCategory[] })
             </Link>
             <Link href="/tiendas" className="mobile-link" aria-current={current("tiendas")}>
               Tiendas
+            </Link>
+            <Link href="/planes" className="mobile-link" aria-current={current("planes")}>
+              Vende en AgeStyles
             </Link>
           </nav>
         </div>

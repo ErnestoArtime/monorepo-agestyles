@@ -88,7 +88,7 @@ const rules = [
   ["GET", /^\/store\/agestyles\/exchange-rate$/],
   [
     "GET",
-    /^\/store\/agestyles\/(catalog|home|maintenance|shipping-options|store-info|store-directory)$/,
+    /^\/store\/agestyles\/(catalog|home|maintenance|shipping-options|store-info|store-directory|plans)$/,
   ],
   // Anonymous product/store events (AG-59/AG-60): public by design, validated twice in the API.
   ["POST", /^\/store\/agestyles\/events$/],

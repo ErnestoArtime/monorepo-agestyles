@@ -2441,3 +2441,9 @@ El commit `6d90e8b` corrigió el tipo de error de autorización: `MedusaError.Ty
 
 - `apps/business-app/app/admin/planes.tsx` reescrita sobre `ResponsiveManagementList` + `ManagementPanel` (como Administración › Tiendas): vistas Tiendas / Pagos por revisar / Planes / Cómo pagan; tiendas con búsqueda, filtros por estado con contador, orden por urgencia y páginas de 25; las filas abren el panel de edición. La lógica de guardar no cambia.
 - Chromium con 37 tiendas sobre copia desechable (borrada): 1366 px tabla y 390 px tarjetas, 19/19; typecheck y lint de Negocio sin errores.
+
+## AG-82 página pública de precios (Claude)
+
+- Catálogo: `apps/storefront-web/src/app/planes/page.tsx` + `plans.css` (importado en `layout.tsx`), enlaces en `site-nav.tsx`, `site-footer.tsx` y `sitemap.ts`; `getPlans()` en `lib/catalog.ts` con respaldo `INITIAL_PLANS`. Variable opcional `NEXT_PUBLIC_BUSINESS_WEB_URL` (por defecto `https://negocio.eav-labs.com`).
+- API: `GET /store/agestyles/plans` (`readPublicPlans` en `lib/plan-billing.ts`), sin datos de tiendas; regla añadida al gateway de compradores. Cliente `getPublicPlans` en `@agestyles/api-client/plans`.
+- Comprobado: typecheck de storefront-web, commerce-api y api-client; 13 pruebas de storefront-web; lint sin errores; Chromium 1280/390 px, claro/oscuro, sin desbordamiento ni errores (con el respaldo, sin API). Sin probar: la ruta pública contra Medusa real y `next build`.

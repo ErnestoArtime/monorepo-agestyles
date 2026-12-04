@@ -78,9 +78,11 @@ Cuando un plan vence sin pago, la tienda pasa al plan Gratis y cuenta **«produc
 - **Referidos:** el primer pago aprobado de un negocio invitado da 1 mes a quien lo invitó: se suma a su plan pagado si está vigente; si no, queda como crédito para su próximo pago.
 - **Comprobado con Medusa real** (copia desechable del laboratorio, borrada): `scripts/verify-plan-billing.mjs` 27/27, ciclo por fechas con `medusa exec` 9/9 (aviso previo sin repetir, mes 1 nada, mes 2 la mitad, mes 3 todo, se respetan los elegidos, vuelven al pagar, prueba de 30 días sin repetirse), avisos guardados en la base, y en Chromium «Mi plan» vencido → «Ya pagué» → Administración aprueba: 11/11.
 
+- **Página pública de precios** en el Catálogo: `/planes` (enlaces «Vender» en el menú, «Vende en AgeStyles» en el pie y en el mapa del sitio). Lee `GET /store/agestyles/plans` (planes vigentes ordenados por precio, CUP a la tasa del día, prueba y meses por referido; regla en el gateway de compradores); si el API no tiene planes o no responde muestra los aprobados (`INITIAL_PLANS`). Tarjetas por plan, «Todos los planes incluyen», tabla comparativa (se desliza en el móvil), preguntas frecuentes y botón a `/alta-negocio` de Negocio (`NEXT_PUBLIC_BUSINESS_WEB_URL`, por defecto negocio.eav-labs.com); Empresa lleva a «Hablemos». Comprobada en Chromium a 1280 y 390 px, claro y oscuro, sin desbordamiento ni errores (con los planes de respaldo; la ruta del API no se probó contra Medusa real).
+
 ## 6 bis. Pendiente
 - Comprobante con imagen (hoy solo referencia y nota).
-- Página pública de precios y elegir plan en el alta de negocio.
+- Elegir plan en el alta de negocio (hoy todos empiezan con la prueba).
 - Aviso al llegar a un límite (hoy se avisa al intentar crear: el API lo rechaza con el mensaje del plan).
 
 ## 7. Qué falta construir para lanzarlos

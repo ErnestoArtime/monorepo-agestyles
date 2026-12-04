@@ -19,6 +19,7 @@ export function SiteFooter({ buyerAppUrl }: { buyerAppUrl: string }) {
         <Link href="/#catalogo">Catálogos</Link>
         <Link href="/novedades">Novedades</Link>
         <Link href="/tiendas">Tiendas</Link>
+        <Link href="/planes">Vende en AgeStyles</Link>
         <Link href="/comparar">Comparar productos</Link>
         <Link href="/privacidad">Privacidad</Link>
         <Link href="/terminos">Términos</Link>

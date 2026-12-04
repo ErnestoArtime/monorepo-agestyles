@@ -7,6 +7,16 @@ import {
 } from "@agestyles/api-client/catalog-comparison";
 import { getCupExchangeRate } from "@agestyles/api-client/exchange-rate";
 import { getPublicStorePage } from "@agestyles/api-client/store-info";
+import {
+  CUSTOM_PLAN_IDS,
+  INITIAL_PLANS,
+  REFERRAL_REWARD_MONTHS,
+  TRIAL_DAYS,
+  TRIAL_PLAN_ID,
+  getPublicPlans,
+  planCharge,
+  type PublicPlans,
+} from "@agestyles/api-client/plans";
 import { toQuickViewOffers, type QuickViewData } from "./quick-view-model";
 
 const backendUrl = process.env.MEDUSA_BACKEND_URL || process.env.NEXT_PUBLIC_MEDUSA_URL;
@@ -280,6 +290,35 @@ export async function getCatalogComparison(
 export async function getStorePage(handle: string) {
   if (!sdk) return { info: null, template: null };
   return getPublicStorePage(sdk.client, { handle });
+}
+
+/**
+ * The public price list (AG-82). Until the plans exist in the API (or if it cannot be reached)
+ * the page shows the plans approved on 4 dic 2026, so it never goes blank.
+ */
+export async function getPlans(): Promise<PublicPlans> {
+  const live = sdk ? await getPublicPlans(sdk.client) : null;
+  if (live?.plans.length) return live;
+  const rate = (await getCupRate())?.rate ?? null;
+  const trial = INITIAL_PLANS.find((plan) => plan.id === TRIAL_PLAN_ID);
+  return {
+    plans: INITIAL_PLANS.filter((plan) => plan.id !== TRIAL_PLAN_ID).map((plan) => ({
+      id: plan.id,
+      name: plan.name,
+      description: plan.description,
+      price_usd: plan.price_usd,
+      custom: CUSTOM_PLAN_IDS.includes(plan.id),
+      modules: [...plan.modules],
+      limits: { ...plan.limits },
+      monthly: planCharge(plan, "monthly", rate),
+      annual: planCharge(plan, "annual", rate),
+    })),
+    trial: trial
+      ? { days: TRIAL_DAYS, modules: [...trial.modules], limits: { ...trial.limits } }
+      : null,
+    referral_months: REFERRAL_REWARD_MONTHS,
+    cup_rate: rate,
+  };
 }
 
 /** Informational CUP-per-USD rate; null when not configured or unreachable. */

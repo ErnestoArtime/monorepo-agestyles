@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import "./styles.css";
 import "./seller-pages.css";
 import "./site-chrome.css";
+import "./plans.css";
 import { CartDrawer } from "@/components/cart-drawer";
 import { CartProvider } from "@/components/cart-provider";
 import { CookieBanner } from "@/components/cookie-banner";

@@ -149,6 +149,45 @@ export async function writeBillingSettings(scope: Scope, body: unknown) {
   return settings;
 }
 
+/* Public price list ------------------------------------------------------------------------ */
+
+/**
+ * What the public «Planes» page shows: the plans a store can have (not archived, without the
+ * trial, which is described apart), cheapest first, with today's CUP price. No store data.
+ */
+export async function readPublicPlans(scope: Scope) {
+  const {
+    readPlans,
+    planCharge,
+    TRIAL_PLAN_ID,
+    TRIAL_DAYS,
+    CUSTOM_PLAN_IDS,
+    REFERRAL_REWARD_MONTHS,
+  } = await loadRules();
+  const [store, rate] = await Promise.all([baseStore(scope), cupRate(scope)]);
+  const plans = readPlans(store.metadata?.[PLANS_KEY]).filter((plan) => !plan.archived);
+  const trial = plans.find((plan) => plan.id === TRIAL_PLAN_ID);
+  return {
+    plans: plans
+      .filter((plan) => plan.id !== TRIAL_PLAN_ID)
+      .sort((a, b) => (a.price_usd ?? Infinity) - (b.price_usd ?? Infinity))
+      .map((plan) => ({
+        id: plan.id,
+        name: plan.name,
+        description: plan.description,
+        price_usd: plan.price_usd,
+        custom: CUSTOM_PLAN_IDS.includes(plan.id),
+        modules: plan.modules,
+        limits: plan.limits,
+        monthly: planCharge(plan, "monthly", rate),
+        annual: planCharge(plan, "annual", rate),
+      })),
+    trial: trial ? { days: TRIAL_DAYS, modules: trial.modules, limits: trial.limits } : null,
+    referral_months: REFERRAL_REWARD_MONTHS,
+    cup_rate: rate,
+  };
+}
+
 /* The store's view ------------------------------------------------------------------------- */
 
 /** Everything «Mi plan» shows: access, what can be paid and how, payments and hidden products. */
