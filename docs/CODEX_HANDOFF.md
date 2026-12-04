@@ -2399,3 +2399,9 @@ El commit `6d90e8b` corrigió el tipo de error de autorización: `MedusaError.Ty
 - Con «reducir movimiento» activo nada se mueve y el contenido se ve de inmediato.
 - Comprobado: `tsc --noEmit` de buyer-app y business-app, eslint de `ui-native`, y `expo export -p web` genera el paquete. No comprobado: ejecución real en Android/iOS o con la API (no hay datos en la exportación local), ni el efecto visual en el navegador.
 - Para revisión cruzada: `PressScale` sustituye a `Pressable` en `Button`/`Card`/`ProductTile`, así que conviene mirar que no cambie el diseño de pantallas que pasen `style` con `flex`.
+
+## AG-81 análisis de competencia (Claude)
+
+- Nuevo `docs/design/competencia.md`: mapa del mercado, tabla de precios, tabla de funciones frente a nosotros, fichas por rival con URL y fecha de lectura, plan «igualar / superar» y decisiones para Ernesto. Fila AG-81 en el tablero.
+- Fuentes: lectura de las webs públicas el 4 dic 2026 (sin paneles ni cuentas). Varias páginas cargan con JavaScript y no devolvieron planes (TuMiPymeOnline, Tu Merkadito `/planes`, BizneCubano `/pricing`, El Yerro `app.`); quedan marcadas como «sin confirmar».
+- Sin cambios de código.
