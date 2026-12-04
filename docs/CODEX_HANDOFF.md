@@ -2436,3 +2436,8 @@ El commit `6d90e8b` corrigió el tipo de error de autorización: `MedusaError.Ty
 - Gateway de tienda: `POST /vendor/agestyles/plan/(payments|keep)`.
 - Comprobado con Medusa real sobre copia desechable (borrada; config temporal solo en la copia de la app): `apps/commerce-api/scripts/verify-plan-billing.mjs` 27/27, ciclo por fechas 9/9 con `medusa exec`, avisos en `agestyles_notification`, Chromium 11/11. Local: dominio, avisos, 83/83 API, typecheck de domain, commerce-api y business-app, lint sin errores.
 - Para revisión cruzada: pasar productos a `draft` para ocultarlos (efecto en búsquedas, carritos abiertos y la ficha); que el trabajo diario recorra hasta 2000 tiendas; el redondeo de CUP.
+
+## AG-82 Administración › Planes en tabla y responsive (Claude)
+
+- `apps/business-app/app/admin/planes.tsx` reescrita sobre `ResponsiveManagementList` + `ManagementPanel` (como Administración › Tiendas): vistas Tiendas / Pagos por revisar / Planes / Cómo pagan; tiendas con búsqueda, filtros por estado con contador, orden por urgencia y páginas de 25; las filas abren el panel de edición. La lógica de guardar no cambia.
+- Chromium con 37 tiendas sobre copia desechable (borrada): 1366 px tabla y 390 px tarjetas, 19/19; typecheck y lint de Negocio sin errores.

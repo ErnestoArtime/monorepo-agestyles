@@ -13,7 +13,7 @@ Poder **activar o quitar funciones** por plan y por tienda sin tocar código, pa
 | API | `apps/commerce-api/src/lib/plans.ts`, `GET/POST /admin/agestyles/plans`, `GET /vendor/agestyles/plan` | Administración edita planes y asigna; la tienda lee su plan |
 | Control en el servidor | `src/api/middlewares.ts` | `/vendor/agestyles/*`: un módulo fuera del plan responde 403 con mensaje en español. Límite de productos y fotos en `POST /vendor/products` y `/vendor/products/:id`; límite de usuarios en `POST /vendor/sellers/:id/members` |
 | Efectos públicos | `lib/store-template.ts`, `lib/coupons.ts`, `lib/delivery.ts` | Sin «Diseño» la página pública usa el aspecto por defecto; sin «Cupones» los códigos dejan de aplicarse (se conservan); sin «Tarifas de entrega propias» el carrito cobra la tarifa de AgeStyles aunque la tienda tenga las suyas guardadas |
-| Negocio | `app/my-plan.tsx`, `app/admin/planes.tsx`, `hooks/use-plan.ts`, menú «Más», menú lateral, Importar catálogo, Compartir | «Mi plan» (qué incluye, límites); «Planes» en Administración (crear/editar/archivar planes, asignar a cada tienda con funciones extra o quitadas, límites propios, fecha y nota). Lo no incluido aparece marcado o se oculta |
+| Negocio | `app/my-plan.tsx`, `app/admin/planes.tsx` (tabla en navegador ancho y tarjetas en el móvil: ver abajo), `hooks/use-plan.ts`, menú «Más», menú lateral, Importar catálogo, Compartir | «Mi plan» (qué incluye, límites); «Planes» en Administración (crear/editar/archivar planes, asignar a cada tienda con funciones extra o quitadas, límites propios, fecha y nota). Lo no incluido aparece marcado o se oculta |
 | Gateways | `seller-lab-gateway.mjs`, `admin-gateway.mjs` | Reglas nuevas para `/vendor/agestyles/plan` y `/admin/agestyles/plans` |
 
 ## Módulos (activables)
@@ -51,3 +51,11 @@ Android, gateways desplegados, el efecto público del diseño y los cupones con 
 - Cobro y vencimiento (qué pasa al vencer).
 - Ocultar en la app Tienda/Catálogo lo que dependa del plan de otra tienda (hoy solo diseño y cupones tienen efecto público).
 - El modo «solo catálogo y WhatsApp» ya elegido se mantiene aunque el plan pierda el módulo (decidir si debe volver a la venta en la plataforma).
+
+## Administración › Planes con muchas tiendas (4 dic 2026)
+Cuatro vistas con selector: **Tiendas**, **Pagos por revisar**, **Planes**, **Cómo pagan**. Abre en «Pagos por revisar» si hay alguno.
+- Usa el mismo patrón que Administración › Tiendas: `ResponsiveManagementList` (tabla HTML desde 750 px en web; tarjetas en `CardGrid` en el móvil y la app) y `ManagementPanel` (panel lateral en web ancha, hoja a pantalla completa en el móvil y la app).
+- **Tiendas:** búsqueda por nombre o identificador, filtros con contador (Al día, Vencen pronto, Vencidas, En prueba, Sin plan), orden por urgencia (vencidas, por vencer, en prueba, al día, sin plan; luego por fecha de fin) y páginas de 25. Columnas: tienda, plan (con «→ Gratis» si venció y funciones añadidas o quitadas), estado y vence.
+- **Pagos por revisar:** tienda, importe (con tasa si es CUP), plan y periodo, referencia y fecha; la fila abre el panel para aprobar o rechazar.
+- **Planes:** precio, funciones, límites y cuántas tiendas lo usan; la fila abre el editor.
+- Comprobado en Chromium con 37 tiendas en todos los estados sobre la copia desechable: 1366 px (tabla) y 390 px (tarjetas), 19/19, sin desbordamiento horizontal ni errores de página.

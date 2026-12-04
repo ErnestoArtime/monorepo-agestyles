@@ -2,24 +2,39 @@ import {
   LIMIT_KEYS,
   LIMIT_LABEL,
   MODULES,
+  PERIOD_LABEL,
   limitLabel,
   planPriceLabel,
   type LimitKey,
   type ModuleKey,
   type Plan,
   type PlanAssignment,
-  type StoreAccess,
-  PERIOD_LABEL,
   type PlanPayment,
+  type StoreAccess,
 } from "@agestyles/api-client/plans";
-import { AppSwitch, Button, PillGroup } from "@agestyles/ui-native";
-import { useCallback, useEffect, useState } from "react";
+import {
+  AppSwitch,
+  Button,
+  Card,
+  PillGroup,
+  SearchField,
+  StatusBadge,
+  type BadgeTone,
+} from "@agestyles/ui-native";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { StyleSheet, Text, TextInput, View } from "react-native";
-import { OperationList, Section } from "../../components/operation-list";
+import { CardGrid } from "../../components/card-grid";
+import {
+  ManagementPager,
+  ManagementPanel,
+  ResponsiveManagementList,
+} from "../../components/management-list";
+import { OperationList } from "../../components/operation-list";
 import { useAdmin } from "../../context/admin-context";
 import { useBusinessTheme, type BusinessTheme } from "../../hooks/use-business-theme";
 import { useNotice } from "../../hooks/use-notice";
-import { adminError, serverMessage } from "../../lib/admin";
+import { useResponsive } from "../../hooks/use-responsive";
+import { adminError, serverMessage, shortDate } from "../../lib/admin";
 import { confirmAction } from "../../lib/confirm";
 
 type StoreRow = {
@@ -51,6 +66,8 @@ type PlanDraft = {
 };
 type AssignDraft = {
   seller_id: string;
+  name: string;
+  hasPlan: boolean;
   plan_id: string;
   modules: ModuleKey[];
   limits: Record<LimitKey, string>;
@@ -58,8 +75,32 @@ type AssignDraft = {
   note: string;
 };
 
+type Tab = "stores" | "payments" | "plans" | "billing";
+type StoreFilter = "all" | "none" | "trial" | "paid" | "soon" | "expired";
+const STORE_FILTERS: { value: StoreFilter; label: string }[] = [
+  { value: "all", label: "Todas" },
+  { value: "paid", label: "Al día" },
+  { value: "soon", label: "Vencen pronto" },
+  { value: "expired", label: "Vencidas" },
+  { value: "trial", label: "En prueba" },
+  { value: "none", label: "Sin plan" },
+];
+const PAGE = 25;
+/** What needs attention first: ended, ending soon, on trial, paid, without plan. */
+const URGENCY: Record<StoreFilter, number> = {
+  expired: 0,
+  soon: 1,
+  trial: 2,
+  paid: 3,
+  none: 4,
+  all: 5,
+};
+const DAY = 86_400_000;
+
 const asText = (value: number | null | undefined) =>
   value === null || value === undefined ? "" : String(value);
+const money = (payment: Pick<PlanPayment, "amount" | "currency">) =>
+  `${payment.amount.toLocaleString("es-ES", { maximumFractionDigits: 2 })} ${payment.currency.toUpperCase()}`;
 
 const emptyPlan = (): PlanDraft => ({
   id: null,
@@ -71,24 +112,65 @@ const emptyPlan = (): PlanDraft => ({
   archived: false,
 });
 
+/** Where a store stands with its plan, as a filter value and a badge. */
+function storeState(row: StoreRow): { filter: StoreFilter; label: string; tone: BadgeTone } {
+  const { access } = row;
+  if (access.unrestricted) return { filter: "none", label: "Sin plan", tone: "neutral" };
+  if (access.expired) {
+    return { filter: "expired", label: `Vencido · mes ${access.unpaid_month}`, tone: "error" };
+  }
+  const left = access.ends_at
+    ? Math.ceil((new Date(access.ends_at).getTime() - Date.now()) / DAY)
+    : null;
+  if (access.plan.id === "prueba") {
+    return {
+      filter: "trial",
+      label: left === null ? "En prueba" : `Prueba · ${left} días`,
+      tone: "warning",
+    };
+  }
+  if (left !== null && left <= 7) {
+    return { filter: "soon", label: `Vence en ${left} días`, tone: "warning" };
+  }
+  return { filter: "paid", label: left === null ? "Sin fecha de fin" : "Al día", tone: "success" };
+}
+
+/** «Básico · +1 función · −2» for a store whose plan was changed by hand. */
+function planSummary(row: StoreRow): string {
+  if (row.access.unrestricted) return "Todo incluido";
+  const parts = [row.access.plan.name];
+  if (row.access.expired && row.access.expired_plan)
+    parts[0] = `${row.access.expired_plan.name} → Gratis`;
+  if (row.access.added.length) parts.push(`+${row.access.added.length} función(es)`);
+  if (row.access.removed.length) parts.push(`−${row.access.removed.length} función(es)`);
+  return parts.join(" · ");
+}
+
 /**
- * Administración → «Planes» (AG-82): the plans (modules and limits) and which plan each store
- * has. A store can get extra modules, lose some of its plan's or have its own limits. Stores
- * without a plan keep every module. The API enforces whatever is saved here.
+ * Administración → «Planes» (AG-82). Four views: the stores and their plan (a table in a wide
+ * browser, cards on a phone, with filters by state, search and pages), the payments waiting for a
+ * decision, the plans themselves and how stores pay. A row opens its panel (side panel on the
+ * web, bottom sheet in the app) to change a store's plan, decide a payment or edit a plan. Stores
+ * without a plan keep every module; the API enforces whatever is saved here.
  */
 export default function PlansScreen() {
   const theme = useBusinessTheme();
   const styles = createStyles(theme);
+  const { isWideWeb } = useResponsive();
   const { adminRequest } = useAdmin();
   const [data, setData] = useState<Response | null>(null);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useNotice();
+  const [view, setView] = useState<Tab | null>(null);
   const [planDraft, setPlanDraft] = useState<PlanDraft | null>(null);
   const [assignDraft, setAssignDraft] = useState<AssignDraft | null>(null);
-  const [filter, setFilter] = useState("");
-  const [reasons, setReasons] = useState<Record<string, string>>({});
+  const [openPayment, setOpenPayment] = useState<PendingPayment | null>(null);
+  const [reason, setReason] = useState("");
+  const [query, setQuery] = useState("");
+  const [storeFilter, setStoreFilter] = useState<StoreFilter>("all");
+  const [offset, setOffset] = useState(0);
   const [billing, setBilling] = useState<Billing | null>(null);
 
   const load = useCallback(async () => {
@@ -106,6 +188,9 @@ export default function PlansScreen() {
   useEffect(() => {
     void load();
   }, [load]);
+
+  // Opens on the payments when some are waiting; otherwise on the stores.
+  const current: Tab = view ?? (data?.payments.length ? "payments" : "stores");
 
   async function send(body: unknown, done: string) {
     setBusy(true);
@@ -142,13 +227,35 @@ export default function PlansScreen() {
     if (ok) setPlanDraft(null);
   }
 
-  function editAssignment(row: StoreRow) {
+  function openPlan(plan: Plan) {
+    setPlanDraft({
+      id: plan.id,
+      name: plan.name,
+      description: plan.description,
+      price: asText(plan.price_usd),
+      modules: plan.modules,
+      limits: {
+        products: asText(plan.limits.products),
+        images_per_product: asText(plan.limits.images_per_product),
+        members: asText(plan.limits.members),
+      },
+      archived: plan.archived,
+    });
+  }
+
+  function openStore(row: StoreRow) {
     const plans = data?.plans.filter((plan) => !plan.archived) ?? [];
     const planId = row.assignment?.plan_id ?? plans[0]?.id ?? "";
     setAssignDraft({
       seller_id: row.seller_id,
+      name: row.name,
+      hasPlan: !!row.assignment,
       plan_id: planId,
-      modules: row.assignment ? row.access.modules : (plans[0]?.modules ?? []),
+      modules: row.assignment
+        ? (data?.plans.find((plan) => plan.id === row.assignment!.plan_id)?.modules ?? [])
+            .filter((key) => !row.assignment!.remove.includes(key))
+            .concat(row.assignment.add)
+        : (plans[0]?.modules ?? []),
       limits: {
         products: asText(row.assignment?.limits.products),
         images_per_product: asText(row.assignment?.limits.images_per_product),
@@ -181,53 +288,61 @@ export default function PlansScreen() {
         ends_at: assignDraft.ends_at,
         note: assignDraft.note,
       },
-      "Plan de la tienda guardado.",
+      `Plan de ${assignDraft.name} guardado.`,
     );
     if (ok) setAssignDraft(null);
   }
 
-  async function decide(payment: PendingPayment, decision: "approve" | "reject") {
-    const reason = reasons[payment.id]?.trim() ?? "";
-    if (decision === "reject" && reason.length < 3) {
+  async function removeAssignment() {
+    if (!assignDraft) return;
+    const ok = await confirmAction(
+      `¿Quitar el plan de ${assignDraft.name}? La tienda volverá a tener todas las funciones.`,
+      "Sí, quitar",
+    );
+    if (!ok) return;
+    if (
+      await send(
+        { action: "assign", seller_id: assignDraft.seller_id, plan_id: null },
+        "Plan quitado.",
+      )
+    ) {
+      setAssignDraft(null);
+    }
+  }
+
+  async function decide(decision: "approve" | "reject") {
+    if (!openPayment) return;
+    const why = reason.trim();
+    if (decision === "reject" && why.length < 3) {
       setError("Escribe el motivo del rechazo para que la tienda lo lea.");
       return;
     }
-    const amount = `${payment.amount.toLocaleString("es-ES")} ${payment.currency.toUpperCase()}`;
     const ok = await confirmAction(
       decision === "approve"
-        ? `¿Confirmas que llegó el pago de ${amount} de ${payment.store}?`
-        : `¿Rechazar el pago de ${amount} de ${payment.store}?`,
+        ? `¿Confirmas que llegó el pago de ${money(openPayment)} de ${openPayment.store}?`
+        : `¿Rechazar el pago de ${money(openPayment)} de ${openPayment.store}?`,
       decision === "approve" ? "Sí, aprobar" : "Sí, rechazar",
     );
     if (!ok) return;
-    await send(
+    const done = await send(
       {
         action: "decide_payment",
-        seller_id: payment.seller_id,
-        payment_id: payment.id,
+        seller_id: openPayment.seller_id,
+        payment_id: openPayment.id,
         decision,
-        reason,
+        reason: why,
       },
       decision === "approve" ? "Pago aprobado: el plan quedó extendido." : "Pago rechazado.",
     );
+    if (done) {
+      setOpenPayment(null);
+      setReason("");
+    }
   }
 
   async function saveBilling() {
     if (!billing) return;
     await send({ action: "save_billing", ...billing }, "Instrucciones de pago guardadas.");
-  }
-
-  async function removeAssignment(row: StoreRow) {
-    const ok = await confirmAction(
-      `¿Quitar el plan de ${row.name}? La tienda volverá a tener todas las funciones.`,
-      "Sí, quitar",
-    );
-    if (!ok) return;
-    if (
-      await send({ action: "assign", seller_id: row.seller_id, plan_id: null }, "Plan quitado.")
-    ) {
-      setAssignDraft(null);
-    }
   }
 
   const toggle = (list: ModuleKey[], key: ModuleKey, on: boolean) =>
@@ -268,17 +383,34 @@ export default function PlansScreen() {
       </View>
     ));
 
-  const stores = (data?.stores ?? []).filter((row) =>
-    row.name.toLocaleLowerCase("es").includes(filter.trim().toLocaleLowerCase("es")),
-  );
+  const filteredStores = useMemo(() => {
+    const needle = query.trim().toLocaleLowerCase("es");
+    return (data?.stores ?? [])
+      .filter(
+        (row) =>
+          (storeFilter === "all" || storeState(row).filter === storeFilter) &&
+          (!needle ||
+            row.name.toLocaleLowerCase("es").includes(needle) ||
+            (row.handle ?? "").includes(needle)),
+      )
+      .sort(
+        (a, b) =>
+          URGENCY[storeState(a).filter] - URGENCY[storeState(b).filter] ||
+          (a.access.ends_at ?? "").localeCompare(b.access.ends_at ?? "") ||
+          a.name.localeCompare(b.name, "es"),
+      );
+  }, [data, query, storeFilter]);
+  const pageStores = filteredStores.slice(offset, offset + PAGE);
   const assignable = data?.plans.filter((plan) => !plan.archived) ?? [];
+  const usage = (planId: string) =>
+    (data?.stores ?? []).filter((row) => row.assignment?.plan_id === planId).length;
 
   return (
     <OperationList
       title="Planes"
-      subtitle="Qué incluye cada plan y qué plan tiene cada tienda."
+      subtitle="Qué plan tiene cada tienda, sus pagos y qué incluye cada plan."
       loading={loading && !data}
-      error={error}
+      error={assignDraft || planDraft || openPayment ? "" : error}
       onRefresh={() => void load()}
     >
       {notice ? (
@@ -288,53 +420,320 @@ export default function PlansScreen() {
       ) : null}
       {data ? (
         <>
-          <Section title={`Pagos por revisar (${data.payments.length})`}>
-            <View style={styles.list}>
-              {data.payments.length === 0 ? (
-                <Text style={styles.hint}>No hay pagos esperando.</Text>
-              ) : (
-                data.payments.map((payment) => (
-                  <View key={payment.id} style={styles.card}>
-                    <Text style={styles.name}>
-                      {payment.store} ·{" "}
-                      {`${payment.amount.toLocaleString("es-ES")} ${payment.currency.toUpperCase()}`}
-                    </Text>
-                    <Text style={styles.hint}>
-                      {data.plans.find((plan) => plan.id === payment.plan_id)?.name ??
-                        payment.plan_id}{" "}
-                      · {PERIOD_LABEL[payment.period]} · ref. {payment.reference}
-                      {payment.rate ? ` · tasa ${payment.rate}` : ""}
-                      {payment.note ? ` · ${payment.note}` : ""}
-                    </Text>
-                    <TextInput
-                      value={reasons[payment.id] ?? ""}
-                      onChangeText={(text) => setReasons({ ...reasons, [payment.id]: text })}
-                      placeholder="Motivo si lo rechazas"
-                      placeholderTextColor={theme.muted}
-                      accessibilityLabel={`Motivo del rechazo del pago de ${payment.store}`}
-                      style={styles.input}
-                    />
-                    <View style={styles.actions}>
-                      <Button
-                        title="Aprobar"
-                        disabled={busy}
-                        onPress={() => void decide(payment, "approve")}
-                      />
-                      <Button
-                        variant="danger"
-                        title="Rechazar"
-                        disabled={busy}
-                        onPress={() => void decide(payment, "reject")}
-                      />
-                    </View>
-                  </View>
-                ))
-              )}
-            </View>
-          </Section>
+          <View style={styles.toolbar}>
+            <PillGroup
+              accessibilityLabel="Qué ver"
+              value={current}
+              onChange={(next) => setView(next)}
+              options={[
+                { value: "stores", label: `Tiendas (${data.stores.length})` },
+                { value: "payments", label: `Pagos por revisar (${data.payments.length})` },
+                { value: "plans", label: `Planes (${data.plans.length})` },
+                { value: "billing", label: "Cómo pagan" },
+              ]}
+            />
+          </View>
 
-          <Section title="Cómo pagan las tiendas">
-            <View style={styles.list}>
+          {current === "stores" ? (
+            <>
+              <View style={styles.toolbar}>
+                <SearchField
+                  value={query}
+                  onChangeText={(text) => {
+                    setQuery(text);
+                    setOffset(0);
+                  }}
+                  placeholder="Buscar tienda"
+                />
+                <PillGroup
+                  accessibilityLabel="Estado del plan"
+                  value={storeFilter}
+                  onChange={(next) => {
+                    setStoreFilter(next);
+                    setOffset(0);
+                  }}
+                  options={STORE_FILTERS.map((option) => ({
+                    ...option,
+                    label: `${option.label} (${
+                      option.value === "all"
+                        ? data.stores.length
+                        : data.stores.filter((row) => storeState(row).filter === option.value)
+                            .length
+                    })`,
+                  }))}
+                />
+              </View>
+              {filteredStores.length === 0 ? (
+                <Text style={styles.hint}>Ninguna tienda coincide.</Text>
+              ) : (
+                <ResponsiveManagementList
+                  caption="Tiendas y su plan"
+                  rows={pageStores}
+                  rowKey={(row) => row.seller_id}
+                  actionLabel={(row) => `Cambiar el plan de ${row.name}`}
+                  onOpen={openStore}
+                  columns={[
+                    {
+                      id: "name",
+                      label: "Tienda",
+                      width: "28%",
+                      render: (row) => (
+                        <>
+                          {row.name}
+                          {row.handle ? (
+                            <span className="ag-cell-detail">@{row.handle}</span>
+                          ) : null}
+                        </>
+                      ),
+                    },
+                    {
+                      id: "plan",
+                      label: "Plan",
+                      width: "27%",
+                      render: (row) => (
+                        <>
+                          {planSummary(row)}
+                          {row.access.plan.price_usd ? (
+                            <span className="ag-cell-detail">
+                              {planPriceLabel(row.access.plan)}
+                            </span>
+                          ) : null}
+                        </>
+                      ),
+                    },
+                    {
+                      id: "state",
+                      label: "Estado",
+                      width: "18%",
+                      render: (row) => {
+                        const state = storeState(row);
+                        return <StatusBadge label={state.label} tone={state.tone} />;
+                      },
+                    },
+                    {
+                      id: "ends",
+                      label: "Vence",
+                      width: "16%",
+                      render: (row) => (row.access.ends_at ? shortDate(row.access.ends_at) : "—"),
+                    },
+                  ]}
+                  renderCompact={() => (
+                    <CardGrid>
+                      {pageStores.map((row) => {
+                        const state = storeState(row);
+                        return (
+                          <Card
+                            key={row.seller_id}
+                            onPress={() => openStore(row)}
+                            accessibilityLabel={`${row.name}, ${planSummary(row)}, ${state.label}`}
+                          >
+                            <View style={styles.cardTop}>
+                              <Text style={styles.cardTitle}>{row.name}</Text>
+                              <StatusBadge label={state.label} tone={state.tone} />
+                            </View>
+                            <Text style={styles.hint}>
+                              {planSummary(row)}
+                              {row.access.ends_at
+                                ? ` · vence ${shortDate(row.access.ends_at)}`
+                                : ""}
+                            </Text>
+                          </Card>
+                        );
+                      })}
+                    </CardGrid>
+                  )}
+                />
+              )}
+              <ManagementPager
+                count={filteredStores.length}
+                offset={offset}
+                limit={PAGE}
+                loading={loading}
+                onChange={setOffset}
+              />
+            </>
+          ) : null}
+
+          {current === "payments" ? (
+            data.payments.length === 0 ? (
+              <Text style={styles.hint}>No hay pagos esperando.</Text>
+            ) : (
+              <ResponsiveManagementList
+                caption="Pagos de planes por revisar"
+                rows={data.payments}
+                rowKey={(payment) => payment.id}
+                actionLabel={(payment) => `Revisar el pago de ${payment.store}`}
+                onOpen={(payment) => {
+                  setReason("");
+                  setOpenPayment(payment);
+                }}
+                columns={[
+                  {
+                    id: "store",
+                    label: "Tienda",
+                    width: "26%",
+                    render: (payment) => payment.store,
+                  },
+                  {
+                    id: "amount",
+                    label: "Importe",
+                    width: "16%",
+                    render: (payment) => (
+                      <>
+                        {money(payment)}
+                        {payment.rate ? (
+                          <span className="ag-cell-detail">tasa {payment.rate}</span>
+                        ) : null}
+                      </>
+                    ),
+                  },
+                  {
+                    id: "plan",
+                    label: "Plan",
+                    width: "20%",
+                    render: (payment) =>
+                      `${data.plans.find((plan) => plan.id === payment.plan_id)?.name ?? payment.plan_id} · ${PERIOD_LABEL[payment.period]}`,
+                  },
+                  {
+                    id: "reference",
+                    label: "Referencia",
+                    width: "15%",
+                    render: (payment) => payment.reference,
+                  },
+                  {
+                    id: "date",
+                    label: "Enviado",
+                    width: "12%",
+                    render: (payment) => shortDate(payment.created_at),
+                  },
+                ]}
+                renderCompact={() => (
+                  <CardGrid>
+                    {data.payments.map((payment) => (
+                      <Card
+                        key={payment.id}
+                        onPress={() => {
+                          setReason("");
+                          setOpenPayment(payment);
+                        }}
+                        accessibilityLabel={`Pago de ${payment.store}, ${money(payment)}`}
+                      >
+                        <View style={styles.cardTop}>
+                          <Text style={styles.cardTitle}>{payment.store}</Text>
+                          <Text style={styles.label}>{money(payment)}</Text>
+                        </View>
+                        <Text style={styles.hint}>
+                          {data.plans.find((plan) => plan.id === payment.plan_id)?.name ??
+                            payment.plan_id}{" "}
+                          · {PERIOD_LABEL[payment.period]} · ref. {payment.reference} ·{" "}
+                          {shortDate(payment.created_at)}
+                        </Text>
+                      </Card>
+                    ))}
+                  </CardGrid>
+                )}
+              />
+            )
+          ) : null}
+
+          {current === "plans" ? (
+            <>
+              <View style={styles.toolbar}>
+                <View style={styles.actions}>
+                  <Button
+                    icon="plus"
+                    title="Nuevo plan"
+                    disabled={busy}
+                    onPress={() => setPlanDraft(emptyPlan())}
+                  />
+                </View>
+              </View>
+              {data.plans.length === 0 ? (
+                <Text style={styles.hint}>
+                  Todavía no hay planes. Mientras una tienda no tenga plan, conserva todas las
+                  funciones.
+                </Text>
+              ) : (
+                <ResponsiveManagementList
+                  caption="Planes"
+                  rows={data.plans}
+                  rowKey={(plan) => plan.id}
+                  actionLabel={(plan) => `Editar el plan ${plan.name}`}
+                  onOpen={openPlan}
+                  columns={[
+                    {
+                      id: "name",
+                      label: "Plan",
+                      width: "30%",
+                      render: (plan) => (
+                        <>
+                          {plan.name}
+                          {plan.archived ? " · archivado" : ""}
+                          {plan.description ? (
+                            <span className="ag-cell-detail">{plan.description}</span>
+                          ) : null}
+                        </>
+                      ),
+                    },
+                    {
+                      id: "price",
+                      label: "Precio",
+                      width: "14%",
+                      render: (plan) => planPriceLabel(plan),
+                    },
+                    {
+                      id: "modules",
+                      label: "Funciones",
+                      width: "12%",
+                      render: (plan) => `${plan.modules.length} de ${MODULES.length}`,
+                    },
+                    {
+                      id: "limits",
+                      label: "Productos · fotos · usuarios",
+                      width: "22%",
+                      render: (plan) =>
+                        LIMIT_KEYS.map((key) => limitLabel(plan.limits[key])).join(" · "),
+                    },
+                    {
+                      id: "stores",
+                      label: "Tiendas",
+                      width: "11%",
+                      render: (plan) => String(usage(plan.id)),
+                    },
+                  ]}
+                  renderCompact={() => (
+                    <CardGrid>
+                      {data.plans.map((plan) => (
+                        <Card
+                          key={plan.id}
+                          onPress={() => openPlan(plan)}
+                          accessibilityLabel={`Plan ${plan.name}, ${planPriceLabel(plan)}`}
+                        >
+                          <View style={styles.cardTop}>
+                            <Text style={styles.cardTitle}>
+                              {plan.name}
+                              {plan.archived ? " · archivado" : ""}
+                            </Text>
+                            <Text style={styles.label}>{planPriceLabel(plan)}</Text>
+                          </View>
+                          <Text style={styles.hint}>
+                            {plan.modules.length} de {MODULES.length} funciones ·{" "}
+                            {LIMIT_KEYS.map(
+                              (key) => `${LIMIT_LABEL[key]}: ${limitLabel(plan.limits[key])}`,
+                            ).join(" · ")}{" "}
+                            · {usage(plan.id)} tiendas
+                          </Text>
+                        </Card>
+                      ))}
+                    </CardGrid>
+                  )}
+                />
+              )}
+            </>
+          ) : null}
+
+          {current === "billing" ? (
+            <View style={styles.form}>
               <Text style={styles.hint}>
                 Lo ven las tiendas al pagar su plan. Escribe a qué cuenta o teléfono transferir.
               </Text>
@@ -366,283 +765,239 @@ export default function PlansScreen() {
               })}
               <View style={styles.actions}>
                 <Button
-                  variant="secondary"
                   title="Guardar instrucciones"
                   disabled={busy || !billing}
                   onPress={() => void saveBilling()}
                 />
               </View>
             </View>
-          </Section>
+          ) : null}
 
-          <Section title={`Planes (${data.plans.length})`}>
-            <View style={styles.list}>
-              {data.plans.length === 0 ? (
-                <Text style={styles.hint}>
-                  Todavía no hay planes. Mientras una tienda no tenga plan, conserva todas las
-                  funciones.
-                </Text>
-              ) : null}
-              {data.plans.map((plan) =>
-                planDraft?.id === plan.id ? null : (
-                  <View key={plan.id} style={styles.card}>
-                    <Text style={styles.name}>
-                      {plan.name}
-                      {plan.archived ? " · archivado" : ""}
-                    </Text>
-                    <Text style={styles.label}>{planPriceLabel(plan)}</Text>
-                    {plan.description ? <Text style={styles.hint}>{plan.description}</Text> : null}
-                    <Text style={styles.hint}>
-                      {plan.modules.length} de {MODULES.length} funciones ·{" "}
-                      {LIMIT_KEYS.map(
-                        (key) => `${LIMIT_LABEL[key]}: ${limitLabel(plan.limits[key])}`,
-                      ).join(" · ")}
-                    </Text>
-                    <View style={styles.actions}>
-                      <Button
-                        variant="secondary"
-                        title="Editar"
-                        disabled={busy}
-                        onPress={() =>
-                          setPlanDraft({
-                            id: plan.id,
-                            name: plan.name,
-                            description: plan.description,
-                            price: asText(plan.price_usd),
-                            modules: plan.modules,
-                            limits: {
-                              products: asText(plan.limits.products),
-                              images_per_product: asText(plan.limits.images_per_product),
-                              members: asText(plan.limits.members),
-                            },
-                            archived: plan.archived,
-                          })
-                        }
-                      />
-                    </View>
-                  </View>
-                ),
-              )}
-              {planDraft ? (
-                <View style={styles.card}>
-                  <Text style={styles.name}>{planDraft.id ? "Editar plan" : "Nuevo plan"}</Text>
-                  <View style={styles.field}>
-                    <Text style={styles.label}>Nombre</Text>
-                    <TextInput
-                      value={planDraft.name}
-                      onChangeText={(name) => setPlanDraft({ ...planDraft, name })}
-                      placeholder="p. ej. Básico"
-                      placeholderTextColor={theme.muted}
-                      accessibilityLabel="Nombre del plan"
-                      style={styles.input}
-                    />
-                  </View>
-                  <View style={styles.field}>
-                    <Text style={styles.label}>Descripción</Text>
-                    <TextInput
-                      value={planDraft.description}
-                      onChangeText={(description) => setPlanDraft({ ...planDraft, description })}
-                      placeholder="Para quién es este plan"
-                      placeholderTextColor={theme.muted}
-                      accessibilityLabel="Descripción del plan"
-                      style={styles.input}
-                    />
-                  </View>
-                  <View style={styles.field}>
-                    <Text style={styles.label}>Precio de referencia (USD al mes)</Text>
-                    <TextInput
-                      value={planDraft.price}
-                      onChangeText={(price) =>
-                        setPlanDraft({ ...planDraft, price: price.replace(/[^0-9.,]/g, "") })
+          {assignDraft ? (
+            <ManagementPanel
+              wide={isWideWeb}
+              fullScreen
+              onClose={() => setAssignDraft(null)}
+              title={assignDraft.name}
+            >
+              <View style={styles.sheet}>
+                {error ? (
+                  <Text accessibilityRole="alert" style={styles.error}>
+                    {error}
+                  </Text>
+                ) : null}
+                {assignable.length === 0 ? (
+                  <Text style={styles.hint}>Crea un plan antes de asignarlo.</Text>
+                ) : (
+                  <>
+                    <Text style={styles.label}>Plan</Text>
+                    <PillGroup
+                      accessibilityLabel="Plan de la tienda"
+                      options={assignable.map((plan) => ({ value: plan.id, label: plan.name }))}
+                      value={assignDraft.plan_id}
+                      onChange={(planId) =>
+                        setAssignDraft({
+                          ...assignDraft,
+                          plan_id: planId,
+                          modules: assignable.find((plan) => plan.id === planId)?.modules ?? [],
+                        })
                       }
-                      keyboardType="decimal-pad"
-                      placeholder="Vacío = sin precio"
-                      placeholderTextColor={theme.muted}
-                      accessibilityLabel="Precio de referencia en USD al mes"
-                      style={styles.input}
                     />
+                    <Text style={styles.label}>Funciones de esta tienda</Text>
                     <Text style={styles.hint}>
-                      Solo se muestra a la tienda; el cobro se decide aparte.
+                      Parten del plan; lo que cambies aquí vale solo para esta tienda.
                     </Text>
-                  </View>
-                  <Text style={styles.label}>Límites (vacío = sin límite)</Text>
-                  {limitInputs(
-                    planDraft.limits,
-                    (key, value) =>
-                      setPlanDraft({ ...planDraft, limits: { ...planDraft.limits, [key]: value } }),
-                    "Sin límite",
-                  )}
-                  <Text style={styles.label}>Funciones incluidas</Text>
-                  {moduleSwitches(planDraft.modules, (modules) =>
-                    setPlanDraft({ ...planDraft, modules }),
-                  )}
-                  {planDraft.id ? (
-                    <View style={styles.switchRow}>
-                      <View style={styles.switchText}>
-                        <Text style={styles.text}>Archivado</Text>
-                        <Text style={styles.hint}>
-                          No se puede asignar a tiendas nuevas; las que lo tienen lo conservan.
-                        </Text>
-                      </View>
-                      <AppSwitch
-                        value={planDraft.archived}
-                        onValueChange={(archived) => setPlanDraft({ ...planDraft, archived })}
-                        accessibilityLabel="Plan archivado"
+                    {moduleSwitches(assignDraft.modules, (modules) =>
+                      setAssignDraft({ ...assignDraft, modules }),
+                    )}
+                    <Text style={styles.label}>Límites propios (vacío = los del plan)</Text>
+                    {limitInputs(
+                      assignDraft.limits,
+                      (key, value) =>
+                        setAssignDraft({
+                          ...assignDraft,
+                          limits: { ...assignDraft.limits, [key]: value },
+                        }),
+                      "Los del plan",
+                    )}
+                    <View style={styles.field}>
+                      <Text style={styles.label}>Vigente hasta (AAAA-MM-DD, opcional)</Text>
+                      <TextInput
+                        value={assignDraft.ends_at}
+                        onChangeText={(ends_at) => setAssignDraft({ ...assignDraft, ends_at })}
+                        placeholder="2027-01-31"
+                        placeholderTextColor={theme.muted}
+                        accessibilityLabel="Vigente hasta"
+                        style={styles.input}
+                      />
+                      <Text style={styles.hint}>
+                        Al vencer sin pago, la tienda pasa a Gratis y sus productos de más se
+                        ocultan mes a mes.
+                      </Text>
+                    </View>
+                    <View style={styles.field}>
+                      <Text style={styles.label}>Nota interna</Text>
+                      <TextInput
+                        value={assignDraft.note}
+                        onChangeText={(note) => setAssignDraft({ ...assignDraft, note })}
+                        placeholder="p. ej. pagó 3 meses por transferencia"
+                        placeholderTextColor={theme.muted}
+                        accessibilityLabel="Nota interna"
+                        style={styles.input}
                       />
                     </View>
-                  ) : null}
-                  <View style={styles.actions}>
-                    <Button
-                      title={busy ? "Guardando…" : "Guardar plan"}
-                      disabled={busy || !planDraft.name.trim()}
-                      onPress={() => void savePlan()}
-                    />
-                    <Button
-                      variant="secondary"
-                      title="Cancelar"
-                      disabled={busy}
-                      onPress={() => setPlanDraft(null)}
-                    />
-                  </View>
-                </View>
-              ) : (
+                  </>
+                )}
                 <View style={styles.actions}>
                   <Button
-                    icon="plus"
-                    title="Nuevo plan"
-                    disabled={busy}
-                    onPress={() => setPlanDraft(emptyPlan())}
+                    title={busy ? "Guardando…" : "Guardar"}
+                    disabled={busy || assignable.length === 0}
+                    onPress={() => void saveAssignment()}
+                  />
+                  {assignDraft.hasPlan ? (
+                    <Button
+                      variant="danger"
+                      title="Quitar plan"
+                      disabled={busy}
+                      onPress={() => void removeAssignment()}
+                    />
+                  ) : null}
+                </View>
+              </View>
+            </ManagementPanel>
+          ) : null}
+
+          {openPayment ? (
+            <ManagementPanel
+              wide={isWideWeb}
+              onClose={() => setOpenPayment(null)}
+              title={`Pago de ${openPayment.store}`}
+            >
+              <View style={styles.sheet}>
+                {error ? (
+                  <Text accessibilityRole="alert" style={styles.error}>
+                    {error}
+                  </Text>
+                ) : null}
+                <Text style={styles.amount}>{money(openPayment)}</Text>
+                <Text style={styles.text}>
+                  {data.plans.find((plan) => plan.id === openPayment.plan_id)?.name ??
+                    openPayment.plan_id}{" "}
+                  · {PERIOD_LABEL[openPayment.period]}
+                  {openPayment.rate ? ` · tasa ${openPayment.rate} CUP por USD` : ""}
+                </Text>
+                <Text style={styles.text}>Referencia: {openPayment.reference}</Text>
+                {openPayment.note ? <Text style={styles.hint}>{openPayment.note}</Text> : null}
+                <Text style={styles.hint}>Enviado el {shortDate(openPayment.created_at)}.</Text>
+                <View style={styles.field}>
+                  <Text style={styles.label}>Motivo si lo rechazas</Text>
+                  <TextInput
+                    value={reason}
+                    onChangeText={setReason}
+                    placeholder="p. ej. no llegó la transferencia"
+                    placeholderTextColor={theme.muted}
+                    accessibilityLabel="Motivo del rechazo"
+                    style={styles.input}
                   />
                 </View>
-              )}
-            </View>
-          </Section>
-
-          <Section title={`Tiendas (${data.stores.length})`}>
-            <View style={styles.list}>
-              <TextInput
-                value={filter}
-                onChangeText={setFilter}
-                placeholder="Buscar tienda"
-                placeholderTextColor={theme.muted}
-                accessibilityLabel="Buscar tienda"
-                style={styles.input}
-              />
-              {stores.map((row) => (
-                <View key={row.seller_id} style={styles.card}>
-                  <Text style={styles.name}>{row.name}</Text>
-                  <Text style={styles.hint}>
-                    {row.assignment ? row.access.plan.name : "Sin plan · todas las funciones"}
-                    {row.access.added.length ? ` · más ${row.access.added.length} función(es)` : ""}
-                    {row.access.removed.length
-                      ? ` · sin ${row.access.removed.length} función(es)`
-                      : ""}
-                    {row.access.ends_at ? ` · hasta ${row.access.ends_at.slice(0, 10)}` : ""}
-                  </Text>
-                  {assignDraft?.seller_id === row.seller_id ? (
-                    <View style={styles.form}>
-                      {assignable.length === 0 ? (
-                        <Text style={styles.hint}>Crea un plan antes de asignarlo.</Text>
-                      ) : (
-                        <>
-                          <PillGroup
-                            accessibilityLabel="Plan de la tienda"
-                            options={assignable.map((plan) => ({
-                              value: plan.id,
-                              label: plan.name,
-                            }))}
-                            value={assignDraft.plan_id}
-                            onChange={(planId) =>
-                              setAssignDraft({
-                                ...assignDraft,
-                                plan_id: planId,
-                                modules:
-                                  assignable.find((plan) => plan.id === planId)?.modules ?? [],
-                              })
-                            }
-                          />
-                          <Text style={styles.label}>Funciones de esta tienda</Text>
-                          <Text style={styles.hint}>
-                            Parten del plan; lo que cambies aquí vale solo para esta tienda.
-                          </Text>
-                          {moduleSwitches(assignDraft.modules, (modules) =>
-                            setAssignDraft({ ...assignDraft, modules }),
-                          )}
-                          <Text style={styles.label}>Límites propios (vacío = los del plan)</Text>
-                          {limitInputs(
-                            assignDraft.limits,
-                            (key, value) =>
-                              setAssignDraft({
-                                ...assignDraft,
-                                limits: { ...assignDraft.limits, [key]: value },
-                              }),
-                            "Los del plan",
-                          )}
-                          <View style={styles.field}>
-                            <Text style={styles.label}>Vigente hasta (AAAA-MM-DD, opcional)</Text>
-                            <TextInput
-                              value={assignDraft.ends_at}
-                              onChangeText={(ends_at) =>
-                                setAssignDraft({ ...assignDraft, ends_at })
-                              }
-                              placeholder="2027-01-31"
-                              placeholderTextColor={theme.muted}
-                              accessibilityLabel="Vigente hasta"
-                              style={styles.input}
-                            />
-                            <Text style={styles.hint}>
-                              Por ahora solo se muestra a la tienda; al vencer no se quita nada.
-                            </Text>
-                          </View>
-                          <View style={styles.field}>
-                            <Text style={styles.label}>Nota interna</Text>
-                            <TextInput
-                              value={assignDraft.note}
-                              onChangeText={(note) => setAssignDraft({ ...assignDraft, note })}
-                              placeholder="p. ej. pagó 3 meses por transferencia"
-                              placeholderTextColor={theme.muted}
-                              accessibilityLabel="Nota interna"
-                              style={styles.input}
-                            />
-                          </View>
-                        </>
-                      )}
-                      <View style={styles.actions}>
-                        <Button
-                          title={busy ? "Guardando…" : "Guardar"}
-                          disabled={busy || assignable.length === 0}
-                          onPress={() => void saveAssignment()}
-                        />
-                        <Button
-                          variant="secondary"
-                          title="Cancelar"
-                          disabled={busy}
-                          onPress={() => setAssignDraft(null)}
-                        />
-                        {row.assignment ? (
-                          <Button
-                            variant="danger"
-                            title="Quitar plan"
-                            disabled={busy}
-                            onPress={() => void removeAssignment(row)}
-                          />
-                        ) : null}
-                      </View>
-                    </View>
-                  ) : (
-                    <View style={styles.actions}>
-                      <Button
-                        variant="secondary"
-                        title={row.assignment ? "Cambiar plan" : "Asignar plan"}
-                        disabled={busy}
-                        onPress={() => editAssignment(row)}
-                      />
-                    </View>
-                  )}
+                <View style={styles.actions}>
+                  <Button title="Aprobar" disabled={busy} onPress={() => void decide("approve")} />
+                  <Button
+                    variant="danger"
+                    title="Rechazar"
+                    disabled={busy}
+                    onPress={() => void decide("reject")}
+                  />
                 </View>
-              ))}
-            </View>
-          </Section>
+              </View>
+            </ManagementPanel>
+          ) : null}
+
+          {planDraft ? (
+            <ManagementPanel
+              wide={isWideWeb}
+              fullScreen
+              onClose={() => setPlanDraft(null)}
+              title={planDraft.id ? `Plan ${planDraft.name}` : "Nuevo plan"}
+            >
+              <View style={styles.sheet}>
+                {error ? (
+                  <Text accessibilityRole="alert" style={styles.error}>
+                    {error}
+                  </Text>
+                ) : null}
+                <View style={styles.field}>
+                  <Text style={styles.label}>Nombre</Text>
+                  <TextInput
+                    value={planDraft.name}
+                    onChangeText={(name) => setPlanDraft({ ...planDraft, name })}
+                    placeholder="p. ej. Básico"
+                    placeholderTextColor={theme.muted}
+                    accessibilityLabel="Nombre del plan"
+                    style={styles.input}
+                  />
+                </View>
+                <View style={styles.field}>
+                  <Text style={styles.label}>Descripción</Text>
+                  <TextInput
+                    value={planDraft.description}
+                    onChangeText={(description) => setPlanDraft({ ...planDraft, description })}
+                    placeholder="Para quién es este plan"
+                    placeholderTextColor={theme.muted}
+                    accessibilityLabel="Descripción del plan"
+                    style={styles.input}
+                  />
+                </View>
+                <View style={styles.field}>
+                  <Text style={styles.label}>Precio de referencia (USD al mes)</Text>
+                  <TextInput
+                    value={planDraft.price}
+                    onChangeText={(price) =>
+                      setPlanDraft({ ...planDraft, price: price.replace(/[^0-9.,]/g, "") })
+                    }
+                    keyboardType="decimal-pad"
+                    placeholder="Vacío = sin precio"
+                    placeholderTextColor={theme.muted}
+                    accessibilityLabel="Precio de referencia en USD al mes"
+                    style={styles.input}
+                  />
+                </View>
+                <Text style={styles.label}>Límites (vacío = sin límite)</Text>
+                {limitInputs(
+                  planDraft.limits,
+                  (key, value) =>
+                    setPlanDraft({ ...planDraft, limits: { ...planDraft.limits, [key]: value } }),
+                  "Sin límite",
+                )}
+                <Text style={styles.label}>Funciones incluidas</Text>
+                {moduleSwitches(planDraft.modules, (modules) =>
+                  setPlanDraft({ ...planDraft, modules }),
+                )}
+                {planDraft.id ? (
+                  <View style={styles.switchRow}>
+                    <View style={styles.switchText}>
+                      <Text style={styles.text}>Archivado</Text>
+                      <Text style={styles.hint}>
+                        No se puede asignar a tiendas nuevas; las que lo tienen lo conservan.
+                      </Text>
+                    </View>
+                    <AppSwitch
+                      value={planDraft.archived}
+                      onValueChange={(archived) => setPlanDraft({ ...planDraft, archived })}
+                      accessibilityLabel="Plan archivado"
+                    />
+                  </View>
+                ) : null}
+                <View style={styles.actions}>
+                  <Button
+                    title={busy ? "Guardando…" : "Guardar plan"}
+                    disabled={busy || !planDraft.name.trim()}
+                    onPress={() => void savePlan()}
+                  />
+                </View>
+              </View>
+            </ManagementPanel>
+          ) : null}
         </>
       ) : null}
     </OperationList>
@@ -652,19 +1007,21 @@ export default function PlansScreen() {
 const createStyles = (theme: BusinessTheme) =>
   StyleSheet.create({
     notice: { color: theme.successText, fontSize: 14, lineHeight: 20, marginBottom: 12 },
-    list: { padding: 14, gap: 12 },
-    card: {
-      gap: 8,
-      padding: 14,
-      borderWidth: 1,
-      borderColor: theme.border,
-      borderRadius: 12,
-      backgroundColor: theme.surface,
+    error: { color: theme.error, fontSize: 14, lineHeight: 20 },
+    toolbar: { gap: 12, marginBottom: 14 },
+    sheet: { padding: 18, gap: 12 },
+    form: { gap: 12 },
+    cardTop: {
+      flexDirection: "row",
+      alignItems: "flex-start",
+      justifyContent: "space-between",
+      gap: 10,
+      marginBottom: 6,
     },
-    form: { gap: 10, marginTop: 6 },
-    name: { color: theme.text, fontSize: 17, fontWeight: "700" },
+    cardTitle: { color: theme.text, fontSize: 15, fontWeight: "600", flexShrink: 1, flexGrow: 1 },
     label: { color: theme.text, fontSize: 15, fontWeight: "600" },
-    text: { color: theme.text, fontSize: 15 },
+    amount: { color: theme.text, fontSize: 22, fontWeight: "700" },
+    text: { color: theme.text, fontSize: 15, lineHeight: 21 },
     hint: { color: theme.muted, fontSize: 13, lineHeight: 18 },
     field: { gap: 6 },
     input: {
