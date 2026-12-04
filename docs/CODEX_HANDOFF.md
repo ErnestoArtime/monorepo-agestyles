@@ -2413,3 +2413,11 @@ El commit `6d90e8b` corrigió el tipo de error de autorización: `MedusaError.Ty
 - Negocio: «Mi plan», Administración › «Planes», `usePlan()`; menús marcan u ocultan lo no incluido; Importar catálogo y el modo de venta respetan el plan.
 - Comandos: `node test/plans.test.ts` y `npm test` en domain; `node --test test/*.test.mjs` en commerce-api (83/83); `tsc --noEmit` en domain, commerce-api y business-app; eslint y prettier de los archivos tocados. Orden de middlewares comprobado con `RoutesSorter` de Medusa 2.22.3 frente a las rutas de Mercur 2.4.1.
 - Para revisión cruzada: la decisión de dejar inventario/movimientos en la base; que el gate dependa de `seller_context` de Mercur; el efecto de bajar de plan sobre el modo WhatsApp ya elegido.
+
+## AG-82 prueba con Medusa real y propuesta de planes (Claude)
+
+- Propuesta de planes en `docs/design/AG-82-propuesta-planes.md` (Gratis, Emprendedor 3 USD, Negocio 6 USD, Empresa a medida; prueba de 30 días) con decisiones pendientes de Ernesto. No se creó ningún plan.
+- Prueba real: API de la rama con `medusa develop` en 19281 sobre una copia (`pg_dump` → `agestyles_ag82_test`) de la base del laboratorio y Redis base 7; `medusa-config.ts` se aflojó temporalmente en local para aceptar esa base y se revirtió (`git checkout`). La app se ejecutó desde una copia temporal de `apps/commerce-api` porque `.medusa/` es de root. Todo borrado al terminar (base, Redis 7, copia).
+- `apps/commerce-api/scripts/verify-plans.mjs` (nuevo; se niega a correr contra algo que no sea `127.0.0.1` o contra 19081): 23/23. Negocio web en Chromium: 19/19 en claro y oscuro.
+- Correcciones: `FORBIDDEN` en vez de `NOT_ALLOWED` (400 → 403); recuento de productos por `product_change_action` `PRODUCT_ADD` (el enlace `product_seller` está vacío para los productos propios en Mercur 2.4.1); `adminError` muestra el aviso del plan en 403.
+- Nota para quien despliegue: `apps/commerce-api/.medusa/` es propiedad de root en este worktree.

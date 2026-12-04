@@ -33,8 +33,18 @@ Entrega a domicilio · Solo catálogo y WhatsApp (leer es libre; cambiarlo requi
 ## Orden de middlewares (comprobado)
 Medusa ordena los middlewares por forma de ruta, no por origen. Una ruta fija como `"/vendor/products"` se ejecuta **antes** que `"/vendor/*"` de Mercur, que es el que autentica al miembro y elige la tienda; por eso el alta de productos usa la expresión regular `/^\/vendor\/products$/`. Comprobado con el `RoutesSorter` de Medusa 2.22.3 frente a las 380 reglas de Mercur 2.4.1: los cuatro controles quedan detrás. Si aun así faltara la tienda, los controles **rechazan** (no dejan pasar).
 
+## Comprobado con Medusa real (4 dic 2026)
+API de esta rama (`medusa develop`, puerto 19281) sobre una **copia desechable** de la base del laboratorio (`agestyles_ag82_test`, Redis base 7), borrada al terminar; el laboratorio y la beta no se tocaron.
+- `apps/commerce-api/scripts/verify-plans.mjs`: **23/23** — tienda nueva sin plan = «Completo»; con plan, 403 en español para punto de venta, comisiones, dirección web y cambiar el modo de venta; 200 para lo incluido, lo añadido a la tienda, la base y leer el modo de venta; límite de fotos, de productos y de miembros; 401 sin sesión y 403 con tienda ajena; al quitar el plan vuelve todo.
+- Negocio web en Chromium (Expo en 18081 contra esa API): **19/19** — «Mi plan» (nombre, precio, vigencia, límites, incluido/no incluido), menú lateral oculta lo no incluido, «Más» lo marca, una pantalla fuera del plan muestra el aviso del plan, Administración › Planes lista planes y tiendas y abre el formulario; sin errores de página en claro y oscuro.
+
+**Fallos que solo salieron con la API real, ya corregidos:**
+1. `MedusaError.NOT_ALLOWED` responde **400**; ahora se usa `FORBIDDEN` (403).
+2. El recuento de productos miraba el enlace `product_seller`, que en Mercur 2.4.1 está vacío para los productos propios: el límite no se aplicaba. Ahora cuenta las acciones `PRODUCT_ADD` del `product_change` creado por la tienda (el mismo criterio que la lista de productos de Mercur).
+3. Negocio traducía cualquier 403 como «Tu cuenta no tiene permiso»; ahora muestra el aviso del plan cuando lo es (`lib/admin.ts`).
+
 ## Sin comprobar
-API real (Medusa con base de datos), pantallas en Chromium o Android, gateways desplegados.
+Android, gateways desplegados, el efecto público del diseño y los cupones con la API real (cubierto por pruebas con contenedor simulado).
 
 ## Pendiente
 - Definir los planes reales y su precio (Ernesto).

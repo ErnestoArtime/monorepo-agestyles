@@ -146,7 +146,7 @@ type SellerRequest = MedusaRequest & { seller_context?: { seller_id?: string } }
 
 function forbiddenModule(module: ModuleKey, label: string) {
   const error = new MedusaError(
-    MedusaError.Types.NOT_ALLOWED,
+    MedusaError.Types.FORBIDDEN,
     `«${label}» no está incluido en el plan de tu tienda. Para activarlo, habla con AgeStyles.`,
   );
   (error as MedusaError & { code?: string }).code = `plan_module_${module}`;
@@ -192,13 +192,18 @@ export async function planModuleGate(
   }
 }
 
+/**
+ * Products this store created. Mercur 2.4.1 records ownership as the `PRODUCT_ADD` action of a
+ * product change created by the seller (the same rule its vendor product list uses); the
+ * `product_seller` link only restricts visibility and is empty for a store's own products.
+ */
 async function countProducts(scope: Scope, sellerId: string): Promise<number> {
   const { data } = await graphOf(scope).graph({
-    entity: "seller",
-    fields: ["id", "products.id"],
-    filters: { id: sellerId },
+    entity: "product_change_action",
+    fields: ["product_id"],
+    filters: { action: "PRODUCT_ADD", product_change: { created_by: sellerId } },
   });
-  return ((data[0]?.products as unknown[] | undefined) ?? []).length;
+  return new Set(data.map((row) => row.product_id).filter(Boolean)).size;
 }
 
 async function countMembers(scope: Scope, sellerId: string): Promise<number> {
@@ -213,7 +218,7 @@ async function countMembers(scope: Scope, sellerId: string): Promise<number> {
 async function enforceLimit(scope: Scope, sellerId: string, key: LimitKey, current: number) {
   const { checkLimit } = await loadRules();
   const result = checkLimit(await readStoreAccess(scope, sellerId), key, current);
-  if (!result.ok) throw new MedusaError(MedusaError.Types.NOT_ALLOWED, result.message);
+  if (!result.ok) throw new MedusaError(MedusaError.Types.FORBIDDEN, result.message);
 }
 
 /** Photos sent in a product create or update must fit the plan's photos per product. */
@@ -227,7 +232,7 @@ async function enforceImages(scope: Scope, sellerId: string, body: unknown) {
     0,
     images.length,
   );
-  if (!result.ok) throw new MedusaError(MedusaError.Types.NOT_ALLOWED, result.message);
+  if (!result.ok) throw new MedusaError(MedusaError.Types.FORBIDDEN, result.message);
 }
 
 function selectedSeller(req: SellerRequest): string {

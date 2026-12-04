@@ -24,6 +24,10 @@ function scopeWith({ plans = [basic], sellers = [] } = {}) {
     graph: async ({ entity, filters }) => {
       if (entity === "store")
         return { data: [{ id: "store_1", metadata: { agestyles_plans: plans } }] };
+      if (entity === "product_change_action") {
+        const owner = sellers.find((s) => s.id === filters?.product_change?.created_by);
+        return { data: (owner?.products ?? []).map((p) => ({ product_id: p.id })) };
+      }
       if (entity === "seller") {
         const rows = filters?.id ? sellers.filter((s) => s.id === filters.id) : sellers;
         return { data: rows };
@@ -62,7 +66,7 @@ test("a module outside the plan answers not allowed, in Spanish", async () => {
     seller_context: { seller_id: "sel_1" },
   };
   const error = await run(planModuleGate, req);
-  assert.equal(error?.type, "not_allowed");
+  assert.equal(error?.type, "forbidden");
   assert.match(error.message, /Punto de venta.*no está incluido/);
   const allowed = await run(planModuleGate, { ...req, originalUrl: "/vendor/agestyles/coupons" });
   assert.equal(allowed, null);
@@ -84,7 +88,7 @@ test("product and photo limits are checked when adding", async () => {
     seller_context: { seller_id: "sel_1" },
     body: {},
   });
-  assert.equal(full?.type, "not_allowed");
+  assert.equal(full?.type, "forbidden");
   assert.match(full.message, /hasta 2 productos/);
   const room = scopeWith({ sellers: [{ ...withPlan, products: [] }] });
   const photos = await run(productCreateLimit, {

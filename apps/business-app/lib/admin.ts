@@ -64,6 +64,10 @@ export function shortDate(value?: string | null) {
 export function adminError(cause: unknown, fallback: string) {
   const status = (cause as { status?: number })?.status;
   if (status === 401) return "Tu sesión de administración ha caducado. Vuelve a entrar.";
+  // A function outside the store's plan, or a plan limit (AG-82): the API's Spanish message says
+  // what is missing, which a «no permission» would hide behind a role problem.
+  const message = (cause as { message?: string })?.message;
+  if (status === 403 && message && /plan de tu tienda|^Tu plan /.test(message)) return message;
   if (status === 403) return "Tu cuenta no tiene permiso para esta operación.";
   if (status === 404) return "No se encontró el elemento.";
   return fallback;
