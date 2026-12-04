@@ -12,10 +12,15 @@ import { useRouter } from "expo-router";
 import React from "react";
 import { FlatList, StyleSheet, Text, View } from "react-native";
 import { buyerHref } from "../../../../config";
+import { useResponsive } from "../../../../hooks/use-responsive";
 
-/** Cart (reference POS style): line rows, totals pinned at the bottom with two actions. */
+/**
+ * Cart (reference POS style): line rows, totals pinned at the bottom with two actions. In a wide
+ * browser the summary (coupon, totals, actions) is a column on the right, beside the products.
+ */
 export default function CartScreen() {
   const { color } = useUiTheme();
+  const { isWideWeb } = useResponsive();
   const router = useRouter();
   const { cart, updateItemQuantity, removeItem, loading } = useCart();
   const cupRate = useCupRate();
@@ -49,8 +54,11 @@ export default function CartScreen() {
   const units = cart.items.reduce((sum, item) => sum + item.quantity, 0);
 
   return (
-    <View style={[styles.screen, { backgroundColor: color.background }]}>
+    <View
+      style={[styles.screen, isWideWeb && styles.screenWide, { backgroundColor: color.background }]}
+    >
       <FlatList
+        style={isWideWeb ? styles.listWide : undefined}
         data={cart.items}
         keyExtractor={(item) => item.id}
         contentContainerStyle={styles.list}
@@ -72,8 +80,21 @@ export default function CartScreen() {
         )}
       />
       <View
-        style={[styles.footer, { backgroundColor: color.surface, borderTopColor: color.border }]}
+        style={[
+          styles.footer,
+          isWideWeb && styles.footerWide,
+          {
+            backgroundColor: color.surface,
+            borderTopColor: color.border,
+            borderColor: color.border,
+          },
+        ]}
       >
+        {isWideWeb ? (
+          <Text accessibilityRole="header" style={[styles.summaryTitle, { color: color.text }]}>
+            Resumen
+          </Text>
+        ) : null}
         <CartCoupon appliedCode={appliedCoupon} />
         <KeyValueRow label="Subtotal" value={formatPrice(cart.item_subtotal, currency)} />
         {cart.discount_total ? (
@@ -96,7 +117,7 @@ export default function CartScreen() {
             </Text>
           )
         ) : null}
-        <View style={styles.actions}>
+        <View style={[styles.actions, isWideWeb && styles.actionsWide]}>
           <Button
             title="Seguir comprando"
             variant="secondary"
@@ -117,6 +138,25 @@ export default function CartScreen() {
 
 const styles = StyleSheet.create({
   screen: { flex: 1 },
+  screenWide: {
+    flexDirection: "row",
+    alignItems: "flex-start",
+    gap: 24,
+    paddingHorizontal: 16,
+    paddingTop: 8,
+  },
+  listWide: { flex: 1, alignSelf: "stretch" },
+  footerWide: {
+    width: 380,
+    marginTop: 16,
+    borderTopWidth: 1,
+    borderWidth: 1,
+    borderRadius: 16,
+    paddingTop: 18,
+    paddingHorizontal: 18,
+  },
+  summaryTitle: { fontSize: 18, fontWeight: "700", marginBottom: 8 },
+  actionsWide: { flexDirection: "column-reverse" },
   list: { paddingHorizontal: 16, paddingTop: 16, paddingBottom: 24 },
   footer: {
     paddingHorizontal: 16,

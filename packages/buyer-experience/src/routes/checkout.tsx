@@ -365,7 +365,17 @@ export default function CheckoutScreen() {
     <View
       style={[styles.container, isWideWeb && styles.wide, { backgroundColor: colors.background }]}
     >
-      <View style={[styles.main, isWideWeb && [styles.mainWide, { borderColor: colors.border }]]}>
+      <View
+        style={[
+          styles.main,
+          isWideWeb && [
+            styles.mainWide,
+            // The delivery step lays fields and map side by side: it gets more room.
+            currentStep === "delivery" && styles.mainWideDelivery,
+            { borderColor: colors.border },
+          ],
+        ]}
+      >
         <View
           style={[styles.steps, { borderBottomColor: colors.border }]}
           accessibilityRole="progressbar"
@@ -490,6 +500,7 @@ const styles = StyleSheet.create({
   },
   main: { flex: 1, alignSelf: "stretch" },
   mainWide: { maxWidth: 680, borderWidth: 1, borderRadius: 16, overflow: "hidden" },
+  mainWideDelivery: { maxWidth: 1120 },
   errorText: {
     fontSize: 16,
     textAlign: "center",

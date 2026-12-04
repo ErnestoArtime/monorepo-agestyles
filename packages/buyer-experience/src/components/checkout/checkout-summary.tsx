@@ -3,7 +3,7 @@ import { Card, KeyValueRow } from "@agestyles/ui-native";
 import { StyleSheet, Text, View } from "react-native";
 import { Colors } from "../../constants/theme";
 import { useColorScheme } from "../../hooks/use-color-scheme";
-import { formatPrice } from "../../lib/format-price";
+import { formatPrice, lineAmount } from "../../lib/format-price";
 
 /** The order at a glance beside the checkout steps on wide screens. */
 export function CheckoutSummary({ cart }: { cart: HttpTypes.StoreCart }) {
@@ -19,7 +19,9 @@ export function CheckoutSummary({ cart }: { cart: HttpTypes.StoreCart }) {
           <Text style={[styles.name, { color: colors.text }]} numberOfLines={2}>
             {item.quantity} × {item.product_title || item.title}
           </Text>
-          <Text style={{ color: colors.text }}>{formatPrice(item.total ?? 0, currency)}</Text>
+          <Text style={{ color: colors.text }}>
+            {formatPrice(lineAmount(item, "total"), currency)}
+          </Text>
         </View>
       ))}
       <View style={[styles.divider, { backgroundColor: colors.border }]} />

@@ -345,20 +345,21 @@ export function ProductDetail(
             );
           })}
           {selectedOffer ? (
-            <>
+            <View style={styles.soldByRow}>
               <StoreLink
                 seller={selectedOffer.seller}
                 label={`Ver la tienda ${selectedOffer.seller.name}`}
                 onBeforeOpen={closeSheet}
+                inline
               />
               <FollowStoreButton store={selectedOffer.seller} />
-            </>
+            </View>
           ) : null}
         </View>
       ) : selectedOffer ? (
         <View style={styles.soldByRow}>
           <Text style={[styles.soldBy, { color: color.muted }]}>Vendido por</Text>
-          <StoreLink seller={selectedOffer.seller} onBeforeOpen={closeSheet} />
+          <StoreLink seller={selectedOffer.seller} onBeforeOpen={closeSheet} inline />
           <FollowStoreButton store={selectedOffer.seller} />
         </View>
       ) : null}

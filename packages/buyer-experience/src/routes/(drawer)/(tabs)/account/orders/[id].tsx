@@ -1,7 +1,7 @@
 import { OrderPayment } from "../../../../../components/order-payment";
 import { Colors } from "../../../../../constants/theme";
 import { useCustomer } from "../../../../../context/customer-context";
-import { formatPrice } from "../../../../../lib/format-price";
+import { formatPrice, lineAmount } from "../../../../../lib/format-price";
 import { fulfillmentStatusView } from "../../../../../lib/order-status";
 import { Card, KeyValueRow, StatusBadge } from "@agestyles/ui-native";
 import { buyerHref, sdk } from "../../../../../config";
@@ -148,7 +148,7 @@ export default function PurchaseDetailsScreen() {
               <Text style={[styles.itemTitle, { color: colors.text }]}>{item.title}</Text>
               <Text style={{ color: colors.icon }}>Cant. {item.quantity}</Text>
               <Text style={{ color: colors.text }}>
-                {formatPrice(item.total, order.currency_code)}
+                {formatPrice(lineAmount(item, "total"), order.currency_code)}
               </Text>
               <View style={styles.itemTracking}>
                 <Text style={[styles.trackingHeading, { color: colors.text }]}>

@@ -8,7 +8,17 @@ import React, {
   useRef,
   useState,
 } from "react";
-import { Animated, Easing, Pressable, StyleSheet, Text, View } from "react-native";
+import {
+  Animated,
+  Easing,
+  Pressable,
+  StyleSheet,
+  Text,
+  View,
+  Platform,
+  useWindowDimensions,
+} from "react-native";
+import { TopLayer } from "./top-layer";
 import { useUiTheme } from "./theme";
 
 export type ToastTone = "success" | "error" | "info";
@@ -60,6 +70,7 @@ function ToastView({
   onDone: () => void;
 }) {
   const { color } = useUiTheme();
+  const { width } = useWindowDimensions();
   const opacity = useRef(new Animated.Value(0)).current;
   const lift = useRef(new Animated.Value(12)).current;
 
@@ -89,44 +100,48 @@ function ToastView({
   }, [entry?.id]);
 
   if (!entry) return null;
+  // A wide browser has no tab bar: the message sits near the bottom edge.
+  const offset = Platform.OS === "web" && width >= 900 ? 24 : bottomOffset;
   const accent =
     entry.tone === "error" ? color.error : entry.tone === "success" ? color.success : color.action;
   return (
-    <View pointerEvents="box-none" style={[styles.layer, { bottom: bottomOffset }]}>
-      <Animated.View
-        accessibilityRole="alert"
-        accessibilityLiveRegion="polite"
-        style={[
-          styles.toast,
-          {
-            backgroundColor: color.surface,
-            borderColor: color.border,
-            opacity,
-            transform: [{ translateY: lift }],
-          },
-        ]}
-      >
-        <Icon
-          name={entry.tone === "error" ? "alert" : entry.tone === "success" ? "check" : "bell"}
-          size={18}
-          color={accent}
-        />
-        <Text style={[styles.text, { color: color.text }]}>{entry.message}</Text>
-        {entry.action ? (
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={entry.action.label}
-            hitSlop={8}
-            onPress={() => {
-              entry.action?.onPress();
-              onDone();
-            }}
-          >
-            <Text style={[styles.action, { color: color.action }]}>{entry.action.label}</Text>
-          </Pressable>
-        ) : null}
-      </Animated.View>
-    </View>
+    <TopLayer>
+      <View pointerEvents="box-none" style={[styles.layer, { bottom: offset }]}>
+        <Animated.View
+          accessibilityRole="alert"
+          accessibilityLiveRegion="polite"
+          style={[
+            styles.toast,
+            {
+              backgroundColor: color.surface,
+              borderColor: color.border,
+              opacity,
+              transform: [{ translateY: lift }],
+            },
+          ]}
+        >
+          <Icon
+            name={entry.tone === "error" ? "alert" : entry.tone === "success" ? "check" : "bell"}
+            size={18}
+            color={accent}
+          />
+          <Text style={[styles.text, { color: color.text }]}>{entry.message}</Text>
+          {entry.action ? (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={entry.action.label}
+              hitSlop={8}
+              onPress={() => {
+                entry.action?.onPress();
+                onDone();
+              }}
+            >
+              <Text style={[styles.action, { color: color.action }]}>{entry.action.label}</Text>
+            </Pressable>
+          ) : null}
+        </Animated.View>
+      </View>
+    </TopLayer>
   );
 }
 

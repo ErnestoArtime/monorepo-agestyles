@@ -77,6 +77,9 @@ export function DeliveryStep({
   // With saved addresses the customer just picks one; the form opens for a new one, or when the
   // chosen address still lacks a municipality (saved before La Habana's list).
   const [writingNew, setWritingNew] = useState(false);
+  // Wide enough (a desktop browser) for fields and map side by side, without scrolling.
+  const [width, setWidth] = useState(0);
+  const wide = Platform.OS === "web" && width >= 740;
   const chosen = savedAddresses.find(
     (saved) =>
       saved.address_1 === shippingAddress.address &&
@@ -119,8 +122,13 @@ export function DeliveryStep({
         showsVerticalScrollIndicator={true}
         automaticallyAdjustKeyboardInsets={true}
       >
-        <View style={styles.section}>
-          <Text style={[styles.sectionTitle, { color: colors.text }]}>Información de contacto</Text>
+        <View
+          style={[styles.section, wide && styles.sectionWide]}
+          onLayout={(event) => setWidth(event.nativeEvent.layout.width)}
+        >
+          <Text style={[styles.sectionTitle, wide && styles.titleWide, { color: colors.text }]}>
+            Información de contacto
+          </Text>
 
           <TextInput
             style={[styles.input, { color: colors.text, borderColor: colors.icon + "30" }]}
@@ -133,7 +141,13 @@ export function DeliveryStep({
             returnKeyType="next"
           />
 
-          <Text style={[styles.sectionTitle, { color: colors.text, marginTop: 20 }]}>
+          <Text
+            style={[
+              styles.sectionTitle,
+              wide && styles.titleWide,
+              { color: colors.text, marginTop: wide ? 8 : 20 },
+            ]}
+          >
             Dirección de envío
           </Text>
 
@@ -202,11 +216,12 @@ export function DeliveryStep({
               onAddressChange={(value) => onShippingAddressChange("address", value)}
               onCityChange={(value) => onShippingAddressChange("city", value)}
               onPhoneChange={(value) => onShippingAddressChange("phone", value)}
+              wide={wide}
             />
           ) : null}
 
           {canSaveAddress ? (
-            <View style={styles.switchContainer}>
+            <View style={[styles.switchContainer, wide && styles.switchWide]}>
               <Text style={[styles.switchLabel, { color: colors.text }]}>
                 Guardar esta dirección en mi cuenta
               </Text>
@@ -214,7 +229,7 @@ export function DeliveryStep({
             </View>
           ) : null}
 
-          <View style={styles.switchContainer}>
+          <View style={[styles.switchContainer, wide && styles.switchWide]}>
             <Text style={[styles.switchLabel, { color: colors.text }]}>
               Usar misma dirección para facturación
             </Text>
@@ -244,7 +259,13 @@ export function DeliveryStep({
         </View>
 
         {/* Button moved inside ScrollView for consistent behavior */}
-        <View style={[styles.buttonContainer, { backgroundColor: colors.background }]}>
+        <View
+          style={[
+            styles.buttonContainer,
+            wide && styles.buttonWide,
+            { backgroundColor: colors.background },
+          ]}
+        >
           <Button title="Continuar" onPress={onNext} loading={loading} style={styles.button} />
         </View>
       </ScrollView>
@@ -273,6 +294,10 @@ const styles = StyleSheet.create({
   section: {
     padding: 20,
   },
+  sectionWide: { paddingHorizontal: 24, paddingTop: 14, paddingBottom: 0 },
+  titleWide: { fontSize: 17, marginBottom: 10 },
+  switchWide: { marginVertical: 6 },
+  buttonWide: { paddingTop: 6, paddingBottom: 16, paddingHorizontal: 24 },
   buttonContainer: {
     padding: 20,
     paddingTop: 10,

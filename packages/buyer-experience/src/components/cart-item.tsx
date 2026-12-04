@@ -1,5 +1,5 @@
 import { mediaVariant } from "@agestyles/api-client/media";
-import { formatPrice } from "../lib/format-price";
+import { formatPrice, lineAmount } from "../lib/format-price";
 import { Icon } from "@agestyles/icons";
 import { Stepper, useUiTheme } from "@agestyles/ui-native";
 import type { HttpTypes } from "@medusajs/types";
@@ -46,7 +46,7 @@ export const CartItem = React.memo(function CartItem({
             {title}
           </Text>
           <Text style={[styles.price, { color: color.text }]}>
-            {formatPrice(item.subtotal || 0, currencyCode)}
+            {formatPrice(lineAmount(item), currencyCode)}
           </Text>
         </View>
         {variant ? (

@@ -5,8 +5,9 @@ export type MapPoint = { lat: number; lng: number };
 
 /**
  * Self-contained page (Leaflet + OpenStreetMap) shown inside an iframe on the web and a WebView
- * on the phone. Tap the map or drag the pin to choose a point; the search box finds an address in
- * La Habana. The chosen point leaves through `postMessage` (`{ type: "agestyles-map", lat, lng }`).
+ * on the phone. Tap the map or drag the pin to choose a point; the search box suggests addresses
+ * in La Habana while typing (Photon, made for search-as-you-type) and lists the matches when
+ * searching (Nominatim, whose policy does not allow autocomplete). The chosen point leaves through `postMessage` (`{ type: "agestyles-map", lat, lng }`).
  * The host can move the pin with `{ type: "agestyles-map-set", lat, lng }`.
  */
 export function mapHtml(initial: MapPoint | null, dark: boolean): string {
@@ -21,9 +22,15 @@ html,body,#map{height:100%;margin:0;background:${bg};font-family:system-ui,sans-
 #bar{position:absolute;z-index:1000;top:8px;left:8px;right:8px;display:flex;gap:6px}
 #q{flex:1;min-width:0;padding:10px 12px;border:1px solid #8885;border-radius:10px;font-size:15px;background:${bg};color:${fg}}
 #go{padding:10px 14px;border:0;border-radius:10px;font-size:15px;font-weight:600;background:#1f6f43;color:#fff}
+#list{position:absolute;z-index:1001;top:54px;left:8px;right:8px;margin:0;padding:4px;list-style:none;border-radius:10px;background:${bg};color:${fg};box-shadow:0 6px 18px #0005;max-height:220px;overflow:auto}
+#list:empty{display:none}
+#list li{padding:9px 10px;border-radius:8px;font-size:14px;line-height:1.3;cursor:pointer}
+#list li small{display:block;opacity:.7;font-size:12px}
+#list li:hover,#list li[aria-selected=true]{background:#1f6f4333}
 #msg{position:absolute;z-index:1000;bottom:22px;left:8px;right:8px;text-align:center;font-size:13px;color:${fg};text-shadow:0 0 4px ${bg}}
 </style></head><body>
-<div id="bar"><input id="q" placeholder="Buscar una dirección en La Habana" aria-label="Buscar una dirección"><button id="go">Buscar</button></div>
+<div id="bar"><input id="q" placeholder="Buscar una dirección en La Habana" aria-label="Buscar una dirección" autocomplete="off" role="combobox" aria-controls="list" aria-expanded="false"><button id="go">Buscar</button></div>
+<ul id="list" role="listbox" aria-label="Direcciones encontradas"></ul>
 <div id="map"></div><div id="msg">Toca el mapa para colocar el punto.</div>
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script>
@@ -40,15 +47,32 @@ function put(lat,lng,notify){
  if(notify)send({lat:lat,lng:lng});}
 if(hasStart)put(${start.lat},${start.lng},false);
 map.on("click",function(e){put(e.latlng.lat,e.latlng.lng,true)});
-function search(){var t=document.getElementById("q").value.trim();if(!t)return;
- var msg=document.getElementById("msg");msg.textContent="Buscando…";
- fetch("https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=cu&viewbox=-82.65,23.25,-82.0,22.9&q="+encodeURIComponent(t+", La Habana"),{headers:{"Accept-Language":"es"}})
- .then(function(r){return r.json()}).then(function(list){
-  if(!list.length){msg.textContent="No se encontró esa dirección. Toca el mapa para colocar el punto.";return}
-  var lat=parseFloat(list[0].lat),lng=parseFloat(list[0].lon);map.setView([lat,lng],17);put(lat,lng,true);msg.textContent="Ajusta el punto si hace falta.";})
+var BOX="-82.65,22.9,-82.0,23.25",list=document.getElementById("list"),q=document.getElementById("q"),msg=document.getElementById("msg"),timer=0,items=[],active=-1,seq=0;
+function esc(t){return String(t||"").replace(/[&<>"]/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]})}
+function show(found){items=found;active=-1;q.setAttribute("aria-expanded",found.length?"true":"false");
+ list.innerHTML=found.map(function(it,i){return '<li role="option" id="o'+i+'" data-i="'+i+'">'+esc(it.title)+(it.detail?'<small>'+esc(it.detail)+'</small>':'')+'</li>'}).join("")}
+function pick(i){var it=items[i];if(!it)return;show([]);q.value=it.title;map.setView([it.lat,it.lng],17);put(it.lat,it.lng,true);msg.textContent="Ajusta el punto si hace falta."}
+list.addEventListener("mousedown",function(e){var li=e.target.closest("li");if(li){e.preventDefault();pick(+li.getAttribute("data-i"))}});
+function photon(t){var n=++seq;
+ fetch("https://photon.komoot.io/api/?limit=6&lang=default&bbox="+BOX+"&q="+encodeURIComponent(t)).then(function(r){return r.json()}).then(function(d){
+  if(n!==seq)return;show((d.features||[]).map(function(f){var p=f.properties||{},c=f.geometry.coordinates;
+   var title=p.name||[p.street,p.housenumber].filter(Boolean).join(" ");
+   return{title:title,detail:[p.name&&p.street?p.street:"",p.district||p.locality,p.city].filter(Boolean).join(", "),lat:c[1],lng:c[0]}}).filter(function(x){return x.title}))}).catch(function(){})}
+function search(){var t=q.value.trim();if(!t)return;clearTimeout(timer);seq++;msg.textContent="Buscando…";
+ fetch("https://nominatim.openstreetmap.org/search?format=json&limit=5&countrycodes=cu&bounded=1&viewbox=-82.65,23.25,-82.0,22.9&q="+encodeURIComponent(t),{headers:{"Accept-Language":"es"}})
+ .then(function(r){return r.json()}).then(function(found){
+  if(!found.length){show([]);msg.textContent="No se encontró esa dirección. Toca el mapa para colocar el punto.";return}
+  var opts=found.map(function(f){var parts=f.display_name.split(", ");return{title:parts.slice(0,2).join(", "),detail:parts.slice(2,4).join(", "),lat:parseFloat(f.lat),lng:parseFloat(f.lon)}});
+  if(opts.length===1){items=opts;pick(0)}else{show(opts);msg.textContent="Elige una de las direcciones."}})
  .catch(function(){msg.textContent="No se pudo buscar. Toca el mapa para colocar el punto."});}
+q.addEventListener("input",function(){clearTimeout(timer);var t=q.value.trim();if(t.length<3){show([]);return}timer=setTimeout(function(){photon(t)},350)});
+q.addEventListener("keydown",function(e){
+ if(e.key==="ArrowDown"||e.key==="ArrowUp"){if(!items.length)return;e.preventDefault();active=(active+(e.key==="ArrowDown"?1:-1)+items.length)%items.length;
+  [].forEach.call(list.children,function(li,i){li.setAttribute("aria-selected",i===active?"true":"false")});q.setAttribute("aria-activedescendant","o"+active)}
+ else if(e.key==="Enter"){e.preventDefault();if(active>=0)pick(active);else search()}
+ else if(e.key==="Escape")show([])});
+q.addEventListener("blur",function(){setTimeout(function(){show([])},150)});
 document.getElementById("go").onclick=search;
-document.getElementById("q").addEventListener("keydown",function(e){if(e.key==="Enter")search()});
 function onSet(ev){var d=ev.data;if(typeof d==="string"){try{d=JSON.parse(d)}catch(e){return}}
  if(d&&d.type==="agestyles-map-set"){map.setView([d.lat,d.lng],17);put(d.lat,d.lng,false)}}
 window.addEventListener("message",onSet);document.addEventListener("message",onSet);
