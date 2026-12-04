@@ -2513,3 +2513,10 @@ A raíz de capturas de Ernesto en producción (Tienda dentro de Negocio):
 - **Webs:** Tienda, Negocio y Catálogo compiladas y publicadas. Negocio necesita `EXPO_PUBLIC_MEDUSA_PUBLISHABLE_API_KEY` (se usó la de `.env.buyer-web`); el primer intento sin ella recreó el contenedor con el `dist` anterior. Vuelta atrás: `agestyles/{buyer,seller,storefront}-web:rollback-before-ag83`.
 - **Comprobado en producción (solo lectura, Chromium):** Tienda y Negocio cargan sin errores; la Tienda muestra un solo logo y las descripciones al pasar el ratón; los bundles publicados incluyen el combo nuevo. Catálogo, `/planes`, Tienda y Negocio: 200. **Sin comprobar:** pantallas con sesión, eliminar tienda en producción y precios por línea con un carrito real (requieren escrituras).
 - **APK de prueba** con el script de Codex (`~/.local/share/agestyles-deploy/apk-20261204/`, mismas firmas, Firebase y proyecto Expo): Tienda 1.5.4 `b63b23d99d0fdbf4c504d5434ce117a432ad1ba1dec4c2c12f8d7f441dc51aa1` y Negocio 1.3.4 `94e2e83d57141f83221553516c58a326f0ecb5ff772e14ea9f55b9699c74992a`. Copias en `~/.local/share/agestyles-deploy/apks/`. **No publicadas en Descargas** ni enlazadas en la Tienda web, a la espera de las pruebas de Ernesto.
+
+### APK 1.5.4 / Negocio 1.3.4 en Descargas (autorizado por Ernesto)
+
+- Subidas a `utilitaria-downloads:/usr/share/nginx/html/releases/` (nombre temporal, `chmod 644`, `mv`) sin tocar `index.html`:
+  - https://descargas.eav-labs.com/releases/AgeStyles-1.5.4-arm64-v8a.apk (SHA-256 `b63b23d9…1aa1`, coincide la descarga pública).
+  - https://descargas.eav-labs.com/releases/AgeStyles-Negocio-1.3.4-arm64-v8a.apk (SHA-256 `94e2e83d…992a`, coincide).
+- Hallazgo: el índice público enlaza AgeStyles 1.5.3 y Negocio 1.3.3, pero esos archivos ya no están en el contenedor (404); `BUYER_WEB_ANDROID_APK_URL` apunta a 1.5.2, también 404. Pendiente de decisión de Ernesto tras probar: actualizar índice y enlace de la Tienda web a 1.5.4/1.3.4.
