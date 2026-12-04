@@ -9,6 +9,8 @@ import {
   type Plan,
   type PlanAssignment,
   type StoreAccess,
+  PERIOD_LABEL,
+  type PlanPayment,
 } from "@agestyles/api-client/plans";
 import { AppSwitch, Button, PillGroup } from "@agestyles/ui-native";
 import { useCallback, useEffect, useState } from "react";
@@ -28,7 +30,14 @@ type StoreRow = {
   assignment: PlanAssignment | null;
   access: StoreAccess;
 };
-type Response = { plans: Plan[]; stores: StoreRow[] };
+type PendingPayment = PlanPayment & { seller_id: string; store: string };
+type Billing = { usd_instructions: string; cup_instructions: string };
+type Response = {
+  plans: Plan[];
+  stores: StoreRow[];
+  payments: PendingPayment[];
+  billing: Billing;
+};
 
 /** What the plan form edits: numbers as typed, so an empty field means «sin límite». */
 type PlanDraft = {
@@ -79,6 +88,8 @@ export default function PlansScreen() {
   const [planDraft, setPlanDraft] = useState<PlanDraft | null>(null);
   const [assignDraft, setAssignDraft] = useState<AssignDraft | null>(null);
   const [filter, setFilter] = useState("");
+  const [reasons, setReasons] = useState<Record<string, string>>({});
+  const [billing, setBilling] = useState<Billing | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -175,6 +186,37 @@ export default function PlansScreen() {
     if (ok) setAssignDraft(null);
   }
 
+  async function decide(payment: PendingPayment, decision: "approve" | "reject") {
+    const reason = reasons[payment.id]?.trim() ?? "";
+    if (decision === "reject" && reason.length < 3) {
+      setError("Escribe el motivo del rechazo para que la tienda lo lea.");
+      return;
+    }
+    const amount = `${payment.amount.toLocaleString("es-ES")} ${payment.currency.toUpperCase()}`;
+    const ok = await confirmAction(
+      decision === "approve"
+        ? `¿Confirmas que llegó el pago de ${amount} de ${payment.store}?`
+        : `¿Rechazar el pago de ${amount} de ${payment.store}?`,
+      decision === "approve" ? "Sí, aprobar" : "Sí, rechazar",
+    );
+    if (!ok) return;
+    await send(
+      {
+        action: "decide_payment",
+        seller_id: payment.seller_id,
+        payment_id: payment.id,
+        decision,
+        reason,
+      },
+      decision === "approve" ? "Pago aprobado: el plan quedó extendido." : "Pago rechazado.",
+    );
+  }
+
+  async function saveBilling() {
+    if (!billing) return;
+    await send({ action: "save_billing", ...billing }, "Instrucciones de pago guardadas.");
+  }
+
   async function removeAssignment(row: StoreRow) {
     const ok = await confirmAction(
       `¿Quitar el plan de ${row.name}? La tienda volverá a tener todas las funciones.`,
@@ -246,6 +288,93 @@ export default function PlansScreen() {
       ) : null}
       {data ? (
         <>
+          <Section title={`Pagos por revisar (${data.payments.length})`}>
+            <View style={styles.list}>
+              {data.payments.length === 0 ? (
+                <Text style={styles.hint}>No hay pagos esperando.</Text>
+              ) : (
+                data.payments.map((payment) => (
+                  <View key={payment.id} style={styles.card}>
+                    <Text style={styles.name}>
+                      {payment.store} ·{" "}
+                      {`${payment.amount.toLocaleString("es-ES")} ${payment.currency.toUpperCase()}`}
+                    </Text>
+                    <Text style={styles.hint}>
+                      {data.plans.find((plan) => plan.id === payment.plan_id)?.name ??
+                        payment.plan_id}{" "}
+                      · {PERIOD_LABEL[payment.period]} · ref. {payment.reference}
+                      {payment.rate ? ` · tasa ${payment.rate}` : ""}
+                      {payment.note ? ` · ${payment.note}` : ""}
+                    </Text>
+                    <TextInput
+                      value={reasons[payment.id] ?? ""}
+                      onChangeText={(text) => setReasons({ ...reasons, [payment.id]: text })}
+                      placeholder="Motivo si lo rechazas"
+                      placeholderTextColor={theme.muted}
+                      accessibilityLabel={`Motivo del rechazo del pago de ${payment.store}`}
+                      style={styles.input}
+                    />
+                    <View style={styles.actions}>
+                      <Button
+                        title="Aprobar"
+                        disabled={busy}
+                        onPress={() => void decide(payment, "approve")}
+                      />
+                      <Button
+                        variant="danger"
+                        title="Rechazar"
+                        disabled={busy}
+                        onPress={() => void decide(payment, "reject")}
+                      />
+                    </View>
+                  </View>
+                ))
+              )}
+            </View>
+          </Section>
+
+          <Section title="Cómo pagan las tiendas">
+            <View style={styles.list}>
+              <Text style={styles.hint}>
+                Lo ven las tiendas al pagar su plan. Escribe a qué cuenta o teléfono transferir.
+              </Text>
+              {(["cup", "usd"] as const).map((currency) => {
+                const key = currency === "cup" ? "cup_instructions" : "usd_instructions";
+                const value = (billing ?? data.billing)[key];
+                return (
+                  <View key={currency} style={styles.field}>
+                    <Text style={styles.label}>
+                      {currency === "cup" ? "Pago en CUP" : "Pago en USD"}
+                    </Text>
+                    <TextInput
+                      value={value}
+                      onChangeText={(text) =>
+                        setBilling({ ...(billing ?? data.billing), [key]: text })
+                      }
+                      multiline
+                      placeholder={
+                        currency === "cup"
+                          ? "Transfermóvil o EnZona: tarjeta, teléfono de confirmación…"
+                          : "Cómo pagar en USD"
+                      }
+                      placeholderTextColor={theme.muted}
+                      accessibilityLabel={currency === "cup" ? "Pago en CUP" : "Pago en USD"}
+                      style={[styles.input, styles.multiline]}
+                    />
+                  </View>
+                );
+              })}
+              <View style={styles.actions}>
+                <Button
+                  variant="secondary"
+                  title="Guardar instrucciones"
+                  disabled={busy || !billing}
+                  onPress={() => void saveBilling()}
+                />
+              </View>
+            </View>
+          </Section>
+
           <Section title={`Planes (${data.plans.length})`}>
             <View style={styles.list}>
               {data.plans.length === 0 ? (
@@ -551,4 +680,5 @@ const createStyles = (theme: BusinessTheme) =>
     switchRow: { flexDirection: "row", alignItems: "center", gap: 12 },
     switchText: { flex: 1, gap: 2 },
     actions: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
+    multiline: { minHeight: 72, paddingTop: 10, textAlignVertical: "top" },
   });

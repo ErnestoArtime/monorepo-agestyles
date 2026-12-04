@@ -445,12 +445,36 @@ export type StoreAccess = {
   removed: ModuleKey[];
   starts_at: string | null;
   ends_at: string | null;
+  /** The paid plan ran out: the store has the fallback plan («Gratis») until it pays again. */
+  expired: boolean;
+  /** The plan that ran out, while `expired`. */
+  expired_plan: Pick<Plan, "id" | "name" | "price_usd"> | null;
+  /** 1 = first month without paying, 2 = second… (0 when not expired). */
+  unpaid_month: number;
 };
+
+/** The plan a store falls to when its plan runs out without payment (AG-82). */
+export const FALLBACK_PLAN_ID = "gratis";
+/** The plan a new store starts with, and for how long. */
+export const TRIAL_PLAN_ID = "prueba";
+export const TRIAL_DAYS = 30;
+/** Months given to a store for each store it invited that pays its first month. */
+export const REFERRAL_REWARD_MONTHS = 1;
+
+const DAY = 86_400_000;
+
+/** Months without paying: 1 during the first 30 days after the end, 2 during the next 30… */
+export function unpaidMonth(endsAt: string | null, now: Date): number {
+  if (!endsAt) return 0;
+  const late = now.getTime() - new Date(endsAt).getTime();
+  return late <= 0 ? 0 : Math.floor(late / (30 * DAY)) + 1;
+}
 
 /** The modules and limits a store has right now. */
 export function resolveAccess(
   plans: readonly Plan[],
   assignment: PlanAssignment | null,
+  now: Date = new Date(),
 ): StoreAccess {
   const plan = assignment ? plans.find((candidate) => candidate.id === assignment.plan_id) : null;
   if (!assignment || !plan) {
@@ -468,6 +492,35 @@ export function resolveAccess(
       removed: [],
       starts_at: null,
       ends_at: null,
+      expired: false,
+      expired_plan: null,
+      unpaid_month: 0,
+    };
+  }
+  const month = unpaidMonth(assignment.ends_at, now);
+  if (month > 0) {
+    // Ran out: the fallback plan's modules and limits, without this store's own changes. With no
+    // fallback plan defined the store keeps only the base of the platform.
+    const fallback = plans.find((candidate) => candidate.id === FALLBACK_PLAN_ID);
+    return {
+      plan: fallback
+        ? {
+            id: fallback.id,
+            name: fallback.name,
+            description: fallback.description,
+            price_usd: fallback.price_usd,
+          }
+        : { id: "vencido", name: "Vencido", description: "", price_usd: null },
+      unrestricted: false,
+      modules: fallback ? [...fallback.modules] : [],
+      limits: fallback ? { ...fallback.limits } : { ...NO_LIMITS },
+      added: [],
+      removed: [],
+      starts_at: assignment.starts_at,
+      ends_at: assignment.ends_at,
+      expired: true,
+      expired_plan: { id: plan.id, name: plan.name, price_usd: plan.price_usd },
+      unpaid_month: month,
     };
   }
   const modules = MODULE_KEYS.filter(
@@ -489,12 +542,19 @@ export function resolveAccess(
     removed: assignment.remove.filter((key) => plan.modules.includes(key)),
     starts_at: assignment.starts_at,
     ends_at: assignment.ends_at,
+    expired: false,
+    expired_plan: null,
+    unpaid_month: 0,
   };
 }
 
 /** The same, straight from what is stored: the base store's plan list and the seller's plan. */
-export function accessFromMetadata(storedPlans: unknown, storedAssignment: unknown): StoreAccess {
-  return resolveAccess(readPlans(storedPlans), readAssignment(storedAssignment));
+export function accessFromMetadata(
+  storedPlans: unknown,
+  storedAssignment: unknown,
+  now: Date = new Date(),
+): StoreAccess {
+  return resolveAccess(readPlans(storedPlans), readAssignment(storedAssignment), now);
 }
 
 export function hasModule(access: Pick<StoreAccess, "modules">, key: ModuleKey): boolean {
@@ -532,4 +592,234 @@ export function planPriceLabel(plan: Pick<Plan, "price_usd">): string {
 /** «Sin límite» or the number. */
 export function limitLabel(value: number | null): string {
   return value === null ? "Sin límite" : value.toLocaleString("es-ES");
+}
+
+/* Hiding products after the plan runs out ------------------------------------------------- */
+
+/**
+ * How many of the products above the limit are hidden in each month without paying (approved
+ * 4 dic 2026): none in the first month (only a notice), half in the second, all from the third.
+ */
+export function hiddenCount(excess: number, unpaid: number): number {
+  if (excess <= 0 || unpaid <= 1) return 0;
+  return unpaid === 2 ? Math.ceil(excess / 2) : excess;
+}
+
+export type VisibilityCandidate = {
+  id: string;
+  /** Times buyers opened it (AG-59); the least seen are hidden first. */
+  views: number;
+  /** The store asked to keep it visible. */
+  keep: boolean;
+  created_at: string;
+};
+
+/**
+ * Which products to hide now. Candidates are the store's own products that buyers could see
+ * (including those already hidden by the plan). Kept ones go last, then the most viewed, then
+ * the newest; the hidden ones are taken from the end of that order.
+ */
+export function productsToHide(
+  candidates: readonly VisibilityCandidate[],
+  limit: number | null,
+  unpaid: number,
+): string[] {
+  if (limit === null) return [];
+  const count = hiddenCount(candidates.length - limit, unpaid);
+  if (!count) return [];
+  const ordered = [...candidates].sort(
+    (a, b) =>
+      Number(b.keep) - Number(a.keep) ||
+      b.views - a.views ||
+      b.created_at.localeCompare(a.created_at) ||
+      a.id.localeCompare(b.id),
+  );
+  return ordered.slice(ordered.length - count).map((product) => product.id);
+}
+
+/* Paying for a plan ------------------------------------------------------------------------ */
+
+export const PERIODS = ["monthly", "annual"] as const;
+export type Period = (typeof PERIODS)[number];
+export const PERIOD_LABEL: Record<Period, string> = { monthly: "Mensual", annual: "Anual" };
+/** Months a payment adds, and months charged (the annual one has two free). */
+export const PERIOD_MONTHS: Record<Period, number> = { monthly: 1, annual: 12 };
+const PERIOD_CHARGED: Record<Period, number> = { monthly: 1, annual: 10 };
+
+export const PAY_CURRENCIES = ["usd", "cup"] as const;
+export type PayCurrency = (typeof PAY_CURRENCIES)[number];
+
+/** Plans agreed one by one: only the administration gives them, a store cannot pay them alone. */
+export const CUSTOM_PLAN_IDS = ["empresa"];
+
+/** Plans a store can pay for: assignable, with a price, not the free, trial or custom ones. */
+export function payablePlans(plans: readonly Plan[]): Plan[] {
+  return plans.filter(
+    (plan) =>
+      !plan.archived &&
+      plan.price_usd !== null &&
+      plan.price_usd > 0 &&
+      plan.id !== FALLBACK_PLAN_ID &&
+      plan.id !== TRIAL_PLAN_ID &&
+      !CUSTOM_PLAN_IDS.includes(plan.id),
+  );
+}
+
+/** What a period of a plan costs: USD, and CUP at the given rate rounded up to whole pesos. */
+export function planCharge(
+  plan: Pick<Plan, "price_usd">,
+  period: Period,
+  cupRate: number | null,
+): { usd: number; cup: number | null } {
+  const usd = Math.round((plan.price_usd ?? 0) * PERIOD_CHARGED[period] * 100) / 100;
+  return { usd, cup: cupRate && cupRate > 0 ? Math.ceil(usd * cupRate) : null };
+}
+
+export type PlanPayment = {
+  id: string;
+  plan_id: string;
+  period: Period;
+  currency: PayCurrency;
+  /** In the payment currency, fixed when the store reported it. */
+  amount: number;
+  /** CUP per USD used for a CUP payment. */
+  rate: number | null;
+  reference: string;
+  note: string;
+  status: "pending" | "approved" | "rejected";
+  reason: string | null;
+  created_at: string;
+  decided_at: string | null;
+};
+
+export const PAYMENT_STATUS_LABEL: Record<PlanPayment["status"], string> = {
+  pending: "Por revisar",
+  approved: "Aprobado",
+  rejected: "Rechazado",
+};
+
+/** Reads «Ya pagué» from a store. Throws `PlanError` with a message to show as is. */
+export function parsePaymentReport(
+  body: unknown,
+  plans: readonly Plan[],
+  cupRate: number | null,
+  now: Date,
+  id: string,
+): PlanPayment {
+  const raw = (body && typeof body === "object" ? body : {}) as Record<string, unknown>;
+  const plan = payablePlans(plans).find((candidate) => candidate.id === raw.plan_id);
+  if (!plan) throw new PlanError("Elige el plan que pagaste.");
+  const period = raw.period as Period;
+  if (!PERIODS.includes(period)) throw new PlanError("Elige si pagaste un mes o un año.");
+  const currency = raw.currency as PayCurrency;
+  if (!PAY_CURRENCIES.includes(currency)) throw new PlanError("Elige si pagaste en USD o en CUP.");
+  const charge = planCharge(plan, period, cupRate);
+  if (currency === "cup" && charge.cup === null) {
+    throw new PlanError(
+      "Ahora no hay tasa de cambio para pagar en CUP. Paga en USD o inténtalo luego.",
+    );
+  }
+  const reference = text(raw.reference, "La referencia del pago", 80);
+  if (reference.length < 3)
+    throw new PlanError("Escribe la referencia o el número de la transferencia.");
+  return {
+    id,
+    plan_id: plan.id,
+    period,
+    currency,
+    amount: currency === "usd" ? charge.usd : charge.cup!,
+    rate: currency === "cup" ? cupRate : null,
+    reference,
+    note: text(raw.note, "La nota", 240, false),
+    status: "pending",
+    reason: null,
+    created_at: now.toISOString(),
+    decided_at: null,
+  };
+}
+
+export function readPayments(value: unknown): PlanPayment[] {
+  if (!Array.isArray(value)) return [];
+  return value.filter(
+    (item): item is PlanPayment =>
+      !!item &&
+      typeof item === "object" &&
+      typeof (item as PlanPayment).id === "string" &&
+      typeof (item as PlanPayment).plan_id === "string" &&
+      ["pending", "approved", "rejected"].includes((item as PlanPayment).status),
+  );
+}
+
+/** Adds calendar months, keeping the day when it exists (31 ene + 1 → 28/29 feb). */
+export function addMonths(iso: string, months: number): string {
+  const date = new Date(iso);
+  const day = date.getUTCDate();
+  date.setUTCDate(1);
+  date.setUTCMonth(date.getUTCMonth() + months);
+  const last = new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth() + 1, 0)).getUTCDate();
+  date.setUTCDate(Math.min(day, last));
+  return date.toISOString();
+}
+
+/**
+ * The store's plan after an approved payment of `months`. Paying the same plan before it runs
+ * out adds to its end; anything else starts today (a new plan drops the old plan's extras).
+ */
+export function extendAssignment(
+  current: PlanAssignment | null,
+  planId: string,
+  months: number,
+  now: Date,
+): PlanAssignment {
+  const running =
+    current && current.plan_id === planId && current.ends_at && new Date(current.ends_at) > now;
+  const from = running ? current!.ends_at! : now.toISOString();
+  return {
+    plan_id: planId,
+    add: running ? current!.add : [],
+    remove: running ? current!.remove : [],
+    limits: running ? current!.limits : {},
+    starts_at: running ? current!.starts_at : now.toISOString(),
+    ends_at: addMonths(from, months),
+    note: current?.note ?? "",
+    updated_at: now.toISOString(),
+  };
+}
+
+/** The trial a new store starts with. */
+export function trialAssignment(now: Date): PlanAssignment {
+  return {
+    plan_id: TRIAL_PLAN_ID,
+    add: [],
+    remove: [],
+    limits: {},
+    starts_at: now.toISOString(),
+    ends_at: new Date(now.getTime() + TRIAL_DAYS * DAY).toISOString(),
+    note: "Prueba al darse de alta.",
+    updated_at: now.toISOString(),
+  };
+}
+
+/* Notices ---------------------------------------------------------------------------------- */
+
+export type PlanNotice = "expires_soon" | "expired" | "hiding_half" | "hiding_all";
+
+/** The notice a store should get now, if any; `key` is sent once per plan end. */
+export function planNotice(
+  access: Pick<StoreAccess, "unrestricted" | "expired" | "unpaid_month" | "ends_at">,
+  now: Date,
+): { notice: PlanNotice; key: string } | null {
+  if (access.unrestricted || !access.ends_at) return null;
+  const end = access.ends_at;
+  if (!access.expired) {
+    const left = new Date(end).getTime() - now.getTime();
+    return left <= 7 * DAY ? { notice: "expires_soon", key: `expires_soon:${end}` } : null;
+  }
+  const notice: PlanNotice =
+    access.unpaid_month === 1
+      ? "expired"
+      : access.unpaid_month === 2
+        ? "hiding_half"
+        : "hiding_all";
+  return { notice, key: `${notice}:${end}` };
 }

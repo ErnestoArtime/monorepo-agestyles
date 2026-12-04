@@ -576,3 +576,34 @@ console.log("notifications expo client: ok");
   );
   console.log("notifications AG-40: ok");
 }
+
+// AG-82: plan notices read naturally in Spanish.
+{
+  const { renderNotification: render } = await import("../src/rules.ts");
+  assert.equal(
+    render("seller_plan_expires_soon", { plan: "Emprendedor", date: "8 dic 2026" }).body,
+    "Tu plan Emprendedor vence el 8 dic 2026. Paga para no perder funciones.",
+  );
+  assert.equal(
+    render("seller_plan_expires_soon", {}).body,
+    "Tu plan vence pronto. Paga para no perder funciones.",
+  );
+  assert.equal(
+    render("seller_plan_hiding", { count: 6 }).body.startsWith("Se ocultaron 6 productos"),
+    true,
+  );
+  assert.equal(
+    render("seller_plan_payment_decided", {
+      decision: "approved",
+      plan: "Negocio",
+      date: "4 ene 2027",
+    }).body,
+    "Tu plan Negocio está activo hasta el 4 ene 2027.",
+  );
+  assert.equal(
+    render("seller_plan_payment_decided", { decision: "rejected", reason: "no llegó" }).body,
+    "No pudimos confirmar tu pago: no llegó",
+  );
+  assert.equal(render("admin_plan_payment", { store: "La Casita" }).target?.screen, "admin-plans");
+  console.log("plan notices: ok");
+}

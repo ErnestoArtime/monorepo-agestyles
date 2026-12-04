@@ -6,6 +6,7 @@ import type { AuthenticatedMedusaRequest } from "@medusajs/framework/http";
 import { ContainerRegistrationKeys, MedusaError, Modules } from "@medusajs/framework/utils";
 import { createSellerAccountWorkflow } from "@mercurjs/core/workflows";
 import { z } from "zod";
+import { startTrial } from "./plan-billing";
 import { recordReferral } from "./referrals";
 
 const draftInput = z.strictObject({
@@ -209,7 +210,11 @@ export async function submitStoreApplication(req: AuthenticatedMedusaRequest) {
           })
         ).result.id;
 
-      if (!existing) await recordReferral(req.scope, sellerId, referral);
+      if (!existing) {
+        await recordReferral(req.scope, sellerId, referral);
+        // AG-82: every new store starts with the 30-day trial (when the «Prueba» plan exists).
+        await startTrial(req.scope, sellerId);
+      }
 
       const submitted = await service.updateStoreApplications({
         id: draft.id,

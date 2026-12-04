@@ -1,9 +1,12 @@
 import type { MedusaResponse } from "@medusajs/framework/http";
-import { readStoreAccess } from "../../../../lib/plans";
+import { readStorePlan } from "../../../../lib/plan-billing";
 import { resolveCommissionActor, type CommissionRequest } from "../../../../lib/vendor-commissions";
 
-/** What the selected store's plan includes (AG-82); any member may read it. */
+/**
+ * The selected store's plan (AG-82): what it includes, what can be paid and how, its payments and
+ * hidden products. Any member may read it; paying and choosing products is for managers.
+ */
 export async function GET(req: CommissionRequest, res: MedusaResponse) {
   const actor = await resolveCommissionActor(req);
-  res.json({ access: await readStoreAccess(req.scope, actor.sellerId) });
+  res.json({ ...(await readStorePlan(req.scope, actor.sellerId)), can_edit: actor.isManager });
 }

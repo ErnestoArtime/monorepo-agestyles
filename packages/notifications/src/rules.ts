@@ -329,6 +329,69 @@ export const EVENTS = {
       target: { screen: "home" },
     }),
   },
+  // Plans (AG-82): the store's plan is about to end, ended, or is hiding products.
+  seller_plan_expires_soon: {
+    recipient: "member",
+    group: "account",
+    audience: "managers",
+    channels: ["push"],
+    render: (p) => ({
+      title: "Tu plan vence pronto",
+      body: `Tu plan${text(p.plan) ? ` ${text(p.plan)}` : ""} vence ${text(p.date) ? `el ${text(p.date)}` : "pronto"}. Paga para no perder funciones.`,
+      target: { screen: "plan" },
+    }),
+  },
+  seller_plan_expired: {
+    recipient: "member",
+    group: "account",
+    audience: "managers",
+    channels: ["push"],
+    render: (p) => ({
+      title: "Tu plan venció",
+      body: `Tu tienda pasó al plan ${text(p.fallback) || "Gratis"}. Si no pagas, el próximo mes se ocultará parte de tus productos.`,
+      target: { screen: "plan" },
+    }),
+  },
+  seller_plan_hiding: {
+    recipient: "member",
+    group: "account",
+    audience: "managers",
+    channels: ["push"],
+    render: (p) => ({
+      title: "Productos ocultos",
+      body: `Se ocultaron ${Number(p.count) > 0 ? Number(p.count) : "algunos"} productos por tu plan. Al pagar vuelven a verse.`,
+      target: { screen: "plan" },
+    }),
+  },
+  seller_plan_payment_decided: {
+    recipient: "member",
+    group: "account",
+    audience: "managers",
+    channels: ["push"],
+    render: (p) =>
+      text(p.decision) === "approved"
+        ? {
+            title: "Pago de tu plan aprobado",
+            body: `Tu plan${text(p.plan) ? ` ${text(p.plan)}` : ""} está activo${text(p.date) ? ` hasta el ${text(p.date)}` : ""}.`,
+            target: { screen: "plan" },
+          }
+        : {
+            title: "Pago de tu plan rechazado",
+            body: `No pudimos confirmar tu pago${text(p.reason) ? `: ${text(p.reason)}` : "."}`,
+            target: { screen: "plan" },
+          },
+  },
+  seller_plan_reward: {
+    recipient: "member",
+    group: "account",
+    audience: "managers",
+    channels: ["push"],
+    render: (p) => ({
+      title: "Ganaste un mes gratis",
+      body: `${store(p)} se unió por tu invitación y pagó su plan. Te regalamos un mes.`,
+      target: { screen: "plan" },
+    }),
+  },
   seller_category_request_resolved: {
     recipient: "member",
     group: "catalog",
@@ -410,6 +473,16 @@ export const EVENTS = {
       title: "Comprobante por verificar",
       body: "Un cliente ha enviado un comprobante de pago. Verifícalo o recházalo.",
       target: { screen: "admin-orders" },
+    }),
+  },
+  admin_plan_payment: {
+    recipient: "user",
+    group: "marketplace",
+    channels: [],
+    render: (p) => ({
+      title: "Pago de plan por revisar",
+      body: `${store(p)} dice que pagó su plan. Compruébalo y apruébalo o recházalo.`,
+      target: { screen: "admin-plans" },
     }),
   },
   admin_category_request: {

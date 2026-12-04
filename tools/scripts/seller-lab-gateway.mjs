@@ -79,6 +79,8 @@ const rules = [
   ["GET", /^\/vendor\/agestyles\/analytics$/],
   // What the store's plan includes (AG-82); every module route is also checked by the API.
   ["GET", /^\/vendor\/agestyles\/plan$/],
+  // «Ya pagué» and products to keep visible (AG-82); managers only, checked by the API.
+  ["POST", /^\/vendor\/agestyles\/plan\/(payments|keep)$/],
   // Product form (AG-42): marketplace categories, sizes and brands to choose from.
   ["GET", /^\/vendor\/product-categories$/],
   ["GET", /^\/vendor\/product-attributes$/],

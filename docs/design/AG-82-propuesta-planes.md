@@ -5,7 +5,7 @@
 ## 0. Decisiones (4 dic 2026)
 1. **Precios aprobados:** Gratis 0, Emprendedor 3 USD, Negocio 6 USD, Empresa desde 12 USD.
 2. **Prueba:** 30 días con **Emprendedor + Estudio con IA** (no todo Negocio), con los límites de Emprendedor.
-3. **Bajar de plan o dejar de pagar:** los productos que pasan del límite **se ocultan poco a poco, mes a mes sin pago** (regla concreta propuesta en la §5; pendiente de confirmar). Nada se borra.
+3. **Bajar de plan o dejar de pagar:** los productos que pasan del límite **se ocultan poco a poco, mes a mes sin pago** (regla de la §5, confirmada). Nada se borra.
 4. **Cobro en USD y en CUP** (al cambio de elTOQUE), las dos formas.
 5. **Referidos:** 1 mes gratis por cada negocio invitado que pague su primer mes.
 6. **Tienda oficial y de demostración:** sin plan, con todo incluido.
@@ -59,7 +59,7 @@
 - **Destacar en el marketplace** (más adelante): un pago aparte por aparecer arriba, como el Premium de PlazaCubana.
 - **Módulos sueltos** (más adelante): por ejemplo POS en Emprendedor por 2 USD/mes. El sistema ya permite dar módulos a una tienda concreta.
 
-## 5. Ocultar productos al dejar de pagar (propuesta concreta, por confirmar)
+## 5. Ocultar productos al dejar de pagar (confirmada por Ernesto el 4 dic 2026)
 Cuando un plan vence sin pago, la tienda pasa al plan Gratis y cuenta **«productos de más»** = los que tiene por encima del límite de Gratis (20). Entonces:
 - **Mes 1 sin pagar:** aviso a la tienda; no se oculta nada todavía.
 - **Mes 2:** se oculta **la mitad** de los productos de más.
@@ -69,9 +69,19 @@ Cuando un plan vence sin pago, la tienda pasa al plan Gratis y cuenta **«produc
 - **Al pagar**, todo vuelve a mostrarse al momento.
 - Las funciones que el plan Gratis no incluye se apagan desde el primer día sin pago (sus datos se conservan, como ya hace el sistema).
 
-## 6. Pendiente
-- Confirmar la regla de la §5.
-- Construir: cobro de la suscripción (USD y CUP, comprobante y activación), vencimiento con la regla de la §5, recompensa de referidos, prueba automática al dar de alta un negocio, página pública de precios y avisos antes de vencer y al llegar a un límite.
+## 6. Construido (4 dic 2026, rama local)
+- **Cobro:** «Mi plan» › «Pagar mi plan»: plan (Emprendedor o Negocio; Empresa la da la administración), mensual o anual (2 meses gratis), USD o CUP al cambio de elTOQUE del momento, instrucciones de pago de la administración, referencia y nota → «Ya pagué». Un solo pago pendiente a la vez. La administración lo aprueba o rechaza (con motivo) en «Planes» › «Pagos por revisar» y edita «Cómo pagan las tiendas».
+- **Aprobación:** pagar el mismo plan antes de que venza suma al final; si venció o cambia de plan, empieza hoy. Los meses ganados por invitar se suman.
+- **Vencimiento:** al vencer, la tienda tiene el plan Gratis desde ese día (módulos y límites) y, una vez al día (`jobs/plan-lifecycle.ts`), se ocultan productos según la §5 (pasan a borrador con la marca `agestyles_hidden_by_plan`; solo los suyos y que no venda otra tienda). Al aprobar un pago vuelven a publicarse al momento. En «Mi plan» la tienda elige cuáles mantener.
+- **Avisos:** «vence pronto» (7 días antes), «venció», «productos ocultos» (meses 2 y 3), pago aprobado o rechazado, mes ganado por invitar; y a la administración, «pago de plan por revisar». Cada uno una vez por vencimiento.
+- **Prueba:** cada negocio que se da de alta (alta de negocio, AG-75) empieza con «Prueba» 30 días, si ese plan existe.
+- **Referidos:** el primer pago aprobado de un negocio invitado da 1 mes a quien lo invitó: se suma a su plan pagado si está vigente; si no, queda como crédito para su próximo pago.
+- **Comprobado con Medusa real** (copia desechable del laboratorio, borrada): `scripts/verify-plan-billing.mjs` 27/27, ciclo por fechas con `medusa exec` 9/9 (aviso previo sin repetir, mes 1 nada, mes 2 la mitad, mes 3 todo, se respetan los elegidos, vuelven al pagar, prueba de 30 días sin repetirse), avisos guardados en la base, y en Chromium «Mi plan» vencido → «Ya pagué» → Administración aprueba: 11/11.
+
+## 6 bis. Pendiente
+- Comprobante con imagen (hoy solo referencia y nota).
+- Página pública de precios y elegir plan en el alta de negocio.
+- Aviso al llegar a un límite (hoy se avisa al intentar crear: el API lo rechaza con el mensaje del plan).
 
 ## 7. Qué falta construir para lanzarlos
 - Cobro de la suscripción (comprobante y activación) y qué pasa al vencer.

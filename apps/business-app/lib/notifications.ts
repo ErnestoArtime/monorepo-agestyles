@@ -16,6 +16,8 @@ const ROUTES: Record<string, string> = {
   home: "/(tabs)",
   "category-requests": "/category-requests",
   "admin-stores": "/admin/tiendas",
+  "admin-plans": "/admin/planes",
+  plan: "/my-plan",
   "admin-review": "/admin/revision",
   "admin-orders": "/admin/pedidos",
   "admin-categories": "/admin/categorias",

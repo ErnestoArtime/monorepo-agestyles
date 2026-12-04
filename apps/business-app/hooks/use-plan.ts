@@ -45,5 +45,6 @@ export function usePlan() {
     (module: ModuleKey) => !access || access.modules.includes(module),
     [access],
   );
-  return { access, has, error, reload: () => load(true) };
+  const reload = useCallback(() => load(true), [load]);
+  return { access, has, error, reload };
 }

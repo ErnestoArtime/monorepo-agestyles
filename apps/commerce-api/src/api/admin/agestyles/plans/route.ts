@@ -1,17 +1,35 @@
 import type { AuthenticatedMedusaRequest, MedusaResponse } from "@medusajs/framework/http";
 import { MedusaError } from "@medusajs/framework/utils";
+import {
+  decidePayment,
+  listPendingPayments,
+  readBillingSettings,
+  syncProductVisibility,
+  writeBillingSettings,
+} from "../../../../lib/plan-billing";
 import { assignPlan, listStorePlans, savePlan } from "../../../../lib/plans";
 import { isSellerId } from "../../../../lib/store-info";
 
 /** Marketplace administration (AG-82): the plans and every store's plan (Medusa protects /admin). */
 export async function GET(req: AuthenticatedMedusaRequest, res: MedusaResponse) {
-  res.json(await listStorePlans(req.scope));
+  res.json(await overview(req));
+}
+
+async function overview(req: AuthenticatedMedusaRequest) {
+  const [plans, payments, billing] = await Promise.all([
+    listStorePlans(req.scope),
+    listPendingPayments(req.scope),
+    readBillingSettings(req.scope),
+  ]);
+  return { ...plans, payments, billing };
 }
 
 /**
  * `{ action: "save_plan", plan }` creates or updates a plan;
  * `{ action: "assign", seller_id, plan_id, add, remove, limits, starts_at, ends_at, note }`
- * gives a store a plan (`plan_id: null` takes it off: the store keeps everything).
+ * gives a store a plan (`plan_id: null` takes it off: the store keeps everything);
+ * `{ action: "decide_payment", seller_id, payment_id, decision: "approve" | "reject", reason? }`;
+ * `{ action: "save_billing", usd_instructions, cup_instructions }` (how stores pay).
  */
 export async function POST(req: AuthenticatedMedusaRequest, res: MedusaResponse) {
   const body = (req.body ?? {}) as { action?: unknown; plan?: unknown; seller_id?: unknown };
@@ -22,8 +40,17 @@ export async function POST(req: AuthenticatedMedusaRequest, res: MedusaResponse)
       throw new MedusaError(MedusaError.Types.INVALID_DATA, "Invalid store id.");
     }
     await assignPlan(req.scope, body.seller_id, req.body);
+    // A plan given by hand may end or lift the hiding of products right away.
+    await syncProductVisibility(req.scope, body.seller_id);
+  } else if (body.action === "decide_payment") {
+    if (!isSellerId(body.seller_id)) {
+      throw new MedusaError(MedusaError.Types.INVALID_DATA, "Invalid store id.");
+    }
+    await decidePayment(req.scope, body.seller_id, req.body);
+  } else if (body.action === "save_billing") {
+    await writeBillingSettings(req.scope, req.body);
   } else {
     throw new MedusaError(MedusaError.Types.INVALID_DATA, "Unknown action.");
   }
-  res.json(await listStorePlans(req.scope));
+  res.json(await overview(req));
 }
