@@ -21,3 +21,4 @@ export { HAVANA, type MapPoint } from "./map-html";
 export { currentPosition, type GeoResult } from "./geolocate";
 export { QrCode, type QrCodeProps } from "./qr-code";
 export { PopWhen, PressScale, Reveal, useReducedMotion } from "./motion";
+export { useWebTooltips } from "./web-tooltips";

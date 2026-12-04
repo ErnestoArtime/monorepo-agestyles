@@ -9,7 +9,7 @@ import { AdminProvider, useAdmin } from "../context/admin-context";
 import { BusinessProvider, useBusiness } from "../context/business-context";
 import { useResponsive } from "../hooks/use-responsive";
 import { useBusinessTheme } from "../hooks/use-business-theme";
-import { ToastProvider, UiThemeProvider } from "@agestyles/ui-native";
+import { ToastProvider, UiThemeProvider, useWebTooltips } from "@agestyles/ui-native";
 
 const AUTH_PATHS = ["/forgot-password", "/reset-password", "/aceptar-invitacion", "/alta-negocio"];
 
@@ -76,9 +76,13 @@ function Shell() {
   );
   // The shared Tienda (/tienda) brings its own navigation and a «Mi negocio» way back.
   const inStore = pathname === "/tienda" || pathname.startsWith("/tienda/");
+  // On the entry screen («/» before a store is chosen) the menu waits: while signing in or
+  // choosing a store, a menu next to the form looked half loaded and invited to leave it.
+  const choosing = !seller && (pathname === "/" || pathname === "");
   const sidebar =
     isWideWeb &&
     (!!seller || !!admin) &&
+    !choosing &&
     !inStore &&
     !AUTH_PATHS.some((path) => pathname.startsWith(path));
   // The same tree with or without the menu, so the navigator is never remounted.
@@ -92,6 +96,8 @@ function Shell() {
 
 export default function RootLayout() {
   const theme = useBusinessTheme();
+  // Web: hover captions from each control's accessible label (icon buttons, collapsed menu…).
+  useWebTooltips();
 
   return (
     <UiThemeProvider scheme={theme.scheme}>

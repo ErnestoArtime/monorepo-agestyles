@@ -16,7 +16,7 @@ import { FavoritesProvider } from "../context/favorites-context";
 import { FollowsProvider } from "../context/follows-context";
 import { RegionProvider } from "../context/region-context";
 import { ThemePreferenceProvider } from "../context/theme-preference";
-import { ToastProvider, UiThemeProvider } from "@agestyles/ui-native";
+import { ToastProvider, UiThemeProvider, useWebTooltips } from "@agestyles/ui-native";
 import { useColorScheme } from "../hooks/use-color-scheme";
 import { useResponsive } from "../hooks/use-responsive";
 import { webContentStyle, webPageHeaderOption } from "../components/web-page-header";
@@ -24,6 +24,8 @@ import { rememberAgentCode } from "../lib/agent-code";
 import { MaintenanceGate } from "../components/maintenance-gate";
 
 export default function RootLayout() {
+  // Web: hover captions from each control's accessible label (icon buttons, collapsed menu…).
+  useWebTooltips();
   return (
     <ThemePreferenceProvider>
       <RootNavigation />
