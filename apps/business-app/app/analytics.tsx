@@ -2,7 +2,8 @@ import { mediaVariant } from "@agestyles/api-client/media";
 import { PillGroup } from "@agestyles/ui-native";
 import { useRouter } from "expo-router";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Image, Pressable, StyleSheet, Text, View } from "react-native";
+import { Image, Linking, Platform, Pressable, StyleSheet, Text, View } from "react-native";
+import { hasPermission } from "../lib/permissions";
 import { CardGrid } from "../components/card-grid";
 import { OperationList, Section } from "../components/operation-list";
 import { useBusiness } from "../context/business-context";
@@ -101,7 +102,8 @@ export default function AnalyticsScreen() {
   const theme = useBusinessTheme();
   const styles = createStyles(theme);
   const router = useRouter();
-  const { request, seller } = useBusiness();
+  const { request, seller, member } = useBusiness();
+  const canEditProducts = hasPermission(member, "products", "edit");
   const [period, setPeriod] = useState<Period>("30");
   const [data, setData] = useState<Analytics | null>(null);
   const [loading, setLoading] = useState(true);
@@ -442,6 +444,13 @@ export default function AnalyticsScreen() {
     );
   }
 
+  /** Public page of a product in the Catálogo (it accepts the id as well as the handle). */
+  function openPublic(productId: string) {
+    const url = `https://catalogo.eav-labs.com/productos/${encodeURIComponent(productId)}`;
+    if (Platform.OS === "web") window.open(url, "_blank", "noopener");
+    else void Linking.openURL(url);
+  }
+
   function ProductLine({
     product,
     detail,
@@ -472,6 +481,33 @@ export default function AnalyticsScreen() {
             </Text>
             <Text style={[styles.muted, alert && styles.alert]}>{detail}</Text>
           </View>
+          <View style={styles.lineActions}>
+            <Pressable
+              onPress={() => openPublic(product.product_id)}
+              accessibilityRole="link"
+              accessibilityLabel={`Ver ${product.title} en el Catálogo`}
+              hitSlop={6}
+              style={({ pressed }) => [styles.lineAction, pressed && { opacity: 0.6 }]}
+            >
+              <Text style={styles.link}>Ver</Text>
+            </Pressable>
+            {canEditProducts ? (
+              <Pressable
+                onPress={() =>
+                  router.push({
+                    pathname: "/(tabs)/products",
+                    params: { q: product.title, edit: product.product_id },
+                  })
+                }
+                accessibilityRole="button"
+                accessibilityLabel={`Editar ${product.title}`}
+                hitSlop={6}
+                style={({ pressed }) => [styles.lineAction, pressed && { opacity: 0.6 }]}
+              >
+                <Text style={styles.link}>Editar</Text>
+              </Pressable>
+            ) : null}
+          </View>
         </View>
       </View>
     );
@@ -496,6 +532,8 @@ const createStyles = (theme: ReturnType<typeof useBusinessTheme>) =>
     warn: { color: theme.error, fontSize: 13, fontWeight: "600" },
     alert: { color: theme.error, fontWeight: "600" },
     link: { color: theme.action, fontSize: 14, fontWeight: "600" },
+    lineActions: { flexDirection: "row", gap: 14, marginLeft: 8 },
+    lineAction: { paddingVertical: 6 },
     pad: { paddingHorizontal: 14, paddingTop: 10 },
     chart: {
       height: 140,

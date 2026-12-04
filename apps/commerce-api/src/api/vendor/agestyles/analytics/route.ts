@@ -159,6 +159,45 @@ export async function GET(req: Request, res: MedusaResponse) {
         }[]
       | null;
   };
+  // Names and photos of the viewed products. Offers cover what the store sells; a product seen
+  // without an offer (a draft, one whose offer was removed) is read directly, so it never shows
+  // as a nameless «Producto».
+  const trafficProducts: TrafficProduct[] = (stockOffers.data as OfferStock[])
+    .map((offer): TrafficProduct | null => {
+      const product_id = offer.product?.id ?? offer.product_id ?? "";
+      if (!product_id) return null;
+      return {
+        product_id,
+        title: offer.product?.title ?? "Producto",
+        thumbnail: offer.product?.thumbnail ?? null,
+      };
+    })
+    .filter((item): item is TrafficProduct => item !== null);
+  const known = new Set(trafficProducts.map((item) => item.product_id));
+  const missing = [
+    ...new Set(
+      (trafficEvents as { product_id?: string | null }[])
+        .map((event) => event.product_id)
+        .filter((id): id is string => !!id && !known.has(id)),
+    ),
+  ];
+  if (missing.length) {
+    const { data: extra } = await query
+      .graph({ entity: "product", fields: ["id", "title", "thumbnail"], filters: { id: missing } })
+      .catch(() => ({ data: [] as unknown[] }));
+    for (const product of extra as {
+      id: string;
+      title?: string | null;
+      thumbnail?: string | null;
+    }[]) {
+      trafficProducts.push({
+        product_id: product.id,
+        title: product.title ?? "Producto",
+        thumbnail: product.thumbnail ?? null,
+      });
+    }
+  }
+
   const stock: StockItem[] = (stockOffers.data as OfferStock[]).map((offer) => {
     const links = offer.inventory_item_link ?? [];
     // An offer made of several items is available as many times as its scarcest item allows.
@@ -228,17 +267,7 @@ export async function GET(req: Request, res: MedusaResponse) {
     agents: agents.map((agent) => ({ id: agent.id, name: agent.member_email ?? agent.code })),
     includeAgents: actor.isManager,
     trafficEvents,
-    trafficProducts: (stockOffers.data as OfferStock[])
-      .map((offer): TrafficProduct | null => {
-        const product_id = offer.product?.id ?? offer.product_id ?? "";
-        if (!product_id) return null;
-        return {
-          product_id,
-          title: offer.product?.title ?? "Producto",
-          thumbnail: offer.product?.thumbnail ?? null,
-        };
-      })
-      .filter((item): item is TrafficProduct => item !== null),
+    trafficProducts,
   });
   res.json(result);
 }

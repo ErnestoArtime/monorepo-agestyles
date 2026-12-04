@@ -73,7 +73,7 @@ export default function ProductsScreen() {
   const { request, seller, member } = useBusiness();
   const plan = usePlan();
   // Búsqueda que llega desde el sidebar: ?q=texto (web-sidebar.tsx).
-  const { q } = useLocalSearchParams<{ q?: string }>();
+  const { q, edit } = useLocalSearchParams<{ q?: string; edit?: string }>();
   const [items, setItems] = useState<SellerProduct[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -135,6 +135,18 @@ export default function ProductsScreen() {
   useEffect(() => {
     void load();
   }, [load]);
+
+  // ?edit=<id> (from Análisis): opens that product for editing once the list is loaded.
+  const [opened, setOpened] = useState<string | null>(null);
+  useEffect(() => {
+    if (!edit || opened === edit || !items.length) return;
+    const item = items.find((product) => product.id === edit);
+    if (item) {
+      setOpened(edit);
+      beginEdit(item);
+    }
+    // beginEdit only reads the item; running it again on its identity is not wanted.
+  }, [edit, items, opened]); // eslint-disable-line
 
   // Si el sidebar (u otra pantalla) navega con ?q=, aplica ese texto.
   useEffect(() => {

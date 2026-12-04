@@ -107,13 +107,14 @@ export function PaymentStep({
                   {formatPrice(cart.item_subtotal || 0, cart.currency_code)}
                 </Text>
               </View>
-              <View style={styles.summaryRow}>
-                <Text style={[styles.summaryLabel, { color: colors.text }]}>Descuento</Text>
-                <Text style={[styles.summaryValue, { color: colors.text }]}>
-                  {(cart.discount_total || 0) > 0 ? "-" : ""}
-                  {formatPrice(cart.discount_total || 0, cart.currency_code)}
-                </Text>
-              </View>
+              {(cart.discount_total || 0) > 0 ? (
+                <View style={styles.summaryRow}>
+                  <Text style={[styles.summaryLabel, { color: colors.text }]}>Descuento</Text>
+                  <Text style={[styles.summaryValue, { color: colors.text }]}>
+                    -{formatPrice(cart.discount_total || 0, cart.currency_code)}
+                  </Text>
+                </View>
+              ) : null}
               <View style={styles.summaryRow}>
                 <Text style={[styles.summaryLabel, { color: colors.text }]}>Envío</Text>
                 <Text style={[styles.summaryValue, { color: colors.text }]}>

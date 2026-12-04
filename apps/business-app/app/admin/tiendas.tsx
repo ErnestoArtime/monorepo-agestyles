@@ -9,7 +9,14 @@ import { CardGrid } from "../../components/card-grid";
 import { OperationList } from "../../components/operation-list";
 import { useAdmin } from "../../context/admin-context";
 import { useBusinessTheme } from "../../hooks/use-business-theme";
-import { adminError, personName, SELLER_STATUS, shortDate, STORE_ROLES } from "../../lib/admin";
+import {
+  adminError,
+  personName,
+  SELLER_STATUS,
+  serverMessage,
+  shortDate,
+  STORE_ROLES,
+} from "../../lib/admin";
 import { memberRoleLabel } from "../../lib/roles";
 
 type Store = {
@@ -29,13 +36,15 @@ type StoreMember = {
   role_id?: string | null;
   member?: { email?: string | null; first_name?: string | null; last_name?: string | null };
 };
-type Lifecycle = "approve" | "suspend" | "unsuspend";
+type Lifecycle = "approve" | "suspend" | "unsuspend" | "terminate" | "unterminate";
+type RemovalCheck = { orders: number; offers: number; can_delete: boolean; reason: string | null };
 
 const FILTERS = [
   { value: "all", label: "Todas" },
   { value: "pending_approval", label: "Pendientes" },
   { value: "open", label: "Abiertas" },
   { value: "suspended", label: "Suspendidas" },
+  { value: "terminated", label: "Cerradas" },
 ];
 
 const ACTION_COPY: Record<Lifecycle, { title: string; message: string; done: string }> = {
@@ -53,6 +62,17 @@ const ACTION_COPY: Record<Lifecycle, { title: string; message: string; done: str
     title: "Reactivar tienda",
     message: "La tienda vuelve a vender con normalidad.",
     done: "Tienda reactivada.",
+  },
+  terminate: {
+    title: "Cerrar definitivamente",
+    message:
+      "La tienda deja de vender y su equipo pierde el acceso. Sus pedidos y su historial se conservan; puedes reabrirla más adelante.",
+    done: "Tienda cerrada.",
+  },
+  unterminate: {
+    title: "Reabrir tienda",
+    message: "La tienda vuelve a estar disponible para su equipo.",
+    done: "Tienda reabierta.",
   },
 };
 
@@ -135,6 +155,42 @@ export default function AdminStoresScreen() {
       await load();
     } catch (cause) {
       setError(adminError(cause, "No se pudo cambiar el estado de la tienda."));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  // Deleting: only a store without orders; the name must be typed to confirm.
+  const [removal, setRemoval] = useState<{ store: Store; check: RemovalCheck | null } | null>(null);
+  const [confirmName, setConfirmName] = useState("");
+
+  async function openRemoval(store: Store) {
+    setRemoval({ store, check: null });
+    setConfirmName("");
+    setError("");
+    try {
+      const check = await adminRequest<RemovalCheck>(`/admin/agestyles/stores/${store.id}/delete`);
+      setRemoval({ store, check });
+    } catch (cause) {
+      setRemoval(null);
+      setError(adminError(cause, "No se pudo comprobar si la tienda se puede eliminar."));
+    }
+  }
+
+  async function removeStore() {
+    if (!removal) return;
+    setBusy(true);
+    setError("");
+    try {
+      await adminRequest(`/admin/agestyles/stores/${removal.store.id}/delete`, "POST", {
+        confirm_name: confirmName,
+      });
+      setNotice(`Tienda ${removal.store.name} eliminada.`);
+      setRemoval(null);
+      setOpen(null);
+      await load();
+    } catch (cause) {
+      setError(serverMessage(cause, "No se pudo eliminar la tienda."));
     } finally {
       setBusy(false);
     }
@@ -306,6 +362,23 @@ export default function AdminStoresScreen() {
                   onPress={() => setAction({ store: open, kind: "unsuspend" })}
                 />
               ) : null}
+              {open.status === "terminated" ? (
+                <Button
+                  title="Reabrir"
+                  onPress={() => setAction({ store: open, kind: "unterminate" })}
+                />
+              ) : (
+                <Button
+                  title="Cerrar definitivamente"
+                  variant="secondary"
+                  onPress={() => setAction({ store: open, kind: "terminate" })}
+                />
+              )}
+              <Button
+                title="Eliminar tienda"
+                variant="danger"
+                onPress={() => void openRemoval(open)}
+              />
             </View>
 
             <Button
@@ -358,6 +431,72 @@ export default function AdminStoresScreen() {
               onPress={() => void inviteMember(open)}
               loading={busy}
             />
+          </View>
+        </ManagementPanel>
+      ) : null}
+
+      {removal ? (
+        <ManagementPanel
+          wide={false}
+          title={`Eliminar ${removal.store.name}`}
+          onClose={() => setRemoval(null)}
+        >
+          <View style={styles.sheet}>
+            {error ? (
+              <Text accessibilityRole="alert" style={[styles.muted, { color: theme.error }]}>
+                {error}
+              </Text>
+            ) : null}
+            {!removal.check ? (
+              <Text style={styles.muted}>Comprobando si se puede eliminar…</Text>
+            ) : !removal.check.can_delete ? (
+              <>
+                <Text style={styles.muted}>{removal.check.reason}</Text>
+                <View style={styles.actions}>
+                  <Button title="Cancelar" variant="secondary" onPress={() => setRemoval(null)} />
+                  {removal.store.status !== "terminated" ? (
+                    <Button
+                      title="Cerrar definitivamente"
+                      onPress={() => {
+                        const store = removal.store;
+                        setRemoval(null);
+                        setAction({ store, kind: "terminate" });
+                      }}
+                    />
+                  ) : null}
+                </View>
+              </>
+            ) : (
+              <>
+                <Text style={styles.muted}>
+                  Se borra la tienda y su equipo pierde el acceso. Sus {removal.check.offers}{" "}
+                  ofertas dejan de venderse y sus productos propios quedan como borrador. No se
+                  puede deshacer.
+                </Text>
+                <Text style={styles.muted}>Escribe «{removal.store.name}» para confirmar.</Text>
+                <TextInput
+                  value={confirmName}
+                  onChangeText={setConfirmName}
+                  placeholder={removal.store.name}
+                  placeholderTextColor={theme.muted}
+                  accessibilityLabel="Nombre de la tienda para confirmar"
+                  autoCapitalize="none"
+                  style={styles.input}
+                />
+                <View style={styles.actions}>
+                  <Button title="Cancelar" variant="secondary" onPress={() => setRemoval(null)} />
+                  <Button
+                    title={busy ? "Eliminando…" : "Eliminar definitivamente"}
+                    variant="danger"
+                    disabled={
+                      busy ||
+                      confirmName.trim().toLowerCase() !== removal.store.name.trim().toLowerCase()
+                    }
+                    onPress={() => void removeStore()}
+                  />
+                </View>
+              </>
+            )}
           </View>
         </ManagementPanel>
       ) : null}
