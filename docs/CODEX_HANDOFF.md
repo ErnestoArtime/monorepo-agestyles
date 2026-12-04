@@ -2421,3 +2421,9 @@ El commit `6d90e8b` corrigió el tipo de error de autorización: `MedusaError.Ty
 - `apps/commerce-api/scripts/verify-plans.mjs` (nuevo; se niega a correr contra algo que no sea `127.0.0.1` o contra 19081): 23/23. Negocio web en Chromium: 19/19 en claro y oscuro.
 - Correcciones: `FORBIDDEN` en vez de `NOT_ALLOWED` (400 → 403); recuento de productos por `product_change_action` `PRODUCT_ADD` (el enlace `product_seller` está vacío para los productos propios en Mercur 2.4.1); `adminError` muestra el aviso del plan en 403.
 - Nota para quien despliegue: `apps/commerce-api/.medusa/` es propiedad de root en este worktree.
+
+## AG-82 planes aprobados (Claude)
+
+- Ernesto aprobó (4 dic): precios de la propuesta; prueba de 30 días = Emprendedor + Estudio con IA; ocultar productos de más poco a poco por mes sin pago (regla concreta en §5 de `docs/design/AG-82-propuesta-planes.md`, por confirmar); cobro en USD y CUP; 1 mes gratis por referido que pague; tienda oficial y demos sin plan.
+- `INITIAL_PLANS` en `packages/domain/src/plans.ts` (probado contra `parsePlan`) y `apps/commerce-api/scripts/create-initial-plans.mjs` (sin `--apply` no escribe; no toca planes existentes; probado contra un servidor simulado). No se ejecutó contra ninguna API real.
+- El módulo «Entrega a domicilio» pasa a llamarse «Tarifas de entrega propias». `cartDeliveryContext` (lib/delivery.ts) ya no aplica las tarifas propias guardadas de una tienda cuyo plan no las incluye. Sin prueba automática de esa ruta (delivery.ts importa módulos relativos que `node --test` no resuelve); typecheck OK.

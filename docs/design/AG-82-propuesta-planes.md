@@ -1,6 +1,14 @@
 # AG-82 · Propuesta de planes
 
-**Estado:** propuesta para decidir con Ernesto (4 dic 2026). No hay ningún plan creado. Se crean desde Negocio › Administración › Planes cuando se aprueben; el sistema está descrito en [AG-82 planes y módulos](./AG-82-planes-y-modulos.md).
+**Estado:** **aprobada por Ernesto el 4 dic 2026** con los cambios de la §0. Los planes están definidos en código (`INITIAL_PLANS` de `packages/domain/src/plans.ts`) y se crean al desplegar con `apps/commerce-api/scripts/create-initial-plans.mjs --apply` (necesita autorización para escribir en producción). El sistema está descrito en [AG-82 planes y módulos](./AG-82-planes-y-modulos.md).
+
+## 0. Decisiones (4 dic 2026)
+1. **Precios aprobados:** Gratis 0, Emprendedor 3 USD, Negocio 6 USD, Empresa desde 12 USD.
+2. **Prueba:** 30 días con **Emprendedor + Estudio con IA** (no todo Negocio), con los límites de Emprendedor.
+3. **Bajar de plan o dejar de pagar:** los productos que pasan del límite **se ocultan poco a poco, mes a mes sin pago** (regla concreta propuesta en la §5; pendiente de confirmar). Nada se borra.
+4. **Cobro en USD y en CUP** (al cambio de elTOQUE), las dos formas.
+5. **Referidos:** 1 mes gratis por cada negocio invitado que pague su primer mes.
+6. **Tienda oficial y de demostración:** sin plan, con todo incluido.
 **Base:** [análisis de competencia](./competencia.md). En Cuba el mercado cobra **2–6 USD al mes** al cambio en CUP, **sin comisión por venta**, con pruebas de **7 a 30 días**. Tu Senda 84 (3 y 6 USD) es la referencia directa.
 
 ## 1. Idea
@@ -19,7 +27,7 @@
 | Usuarios del equipo | 1 | 2 | 5 | sin límite |
 | **Base** (catálogo, pedidos, inventario, información, portada y secciones, compartir con enlace y QR, app de compradores, marketplace) | ✅ | ✅ | ✅ | ✅ |
 | Solo catálogo y WhatsApp | ✅ | ✅ | ✅ | ✅ |
-| Entrega a domicilio | — | ✅ | ✅ | ✅ |
+| Tarifas de entrega propias¹ | — | ✅ | ✅ | ✅ |
 | Cupones | — | ✅ | ✅ | ✅ |
 | Diseño de la tienda (108 combinaciones) | — | ✅ | ✅ | ✅ |
 | Importar desde Excel | — | ✅ | ✅ | ✅ |
@@ -31,7 +39,9 @@
 | Estudio con IA | — | — | ✅ | ✅ |
 | Soporte | por la app | por WhatsApp | por WhatsApp, prioritario | persona asignada |
 
-**Prueba:** 30 días con todo lo de **Negocio**, pero con 100 productos; una vez por negocio (teléfono y correo). Al terminar, si no paga, pasa a **Gratis** (no se borra nada: los productos de más quedan ocultos hasta subir de plan o quitar otros — *a decidir*, ver §5).
+¹ **Tarifas de entrega propias:** la tienda fija cuánto cobra por llevar el pedido según el municipio o la distancia (AG-77). Sin este módulo **también se entrega a domicilio**, pero con las tarifas generales de AgeStyles; si la tienda tenía tarifas propias guardadas y pierde el módulo, vuelven a aplicarse las generales.
+
+**Prueba (decidido):** 30 días con **Emprendedor + Estudio con IA**, límites de Emprendedor; una vez por negocio (teléfono y correo). Al terminar sin pago pasa a **Gratis** y se aplica la regla de ocultar de la §5.
 
 ### Por qué estos números
 - **Gratis 20 productos:** alcanza para probar en serio y salir en el marketplace; un negocio real lo supera pronto. Bodeggo da 25 y Mi Catálogo 8.
@@ -49,15 +59,21 @@
 - **Destacar en el marketplace** (más adelante): un pago aparte por aparecer arriba, como el Premium de PlazaCubana.
 - **Módulos sueltos** (más adelante): por ejemplo POS en Emprendedor por 2 USD/mes. El sistema ya permite dar módulos a una tienda concreta.
 
-## 5. Decisiones para Ernesto
-1. ¿Aprobados los cuatro planes y sus precios, o ajustamos cifras (sobre todo 300 frente a 700 productos)?
-2. ¿Prueba de 30 días con todo lo de Negocio?
-3. Al vencer o bajar de plan con más productos que el límite: ¿se ocultan los de más, o solo se impide crear nuevos? (Hoy el sistema hace lo segundo.)
-4. ¿Cobro en CUP al cambio de elTOQUE por Transfermóvil/EnZona?
-5. ¿Recompensa de 1 mes por referido que pague?
-6. Tiendas actuales (oficial y de demostración): ¿quedan sin plan (todo incluido) o se les asigna Empresa?
+## 5. Ocultar productos al dejar de pagar (propuesta concreta, por confirmar)
+Cuando un plan vence sin pago, la tienda pasa al plan Gratis y cuenta **«productos de más»** = los que tiene por encima del límite de Gratis (20). Entonces:
+- **Mes 1 sin pagar:** aviso a la tienda; no se oculta nada todavía.
+- **Mes 2:** se oculta **la mitad** de los productos de más.
+- **Mes 3:** se ocultan **todos** los de más; quedan visibles 20.
+- Se ocultan primero los **menos vistos** (usamos las estadísticas de vistas, AG-59); la tienda puede elegir cuáles mantener.
+- Ocultar = dejar de mostrarse a los compradores (no se borra nada: productos, fotos y existencias quedan guardados).
+- **Al pagar**, todo vuelve a mostrarse al momento.
+- Las funciones que el plan Gratis no incluye se apagan desde el primer día sin pago (sus datos se conservan, como ya hace el sistema).
 
-## 6. Qué falta construir para lanzarlos
+## 6. Pendiente
+- Confirmar la regla de la §5.
+- Construir: cobro de la suscripción (USD y CUP, comprobante y activación), vencimiento con la regla de la §5, recompensa de referidos, prueba automática al dar de alta un negocio, página pública de precios y avisos antes de vencer y al llegar a un límite.
+
+## 7. Qué falta construir para lanzarlos
 - Cobro de la suscripción (comprobante y activación) y qué pasa al vencer.
 - Página pública de precios y el paso de elegir plan en el alta de negocio.
 - Aviso a la tienda antes de que venza y cuando llega a un límite.

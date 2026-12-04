@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import {
+  INITIAL_PLANS,
   MODULE_KEYS,
   PlanError,
   checkLimit,
@@ -95,5 +96,14 @@ const full = checkLimit(access, "products", 1000);
 assert.equal(full.ok, false);
 assert.match((full as { message: string }).message, /Básico permite hasta 1000 productos/);
 assert.deepEqual(checkLimit(access, "members", 50), { ok: true });
+
+// The approved plans are valid input for the administration form, unchanged by parsing.
+for (const plan of INITIAL_PLANS) {
+  assert.deepEqual(parsePlan(plan), { ...plan, archived: false }, plan.name);
+}
+assert.deepEqual(
+  INITIAL_PLANS.map((plan) => plan.price_usd),
+  [0, 3, 6, 12, 0],
+);
 
 console.log("plans: ok");

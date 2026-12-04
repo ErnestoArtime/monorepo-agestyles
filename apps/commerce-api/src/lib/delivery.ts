@@ -140,7 +140,7 @@ export async function cartDeliveryContext(scope: Scope, cartId: string): Promise
   ];
   const result: CartDelivery = { by_location: {} };
   if (!sellerIds.length) return result;
-  const [settings, rows, { data: links }, rules] = await Promise.all([
+  const [settings, rows, { data: links }, rules, base, plans] = await Promise.all([
     readDeliverySettings(scope),
     sellers(scope, sellerIds),
     graph(scope).graph({
@@ -149,12 +149,20 @@ export async function cartDeliveryContext(scope: Scope, cartId: string): Promise
       filters: { seller_id: sellerIds },
     }),
     loadDeliveryRules(),
+    baseStore(scope),
+    import("@agestyles/domain/plans"),
   ]);
   for (const link of links as { stock_location_id: string; seller_id: string }[]) {
     const seller = rows.find((row) => row.id === link.seller_id);
+    // A store whose plan lacks its own delivery prices (AG-82) charges the marketplace's tariff,
+    // even if it saved its own before.
+    const ownPrices = plans.hasModule(
+      plans.accessFromMetadata(base.metadata?.agestyles_plans, seller?.metadata?.agestyles_plan),
+      "delivery",
+    );
     result.by_location[link.stock_location_id] = {
       mode: settings.mode,
-      tariff: rules.effectiveTariff(settings, storedDelivery(seller)),
+      tariff: rules.effectiveTariff(settings, ownPrices ? storedDelivery(seller) : undefined),
       origin: await storeOrigin(seller),
     };
   }

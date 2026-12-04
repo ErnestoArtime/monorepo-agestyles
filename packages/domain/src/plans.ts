@@ -30,8 +30,9 @@ export type ModuleDefinition = {
 export const MODULES = [
   {
     key: "delivery",
-    label: "Entrega a domicilio",
-    description: "Precios de entrega por municipio o distancia.",
+    label: "Tarifas de entrega propias",
+    description:
+      "Fijar tus propios precios de entrega por municipio o distancia. Sin esto, la entrega usa las tarifas de AgeStyles.",
     group: "vender",
     routes: ["delivery"],
   },
@@ -287,6 +288,70 @@ export function upsertPlan(plans: readonly Plan[], plan: Plan): Plan[] {
   }
   return plans.map((other, at) => (at === index ? plan : other));
 }
+
+/**
+ * The plans Ernesto approved on 4 dic 2026 (AG-82), as the starting data the administration
+ * creates once in «Planes» and may edit afterwards. «Prueba» is what a new store gets for 30 days.
+ */
+export const INITIAL_PLANS: readonly Omit<Plan, "archived">[] = [
+  {
+    id: "gratis",
+    name: "Gratis",
+    description: "Para empezar: tu catálogo en el marketplace y pedidos por WhatsApp.",
+    price_usd: 0,
+    modules: ["whatsapp_catalog", "referrals"],
+    limits: { products: 20, images_per_product: 2, members: 1 },
+  },
+  {
+    id: "emprendedor",
+    name: "Emprendedor",
+    description: "Para vender cada día: entrega propia, cupones, diseño, Excel y análisis.",
+    price_usd: 3,
+    modules: [
+      "delivery",
+      "whatsapp_catalog",
+      "coupons",
+      "referrals",
+      "store_design",
+      "analytics",
+      "catalog_import",
+    ],
+    limits: { products: 300, images_per_product: 4, members: 2 },
+  },
+  {
+    id: "negocio",
+    name: "Negocio",
+    description: "Para crecer: dirección propia, punto de venta, agentes de venta e IA.",
+    price_usd: 6,
+    modules: [...MODULE_KEYS],
+    limits: { products: 1500, images_per_product: 8, members: 5 },
+  },
+  {
+    id: "empresa",
+    name: "Empresa",
+    description: "A medida, sin límites y con atención directa. Desde 12 USD al mes.",
+    price_usd: 12,
+    modules: [...MODULE_KEYS],
+    limits: { ...NO_LIMITS },
+  },
+  {
+    id: "prueba",
+    name: "Prueba",
+    description: "30 días con todo lo de Emprendedor más el Estudio con IA.",
+    price_usd: 0,
+    modules: [
+      "delivery",
+      "whatsapp_catalog",
+      "coupons",
+      "referrals",
+      "store_design",
+      "analytics",
+      "ai_studio",
+      "catalog_import",
+    ],
+    limits: { products: 300, images_per_product: 4, members: 2 },
+  },
+];
 
 /* Assignment to one store ------------------------------------------------------------------ */
 
