@@ -195,7 +195,8 @@ export function ProductDetail(
   }, [product]);
   const price = selectedOffer?.price?.amount;
   const currency = selectedOffer?.price?.currency_code ?? selectedRegion?.currency_code;
-  const priceLines = (currency ?? "").toLowerCase() === "usd" ? money.lines(price, selectedOffer?.seller.id) : null;
+  const priceLines =
+    (currency ?? "").toLowerCase() === "usd" ? money.lines(price, selectedOffer?.seller.id) : null;
   const platformRate = money.rates?.platform ?? null;
   const ownRate = selectedOffer ? money.rates?.stores[selectedOffer.seller.id] : undefined;
   const cup = priceLines?.secondary ?? null;

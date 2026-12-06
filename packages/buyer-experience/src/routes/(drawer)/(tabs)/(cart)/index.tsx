@@ -110,17 +110,23 @@ export default function CartScreen() {
         {cart.shipping_total ? (
           <KeyValueRow label="Envío" value={formatPrice(cart.shipping_total, currency)} />
         ) : null}
-        <KeyValueRow label="Total" value={totalLines?.primary ?? formatPrice(cart.total, currency)} emphasis />
+        <KeyValueRow
+          label="Total"
+          value={totalLines?.primary ?? formatPrice(cart.total, currency)}
+          emphasis
+        />
         {cup ? (
           cupSource ? (
             <RateInfo text={cupSource}>
               <Text style={[styles.cup, { color: color.muted }]}>
-                {cup}{money.display === "usd" ? " · referencia" : ""}
+                {cup}
+                {money.display === "usd" ? " · referencia" : ""}
               </Text>
             </RateInfo>
           ) : (
             <Text style={[styles.cup, { color: color.muted }]}>
-              {cup}{money.display === "usd" ? " · referencia" : ""}
+              {cup}
+              {money.display === "usd" ? " · referencia" : ""}
             </Text>
           )
         ) : null}

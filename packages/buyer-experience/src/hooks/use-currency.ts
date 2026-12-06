@@ -57,7 +57,11 @@ export type Currency = {
 
 export function useCurrency(): Currency {
   useEffect(start, []);
-  const snapshot = useSyncExternalStore(subscribe, () => state, () => state);
+  const snapshot = useSyncExternalStore(
+    subscribe,
+    () => state,
+    () => state,
+  );
   const setDisplay = useCallback((next: DisplayCurrency) => {
     set({ display: next });
     AsyncStorage.setItem(KEY, next).catch(() => undefined);
@@ -67,7 +71,9 @@ export function useCurrency(): Currency {
     (sellerId) => {
       if (!rates?.platform) return null;
       const own = sellerId ? rates.stores[sellerId] : undefined;
-      return own ? { rate: own.rate, rounding: own.rounding } : { rate: rates.platform.rate, rounding: 1 };
+      return own
+        ? { rate: own.rate, rounding: own.rounding }
+        : { rate: rates.platform.rate, rounding: 1 };
     },
     [rates],
   );

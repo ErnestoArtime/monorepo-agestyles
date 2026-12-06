@@ -2,8 +2,11 @@ import type { MedusaContainer } from "@medusajs/framework/types";
 import { ContainerRegistrationKeys, MedusaError } from "@medusajs/framework/utils";
 import { updateSellersWorkflow } from "@mercurjs/core/workflows";
 import { updateStoresWorkflow } from "@medusajs/medusa/core-flows";
-import type { EffectiveRate, SellerCurrencySettings } from "@agestyles/domain/currency" with { "resolution-mode": "import" };
+import type { EffectiveRate, SellerCurrencySettings } from "@agestyles/domain/currency" with {
+  "resolution-mode": "import",
+};
 import { readExchangeRate } from "./exchange-rate";
+import { buildPublicRates } from "./currency-public";
 
 /**
  * AG-78: two currencies. The platform rate is the one of AG-54; a store may follow it with an
@@ -16,7 +19,11 @@ const ADMIN_KEY = "agestyles_currency_admin";
 type Scope = Pick<MedusaContainer, "resolve">;
 type Row = Record<string, unknown> & { id: string; metadata?: Record<string, unknown> | null };
 type Graph = {
-  graph(input: { entity: string; fields: string[]; filters?: Record<string, unknown> }): Promise<{ data: unknown[] }>;
+  graph(input: {
+    entity: string;
+    fields: string[];
+    filters?: Record<string, unknown>;
+  }): Promise<{ data: unknown[] }>;
 };
 const graph = (scope: Scope) => scope.resolve(ContainerRegistrationKeys.QUERY) as unknown as Graph;
 const domain = () => import("@agestyles/domain/currency");
@@ -39,24 +46,35 @@ async function sellerRows(scope: Scope, ids?: string[]): Promise<Row[]> {
 export type CurrencyAdminSettings = { allow_store_rates: boolean };
 
 export async function readCurrencyAdmin(scope: Scope): Promise<CurrencyAdminSettings> {
-  const stored = (await baseStore(scope)).metadata?.[ADMIN_KEY] as Partial<CurrencyAdminSettings> | undefined;
+  const stored = (await baseStore(scope)).metadata?.[ADMIN_KEY] as
+    Partial<CurrencyAdminSettings> | undefined;
   return { allow_store_rates: stored?.allow_store_rates !== false };
 }
 
-export async function writeCurrencyAdmin(scope: Scope, body: unknown): Promise<CurrencyAdminSettings> {
+export async function writeCurrencyAdmin(
+  scope: Scope,
+  body: unknown,
+): Promise<CurrencyAdminSettings> {
   const input = (body && typeof body === "object" ? body : {}) as Record<string, unknown>;
   if (typeof input.allow_store_rates !== "boolean") {
-    throw new MedusaError(MedusaError.Types.INVALID_DATA, "Indica si las tiendas pueden fijar su tasa.");
+    throw new MedusaError(
+      MedusaError.Types.INVALID_DATA,
+      "Indica si las tiendas pueden fijar su tasa.",
+    );
   }
   const store = await baseStore(scope);
   const settings = { allow_store_rates: input.allow_store_rates };
   await updateStoresWorkflow(scope as MedusaContainer).run({
-    input: { selector: { id: store.id }, update: { metadata: { ...(store.metadata ?? {}), [ADMIN_KEY]: settings } } },
+    input: {
+      selector: { id: store.id },
+      update: { metadata: { ...(store.metadata ?? {}), [ADMIN_KEY]: settings } },
+    },
   });
   return settings;
 }
 
-const platformRate = async (scope: Scope) => (await readExchangeRate(scope as MedusaContainer))?.rate ?? null;
+const platformRate = async (scope: Scope) =>
+  (await readExchangeRate(scope as MedusaContainer))?.rate ?? null;
 
 export type StoreCurrencyView = {
   platform_rate: number | null;
@@ -66,7 +84,10 @@ export type StoreCurrencyView = {
   band_pct: number;
 };
 
-export async function readStoreCurrency(scope: Scope, sellerId: string): Promise<StoreCurrencyView> {
+export async function readStoreCurrency(
+  scope: Scope,
+  sellerId: string,
+): Promise<StoreCurrencyView> {
   const [rules, admin, rate, [seller]] = await Promise.all([
     domain(),
     readCurrencyAdmin(scope),
@@ -84,7 +105,11 @@ export async function readStoreCurrency(scope: Scope, sellerId: string): Promise
   };
 }
 
-export async function writeStoreCurrency(scope: Scope, sellerId: string, body: unknown): Promise<StoreCurrencyView> {
+export async function writeStoreCurrency(
+  scope: Scope,
+  sellerId: string,
+  body: unknown,
+): Promise<StoreCurrencyView> {
   const [rules, admin, rate, [seller]] = await Promise.all([
     domain(),
     readCurrencyAdmin(scope),
@@ -107,35 +132,14 @@ export async function writeStoreCurrency(scope: Scope, sellerId: string, body: u
   return readStoreCurrency(scope, sellerId);
 }
 
-export type PublicCurrencyRates = {
-  platform: { rate: number; source: string; updated_at: string; source_updated_at: string | null } | null;
-  /** Only stores whose rate or rounding differs from the platform's defaults. */
-  stores: Record<string, { rate: number; basis: EffectiveRate["basis"]; rounding: number }>;
-};
+export type { PublicCurrencyRates } from "./currency-public";
 
 /** What the buyer apps need to show prices in CUP: the platform rate and each store's own. */
-export async function publicCurrencyRates(scope: Scope): Promise<PublicCurrencyRates> {
-  const [rules, admin, exchange, sellers] = await Promise.all([
-    domain(),
+export async function publicCurrencyRates(scope: Scope) {
+  const [admin, exchange, sellers] = await Promise.all([
     readCurrencyAdmin(scope),
     readExchangeRate(scope as MedusaContainer),
     sellerRows(scope),
   ]);
-  const stores: PublicCurrencyRates["stores"] = {};
-  if (exchange) {
-    for (const seller of sellers) {
-      if (!seller.metadata?.[SELLER_KEY]) continue;
-      const settings = rules.normalizeSellerCurrency(seller.metadata[SELLER_KEY]);
-      const effective = rules.effectiveRate(exchange.rate, settings, admin.allow_store_rates);
-      if (!effective) continue;
-      if (effective.basis === "platform" && settings.rounding === rules.DEFAULT_SELLER_CURRENCY.rounding) continue;
-      stores[seller.id] = { rate: effective.rate, basis: effective.basis, rounding: settings.rounding };
-    }
-  }
-  return {
-    platform: exchange
-      ? { rate: exchange.rate, source: exchange.source, updated_at: exchange.updated_at, source_updated_at: exchange.source_updated_at }
-      : null,
-    stores,
-  };
+  return buildPublicRates(exchange, admin.allow_store_rates, sellers);
 }

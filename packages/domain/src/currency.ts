@@ -133,7 +133,12 @@ export function effectiveRate(
 ): EffectiveRate | null {
   if (!(platformRate && platformRate > 0)) return null;
   const s = settings ?? DEFAULT_SELLER_CURRENCY;
-  if (!s.follow_platform && allowOwnRate && s.cup_per_usd && rateInBand(s.cup_per_usd, platformRate)) {
+  if (
+    !s.follow_platform &&
+    allowOwnRate &&
+    s.cup_per_usd &&
+    rateInBand(s.cup_per_usd, platformRate)
+  ) {
     return { rate: s.cup_per_usd, basis: "store" };
   }
   if (s.follow_platform && s.adjust_pct !== 0) {

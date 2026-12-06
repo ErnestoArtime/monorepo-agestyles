@@ -76,7 +76,11 @@ export const ProductCard = React.memo(function ProductCard({
     >
       <ProductTile
         title={product.title ?? "Producto"}
-        price={amount === undefined ? "Consultar precio" : (lines?.primary ?? formatPrice(amount, currency))}
+        price={
+          amount === undefined
+            ? "Consultar precio"
+            : (lines?.primary ?? formatPrice(amount, currency))
+        }
         secondaryPrice={lines?.secondary ?? null}
         store={
           typeof product.metadata?.store_label === "string" ? product.metadata.store_label : null

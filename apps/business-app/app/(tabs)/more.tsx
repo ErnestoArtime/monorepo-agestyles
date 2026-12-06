@@ -107,6 +107,11 @@ export default function MoreScreen() {
           )}
         />
         <Row
+          title="Moneda y tasa"
+          detail="La tasa con la que tu tienda muestra y cobra en CUP."
+          action={() => router.push("/store-currency")}
+        />
+        <Row
           title="Compartir mi tienda"
           detail="Tu enlace, tu código QR y cómo recibes los pedidos."
           action={() => router.push("/store-share")}

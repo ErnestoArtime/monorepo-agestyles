@@ -22,8 +22,16 @@ assert.deepEqual(effectiveRate(400, { ...DEFAULT_SELLER_CURRENCY, adjust_pct: 2 
 });
 const own = { ...DEFAULT_SELLER_CURRENCY, follow_platform: false, cup_per_usd: 420 };
 assert.deepEqual(effectiveRate(400, own), { rate: 420, basis: "store" });
-assert.deepEqual(effectiveRate(400, own, false), { rate: 400, basis: "platform" }, "admin switch off");
-assert.deepEqual(effectiveRate(300, own), { rate: 300, basis: "platform" }, "out of the band after the platform moved");
+assert.deepEqual(
+  effectiveRate(400, own, false),
+  { rate: 400, basis: "platform" },
+  "admin switch off",
+);
+assert.deepEqual(
+  effectiveRate(300, own),
+  { rate: 300, basis: "platform" },
+  "out of the band after the platform moved",
+);
 assert.equal(effectiveRate(null, own), null);
 
 // Band ±25 %.
@@ -51,7 +59,11 @@ assert.ok(v.ok && v.settings.cup_per_usd === null && v.settings.adjust_pct === -
 
 // Whatever is stored is cleaned up.
 assert.deepEqual(normalizeSellerCurrency(null), DEFAULT_SELLER_CURRENCY);
-assert.equal(normalizeSellerCurrency({ follow_platform: false }).follow_platform, true, "no own rate to use");
+assert.equal(
+  normalizeSellerCurrency({ follow_platform: false }).follow_platform,
+  true,
+  "no own rate to use",
+);
 assert.equal(normalizeSellerCurrency({ adjust_pct: 99 }).adjust_pct, 25);
 assert.equal(normalizeSellerCurrency({ rounding: 3 }).rounding, 5);
 
