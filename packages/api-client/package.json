@@ -11,6 +11,7 @@
     "./buyer-orders": "./src/buyer-orders.ts",
     "./order-tracking": "./src/order-tracking.ts",
     "./exchange-rate": "./src/exchange-rate.ts",
+    "./currency-rates": "./src/currency-rates.ts",
     "./store-info": "./src/store-info.ts",
     "./product-events": "./src/product-events.ts",
     "./seller-contacts": "./src/seller-contacts.ts",

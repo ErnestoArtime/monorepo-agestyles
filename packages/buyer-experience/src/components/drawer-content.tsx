@@ -10,6 +10,7 @@ import { useHasCountryChoice } from "../context/region-context";
 import { useThemePreference, type ThemePreference } from "../context/theme-preference";
 import { useColorScheme } from "../hooks/use-color-scheme";
 import { useTopCategories } from "../hooks/use-top-categories";
+import { CurrencySwitch } from "./currency-switch";
 import { RegionSelector } from "./region-selector";
 import { buyerExit, buyerHref, buyerPath } from "../config";
 
@@ -216,6 +217,11 @@ export function DrawerContent(props: DrawerContentComponentProps) {
           {customer
             ? item("Mi cuenta", () => go(buyerHref("/(drawer)/(tabs)/account")), "user")
             : item("Iniciar sesión", () => go(buyerHref("/(drawer)/(tabs)/account/login")), "user")}
+        </View>
+
+        <View style={styles.section} accessibilityLabel="Moneda">
+          <Text style={styles.heading}>Moneda de los precios</Text>
+          <CurrencySwitch />
         </View>
 
         {hasCountryChoice ? (

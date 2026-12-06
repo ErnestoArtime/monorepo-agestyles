@@ -1,0 +1,21 @@
+import type { StoreClient } from "./transport";
+
+export {
+  priceLines,
+  cupToCharge,
+  type DisplayCurrency,
+} from "@agestyles/domain/currency";
+
+/** Public rates (AG-78): the platform's and the effective one of stores that have their own. */
+export type CurrencyRates = {
+  platform: { rate: number; source: string; updated_at: string; source_updated_at: string | null } | null;
+  stores: Record<string, { rate: number; basis: "platform" | "platform_adjusted" | "store"; rounding: number }>;
+};
+
+export async function getCurrencyRates(client: StoreClient): Promise<CurrencyRates | null> {
+  try {
+    return await client.fetch<CurrencyRates>("/store/agestyles/currency-rates");
+  } catch {
+    return null;
+  }
+}

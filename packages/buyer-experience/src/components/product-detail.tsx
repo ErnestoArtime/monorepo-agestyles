@@ -9,12 +9,12 @@ import { ProductExtras, StoreLink } from "./product-extras";
 import { CONTENT_MAX, useResponsive } from "../hooks/use-responsive";
 import { useCart } from "../context/cart-context";
 import { useRegion } from "../context/region-context";
-import { useCupRate } from "../hooks/use-cup-rate";
+import { useCurrency } from "../hooks/use-currency";
 import { useStoreDirectory } from "../hooks/use-store-directory";
 import { buildCatalogOrderUrl } from "@agestyles/api-client/sales-mode";
 import { formatPrice } from "../lib/format-price";
 import { sdk } from "../config";
-import { formatCupEquivalent, rateSourceLine } from "@agestyles/api-client/exchange-rate";
+import { rateSourceLine } from "@agestyles/api-client/exchange-rate";
 import { listProductOffers } from "@agestyles/api-client/offers";
 import { gaEvent } from "../lib/google-analytics";
 import { trackProductEvent } from "../lib/product-events";
@@ -58,7 +58,7 @@ export function ProductDetail(
   const router = useRouter();
   const { addToCart } = useCart();
   const { selectedRegion } = useRegion();
-  const cupRate = useCupRate();
+  const money = useCurrency();
   const productId = props.productId;
   const { isWideWeb } = useResponsive();
   // A wide browser shows the product page in two columns, like a web shop, and the
@@ -195,8 +195,18 @@ export function ProductDetail(
   }, [product]);
   const price = selectedOffer?.price?.amount;
   const currency = selectedOffer?.price?.currency_code ?? selectedRegion?.currency_code;
-  const cup = formatCupEquivalent(price, currency, cupRate);
-  const cupSource = cup ? rateSourceLine(cupRate) : null;
+  const priceLines = (currency ?? "").toLowerCase() === "usd" ? money.lines(price, selectedOffer?.seller.id) : null;
+  const platformRate = money.rates?.platform ?? null;
+  const ownRate = selectedOffer ? money.rates?.stores[selectedOffer.seller.id] : undefined;
+  const cup = priceLines?.secondary ?? null;
+  const cupSource = !priceLines
+    ? null
+    : ownRate
+      ? `Tasa de la tienda: ${ownRate.rate} CUP por USD`
+      : platformRate
+        ? rateSourceLine({ base_currency: "usd", currency_code: "cup", ...platformRate })
+        : null;
+
   const inStock = !!selectedOffer;
   // A store that only shows its catalog takes orders by WhatsApp instead of the cart (AG-80).
   const orderStore = useStoreDirectory().get(selectedOffer?.seller.id ?? "");
@@ -279,7 +289,7 @@ export function ProductDetail(
             <View style={[styles.priceSkeleton, { backgroundColor: color.placeholder }]} />
           ) : (
             <Text style={[styles.price, { color: color.text }]}>
-              {price === undefined ? "—" : formatPrice(price, currency)}
+              {price === undefined ? "—" : (priceLines?.primary ?? formatPrice(price, currency))}
             </Text>
           )}
           {cup && cupSource ? (

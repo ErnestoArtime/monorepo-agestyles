@@ -3,6 +3,7 @@ import { usePathname, useRouter, type Href } from "expo-router";
 import React, { useEffect, useMemo, useState } from "react";
 import { Platform, Pressable, StyleSheet, Text, View } from "react-native";
 import { BrandLockup } from "./brand-lockup";
+import { CurrencySwitch } from "./currency-switch";
 import { NotificationHeaderBell } from "./notification-header-bell";
 import { Colors } from "../constants/theme";
 import { useCart } from "../context/cart-context";
@@ -206,6 +207,7 @@ export function WebTopBar() {
               ? // Inside Negocio (AG-31): back to the managed store, keeping both sessions.
                 action(exit.label, "store", () => router.replace(exit.href), { text: exit.label })
               : null}
+            <CurrencySwitch compact />
             {action(theme.label, theme.icon, () => setPreference(theme.next))}
             <NotificationHeaderBell />
             {action("Favoritos", "heart", () =>

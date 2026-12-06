@@ -2,9 +2,9 @@ import { CartItem } from "../../../../components/cart-item";
 import { CartCoupon, plainCouponCode } from "../../../../components/cart-coupon";
 import { Loading } from "../../../../components/loading";
 import { useCart } from "../../../../context/cart-context";
-import { useCupRate } from "../../../../hooks/use-cup-rate";
+import { useCurrency } from "../../../../hooks/use-currency";
 import { formatPrice } from "../../../../lib/format-price";
-import { formatCupEquivalent, rateSourceLine } from "@agestyles/api-client/exchange-rate";
+import { rateSourceLine } from "@agestyles/api-client/exchange-rate";
 import { Icon } from "@agestyles/icons";
 import { Button, KeyValueRow, useUiTheme } from "@agestyles/ui-native";
 import { RateInfo } from "../../../../components/rate-info";
@@ -23,7 +23,7 @@ export default function CartScreen() {
   const { isWideWeb } = useResponsive();
   const router = useRouter();
   const { cart, updateItemQuantity, removeItem, loading } = useCart();
-  const cupRate = useCupRate();
+  const money = useCurrency();
 
   if (loading && !cart) return <Loading message="Cargando carrito…" />;
 
@@ -46,8 +46,15 @@ export default function CartScreen() {
   }
 
   const currency = cart.currency_code;
-  const cup = formatCupEquivalent(cart.total, currency, cupRate);
-  const cupSource = cup ? rateSourceLine(cupRate) : null;
+  // The cart can mix stores with different rates: here the platform's rate is a reference; the
+  // exact amount of each store is fixed when the order is placed.
+  const totalLines = (currency ?? "").toLowerCase() === "usd" ? money.lines(cart.total) : null;
+  const cup = totalLines?.secondary ?? null;
+  const platform = money.rates?.platform ?? null;
+  const cupSource =
+    cup && platform
+      ? rateSourceLine({ base_currency: "usd", currency_code: "cup", ...platform })
+      : null;
   const appliedCoupon = cart.promotions?.[0]?.code
     ? plainCouponCode(cart.promotions[0].code)
     : null;
@@ -103,17 +110,17 @@ export default function CartScreen() {
         {cart.shipping_total ? (
           <KeyValueRow label="Envío" value={formatPrice(cart.shipping_total, currency)} />
         ) : null}
-        <KeyValueRow label="Total" value={formatPrice(cart.total, currency)} emphasis />
+        <KeyValueRow label="Total" value={totalLines?.primary ?? formatPrice(cart.total, currency)} emphasis />
         {cup ? (
           cupSource ? (
             <RateInfo text={cupSource}>
               <Text style={[styles.cup, { color: color.muted }]}>
-                {cup} · referencia, se cobra en USD
+                {cup}{money.display === "usd" ? " · referencia" : ""}
               </Text>
             </RateInfo>
           ) : (
             <Text style={[styles.cup, { color: color.muted }]}>
-              {cup} · referencia, se cobra en USD
+              {cup}{money.display === "usd" ? " · referencia" : ""}
             </Text>
           )
         ) : null}
