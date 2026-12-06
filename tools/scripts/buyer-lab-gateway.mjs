@@ -86,6 +86,7 @@ const rules = [
   ["GET", /^\/store\/sellers\/sel_[a-z0-9]+$/i],
   ["GET", /^\/store\/catalog-comparison$/],
   ["GET", /^\/store\/agestyles\/exchange-rate$/],
+  ["GET", /^\/store\/agestyles\/currency-rates$/],
   [
     "GET",
     /^\/store\/agestyles\/(catalog|home|maintenance|shipping-options|store-info|store-directory|plans)$/,
