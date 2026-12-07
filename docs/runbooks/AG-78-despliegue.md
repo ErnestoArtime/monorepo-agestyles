@@ -1,6 +1,6 @@
 # AG-78 · Plan de despliegue (doble moneda CUP/USD)
 
-Preparado el 7 dic 2026 por claude. **Nada de esto se ha ejecutado**: cada paso de producción necesita la autorización expresa de Ernesto.
+Preparado el 7 dic 2026 por claude. **Paso 1 (API) ejecutado el 7 dic 2026** con autorización de Ernesto; gateways, webs y Android siguen sin hacer y necesitan su autorización.
 
 ## Estado de partida
 - Producción corre `5736a2c` (API GHCR `sha-5736a2cb…-run-47390020812`, digest `45bd60be…`). El worktree de despliegue `~/proyectos/agestyles-deploy` está en ese commit.
