@@ -7,6 +7,7 @@ import { Button } from "../ui/button";
 import { Colors } from "../../constants/theme";
 import { useColorScheme } from "../../hooks/use-color-scheme";
 import React, { useEffect, useRef, useState } from "react";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import {
   Keyboard,
   KeyboardAvoidingView,
@@ -72,6 +73,7 @@ export function DeliveryStep({
   const colorScheme = useColorScheme();
   const colors = Colors[colorScheme ?? "light"];
   const scrollViewRef = useRef<ScrollView>(null);
+  const insets = useSafeAreaInsets();
   const [isKeyboardVisible, setKeyboardVisible] = useState(false);
 
   // With saved addresses the customer just picks one; the form opens for a new one, or when the
@@ -257,18 +259,19 @@ export function DeliveryStep({
             </>
           )}
         </View>
-
-        {/* Button moved inside ScrollView for consistent behavior */}
-        <View
-          style={[
-            styles.buttonContainer,
-            wide && styles.buttonWide,
-            { backgroundColor: colors.background },
-          ]}
-        >
-          <Button title="Continuar" onPress={onNext} loading={loading} style={styles.button} />
-        </View>
       </ScrollView>
+
+      {/* Fixed under the form: the action is always in reach, without scrolling (map included). */}
+      <View
+        style={[
+          styles.buttonContainer,
+          wide && styles.buttonWide,
+          { backgroundColor: colors.background, borderTopColor: colors.icon + "30" },
+          !wide && { paddingBottom: insets.bottom + 12 },
+        ]}
+      >
+        <Button title="Continuar" onPress={onNext} loading={loading} />
+      </View>
     </KeyboardAvoidingView>
   );
 }
@@ -297,11 +300,11 @@ const styles = StyleSheet.create({
   sectionWide: { paddingHorizontal: 24, paddingTop: 14, paddingBottom: 0 },
   titleWide: { fontSize: 17, marginBottom: 10 },
   switchWide: { marginVertical: 6 },
-  buttonWide: { paddingTop: 6, paddingBottom: 16, paddingHorizontal: 24 },
+  buttonWide: { paddingVertical: 12, paddingHorizontal: 24 },
   buttonContainer: {
-    padding: 20,
-    paddingTop: 10,
-    paddingBottom: 30,
+    paddingHorizontal: 20,
+    paddingTop: 12,
+    borderTopWidth: StyleSheet.hairlineWidth,
   },
   sectionTitle: {
     fontSize: 20,
@@ -324,8 +327,5 @@ const styles = StyleSheet.create({
   switchLabel: {
     fontSize: 16,
     flex: 1,
-  },
-  button: {
-    marginTop: 8,
   },
 });

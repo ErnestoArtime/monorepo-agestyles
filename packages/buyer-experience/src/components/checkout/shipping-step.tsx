@@ -8,6 +8,7 @@ import { DELIVERY_UNAVAILABLE_LABEL } from "@agestyles/api-client/delivery";
 import type { ShippingOptions } from "@agestyles/api-client/store";
 import React from "react";
 import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 interface ShippingStepProps {
   shippingOptions: ShippingOptions;
@@ -30,6 +31,7 @@ export function ShippingStep({
   onBack,
   onNext,
 }: ShippingStepProps) {
+  const insets = useSafeAreaInsets();
   const colorScheme = useColorScheme();
   const colors = Colors[colorScheme ?? "light"];
 
@@ -105,6 +107,7 @@ export function ShippingStep({
         style={[
           styles.buttonContainer,
           { backgroundColor: colors.background, borderTopColor: colors.icon + "30" },
+          { paddingBottom: insets.bottom + 12 },
         ]}
       >
         <View style={styles.buttonRow}>
@@ -133,8 +136,8 @@ const styles = StyleSheet.create({
     padding: 20,
   },
   buttonContainer: {
-    padding: 20,
-    paddingBottom: 30,
+    paddingHorizontal: 20,
+    paddingTop: 12,
     borderTopWidth: 1,
   },
   sectionTitle: {

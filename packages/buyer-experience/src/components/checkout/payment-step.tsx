@@ -9,6 +9,7 @@ import { Icon } from "@agestyles/icons";
 import type { HttpTypes } from "@medusajs/types";
 import React from "react";
 import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useResponsive } from "../../hooks/use-responsive";
 
 interface PaymentStepProps {
@@ -32,6 +33,7 @@ export function PaymentStep({
   onPlaceOrder,
   onCartChanged,
 }: PaymentStepProps) {
+  const insets = useSafeAreaInsets();
   const { isWideWeb } = useResponsive();
   const colorScheme = useColorScheme();
   const colors = Colors[colorScheme ?? "light"];
@@ -136,6 +138,7 @@ export function PaymentStep({
         style={[
           styles.buttonContainer,
           { backgroundColor: colors.background, borderTopColor: colors.icon + "30" },
+          { paddingBottom: insets.bottom + 12 },
         ]}
       >
         <View style={styles.buttonRow}>
@@ -164,8 +167,8 @@ const styles = StyleSheet.create({
     padding: 20,
   },
   buttonContainer: {
-    padding: 20,
-    paddingBottom: 30,
+    paddingHorizontal: 20,
+    paddingTop: 12,
     borderTopWidth: 1,
   },
   sectionTitle: {
