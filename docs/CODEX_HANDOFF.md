@@ -2527,3 +2527,8 @@ A raíz de capturas de Ernesto en producción (Tienda dentro de Negocio):
 - Comprobante con `currency_code: cup`: se compara con el importe congelado (tolerancia 1 %) al enviarlo (`manual-payments/route.ts`) y al verificar (`admin/manual-payments/[id]/verify/route.ts`). Fuera de tolerancia se rechaza al enviar; el diseño decía «marcado», elegí rechazar para no dejar comprobantes imposibles de verificar. Revisad si preferís marcarlo.
 - Tienda: «Pagar en USD / CUP» en `order-payment.tsx`; gateway de Tienda con la ruta nueva (redesplegar).
 - Sin probar con API real ni en navegador; `tsc` de mi copia falla por `node_modules` desfasado (zod, expo-image-picker), no por este cambio. Para revisar: ¿`updateOrders(id, {metadata})` conserva el resto del metadata?
+
+## 7 dic 2026 · claude · AG-78 fase 3 (entregas y panel en CUP; falta `cup_price`)
+- Entregas: `DeliveryTariff.currency` (`packages/domain/src/delivery.ts`), `tariffToUsd`; `cartDeliveryContext` (`apps/commerce-api/src/lib/delivery.ts`) convierte con la tasa de la tienda (precios propios) o de la plataforma (marketplace). Sin tasa se omite la ubicación (no hay entrega a domicilio). Editor con selector USD/CUP (`delivery-tariff-editor.tsx`, sirve también a Administración › Entregas).
+- Panel: `lib/analytics-cup.ts` y campo `cup` en `/vendor/agestyles/analytics`; sección en `app/analytics.tsx`. Solo pedidos online.
+- No hecho: `cup_price` por oferta. Revisad: la tarifa guardada antes no tiene `currency` y cuenta como USD.

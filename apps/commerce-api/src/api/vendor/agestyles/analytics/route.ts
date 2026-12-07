@@ -13,6 +13,8 @@ import {
   type TrafficEvent,
   type TrafficProduct,
 } from "../../../../lib/analytics";
+import { buildCupSummary } from "../../../../lib/analytics-cup";
+import { readStoreCurrency } from "../../../../lib/store-currency";
 import {
   commissionsService,
   queryGraph,
@@ -33,6 +35,7 @@ const ORDER_FIELDS = [
   "created_at",
   "status",
   "currency_code",
+  "metadata",
   "items.product_id",
   "items.product_title",
   "items.title",
@@ -269,5 +272,15 @@ export async function GET(req: Request, res: MedusaResponse) {
     trafficEvents,
     trafficProducts,
   });
-  res.json(result);
+  // AG-78: sales in CUP (frozen rate for orders paid in CUP, equivalent for the rest).
+  const rules = await import("@agestyles/domain/currency");
+  const currency = await readStoreCurrency(req.scope, sellerId).catch(() => null);
+  const cup = buildCupSummary(
+    periodOrders as never[],
+    currency?.effective ?? null,
+    currency?.settings.rounding ?? 5,
+    rules.readSettlement,
+    rules.cupToCharge,
+  );
+  res.json({ ...result, cup });
 }

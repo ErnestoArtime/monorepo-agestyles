@@ -66,7 +66,16 @@ type Analytics = {
   agents:
     { agent_id: string; name: string; count: number; amount: number; commission: number }[] | null;
   thresholds: { stale_days: number; cover_days: number };
+  /** AG-78: online sales in CUP; frozen rate for orders paid in CUP, equivalent for the rest. */
+  cup?: {
+    rate: number | null;
+    paid: { count: number; usd: number; cup: number };
+    equivalent: { count: number; usd: number; cup: number | null };
+  };
 };
+
+const pesos = (value: number) =>
+  `${new Intl.NumberFormat("es-ES", { maximumFractionDigits: 0 }).format(value)} CUP`;
 
 type Period = "7" | "30" | "90" | "month";
 const PERIODS: { value: Period; label: string }[] = [
@@ -187,6 +196,28 @@ export default function AnalyticsScreen() {
             <Kpi label="Ticket medio" value={money(data.sales.average_ticket)} />
             <Kpi label="Unidades vendidas" value={String(data.sales.units)} />
           </CardGrid>
+
+          {data.cup && (data.cup.paid.count > 0 || data.cup.rate) ? (
+            <Section title="En pesos cubanos (CUP)">
+              <CardGrid minColumnWidth={200} maxColumns={3}>
+                <Kpi
+                  label="Cobrado en CUP"
+                  value={pesos(data.cup.paid.cup)}
+                  detail={`${data.cup.paid.count} ${data.cup.paid.count === 1 ? "pedido" : "pedidos"} · con la tasa fijada en cada uno (${money(data.cup.paid.usd)})`}
+                />
+                {data.cup.equivalent.cup !== null ? (
+                  <Kpi
+                    label="Resto, equivalente"
+                    value={pesos(data.cup.equivalent.cup)}
+                    detail={`${data.cup.equivalent.count} ${data.cup.equivalent.count === 1 ? "pedido" : "pedidos"} (${money(data.cup.equivalent.usd)}) a ${data.cup.rate} CUP por USD hoy`}
+                  />
+                ) : null}
+              </CardGrid>
+              <Text style={styles.cupNote}>
+                Solo pedidos online. Las comisiones y los planes siguen en USD.
+              </Text>
+            </Section>
+          ) : null}
 
           <Section title="Ventas por día">
             <View style={styles.chart} accessibilityLabel="Gráfico de ventas por día">
@@ -517,6 +548,13 @@ export default function AnalyticsScreen() {
 const createStyles = (theme: ReturnType<typeof useBusinessTheme>) =>
   StyleSheet.create({
     toolbar: { marginBottom: 14 },
+    cupNote: {
+      color: theme.muted,
+      fontSize: 13,
+      lineHeight: 18,
+      paddingHorizontal: 14,
+      paddingBottom: 12,
+    },
     kpi: {
       padding: 16,
       gap: 4,
