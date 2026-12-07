@@ -2549,3 +2549,10 @@ A raíz de capturas de Ernesto en producción (Tienda dentro de Negocio):
 - Comprobado: `healthy`, `/health` 200, `currency-rates` en local devuelve la tasa 975 (elTOQUE), catálogo por gateway 200, Tienda y Catálogo 200, sin errores en el registro. La ruta nueva responde 404 por el gateway: los gateways siguen en `5736a2c`, así que los usuarios no ven cambios.
 - CI: estaba rojo por `cross-spawn` (corregido, 7.1.1) y después falló dos veces el paso de Lighthouse sin informes; pasó al tercer intento sin tocar el Catálogo (intermitente, causa sin identificar). Quedan las anotaciones de diagnóstico en `ci.yml`.
 - Pendiente: gateways, webs Tienda/Negocio, APK, revisión B1 y revisión cruzada. **Disco del VPS al 99 % (≈2,6 GB libres)**: no compilar las webs sin liberar espacio.
+
+## 7 dic 2026 · claude · AG-78: gateways y webs publicados
+- Ernesto pidió publicar sabiendo que la revisión legal B1 y la revisión cruzada siguen pendientes.
+- `docker builder prune -f` (solo caché de compilación, 6,1 GB; quedan ≈7,8 GB libres, 96 %).
+- `agestyles-deploy` en `f9d3ec4`; recreados buyer/seller/admin gateway (`--no-deps --force-recreate`). Webs Tienda y Negocio exportadas con la configuración de producción (mismas URL que las anteriores) y publicadas. Vuelta atrás: `agestyles/{buyer,seller}-web:rollback-before-ag78`; gateways con `checkout --detach 5736a2c`; API con `compose.env.before-ag78`.
+- Comprobado: tasas por gateway 200 (975 CUP/USD), rutas nuevas con sesión obligatoria (401), Tienda en Chromium escritorio y móvil con selector USD/CUP que cambia los precios, sin errores de página. **Sin comprobar:** pantallas con sesión (Moneda y tasa, Precios fijos, Administración › Moneda, pago en CUP) en producción; APK sin generar.
+- Detalle cosmético: en la barra superior de escritorio el selector USD/CUP queda unos píxeles más alto que los iconos.
