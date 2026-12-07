@@ -476,6 +476,8 @@ jobs:
           if [[ "${ready}" != "200" ]]; then
             echo "Storefront did not become ready; got ${ready}." >&2
             cat /tmp/agestyles-storefront-ci.log
+            # Job logs need authentication: keep the tail readable as one annotation.
+            echo "::error title=Storefront not ready (HTTP ${ready})::$(tail -c 1500 /tmp/agestyles-storefront-ci.log | tr '\n' ' ' | sed 's/%/%25/g')"
             exit 1
           fi
           mkdir -p /tmp/agestyles-lighthouse
