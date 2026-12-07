@@ -2556,3 +2556,8 @@ A raíz de capturas de Ernesto en producción (Tienda dentro de Negocio):
 - `agestyles-deploy` en `f9d3ec4`; recreados buyer/seller/admin gateway (`--no-deps --force-recreate`). Webs Tienda y Negocio exportadas con la configuración de producción (mismas URL que las anteriores) y publicadas. Vuelta atrás: `agestyles/{buyer,seller}-web:rollback-before-ag78`; gateways con `checkout --detach 5736a2c`; API con `compose.env.before-ag78`.
 - Comprobado: tasas por gateway 200 (975 CUP/USD), rutas nuevas con sesión obligatoria (401), Tienda en Chromium escritorio y móvil con selector USD/CUP que cambia los precios, sin errores de página. **Sin comprobar:** pantallas con sesión (Moneda y tasa, Precios fijos, Administración › Moneda, pago en CUP) en producción; APK sin generar.
 - Detalle cosmético: en la barra superior de escritorio el selector USD/CUP queda unos píxeles más alto que los iconos.
+
+## 7 dic 2026 · claude · Pago con botones fijos y APK 1.6.0 / 1.4.0
+- Tienda: «Continuar» del paso de entrega fuera del scroll (franja fija como Envío y Pago, con el área segura) — `954851d`. Probado en Chromium a 390×780 con carrito simulado; falta verlo en teléfono con teclado y mapa. **La web publicada de Tienda aún no lo tiene.**
+- APK ARM64 desde `954851d`, mismas firmas, Firebase y proyecto Expo (script en `~/.local/share/agestyles-deploy/apk-20261207/`): Tienda 1.6.0 (11) `9ed8b9e7…` y Negocio 1.4.0 (10) `a1e4dd50…`. Copias en `~/.local/share/agestyles-deploy/apks/`. **No publicadas en Descargas** ni enlazadas en la web, a la espera de las pruebas de Ernesto.
+- Nota: el `node_modules` de `monorepo-agestyles-claude` quedó vacío (lo purgó un `pnpm install` con pnpm 9); reinstalar con `pnpm@10.34.9` antes de volver a probar allí.
