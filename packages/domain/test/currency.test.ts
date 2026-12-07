@@ -58,7 +58,7 @@ v = validateSellerCurrency({ follow_platform: true, adjust_pct: -2, cup_per_usd:
 assert.ok(v.ok && v.settings.cup_per_usd === null && v.settings.adjust_pct === -2);
 
 // Whatever is stored is cleaned up.
-assert.deepEqual(normalizeSellerCurrency(null), DEFAULT_SELLER_CURRENCY);
+assert.deepEqual(normalizeSellerCurrency(null), { ...DEFAULT_SELLER_CURRENCY, cup_prices: {} });
 assert.equal(
   normalizeSellerCurrency({ follow_platform: false }).follow_platform,
   true,
@@ -125,4 +125,21 @@ console.log("currency: ok");
   assert.equal(proofMatches(4100, snap), false);
   // A later rate change cannot alter what was frozen: the snapshot carries its own rate.
   assert.equal(snap.rate, 400);
+}
+
+// AG-78 cup_price: a fixed CUP price replaces usd × rate, in the price lines and the settlement.
+{
+  const { priceLines, buildSettlement, normalizeCupPrices, normalizeSellerCurrency } =
+    await import("../src/currency.ts");
+  assert.equal(priceLines(10, "cup", 400, 5, 3500)?.primary.startsWith("3.500"), true);
+  assert.equal(priceLines(10, "cup", 400, 5)?.primary.startsWith("4.000"), true);
+  // 2 USD at a fixed 700 CUP each, the rest (3 USD) follows the rate: 1200 + 1400.
+  const snap = buildSettlement(5, { rate: 400, basis: "platform" }, 5, new Date(), {
+    usd: 2,
+    cup: 1400,
+  });
+  assert.equal(snap?.amount, 2600);
+  assert.equal(snap?.fixed_cup, 1400);
+  assert.deepEqual(normalizeCupPrices({ a: 700.4, b: -1, c: "x", d: 2_000_000 }), { a: 700 });
+  assert.deepEqual(normalizeSellerCurrency({ cup_prices: { a: 700 } }).cup_prices, { a: 700 });
 }

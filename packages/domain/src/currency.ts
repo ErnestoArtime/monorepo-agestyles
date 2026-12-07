@@ -18,7 +18,23 @@ export type SellerCurrencySettings = {
   cup_per_usd: number | null;
   /** CUP amounts to charge are rounded to this step (1, 5, 10, 50, 100). */
   rounding: number;
+  /** Fixed CUP price per unit of an offer (offer id → CUP); wins over `usd × rate`. */
+  cup_prices?: Record<string, number>;
 };
+
+export const MAX_CUP_PRICE = 1_000_000;
+export const MAX_CUP_PRICES = 500;
+
+/** Keeps the valid entries of a stored map of fixed CUP prices. */
+export function normalizeCupPrices(raw: unknown): Record<string, number> {
+  const out: Record<string, number> = {};
+  if (!raw || typeof raw !== "object") return out;
+  for (const [id, value] of Object.entries(raw as Record<string, unknown>)) {
+    if (Object.keys(out).length >= MAX_CUP_PRICES) break;
+    if (finite(value) && value > 0 && value <= MAX_CUP_PRICE) out[id] = Math.round(value);
+  }
+  return out;
+}
 
 export const DEFAULT_SELLER_CURRENCY: SellerCurrencySettings = {
   follow_platform: true,
@@ -56,6 +72,7 @@ export function normalizeSellerCurrency(raw: unknown): SellerCurrencySettings {
     adjust_pct: adjust,
     cup_per_usd: own,
     rounding: rounding ?? DEFAULT_SELLER_CURRENCY.rounding,
+    cup_prices: normalizeCupPrices(value.cup_prices),
   };
 }
 
@@ -163,10 +180,17 @@ export function priceLines(
   currency: DisplayCurrency,
   rate: number | null | undefined,
   rounding = 1,
+  /** A fixed CUP price set by the store for this offer: it replaces `usd × rate`. */
+  fixedCup?: number | null,
 ): { primary: string; secondary: string | null } | null {
   if (usd == null || !finite(usd) || usd < 0) return null;
   const dollars = `${new Intl.NumberFormat("es-ES", { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(usd)} USD`;
-  const cup = rate && rate > 0 ? cupToCharge(usd, rate, rounding) : null;
+  const cup =
+    fixedCup && fixedCup > 0
+      ? fixedCup
+      : rate && rate > 0
+        ? cupToCharge(usd, rate, rounding)
+        : null;
   const pesos =
     cup === null
       ? null
@@ -184,6 +208,8 @@ export type SettlementSnapshot = {
   /** CUP the buyer has to pay. */
   amount: number;
   basis: EffectiveRate["basis"];
+  /** Part of `amount` that comes from fixed CUP prices of offers (not from the rate). */
+  fixed_cup?: number;
   locked_at: string;
   valid_until: string;
 };
@@ -193,10 +219,16 @@ export function buildSettlement(
   effective: EffectiveRate,
   rounding: number,
   now: Date = new Date(),
+  /** Lines with a fixed CUP price: their USD value leaves the rate part, their CUP is added. */
+  fixed?: { usd: number; cup: number } | null,
 ): SettlementSnapshot | null {
-  const amount = cupToCharge(usd, effective.rate, rounding);
-  if (amount === null) return null;
+  if (!finite(usd) || usd < 0) return null;
+  const rest = Math.max(0, usd - (fixed?.usd ?? 0));
+  const converted = cupToCharge(rest, effective.rate, rounding);
+  if (converted === null) return null;
+  const amount = converted + (fixed?.cup ?? 0);
   return {
+    ...(fixed && fixed.cup > 0 ? { fixed_cup: fixed.cup } : {}),
     currency: "cup",
     usd,
     rate: effective.rate,

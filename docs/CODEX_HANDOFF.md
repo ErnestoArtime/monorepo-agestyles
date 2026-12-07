@@ -2532,3 +2532,9 @@ A raíz de capturas de Ernesto en producción (Tienda dentro de Negocio):
 - Entregas: `DeliveryTariff.currency` (`packages/domain/src/delivery.ts`), `tariffToUsd`; `cartDeliveryContext` (`apps/commerce-api/src/lib/delivery.ts`) convierte con la tasa de la tienda (precios propios) o de la plataforma (marketplace). Sin tasa se omite la ubicación (no hay entrega a domicilio). Editor con selector USD/CUP (`delivery-tariff-editor.tsx`, sirve también a Administración › Entregas).
 - Panel: `lib/analytics-cup.ts` y campo `cup` en `/vendor/agestyles/analytics`; sección en `app/analytics.tsx`. Solo pedidos online.
 - No hecho: `cup_price` por oferta. Revisad: la tarifa guardada antes no tiene `currency` y cuenta como USD.
+
+## 7 dic 2026 · claude · AG-78 `cup_price` por oferta
+- Guardado en `seller.metadata.agestyles_currency.cup_prices` (id de oferta → CUP por unidad; máx. 500, 1–1.000.000), no en la oferta de Mercur. `writeStoreCurrency` los conserva al guardar la tasa. Ruta `/vendor/agestyles/cup-prices` (GET lista, POST fija o quita; solo dueño/gestor; comprueba que la oferta es de la tienda). Gateway del vendedor actualizado.
+- Comprador: `offer_prices` en `/store/agestyles/currency-rates`; `priceLines(..., fixedCup)`; ficha de producto lo usa. Tarjeta y carrito no (siguen con la tasa).
+- Pago: `chooseSettlement` suma `cup_price × cantidad` de las líneas con `metadata.offer_id` fijado y convierte solo el resto del total USD (`buildSettlement(..., fixed)`, `fixed_cup` en el snapshot). Revisad: descuentos y envío van dentro del resto en USD; las líneas fijas usan `unit_price × cantidad` para restarse.
+- Sin probar con API real ni en navegador.

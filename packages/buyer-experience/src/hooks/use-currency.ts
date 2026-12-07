@@ -52,6 +52,7 @@ export type Currency = {
   lines: (
     usd: number | null | undefined,
     sellerId?: string | null,
+    offerId?: string | null,
   ) => { primary: string; secondary: string | null } | null;
 };
 
@@ -78,11 +79,12 @@ export function useCurrency(): Currency {
     [rates],
   );
   const lines = useCallback<Currency["lines"]>(
-    (usd, sellerId) => {
+    (usd, sellerId, offerId) => {
       const found = rateFor(sellerId);
-      return priceLines(usd, display, found?.rate, found?.rounding ?? 1);
+      const fixed = offerId ? rates?.offer_prices?.[offerId] : undefined;
+      return priceLines(usd, display, found?.rate, found?.rounding ?? 1, fixed);
     },
-    [rateFor, display],
+    [rateFor, rates, display],
   );
   return { display, setDisplay, available: Boolean(rates?.platform), rates, rateFor, lines };
 }

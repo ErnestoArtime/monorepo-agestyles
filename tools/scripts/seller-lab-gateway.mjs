@@ -74,7 +74,7 @@ const rules = [
   ["GET POST", /^\/vendor\/sellers\/me$/],
   [
     "GET POST",
-    /^\/vendor\/agestyles\/(store-home|store-sections|store-info|category-requests|delivery|sales-mode|coupons|referrals|store-template|subdomain|currency)$/,
+    /^\/vendor\/agestyles\/(store-home|store-sections|store-info|category-requests|delivery|sales-mode|coupons|referrals|store-template|subdomain|currency|cup-prices)$/,
   ],
   ["GET", /^\/vendor\/agestyles\/analytics$/],
   // What the store's plan includes (AG-82); every module route is also checked by the API.

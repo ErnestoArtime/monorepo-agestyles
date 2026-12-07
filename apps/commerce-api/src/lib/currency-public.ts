@@ -11,6 +11,8 @@ export type PublicCurrencyRates = {
   } | null;
   /** Only stores whose rate or rounding differs from the platform's defaults. */
   stores: Record<string, { rate: number; basis: EffectiveRate["basis"]; rounding: number }>;
+  /** Fixed CUP price per unit of an offer, set by its store (offer id → CUP). */
+  offer_prices: Record<string, number>;
 };
 
 type Exchange = {
@@ -29,11 +31,13 @@ export async function buildPublicRates(
 ): Promise<PublicCurrencyRates> {
   const rules = await import("@agestyles/domain/currency");
   const stores: PublicCurrencyRates["stores"] = {};
+  const offerPrices: Record<string, number> = {};
   if (exchange) {
     for (const seller of sellers) {
       const stored = seller.metadata?.agestyles_currency;
       if (!stored) continue;
       const settings = rules.normalizeSellerCurrency(stored);
+      Object.assign(offerPrices, settings.cup_prices);
       const effective = rules.effectiveRate(exchange.rate, settings, allowStoreRates);
       if (!effective) continue;
       if (
@@ -58,5 +62,6 @@ export async function buildPublicRates(
         }
       : null,
     stores,
+    offer_prices: offerPrices,
   };
 }

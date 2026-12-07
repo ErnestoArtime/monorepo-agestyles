@@ -1,5 +1,5 @@
 import { AppSwitch, Button, PillGroup } from "@agestyles/ui-native";
-import { Stack } from "expo-router";
+import { Link, Stack } from "expo-router";
 import { useCallback, useEffect, useState } from "react";
 import { StyleSheet, Text, TextInput, View } from "react-native";
 import { OperationList, Section } from "../components/operation-list";
@@ -216,6 +216,18 @@ export default function StoreCurrencyScreen() {
                 Los importes en CUP que paga el comprador se redondean a múltiplos de {rounding}{" "}
                 CUP. La tasa no se redondea.
               </Text>
+            </View>
+          </Section>
+
+          <Section title="Precios fijos por artículo">
+            <View style={styles.form}>
+              <Text style={styles.hint}>
+                Si quieres cobrar un artículo a un precio redondo en CUP, fíjalo aparte: no sigue la
+                tasa.
+              </Text>
+              <Link href="/cup-prices" style={styles.hint}>
+                Fijar precios en CUP
+              </Link>
             </View>
           </Section>
 

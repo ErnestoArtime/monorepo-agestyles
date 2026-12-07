@@ -35,5 +35,13 @@ test("a rate out of the band is ignored; with the switch off own rates are ignor
 });
 
 test("without a platform rate there is nothing to show", async () => {
-  assert.deepEqual(await buildPublicRates(null, true, sellers), { platform: null, stores: {} });
+  assert.deepEqual(await buildPublicRates(null, true, sellers), { platform: null, stores: {}, offer_prices: {} });
+});
+
+test("fixed CUP prices of offers are published even when the store follows the platform", async () => {
+  const rates = await buildPublicRates(exchange, true, [
+    { id: "sel_a", metadata: { agestyles_currency: { cup_prices: { off_1: 3500, off_2: -4 } } } },
+  ]);
+  assert.deepEqual(rates.offer_prices, { off_1: 3500 });
+  assert.deepEqual(rates.stores, {});
 });

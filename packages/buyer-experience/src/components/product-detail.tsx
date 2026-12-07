@@ -196,17 +196,22 @@ export function ProductDetail(
   const price = selectedOffer?.price?.amount;
   const currency = selectedOffer?.price?.currency_code ?? selectedRegion?.currency_code;
   const priceLines =
-    (currency ?? "").toLowerCase() === "usd" ? money.lines(price, selectedOffer?.seller.id) : null;
+    (currency ?? "").toLowerCase() === "usd"
+      ? money.lines(price, selectedOffer?.seller.id, selectedOffer?.id)
+      : null;
   const platformRate = money.rates?.platform ?? null;
   const ownRate = selectedOffer ? money.rates?.stores[selectedOffer.seller.id] : undefined;
   const cup = priceLines?.secondary ?? null;
+  const fixedCup = Boolean(selectedOffer && money.rates?.offer_prices?.[selectedOffer.id]);
   const cupSource = !priceLines
     ? null
-    : ownRate
-      ? `Tasa de la tienda: ${ownRate.rate} CUP por USD`
-      : platformRate
-        ? rateSourceLine({ base_currency: "usd", currency_code: "cup", ...platformRate })
-        : null;
+    : fixedCup
+      ? "Precio en CUP fijado por la tienda"
+      : ownRate
+        ? `Tasa de la tienda: ${ownRate.rate} CUP por USD`
+        : platformRate
+          ? rateSourceLine({ base_currency: "usd", currency_code: "cup", ...platformRate })
+          : null;
 
   const inStock = !!selectedOffer;
   // A store that only shows its catalog takes orders by WhatsApp instead of the cart (AG-80).

@@ -14,6 +14,8 @@ export type CurrencyRates = {
     string,
     { rate: number; basis: "platform" | "platform_adjusted" | "store"; rounding: number }
   >;
+  /** Fixed CUP price per unit of an offer, set by its store (offer id → CUP). */
+  offer_prices?: Record<string, number>;
 };
 
 export async function getCurrencyRates(client: StoreClient): Promise<CurrencyRates | null> {

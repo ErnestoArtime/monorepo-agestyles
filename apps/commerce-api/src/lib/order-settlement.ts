@@ -1,5 +1,5 @@
 import type { MedusaContainer } from "@medusajs/framework/types";
-import { MedusaError, Modules } from "@medusajs/framework/utils";
+import { ContainerRegistrationKeys, MedusaError, Modules } from "@medusajs/framework/utils";
 import type { SettlementSnapshot } from "@agestyles/domain/currency" with {
   "resolution-mode": "import",
 };
@@ -15,6 +15,11 @@ type OrderRow = {
   id: string;
   total: number;
   currency_code: string;
+  metadata?: Record<string, unknown> | null;
+};
+type OrderItem = {
+  quantity?: number | string;
+  unit_price?: number | string;
   metadata?: Record<string, unknown> | null;
 };
 type OrderService = {
@@ -75,10 +80,36 @@ export async function chooseSettlement(
       "Todavía no hay tasa para pagar en CUP. Paga en USD o inténtalo más tarde.",
     );
   }
+  // Lines whose offer has a fixed CUP price (AG-78) keep it instead of `usd × rate`.
+  const fixedPrices = view.settings.cup_prices ?? {};
+  const fixed = { usd: 0, cup: 0 };
+  const { data: found } = await (
+    scope.resolve(ContainerRegistrationKeys.QUERY) as unknown as {
+      graph(input: {
+        entity: string;
+        fields: string[];
+        filters: Record<string, unknown>;
+      }): Promise<{ data: { items?: OrderItem[] }[] }>;
+    }
+  ).graph({
+    entity: "order",
+    fields: ["id", "items.quantity", "items.unit_price", "items.metadata"],
+    filters: { id: orderId },
+  });
+  for (const item of found[0]?.items ?? []) {
+    const offerId = item.metadata?.offer_id;
+    const price = typeof offerId === "string" ? fixedPrices[offerId] : undefined;
+    if (!price) continue;
+    const quantity = Number(item.quantity) || 0;
+    fixed.usd += Number(item.unit_price) * quantity;
+    fixed.cup += price * quantity;
+  }
   const snapshot = rules.buildSettlement(
     Number(order.total),
     view.effective,
     view.settings.rounding,
+    new Date(),
+    fixed.cup > 0 ? fixed : null,
   );
   if (!snapshot) {
     throw new MedusaError(MedusaError.Types.INVALID_DATA, "No se pudo calcular el importe en CUP.");
