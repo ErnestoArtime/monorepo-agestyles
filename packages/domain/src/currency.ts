@@ -225,3 +225,24 @@ export function settlementExpired(
 /** Convenience: the platform's published rate as a plain number. */
 export const platformRateOf = (rate: CupExchangeRate | null | undefined): number | null =>
   rate && rate.rate > 0 ? rate.rate : null;
+
+/** Reads the frozen CUP amount out of an order's metadata; anything malformed counts as none. */
+export function readSettlement(metadata: unknown): SettlementSnapshot | null {
+  const raw =
+    metadata && typeof metadata === "object"
+      ? (metadata as Record<string, unknown>).agestyles_settlement
+      : null;
+  if (!raw || typeof raw !== "object") return null;
+  const s = raw as Record<string, unknown>;
+  if (
+    s.currency !== "cup" ||
+    !finite(s.usd as number) ||
+    !(Number(s.rate) > 0) ||
+    !(Number(s.amount) > 0) ||
+    typeof s.valid_until !== "string" ||
+    typeof s.locked_at !== "string"
+  ) {
+    return null;
+  }
+  return s as unknown as SettlementSnapshot;
+}

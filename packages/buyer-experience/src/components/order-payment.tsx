@@ -1,7 +1,10 @@
 import {
+  getOrderSettlement,
   listOrderPayments,
+  setOrderSettlement,
   submitOrderPayment,
   type ManualPaymentMethod,
+  type OrderSettlement,
   type ManualPaymentProof,
 } from "@agestyles/api-client/manual-payments";
 import type { BuyerOrderGroupDetail } from "@agestyles/api-client/buyer-orders";
@@ -32,6 +35,8 @@ export function OrderPayment({ order }: { order: Order }) {
   const [proofs, setProofs] = useState<ManualPaymentProof[] | null>(null);
   const [whatsapp, setWhatsApp] = useState<string | null>(null);
   const [failedToLoad, setFailedToLoad] = useState(false);
+  const [settlement, setSettlement] = useState<OrderSettlement | null>(null);
+  const [choosing, setChoosing] = useState(false);
   const [editing, setEditing] = useState(false);
   const [method, setMethod] = useState<ManualPaymentMethod>("transfer");
   const [reference, setReference] = useState("");
@@ -66,6 +71,12 @@ export function OrderPayment({ order }: { order: Order }) {
   }, [loadProofs]);
 
   useEffect(() => {
+    void getOrderSettlement(sdk.client, order.id)
+      .then((result) => setSettlement(result.settlement))
+      .catch(() => undefined);
+  }, [order.id]);
+
+  useEffect(() => {
     if (!sellerId || !canSubmit) return;
     let active = true;
     void listSellerContacts(sdk.client, [sellerId])
@@ -94,6 +105,24 @@ export function OrderPayment({ order }: { order: Order }) {
     proofs?.find((item) => item.status === "pending") ??
     proofs?.[0];
   const maySend = canSubmit && proofs && !failedToLoad && (!proof || proof.status === "rejected");
+
+  async function chooseCurrency(currency: "usd" | "cup") {
+    if (choosing || (currency === "cup") === Boolean(settlement)) return;
+    setChoosing(true);
+    setError("");
+    try {
+      const result = await setOrderSettlement(sdk.client, order.id, currency);
+      setSettlement(result.settlement);
+    } catch (caught) {
+      setError(
+        caught instanceof Error && caught.message
+          ? caught.message
+          : "No se pudo cambiar la moneda de pago.",
+      );
+    } finally {
+      setChoosing(false);
+    }
+  }
 
   async function pickImage() {
     setError("");
@@ -136,8 +165,10 @@ export function OrderPayment({ order }: { order: Order }) {
       const { manual_payment } = await submitOrderPayment(sdk.client, order.id, {
         reference: reference.trim(),
         method,
-        amount: (Math.round(Number(order.total) * 100) / 100).toFixed(2),
-        currency_code: order.currency_code,
+        amount: (
+          Math.round((settlement ? settlement.amount : Number(order.total)) * 100) / 100
+        ).toFixed(2),
+        currency_code: settlement ? "cup" : order.currency_code,
         receipt_image_base64: attachment.image,
       });
       setProofs((previous) => [manual_payment, ...(previous ?? [])]);
@@ -164,6 +195,30 @@ export function OrderPayment({ order }: { order: Order }) {
         label="Importe de esta tienda"
         value={`${formatPrice(order.total, order.currency_code)} ${order.currency_code.toUpperCase()}`}
       />
+      {maySend ? (
+        <>
+          <PillGroup
+            accessibilityLabel="Moneda de pago"
+            options={[
+              { value: "usd", label: "Pagar en USD", disabled: choosing || sending },
+              { value: "cup", label: "Pagar en CUP", disabled: choosing || sending },
+            ]}
+            value={settlement ? "cup" : "usd"}
+            onChange={(value) => void chooseCurrency(value as "usd" | "cup")}
+          />
+          {settlement ? (
+            <>
+              <KeyValueRow
+                label="Importe a pagar"
+                value={`${new Intl.NumberFormat("es-ES", { maximumFractionDigits: 0 }).format(settlement.amount)} CUP`}
+              />
+              <Text style={{ color: colors.icon }}>
+                {`Tasa fijada: ${settlement.rate} CUP por USD. El importe no cambia aunque la tasa varíe; válido hasta ${new Date(settlement.valid_until).toLocaleString("es-ES")}.`}
+              </Text>
+            </>
+          ) : null}
+        </>
+      ) : null}
       {proof ? (
         <View accessibilityLiveRegion="polite" style={styles.status}>
           {proof.status === "verified" ? (

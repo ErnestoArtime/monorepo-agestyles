@@ -119,6 +119,8 @@ const rules = [
   // Payment proofs for one of the customer's own orders (P1 fix): the server forces a
   // customer actor (AUTHENTICATE) and only returns proofs of orders that belong to them.
   ["GET POST", /^\/store\/orders\/order_[a-z0-9]+\/manual-payments$/i],
+  // AG-78: pay an order in USD or CUP (the CUP amount is frozen in the order).
+  ["GET POST", /^\/store\/orders\/order_[a-z0-9]+\/settlement$/i],
   // Notifications (AG-19): inbox, push devices and channel preferences of the signed-in customer.
   ["GET", /^\/store\/agestyles\/notifications$/],
   ["POST", /^\/store\/agestyles\/notifications\/read$/],

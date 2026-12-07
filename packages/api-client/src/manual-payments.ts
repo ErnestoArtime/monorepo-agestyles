@@ -31,3 +31,27 @@ export function submitOrderPayment(
     body,
   });
 }
+
+/** AG-78: the CUP amount frozen in an order, when the buyer chose to pay in CUP. */
+export type OrderSettlement = {
+  currency: "cup";
+  usd: number;
+  rate: number;
+  amount: number;
+  valid_until: string;
+  locked_at: string;
+};
+
+const settlementPath = (orderId: string) =>
+  `/store/orders/${encodeURIComponent(orderId)}/settlement`;
+
+export function getOrderSettlement(client: StoreClient, orderId: string) {
+  return client.fetch<{ settlement: OrderSettlement | null }>(settlementPath(orderId));
+}
+
+export function setOrderSettlement(client: StoreClient, orderId: string, currency: "usd" | "cup") {
+  return client.fetch<{ settlement: OrderSettlement | null }>(settlementPath(orderId), {
+    method: "POST",
+    body: { currency },
+  });
+}

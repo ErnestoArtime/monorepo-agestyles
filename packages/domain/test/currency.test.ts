@@ -106,3 +106,23 @@ assert.equal(proofMatches(8485, snap), false);
 assert.equal(proofMatches(0, snap), false);
 
 console.log("currency: ok");
+
+{
+  const { readSettlement, buildSettlement, proofMatches } = await import("../src/currency.ts");
+  const snap = buildSettlement(
+    10,
+    { rate: 400, basis: "platform" },
+    5,
+    new Date("2026-12-07T10:00:00Z"),
+  );
+  assert.ok(snap);
+  assert.equal(snap.amount, 4000);
+  assert.deepEqual(readSettlement({ agestyles_settlement: snap }), snap);
+  assert.equal(readSettlement(null), null);
+  assert.equal(readSettlement({ agestyles_settlement: { currency: "cup", amount: -1 } }), null);
+  // 1 % either way: 3960..4040 pass, 4100 does not.
+  assert.equal(proofMatches(3960, snap), true);
+  assert.equal(proofMatches(4100, snap), false);
+  // A later rate change cannot alter what was frozen: the snapshot carries its own rate.
+  assert.equal(snap.rate, 400);
+}
