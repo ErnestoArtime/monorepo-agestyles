@@ -487,7 +487,11 @@ jobs:
               --output=json --output=html \
               --output-path="/tmp/agestyles-lighthouse/${slug}" \
               --chrome-flags='--headless --no-sandbox --disable-dev-shm-usage' \
-              --preset=desktop
+              --preset=desktop 2>&1 | tee /tmp/agestyles-lighthouse-run.log || {
+              # Job logs need authentication: keep the error readable as one annotation.
+              echo "::error title=Lighthouse ${slug}::$(tail -c 1500 /tmp/agestyles-lighthouse-run.log | tr '\n' ' ' | sed 's/%/%25/g')"
+              exit 1
+            }
           done
           node tools/scripts/check-lighthouse-budgets.mjs /tmp/agestyles-lighthouse
 
