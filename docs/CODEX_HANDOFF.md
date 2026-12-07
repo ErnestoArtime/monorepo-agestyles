@@ -2538,3 +2538,8 @@ A raíz de capturas de Ernesto en producción (Tienda dentro de Negocio):
 - Comprador: `offer_prices` en `/store/agestyles/currency-rates`; `priceLines(..., fixedCup)`; ficha de producto lo usa. Tarjeta y carrito no (siguen con la tasa).
 - Pago: `chooseSettlement` suma `cup_price × cantidad` de las líneas con `metadata.offer_id` fijado y convierte solo el resto del total USD (`buildSettlement(..., fixed)`, `fixed_cup` en el snapshot). Revisad: descuentos y envío van dentro del resto en USD; las líneas fijas usan `unit_price × cantidad` para restarse.
 - Sin probar con API real ni en navegador.
+
+## 7 dic 2026 · claude · AG-78: prueba con API real
+- `apps/commerce-api/src/scripts/verify-ag78-currency.ts` (se ejecuta con `pnpm exec medusa exec`), contra PostgreSQL/Redis desechables en contenedores aparte (red compartida para respetar los 15472/16392 que exige la config; sin puertos en el host). Pasa: tasas 400/440, banda, aislamiento, `cup_price` (3500 + 2×440 = 4380), importe fijado 4000 tras subir la tasa a 500, comprobante +0,75 % aceptado y ±2,5 % rechazado, cambio de moneda bloqueado con comprobante pendiente, verificación de Administración con el importe fijado.
+- Los pedidos se crearon con el módulo de pedidos (USD) y el enlace `order_seller`; el checkout real del lab es en EUR, así que no se probó el pago de principio a fin por HTTP.
+- Sigue sin probar: conversión de entregas en CUP (`cartDeliveryContext`), panel en CUP sobre la API, navegador y Android.
