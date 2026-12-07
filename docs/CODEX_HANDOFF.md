@@ -2561,3 +2561,8 @@ A raíz de capturas de Ernesto en producción (Tienda dentro de Negocio):
 - Tienda: «Continuar» del paso de entrega fuera del scroll (franja fija como Envío y Pago, con el área segura) — `954851d`. Probado en Chromium a 390×780 con carrito simulado; falta verlo en teléfono con teclado y mapa. **La web publicada de Tienda aún no lo tiene.**
 - APK ARM64 desde `954851d`, mismas firmas, Firebase y proyecto Expo (script en `~/.local/share/agestyles-deploy/apk-20261207/`): Tienda 1.6.0 (11) `9ed8b9e7…` y Negocio 1.4.0 (10) `a1e4dd50…`. Copias en `~/.local/share/agestyles-deploy/apks/`. **No publicadas en Descargas** ni enlazadas en la web, a la espera de las pruebas de Ernesto.
 - Nota: el `node_modules` de `monorepo-agestyles-claude` quedó vacío (lo purgó un `pnpm install` con pnpm 9); reinstalar con `pnpm@10.34.9` antes de volver a probar allí.
+
+## 7 dic 2026 · claude · APK 1.6.0 / 1.4.0 publicadas en Descargas
+- Ernesto pidió ponerlas en Descargas. Tienda 1.6.0 `9ed8b9e7…` y Negocio 1.4.0 `a1e4dd50…`; descarga HTTPS completa con SHA-256 igual al local. Las anteriores se conservan; índice previo en `~/.local/share/agestyles-deploy/apks/index.before-ag78.html`.
+- Se copiaron al contenedor `utilitaria-downloads` (sin reconstruir) y a `utilitaria/download-site/public/releases/`. **Ojo:** `public/index.html` de esa carpeta está desfasado (muestra «AgeStyles Prueba»); si alguien reconstruye el sitio, la sección de AgeStyles vuelve atrás.
+- La web de Tienda sigue enlazando la 1.5.4 (`BUYER_WEB_ANDROID_APK_URL`) y sin el arreglo del botón: pendiente de que Ernesto pida publicarla.
