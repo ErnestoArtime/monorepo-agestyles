@@ -38,6 +38,7 @@ Estados: `pendiente` · `en curso` · `bloqueada` · `hecha · revisión pendien
 
 | ID | Tarea | Responsable | Estado | Siguiente paso |
 |---|---|---|---|---|
+| AG-87 | Simplificar Mi cuenta y centrar Mis pedidos vacío en Tienda móvil | codex | en curso (8 dic 2026 UTC) | Archivos: pantallas de cuenta y pedidos en packages/buyer-experience. Alcance: resumen primero y accesos sin duplicados. |
 | AG-86 | Publicar altas de catálogo según los permisos de la tienda | codex · revisión cruzada pendiente | hecha · revisión pendiente (8 dic 2026) | `558dd30`. Publicación directa con permiso de gestión. La edición sin gestión envía a revisión. Pruebas de API, aislamiento entre tiendas y gateway aprobadas en CI 48097383190. Sin desplegar. |
 | AG-84 | Mejorar navegación y accesibilidad de Negocio en Android y aclarar la revisión de fichas | codex | hecha en código (8 dic 2026) | `47a7fa6` · CI de main verde (48091238212). Verificada en web compacta con datos simulados, claro/oscuro y exportación de Android. Verificación de la APK en el emulador registrada en AG-85. |
 | AG-83 | Revisar el estado del monorepo y abrir las tres webs en Windows con la API publicada | codex | arranque verificado · acceso desde Expo web bloqueado por origen (4 dic 2026 UTC) | Catálogo muestra productos reales en el puerto 3000. Tienda (18081) y Negocio (18082) abren, pero sus gateways rechazan el origen local con HTTP 403. Producción intacta. Detalle en el registro de turnos. |
