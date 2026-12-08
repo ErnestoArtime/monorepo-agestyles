@@ -2566,3 +2566,11 @@ A raíz de capturas de Ernesto en producción (Tienda dentro de Negocio):
 - Ernesto pidió ponerlas en Descargas. Tienda 1.6.0 `9ed8b9e7…` y Negocio 1.4.0 `a1e4dd50…`; descarga HTTPS completa con SHA-256 igual al local. Las anteriores se conservan; índice previo en `~/.local/share/agestyles-deploy/apks/index.before-ag78.html`.
 - Se copiaron al contenedor `utilitaria-downloads` (sin reconstruir) y a `utilitaria/download-site/public/releases/`. **Ojo:** `public/index.html` de esa carpeta está desfasado (muestra «AgeStyles Prueba»); si alguien reconstruye el sitio, la sección de AgeStyles vuelve atrás.
 - La web de Tienda sigue enlazando la 1.5.4 (`BUYER_WEB_ANDROID_APK_URL`) y sin el arreglo del botón: pendiente de que Ernesto pida publicarla.
+
+## 8 dic 2026 · codex · AG-84: usabilidad de Negocio
+- `47a7fa6` en `main`. Administración compacta con una cabecera por sección y destinos agrupados. Filtros y estados adaptados al texto ampliado. Productos prioriza el buscador y mueve CSV a las acciones del catálogo. Más agrupa accesos de operación, tienda y cuenta. Las listas indican su alcance y ofrecen recuperar la vista al filtrar sin resultados o al fallar una carga.
+- Nuevo producto explica que Administración revisa la ficha y que, como siguiente paso tras la aprobación, la tienda completa precio y existencias desde Productos. Se conserva el flujo de revisión existente.
+- Verificación local: `git diff --check`, ESLint, Prettier, TypeScript, nueve pruebas de Negocio, contraste de tokens WCAG AA en ambos temas y exportaciones Expo para Android y web. En navegador compacto con datos simulados se probaron navegación y filtros de Administración, búsqueda y acceso al CSV, contexto de pedidos, recuperación tras un error y el botón de envío deshabilitado en Nuevo producto. Se revisaron los temas claro y oscuro.
+- El bundle Android se exportó. Queda pendiente probar esta revisión empaquetada en APK en el emulador. No se desplegaron servicios ni se escribieron datos en producción.
+- CI de main aprobada para `47a7fa6`: [Monorepo checks 48091238212](https://github.com/ErnestoArtime/monorepo-agestyles/actions/runs/48091238212).
+- Se generó el proyecto Android de prueba local. Gradle quedó esperando dependencias de compilación y no se produjo una APK instalable. La validación en el emulador queda registrada en AG-85.
