@@ -2,14 +2,13 @@ import { Button } from "../../../../components/ui/button";
 import { Colors } from "../../../../constants/theme";
 import { useCustomer } from "../../../../context/customer-context";
 import { SkeletonRows } from "@agestyles/ui-native";
-import { sdk } from "../../../../config";
+import { buyerHref, sdk } from "../../../../config";
 import { listBuyerOrderGroups } from "@agestyles/api-client/buyer-orders";
 import type { BuyerOrderGroup } from "@agestyles/api-client/buyer-orders";
 import { useColorScheme } from "../../../../hooks/use-color-scheme";
 import { router } from "expo-router";
 import { useCallback, useEffect, useState } from "react";
 import { RefreshControl, ScrollView, StyleSheet, Text, View } from "react-native";
-import { buyerHref } from "../../../../config";
 import { OrderGroupRow } from "../../../../components/account/order-group-row";
 
 export default function OrdersScreen() {
@@ -87,13 +86,17 @@ export default function OrdersScreen() {
         </View>
       ) : orders.length === 0 ? (
         <View style={styles.empty}>
-          <Text style={[styles.title, { color: colors.text }]}>Aún no tienes compras</Text>
+          <Text
+            accessibilityRole="header"
+            style={[styles.title, styles.emptyText, { color: colors.text }]}
+          >
+            Aún no tienes pedidos
+          </Text>
           <Text style={[styles.description, { color: colors.icon }]}>
-            Las compras que hagas mientras estés conectado aparecerán aquí Las compras de invitados
-            no están vinculadas a una cuenta.
+            Aquí aparecerán los pedidos que hagas con tu sesión iniciada.
           </Text>
           <Button
-            title="Continuar comprando"
+            title="Explorar catálogo"
             onPress={() => router.navigate(buyerHref("/(drawer)/(tabs)/(home)"))}
           />
         </View>
@@ -123,8 +126,17 @@ const styles = StyleSheet.create({
   total: { fontSize: 16, fontWeight: "600" },
   center: { flex: 1, justifyContent: "center", alignItems: "center", padding: 24, gap: 14 },
   signedOut: { gap: 20 },
-  empty: { flex: 1, minHeight: 260, justifyContent: "center", alignItems: "flex-start", gap: 16 },
+  empty: {
+    flexGrow: 1,
+    alignSelf: "center",
+    justifyContent: "center",
+    alignItems: "center",
+    width: "100%",
+    maxWidth: 360,
+    gap: 12,
+  },
+  emptyText: { textAlign: "center" },
   title: { fontSize: 22, fontWeight: "700" },
-  description: { fontSize: 15, lineHeight: 22 },
+  description: { fontSize: 15, lineHeight: 22, textAlign: "center" },
   section: { gap: 16 },
 });
