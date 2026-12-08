@@ -2594,3 +2594,6 @@ A raíz de capturas de Ernesto en producción (Tienda dentro de Negocio):
 - API `…@sha256:181b50f5…` (revisión `7d9f6fa`; copia previa `compose.env.before-ag86`), gateway de Negocio recreado desde `fcda303`, webs Tienda y Negocio publicadas (vuelta atrás `rollback-before-ag87`). Sin migraciones.
 - APK ARM64 desde `fcda303`, mismas firmas: Tienda 1.6.1 (12) `439d89f5…`, Negocio 1.4.1 (11) `60a3848d…`; publicadas en Descargas (descarga HTTPS = local) y la web de Tienda enlaza la 1.6.1. Índice previo `index.before-161.html`.
 - Sin probar en teléfono ni con sesión en producción. Disco del VPS al 98 % (≈4,6 GB): hace falta limpiar imágenes y árboles Android antiguos.
+
+## 8 dic 2026 · claude · APK x86_64 1.6.1 / 1.4.1 para emulador
+- Mismo código (`fcda303`) y mismo paquete JS que las ARM64, firmas iguales: Tienda `36999dad…`, Negocio `91f14d8e…`. En Descargas (`/releases/AgeStyles-1.6.1-x86_64.apk`, `/releases/AgeStyles-Negocio-1.4.1-x86_64.apk`), descarga HTTPS = local; no enlazadas en la página. Script en `~/.local/share/agestyles-deploy/apk-20261208-x86_64/`.
