@@ -223,7 +223,8 @@ export default function OrdersScreen() {
       subtitle="Consulta los pedidos de la tienda y prepara los artículos pendientes de envío."
       loading={loading}
       error={selectedOrder ? "" : error}
-      empty="No hay pedidos para mostrar."
+      scope={seller ? "Tienda · " + seller.name : undefined}
+      empty="Esta tienda aún no tiene pedidos. Los nuevos pedidos aparecerán aquí."
       isEmpty={!items.length}
       onRefresh={() => void load()}
     >
@@ -254,7 +255,18 @@ export default function OrdersScreen() {
               if (!detailLoading) void openOrder(order);
             }}
           />
-          {!visible.length ? <Text style={styles.muted}>No hay pedidos en esta etapa.</Text> : null}
+          {!visible.length ? (
+            <View style={styles.filters}>
+              <Text style={styles.muted}>
+                No hay pedidos de esta página en la etapa seleccionada.
+              </Text>
+              <Button
+                title="Ver todas las etapas"
+                variant="secondary"
+                onPress={() => setStageFilter("all")}
+              />
+            </View>
+          ) : null}
           <ManagementPager
             count={count}
             offset={offset}

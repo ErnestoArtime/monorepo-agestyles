@@ -351,8 +351,8 @@ export default function NewProductScreen() {
             <Icon name="check" size={24} color={theme.successText} />
           </View>
           <Text style={styles.doneText}>
-            AgeStyles revisará la ficha antes de publicarla. Después podrás fijar precio y
-            existencias.
+            Encontrarás la ficha en Productos, en el filtro «En revisión». Cuando Administración la
+            apruebe, podrás asignar el precio y las existencias desde la ficha.
           </Text>
           <Button title="Crear otro producto" onPress={reset} />
           <Button
@@ -534,6 +534,10 @@ export default function NewProductScreen() {
 
         <Card style={styles.card}>
           <SectionHeader title="Datos del producto" styles={styles} />
+          <Text style={styles.reviewHint}>
+            La ficha quedará «En revisión» al enviarla. Cuando Administración la apruebe, podrás
+            añadir el precio y las existencias en Productos.
+          </Text>
           <Field label="Nombre" counter={`${title.length}/120`} styles={styles}>
             <TextInput
               value={title}
@@ -817,9 +821,6 @@ export default function NewProductScreen() {
           disabled={saving || preparing || !title.trim()}
           onPress={() => void submit()}
         />
-        <Text style={styles.footerHint}>
-          Precio y existencias se fijan cuando AgeStyles apruebe la ficha.
-        </Text>
       </View>
 
       <BottomSheet
@@ -1107,11 +1108,11 @@ const createStyles = (theme: ReturnType<typeof useBusinessTheme>) =>
       borderTopWidth: StyleSheet.hairlineWidth,
       borderTopColor: theme.border,
     },
-    checklist: { flexDirection: "row", gap: 14, justifyContent: "center" },
+    checklist: { flexDirection: "row", flexWrap: "wrap", gap: 10, justifyContent: "center" },
     checkItem: { flexDirection: "row", alignItems: "center", gap: 4 },
     checkText: { color: theme.muted, fontSize: 12 },
     checkTextOk: { color: theme.successText, fontWeight: "600" },
-    footerHint: { color: theme.muted, fontSize: 12, textAlign: "center" },
+    reviewHint: { color: theme.muted, fontSize: 14, lineHeight: 20 },
     pressed: { opacity: 0.7 },
     disabled: { opacity: 0.45 },
     compare: { flexDirection: "row", gap: 10 },

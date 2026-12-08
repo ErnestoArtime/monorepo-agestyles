@@ -202,7 +202,8 @@ export default function AdminOrdersScreen() {
 
   return (
     <OperationList
-      title="Pedidos"
+      title="Pedidos del marketplace"
+      scope="Marketplace · Todas las tiendas"
       subtitle="Todos los pedidos del marketplace y los pagos por verificar."
       loading={loading}
       error={error}

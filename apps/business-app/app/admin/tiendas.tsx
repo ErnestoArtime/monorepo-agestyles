@@ -4,7 +4,7 @@ import { useResponsive } from "../../hooks/use-responsive";
 import { useRouter, type Href } from "expo-router";
 import { Button, Card, PillGroup, SearchField, StatusBadge } from "@agestyles/ui-native";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { StyleSheet, Text, TextInput, View } from "react-native";
+import { StyleSheet, Text, TextInput, View, useWindowDimensions } from "react-native";
 import { CardGrid } from "../../components/card-grid";
 import { OperationList } from "../../components/operation-list";
 import { useAdmin } from "../../context/admin-context";
@@ -80,6 +80,7 @@ const ACTION_COPY: Record<Lifecycle, { title: string; message: string; done: str
 export default function AdminStoresScreen() {
   const theme = useBusinessTheme();
   const styles = createStyles(theme);
+  const largeText = useWindowDimensions().fontScale >= 1.2;
   const { isWideWeb } = useResponsive();
   const { adminRequest } = useAdmin();
   const router = useRouter();
@@ -224,8 +225,6 @@ export default function AdminStoresScreen() {
       subtitle="Todas las tiendas del marketplace, su estado y su equipo."
       loading={loading}
       error={open && !action ? "" : error}
-      empty="No hay tiendas que coincidan."
-      isEmpty={!visible.length}
       onRefresh={() => void load()}
     >
       {notice ? (
@@ -237,11 +236,31 @@ export default function AdminStoresScreen() {
         <SearchField value={query} onChangeText={setQuery} placeholder="Buscar tienda" />
         <PillGroup
           accessibilityLabel="Estado de la tienda"
+          wrap
           value={filter}
           onChange={setFilter}
           options={FILTERS}
         />
       </View>
+      {!loading && !error && !visible.length ? (
+        <View style={styles.toolbar}>
+          <Text style={styles.muted}>
+            {stores.length
+              ? "Ninguna tienda coincide con la búsqueda y los filtros."
+              : "Aún no hay tiendas en el marketplace."}
+          </Text>
+          {query || filter !== "all" ? (
+            <Button
+              title="Limpiar búsqueda y filtros"
+              variant="secondary"
+              onPress={() => {
+                setQuery("");
+                setFilter("all");
+              }}
+            />
+          ) : null}
+        </View>
+      ) : null}
       {visible.length ? (
         <ResponsiveManagementList
           caption="Tiendas del marketplace"
@@ -300,7 +319,7 @@ export default function AdminStoresScreen() {
                     onPress={() => void openStore(store)}
                     accessibilityLabel={`${store.name}, ${status.label}`}
                   >
-                    <View style={styles.cardTop}>
+                    <View style={[styles.cardTop, largeText && styles.cardTopStacked]}>
                       <Text style={styles.cardTitle}>{store.name}</Text>
                       <StatusBadge label={status.label} tone={status.tone} />
                     </View>
@@ -533,6 +552,7 @@ const createStyles = (theme: ReturnType<typeof useBusinessTheme>) =>
       gap: 6,
       justifyContent: "space-between",
     },
+    cardTopStacked: { flexDirection: "column", alignItems: "flex-start" },
     cardTitle: { color: theme.text, fontSize: 15, fontWeight: "600", flexShrink: 1, flexGrow: 1 },
     muted: { color: theme.muted, fontSize: 13, lineHeight: 18, marginTop: 4 },
     sheet: { gap: 10, padding: 16 },

@@ -117,5 +117,5 @@ const styles = StyleSheet.create({
   root: { flex: 1, flexDirection: "row" },
   scrim: { ...StyleSheet.absoluteFillObject },
   panel: { height: "100%" },
-  button: { height: 44, width: 44, alignItems: "center", justifyContent: "center", marginLeft: 4 },
+  button: { height: 48, width: 48, alignItems: "center", justifyContent: "center", marginLeft: 4 },
 });

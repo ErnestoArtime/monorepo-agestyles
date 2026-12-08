@@ -3,6 +3,7 @@ import { View } from "react-native";
 import { StatusBar } from "expo-status-bar";
 import { NotificationBell } from "@agestyles/features-notifications";
 import { MenuButton, MobileMenuProvider } from "../components/mobile-menu";
+import { AdminNav } from "../components/admin-nav";
 import { NotificationsShell } from "../components/notifications-shell";
 import { WebSidebar } from "../components/web-sidebar";
 import { AdminProvider, useAdmin } from "../context/admin-context";
@@ -71,7 +72,13 @@ function Shell() {
       <Stack.Screen name="agent-sale" options={{ title: "Registrar venta" }} />
       <Stack.Screen name="notifications" options={{ title: "Notificaciones" }} />
       <Stack.Screen name="notification-preferences" options={{ title: "Avisos" }} />
-      <Stack.Screen name="admin" options={{ title: "Administración" }} />
+      <Stack.Screen
+        name="admin"
+        options={{
+          title: "Administración",
+          header: appHeader && admin ? () => <AdminNav /> : undefined,
+        }}
+      />
     </Stack>
   );
   // The shared Tienda (/tienda) brings its own navigation and a «Mi negocio» way back.
