@@ -130,6 +130,55 @@ try {
   const removal = await expectStatus(path, { method: "DELETE", headers: ownerHeaders }, 202);
   assert(removal.product_change?.id, "Owner removal must create a reviewable product change");
   console.log("PASS: only the store owner can request variant removal; CI data is disposable");
+
+  const storeAdminHeaders = await createActor("catalog-admin", SellerRole.SELLER_ADMINISTRATION);
+  const publicationPath = "/vendor/agestyles/products";
+  const entry = { title: `Ficha AG-86 ${runId}`, variants: [{ title: "Única" }] };
+  for (const headers of [inventoryManagerHeaders, readerHeaders]) {
+    await expectStatus(publicationPath, { method: "POST", headers, body: entry }, 403);
+  }
+  const otherStore = sellers.find(({ name }) => name === "Kickz Corner");
+  assert(otherStore?.id, "The other seeded store is required");
+  await expectStatus(
+    publicationPath,
+    {
+      method: "POST",
+      headers: { ...storeAdminHeaders, "x-seller-id": otherStore.id },
+      body: entry,
+    },
+    403,
+  );
+
+  const { product: published } = await expectStatus(
+    publicationPath,
+    {
+      method: "POST",
+      headers: storeAdminHeaders,
+      body: entry,
+    },
+    201,
+  );
+  assert.equal(published.status, "published");
+  const detail = `/vendor/products/${published.id}?fields=id,status`;
+  const { product: saved } = await expectStatus(detail, { headers: ownerHeaders }, 200);
+  assert.equal(saved.status, "published");
+  const { seller_members: memberships } = await expectStatus(
+    "/vendor/sellers?limit=50",
+    { headers: ownerHeaders },
+    200,
+  );
+  const secondStore = memberships.find(
+    ({ seller }) => seller?.handle === "agestyles-lab-a2",
+  )?.seller;
+  assert(secondStore?.id, "The owner's second store is required");
+  await expectStatus(
+    detail,
+    {
+      headers: { ...ownerHeaders, "x-seller-id": secondStore.id },
+    },
+    404,
+  );
+  console.log("PASS: store administration publishes its own catalogue entries directly");
 } finally {
   for (const actor of actors.reverse()) {
     await expectStatus(

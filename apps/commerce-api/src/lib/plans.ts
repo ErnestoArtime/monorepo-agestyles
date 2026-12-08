@@ -243,16 +243,23 @@ function selectedSeller(req: SellerRequest): string {
   return sellerId;
 }
 
-/** `POST /vendor/products`: one more product and its photos must fit the plan. */
+/** One more product and its photos must fit the store's plan. */
+export async function requireProductCreationWithinPlan(
+  scope: Scope,
+  sellerId: string,
+  body: unknown,
+) {
+  await enforceLimit(scope, sellerId, "products", await countProducts(scope, sellerId));
+  await enforceImages(scope, sellerId, body);
+}
+
 export async function productCreateLimit(
   req: SellerRequest,
   _res: MedusaResponse,
   next: MedusaNextFunction,
 ) {
   try {
-    const sellerId = selectedSeller(req);
-    await enforceLimit(req.scope, sellerId, "products", await countProducts(req.scope, sellerId));
-    await enforceImages(req.scope, sellerId, req.body);
+    await requireProductCreationWithinPlan(req.scope, selectedSeller(req), req.body);
     next();
   } catch (error) {
     next(error);

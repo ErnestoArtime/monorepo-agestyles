@@ -38,6 +38,7 @@ export default function CatalogImportScreen() {
   // The import runs in the app, so the plan is checked here; each product it creates is still
   // counted against the plan's product limit by the API (AG-82).
   const canEdit = hasPermission(member, "products", "edit") && plan.has("catalog_import");
+  const canPublish = hasPermission(member, "products", "manage");
   const [csvText, setCsvText] = useState("");
   const [previewRows, setPreviewRows] = useState<PreviewRow[]>([]);
   const [validationErrors, setValidationErrors] = useState<string[]>([]);
@@ -198,13 +199,20 @@ export default function CatalogImportScreen() {
       const { row, product, variant } = entry;
       try {
         if (!product) {
-          await request("/vendor/products", "POST", {
-            title: row.title.trim(),
-            ...(row.description ? { description: row.description } : {}),
-            status: "proposed",
-            variants: [{ title: row.variantTitle.trim() || "Única", sku: row.sku.trim() }],
-          });
-          nextResults.push(`Fila ${row.rowNumber}: ficha creada y enviada a revisión.`);
+          const { product: created } = await request<{ product: { status: string } }>(
+            "/vendor/agestyles/products",
+            "POST",
+            {
+              title: row.title.trim(),
+              ...(row.description ? { description: row.description } : {}),
+              variants: [{ title: row.variantTitle.trim() || "Única", sku: row.sku.trim() }],
+            },
+          );
+          nextResults.push(
+            created.status === "published"
+              ? `Fila ${row.rowNumber}: ficha publicada. Completa el precio y las existencias.`
+              : `Fila ${row.rowNumber}: ficha enviada a revisión.`,
+          );
           continue;
         }
 
@@ -361,8 +369,10 @@ export default function CatalogImportScreen() {
             </View>
           ))}
           <Text style={styles.note}>
-            Las altas y correcciones se envían al flujo de revisión de AgeStyles. Este CSV no define
-            precio, oferta ni existencias; esos datos deben completarse antes de vender.
+            {canPublish
+              ? "Las altas se publican en tu tienda y las correcciones se envían a revisión."
+              : "Las altas y correcciones se envían a revisión."}{" "}
+            Completa el precio y las existencias en Productos para empezar a vender.
           </Text>
           <Pressable
             onPress={() => void applyImport()}
@@ -370,9 +380,7 @@ export default function CatalogImportScreen() {
             accessibilityRole="button"
             style={[styles.button, (validationErrors.length > 0 || applying) && styles.disabled]}
           >
-            <Text style={styles.buttonText}>
-              {applying ? "Importando…" : "Enviar filas a revisión"}
-            </Text>
+            <Text style={styles.buttonText}>{applying ? "Importando…" : "Importar filas"}</Text>
           </Pressable>
         </Section>
       ) : null}

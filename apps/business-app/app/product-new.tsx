@@ -76,7 +76,7 @@ async function preparePhoto(asset: ImagePicker.ImagePickerAsset, maxEdge: number
   return { uri: result.uri, width: result.width, height: result.height };
 }
 
-/** Product creation with photos (AG-26). The product goes to AgeStyles for review. */
+/** Product creation with photos and the active store's catalogue permissions. */
 export default function NewProductScreen() {
   const theme = useBusinessTheme();
   const { isWideWeb } = useResponsive();
@@ -84,6 +84,7 @@ export default function NewProductScreen() {
   const router = useRouter();
   const { request, upload, member, seller } = useBusiness();
   const canEdit = hasPermission(member, "products", "edit");
+  const canPublish = hasPermission(member, "products", "manage");
 
   const [title, setTitle] = useState("");
   const [brand, setBrand] = useState("");
@@ -209,7 +210,7 @@ export default function NewProductScreen() {
   const [preparing, setPreparing] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
-  const [done, setDone] = useState(false);
+  const [createdStatus, setCreatedStatus] = useState<"published" | "proposed" | null>(null);
 
   async function addPhotos(source: "library" | "camera") {
     setError("");
@@ -311,16 +312,19 @@ export default function NewProductScreen() {
               ...(sku.trim() ? { sku: sku.trim() } : {}),
             },
           ];
-      await request("/vendor/products", "POST", {
-        title: name,
-        ...(description.trim() ? { description: description.trim() } : {}),
-        status: "proposed",
-        ...(urls.length ? { images: urls.map((url) => ({ url })), thumbnail: urls[0] } : {}),
-        ...(categoryId ? { categories: [{ id: categoryId }] } : {}),
-        ...(attributes.length ? { attributes } : {}),
-        variants,
-      });
-      setDone(true);
+      const { product } = await request<{ product: { status: "published" | "proposed" } }>(
+        "/vendor/agestyles/products",
+        "POST",
+        {
+          title: name,
+          ...(description.trim() ? { description: description.trim() } : {}),
+          ...(urls.length ? { images: urls.map((url) => ({ url })), thumbnail: urls[0] } : {}),
+          ...(categoryId ? { categories: [{ id: categoryId }] } : {}),
+          ...(attributes.length ? { attributes } : {}),
+          variants,
+        },
+      );
+      setCreatedStatus(product.status);
     } catch {
       setError("No se pudo crear el producto. Revisa la conexión e inténtalo de nuevo.");
     } finally {
@@ -340,19 +344,26 @@ export default function NewProductScreen() {
     setSizeAttributeId(null);
     setSizeValueIds([]);
     setPhotos([]);
-    setDone(false);
+    setCreatedStatus(null);
   }
 
-  if (done) {
+  if (createdStatus) {
+    const published = createdStatus === "published";
     return (
-      <OperationList title="Producto enviado" subtitle="" loading={false} error="">
+      <OperationList
+        title={published ? "Ficha publicada" : "Ficha enviada a revisión"}
+        subtitle=""
+        loading={false}
+        error=""
+      >
         <Card style={styles.doneCard}>
           <View style={[styles.doneIcon, { backgroundColor: theme.successSoft }]}>
             <Icon name="check" size={24} color={theme.successText} />
           </View>
           <Text style={styles.doneText}>
-            Encontrarás la ficha en Productos, en el filtro «En revisión». Cuando Administración la
-            apruebe, podrás asignar el precio y las existencias desde la ficha.
+            {published
+              ? "Completa el precio y las existencias en Productos para empezar a vender."
+              : "Consulta el estado de la ficha en Productos, en el filtro «En revisión»."}
           </Text>
           <Button title="Crear otro producto" onPress={reset} />
           <Button
@@ -535,8 +546,9 @@ export default function NewProductScreen() {
         <Card style={styles.card}>
           <SectionHeader title="Datos del producto" styles={styles} />
           <Text style={styles.reviewHint}>
-            La ficha quedará «En revisión» al enviarla. Cuando Administración la apruebe, podrás
-            añadir el precio y las existencias en Productos.
+            {canPublish
+              ? "La ficha se publicará en tu tienda. Configura el precio y las existencias en Productos."
+              : "Tu rol permite preparar la ficha y enviarla a revisión. Consulta el estado en Productos."}
           </Text>
           <Field label="Nombre" counter={`${title.length}/120`} styles={styles}>
             <TextInput
@@ -768,7 +780,7 @@ export default function NewProductScreen() {
             </>
           ) : (
             <Text style={styles.hint}>
-              Si vendes tallas o colores, podrás añadir más variantes cuando la ficha esté aprobada.
+              Si vendes tallas o colores, podrás gestionar las variantes desde Productos.
             </Text>
           )}
           <View style={styles.row}>
@@ -816,7 +828,15 @@ export default function NewProductScreen() {
           ))}
         </View>
         <Button
-          title={saving ? "Enviando…" : "Enviar a revisión"}
+          title={
+            canPublish
+              ? saving
+                ? "Publicando…"
+                : "Publicar ficha"
+              : saving
+                ? "Enviando…"
+                : "Enviar a revisión"
+          }
           loading={saving}
           disabled={saving || preparing || !title.trim()}
           onPress={() => void submit()}

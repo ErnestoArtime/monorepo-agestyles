@@ -2574,3 +2574,9 @@ A raíz de capturas de Ernesto en producción (Tienda dentro de Negocio):
 - El bundle Android se exportó. Queda pendiente probar esta revisión empaquetada en APK en el emulador. No se desplegaron servicios ni se escribieron datos en producción.
 - CI de main aprobada para `47a7fa6`: [Monorepo checks 48091238212](https://github.com/ErnestoArtime/monorepo-agestyles/actions/runs/48091238212).
 - Se generó el proyecto Android de prueba local. Gradle quedó esperando dependencias de compilación y no se produjo una APK instalable. La validación en el emulador queda registrada en AG-85.
+
+## 8 dic 2026 · codex · AG-86: altas de catálogo por permiso de tienda
+- En Negocio el alta manual y el CSV usan `POST /vendor/agestyles/products`. Con `products:manage` la ficha se publica y queda asignada a la tienda seleccionada. Con `products:edit` pasa a revisión. Los perfiles de solo lectura mantienen su acceso de consulta. El servidor usa los permisos de la sesión por tienda y aplica los límites de productos y fotos de su plan.
+- Medusa 2.22.3 y Mercur 2.4.1. La ruta propia reutiliza el validador del alta de vendedor y el workflow exportado `createProductsWorkflow` de Mercur, con su auditoría, atributos, variantes, vínculo de tienda y evento de publicación. El gateway permite el POST. La revisión de correcciones posteriores conserva el comportamiento existente. Completar precio y existencias sigue siendo necesario para vender.
+- Verificación local: TypeScript de Negocio, nueve pruebas de Negocio, reglas de notificaciones y exportación web. En navegador a 375 px, con API simulada, se comprobaron las acciones y confirmaciones de publicación y revisión, y el bloqueo del perfil de solo lectura. Se añadió una comprobación HTTP con tiendas desechables para publicación por un administrador de tienda y accesos denegados por rol y por tienda.
+- Regla comercial pendiente de revisión cruzada. Sin migraciones ni despliegue en producción.
