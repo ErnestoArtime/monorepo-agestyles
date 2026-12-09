@@ -10,12 +10,14 @@ import { AdminProvider, useAdmin } from "../context/admin-context";
 import { BusinessProvider, useBusiness } from "../context/business-context";
 import { useResponsive } from "../hooks/use-responsive";
 import { useBusinessTheme } from "../hooks/use-business-theme";
+import { useFontScaleReload } from "../lib/use-font-scale-reload";
 import { ToastProvider, UiThemeProvider, useWebTooltips } from "@agestyles/ui-native";
 
 const AUTH_PATHS = ["/forgot-password", "/reset-password", "/aceptar-invitacion", "/alta-negocio"];
 
 /** Wide browsers with a store selected get a fixed side menu next to the pages (web layout). */
 function Shell() {
+  useFontScaleReload();
   const theme = useBusinessTheme();
   const { seller } = useBusiness();
   const { admin } = useAdmin();

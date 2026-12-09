@@ -21,6 +21,9 @@ interface PaymentStepProps {
   onBack: () => void;
   onPlaceOrder: () => void;
   onCartChanged: () => Promise<void> | void;
+  /** The methods could not be loaded: offer to retry instead of saying there are none. */
+  failed?: boolean;
+  onRetry?: () => void;
 }
 
 export function PaymentStep({
@@ -32,6 +35,8 @@ export function PaymentStep({
   onBack,
   onPlaceOrder,
   onCartChanged,
+  failed,
+  onRetry,
 }: PaymentStepProps) {
   const insets = useSafeAreaInsets();
   const { isWideWeb } = useResponsive();
@@ -49,6 +54,13 @@ export function PaymentStep({
 
           {loading ? (
             <Loading />
+          ) : failed ? (
+            <View accessibilityRole="alert">
+              <Text style={[styles.emptyText, { color: colors.text }]}>
+                No pudimos cargar los métodos de pago. Inténtalo de nuevo.
+              </Text>
+              <Button title="Reintentar" variant="secondary" onPress={() => onRetry?.()} />
+            </View>
           ) : paymentProviders.length === 0 ? (
             <Text style={[styles.emptyText, { color: colors.icon }]}>
               No hay métodos de pago disponibles

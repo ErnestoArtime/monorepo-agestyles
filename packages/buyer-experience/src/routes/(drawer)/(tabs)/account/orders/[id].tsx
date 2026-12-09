@@ -3,7 +3,7 @@ import { Colors } from "../../../../../constants/theme";
 import { useCustomer } from "../../../../../context/customer-context";
 import { formatPrice, lineAmount } from "../../../../../lib/format-price";
 import { fulfillmentStatusView } from "../../../../../lib/order-status";
-import { Card, KeyValueRow, StatusBadge } from "@agestyles/ui-native";
+import { Button, Card, KeyValueRow, StatusBadge } from "@agestyles/ui-native";
 import { buyerHref, sdk } from "../../../../../config";
 import { getBuyerOrderGroup, BuyerOrderGroupDetail } from "@agestyles/api-client/buyer-orders";
 import { getOrderTracking, OrderTracking } from "@agestyles/api-client/order-tracking";
@@ -32,7 +32,8 @@ export default function PurchaseDetailsScreen() {
   const [trackingByOrder, setTrackingByOrder] = useState<Record<string, OrderTracking | null>>({});
   const [trackingLoading, setTrackingLoading] = useState(true);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState(false);
+  const [error, setError] = useState<"missing" | "failed" | null>(null);
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     if (customerLoading) return;
@@ -42,6 +43,8 @@ export default function PurchaseDetailsScreen() {
     }
 
     let active = true;
+    setError(null);
+    setLoading(true);
     setTrackingByOrder({});
     setTrackingLoading(true);
     getBuyerOrderGroup(sdk.client, id)
@@ -60,8 +63,9 @@ export default function PurchaseDetailsScreen() {
         );
         if (active) setTrackingByOrder(Object.fromEntries(entries));
       })
-      .catch(() => {
-        if (active) setError(true);
+      .catch((cause: { status?: number }) => {
+        // Only a «not found» answer means the purchase is not there; anything else can be retried.
+        if (active) setError(cause?.status === 404 ? "missing" : "failed");
       })
       .finally(() => {
         if (active) {
@@ -73,13 +77,25 @@ export default function PurchaseDetailsScreen() {
     return () => {
       active = false;
     };
-  }, [customer, customerLoading, id]);
+  }, [customer, customerLoading, id, attempt]);
 
   if (loading || customerLoading) {
     return (
       <View style={[styles.center, { backgroundColor: colors.background }]}>
         <ActivityIndicator color={colors.tint} />
         <Text style={{ color: colors.icon }}>Cargando compra…</Text>
+      </View>
+    );
+  }
+
+  if (error === "failed") {
+    return (
+      <View style={[styles.center, { backgroundColor: colors.background }]}>
+        <Text style={[styles.title, { color: colors.text }]}>No pudimos cargar la compra</Text>
+        <Text style={[styles.muted, { color: colors.icon }]}>
+          Revisa tu conexión e inténtalo de nuevo
+        </Text>
+        <Button title="Reintentar" onPress={() => setAttempt((value) => value + 1)} />
       </View>
     );
   }

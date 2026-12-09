@@ -1,8 +1,10 @@
 import { Icon } from "@agestyles/icons";
 import { PillGroup, useUiTheme } from "@agestyles/ui-native";
 import React from "react";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import {
   Modal,
+  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -147,10 +149,21 @@ export function FilterPanel({
 }) {
   const { color } = useUiTheme();
   const { width } = useWindowDimensions();
+  const insets = useSafeAreaInsets();
+  // In a browser the bars belong to the browser itself.
+  const top = Platform.OS === "web" ? 0 : insets.top;
+  const bottom = Platform.OS === "web" ? 0 : insets.bottom;
   const set = (patch: Partial<CatalogFilters>) => onChange({ ...filters, ...patch });
 
   return (
-    <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
+    <Modal
+      visible={visible}
+      transparent
+      statusBarTranslucent
+      navigationBarTranslucent
+      animationType="fade"
+      onRequestClose={onClose}
+    >
       <View style={styles.host}>
         <Pressable
           style={[StyleSheet.absoluteFill, styles.backdrop]}
@@ -162,7 +175,7 @@ export function FilterPanel({
           accessibilityViewIsModal
           style={[styles.panel, { width: Math.min(420, width), backgroundColor: color.surface }]}
         >
-          <View style={[styles.header, { borderBottomColor: color.border }]}>
+          <View style={[styles.header, { borderBottomColor: color.border, paddingTop: 20 + top }]}>
             <View style={styles.flex}>
               <Text accessibilityRole="header" style={[styles.title, { color: color.text }]}>
                 Filtrar productos
@@ -269,7 +282,9 @@ export function FilterPanel({
             ) : null}
           </ScrollView>
 
-          <View style={[styles.footer, { borderTopColor: color.border }]}>
+          <View
+            style={[styles.footer, { borderTopColor: color.border, paddingBottom: 20 + bottom }]}
+          >
             <Pressable
               onPress={() => onChange(EMPTY_FILTERS)}
               accessibilityRole="button"

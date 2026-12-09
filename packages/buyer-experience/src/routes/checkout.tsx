@@ -87,7 +87,10 @@ export default function CheckoutScreen() {
   const [shippingOptions, setShippingOptions] = useState<ShippingOptions>({});
   const [selectedShipping, setSelectedShipping] = useState<Record<string, string>>({});
 
+  const [shippingFailed, setShippingFailed] = useState(false);
+
   // Payment step
+  const [paymentFailed, setPaymentFailed] = useState(false);
   const [paymentProviders, setPaymentProviders] = useState<HttpTypes.StorePaymentProvider[]>([]);
   const [selectedPaymentProvider, setSelectedPaymentProvider] = useState<string | null>(null);
 
@@ -149,10 +152,12 @@ export default function CheckoutScreen() {
 
     try {
       setLoading(true);
+      setShippingFailed(false);
       const { shipping_options } = await listShippingOptions(sdk.client, cart.id);
       setShippingOptions(shipping_options);
     } catch (err) {
       console.error("Failed to fetch shipping options:", err);
+      setShippingFailed(true);
       toast.show("No se pudieron cargar las opciones de envío", "error");
     } finally {
       setLoading(false);
@@ -164,12 +169,14 @@ export default function CheckoutScreen() {
 
     try {
       setLoading(true);
+      setPaymentFailed(false);
       const { payment_providers } = await sdk.store.payment.listPaymentProviders({
         region_id: cart.region_id || "",
       });
       setPaymentProviders(payment_providers || []);
     } catch (err) {
       console.error("Failed to fetch payment providers:", err);
+      setPaymentFailed(true);
       toast.show("No se pudieron cargar los métodos de pago", "error");
     } finally {
       setLoading(false);
@@ -443,6 +450,8 @@ export default function CheckoutScreen() {
               }
               onBack={() => setCurrentStep("delivery")}
               onNext={handleShippingNext}
+              failed={shippingFailed}
+              onRetry={() => void fetchShippingOptions()}
             />
           )}
 
@@ -455,6 +464,8 @@ export default function CheckoutScreen() {
               onSelectProvider={setSelectedPaymentProvider}
               onBack={() => setCurrentStep("shipping")}
               onPlaceOrder={handlePlaceOrder}
+              failed={paymentFailed}
+              onRetry={() => void fetchPaymentProviders()}
               onCartChanged={refreshCart}
             />
           )}

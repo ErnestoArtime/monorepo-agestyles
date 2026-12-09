@@ -19,6 +19,9 @@ interface ShippingStepProps {
   onSelectOption: (sellerId: string, optionId: string) => void;
   onBack: () => void;
   onNext: () => void;
+  /** The options could not be loaded (network or server): different from there being none. */
+  failed?: boolean;
+  onRetry?: () => void;
 }
 
 export function ShippingStep({
@@ -30,6 +33,8 @@ export function ShippingStep({
   onSelectOption,
   onBack,
   onNext,
+  failed,
+  onRetry,
 }: ShippingStepProps) {
   const insets = useSafeAreaInsets();
   const colorScheme = useColorScheme();
@@ -44,6 +49,13 @@ export function ShippingStep({
           </Text>
           {loading ? (
             <Loading />
+          ) : failed ? (
+            <View accessibilityRole="alert" style={styles.failed}>
+              <Text style={[styles.emptyText, { color: colors.text }]}>
+                No pudimos cargar las opciones de envío. Revisa tu conexión e inténtalo de nuevo.
+              </Text>
+              <Button title="Reintentar" variant="secondary" onPress={() => onRetry?.()} />
+            </View>
           ) : Object.keys(shippingOptions).length === 0 ? (
             <Text style={[styles.emptyText, { color: colors.icon }]}>
               No hay opciones de envío disponibles
@@ -165,6 +177,7 @@ const styles = StyleSheet.create({
   optionPrice: {
     fontSize: 14,
   },
+  failed: { gap: 4, alignItems: "stretch" },
   emptyText: {
     fontSize: 16,
     textAlign: "center",
