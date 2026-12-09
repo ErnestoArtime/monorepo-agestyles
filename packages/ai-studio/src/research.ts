@@ -35,13 +35,23 @@ export class ResearchError extends Error {
 
 /** Only the product's own data goes to the search engine. */
 export function searchQuery(input: DescribeInput): string {
-  return [input.brand, input.title, input.category]
+  const seen = new Set<string>();
+  const words = [input.brand, input.title, input.category]
     .filter(Boolean)
     .join(" ")
-    .replace(/\s+/g, " ")
-    .trim()
-    .slice(0, 150);
+    .split(/\s+/)
+    .filter((word) => {
+      const key = word.toLowerCase();
+      if (!word || seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    });
+  return words.join(" ").slice(0, 150);
 }
+
+/** A short name without a brand can match many unrelated products. */
+export const isGenericName = (input: DescribeInput) =>
+  !input.brand?.trim() && input.title.trim().split(/\s+/).length < 3;
 
 const plain = (text: string) => text.toLowerCase().normalize("NFD").replace(/\p{M}/gu, "");
 
@@ -91,15 +101,17 @@ export function parseFacts(text: string, sources: ResearchSource[]): ResearchFac
 export async function researchProduct(
   input: DescribeInput,
   options: {
-    searchApiKey?: string;
+    /** Search engines in order: the first that answers with pages is used, the rest are the backup. */
+    search: { engine: "tavily" | "keenable"; apiKey: string }[];
     /** Asks a model for a plain-text answer (null when none answers). */
     complete: (prompt: string) => Promise<string | null>;
   },
   fetchImpl: FetchLike,
   timeoutMs = 30_000,
 ): Promise<ResearchResult> {
-  const apiKey = options.searchApiKey?.trim();
-  if (!apiKey) throw new ResearchError("Product search needs a search key.", "not_configured");
+  const engines = options.search.filter((engine) => engine.apiKey?.trim());
+  if (!engines.length)
+    throw new ResearchError("Product search needs a search key.", "not_configured");
   const query = searchQuery(input);
   const none = (note: string): ResearchResult => ({
     searched: false,
@@ -127,22 +139,38 @@ export async function researchProduct(
     }
   };
 
-  const found = (await call(
-    "https://api.tavily.com/search",
-    { authorization: `Bearer ${apiKey}` },
-    { query, max_results: 5, search_depth: "basic", include_answer: false },
-  )) as { results?: { title?: string; url?: string; content?: string }[] } | null;
-  if (!found) throw new ResearchError("Product search is not available right now.", "failed");
-
+  let answered = false;
   const sources: ResearchSource[] = [];
-  for (const result of found.results ?? []) {
-    if (!result.url || !/^https?:\/\//.test(result.url) || !result.content) continue;
-    sources.push({
-      title: (result.title || new URL(result.url).hostname).slice(0, 120),
-      url: result.url,
-      snippet: result.content.replace(/\s+/g, " ").slice(0, 700),
-    });
+  for (const { engine, apiKey } of engines.map((e) => ({
+    engine: e.engine,
+    apiKey: e.apiKey.trim(),
+  }))) {
+    const found =
+      engine === "tavily"
+        ? ((await call(
+            "https://api.tavily.com/search",
+            { authorization: `Bearer ${apiKey}` },
+            { query, max_results: 5, search_depth: "basic", include_answer: false },
+          )) as { results?: { title?: string; url?: string; content?: string }[] } | null)
+        : ((await call(
+            "https://api.keenable.ai/v1/search",
+            { "x-api-key": apiKey },
+            { query, max_results: 5, snippet_max_length: 700 },
+          )) as { results?: { title?: string; url?: string; snippet?: string }[] } | null);
+    if (!found) continue;
+    answered = true;
+    for (const result of found.results ?? []) {
+      const text = "content" in result ? result.content : result.snippet;
+      if (!result.url || !/^https?:\/\//.test(result.url) || !text) continue;
+      sources.push({
+        title: (result.title || new URL(result.url).hostname).slice(0, 120),
+        url: result.url,
+        snippet: text.replace(/\s+/g, " ").slice(0, 700),
+      });
+    }
+    if (sources.length) break;
   }
+  if (!answered) throw new ResearchError("Product search is not available right now.", "failed");
   if (!sources.length) return none("No se encontraron páginas sobre este producto en internet.");
 
   const prompt = buildFactsPrompt(input, sources);
@@ -155,7 +183,9 @@ export async function researchProduct(
       facts,
       sources,
       note: facts.length
-        ? "Datos encontrados en internet. Abre cada fuente y confírmalos antes de usarlos."
+        ? isGenericName(input)
+          ? "El nombre es genérico: estos datos pueden ser de otro producto. Abre cada fuente y comprueba que es el tuyo antes de usarlos."
+          : "Datos encontrados en internet. Abre cada fuente y confírmalos antes de usarlos."
         : "Se buscó en internet, pero no hay datos fiables para este producto. Las páginas encontradas se muestran por si quieres revisarlas.",
     };
   }

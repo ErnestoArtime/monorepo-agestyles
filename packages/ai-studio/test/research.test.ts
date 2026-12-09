@@ -1,5 +1,11 @@
 import assert from "node:assert/strict";
-import { parseFacts, researchProduct, ResearchError, searchQuery } from "../src/research.ts";
+import {
+  isGenericName,
+  parseFacts,
+  researchProduct,
+  ResearchError,
+  searchQuery,
+} from "../src/research.ts";
 
 const sources = [
   {
@@ -34,6 +40,10 @@ assert.equal(
   searchQuery({ title: " Plancha  X ", brand: "Acme", notes: "secreto del vendedor" }),
   "Acme Plancha X",
 );
+assert.equal(
+  searchQuery({ title: "Samsung Galaxy A15", brand: "Samsung", category: "Teléfonos" }),
+  "Samsung Galaxy A15 Teléfonos",
+);
 
 const tavily = {
   results: [
@@ -46,16 +56,17 @@ const tavily = {
     { title: "Vacío", url: "https://c.com", content: "" },
   ],
 };
+const T = [{ engine: "tavily" as const, apiKey: "t" }];
 const answer = (text: string | null) => async () => text;
 const good = answer('{"facts":[{"text":"Potencia de 2200 W.","source":1}]}');
 const ok = (json: unknown) => ({ ok: true, status: 200, json: async () => json });
 
 await assert.rejects(
-  researchProduct({ title: "x" }, { complete: good }, async () => ok({})),
+  researchProduct({ title: "x" }, { search: [], complete: good }, async () => ok({})),
   (e: unknown) => e instanceof ResearchError && e.code === "not_configured",
 );
 await assert.rejects(
-  researchProduct({ title: "x" }, { searchApiKey: "t", complete: good }, async () => ({
+  researchProduct({ title: "x" }, { search: T, complete: good }, async () => ({
     ok: false,
     status: 500,
     json: async () => ({}),
@@ -66,7 +77,7 @@ await assert.rejects(
   const urls: string[] = [];
   const result = await researchProduct(
     { title: "Plancha X", brand: "Acme", notes: "no debe salir" },
-    { searchApiKey: "t", complete: good },
+    { search: T, complete: good },
     async (url, init) => {
       urls.push(url);
       assert.ok(!init.body.includes("no debe salir"));
@@ -85,14 +96,10 @@ await assert.rejects(
 // No pages → not presented as searched-with-results; the model is never called.
 {
   let calls = 0;
-  const result = await researchProduct(
-    { title: "x" },
-    { searchApiKey: "t", complete: good },
-    async () => {
-      calls++;
-      return ok({ results: [] });
-    },
-  );
+  const result = await researchProduct({ title: "x" }, { search: T, complete: good }, async () => {
+    calls++;
+    return ok({ results: [] });
+  });
   assert.equal(result.searched, false);
   assert.equal(calls, 1);
 }
@@ -100,11 +107,71 @@ await assert.rejects(
 {
   const result = await researchProduct(
     { title: "x" },
-    { searchApiKey: "t", complete: answer(null) },
+    { search: T, complete: answer(null) },
     async () => ok(tavily),
   );
   assert.equal(result.searched, true);
   assert.equal(result.facts.length, 0);
   assert.equal(result.sources.length, 1);
+}
+// Backup engine: Tavily fails, Keenable answers.
+{
+  const urls: string[] = [];
+  const both = [
+    { engine: "tavily" as const, apiKey: "t" },
+    { engine: "keenable" as const, apiKey: "k" },
+  ];
+  const result = await researchProduct(
+    { title: "Plancha X", brand: "Acme" },
+    { search: both, complete: good },
+    async (url, init) => {
+      urls.push(url);
+      if (url.includes("tavily")) return { ok: false, status: 432, json: async () => ({}) };
+      assert.equal(init.headers["x-api-key"], "k");
+      return ok({
+        results: [
+          {
+            title: "Ficha",
+            url: "https://a.com/x",
+            snippet: "Plancha de vapor de 2200 W con depósito de 300 ml.",
+          },
+        ],
+      });
+    },
+  );
+  assert.equal(result.searched, true);
+  assert.equal(result.facts.length, 1);
+  assert.equal(urls.length, 2);
+  assert.ok(!/gen[eé]rico/.test(result.note));
+}
+// Tavily answers without pages → Keenable is tried too.
+{
+  let keenable = 0;
+  await researchProduct(
+    { title: "x" },
+    {
+      search: [
+        { engine: "tavily", apiKey: "t" },
+        { engine: "keenable", apiKey: "k" },
+      ],
+      complete: good,
+    },
+    async (url) => {
+      if (url.includes("keenable")) keenable++;
+      return ok({ results: [] });
+    },
+  );
+  assert.equal(keenable, 1);
+}
+// A generic name gets a stronger warning.
+{
+  assert.equal(isGenericName({ title: "Pro Max" }), true);
+  assert.equal(isGenericName({ title: "Pro Max", brand: "Apple" }), false);
+  const result = await researchProduct(
+    { title: "Plancha" },
+    { search: T, complete: good },
+    async () => ok(tavily),
+  );
+  assert.match(result.note, /genérico/);
 }
 console.log("research: ok");

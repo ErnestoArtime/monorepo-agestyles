@@ -127,7 +127,15 @@ if (flag("--search")) {
     try {
       const r = await researchProduct(
         item.input,
-        { searchApiKey, complete: (prompt) => completeText(providers, prompt, fetchImpl, 60_000) },
+        {
+          search: [
+            { engine: "tavily", apiKey: searchApiKey },
+            ...(process.env.KEENABLE_API_KEY
+              ? [{ engine: "keenable" as const, apiKey: process.env.KEENABLE_API_KEY }]
+              : []),
+          ],
+          complete: (prompt) => completeText(providers, prompt, fetchImpl, 60_000),
+        },
         fetchImpl,
         60_000,
       );

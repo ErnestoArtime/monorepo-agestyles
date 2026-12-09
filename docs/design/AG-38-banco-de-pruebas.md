@@ -23,11 +23,13 @@ Ningún texto inventó precios, garantías, envíos ni contactos. Con datos esca
 
 - **Gemini con Google Search (grounding):** con la clave gratuita responde 429 de cuota; no está en el plan gratuito. Descartado.
 - **OpenRouter `:online`:** la búsqueda cuesta aunque el modelo sea gratuito (Exa). Descartado.
-- **Tavily** (elegido): 1.000 créditos al mes gratis, sin tarjeta; una búsqueda básica = 1 crédito. Suficiente para las fichas de un mes en esta fase. Falta crear la clave (`TAVILY_API_KEY`).
-- Alternativas gratuitas: Keenable (100.000 peticiones/mes con clave, o sin clave con límite por IP), Serper (2.500 consultas una vez), Firecrawl (1.000 créditos/mes), Exa ($10/mes en créditos), Brave (ya sin plan gratuito). Los límites los dan webs recopilatorias: confirmar en cada página oficial antes de depender de ellos.
+- **Tavily** (principal, probado con clave real: devuelve páginas y datos ligados a cada fuente): 1.000 créditos al mes gratis, sin tarjeta; una búsqueda básica = 1 crédito. Suficiente para las fichas de un mes en esta fase. Falta crear la clave (`TAVILY_API_KEY`).
+- **Keenable** (respaldo, probado con clave real): `POST https://api.keenable.ai/v1/search`, cabecera `X-API-Key`, 100.000 peticiones/mes gratis con clave, 10 por segundo. Entra solo si Tavily falla, se queda sin cuota o no devuelve páginas.
+- Otras alternativas: Serper (2.500 consultas una vez), Firecrawl (1.000 créditos/mes), Exa ($10/mes en créditos), Brave (ya sin plan gratuito). Los límites los dan webs recopilatorias: confirmar en cada página oficial antes de depender de ellos.
 
 ## Pendiente
 
-- Crear la clave de Tavily y ejecutar `--search` para ver resultados reales.
+- Claves `TAVILY_API_KEY` y `KEENABLE_API_KEY` guardadas en `api.env` del VPS (9 dic 2026); la API las leerá al recrear el contenedor.
+- Aviso para nombres genéricos («Pro Max» sin marca): los datos pueden ser de otro producto; la nota lo dice. Los resultados mezclan a veces varios modelos de una misma marca: por eso cada dato lleva su fuente y la persona lo confirma.
 - Conectar el revisor (`checkDraft`) y la búsqueda a la API y a «Sugerir con IA» (botón «Buscar datos del producto» con fuentes visibles y confirmación de cada dato). Hoy solo hay módulo y pruebas.
 - Añadir el aviso de límite por minuto a la interfaz cuando el proveedor responde 429.
