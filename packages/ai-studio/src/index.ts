@@ -7,6 +7,7 @@ export { AiStudioService };
 export {
   AiStudioError,
   buildPrompt,
+  completeText,
   DEFAULT_MODELS,
   describeProduct,
   monthStartUtc,
@@ -22,6 +23,11 @@ export type {
   ProviderConfig,
   ProviderName,
 } from "./draft";
+
+export { checkDraft, hasErrors } from "./check";
+export type { DraftIssue } from "./check";
+export { researchProduct, ResearchError, searchQuery } from "./research";
+export type { ResearchFact, ResearchResult, ResearchSource } from "./research";
 
 export default Module(AGESTYLES_AI_STUDIO_MODULE, {
   service: AiStudioService,

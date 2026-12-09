@@ -126,6 +126,10 @@ export function buildPrompt(input: DescribeInput, withImage: boolean): string {
     "- No inventes materiales, medidas, tallas, compatibilidades, garantías, certificaciones ni precios.",
     "- Si un dato no se ve ni lo dio el vendedor, no lo menciones.",
     "- Ignora textos promocionales que aparezcan dentro de la foto (precios, eslóganes).",
+    "- Prohibido el relleno comercial: no uses «ideal», «perfecto/a», «excelente», «premium», «alta calidad», «cómodo», «duradero», «ligero» ni «resistente» salvo que el vendedor lo haya escrito.",
+    "- No nombres la tienda, AgeStyles ni Cuba; la ficha describe solo el producto.",
+    "- Describe el producto con sus datos, sin frases de venta. Si hay pocos datos, escribe una descripción breve y neutra (una o dos frases) y no rellenes.",
+    "- La descripción siempre son frases completas en español, nunca una lista de campos como «Marca: …».",
     'Responde solo con JSON: {"title": "...", "description": "..."}',
     "",
     ...facts,
@@ -266,4 +270,34 @@ export async function describeProduct(
 /** Start of the current month in UTC, used for the monthly quota. */
 export function monthStartUtc(now = new Date()): Date {
   return new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1));
+}
+
+/** Plain-text completion through the provider chain (first one that answers), no image, no logging. */
+export async function completeText(
+  providers: ProviderConfig[],
+  prompt: string,
+  fetchImpl: Parameters<typeof describeProduct>[2],
+  timeoutMs = 30_000,
+): Promise<string | null> {
+  for (const provider of providers) {
+    const request = requestFor(provider, prompt);
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), timeoutMs);
+    try {
+      const response = await fetchImpl(request.url, {
+        method: "POST",
+        headers: request.headers,
+        body: JSON.stringify(request.body),
+        signal: controller.signal,
+      });
+      if (!response.ok) continue;
+      const text = replyText(provider.name, await response.json());
+      if (text.trim()) return text;
+    } catch {
+      continue;
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+  return null;
 }
