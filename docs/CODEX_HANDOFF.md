@@ -2647,3 +2647,7 @@ A raíz de capturas de Ernesto en producción (Tienda dentro de Negocio):
 ## 9 dic 2026 · codex · Integración de origin en la copia local
 
 - Se guardaron las notas de pruebas del emulador en `3bded2b` y se integró `origin/main` hasta `2f63781`. Se conservaron ambos historiales del registro y se combinó el estado de AG-83 en el tablero.
+
+## 9 dic 2026 · claude · AG-38: claves de IA disponibles y sus límites (solo documentación)
+- Revisé el mecanismo de IA del Publicador (`ai-text.mjs`, `ai-image.mjs`, `ai-editor.mjs`) y las claves del VPS sin imprimir valores. El Publicador tiene NVIDIA, OpenRouter (capa gratuita: 20/min y 50/día) y Cloudflare Workers AI (10.000 neurons/día gratis); Lavía tiene Replicate y Runway (saldo 0), de pago y sin uso para AgeStyles. No hay clave de Gemini ni de Groq.
+- Consulté los límites de cuenta con cada clave (llamadas gratuitas, sin consumo) y las tarifas en las páginas oficiales. Documento: `docs/design/AG-38-claves-y-limites-ia.md`. Conclusión: añadir `nvidia` y `cloudflare` a `packages/ai-studio` y usar claves propias de AgeStyles (misma cuenta) para no compartir límites. Copiar claves a `api.env` de producción necesita autorización de Ernesto. No se tocó código ni producción.
