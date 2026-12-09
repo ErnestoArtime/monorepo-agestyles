@@ -23,8 +23,8 @@ Ningún texto inventó precios, garantías, envíos ni contactos. Con datos esca
 
 - **Gemini con Google Search (grounding):** con la clave gratuita responde 429 de cuota; no está en el plan gratuito. Descartado.
 - **OpenRouter `:online`:** la búsqueda cuesta aunque el modelo sea gratuito (Exa). Descartado.
-- **Tavily** (principal, probado con clave real: devuelve páginas y datos ligados a cada fuente): 1.000 créditos al mes gratis, sin tarjeta; una búsqueda básica = 1 crédito. Suficiente para las fichas de un mes en esta fase. Falta crear la clave (`TAVILY_API_KEY`).
-- **Keenable** (respaldo, probado con clave real): `POST https://api.keenable.ai/v1/search`, cabecera `X-API-Key`, 100.000 peticiones/mes gratis con clave, 10 por segundo. Entra solo si Tavily falla, se queda sin cuota o no devuelve páginas.
+- **Tavily** (respaldo, probado con clave real: devuelve páginas y datos ligados a cada fuente): 1.000 créditos al mes gratis, sin tarjeta; una búsqueda básica = 1 crédito. Suficiente para las fichas de un mes en esta fase. Falta crear la clave (`TAVILY_API_KEY`).
+- **Keenable** (principal por decisión del usuario, probado con clave real): `POST https://api.keenable.ai/v1/search`, cabecera `X-API-Key`, 100.000 peticiones/mes gratis con clave, 10 por segundo. Se usa primero; Tavily entra solo si Keenable falla, se queda sin cuota o no devuelve páginas (orden fijado en `searchEngines`).
 - Otras alternativas: Serper (2.500 consultas una vez), Firecrawl (1.000 créditos/mes), Exa ($10/mes en créditos), Brave (ya sin plan gratuito). Los límites los dan webs recopilatorias: confirmar en cada página oficial antes de depender de ellos.
 
 ## Pendiente

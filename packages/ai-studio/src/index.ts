@@ -26,7 +26,13 @@ export type {
 
 export { checkDraft, hasErrors } from "./check";
 export type { DraftIssue } from "./check";
-export { isGenericName, researchProduct, ResearchError, searchQuery } from "./research";
+export {
+  isGenericName,
+  researchProduct,
+  ResearchError,
+  searchEngines,
+  searchQuery,
+} from "./research";
 export type { ResearchFact, ResearchResult, ResearchSource } from "./research";
 
 export default Module(AGESTYLES_AI_STUDIO_MODULE, {

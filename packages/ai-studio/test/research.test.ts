@@ -4,6 +4,7 @@ import {
   parseFacts,
   researchProduct,
   ResearchError,
+  searchEngines,
   searchQuery,
 } from "../src/research.ts";
 

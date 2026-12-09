@@ -2,7 +2,7 @@
  * Test bench of the text generator against the real providers. It writes a Markdown report with
  * each product, the generated text and the rules it broke. Nothing is stored in AgeStyles.
  *
- *   GEMINI_API_KEY=... [TAVILY_API_KEY=...] node eval/run.ts [--out informe.md] [--models a,b] [--search] [--catalog URL --pk KEY]
+ *   GEMINI_API_KEY=... [KEENABLE_API_KEY=...] [TAVILY_API_KEY=...] node eval/run.ts [--out informe.md] [--models a,b] [--search] [--catalog URL --pk KEY]
  *
  * Gemini's free tier has per-minute limits: calls are spaced and retried only when overloaded.
  */
@@ -10,7 +10,7 @@ import { writeFileSync } from "node:fs";
 import { checkDraft, hasErrors } from "../src/check.ts";
 import { completeText, describeProduct, providerChain } from "../src/draft.ts";
 import type { DescribeInput } from "../src/draft.ts";
-import { researchProduct } from "../src/research.ts";
+import { researchProduct, searchEngines } from "../src/research.ts";
 import { CASES } from "./cases.ts";
 
 const arg = (name: string) => {
@@ -115,9 +115,10 @@ process.stdout.write("\n");
 
 let searchBlock = "";
 if (flag("--search")) {
-  const searchApiKey = process.env.TAVILY_API_KEY?.trim();
-  if (!searchApiKey)
-    throw new Error("--search necesita TAVILY_API_KEY en el entorno (no se imprime).");
+  if (!searchEngines(process.env).length)
+    throw new Error(
+      "--search necesita KEENABLE_API_KEY o TAVILY_API_KEY en el entorno (no se imprimen).",
+    );
   const providers = providerChain({
     GEMINI_API_KEY: key,
     ...(models[0] ? { AGESTYLES_AI_GEMINI_MODEL: models[0] } : {}),
@@ -128,12 +129,7 @@ if (flag("--search")) {
       const r = await researchProduct(
         item.input,
         {
-          search: [
-            { engine: "tavily", apiKey: searchApiKey },
-            ...(process.env.KEENABLE_API_KEY
-              ? [{ engine: "keenable" as const, apiKey: process.env.KEENABLE_API_KEY }]
-              : []),
-          ],
+          search: searchEngines(process.env),
           complete: (prompt) => completeText(providers, prompt, fetchImpl, 60_000),
         },
         fetchImpl,
