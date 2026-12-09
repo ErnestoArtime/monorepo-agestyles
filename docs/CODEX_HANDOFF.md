@@ -2471,3 +2471,36 @@ El commit `6d90e8b` corrigió el tipo de error de autorización: `MedusaError.Ty
 
 - Proxy local de Node en `127.0.0.1:19081`, guardado en `%LOCALAPPDATA%/AgeStyles/api-local.mjs`. Los archivos `.env.local` ignorados de Tienda y Negocio apuntan a él. El proxy conserva los estados y la autenticación de los gateways publicados y acepta los dos orígenes de desarrollo. Se ejecuta con `node "$env:LOCALAPPDATA\AgeStyles\api-local.mjs"`.
 - Chromium abrió «Todos los productos» en Tienda y mostró 38 productos con precios. Los preflight de Tienda y del acceso de Negocio respondieron 204. Vendedor y Administración devolvieron 401 sin sesión. Un origen distinto recibió 403, y Tienda recibió 404 al intentar la ruta de Administración. No se inició sesión en Negocio ni se cambiaron los gateways publicados.
+
+## 7 dic 2026 · codex · Cierre de las APK ARM64 en el emulador
+
+- Los SHA-256 y las firmas de Tienda 1.5.4 (10) y Negocio 1.3.4 (9) coinciden con la compilación del 4 dic. Ambas contienen `libreactnative.so` únicamente en `lib/arm64-v8a/`.
+- En el Pixel 9 Pro XL de Windows, Android 36 x86_64 con traducción ARM, se reprodujo con `adb shell am start -W` en ambos paquetes. `adb logcat -b crash -d` registra `SoLoaderDSONotFoundError` y la búsqueda en `base.apk!/lib/x86_64`.
+- Inspección de solo lectura del VPS: `apk-20261204/build-android.py` fija la ABI en Gradle, en el nombre y en la validación final. Mantener firmas, Firebase y bundle, compilar las dos variantes x86_64 en serie y comprobar en el emulador. VPS con 5,9 GiB libres, guardia del script de 4 GiB. Build y prueba de las nuevas APK pendientes.
+
+## 7 dic 2026 · codex · Preparación de compilación x86_64 en el VPS
+
+- Por SSH se creó el checkout independiente `~/proyectos/agestyles-apk-x86_64` en `5736a2c`. Se adaptó el script de las APK en `~/.local/share/agestyles-deploy/apk-20261207-x86_64` y se validaron la sintaxis Python, el lanzador Bash y las rutas de SDK y Corepack.
+- Tras preparar el checkout quedaron 2,5 GiB libres, por debajo de los 4 GiB que protege el constructor. Gradle queda pendiente de recuperar capacidad. El emulador `emulator-5554` sigue conectado.
+
+## 7 dic 2026 · codex · APK x86_64 de Tienda y Negocio en Descargas
+
+- Limpieza autorizada de la caché de npm y de Gradle 8.13, 9.3.1 y 9.4.1. El espacio libre pasó de 2,5 a 6,2 GiB al completar la limpieza.
+- En el checkout independiente de `5736a2c`, Gradle finalizó en 24 min 17 s para Tienda y 11 min 43 s para Negocio. Negocio reutilizó el bundle y los recursos de la compilación original del mismo commit. Los scripts comprobaron ABI x86_64, versiones, Firebase, Expo y las firmas previas. Artefactos en `~/.local/share/agestyles-deploy/apk-20261207-x86_64/`.
+- Tras fallar la transferencia SSH al PC, Ernesto pidió las APK en Descargas para instalarlas manualmente. Se copiaron `AgeStyles-1.5.4-x86_64.apk` y `AgeStyles-Negocio-1.3.4-x86_64.apk` y sus sumas al directorio `releases` de `utilitaria-downloads`. `sha256sum -c` pasó para ambas dentro del contenedor. Arranque de las nuevas APK en el emulador pendiente.
+
+## 7 dic 2026 · codex · Datos de AgeStyles en el emulador
+
+- En el Pixel 9 Pro XL (`emulator-5554`), ambas APK instaladas declaraban ABI x86_64. Tienda arrancaba pero fallaba al cargar regiones. Android registró errores DNS también para dominios de Google, mientras la API publicada respondía desde Windows.
+- Se reinició el mismo AVD con `-no-snapshot-load -dns-server 1.1.1.1,8.8.8.8` y se restableció su Wi-Fi. Android validó la conexión y resolvió `agestyles-api.eav-labs.com`. Verificado en la pantalla del emulador: Tienda mostró productos, tiendas y precios USD/CUP. Negocio mostró el formulario de acceso. El panel autenticado queda pendiente.
+
+## 7 dic 2026 · codex · Proxy antiguo en el Pixel emulado
+
+- Se reprodujo «No se pudieron cargar las regiones» en Tienda. DNS resolvía el host y la API respondía HTTP 200 a regiones y productos desde Windows. Android fallaba al conectar con el proxy global `127.0.0.1:18879`, sin servicio ni reenvío ADB en ese puerto.
+- Se ejecutó `adb -s emulator-5554 shell settings put global http_proxy :0` solo en el Pixel. Android volvió a validar Wi-Fi. Tras reabrir Tienda se comprobó la portada y el catálogo con 38 productos y precios USD/CUP. Se dejó el catálogo abierto.
+
+## 8 dic 2026 · codex · QA autenticado y revisión de usabilidad de Negocio Android
+
+- Pixel 9 Pro XL `emulator-5554`, APK Negocio 1.3.4 x86_64. Sesión activa en AgeStyles. El resumen mostró 31 productos, 31 artículos, 0 pedidos de esa tienda y 29 alertas de existencias. Más no mostró selector de tienda alternativo. Administración mostró seis pedidos del marketplace y seis tiendas abiertas; Análisis mostró métricas y una serie por día.
+- Pasada de lectura por 46 rutas de operación, configuración, administración y modo comprador. Se contrastaron títulos y controles cuando la primera captura mostraba la pantalla anterior. Se probaron búsqueda sin coincidencias, filtros de catálogo y tiendas, detalle y Atrás en Productos, período de Análisis, ficha e información pública de tienda y subvistas de Planes. POS mostró que la tienda o el rol no tienen acceso. Direcciones mostró falta de dominio configurado. No se enviaron cambios ni se validaron escrituras.
+- Comparación visual con capturas Android en claro, oscuro y texto 1,3×. Prioridades propuestas: texto ampliado corta filtros y estados de Administración, navegación horizontal con 13 destinos y sin pista de desplazamiento, mucho espacio compartido por cabecera y barra, Más mezcla identidad, configuración y tareas, CSV domina Productos, y los vacíos merecen estados con contexto de tienda o filtro. Se restauraron fuente 1,0× y tema claro y se dejó Negocio en Resumen.
