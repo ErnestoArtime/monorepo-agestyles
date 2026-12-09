@@ -33,6 +33,16 @@ export class ResearchError extends Error {
   }
 }
 
+/** Search engines from the environment, in the order they are tried: Keenable first, Tavily as backup. */
+export function searchEngines(env: Record<string, string | undefined>) {
+  const engines: { engine: "tavily" | "keenable"; apiKey: string }[] = [];
+  const keenable = env.KEENABLE_API_KEY?.trim();
+  const tavily = env.TAVILY_API_KEY?.trim();
+  if (keenable) engines.push({ engine: "keenable", apiKey: keenable });
+  if (tavily) engines.push({ engine: "tavily", apiKey: tavily });
+  return engines;
+}
+
 /** Only the product's own data goes to the search engine. */
 export function searchQuery(input: DescribeInput): string {
   const seen = new Set<string>();

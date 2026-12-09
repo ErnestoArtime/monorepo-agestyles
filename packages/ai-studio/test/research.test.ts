@@ -174,4 +174,10 @@ await assert.rejects(
   );
   assert.match(result.note, /genérico/);
 }
+assert.deepEqual(searchEngines({ TAVILY_API_KEY: " t ", KEENABLE_API_KEY: "k" }), [
+  { engine: "keenable", apiKey: "k" },
+  { engine: "tavily", apiKey: "t" },
+]);
+assert.deepEqual(searchEngines({ TAVILY_API_KEY: "t" }), [{ engine: "tavily", apiKey: "t" }]);
+assert.deepEqual(searchEngines({}), []);
 console.log("research: ok");
