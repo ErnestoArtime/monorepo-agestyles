@@ -7,6 +7,7 @@ import { useRouter } from "expo-router";
 import { useEffect, useMemo, useState } from "react";
 import {
   Image,
+  Linking,
   Platform,
   Pressable,
   ScrollView,
@@ -38,8 +39,19 @@ type AiStatus = {
   allowed: boolean;
   describe: boolean;
   remove_background: boolean;
+  /** Web search with visible sources (AG-38); absent on older servers. */
+  research?: boolean;
   used: number;
   limit: number;
+};
+
+/** Result of «Buscar datos en internet»: what was searched and which page backs each fact. */
+type WebResearch = {
+  searched: boolean;
+  query: string;
+  note: string;
+  facts: { text: string; source: number }[];
+  sources: { title: string; url: string }[];
 };
 
 function aiErrorMessage(cause: unknown, fallback: string) {
@@ -98,6 +110,9 @@ export default function NewProductScreen() {
   const [aiBusy, setAiBusy] = useState<string | null>(null);
   const [aiNotice, setAiNotice] = useState("");
   const [suggestion, setSuggestion] = useState<{ title: string; description: string } | null>(null);
+  const [review, setReview] = useState<{ rule: string; detail: string }[]>([]);
+  const [research, setResearch] = useState<WebResearch | null>(null);
+  const [addedFacts, setAddedFacts] = useState<number[]>([]);
   const [cutout, setCutout] = useState<{ index: number; original: string; url: string } | null>(
     null,
   );
@@ -157,6 +172,7 @@ export default function NewProductScreen() {
   const aiLeft = ai ? Math.max(ai.limit - ai.used, 0) : 0;
   const canDescribe = !!ai?.allowed && ai.describe && aiLeft > 0;
   const canCutout = !!ai?.allowed && ai.remove_background && aiLeft > 0;
+  const canResearch = !!ai?.allowed && !!ai.research && aiLeft > 0;
 
   async function suggestWithAi() {
     setAiBusy("describe");
@@ -165,15 +181,17 @@ export default function NewProductScreen() {
       const result = await request<{
         draft: { title: string; description: string };
         used_image: boolean;
+        review?: { rule: string; detail: string }[];
       }>("/vendor/agestyles/ai-studio/describe", "POST", {
         title,
         brand,
         category,
         tone,
-        ...(description.trim() ? { notes: description.trim() } : {}),
+        ...(description.trim() ? { notes: description.trim().slice(0, 600) } : {}),
         ...(photos[0] ? { image_url: photos[0].url } : {}),
       });
       setSuggestion(result.draft);
+      setReview(result.review ?? []);
       if (photos[0] && !result.used_image) {
         setAiNotice("La IA no pudo leer la foto; la propuesta usa solo los datos de la ficha.");
       }
@@ -186,6 +204,37 @@ export default function NewProductScreen() {
     } finally {
       setAiBusy(null);
     }
+  }
+
+  async function searchWeb() {
+    setAiBusy("research");
+    setAiNotice("");
+    setAddedFacts([]);
+    try {
+      const result = await request<WebResearch>("/vendor/agestyles/ai-studio/research", "POST", {
+        title,
+        ...(brand.trim() ? { brand: brand.trim() } : {}),
+        ...(category.trim() ? { category: category.trim() } : {}),
+      });
+      setResearch(result);
+    } catch (cause) {
+      setResearch(null);
+      const message = String((cause as { message?: string })?.message ?? "");
+      setAiNotice(
+        message.includes("Product search")
+          ? "La búsqueda en internet no está disponible ahora. Inténtalo más tarde."
+          : aiErrorMessage(cause, "No se pudo buscar en internet. Inténtalo más tarde."),
+      );
+    } finally {
+      setAi((current) => (current ? { ...current, used: current.used + 1 } : current));
+      setAiBusy(null);
+    }
+  }
+
+  /** A found fact only enters the description when the person adds it, after checking its source. */
+  function addFact(index: number, text: string) {
+    setDescription((current) => (current.trim() ? `${current.trim()}\n${text}` : text));
+    setAddedFacts((current) => [...current, index]);
   }
 
   async function removeBackground(index: number) {
@@ -667,6 +716,25 @@ export default function NewProductScreen() {
                 </Text>
               </>
             ) : null}
+            {canResearch ? (
+              <>
+                <Button
+                  icon="search"
+                  variant="secondary"
+                  title={
+                    aiBusy === "research" ? "Buscando en internet…" : "Buscar datos en internet"
+                  }
+                  loading={aiBusy === "research"}
+                  disabled={!title.trim() || !!aiBusy}
+                  onPress={() => void searchWeb()}
+                />
+                <Text style={styles.hint}>
+                  Busca el producto en internet con su nombre, marca y tipo (sin tus notas) y
+                  muestra las páginas de donde sale cada dato. Tú decides cuáles añadir. Cuenta como
+                  un uso.
+                </Text>
+              </>
+            ) : null}
             <Pressable
               onPress={() =>
                 setDescription(buildProductCopyDraft({ name: title, brand, category, tone }))
@@ -691,11 +759,67 @@ export default function NewProductScreen() {
               </Text>
             ) : null}
           </View>
+          {research ? (
+            <View style={styles.suggestion}>
+              <Text style={styles.suggestionLabel}>
+                {research.searched
+                  ? `Se buscó en internet: «${research.query}»`
+                  : "No se encontró nada en internet"}
+              </Text>
+              <Text style={styles.suggestionText}>{research.note}</Text>
+              {research.facts.map((fact, index) => (
+                <View key={`${index}-${fact.text}`} style={styles.fact}>
+                  <Text style={styles.suggestionText}>
+                    {fact.text} <Text style={styles.hint}>[fuente {fact.source}]</Text>
+                  </Text>
+                  <Button
+                    variant="secondary"
+                    title={addedFacts.includes(index) ? "Añadido" : "Añadir a la descripción"}
+                    disabled={addedFacts.includes(index)}
+                    onPress={() => addFact(index, fact.text)}
+                  />
+                </View>
+              ))}
+              {research.sources.length ? (
+                <View style={styles.fact}>
+                  <Text style={styles.suggestionLabel}>Fuentes · ábrelas para comprobar</Text>
+                  {research.sources.map((source, index) => (
+                    <Pressable
+                      key={source.url}
+                      onPress={() => {
+                        if (/^https?:\/\//.test(source.url)) void Linking.openURL(source.url);
+                      }}
+                      accessibilityRole="link"
+                      accessibilityLabel={`Fuente ${index + 1}: ${source.title}`}
+                      style={styles.textAction}
+                    >
+                      <Text style={styles.link} numberOfLines={2}>
+                        {index + 1}. {source.title}
+                      </Text>
+                    </Pressable>
+                  ))}
+                </View>
+              ) : null}
+              <Pressable
+                onPress={() => setResearch(null)}
+                accessibilityRole="button"
+                style={styles.textAction}
+              >
+                <Text style={styles.mutedLink}>Cerrar resultados</Text>
+              </Pressable>
+            </View>
+          ) : null}
           {suggestion ? (
             <View style={styles.suggestion}>
               <Text style={styles.suggestionLabel}>Propuesta de la IA · revisa antes de usar</Text>
               <Text style={styles.suggestionTitle}>{suggestion.title}</Text>
               <Text style={styles.suggestionText}>{suggestion.description}</Text>
+              {review.length ? (
+                <Text accessibilityRole="alert" style={styles.aiNotice}>
+                  Revisa antes de usar: la propuesta añade datos que no están en tu ficha (
+                  {review.map((item) => `${item.rule}: ${item.detail}`).join("; ")}).
+                </Text>
+              ) : null}
               <View style={styles.row}>
                 <Button
                   variant="secondary"
@@ -1116,6 +1240,7 @@ const createStyles = (theme: ReturnType<typeof useBusinessTheme>) =>
       borderWidth: 1,
       borderColor: theme.action,
     },
+    fact: { gap: 6, paddingTop: 8 },
     suggestionLabel: { color: theme.muted, fontSize: 12, fontWeight: "600" },
     suggestionTitle: { color: theme.text, fontSize: 16, fontWeight: "700" },
     suggestionText: { color: theme.text, fontSize: 14, lineHeight: 21 },

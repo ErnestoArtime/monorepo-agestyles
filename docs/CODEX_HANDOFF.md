@@ -2651,3 +2651,10 @@ A raíz de capturas de Ernesto en producción (Tienda dentro de Negocio):
 ## 9 dic 2026 · claude · AG-38: claves de IA disponibles y sus límites (solo documentación)
 - Revisé el mecanismo de IA del Publicador (`ai-text.mjs`, `ai-image.mjs`, `ai-editor.mjs`) y las claves del VPS sin imprimir valores. El Publicador tiene NVIDIA, OpenRouter (capa gratuita: 20/min y 50/día) y Cloudflare Workers AI (10.000 neurons/día gratis); Lavía tiene Replicate y Runway (saldo 0), de pago y sin uso para AgeStyles. No hay clave de Gemini ni de Groq.
 - Consulté los límites de cuenta con cada clave (llamadas gratuitas, sin consumo) y las tarifas en las páginas oficiales. Documento: `docs/design/AG-38-claves-y-limites-ia.md`. Conclusión: añadir `nvidia` y `cloudflare` a `packages/ai-studio` y usar claves propias de AgeStyles (misma cuenta) para no compartir límites. Copiar claves a `api.env` de producción necesita autorización de Ernesto. No se tocó código ni producción.
+
+## 9 dic 2026 · claude · AG-38 fase A: banco de pruebas y búsqueda con fuentes
+
+- `packages/ai-studio`: revisor de borradores (`checkDraft`), búsqueda (`researchProduct`: Keenable primero, Tavily de respaldo, el modelo solo extrae datos del texto de las páginas y cada dato lleva su fuente), `completeText`, prompt sin relleno comercial, banco de 24 productos + fotos (`eval/`). Informe y proveedores: `docs/design/AG-38-banco-de-pruebas.md`.
+- `apps/commerce-api`: ruta `POST /vendor/agestyles/ai-studio/research`, `research` en el estado y `review` en `describe`. Sin migraciones (la búsqueda se registra como `describe`).
+- `apps/business-app/app/product-new.tsx`: botón «Buscar datos en internet», fuentes visibles, datos añadidos uno a uno, aviso de revisión en la propuesta.
+- Claves `GEMINI_API_KEY`, `KEENABLE_API_KEY`, `TAVILY_API_KEY` en `api.env` del VPS (perm 600, solo longitud verificada). Producción aún no las carga hasta recrear `commerce-api` con la imagen nueva. Para revisión cruzada: la ruta nueva y el cupo.

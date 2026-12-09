@@ -31,5 +31,6 @@ Ningún texto inventó precios, garantías, envíos ni contactos. Con datos esca
 
 - Claves `TAVILY_API_KEY` y `KEENABLE_API_KEY` guardadas en `api.env` del VPS (9 dic 2026); la API las leerá al recrear el contenedor.
 - Aviso para nombres genéricos («Pro Max» sin marca): los datos pueden ser de otro producto; la nota lo dice. Los resultados mezclan a veces varios modelos de una misma marca: por eso cada dato lleva su fuente y la persona lo confirma.
-- Conectar el revisor (`checkDraft`) y la búsqueda a la API y a «Sugerir con IA» (botón «Buscar datos del producto» con fuentes visibles y confirmación de cada dato). Hoy solo hay módulo y pruebas.
+- ~~Conectar el revisor y la búsqueda a la API y a «Sugerir con IA»~~ Hecho (9 dic 2026): `POST /vendor/agestyles/ai-studio/research` (mismo acceso titular/administración, cuenta como un uso del cupo mensual, solo envía nombre, marca y tipo al buscador); `GET /vendor/agestyles/ai-studio` añade `research`; `POST …/describe` añade `review` con lo que el texto añade a la ficha. En Negocio, «Buscar datos en internet» muestra consulta, aviso, datos con su fuente y enlaces; cada dato se añade a la descripción solo si la persona lo pulsa, y esa descripción ya viaja a «Sugerir con IA» como datos confirmados.
+- Falta probarlo en el emulador/Negocio con un titular real tras el despliegue.
 - Añadir el aviso de límite por minuto a la interfaz cuando el proveedor responde 429.

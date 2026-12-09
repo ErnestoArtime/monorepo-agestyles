@@ -1,7 +1,7 @@
 import type { MedusaResponse } from "@medusajs/framework/http";
 import { MedusaError } from "@medusajs/framework/utils";
 import { z } from "zod";
-import { describeProduct, type CopyTone } from "@agestyles/ai-studio";
+import { checkDraft, describeProduct, type CopyTone } from "@agestyles/ai-studio";
 import {
   finishAiRequest,
   readOwnMedia,
@@ -77,10 +77,19 @@ export async function POST(req: AiStudioRequest, res: MedusaResponse) {
       provider: result.provider,
       model: result.model,
     });
+    // What the draft adds on top of the sheet (numbers, claims, shop name…), for the person to check.
+    const review = checkDraft(
+      { title: body.title, brand: body.brand, category: body.category, notes: body.notes },
+      { title: result.title, description: result.description },
+      { photo: result.usedImage },
+    )
+      .filter((issue) => issue.severity === "error")
+      .map((issue) => ({ rule: issue.rule, detail: issue.detail }));
     res.json({
       draft: { title: result.title, description: result.description },
       provider: result.provider,
       used_image: result.usedImage,
+      review,
     });
   } catch (error) {
     await finishAiRequest(req, requestId, {

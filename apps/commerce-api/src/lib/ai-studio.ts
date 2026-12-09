@@ -5,6 +5,8 @@ import {
   AiStudioError,
   monthStartUtc,
   providerChain,
+  ResearchError,
+  searchEngines,
   type AiStudioService,
 } from "@agestyles/ai-studio";
 
@@ -127,6 +129,11 @@ export function textProviders() {
   return providerChain(process.env);
 }
 
+/** Product-search engines in the order they are tried (Keenable first, Tavily as backup). */
+export function searchProviders() {
+  return searchEngines(process.env);
+}
+
 export function backgroundRemoverUrl() {
   return process.env.AGESTYLES_BACKGROUND_REMOVER_URL?.trim() || "";
 }
@@ -202,6 +209,14 @@ export async function saveDerivedImage(req: AiStudioRequest, png: Buffer) {
 
 export function toMedusaError(error: unknown): MedusaError {
   if (error instanceof MedusaError) return error;
+  if (error instanceof ResearchError) {
+    return new MedusaError(
+      MedusaError.Types.NOT_ALLOWED,
+      error.code === "not_configured"
+        ? "Product search is not configured."
+        : "Product search is not available right now.",
+    );
+  }
   if (error instanceof AiStudioError) {
     return new MedusaError(
       error.code === "invalid_input"
