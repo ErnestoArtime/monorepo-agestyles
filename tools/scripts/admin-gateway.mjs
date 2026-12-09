@@ -66,7 +66,10 @@ const rules = [
   // Stores.
   ["GET", /^\/admin\/sellers$/],
   ["GET", new RegExp(`^/admin/sellers/${ID}$`, "i")],
-  ["POST", new RegExp(`^/admin/sellers/${ID}/(approve|suspend|unsuspend)$`, "i")],
+  [
+    "POST",
+    new RegExp(`^/admin/sellers/${ID}/(approve|suspend|unsuspend|terminate|unterminate)$`, "i"),
+  ],
   ["GET", new RegExp(`^/admin/sellers/${ID}/members$`, "i")],
   ["GET", new RegExp(`^/admin/sellers/${ID}/members/invites$`, "i")],
   ["POST", new RegExp(`^/admin/sellers/${ID}/members/invite$`, "i")],
@@ -80,9 +83,12 @@ const rules = [
   ["GET POST", /^\/admin\/agestyles\/home$/],
   // A store's public information, editable by the administration (AG-55).
   ["GET POST", new RegExp(`^/admin/agestyles/stores/sel_[A-Za-z0-9]+/info$`)],
+  // Deleting a store without orders (the API refuses otherwise and asks to close it for good).
+  ["GET POST", new RegExp(`^/admin/agestyles/stores/sel_[A-Za-z0-9]+/delete$`)],
   ["GET", /^\/admin\/agestyles\/overview$/],
   // Tarifas de entrega a domicilio (AG-77): ajustes y aplicación a las tiendas.
   ["GET POST", /^\/admin\/agestyles\/delivery$/],
+  ["GET POST", /^\/admin\/agestyles\/currency$/],
   // Stores' own web address: requests to review (AG-80).
   ["GET POST", /^\/admin\/agestyles\/subdomains$/],
   // Plans and each store's plan (AG-82).

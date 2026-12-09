@@ -2,9 +2,9 @@ import { CartItem } from "../../../../components/cart-item";
 import { CartCoupon, plainCouponCode } from "../../../../components/cart-coupon";
 import { Loading } from "../../../../components/loading";
 import { useCart } from "../../../../context/cart-context";
-import { useCupRate } from "../../../../hooks/use-cup-rate";
+import { useCurrency } from "../../../../hooks/use-currency";
 import { formatPrice } from "../../../../lib/format-price";
-import { formatCupEquivalent, rateSourceLine } from "@agestyles/api-client/exchange-rate";
+import { rateSourceLine } from "@agestyles/api-client/exchange-rate";
 import { Icon } from "@agestyles/icons";
 import { Button, KeyValueRow, useUiTheme } from "@agestyles/ui-native";
 import { RateInfo } from "../../../../components/rate-info";
@@ -12,13 +12,18 @@ import { useRouter } from "expo-router";
 import React from "react";
 import { FlatList, StyleSheet, Text, View } from "react-native";
 import { buyerHref } from "../../../../config";
+import { useResponsive } from "../../../../hooks/use-responsive";
 
-/** Cart (reference POS style): line rows, totals pinned at the bottom with two actions. */
+/**
+ * Cart (reference POS style): line rows, totals pinned at the bottom with two actions. In a wide
+ * browser the summary (coupon, totals, actions) is a column on the right, beside the products.
+ */
 export default function CartScreen() {
   const { color } = useUiTheme();
+  const { isWideWeb } = useResponsive();
   const router = useRouter();
   const { cart, updateItemQuantity, removeItem, loading } = useCart();
-  const cupRate = useCupRate();
+  const money = useCurrency();
 
   if (loading && !cart) return <Loading message="Cargando carrito…" />;
 
@@ -41,16 +46,26 @@ export default function CartScreen() {
   }
 
   const currency = cart.currency_code;
-  const cup = formatCupEquivalent(cart.total, currency, cupRate);
-  const cupSource = cup ? rateSourceLine(cupRate) : null;
+  // The cart can mix stores with different rates: here the platform's rate is a reference; the
+  // exact amount of each store is fixed when the order is placed.
+  const totalLines = (currency ?? "").toLowerCase() === "usd" ? money.lines(cart.total) : null;
+  const cup = totalLines?.secondary ?? null;
+  const platform = money.rates?.platform ?? null;
+  const cupSource =
+    cup && platform
+      ? rateSourceLine({ base_currency: "usd", currency_code: "cup", ...platform })
+      : null;
   const appliedCoupon = cart.promotions?.[0]?.code
     ? plainCouponCode(cart.promotions[0].code)
     : null;
   const units = cart.items.reduce((sum, item) => sum + item.quantity, 0);
 
   return (
-    <View style={[styles.screen, { backgroundColor: color.background }]}>
+    <View
+      style={[styles.screen, isWideWeb && styles.screenWide, { backgroundColor: color.background }]}
+    >
       <FlatList
+        style={isWideWeb ? styles.listWide : undefined}
         data={cart.items}
         keyExtractor={(item) => item.id}
         contentContainerStyle={styles.list}
@@ -72,8 +87,21 @@ export default function CartScreen() {
         )}
       />
       <View
-        style={[styles.footer, { backgroundColor: color.surface, borderTopColor: color.border }]}
+        style={[
+          styles.footer,
+          isWideWeb && styles.footerWide,
+          {
+            backgroundColor: color.surface,
+            borderTopColor: color.border,
+            borderColor: color.border,
+          },
+        ]}
       >
+        {isWideWeb ? (
+          <Text accessibilityRole="header" style={[styles.summaryTitle, { color: color.text }]}>
+            Resumen
+          </Text>
+        ) : null}
         <CartCoupon appliedCode={appliedCoupon} />
         <KeyValueRow label="Subtotal" value={formatPrice(cart.item_subtotal, currency)} />
         {cart.discount_total ? (
@@ -82,21 +110,27 @@ export default function CartScreen() {
         {cart.shipping_total ? (
           <KeyValueRow label="Envío" value={formatPrice(cart.shipping_total, currency)} />
         ) : null}
-        <KeyValueRow label="Total" value={formatPrice(cart.total, currency)} emphasis />
+        <KeyValueRow
+          label="Total"
+          value={totalLines?.primary ?? formatPrice(cart.total, currency)}
+          emphasis
+        />
         {cup ? (
           cupSource ? (
             <RateInfo text={cupSource}>
               <Text style={[styles.cup, { color: color.muted }]}>
-                {cup} · referencia, se cobra en USD
+                {cup}
+                {money.display === "usd" ? " · referencia" : ""}
               </Text>
             </RateInfo>
           ) : (
             <Text style={[styles.cup, { color: color.muted }]}>
-              {cup} · referencia, se cobra en USD
+              {cup}
+              {money.display === "usd" ? " · referencia" : ""}
             </Text>
           )
         ) : null}
-        <View style={styles.actions}>
+        <View style={[styles.actions, isWideWeb && styles.actionsWide]}>
           <Button
             title="Seguir comprando"
             variant="secondary"
@@ -117,6 +151,25 @@ export default function CartScreen() {
 
 const styles = StyleSheet.create({
   screen: { flex: 1 },
+  screenWide: {
+    flexDirection: "row",
+    alignItems: "flex-start",
+    gap: 24,
+    paddingHorizontal: 16,
+    paddingTop: 8,
+  },
+  listWide: { flex: 1, alignSelf: "stretch" },
+  footerWide: {
+    width: 380,
+    marginTop: 16,
+    borderTopWidth: 1,
+    borderWidth: 1,
+    borderRadius: 16,
+    paddingTop: 18,
+    paddingHorizontal: 18,
+  },
+  summaryTitle: { fontSize: 18, fontWeight: "700", marginBottom: 8 },
+  actionsWide: { flexDirection: "column-reverse" },
   list: { paddingHorizontal: 16, paddingTop: 16, paddingBottom: 24 },
   footer: {
     paddingHorizontal: 16,

@@ -8,6 +8,7 @@ import { DELIVERY_UNAVAILABLE_LABEL } from "@agestyles/api-client/delivery";
 import type { ShippingOptions } from "@agestyles/api-client/store";
 import React from "react";
 import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 interface ShippingStepProps {
   shippingOptions: ShippingOptions;
@@ -18,6 +19,9 @@ interface ShippingStepProps {
   onSelectOption: (sellerId: string, optionId: string) => void;
   onBack: () => void;
   onNext: () => void;
+  /** The options could not be loaded (network or server): different from there being none. */
+  failed?: boolean;
+  onRetry?: () => void;
 }
 
 export function ShippingStep({
@@ -29,7 +33,10 @@ export function ShippingStep({
   onSelectOption,
   onBack,
   onNext,
+  failed,
+  onRetry,
 }: ShippingStepProps) {
+  const insets = useSafeAreaInsets();
   const colorScheme = useColorScheme();
   const colors = Colors[colorScheme ?? "light"];
 
@@ -42,6 +49,13 @@ export function ShippingStep({
           </Text>
           {loading ? (
             <Loading />
+          ) : failed ? (
+            <View accessibilityRole="alert" style={styles.failed}>
+              <Text style={[styles.emptyText, { color: colors.text }]}>
+                No pudimos cargar las opciones de envío. Revisa tu conexión e inténtalo de nuevo.
+              </Text>
+              <Button title="Reintentar" variant="secondary" onPress={() => onRetry?.()} />
+            </View>
           ) : Object.keys(shippingOptions).length === 0 ? (
             <Text style={[styles.emptyText, { color: colors.icon }]}>
               No hay opciones de envío disponibles
@@ -105,6 +119,7 @@ export function ShippingStep({
         style={[
           styles.buttonContainer,
           { backgroundColor: colors.background, borderTopColor: colors.icon + "30" },
+          { paddingBottom: insets.bottom + 12 },
         ]}
       >
         <View style={styles.buttonRow}>
@@ -133,8 +148,8 @@ const styles = StyleSheet.create({
     padding: 20,
   },
   buttonContainer: {
-    padding: 20,
-    paddingBottom: 30,
+    paddingHorizontal: 20,
+    paddingTop: 12,
     borderTopWidth: 1,
   },
   sectionTitle: {
@@ -162,6 +177,7 @@ const styles = StyleSheet.create({
   optionPrice: {
     fontSize: 14,
   },
+  failed: { gap: 4, alignItems: "stretch" },
   emptyText: {
     fontSize: 16,
     textAlign: "center",

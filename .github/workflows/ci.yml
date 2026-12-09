@@ -294,7 +294,7 @@ jobs:
             node apps/commerce-api/scripts/verify-delivery-pricing.mjs "${scenario}"
           done
 
-      - name: Verify variant removal permissions over HTTP on disposable data
+      - name: Verify product publication and variant permissions over HTTP on disposable data
         env:
           EXPO_PUBLIC_MEDUSA_URL: http://127.0.0.1:19081
           AGESTYLES_LAB_SEEDED_PASSWORD: ci_lab_password_0123456789
@@ -334,6 +334,14 @@ jobs:
             --request OPTIONS http://127.0.0.1:19183/agestyles-seller/vendor/products \
             --header 'Origin: https://negocio.eav-labs.com' \
             --header 'Access-Control-Request-Method: POST')"
+          publish_product_status="$(curl --silent --output /dev/null --write-out '%{http_code}' \
+            --request OPTIONS http://127.0.0.1:19183/agestyles-seller/vendor/agestyles/products \
+            --header 'Origin: https://negocio.eav-labs.com' \
+            --header 'Access-Control-Request-Method: POST')"
+          if [[ "${publish_product_status}" != "204" ]]; then
+            echo "Expected direct product publication preflight 204; got ${publish_product_status}." >&2
+            exit 1
+          fi
           variant_collection_get_status="$(curl --silent --output /dev/null --write-out '%{http_code}' \
             --request OPTIONS http://127.0.0.1:19183/agestyles-seller/vendor/products/prod_ci_1/variants \
             --header 'Origin: https://negocio.eav-labs.com' \
@@ -476,6 +484,8 @@ jobs:
           if [[ "${ready}" != "200" ]]; then
             echo "Storefront did not become ready; got ${ready}." >&2
             cat /tmp/agestyles-storefront-ci.log
+            # Job logs need authentication: keep the tail readable as one annotation.
+            echo "::error title=Storefront not ready (HTTP ${ready})::$(tail -c 1500 /tmp/agestyles-storefront-ci.log | tr '\n' ' ' | sed 's/%/%25/g')"
             exit 1
           fi
           mkdir -p /tmp/agestyles-lighthouse
@@ -485,7 +495,11 @@ jobs:
               --output=json --output=html \
               --output-path="/tmp/agestyles-lighthouse/${slug}" \
               --chrome-flags='--headless --no-sandbox --disable-dev-shm-usage' \
-              --preset=desktop
+              --preset=desktop 2>&1 | tee /tmp/agestyles-lighthouse-run.log || {
+              # Job logs need authentication: keep the error readable as one annotation.
+              echo "::error title=Lighthouse ${slug}::$(tail -c 1500 /tmp/agestyles-lighthouse-run.log | tr '\n' ' ' | sed 's/%/%25/g')"
+              exit 1
+            }
           done
           node tools/scripts/check-lighthouse-budgets.mjs /tmp/agestyles-lighthouse
 

@@ -6,6 +6,7 @@ import {
   parseDeliverySettings,
   parseStoreDelivery,
   quoteDelivery,
+  tariffToUsd,
   validPoint,
 } from "../src/delivery.ts";
 
@@ -106,3 +107,24 @@ assert.equal(validPoint({ lat: 91, lng: 0 }), null);
 assert.deepEqual(validPoint({ lat: "23.1", lng: "-82.3" }), { lat: 23.1, lng: -82.3 });
 assert.equal(DEFAULT_DELIVERY_SETTINGS.mode, "fixed");
 console.log("PASS: tarifas de entrega por municipio y distancia");
+
+// AG-78: a tariff typed in CUP follows the rate by itself.
+{
+  const cup = parseDeliverySettings({
+    mode: "municipality",
+    currency: "cup",
+    municipality_fees: { Playa: 1200 },
+  });
+  assert.equal(cup.currency, "cup");
+  assert.deepEqual(tariffToUsd(cup, 400)?.municipality_fees, { Playa: 3 });
+  assert.deepEqual(tariffToUsd(cup, 480)?.municipality_fees, { Playa: 2.5 });
+  assert.equal(tariffToUsd(cup, null), null);
+  // USD tariffs pass through untouched, with or without a rate.
+  const usd = parseDeliverySettings({ mode: "municipality", municipality_fees: { Playa: 3 } });
+  assert.equal(usd.currency, "usd");
+  assert.equal(tariffToUsd(usd, null), usd);
+  invalid(
+    () => parseDeliverySettings({ mode: "municipality", municipality_fees: { Playa: 2_000_000 } }),
+    /entre 0 y/,
+  );
+}

@@ -9,6 +9,7 @@ import type {
 } from "@agestyles/domain/delivery" with { "resolution-mode": "import" };
 import type { CartDelivery } from "./delivery-quote";
 import { loadDeliveryRules } from "./delivery-quote";
+import { readStoreCurrency } from "./store-currency";
 
 /**
  * AG-77: delivery prices. The marketplace settings live in the base store's metadata and a
@@ -160,9 +161,24 @@ export async function cartDeliveryContext(scope: Scope, cartId: string): Promise
       plans.accessFromMetadata(base.metadata?.agestyles_plans, seller?.metadata?.agestyles_plan),
       "delivery",
     );
+    const own = ownPrices ? storedDelivery(seller) : undefined;
+    const chosen = rules.effectiveTariff(settings, own);
+    // AG-78: a tariff typed in CUP is converted with the store's rate (its own amounts) or the
+    // platform's (the marketplace's). Without a rate there is no price, so no home delivery.
+    let tariff = chosen;
+    if (chosen.currency === "cup") {
+      const view = await readStoreCurrency(scope, link.seller_id);
+      const usingOwn = settings.allow_store_prices && own?.use_own;
+      const converted = rules.tariffToUsd(
+        chosen,
+        usingOwn ? (view.effective?.rate ?? null) : view.platform_rate,
+      );
+      if (!converted) continue;
+      tariff = converted;
+    }
     result.by_location[link.stock_location_id] = {
       mode: settings.mode,
-      tariff: rules.effectiveTariff(settings, ownPrices ? storedDelivery(seller) : undefined),
+      tariff,
       origin: await storeOrigin(seller),
     };
   }

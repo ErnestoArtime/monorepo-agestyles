@@ -25,10 +25,13 @@ export function StoreLink({
   seller,
   label,
   onBeforeOpen,
+  inline = false,
 }: {
   seller: { id: string; name: string };
   label?: string;
   onBeforeOpen?: () => void;
+  /** Inside a row («Vendido por … Seguir»): centred with its neighbours instead of on top. */
+  inline?: boolean;
 }) {
   const { color } = useUiTheme();
   const openStore = useOpenStore();
@@ -41,7 +44,7 @@ export function StoreLink({
         openStore(seller);
       }}
       hitSlop={6}
-      style={styles.link}
+      style={[styles.link, inline && styles.linkInline]}
     >
       <Icon name="store" size={16} color={color.action} />
       <Text style={[styles.linkText, { color: color.action }]}>{label ?? seller.name}</Text>
@@ -151,6 +154,7 @@ function RelatedTitle() {
 
 const styles = StyleSheet.create({
   link: { flexDirection: "row", alignItems: "center", gap: 6, alignSelf: "flex-start" },
+  linkInline: { alignSelf: "center" },
   linkText: { fontSize: 14, fontWeight: "600" },
   extras: { marginTop: 12, paddingBottom: 12 },
   related: { marginTop: 26, gap: 6 },

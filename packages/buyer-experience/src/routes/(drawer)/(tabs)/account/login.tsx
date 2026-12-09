@@ -3,7 +3,7 @@ import { Button } from "../../../../components/ui/button";
 import { Colors } from "../../../../constants/theme";
 import { useCustomer } from "../../../../context/customer-context";
 import { useColorScheme } from "../../../../hooks/use-color-scheme";
-import { Link, router, useLocalSearchParams } from "expo-router";
+import { Link, Redirect, router, useLocalSearchParams } from "expo-router";
 import { useState } from "react";
 import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, View } from "react-native";
 import { buyerHref, merchantOnboardingHref } from "../../../../config";
@@ -44,6 +44,10 @@ export default function LoginScreen() {
       setLoading(false);
     }
   };
+
+  // Signing in or registering to create a store happens inside the onboarding card now: an old
+  // link here goes back there instead of opening the Tienda with its menus.
+  if (onboarding) return <Redirect href={onboarding} />;
 
   return (
     <KeyboardAvoidingView

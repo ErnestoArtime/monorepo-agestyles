@@ -205,7 +205,7 @@ export const EVENTS = {
     audience: "managers",
     channels: ["push"],
     render: (p) => ({
-      title: "Producto aprobado",
+      title: "Ficha publicada",
       body: `${quoted(p.product)} ya está publicado.`,
       target: { screen: "products" },
     }),

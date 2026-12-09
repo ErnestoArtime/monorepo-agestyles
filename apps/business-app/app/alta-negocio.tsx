@@ -4,6 +4,7 @@ import { Link, useLocalSearchParams } from "expo-router";
 import { useEffect, useState } from "react";
 import { ActivityIndicator, StyleSheet, Text, TextInput, View } from "react-native";
 import { AuthFrame } from "../components/auth-frame";
+import { PasswordInput } from "../components/password-input";
 import { buyerSdk } from "../context/buyer-actor";
 import { useBusinessTheme } from "../hooks/use-business-theme";
 
@@ -11,6 +12,35 @@ type Draft = { name: string; description: string; public_email: string };
 type Application = Draft & { status: string };
 type Response = { application: Application | null };
 type LoadState = "loading" | "guest" | "ready" | "failed";
+type AccountMode = "choose" | "login" | "register";
+
+/** Signs in a customer account, moving an account from the old catalog on its first use (AG-32). */
+async function signIn(email: string, password: string) {
+  try {
+    await buyerSdk.auth.login("customer", "emailpass", { email, password });
+  } catch (error) {
+    const legacy = await buyerSdk.client
+      .fetch<{ migrated: boolean }>("/store/agestyles/legacy-login", {
+        method: "POST",
+        body: { email, password },
+      })
+      .catch(() => ({ migrated: false }));
+    if (!legacy.migrated) throw error;
+    await buyerSdk.auth.login("customer", "emailpass", { email, password });
+  }
+}
+
+function accountError(cause: unknown, mode: AccountMode) {
+  const message = cause instanceof Error ? cause.message : "";
+  if (mode === "login") {
+    return /unauthorized|invalid/i.test(message)
+      ? "El correo y la contraseña no coinciden. Inténtalo de nuevo."
+      : "No se pudo iniciar sesión. Revisa tus datos e inténtalo de nuevo.";
+  }
+  return /exist/i.test(message)
+    ? "Ya hay una cuenta con ese correo. Entra con «Ya tengo cuenta»."
+    : "No se pudo crear la cuenta. Revisa tus datos e inténtalo de nuevo.";
+}
 
 const endpoint = "/store/agestyles/store-application";
 const emptyDraft = { name: "", description: "", public_email: "" };
@@ -56,6 +86,75 @@ export default function MerchantOnboardingScreen() {
   const [draft, setDraft] = useState<Draft>(emptyDraft);
   const [busy, setBusy] = useState<"save" | "submit" | null>(null);
   const [error, setError] = useState("");
+  // AG-82 (revisión): signing in or registering happens here, inside the onboarding card, so the
+  // person never lands in the Tienda with its own menus halfway through creating a store.
+  const [accountMode, setAccountMode] = useState<AccountMode>("choose");
+  const [account, setAccount] = useState({ firstName: "", lastName: "", email: "", password: "" });
+  const [accountBusy, setAccountBusy] = useState(false);
+  const [accountError_, setAccountError] = useState("");
+  const [accountNotice, setAccountNotice] = useState("");
+
+  async function forgotPassword() {
+    const email = account.email.trim().toLowerCase();
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) {
+      setAccountError("Escribe tu correo y vuelve a pulsar «¿Olvidaste tu contraseña?».");
+      return;
+    }
+    setAccountBusy(true);
+    setAccountError("");
+    try {
+      await buyerSdk.auth.resetPassword("customer", "emailpass", { identifier: email });
+    } catch {
+      // The answer is the same whether the account exists or not.
+    } finally {
+      setAccountBusy(false);
+      setAccountNotice(
+        "Si hay una cuenta con ese correo, te enviamos un enlace para elegir una contraseña nueva.",
+      );
+    }
+  }
+
+  async function submitAccount() {
+    const email = account.email.trim().toLowerCase();
+    if (!email || !account.password) {
+      setAccountError("Introduce tu correo electrónico y tu contraseña.");
+      return;
+    }
+    if (accountMode === "register") {
+      if (!account.firstName.trim() || !account.lastName.trim()) {
+        setAccountError("Escribe tu nombre y tu apellido.");
+        return;
+      }
+      if (account.password.length < 8) {
+        setAccountError("La contraseña debe tener al menos 8 caracteres.");
+        return;
+      }
+    }
+    setAccountBusy(true);
+    setAccountError("");
+    try {
+      if (accountMode === "register") {
+        await buyerSdk.auth.register("customer", "emailpass", {
+          email,
+          password: account.password,
+        });
+        await buyerSdk.store.customer.create({
+          email,
+          first_name: account.firstName.trim(),
+          last_name: account.lastName.trim(),
+        });
+      }
+      await signIn(email, account.password);
+      setAccount({ firstName: "", lastName: "", email: "", password: "" });
+      setAccountMode("choose");
+      setLoadState("loading");
+      setRetry((value) => value + 1);
+    } catch (cause) {
+      setAccountError(accountError(cause, accountMode));
+    } finally {
+      setAccountBusy(false);
+    }
+  }
 
   useEffect(() => {
     let active = true;
@@ -136,24 +235,134 @@ export default function MerchantOnboardingScreen() {
         {loadState === "loading" ? (
           <ActivityIndicator accessibilityLabel="Consultando solicitud" color={theme.action} />
         ) : null}
-        {loadState === "guest" ? (
+        {loadState === "guest" && accountMode === "choose" ? (
           <>
             <Text style={{ color: theme.muted }}>
               Usa tu cuenta de AgeStyles para guardar el borrador y enviarlo a revisión cuando esté
               listo.
             </Text>
-            <Link
-              href={{ pathname: "/tienda/account/register", params: { intent: "merchant" } }}
-              style={linkStyle}
-            >
-              Crear cuenta
-            </Link>
-            <Link
-              href={{ pathname: "/tienda/account/login", params: { intent: "merchant" } }}
-              style={linkStyle}
-            >
-              Ya tengo cuenta
-            </Link>
+            <Button title="Crear cuenta" onPress={() => setAccountMode("register")} />
+            <Button
+              title="Ya tengo cuenta"
+              variant="secondary"
+              onPress={() => setAccountMode("login")}
+            />
+          </>
+        ) : null}
+        {loadState === "guest" && accountMode !== "choose" ? (
+          <>
+            <Text style={{ color: theme.muted }}>
+              {accountMode === "login"
+                ? "Entra con tu cuenta de AgeStyles para continuar el alta de tu tienda."
+                : "Crea tu cuenta de AgeStyles. Con ella guardas el borrador y entras luego en Negocio."}
+            </Text>
+            {accountMode === "register" ? (
+              <View style={styles.row}>
+                {(
+                  [
+                    ["firstName", "Nombre", "given-name"],
+                    ["lastName", "Apellido", "family-name"],
+                  ] as const
+                ).map(([key, label, autoComplete]) => (
+                  <View key={key} style={[styles.field, styles.grow]}>
+                    <Text style={[styles.label, { color: theme.text }]}>{label}</Text>
+                    <TextInput
+                      accessibilityLabel={label}
+                      autoComplete={autoComplete}
+                      value={account[key]}
+                      onChangeText={(value) =>
+                        setAccount((current) => ({ ...current, [key]: value }))
+                      }
+                      editable={!accountBusy}
+                      style={[
+                        styles.input,
+                        {
+                          color: theme.text,
+                          backgroundColor: theme.surface,
+                          borderColor: theme.border,
+                        },
+                      ]}
+                    />
+                  </View>
+                ))}
+              </View>
+            ) : null}
+            <View style={styles.field}>
+              <Text style={[styles.label, { color: theme.text }]}>Correo electrónico</Text>
+              <TextInput
+                accessibilityLabel="Correo electrónico"
+                autoComplete="email"
+                keyboardType="email-address"
+                autoCapitalize="none"
+                placeholder="nombre@ejemplo.com"
+                placeholderTextColor={theme.muted}
+                value={account.email}
+                onChangeText={(value) => setAccount((current) => ({ ...current, email: value }))}
+                editable={!accountBusy}
+                style={[
+                  styles.input,
+                  { color: theme.text, backgroundColor: theme.surface, borderColor: theme.border },
+                ]}
+              />
+            </View>
+            <View style={styles.field}>
+              <Text style={[styles.label, { color: theme.text }]}>Contraseña</Text>
+              <PasswordInput
+                accessibilityLabel="Contraseña"
+                autoComplete={accountMode === "login" ? "current-password" : "new-password"}
+                placeholder={accountMode === "login" ? "Tu contraseña" : "Al menos 8 caracteres"}
+                placeholderTextColor={theme.muted}
+                value={account.password}
+                onChangeText={(value) => setAccount((current) => ({ ...current, password: value }))}
+                onSubmitEditing={() => void submitAccount()}
+                editable={!accountBusy}
+                style={[
+                  styles.input,
+                  { color: theme.text, backgroundColor: theme.surface, borderColor: theme.border },
+                ]}
+              />
+            </View>
+            {accountError_ ? (
+              <Text accessibilityRole="alert" style={{ color: theme.error }}>
+                {accountError_}
+              </Text>
+            ) : null}
+            <Button
+              title={
+                accountBusy
+                  ? accountMode === "login"
+                    ? "Entrando…"
+                    : "Creando la cuenta…"
+                  : accountMode === "login"
+                    ? "Entrar y continuar"
+                    : "Crear cuenta y continuar"
+              }
+              loading={accountBusy}
+              disabled={accountBusy}
+              onPress={() => void submitAccount()}
+            />
+            <Button
+              title={accountMode === "login" ? "No tengo cuenta: crearla" : "Ya tengo cuenta"}
+              variant="secondary"
+              disabled={accountBusy}
+              onPress={() => {
+                setAccountError("");
+                setAccountMode(accountMode === "login" ? "register" : "login");
+              }}
+            />
+            {accountMode === "login" ? (
+              <Button
+                title="¿Olvidaste tu contraseña?"
+                variant="secondary"
+                disabled={accountBusy}
+                onPress={() => void forgotPassword()}
+              />
+            ) : null}
+            {accountNotice ? (
+              <Text accessibilityLiveRegion="polite" style={{ color: theme.success }}>
+                {accountNotice}
+              </Text>
+            ) : null}
           </>
         ) : null}
         {loadState === "failed" ? (
@@ -296,4 +505,6 @@ const styles = StyleSheet.create({
   },
   description: { minHeight: 100, textAlignVertical: "top" },
   link: { fontSize: 15, fontWeight: "600", paddingVertical: 14 },
+  row: { flexDirection: "row", flexWrap: "wrap", gap: 12 },
+  grow: { flexGrow: 1, flexBasis: 160 },
 });

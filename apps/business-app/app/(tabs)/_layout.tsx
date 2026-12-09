@@ -1,7 +1,7 @@
 import { NotificationBell } from "@agestyles/features-notifications";
 import { Tabs, useRouter } from "expo-router";
 import { Icon, IconName } from "@agestyles/icons";
-import { Platform, View } from "react-native";
+import { Platform, Text, View, useWindowDimensions } from "react-native";
 import { MenuButton } from "../../components/mobile-menu";
 import { hasPermission } from "../../components/operation-list";
 import { useBusiness } from "../../context/business-context";
@@ -25,6 +25,7 @@ const labels: Record<string, string> = {
 
 export default function BusinessTabs() {
   const { member } = useBusiness();
+  const largeText = useWindowDimensions().fontScale >= 1.2;
   const theme = useBusinessTheme();
   const router = useRouter();
   const { isWideWeb } = useResponsive();
@@ -50,11 +51,16 @@ export default function BusinessTabs() {
           ...(isWideWeb ? { display: "none" as const } : {}),
           backgroundColor: theme.surface,
           borderTopColor: theme.border,
-          minHeight: 62,
+          minHeight: largeText ? 72 : 62,
           paddingTop: 5,
           paddingBottom: 5,
         },
-        tabBarLabel: labels[route.name],
+        tabBarAccessibilityLabel: labels[route.name],
+        tabBarLabel: largeText
+          ? ({ color }) => (
+              <Text style={{ color, fontSize: 11, textAlign: "center" }}>{labels[route.name]}</Text>
+            )
+          : labels[route.name],
         tabBarIcon: ({ color, focused }) => (
           <Icon
             name={icons[route.name] ?? "more"}

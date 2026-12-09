@@ -1,8 +1,15 @@
 import { findMunicipality, HAVANA_MUNICIPALITIES } from "@agestyles/api-client/havana";
-import { Button, MapPicker, useToast, currentPosition, type MapPoint } from "@agestyles/ui-native";
+import {
+  Button,
+  ComboBox,
+  MapPicker,
+  currentPosition,
+  reverseGeocode,
+  useToast,
+  type MapPoint,
+} from "@agestyles/ui-native";
 import { Colors } from "../../constants/theme";
 import { useColorScheme } from "../../hooks/use-color-scheme";
-import { Picker } from "@react-native-picker/picker";
 import React, { useRef, useState } from "react";
 import { Linking } from "react-native";
 import { Platform, StyleSheet, Text, TextInput, View } from "react-native";
@@ -22,6 +29,8 @@ interface AddressFormProps {
   onAddressChange: (value: string) => void;
   onCityChange: (value: string) => void;
   onPhoneChange: (value: string) => void;
+  /** Wide screen: fields and map side by side. */
+  wide?: boolean;
 }
 
 /** Delivery address inside La Habana: who receives it, street, municipality and phone. */
@@ -38,6 +47,7 @@ export function AddressForm({
   onAddressChange,
   onCityChange,
   onPhoneChange,
+  wide = false,
 }: AddressFormProps) {
   const colorScheme = useColorScheme();
   const colors = Colors[colorScheme ?? "light"];
@@ -46,13 +56,39 @@ export function AddressForm({
   const municipality = findMunicipality(city) ?? "";
   const toast = useToast();
   const [mapOpen, setMapOpen] = useState(Boolean(location));
+  // What the map filled in last, so a later point can replace it without touching what the
+  // buyer typed by hand.
+  const autoStreet = useRef("");
+  const autoCity = useRef("");
+  const [filledHint, setFilledHint] = useState(false);
+  const lookup = useRef(0);
+
+  /** A point was chosen (map, search or own location): fill the street and the municipality. */
+  async function pointChosen(point: MapPoint) {
+    onLocationChange?.(point);
+    const ticket = ++lookup.current;
+    const found = await reverseGeocode(point);
+    if (!found || ticket !== lookup.current) return;
+    if (found.street && (!address.trim() || address === autoStreet.current)) {
+      autoStreet.current = found.street;
+      onAddressChange(found.street);
+      setFilledHint(true);
+    }
+    const match = findMunicipality(found.municipality);
+    if (match && (!municipality || city === autoCity.current)) {
+      autoCity.current = match;
+      onCityChange(match);
+      setFilledHint(true);
+    }
+  }
 
   async function locateMe() {
     const result = await currentPosition();
     if (result.ok) {
-      onLocationChange?.({ lat: result.lat, lng: result.lng });
       setMapOpen(true);
-      return toast.show("Ubicación colocada en el mapa.", "success");
+      toast.show("Ubicación colocada en el mapa.", "success");
+      await pointChosen({ lat: result.lat, lng: result.lng });
+      return;
     }
     toast.show(
       result.reason === "unavailable"
@@ -68,7 +104,7 @@ export function AddressForm({
   }
   const field = [styles.input, { color: colors.text, borderColor: colors.icon + "30" }];
 
-  return (
+  const fields = (
     <>
       <View style={styles.row}>
         <TextInput
@@ -103,42 +139,48 @@ export function AddressForm({
         value={address}
         onChangeText={onAddressChange}
       />
+      {filledHint ? (
+        <Text style={[styles.label, { color: colors.icon }]}>
+          Dirección completada desde el mapa: revisa el número y añade las entrecalles.
+        </Text>
+      ) : null}
 
       <Text style={[styles.label, { color: colors.icon }]}>Municipio de La Habana</Text>
-      <View style={[styles.pickerBox, { borderColor: colors.icon + "30" }]}>
-        <Picker
-          accessibilityLabel="Municipio de La Habana"
-          selectedValue={municipality}
-          onValueChange={(value) => onCityChange(String(value))}
-          dropdownIconColor={colors.icon}
-          style={[
-            styles.picker,
-            { color: colors.text },
-            Platform.OS === "web" && { backgroundColor: colors.background },
-          ]}
-        >
-          <Picker.Item label="Elige el municipio" value="" />
-          {HAVANA_MUNICIPALITIES.map((name) => (
-            <Picker.Item key={name} label={name} value={name} />
-          ))}
-        </Picker>
-      </View>
-
+      <ComboBox
+        value={city}
+        onChange={onCityChange}
+        options={HAVANA_MUNICIPALITIES}
+        strict
+        placeholder="Escribe y elige el municipio"
+        accessibilityLabel="Municipio de La Habana"
+        inputStyle={field}
+        style={styles.comboSpace}
+      />
+    </>
+  );
+  const map = (
+    <>
       {onLocationChange ? (
         <View style={styles.mapBox}>
           <Text style={[styles.label, { color: colors.icon }]}>
             Ubicación en el mapa (opcional). Algunas tiendas calculan la entrega por distancia.
           </Text>
           <View style={styles.mapActions}>
-            <Button
-              title={mapOpen ? "Ocultar mapa" : "Marcar en el mapa"}
-              variant="secondary"
-              onPress={() => setMapOpen((value) => !value)}
-            />
+            {wide ? null : (
+              <Button
+                title={mapOpen ? "Ocultar mapa" : "Marcar en el mapa"}
+                variant="secondary"
+                onPress={() => setMapOpen((value) => !value)}
+              />
+            )}
             <Button title="Usar mi ubicación" variant="secondary" onPress={() => void locateMe()} />
           </View>
-          {mapOpen ? (
-            <MapPicker value={location ?? null} onChange={(point) => onLocationChange(point)} />
+          {mapOpen || wide ? (
+            <MapPicker
+              value={location ?? null}
+              onChange={(point) => void pointChosen(point)}
+              height={wide ? 280 : 320}
+            />
           ) : null}
           {location ? (
             <Text style={[styles.label, { color: colors.icon }]}>
@@ -147,7 +189,10 @@ export function AddressForm({
           ) : null}
         </View>
       ) : null}
-
+    </>
+  );
+  const phoneField = (
+    <>
       <TextInput
         style={field}
         placeholder="Número de teléfono"
@@ -160,9 +205,34 @@ export function AddressForm({
       />
     </>
   );
+
+  // Wide browsers: the fields on the left and the map, always open, on the right, so the step
+  // fits on the screen without scrolling.
+  if (wide && onLocationChange) {
+    return (
+      <View style={styles.wideRow}>
+        <View style={styles.wideFields}>
+          {fields}
+          {phoneField}
+        </View>
+        <View style={styles.wideMap}>{map}</View>
+      </View>
+    );
+  }
+  return (
+    <>
+      {fields}
+      {map}
+      {phoneField}
+    </>
+  );
 }
 
 const styles = StyleSheet.create({
+  comboSpace: { marginBottom: 0 },
+  wideRow: { flexDirection: "row", gap: 20, alignItems: "flex-start" },
+  wideFields: { flex: 1, minWidth: 0 },
+  wideMap: { width: 340 },
   input: {
     borderWidth: 1,
     borderRadius: 8,

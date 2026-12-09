@@ -199,6 +199,12 @@ export function WebSidebar({
           match: (p) => p.startsWith("/store-delivery"),
         },
         {
+          label: "Moneda y tasa",
+          icon: "creditCard",
+          href: "/store-currency",
+          match: (p) => p.startsWith("/store-currency"),
+        },
+        {
           label: "Compartir mi tienda",
           icon: "share",
           href: "/store-share",
@@ -336,6 +342,12 @@ export function WebSidebar({
         icon: "truck",
         href: "/admin/entregas",
         match: (p) => p.startsWith("/admin/entregas"),
+      },
+      {
+        label: "Moneda",
+        icon: "creditCard",
+        href: "/admin/moneda",
+        match: (p) => p.startsWith("/admin/moneda"),
       },
       {
         label: "Productos en revisión",

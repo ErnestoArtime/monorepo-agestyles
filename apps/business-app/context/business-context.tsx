@@ -3,7 +3,10 @@ import Medusa from "@medusajs/js-sdk";
 import * as SecureStore from "expo-secure-store";
 import { Platform } from "react-native";
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
-import { loginBusinessAndBuyerActors } from "@agestyles/features-buyer/business-buyer-session";
+import {
+  loginBusinessActor,
+  pairBuyerActor,
+} from "@agestyles/features-buyer/business-buyer-session";
 import { unregisterThisDevice } from "@agestyles/features-notifications";
 import { toFetcher } from "../lib/notifications";
 import { useAdmin } from "./admin-context";
@@ -172,18 +175,19 @@ export function BusinessProvider({ children }: { children: React.ReactNode }) {
     setLoading(true);
     setError("");
     try {
-      await sdk.client.fetch("/vendor/sellers/select", {
-        method: "POST",
-        body: { seller_id: choice.id },
-      });
+      // Both only need the store id, so they go together instead of one after the other.
+      const [, result]: [unknown, any] = await Promise.all([
+        sdk.client.fetch("/vendor/sellers/select", {
+          method: "POST",
+          body: { seller_id: choice.id },
+        }),
+        sdk.client.fetch(
+          "/vendor/members/me?fields=id,is_owner,role_id,permissions,member.email,member.first_name,member.last_name",
+          { headers: { "x-seller-id": choice.id } },
+        ),
+      ]);
       setSeller(choice);
       void AsyncStorage.setItem(SELECTED_SELLER_KEY, choice.id).catch(() => undefined);
-      const result: any = await sdk.client.fetch(
-        "/vendor/members/me?fields=id,is_owner,role_id,permissions,member.email,member.first_name,member.last_name",
-        {
-          headers: { "x-seller-id": choice.id },
-        },
-      );
       const data = result?.data ?? result;
       // Mercur returns { seller_member: {...} }; older shapes are still accepted.
       setMember(data?.seller_member ?? data?.member ?? data);
@@ -220,10 +224,18 @@ export function BusinessProvider({ children }: { children: React.ReactNode }) {
       setLoading(true);
       setError("");
       try {
-        // The same credentials may also open the marketplace administration (AG-32).
+        // The same credentials may also open the marketplace administration (AG-32). Everything
+        // that does not depend on another step runs at once: from Cuba every round trip counts.
+        // The buyer actor (the Tienda inside Negocio) is paired in the background; the stores
+        // are listed as soon as the team session exists.
+        let choices: Seller[] = [];
         const [business, isAdmin] = await Promise.all([
-          loginBusinessAndBuyerActors(email, password, sdk, buyerSdk).then(
-            () => null,
+          loginBusinessActor(email, password, sdk).then(
+            async () => {
+              void pairBuyerActor(email, password, buyerSdk);
+              choices = await reloadSellers();
+              return null;
+            },
             (cause: unknown) => cause ?? new Error("member sign-in failed"),
           ),
           loginAdmin(email, password).catch(() => false),
@@ -254,7 +266,6 @@ export function BusinessProvider({ children }: { children: React.ReactNode }) {
           setReady(true);
           return;
         }
-        const choices = await reloadSellers();
         setReady(true);
         if (choices.length === 1) await selectSeller(choices[0]);
       } catch (cause) {
@@ -273,10 +284,9 @@ export function BusinessProvider({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     let active = true;
-    sdk.client
-      .fetch("/vendor/sellers?limit=50")
-      .then(async () => {
-        const choices = await reloadSellers();
+    // One request tells both whether the session is alive and which stores it has.
+    reloadSellers()
+      .then(async (choices: Seller[]) => {
         // Reopen the last store (or the only one) before the screens ask for data, so a
         // reload or a direct link lands on the page instead of «Elige una tienda».
         const saved = await AsyncStorage.getItem(SELECTED_SELLER_KEY).catch(() => null);

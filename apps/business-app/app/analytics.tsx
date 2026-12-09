@@ -2,7 +2,8 @@ import { mediaVariant } from "@agestyles/api-client/media";
 import { PillGroup } from "@agestyles/ui-native";
 import { useRouter } from "expo-router";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Image, Pressable, StyleSheet, Text, View } from "react-native";
+import { Image, Linking, Platform, Pressable, StyleSheet, Text, View } from "react-native";
+import { hasPermission } from "../lib/permissions";
 import { CardGrid } from "../components/card-grid";
 import { OperationList, Section } from "../components/operation-list";
 import { useBusiness } from "../context/business-context";
@@ -65,7 +66,16 @@ type Analytics = {
   agents:
     { agent_id: string; name: string; count: number; amount: number; commission: number }[] | null;
   thresholds: { stale_days: number; cover_days: number };
+  /** AG-78: online sales in CUP; frozen rate for orders paid in CUP, equivalent for the rest. */
+  cup?: {
+    rate: number | null;
+    paid: { count: number; usd: number; cup: number };
+    equivalent: { count: number; usd: number; cup: number | null };
+  };
 };
+
+const pesos = (value: number) =>
+  `${new Intl.NumberFormat("es-ES", { maximumFractionDigits: 0 }).format(value)} CUP`;
 
 type Period = "7" | "30" | "90" | "month";
 const PERIODS: { value: Period; label: string }[] = [
@@ -101,7 +111,8 @@ export default function AnalyticsScreen() {
   const theme = useBusinessTheme();
   const styles = createStyles(theme);
   const router = useRouter();
-  const { request, seller } = useBusiness();
+  const { request, seller, member } = useBusiness();
+  const canEditProducts = hasPermission(member, "products", "edit");
   const [period, setPeriod] = useState<Period>("30");
   const [data, setData] = useState<Analytics | null>(null);
   const [loading, setLoading] = useState(true);
@@ -185,6 +196,28 @@ export default function AnalyticsScreen() {
             <Kpi label="Ticket medio" value={money(data.sales.average_ticket)} />
             <Kpi label="Unidades vendidas" value={String(data.sales.units)} />
           </CardGrid>
+
+          {data.cup && (data.cup.paid.count > 0 || data.cup.rate) ? (
+            <Section title="En pesos cubanos (CUP)">
+              <CardGrid minColumnWidth={200} maxColumns={3}>
+                <Kpi
+                  label="Cobrado en CUP"
+                  value={pesos(data.cup.paid.cup)}
+                  detail={`${data.cup.paid.count} ${data.cup.paid.count === 1 ? "pedido" : "pedidos"} · con la tasa fijada en cada uno (${money(data.cup.paid.usd)})`}
+                />
+                {data.cup.equivalent.cup !== null ? (
+                  <Kpi
+                    label="Resto, equivalente"
+                    value={pesos(data.cup.equivalent.cup)}
+                    detail={`${data.cup.equivalent.count} ${data.cup.equivalent.count === 1 ? "pedido" : "pedidos"} (${money(data.cup.equivalent.usd)}) a ${data.cup.rate} CUP por USD hoy`}
+                  />
+                ) : null}
+              </CardGrid>
+              <Text style={styles.cupNote}>
+                Solo pedidos online. Las comisiones y los planes siguen en USD.
+              </Text>
+            </Section>
+          ) : null}
 
           <Section title="Ventas por día">
             <View style={styles.chart} accessibilityLabel="Gráfico de ventas por día">
@@ -442,6 +475,13 @@ export default function AnalyticsScreen() {
     );
   }
 
+  /** Public page of a product in the Catálogo (it accepts the id as well as the handle). */
+  function openPublic(productId: string) {
+    const url = `https://catalogo.eav-labs.com/productos/${encodeURIComponent(productId)}`;
+    if (Platform.OS === "web") window.open(url, "_blank", "noopener");
+    else void Linking.openURL(url);
+  }
+
   function ProductLine({
     product,
     detail,
@@ -472,6 +512,33 @@ export default function AnalyticsScreen() {
             </Text>
             <Text style={[styles.muted, alert && styles.alert]}>{detail}</Text>
           </View>
+          <View style={styles.lineActions}>
+            <Pressable
+              onPress={() => openPublic(product.product_id)}
+              accessibilityRole="link"
+              accessibilityLabel={`Ver ${product.title} en el Catálogo`}
+              hitSlop={6}
+              style={({ pressed }) => [styles.lineAction, pressed && { opacity: 0.6 }]}
+            >
+              <Text style={styles.link}>Ver</Text>
+            </Pressable>
+            {canEditProducts ? (
+              <Pressable
+                onPress={() =>
+                  router.push({
+                    pathname: "/(tabs)/products",
+                    params: { q: product.title, edit: product.product_id },
+                  })
+                }
+                accessibilityRole="button"
+                accessibilityLabel={`Editar ${product.title}`}
+                hitSlop={6}
+                style={({ pressed }) => [styles.lineAction, pressed && { opacity: 0.6 }]}
+              >
+                <Text style={styles.link}>Editar</Text>
+              </Pressable>
+            ) : null}
+          </View>
         </View>
       </View>
     );
@@ -481,6 +548,13 @@ export default function AnalyticsScreen() {
 const createStyles = (theme: ReturnType<typeof useBusinessTheme>) =>
   StyleSheet.create({
     toolbar: { marginBottom: 14 },
+    cupNote: {
+      color: theme.muted,
+      fontSize: 13,
+      lineHeight: 18,
+      paddingHorizontal: 14,
+      paddingBottom: 12,
+    },
     kpi: {
       padding: 16,
       gap: 4,
@@ -496,6 +570,8 @@ const createStyles = (theme: ReturnType<typeof useBusinessTheme>) =>
     warn: { color: theme.error, fontSize: 13, fontWeight: "600" },
     alert: { color: theme.error, fontWeight: "600" },
     link: { color: theme.action, fontSize: 14, fontWeight: "600" },
+    lineActions: { flexDirection: "row", gap: 14, marginLeft: 8 },
+    lineAction: { paddingVertical: 6 },
     pad: { paddingHorizontal: 14, paddingTop: 10 },
     chart: {
       height: 140,

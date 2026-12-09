@@ -5,7 +5,7 @@ import { Icon } from "@agestyles/icons";
 import { Colors } from "../../constants/theme";
 import { useCart } from "../../context/cart-context";
 import { useColorScheme } from "../../hooks/use-color-scheme";
-import { formatPrice } from "../../lib/format-price";
+import { formatPrice, lineAmount } from "../../lib/format-price";
 import { getPaymentProviderInfo } from "../../lib/payment-providers";
 import { sdk } from "../../config";
 import type { HttpTypes } from "@medusajs/types";
@@ -161,7 +161,7 @@ export default function OrderConfirmationScreen() {
                 </Text>
               </View>
               <Text style={[styles.itemPrice, { color: colors.text }]}>
-                {formatPrice(item.subtotal, order.currency_code)}
+                {formatPrice(lineAmount(item), order.currency_code)}
               </Text>
             </View>
           ))}

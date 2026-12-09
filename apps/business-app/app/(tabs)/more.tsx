@@ -59,19 +59,74 @@ export default function MoreScreen() {
   return (
     <OperationList
       title="Más"
-      subtitle="Cuenta y tiendas a las que tienes acceso."
+      subtitle="Operación, configuración y cuenta."
       loading={false}
       error=""
     >
-      <Section title="Sesión de negocio">
+      {sellers.length > 1 ? (
+        <Section title="Cambiar de tienda">
+          {sellers
+            .filter((item) => item.id !== seller?.id)
+            .map((item) => (
+              <Pressable
+                key={item.id}
+                onPress={() => void switchTo(item)}
+                style={({ pressed }) => [styles.choice, pressed && { opacity: 0.65 }]}
+                accessibilityRole="button"
+              >
+                <View style={styles.storeIcon}>
+                  <Icon name="store" color={theme.action} size={20} />
+                </View>
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.choiceTitle}>{item.name}</Text>
+                  <Text style={styles.choiceSub}>
+                    {item.handle ? `@${item.handle}` : "Tienda AgeStyles"}
+                  </Text>
+                </View>
+                <Icon name="chevronRight" color={theme.muted} size={20} />
+              </Pressable>
+            ))}
+          <View style={styles.notice}>
+            <Icon name="shieldCheck" color={theme.action} />
+            <Text style={styles.noticeText}>
+              Al cambiar de tienda se vuelven a consultar tus permisos.
+            </Text>
+          </View>
+        </Section>
+      ) : null}
+      <Section title="Operación">
+        {member?.is_owner || member?.permissions?.members === "manage" ? (
+          <Row
+            title="Equipo y permisos"
+            detail="Invita personas y administra su acceso."
+            action={() => router.push("/(tabs)/team")}
+          />
+        ) : null}
+        {maySell && seller && posSeller === seller.id && plan.has("pos") ? (
+          <Row
+            title="Punto de venta"
+            detail="Registra una venta presencial."
+            action={() => router.push("/pos")}
+          />
+        ) : null}
         <Row
-          title={memberDisplayName(member)}
-          detail={`${member?.member?.email ?? ""}${member?.member?.email ? " · " : ""}${role}`}
+          title="Análisis"
+          {...gated(
+            "analytics",
+            "Ventas, más vendidos, stock por agotarse y pedidos por atender.",
+            "/analytics",
+          )}
         />
         <Row
-          title={seller?.name ?? "Tienda"}
-          detail={`${role} · ${seller?.handle ? `@${seller.handle}` : "AgeStyles"}`}
+          title="Comisiones"
+          {...gated(
+            "sales_agents",
+            "Gestores de venta, ventas registradas, saldo y retiros.",
+            "/commissions",
+          )}
         />
+      </Section>
+      <Section title="Mi tienda">
         <Row
           title="Mi plan"
           detail={
@@ -105,6 +160,11 @@ export default function MoreScreen() {
             "Cuánto cobra tu tienda por llevar los pedidos.",
             "/store-delivery",
           )}
+        />
+        <Row
+          title="Moneda y tasa"
+          detail="La tasa con la que tu tienda muestra y cobra en CUP."
+          action={() => router.push("/store-currency")}
         />
         <Row
           title="Compartir mi tienda"
@@ -150,93 +210,13 @@ export default function MoreScreen() {
           detail="Propón una categoría nueva para todo el catálogo."
           action={() => router.push("/category-requests")}
         />
-        {member?.is_owner || member?.permissions?.members === "manage" ? (
-          <Row
-            title="Equipo y permisos"
-            detail="Invita personas y administra su acceso."
-            action={() => router.push("/(tabs)/team")}
-          />
-        ) : null}
-        {maySell && seller && posSeller === seller.id && plan.has("pos") ? (
-          <Row
-            title="Punto de venta"
-            detail="Registra una venta presencial."
-            action={() => router.push("/pos")}
-          />
-        ) : null}
-        <Row
-          title="Análisis"
-          {...gated(
-            "analytics",
-            "Ventas, más vendidos, stock por agotarse y pedidos por atender.",
-            "/analytics",
-          )}
-        />
-        <Row
-          title="Comisiones"
-          {...gated(
-            "sales_agents",
-            "Gestores de venta, ventas registradas, saldo y retiros.",
-            "/commissions",
-          )}
-        />
-        <Row
-          title="Cerrar sesión"
-          detail="Salir de la cuenta de negocio"
-          action={() => void signOut()}
-        />
       </Section>
       {admin ? (
-        <Section title="Administración del marketplace">
+        <Section title="Administración">
           <Row
-            title="Usuarios"
-            detail="Administradores, clientes y miembros de todas las tiendas."
-            action={() => router.push("/admin/usuarios")}
-          />
-          <Row
-            title="Tiendas"
-            detail="Estado, equipo y aprobación de cada tienda."
-            action={() => router.push("/admin/tiendas")}
-          />
-          <Row
-            title="Planes"
-            detail="Qué incluye cada plan y qué plan tiene cada tienda."
-            action={() => router.push("/admin/planes")}
-          />
-          <Row
-            title="Avisos de administración"
-            detail="Tiendas por aprobar, productos por revisar, pagos y categorías."
-            action={() => router.push("/admin/avisos")}
-          />
-          <Row
-            title="Pedidos del marketplace"
-            detail="Todos los pedidos y los pagos por verificar."
-            action={() => router.push("/admin/pedidos")}
-          />
-          <Row
-            title="Productos en revisión"
-            detail="Altas y cambios de producto pendientes de aprobar."
-            action={() => router.push("/admin/revision")}
-          />
-          <Row
-            title="Portada de la Tienda"
-            detail="Banners de la página inicial y productos destacados."
-            action={() => router.push("/admin/portada")}
-          />
-          <Row
-            title="Codificadores"
-            detail="Categorías, tallas y marcas del catálogo."
-            action={() => router.push("/admin/codificadores")}
-          />
-          <Row
-            title="Mantenimiento"
-            detail="Cerrar la Tienda y el Catálogo mientras trabajáis."
-            action={() => router.push("/admin/mantenimiento")}
-          />
-          <Row
-            title="Solicitudes de categoría"
-            detail="Categorías que piden las tiendas."
-            action={() => router.push("/admin/categorias")}
+            title="Administrar marketplace"
+            detail="Usuarios, tiendas, pedidos y productos en revisión."
+            action={() => router.push("/admin/resumen")}
           />
         </Section>
       ) : null}
@@ -260,37 +240,21 @@ export default function MoreScreen() {
           action={() => router.push("/tienda")}
         />
       </Section>
-      {sellers.length > 1 ? (
-        <Section title="Cambiar de tienda">
-          {sellers
-            .filter((item) => item.id !== seller?.id)
-            .map((item) => (
-              <Pressable
-                key={item.id}
-                onPress={() => void switchTo(item)}
-                style={({ pressed }) => [styles.choice, pressed && { opacity: 0.65 }]}
-                accessibilityRole="button"
-              >
-                <View style={styles.storeIcon}>
-                  <Icon name="store" color={theme.action} size={20} />
-                </View>
-                <View style={{ flex: 1 }}>
-                  <Text style={styles.choiceTitle}>{item.name}</Text>
-                  <Text style={styles.choiceSub}>
-                    {item.handle ? `@${item.handle}` : "Tienda AgeStyles"}
-                  </Text>
-                </View>
-                <Icon name="chevronRight" color={theme.muted} size={20} />
-              </Pressable>
-            ))}
-        </Section>
-      ) : null}
-      <View style={styles.notice}>
-        <Icon name="shieldCheck" color={theme.action} />
-        <Text style={styles.noticeText}>
-          Cambiar de tienda vuelve a consultar los permisos del servidor.
-        </Text>
-      </View>
+      <Section title="Cuenta">
+        <Row
+          title={memberDisplayName(member)}
+          detail={`${member?.member?.email ?? ""}${member?.member?.email ? " · " : ""}${role}`}
+        />
+        <Row
+          title={seller?.name ?? "Tienda"}
+          detail={`${role} · ${seller?.handle ? `@${seller.handle}` : "AgeStyles"}`}
+        />
+        <Row
+          title="Cerrar sesión"
+          detail="Salir de la cuenta de negocio"
+          action={() => void signOut()}
+        />
+      </Section>
     </OperationList>
   );
 }
@@ -298,7 +262,8 @@ export default function MoreScreen() {
 const createStyles = (theme: ReturnType<typeof useBusinessTheme>) =>
   StyleSheet.create({
     choice: {
-      minHeight: 66,
+      minHeight: 56,
+      paddingVertical: 9,
       paddingHorizontal: 14,
       flexDirection: "row",
       alignItems: "center",
@@ -317,8 +282,7 @@ const createStyles = (theme: ReturnType<typeof useBusinessTheme>) =>
     choiceTitle: { color: theme.text, fontSize: 14, fontWeight: "500" },
     choiceSub: { color: theme.muted, fontSize: 12, marginTop: 3 },
     notice: {
-      marginTop: 19,
-      padding: 15,
+      padding: 12,
       backgroundColor: theme.quietSurface,
       borderRadius: 13,
       flexDirection: "row",

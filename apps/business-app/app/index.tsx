@@ -54,6 +54,17 @@ export default function EntryScreen() {
       </View>
     );
 
+  // With a single store it opens by itself: say so instead of asking to choose.
+  if (loading && sellers.length === 1)
+    return (
+      <AuthFrame>
+        <View style={styles.opening} accessibilityLiveRegion="polite">
+          <ActivityIndicator color={theme.action} />
+          <Text style={styles.subtitle}>Abriendo {sellers[0].name}…</Text>
+        </View>
+      </AuthFrame>
+    );
+
   return (
     <AuthFrame>
       <Text style={styles.title}>{sellers.length ? "Elige una tienda" : "Gestiona tu tienda"}</Text>
@@ -163,6 +174,7 @@ const createStyles = (theme: ReturnType<typeof useBusinessTheme>) =>
       gap: 16,
       backgroundColor: theme.background,
     },
+    opening: { alignItems: "center", gap: 14, paddingVertical: 40 },
     title: {
       fontSize: 31,
       lineHeight: 37,

@@ -1,6 +1,6 @@
 import { ManagementPanel, ResponsiveManagementList } from "../../components/management-list";
 import { useNotice } from "../../hooks/use-notice";
-import { ChipRow, SearchField } from "@agestyles/ui-native";
+import { Button, ChipRow, SearchField } from "@agestyles/ui-native";
 import { Icon } from "@agestyles/icons";
 import { useRouter } from "expo-router";
 import { useCallback, useEffect, useState } from "react";
@@ -313,7 +313,9 @@ export default function InventoryScreen() {
       }
       loading={loading}
       error={error}
-      empty="No hay artículos de inventario para mostrar."
+      scope={seller ? "Tienda · " + seller.name : undefined}
+      empty="Esta tienda aún no tiene artículos de inventario."
+      isEmpty={!items.length}
       onRefresh={() => void load()}
     >
       <Pressable
@@ -370,7 +372,10 @@ export default function InventoryScreen() {
               renderCompact={() => visible.map(renderLevel)}
             />
           ) : (
-            <Text style={styles.itemSub}>No hay artículos que coincidan.</Text>
+            <View style={{ padding: 12, gap: 8 }}>
+              <Text style={styles.itemSub}>Ningún artículo coincide con la búsqueda.</Text>
+              <Button title="Limpiar búsqueda" variant="secondary" onPress={() => setQuery("")} />
+            </View>
           )}
         </Section>
       ) : null}

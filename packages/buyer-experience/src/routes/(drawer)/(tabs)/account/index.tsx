@@ -59,8 +59,7 @@ function confirmDelete(message: string): Promise<boolean> {
 }
 
 /**
- * «Mi cuenta»: in a wide browser a website account area (side menu and content), on
- * phones the same sections one under another. Profile, delivery addresses and recent orders.
+ * «Mi cuenta»: account sidebar on wide browsers and summary first on phones.
  */
 export default function AccountScreen() {
   const { customer, loading, logout } = useCustomer();
@@ -130,8 +129,26 @@ export default function AccountScreen() {
 
   const name = [customer.first_name, customer.last_name].filter(Boolean).join(" ");
 
+  const preferences = (
+    <NavItem
+      styles={styles}
+      colors={colors}
+      icon="settings"
+      label="Preferencias de avisos"
+      onPress={() => router.push(buyerHref("/notification-preferences"))}
+    />
+  );
+  const signOut = (
+    <Button
+      title="Cerrar sesión"
+      variant="secondary"
+      loading={signingOut}
+      onPress={() => void handleSignOut()}
+    />
+  );
+
   const nav = (
-    <View style={[styles.card, isWideWeb ? styles.aside : null]}>
+    <View style={[styles.card, styles.aside]}>
       <View style={styles.identity}>
         <View style={styles.avatar}>
           <Text style={styles.avatarText}>{initials(name, customer.email)}</Text>
@@ -153,7 +170,7 @@ export default function AccountScreen() {
             colors={colors}
             icon={item.icon}
             label={item.label}
-            active={isWideWeb && section === item.value}
+            active={section === item.value}
             onPress={() => go(item.value)}
           />
         ))}
@@ -161,7 +178,7 @@ export default function AccountScreen() {
           styles={styles}
           colors={colors}
           icon="package"
-          label="Mis compras"
+          label="Mis pedidos"
           onPress={() => router.push(buyerHref("/(drawer)/(tabs)/account/orders"))}
         />
         <NavItem
@@ -173,21 +190,10 @@ export default function AccountScreen() {
           accessibilityLabel={unreadLabel(unread)}
           onPress={() => router.push(buyerHref("/notifications"))}
         />
-        <NavItem
-          styles={styles}
-          colors={colors}
-          icon="settings"
-          label="Preferencias de avisos"
-          onPress={() => router.push(buyerHref("/notification-preferences"))}
-        />
+        {preferences}
       </View>
       <View style={styles.separator} />
-      <Button
-        title="Cerrar sesión"
-        variant="secondary"
-        loading={signingOut}
-        onPress={() => void handleSignOut()}
-      />
+      {signOut}
     </View>
   );
 
@@ -217,6 +223,7 @@ export default function AccountScreen() {
 
   return (
     <ScrollView
+      key={section}
       contentContainerStyle={[styles.page, { backgroundColor: colors.background }]}
       keyboardShouldPersistTaps="handled"
     >
@@ -227,8 +234,15 @@ export default function AccountScreen() {
         </View>
       ) : (
         <View style={styles.stack}>
-          {section === "resumen" ? nav : back}
+          {back}
           {content}
+          {section === "resumen" ? (
+            <View style={styles.card}>
+              {preferences}
+              <View style={styles.separator} />
+              {signOut}
+            </View>
+          ) : null}
         </View>
       )}
     </ScrollView>
@@ -308,18 +322,21 @@ function SummarySection({
   return (
     <View style={styles.stack}>
       <View style={styles.heading}>
-        <Text style={styles.h1}>{firstName ? `Hola, ${firstName}` : "Hola"}</Text>
+        <Text accessibilityRole="header" style={styles.h1}>
+          {firstName ? `Hola, ${firstName}` : "Hola"}
+        </Text>
         <Text style={styles.body}>Aquí tienes tus compras, tus datos y tus direcciones.</Text>
       </View>
 
       <View style={styles.card}>
         <View style={styles.cardHeader}>
-          <Text style={styles.h2}>Compras recientes</Text>
+          <Text style={styles.h2}>Pedidos recientes</Text>
           <Pressable
             accessibilityRole="link"
+            accessibilityLabel="Ver todos los pedidos"
             onPress={() => router.push(buyerHref("/(drawer)/(tabs)/account/orders"))}
           >
-            <Text style={styles.link}>Ver todas</Text>
+            <Text style={styles.link}>Ver todos</Text>
           </Pressable>
         </View>
         {orders === null ? (
@@ -342,7 +359,7 @@ function SummarySection({
                 } as never)
               }
             >
-              <Text style={styles.link}>Ver productos</Text>
+              <Text style={styles.link}>Explorar catálogo</Text>
             </Pressable>
           </View>
         )}
@@ -716,7 +733,7 @@ const createStyles = (colors: Palette) =>
     identityName: { color: colors.text, fontSize: 16, fontWeight: "700" },
     navList: { gap: 2 },
     navItem: {
-      minHeight: 44,
+      minHeight: 48,
       paddingHorizontal: 10,
       borderRadius: 10,
       flexDirection: "row",
@@ -750,6 +767,7 @@ const createStyles = (colors: Palette) =>
     success: { color: colors.success, fontSize: 14 },
     cardHeader: {
       flexDirection: "row",
+      flexWrap: "wrap",
       alignItems: "center",
       justifyContent: "space-between",
       gap: 12,

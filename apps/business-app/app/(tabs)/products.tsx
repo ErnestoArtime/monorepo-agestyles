@@ -73,7 +73,7 @@ export default function ProductsScreen() {
   const { request, seller, member } = useBusiness();
   const plan = usePlan();
   // Búsqueda que llega desde el sidebar: ?q=texto (web-sidebar.tsx).
-  const { q } = useLocalSearchParams<{ q?: string }>();
+  const { q, edit } = useLocalSearchParams<{ q?: string; edit?: string }>();
   const [items, setItems] = useState<SellerProduct[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -97,6 +97,7 @@ export default function ProductsScreen() {
   const [loadedVariantsByProduct, setLoadedVariantsByProduct] = useState<
     Record<string, SellerVariant[]>
   >({});
+  const [actionsOpen, setActionsOpen] = useState(false);
   const [query, setQuery] = useState(q ?? "");
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
   const [openId, setOpenId] = useState<string | null>(null);
@@ -104,6 +105,7 @@ export default function ProductsScreen() {
     null,
   );
   const canEdit = hasPermission(member, "products", "edit");
+  const canImport = canEdit && plan.has("catalog_import");
   const { isWideWeb } = useResponsive();
   const canManageProducts = hasPermission(member, "products", "manage");
 
@@ -135,6 +137,18 @@ export default function ProductsScreen() {
   useEffect(() => {
     void load();
   }, [load]);
+
+  // ?edit=<id> (from Análisis): opens that product for editing once the list is loaded.
+  const [opened, setOpened] = useState<string | null>(null);
+  useEffect(() => {
+    if (!edit || opened === edit || !items.length) return;
+    const item = items.find((product) => product.id === edit);
+    if (item) {
+      setOpened(edit);
+      beginEdit(item);
+    }
+    // beginEdit only reads the item; running it again on its identity is not wanted.
+  }, [edit, items, opened]); // eslint-disable-line
 
   // Si el sidebar (u otra pantalla) navega con ?q=, aplica ese texto.
   useEffect(() => {
@@ -383,7 +397,8 @@ export default function ProductsScreen() {
       }
       loading={loading}
       error={error && !openItem ? error : ""}
-      empty="Esta tienda todavía no tiene productos visibles."
+      scope={seller ? "Tienda · " + seller.name : undefined}
+      empty="Esta tienda aún no tiene productos visibles."
       isEmpty={!items.length}
       onRefresh={() => void load()}
       // On phones «Nuevo producto» stays at the bottom, above the tab bar, always within reach.
@@ -398,18 +413,16 @@ export default function ProductsScreen() {
           {notice}
         </Text>
       ) : null}
-      {canEdit ? (
+      {canEdit && isWideWeb ? (
         // In a wide browser both actions sit side by side at their natural width, like a web page.
         <View style={isWideWeb ? styles.actionsWide : null}>
-          {isWideWeb ? (
-            <Button
-              icon="plus"
-              title="Nuevo producto"
-              onPress={() => router.push("/product-new")}
-              style={styles.importButton}
-            />
-          ) : null}
-          {plan.has("catalog_import") ? (
+          <Button
+            icon="plus"
+            title="Nuevo producto"
+            onPress={() => router.push("/product-new")}
+            style={styles.importButton}
+          />
+          {canImport ? (
             <Button
               icon="list"
               variant="secondary"
@@ -420,28 +433,81 @@ export default function ProductsScreen() {
           ) : null}
         </View>
       ) : null}
-      {items.length ? (
+      {items.length || (canImport && !isWideWeb) ? (
         <View style={styles.toolbar}>
-          <SearchField
-            value={query}
-            onChangeText={setQuery}
-            placeholder="Buscar por nombre o SKU"
-          />
-          <PillGroup
-            accessibilityLabel="Filtrar por estado"
-            value={statusFilter}
-            onChange={setStatusFilter}
-            options={STATUS_FILTERS}
-          />
-          <Text style={styles.count}>
-            {visibleItems.length === items.length
-              ? `${items.length} productos`
-              : `${visibleItems.length} de ${items.length} productos`}
-          </Text>
+          <View style={styles.searchRow}>
+            {items.length ? (
+              <View style={styles.searchInput}>
+                <SearchField
+                  value={query}
+                  onChangeText={setQuery}
+                  placeholder="Buscar por nombre o SKU"
+                />
+              </View>
+            ) : null}
+            {canImport && !isWideWeb ? (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Acciones del catálogo"
+                accessibilityState={{ expanded: actionsOpen }}
+                onPress={() => setActionsOpen(true)}
+                style={styles.actionMenu}
+              >
+                <Icon name="more" size={22} color={theme.action} />
+                {!items.length ? (
+                  <Text style={styles.actionLabel}>Acciones del catálogo</Text>
+                ) : null}
+              </Pressable>
+            ) : null}
+          </View>
+          {items.length ? (
+            <>
+              <PillGroup
+                accessibilityLabel="Filtrar por estado"
+                value={statusFilter}
+                onChange={setStatusFilter}
+                options={STATUS_FILTERS}
+              />
+              <Text style={styles.count}>
+                {visibleItems.length === items.length
+                  ? `${items.length} ${items.length === 1 ? "producto" : "productos"}`
+                  : `${visibleItems.length} de ${items.length} productos`}
+              </Text>
+            </>
+          ) : null}
         </View>
       ) : null}
+      {canImport ? (
+        <BottomSheet
+          visible={actionsOpen}
+          onClose={() => setActionsOpen(false)}
+          title="Acciones del catálogo"
+        >
+          <Button
+            icon="list"
+            variant="secondary"
+            title="Importar o corregir catálogo por CSV"
+            onPress={() => {
+              setActionsOpen(false);
+              router.push("/catalog-import");
+            }}
+          />
+        </BottomSheet>
+      ) : null}
       {items.length && !visibleItems.length ? (
-        <Text style={styles.readOnlyNote}>Ningún producto coincide con la búsqueda.</Text>
+        <View style={styles.toolbar}>
+          <Text style={styles.readOnlyNote}>
+            Ningún producto coincide con la búsqueda y los filtros.
+          </Text>
+          <Button
+            title="Limpiar búsqueda y filtros"
+            variant="secondary"
+            onPress={() => {
+              setQuery("");
+              setStatusFilter("all");
+            }}
+          />
+        </View>
       ) : null}
       {visibleItems.length ? (
         <CardGrid>
@@ -843,7 +909,23 @@ export default function ProductsScreen() {
 
 const createStyles = (theme: ReturnType<typeof useBusinessTheme>) =>
   StyleSheet.create({
-    toolbar: { gap: 12, marginBottom: 14 },
+    toolbar: { gap: 10, marginBottom: 14 },
+    searchRow: { flexDirection: "row", alignItems: "center", gap: 8 },
+    searchInput: { flex: 1, minWidth: 0 },
+    actionMenu: {
+      minWidth: 48,
+      minHeight: 48,
+      paddingHorizontal: 10,
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "center",
+      gap: 8,
+      borderWidth: 1,
+      borderColor: theme.border,
+      borderRadius: 12,
+      backgroundColor: theme.surface,
+    },
+    actionLabel: { color: theme.action, fontSize: 14 },
     actionsWide: { flexDirection: "row", gap: 12, alignItems: "flex-start" },
     count: { color: theme.muted, fontSize: 13 },
     cards: { gap: 10 },

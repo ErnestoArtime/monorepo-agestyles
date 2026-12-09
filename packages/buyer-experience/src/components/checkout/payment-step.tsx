@@ -8,7 +8,9 @@ import { getPaymentProviderInfo } from "../../lib/payment-providers";
 import { Icon } from "@agestyles/icons";
 import type { HttpTypes } from "@medusajs/types";
 import React from "react";
-import { StyleSheet, Text, TouchableOpacity, View } from "react-native";
+import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { useResponsive } from "../../hooks/use-responsive";
 
 interface PaymentStepProps {
   cart: HttpTypes.StoreCart;
@@ -19,6 +21,9 @@ interface PaymentStepProps {
   onBack: () => void;
   onPlaceOrder: () => void;
   onCartChanged: () => Promise<void> | void;
+  /** The methods could not be loaded: offer to retry instead of saying there are none. */
+  failed?: boolean;
+  onRetry?: () => void;
 }
 
 export function PaymentStep({
@@ -30,13 +35,18 @@ export function PaymentStep({
   onBack,
   onPlaceOrder,
   onCartChanged,
+  failed,
+  onRetry,
 }: PaymentStepProps) {
+  const insets = useSafeAreaInsets();
+  const { isWideWeb } = useResponsive();
   const colorScheme = useColorScheme();
   const colors = Colors[colorScheme ?? "light"];
 
   return (
     <View style={styles.container}>
-      <View style={styles.contentWrapper}>
+      {/* Scrolls: the agent code can open below and the order summary must stay reachable. */}
+      <ScrollView style={styles.contentWrapper} keyboardShouldPersistTaps="handled">
         <View style={styles.section}>
           <Text style={[styles.sectionTitle, { color: colors.text }]}>
             Seleccionar método de pago
@@ -44,6 +54,13 @@ export function PaymentStep({
 
           {loading ? (
             <Loading />
+          ) : failed ? (
+            <View accessibilityRole="alert">
+              <Text style={[styles.emptyText, { color: colors.text }]}>
+                No pudimos cargar los métodos de pago. Inténtalo de nuevo.
+              </Text>
+              <Button title="Reintentar" variant="secondary" onPress={() => onRetry?.()} />
+            </View>
           ) : paymentProviders.length === 0 ? (
             <Text style={[styles.emptyText, { color: colors.icon }]}>
               No hay métodos de pago disponibles
@@ -94,41 +111,46 @@ export function PaymentStep({
 
           <AgentCodeField cart={cart} onChanged={onCartChanged} />
 
-          <View style={[styles.summary, { borderColor: colors.icon + "30" }]}>
-            <Text style={[styles.summaryTitle, { color: colors.text }]}>Resumen de la orden</Text>
-            <View style={styles.summaryRow}>
-              <Text style={[styles.summaryLabel, { color: colors.text }]}>Subtotal</Text>
-              <Text style={[styles.summaryValue, { color: colors.text }]}>
-                {formatPrice(cart.item_subtotal || 0, cart.currency_code)}
-              </Text>
+          {/* Wide browsers already show «Tu pedido» beside the steps. */}
+          {isWideWeb ? null : (
+            <View style={[styles.summary, { borderColor: colors.icon + "30" }]}>
+              <Text style={[styles.summaryTitle, { color: colors.text }]}>Resumen de la orden</Text>
+              <View style={styles.summaryRow}>
+                <Text style={[styles.summaryLabel, { color: colors.text }]}>Subtotal</Text>
+                <Text style={[styles.summaryValue, { color: colors.text }]}>
+                  {formatPrice(cart.item_subtotal || 0, cart.currency_code)}
+                </Text>
+              </View>
+              {(cart.discount_total || 0) > 0 ? (
+                <View style={styles.summaryRow}>
+                  <Text style={[styles.summaryLabel, { color: colors.text }]}>Descuento</Text>
+                  <Text style={[styles.summaryValue, { color: colors.text }]}>
+                    -{formatPrice(cart.discount_total || 0, cart.currency_code)}
+                  </Text>
+                </View>
+              ) : null}
+              <View style={styles.summaryRow}>
+                <Text style={[styles.summaryLabel, { color: colors.text }]}>Envío</Text>
+                <Text style={[styles.summaryValue, { color: colors.text }]}>
+                  {formatPrice(cart.shipping_total || 0, cart.currency_code)}
+                </Text>
+              </View>
+              <View style={[styles.summaryRow, styles.totalRow, { borderTopColor: colors.border }]}>
+                <Text style={[styles.totalLabel, { color: colors.text }]}>Total</Text>
+                <Text style={[styles.totalValue, { color: colors.tint }]}>
+                  {formatPrice(cart.total, cart.currency_code)}
+                </Text>
+              </View>
             </View>
-            <View style={styles.summaryRow}>
-              <Text style={[styles.summaryLabel, { color: colors.text }]}>Descuento</Text>
-              <Text style={[styles.summaryValue, { color: colors.text }]}>
-                {(cart.discount_total || 0) > 0 ? "-" : ""}
-                {formatPrice(cart.discount_total || 0, cart.currency_code)}
-              </Text>
-            </View>
-            <View style={styles.summaryRow}>
-              <Text style={[styles.summaryLabel, { color: colors.text }]}>Envío</Text>
-              <Text style={[styles.summaryValue, { color: colors.text }]}>
-                {formatPrice(cart.shipping_total || 0, cart.currency_code)}
-              </Text>
-            </View>
-            <View style={[styles.summaryRow, styles.totalRow, { borderTopColor: colors.border }]}>
-              <Text style={[styles.totalLabel, { color: colors.text }]}>Total</Text>
-              <Text style={[styles.totalValue, { color: colors.tint }]}>
-                {formatPrice(cart.total, cart.currency_code)}
-              </Text>
-            </View>
-          </View>
+          )}
         </View>
-      </View>
+      </ScrollView>
 
       <View
         style={[
           styles.buttonContainer,
           { backgroundColor: colors.background, borderTopColor: colors.icon + "30" },
+          { paddingBottom: insets.bottom + 12 },
         ]}
       >
         <View style={styles.buttonRow}>
@@ -157,8 +179,8 @@ const styles = StyleSheet.create({
     padding: 20,
   },
   buttonContainer: {
-    padding: 20,
-    paddingBottom: 30,
+    paddingHorizontal: 20,
+    paddingTop: 12,
     borderTopWidth: 1,
   },
   sectionTitle: {

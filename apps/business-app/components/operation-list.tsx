@@ -1,7 +1,7 @@
 import { Children, ReactNode, useEffect, useState } from "react";
 import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from "react-native";
 import { Icon } from "@agestyles/icons";
-import { SkeletonCards, SkeletonRows, SkeletonStats } from "@agestyles/ui-native";
+import { Button, SkeletonCards, SkeletonRows, SkeletonStats } from "@agestyles/ui-native";
 import { useBusinessTheme, type BusinessTheme } from "../hooks/use-business-theme";
 import { CONTENT_MAX, useResponsive } from "../hooks/use-responsive";
 export { hasPermission } from "../lib/permissions";
@@ -9,6 +9,7 @@ export { hasPermission } from "../lib/permissions";
 export function OperationList({
   title,
   subtitle,
+  scope,
   loading,
   error,
   empty,
@@ -27,6 +28,7 @@ export function OperationList({
   backLabel?: string;
   title: string;
   subtitle: string;
+  scope?: string;
   loading: boolean;
   error: string;
   empty?: string;
@@ -68,6 +70,7 @@ export function OperationList({
           website layout. */}
         {isWideWeb ? <Text style={styles.title}>{title}</Text> : null}
         {isWideWeb && subtitle ? <Text style={styles.subtitle}>{subtitle}</Text> : null}
+        {scope ? <Text style={styles.scope}>{scope}</Text> : null}
         {firstLoad || (loading && nothingRendered) ? (
           <View style={styles.placeholder} accessibilityLabel="Cargando">
             {skeleton === "cards" ? (
@@ -81,8 +84,13 @@ export function OperationList({
         ) : null}
         {error ? (
           <View style={styles.message}>
-            <Icon name="alert" color={theme.error} />
-            <Text style={styles.error}>{error}</Text>
+            <View accessibilityRole="alert" style={styles.messageRow}>
+              <Icon name="alert" color={theme.error} />
+              <Text style={styles.error}>{error}</Text>
+            </View>
+            {onRefresh && !loading ? (
+              <Button title="Recargar datos" variant="secondary" onPress={onRefresh} />
+            ) : null}
           </View>
         ) : null}
         {!loading && !error && !firstLoad && showEmpty && empty ? (
@@ -126,6 +134,8 @@ export function Row({
   return action ? (
     <Pressable
       onPress={action}
+      accessibilityRole="button"
+      accessibilityState={{ disabled: !!disabled }}
       disabled={disabled}
       style={({ pressed }) => [
         styles.rowShell,
@@ -199,16 +209,15 @@ const createStyles = (theme: BusinessTheme) =>
       marginBottom: 22,
       maxWidth: 480,
     },
+    scope: { color: theme.muted, fontSize: 13, marginBottom: 10 },
+    messageRow: { flexDirection: "row", alignItems: "center", gap: 10 },
     message: {
-      minHeight: 78,
       borderRadius: 14,
       backgroundColor: theme.surface,
       borderWidth: 1,
       borderColor: theme.border,
       padding: 16,
-      flexDirection: "row",
-      alignItems: "center",
-      gap: 11,
+      gap: 12,
       marginTop: 8,
       marginBottom: 12,
     },
@@ -225,8 +234,9 @@ const createStyles = (theme: BusinessTheme) =>
       overflow: "hidden",
     },
     rowShell: {
-      minHeight: 68,
-      paddingHorizontal: 15,
+      minHeight: 56,
+      paddingHorizontal: 14,
+      paddingVertical: 9,
       borderBottomColor: theme.border,
       borderBottomWidth: StyleSheet.hairlineWidth,
       justifyContent: "center",
@@ -235,6 +245,6 @@ const createStyles = (theme: BusinessTheme) =>
     rowText: { flex: 1, gap: 4 },
     rowTitle: { color: theme.text, fontSize: 15, fontWeight: "500" },
     rowDetail: { color: theme.muted, fontSize: 13, lineHeight: 18 },
-    trailing: { color: theme.text, fontSize: 14, fontWeight: "500" },
+    trailing: { color: theme.text, fontSize: 14, fontWeight: "500", flexShrink: 1 },
     pressed: { opacity: 0.65 },
   });

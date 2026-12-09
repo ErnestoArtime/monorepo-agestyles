@@ -12,6 +12,7 @@ import {
   type ManualPaymentsService,
 } from "@agestyles/manual-payments";
 
+import { assertCupProof } from "../../../../../lib/order-settlement";
 import {
   MAX_RECEIPT_BASE64_LENGTH,
   prepareReceiptImage,
@@ -138,23 +139,28 @@ export async function POST(req: AuthenticatedMedusaRequest, res: MedusaResponse)
    * the full order total. PENDING: decide whether partial proofs should be
    * summed at verification or rejected at submit time instead.
    */
-  try {
-    const validateAmount = body.receipt_image_base64
-      ? assertPaymentMatchesOrder
-      : assertPaymentWithinOrder;
-    validateAmount(
-      {
-        amount: body.amount,
-        currency_code: body.currency_code,
-      },
-      order,
-    );
-  } catch (error) {
-    throw new MedusaError(
-      MedusaError.Types.INVALID_DATA,
-      error instanceof Error ? error.message : String(error),
-    );
-  }
+  // AG-78: a proof in CUP is compared with the amount frozen in the order (1 % tolerance); the
+  // order itself stays in USD.
+  if (body.currency_code === "cup") {
+    await assertCupProof(req.scope, order.id, Number(body.amount));
+  } else
+    try {
+      const validateAmount = body.receipt_image_base64
+        ? assertPaymentMatchesOrder
+        : assertPaymentWithinOrder;
+      validateAmount(
+        {
+          amount: body.amount,
+          currency_code: body.currency_code,
+        },
+        order,
+      );
+    } catch (error) {
+      throw new MedusaError(
+        MedusaError.Types.INVALID_DATA,
+        error instanceof Error ? error.message : String(error),
+      );
+    }
 
   const query = req.scope.resolve(ContainerRegistrationKeys.QUERY);
   const { data: groups } = await query.graph({

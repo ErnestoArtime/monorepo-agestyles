@@ -8,7 +8,6 @@ import { Colors } from "../constants/theme";
 import { useCart } from "../context/cart-context";
 import { useCustomer } from "../context/customer-context";
 import { useColorScheme } from "../hooks/use-color-scheme";
-import { BrandLockup } from "./brand-lockup";
 
 type Item = {
   label: string;
@@ -168,8 +167,8 @@ export function WebSidebar() {
       role="navigation"
       accessibilityLabel="Menú de la Tienda"
     >
-      <View style={styles.top}>
-        {collapsed ? null : <BrandLockup />}
+      {/* The top bar above already carries the AgeStyles logo: the menu only keeps its toggle. */}
+      <View style={[styles.top, styles.topEnd]}>
         <Pressable
           onPress={() => setCollapsed((v) => !v)}
           accessibilityRole="button"
@@ -262,6 +261,7 @@ const createStyles = (colors: (typeof Colors)[keyof typeof Colors]) =>
       paddingHorizontal: 8,
       minHeight: 44,
     },
+    topEnd: { justifyContent: "flex-end" },
     collapseButton: {
       width: 36,
       height: 36,

@@ -2467,6 +2467,146 @@ El commit `6d90e8b` corrigió el tipo de error de autorización: `MedusaError.Ty
 - En Chromium, Next.js mostró fichas del catálogo publicado en `http://127.0.0.1:3000/`. Tienda abrió en `http://127.0.0.1:18081/` y Negocio mostró el formulario de acceso en `http://127.0.0.1:18082/`. Los tres procesos escuchan en loopback. Chrome recibió errores CORS en las dos aplicaciones Expo. Las solicitudes de prueba con origen local recibieron HTTP 403; la lectura pública de productos desde el servidor recibió HTTP 200.
 - No se probaron compras, escrituras ni sesiones de producción. No se modificaron las reglas de origen o el código de producto.
 
+## 4 dic 2026 · claude · Revisión de Negocio tras publicar (alta, entrada y descripciones)
+
+A raíz de capturas de Ernesto en producción:
+- **Alta de negocio:** «Crear cuenta», «Ya tengo cuenta» y «¿Olvidaste tu contraseña?» ya no abren `/tienda/account/...` (la Tienda con su menú, desde donde se podía navegar a medio alta): el formulario va dentro de la tarjeta (`app/alta-negocio.tsx`), con el mismo actor comprador (`buyerSdk`), la migración de cuentas del catálogo antiguo y el envío del enlace de recuperación. Al terminar, el alta sigue con el borrador.
+- **Entrada:** el menú lateral no aparece en `/` hasta tener tienda abierta (`app/_layout.tsx`); con una sola tienda se ve «Abriendo <tienda>…» en lugar de «Elige una tienda». Menos esperas: la sesión de comprador se empareja en segundo plano (`pairBuyerActor`, nuevo en `@agestyles/features-buyer`; `loginBusinessAndBuyerActors` se mantiene), las tiendas se piden en cuanto entra el equipo, «seleccionar tienda» y «mi perfil» van a la vez y se quitó la lectura duplicada de tiendas al arrancar. El API responde en ~10 ms (local) y ~90 ms (dominio): la espera era de viajes en cadena y del primer bundle (770 KB comprimido, en caché después).
+- **Descripciones al pasar el ratón** en toda la web: `useWebTooltips()` (`@agestyles/ui-native`, montado en Negocio y en la Tienda) y `HoverCaptions` (Catálogo) copian la etiqueta accesible a `title` cuando el control no muestra texto (iconos, menú plegado, imágenes) o lo muestra cortado; no pisan un `title` puesto a mano y lo quitan si el texto vuelve a verse.
+- Comprobado sobre copia desechable (borrada): Chromium 11/11 (alta en 1280 y 390 px, entrada sin menú hasta el panel, títulos del menú plegado y sin títulos al desplegarlo) y Catálogo (carrito y menú con título). Tipos de Negocio, Tienda, Catálogo y ui-native; pruebas de features-buyer (11) y Catálogo (13); lint y formato.
+- **Sin publicar todavía** (falta autorización para subir a `main` y redesplegar las tres webs).
+
+## 4 dic 2026 · claude · Tienda: ficha rápida, carrito y finalizar compra (sin publicar)
+
+A raíz de capturas de Ernesto en producción (Tienda dentro de Negocio):
+- **Precios por línea a $0.00** (carrito, resumen de compra) con el total correcto: no se reprodujo en una copia del laboratorio (los subtotales de línea llegan con `+items.*`) y leer el carrito real de producción quedó bloqueado por permisos. Arreglo defensivo `lineAmount()` (`lib/format-price.ts`): si la línea llega sin `subtotal`/`total`, precio unitario × cantidad. Aplicado en carrito, resumen de compra, confirmación y detalle de pedido. **Comprobar con un carrito real tras publicar.**
+- **Ficha rápida:** tienda y «Seguir» en la misma fila y centrados (también con varias tiendas); la «i» de la tasa abre en web una ventana flotante al pasar el ratón o pulsar, sin mover el contenido (en el móvil sigue debajo del precio); el aviso (`ToastProvider`) se pinta en web en una capa propia por encima de cualquier modal (`TopLayer`, `top-layer.web.tsx` con portal de react-dom) y, en pantalla ancha, a 24 px del borde.
+- **Carrito en web ancha:** productos a la izquierda; cupón, totales y botones en una columna «Resumen» a la derecha.
+- **Finalizar compra:** en web ancha (≥740 px de formulario) campos a la izquierda y mapa siempre abierto a la derecha, espaciados compactos y paso de entrega más ancho: cabe sin scroll a 1920×900. «Usar mi ubicación» y cualquier punto del mapa rellenan calle y municipio con Nominatim inverso (`reverseGeocode` en `@agestyles/ui-native`, una petición por segundo como pide su política), sin pisar lo escrito a mano. El buscador del mapa sugiere direcciones mientras se escribe (Photon, `lang=default`, acotado a La Habana; Nominatim prohíbe autocompletar) y al pulsar «Buscar» lista hasta 5 resultados de Nominatim; teclado (flechas, Intro, Esc).
+- Comprobado en Chromium contra copia desechable del laboratorio (borrada): 13/13 (alineación, aviso encima del modal y a 24 px, resumen a la derecha, precio por línea, compra sin scroll a 1920×900, sugerencias, elegir sugerencia rellena la calle, «Usar mi ubicación» rellena «Calle 21 #352, Vedado» y «Plaza de la Revolución», sin errores). **Sin comprobar:** la ventana de la tasa (el laboratorio solo tiene región EUR y la referencia CUP sale con USD), Android.
+
+## 4 dic 2026 · claude · Pago, logo, accesos al alta y municipios (sin publicar, sin probar en navegador)
+
+- Pago: el contenido del paso hace scroll (el código de gestor ya no tapa el resumen); en web ancha se quita «Resumen de la orden» del paso (ya está «Tu pedido») y «Tu pedido» muestra el descuento y usa `item_subtotal`.
+- Tienda web ancha: el menú lateral ya no repite el logo de la barra superior.
+- `/account/login` y `/account/register` con `intent=merchant` redirigen al alta (`merchantOnboardingHref`), que ahora hace la entrada dentro de su tarjeta.
+- Nuevo `ComboBox` en `@agestyles/ui-native` (sugerencias sin acentos ni mayúsculas, teclado, modo estricto); usado en «Información de la tienda» (Negocio, texto libre) y en el municipio de «Finalizar compra» (estricto; sustituye al Picker).
+- Comprobado: tipos de Negocio, Tienda y ui-native; lint sin errores. **Sin probar en Chromium.**
+- Pendiente pedido por Ernesto: eliminar tienda desde Administración › Tiendas; en Análisis, abrir y editar los productos de «Más vistos» y «Próximos a agotarse».
+
+## 4 dic 2026 · claude · Eliminar tienda, Análisis con enlaces y combo de municipios probado (sin publicar)
+
+- **Administración › Tiendas:** nuevas acciones «Cerrar definitivamente» / «Reabrir» (terminate/unterminate de Mercur) y «Eliminar tienda». Eliminar primero consulta `GET /admin/agestyles/stores/:id/delete` (`src/lib/store-removal.ts`): una tienda con pedidos no se elimina (se conserva el historial de pedidos, pagos y comisiones) y la pantalla ofrece cerrarla definitivamente; sin pedidos hay que escribir su nombre y `POST` borra sus ofertas (`deleteOffersWorkflow`), deja en borrador sus productos propios que nadie más vende y elimina la tienda (`deleteSellersWorkflow`). Pasarela admin: regla nueva para esa ruta y `terminate|unterminate` en vendedores. **Cambio de reglas de negocio y de pasarela: pide revisión cruzada de Codex.**
+- **Análisis (Negocio):** cada producto de «Más vistos» y «Próximos a agotarse» tiene «Ver» (ficha del Catálogo) y «Editar» (abre Productos con la edición de ese producto; solo con permiso de editar productos). La ruta `vendor/agestyles/analytics` completa el título de productos vistos que no tienen oferta (antes salía «Producto»).
+- **ComboBox (`@agestyles/ui-native`):** en web la lista se dibuja en la capa superior (`TopLayer`) con posición fija bajo el campo, o encima si no cabe abajo: React Native Web da a cada vista su propio contexto de apilamiento y los campos siguientes la tapaban. En web la elección va por `mousedown` en la lista (el `onPressIn` de Pressable no llega dentro del portal) y no quita el foco al campo. La búsqueda es por palabras («plaza revo» → «Plaza de la Revolución»).
+- **Pago:** «Descuento» solo aparece si hay descuento.
+- Comprobado en Chromium contra copia desechable del laboratorio (región EUR con «cu» y zonas de servicio con «cu» añadidos solo en esa copia): Negocio 9/9 (Análisis «Ver»/«Editar», combo con clic y con teclado, eliminar sin pedidos, negativa con pedidos); Tienda 1440×860 y 390×760 (un solo logo, combo estricto, paso de pago con el gestor abierto: total y «Realizar pedido» a la vista). Lint de los archivos tocados, formato y tipos.
+- Nota de entorno: Metro no recarga cambios en `packages/` en este entorno; reiniciar `expo start --clear` para probar.
+- **Sin publicar** (44df73e, c3067a0, 070294d y este commit esperan autorización).
+
+## 4 dic 2026 · claude · Publicación de las revisiones de Negocio y Tienda (autorizada por Ernesto)
+
+- **Integración:** `ccaeb8b`, `e619f83`, `e54243f` y `3edd756` rebasados sobre `190bf0c` (conflicto solo en este registro; se conservaron ambas entradas) y `5736a2c` (versiones Android: Tienda 1.5.4 / código 10 y Negocio 1.3.4 / código 9). CI «Monorepo checks» en verde para `3edd756` y `5736a2c`.
+- **Copia previa:** `backups/antes-ag83-20261204T1753Z.dump` (`pg_dump -Fc`) y `compose.env.antes-ag83`. Sin migraciones ni cambios de dependencias desde `2cd0ac0`.
+- **API:** imagen GHCR `…agestyles-commerce-api@sha256:45bd60be…` (run 47390020812, revisión `5736a2c`; antes `0d8c005d…`). `healthy`, `/health` 200.
+- **Gateways** recreados desde el worktree `agestyles-deploy`, ahora desanclado en `5736a2c`. Administración acepta `/admin-app/admin/agestyles/stores/sel_…/delete` (401 sin sesión; una ruta desconocida da 404).
+- **Webs:** Tienda, Negocio y Catálogo compiladas y publicadas. Negocio necesita `EXPO_PUBLIC_MEDUSA_PUBLISHABLE_API_KEY` (se usó la de `.env.buyer-web`); el primer intento sin ella recreó el contenedor con el `dist` anterior. Vuelta atrás: `agestyles/{buyer,seller,storefront}-web:rollback-before-ag83`.
+- **Comprobado en producción (solo lectura, Chromium):** Tienda y Negocio cargan sin errores; la Tienda muestra un solo logo y las descripciones al pasar el ratón; los bundles publicados incluyen el combo nuevo. Catálogo, `/planes`, Tienda y Negocio: 200. **Sin comprobar:** pantallas con sesión, eliminar tienda en producción y precios por línea con un carrito real (requieren escrituras).
+- **APK de prueba** con el script de Codex (`~/.local/share/agestyles-deploy/apk-20261204/`, mismas firmas, Firebase y proyecto Expo): Tienda 1.5.4 `b63b23d99d0fdbf4c504d5434ce117a432ad1ba1dec4c2c12f8d7f441dc51aa1` y Negocio 1.3.4 `94e2e83d57141f83221553516c58a326f0ecb5ff772e14ea9f55b9699c74992a`. Copias en `~/.local/share/agestyles-deploy/apks/`. **No publicadas en Descargas** ni enlazadas en la Tienda web, a la espera de las pruebas de Ernesto.
+
+## 7 dic 2026 · claude · AG-78 fase 1 (doble moneda) y estado de AG-70 y de las APK
+
+- **AG-70:** ya estaba desplegada desde el 27 nov (API con `Migration20261126120000` y `…120100`, Tienda 1.5.2). `/store/agestyles/store-follows` responde (400 sin clave pública). Falta solo probarla con una cuenta real (escribe datos).
+- **APK:** Tienda 1.5.4 y Negocio 1.3.4 ya están en Descargas: índice actualizado y SHA-256 públicos = locales (`b63b23d9…` y `94e2e83d…`). La nota anterior de «no publicadas» quedó desfasada.
+- **AG-78 fase 1 (sin desplegar, commits locales en `claude/work`):** dominio `currency.ts` con prueba; API `lib/store-currency.ts` (tasa de la tienda en `seller.metadata.agestyles_currency`, permiso de Administración en `store.metadata.agestyles_currency_admin`) y `lib/currency-public.ts` (prueba `store-currency.test.mjs`, 3 pasan); rutas `vendor|admin|store/agestyles/currency[-rates]` y reglas en los tres gateways; Tienda: `useCurrency`, `CurrencySwitch` (barra superior y menú) y precios en dos monedas en tarjeta, ficha y carrito; Negocio: `store-currency.tsx` (menú «Más» y barra lateral) y `admin/moneda.tsx`.
+- Comprobado: `node test/currency.test.ts` y `node --test test/store-currency.test.mjs`; `tsc` de dominio sin errores y sin errores nuevos en API, Tienda y Negocio (el `node_modules` de esta copia está desfasado: otros errores ajenos por `zod`); prettier y eslint sin errores. **Sin probar en Chromium ni Android, sin prueba HTTP.**
+- Para revisión de codex: que las tasas públicas no exponen datos privados (solo tasa efectiva y redondeo por tienda), y las reglas nuevas de los gateways (`/vendor/agestyles/currency`, `/admin/agestyles/currency`, `/store/agestyles/currency-rates`).
+
+## 7 dic 2026 · claude · AG-78 fase 2 (pago en CUP con importe congelado)
+- `GET/POST /store/orders/:id/settlement` (`apps/commerce-api/src/api/store/orders/[id]/settlement/route.ts`, `lib/order-settlement.ts`): elegir CUP calcula el importe con la tasa efectiva de la tienda del pedido y lo guarda en `metadata.agestyles_settlement`; se mantiene mientras sea válido (24 h). No se puede cambiar la moneda con un comprobante pendiente o verificado.
+- Comprobante con `currency_code: cup`: se compara con el importe congelado (tolerancia 1 %) al enviarlo (`manual-payments/route.ts`) y al verificar (`admin/manual-payments/[id]/verify/route.ts`). Fuera de tolerancia se rechaza al enviar; el diseño decía «marcado», elegí rechazar para no dejar comprobantes imposibles de verificar. Revisad si preferís marcarlo.
+- Tienda: «Pagar en USD / CUP» en `order-payment.tsx`; gateway de Tienda con la ruta nueva (redesplegar).
+- Sin probar con API real ni en navegador; `tsc` de mi copia falla por `node_modules` desfasado (zod, expo-image-picker), no por este cambio. Para revisar: ¿`updateOrders(id, {metadata})` conserva el resto del metadata?
+
+## 7 dic 2026 · claude · AG-78 fase 3 (entregas y panel en CUP; falta `cup_price`)
+- Entregas: `DeliveryTariff.currency` (`packages/domain/src/delivery.ts`), `tariffToUsd`; `cartDeliveryContext` (`apps/commerce-api/src/lib/delivery.ts`) convierte con la tasa de la tienda (precios propios) o de la plataforma (marketplace). Sin tasa se omite la ubicación (no hay entrega a domicilio). Editor con selector USD/CUP (`delivery-tariff-editor.tsx`, sirve también a Administración › Entregas).
+- Panel: `lib/analytics-cup.ts` y campo `cup` en `/vendor/agestyles/analytics`; sección en `app/analytics.tsx`. Solo pedidos online.
+- No hecho: `cup_price` por oferta. Revisad: la tarifa guardada antes no tiene `currency` y cuenta como USD.
+
+## 7 dic 2026 · claude · AG-78 `cup_price` por oferta
+- Guardado en `seller.metadata.agestyles_currency.cup_prices` (id de oferta → CUP por unidad; máx. 500, 1–1.000.000), no en la oferta de Mercur. `writeStoreCurrency` los conserva al guardar la tasa. Ruta `/vendor/agestyles/cup-prices` (GET lista, POST fija o quita; solo dueño/gestor; comprueba que la oferta es de la tienda). Gateway del vendedor actualizado.
+- Comprador: `offer_prices` en `/store/agestyles/currency-rates`; `priceLines(..., fixedCup)`; ficha de producto lo usa. Tarjeta y carrito no (siguen con la tasa).
+- Pago: `chooseSettlement` suma `cup_price × cantidad` de las líneas con `metadata.offer_id` fijado y convierte solo el resto del total USD (`buildSettlement(..., fixed)`, `fixed_cup` en el snapshot). Revisad: descuentos y envío van dentro del resto en USD; las líneas fijas usan `unit_price × cantidad` para restarse.
+- Sin probar con API real ni en navegador.
+
+## 7 dic 2026 · claude · AG-78: prueba con API real
+- `apps/commerce-api/src/scripts/verify-ag78-currency.ts` (se ejecuta con `pnpm exec medusa exec`), contra PostgreSQL/Redis desechables en contenedores aparte (red compartida para respetar los 15472/16392 que exige la config; sin puertos en el host). Pasa: tasas 400/440, banda, aislamiento, `cup_price` (3500 + 2×440 = 4380), importe fijado 4000 tras subir la tasa a 500, comprobante +0,75 % aceptado y ±2,5 % rechazado, cambio de moneda bloqueado con comprobante pendiente, verificación de Administración con el importe fijado.
+- Los pedidos se crearon con el módulo de pedidos (USD) y el enlace `order_seller`; el checkout real del lab es en EUR, así que no se probó el pago de principio a fin por HTTP.
+- Sigue sin probar: conversión de entregas en CUP (`cartDeliveryContext`), panel en CUP sobre la API, navegador y Android.
+
+## 7 dic 2026 · claude · AG-78: API desplegada en producción (solo la API)
+- Ernesto autorizó desplegar la API. Imagen `…agestyles-commerce-api@sha256:2fa1b580…` (revisión `f9d3ec4`, run 47921381460); antes `45bd60be…` (`5736a2c`). Sin migraciones. Cambiado `AGESTYLES_PRODUCTION_IMAGE` en el `compose.env` privado (copia previa `compose.env.before-ag78`) y recreado solo `commerce-api` (`--no-deps`).
+- Comprobado: `healthy`, `/health` 200, `currency-rates` en local devuelve la tasa 975 (elTOQUE), catálogo por gateway 200, Tienda y Catálogo 200, sin errores en el registro. La ruta nueva responde 404 por el gateway: los gateways siguen en `5736a2c`, así que los usuarios no ven cambios.
+- CI: estaba rojo por `cross-spawn` (corregido, 7.1.1) y después falló dos veces el paso de Lighthouse sin informes; pasó al tercer intento sin tocar el Catálogo (intermitente, causa sin identificar). Quedan las anotaciones de diagnóstico en `ci.yml`.
+- Pendiente: gateways, webs Tienda/Negocio, APK, revisión B1 y revisión cruzada. **Disco del VPS al 99 % (≈2,6 GB libres)**: no compilar las webs sin liberar espacio.
+
+## 7 dic 2026 · claude · AG-78: gateways y webs publicados
+- Ernesto pidió publicar sabiendo que la revisión legal B1 y la revisión cruzada siguen pendientes.
+- `docker builder prune -f` (solo caché de compilación, 6,1 GB; quedan ≈7,8 GB libres, 96 %).
+- `agestyles-deploy` en `f9d3ec4`; recreados buyer/seller/admin gateway (`--no-deps --force-recreate`). Webs Tienda y Negocio exportadas con la configuración de producción (mismas URL que las anteriores) y publicadas. Vuelta atrás: `agestyles/{buyer,seller}-web:rollback-before-ag78`; gateways con `checkout --detach 5736a2c`; API con `compose.env.before-ag78`.
+- Comprobado: tasas por gateway 200 (975 CUP/USD), rutas nuevas con sesión obligatoria (401), Tienda en Chromium escritorio y móvil con selector USD/CUP que cambia los precios, sin errores de página. **Sin comprobar:** pantallas con sesión (Moneda y tasa, Precios fijos, Administración › Moneda, pago en CUP) en producción; APK sin generar.
+- Detalle cosmético: en la barra superior de escritorio el selector USD/CUP queda unos píxeles más alto que los iconos.
+
+## 7 dic 2026 · claude · Pago con botones fijos y APK 1.6.0 / 1.4.0
+- Tienda: «Continuar» del paso de entrega fuera del scroll (franja fija como Envío y Pago, con el área segura) — `954851d`. Probado en Chromium a 390×780 con carrito simulado; falta verlo en teléfono con teclado y mapa. **La web publicada de Tienda aún no lo tiene.**
+- APK ARM64 desde `954851d`, mismas firmas, Firebase y proyecto Expo (script en `~/.local/share/agestyles-deploy/apk-20261207/`): Tienda 1.6.0 (11) `9ed8b9e7…` y Negocio 1.4.0 (10) `a1e4dd50…`. Copias en `~/.local/share/agestyles-deploy/apks/`. **No publicadas en Descargas** ni enlazadas en la web, a la espera de las pruebas de Ernesto.
+- Nota: el `node_modules` de `monorepo-agestyles-claude` quedó vacío (lo purgó un `pnpm install` con pnpm 9); reinstalar con `pnpm@10.34.9` antes de volver a probar allí.
+
+## 7 dic 2026 · claude · APK 1.6.0 / 1.4.0 publicadas en Descargas
+- Ernesto pidió ponerlas en Descargas. Tienda 1.6.0 `9ed8b9e7…` y Negocio 1.4.0 `a1e4dd50…`; descarga HTTPS completa con SHA-256 igual al local. Las anteriores se conservan; índice previo en `~/.local/share/agestyles-deploy/apks/index.before-ag78.html`.
+- Se copiaron al contenedor `utilitaria-downloads` (sin reconstruir) y a `utilitaria/download-site/public/releases/`. **Ojo:** `public/index.html` de esa carpeta está desfasado (muestra «AgeStyles Prueba»); si alguien reconstruye el sitio, la sección de AgeStyles vuelve atrás.
+- La web de Tienda sigue enlazando la 1.5.4 (`BUYER_WEB_ANDROID_APK_URL`) y sin el arreglo del botón: pendiente de que Ernesto pida publicarla.
+
+## 8 dic 2026 · codex · AG-84: usabilidad de Negocio
+- `47a7fa6` en `main`. Administración compacta con una cabecera por sección y destinos agrupados. Filtros y estados adaptados al texto ampliado. Productos prioriza el buscador y mueve CSV a las acciones del catálogo. Más agrupa accesos de operación, tienda y cuenta. Las listas indican su alcance y ofrecen recuperar la vista al filtrar sin resultados o al fallar una carga.
+- Nuevo producto explica que Administración revisa la ficha y que, como siguiente paso tras la aprobación, la tienda completa precio y existencias desde Productos. Se conserva el flujo de revisión existente.
+- Verificación local: `git diff --check`, ESLint, Prettier, TypeScript, nueve pruebas de Negocio, contraste de tokens WCAG AA en ambos temas y exportaciones Expo para Android y web. En navegador compacto con datos simulados se probaron navegación y filtros de Administración, búsqueda y acceso al CSV, contexto de pedidos, recuperación tras un error y el botón de envío deshabilitado en Nuevo producto. Se revisaron los temas claro y oscuro.
+- El bundle Android se exportó. Queda pendiente probar esta revisión empaquetada en APK en el emulador. No se desplegaron servicios ni se escribieron datos en producción.
+- CI de main aprobada para `47a7fa6`: [Monorepo checks 48091238212](https://github.com/ErnestoArtime/monorepo-agestyles/actions/runs/48091238212).
+- Se generó el proyecto Android de prueba local. Gradle quedó esperando dependencias de compilación y no se produjo una APK instalable. La validación en el emulador queda registrada en AG-85.
+
+## 8 dic 2026 · codex · AG-86: altas de catálogo por permiso de tienda
+- En Negocio el alta manual y el CSV usan `POST /vendor/agestyles/products`. Con `products:manage` la ficha se publica y queda asignada a la tienda seleccionada. Con `products:edit` pasa a revisión. Los perfiles de solo lectura mantienen su acceso de consulta. El servidor usa los permisos de la sesión por tienda y aplica los límites de productos y fotos de su plan.
+- Medusa 2.22.3 y Mercur 2.4.1. La ruta propia reutiliza el validador del alta de vendedor y el workflow exportado `createProductsWorkflow` de Mercur, con su auditoría, atributos, variantes, vínculo de tienda y evento de publicación. El gateway permite el POST. La revisión de correcciones posteriores conserva el comportamiento existente. Completar precio y existencias sigue siendo necesario para vender.
+- Verificación local: TypeScript de Negocio, nueve pruebas de Negocio, reglas de notificaciones y exportación web. En navegador a 375 px, con API simulada, se comprobaron las acciones y confirmaciones de publicación y revisión, y el bloqueo del perfil de solo lectura. Se añadió una comprobación HTTP con tiendas desechables para publicación por un administrador de tienda y accesos denegados por rol y por tienda.
+- Regla comercial pendiente de revisión cruzada. Sin migraciones ni despliegue en producción.
+- CI verde para `558dd30` (48097383190). HTTP verificó que Administración de tienda publica, inventario y solo lectura no crean fichas, y otra tienda del mismo titular no consulta la ficha. El gateway validó el POST. En local pasaron TypeScript de la API y 89 pruebas unitarias de comercio.
+
+## 8 dic 2026 · codex · auditoría de Tienda y AG-87
+- Emulador Pixel 9 Pro XL, APK Tienda 1.5.4 x86_64 (10). Catálogo con 38 productos, búsqueda y filtros, ficha rápida y completa, escaparate, directorio, favoritos locales, regreso desde carrito y formularios de cuenta. Sesión de compra confirmada tras reabrir. Pedidos mostró su vacío real y Preferencias de avisos abrió. Se preservó la sesión y se restauró la escala al 100 %.
+- Reproducción de recorte: con Tienda abierta, subir la escala de texto del 100 % al 130 % recorta títulos, filtros y pestañas. Cerrar y reabrir a la misma escala recupera su anchura. El encabezado de Filtros sigue superpuesto con la barra de estado. Su corrección general queda como hallazgo de la auditoría.
+- En la vista local a 390 px con API simulada se recorrieron dirección, envío por tienda, pago, reintento y confirmación de dos pedidos. Un 503 de envío queda como lista vacía con aviso temporal. Un 503 en el detalle de pedido queda como compra no disponible sin reintento. No se ejecutó ningún pedido o pago real.
+- AG-87: resumen y saludo al principio de Mi cuenta móvil, accesos a pedidos, dirección y perfil en sus bloques, preferencias y cierre al final. Vacío de Mis pedidos centrado con acceso al catálogo. TypeScript, ESLint, formato y exportación web. Prueba de interfaz con datos simulados a 320 px (claro), 390 px (oscuro) y 1280 px, con navegación a secciones y vuelta, invitado y recuperación de error. Pendiente verificar el cambio en una APK nueva. Sin despliegue.
+- AG-87: CI verde para `7d9f6fa` (48111870134). El export local de Android de Tienda se detuvo en el plugin Babel de Worklets de Reanimated en dos intentos, incluido uno con caché de Metro aislada. La APK instalada sigue siendo 1.5.4. El emulador conserva la sesión de compra.
+
+## 8 dic 2026 · claude · Despliegue de AG-84, AG-86 y AG-87 y APK 1.6.1 / 1.4.1
+- Ernesto pidió desplegar y regenerar las APK. Revisión cruzada de AG-86 conforme (validador estricto, el estado lo fija el servidor según el permiso, límites del plan); la creación por `POST /vendor/products` de Mercur sigue como antes.
+- API `…@sha256:181b50f5…` (revisión `7d9f6fa`; copia previa `compose.env.before-ag86`), gateway de Negocio recreado desde `fcda303`, webs Tienda y Negocio publicadas (vuelta atrás `rollback-before-ag87`). Sin migraciones.
+- APK ARM64 desde `fcda303`, mismas firmas: Tienda 1.6.1 (12) `439d89f5…`, Negocio 1.4.1 (11) `60a3848d…`; publicadas en Descargas (descarga HTTPS = local) y la web de Tienda enlaza la 1.6.1. Índice previo `index.before-161.html`.
+- Sin probar en teléfono ni con sesión en producción. Disco del VPS al 98 % (≈4,6 GB): hace falta limpiar imágenes y árboles Android antiguos.
+
+## 8 dic 2026 · claude · APK x86_64 1.6.1 / 1.4.1 para emulador
+- Mismo código (`fcda303`) y mismo paquete JS que las ARM64, firmas iguales: Tienda `36999dad…`, Negocio `91f14d8e…`. En Descargas (`/releases/AgeStyles-1.6.1-x86_64.apk`, `/releases/AgeStyles-Negocio-1.4.1-x86_64.apk`), descarga HTTPS = local; no enlazadas en la página. Script en `~/.local/share/agestyles-deploy/apk-20261208-x86_64/`.
+
+## 9 dic 2026 · claude · AG-88 (fallos de Android) y puesta al día del tablero y del estado del plan
+- Texto al 130 %: ambas apps se recargan al cambiar `fontScale` (`reloadAppAsync` de `expo`, solo Android; `lib/use-font-scale-reload.ts`). «Filtros»: modal bajo las barras del sistema con márgenes de área segura. Envío, métodos de pago y detalle de pedido: error distinto de «vacío», con «Reintentar» (404 sigue siendo «Compra no disponible»).
+- Verificado: `tsc` de ambas apps, eslint sin errores, exportación web y navegador con 503/404 simulados. **Sin verificar en Android** la recarga por tamaño de letra ni «Filtros». Sin desplegar ni APK.
+- Actualicé `TABLERO.md` (párrafo «Hoy», filas que seguían «sin publicar», AG-89/90/91) y `STATUS_PLAN_MAESTRO.md` (corte, producción y riesgos) a petición de Ernesto. Codex: revisad AG-88 y las fases del estado.
+
+## 9 dic 2026 · claude · AG-88 publicada y APK x86_64 1.6.2 / 1.4.2
+- Webs de Tienda y Negocio publicadas desde `ffc7277` (vuelta atrás `rollback-before-ag88`). La API y los gateways no cambiaron. La web de Tienda sigue enlazando la APK ARM64 1.6.1.
+- APK x86_64 para emulador, mismas firmas: Tienda 1.6.2 (13) `41cd8a66…` y Negocio 1.4.2 (12) `a5ddd755…`. En Descargas (enlaces «Para emulador de PC»), descarga HTTPS = local. No hay ARM64 de estas versiones. Pendiente verificarlas en emulador: recarga por tamaño de letra al 130 % y «Filtros» bajo la barra de estado.
+
 ## 4 dic 2026 · codex · AG-83 · Conexión de Expo web con la API publicada
 
 - Proxy local de Node en `127.0.0.1:19081`, guardado en `%LOCALAPPDATA%/AgeStyles/api-local.mjs`. Los archivos `.env.local` ignorados de Tienda y Negocio apuntan a él. El proxy conserva los estados y la autenticación de los gateways publicados y acepta los dos orígenes de desarrollo. Se ejecuta con `node "$env:LOCALAPPDATA\AgeStyles\api-local.mjs"`.
@@ -2504,3 +2644,6 @@ El commit `6d90e8b` corrigió el tipo de error de autorización: `MedusaError.Ty
 - Pixel 9 Pro XL `emulator-5554`, APK Negocio 1.3.4 x86_64. Sesión activa en AgeStyles. El resumen mostró 31 productos, 31 artículos, 0 pedidos de esa tienda y 29 alertas de existencias. Más no mostró selector de tienda alternativo. Administración mostró seis pedidos del marketplace y seis tiendas abiertas; Análisis mostró métricas y una serie por día.
 - Pasada de lectura por 46 rutas de operación, configuración, administración y modo comprador. Se contrastaron títulos y controles cuando la primera captura mostraba la pantalla anterior. Se probaron búsqueda sin coincidencias, filtros de catálogo y tiendas, detalle y Atrás en Productos, período de Análisis, ficha e información pública de tienda y subvistas de Planes. POS mostró que la tienda o el rol no tienen acceso. Direcciones mostró falta de dominio configurado. No se enviaron cambios ni se validaron escrituras.
 - Comparación visual con capturas Android en claro, oscuro y texto 1,3×. Prioridades propuestas: texto ampliado corta filtros y estados de Administración, navegación horizontal con 13 destinos y sin pista de desplazamiento, mucho espacio compartido por cabecera y barra, Más mezcla identidad, configuración y tareas, CSV domina Productos, y los vacíos merecen estados con contexto de tienda o filtro. Se restauraron fuente 1,0× y tema claro y se dejó Negocio en Resumen.
+## 9 dic 2026 · codex · Integración de origin en la copia local
+
+- Se guardaron las notas de pruebas del emulador en `3bded2b` y se integró `origin/main` hasta `2f63781`. Se conservaron ambos historiales del registro y se combinó el estado de AG-83 en el tablero.

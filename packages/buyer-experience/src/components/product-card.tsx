@@ -2,10 +2,9 @@ import { mediaVariant } from "@agestyles/api-client/media";
 import { useCart } from "../context/cart-context";
 import { useFavorites } from "../context/favorites-context";
 import { useRegion } from "../context/region-context";
-import { useCupRate } from "../hooks/use-cup-rate";
+import { useCurrency } from "../hooks/use-currency";
 import { ShareButton } from "./share-button";
 import { formatPrice } from "../lib/format-price";
-import { formatCupEquivalent } from "@agestyles/api-client/exchange-rate";
 import { Icon } from "@agestyles/icons";
 import { PopWhen, PressScale, ProductTile, Reveal, useUiTheme } from "@agestyles/ui-native";
 import type { HttpTypes } from "@medusajs/types";
@@ -39,7 +38,7 @@ export const ProductCard = React.memo(function ProductCard({
   const router = useRouter();
   const { color } = useUiTheme();
   const { selectedRegion } = useRegion();
-  const cupRate = useCupRate();
+  const money = useCurrency();
   const { isFavorite, toggleFavorite, ready } = useFavorites();
   const favorite = isFavorite(product.id);
 
@@ -47,6 +46,9 @@ export const ProductCard = React.memo(function ProductCard({
   const imageUrl = mediaVariant(product.thumbnail || product.images?.[0]?.url, 400);
   const amount = product.variants?.[0]?.calculated_price?.calculated_amount ?? undefined;
   const currency = selectedRegion?.currency_code;
+  // Cards use the platform's rate: a product can be sold by several stores (the exact one by store
+  // shows in the product page and at checkout).
+  const lines = (currency ?? "").toLowerCase() === "usd" ? money.lines(amount) : null;
   async function addDirect(offerId: string) {
     setAdding("busy");
     try {
@@ -74,8 +76,12 @@ export const ProductCard = React.memo(function ProductCard({
     >
       <ProductTile
         title={product.title ?? "Producto"}
-        price={amount === undefined ? "Consultar precio" : formatPrice(amount, currency)}
-        secondaryPrice={formatCupEquivalent(amount, currency, cupRate)}
+        price={
+          amount === undefined
+            ? "Consultar precio"
+            : (lines?.primary ?? formatPrice(amount, currency))
+        }
+        secondaryPrice={lines?.secondary ?? null}
         store={
           typeof product.metadata?.store_label === "string" ? product.metadata.store_label : null
         }

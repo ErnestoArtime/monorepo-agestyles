@@ -74,7 +74,7 @@ const rules = [
   ["GET POST", /^\/vendor\/sellers\/me$/],
   [
     "GET POST",
-    /^\/vendor\/agestyles\/(store-home|store-sections|store-info|category-requests|delivery|sales-mode|coupons|referrals|store-template|subdomain)$/,
+    /^\/vendor\/agestyles\/(store-home|store-sections|store-info|category-requests|delivery|sales-mode|coupons|referrals|store-template|subdomain|currency|cup-prices)$/,
   ],
   ["GET", /^\/vendor\/agestyles\/analytics$/],
   // What the store's plan includes (AG-82); every module route is also checked by the API.
@@ -88,6 +88,7 @@ const rules = [
   ["GET", /^\/vendor\/members\/me$/],
   // One rule per path: the first path match decides, so GET and POST must share it.
   ["GET POST", /^\/vendor\/products$/],
+  ["POST", /^\/vendor\/agestyles\/products$/],
   // Product photos (AG-26): Mercur's multipart upload, gated by products/store edit rights.
   ["POST", /^\/vendor\/uploads$/],
   // AI Studio (AG-27): status, copy drafts and background removal; owner-only on the server.

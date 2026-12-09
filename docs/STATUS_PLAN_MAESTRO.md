@@ -1,6 +1,6 @@
 # Estado de ejecución del plan maestro AgeStyles 2.0
 
-**Corte:** 25 de noviembre de 2026. AgeStyles 2.0 está en piloto avanzado. La API y las tres webs están operativas. El piloto web generó dos pedidos con pago manual sin captura. Quedan por cerrar la recuperación de producción, el recorrido comercial en Android y la decisión de corte del legado.
+**Corte:** 9 de diciembre de 2026 (actualizado por claude a petición de Ernesto; Codex consolida las fases). AgeStyles 2.0 está en piloto avanzado: API, gateways, tres webs y APK publicadas. Quedan por cerrar la recuperación de producción, la compra completa en Android con un pago conciliado y el retiro del catálogo antiguo.
 
 **Objetivo compartido:** operar AgeStyles 2.0 en producción con la tienda oficial y alcanzar paridad funcional con el catálogo legado para poder retirarlo. La fuente antigua sigue activa hasta que exista una decisión de corte y un plan de respaldo/rollback. Ver [tablero único](./TABLERO.md) y [plan maestro](./AGESTYLES_2_0_PLAN_MAESTRO.md).
 
@@ -8,13 +8,13 @@
 
 | Área | Estado observado |
 |---|---|
-| API | `agestyles-api.eav-labs.com` responde con la imagen de `1dc0feb` (`sha256:bb917a773647…`), contenedor saludable. Migración de eventos aplicada. Creación HTTP 201 y repetición deduplicada HTTP 200 comprobadas en producción. |
-| Webs | Tienda, Catálogo y Negocio respondieron HTTP 200 el 25 nov. Negocio incluye las tablas de gestión y «Vistas y clics». La validación de analítica con sesión de vendedor está pendiente. Tienda y Catálogo esperan la publicación de las nuevas versiones con eventos y páginas legales. El legado también respondió 200. |
-| APK | Tienda 1.5.0 y Negocio 1.3.0 publicadas en ARM64. Pendiente recorrido en dispositivo Android. |
-| Catálogo e inventario | La conciliación histórica registró 33 productos de origen, 31 ofertas publicadas y 2 borradores, con 5 categorías. De las ofertas publicadas, 15 tenían stock (26 unidades) según la regla del legado, sin descontar reservas que no eran legibles con clave anónima. Las fotos siguen en Supabase. Es un dato histórico de migración. |
-| Actividad | El piloto web AG-11 generó dos pedidos, uno por vendedor, con pago manual sin captura y entrega simulada. Falta comprobar un pago recibido y conciliado y el recorrido en Android. |
-| CUP | AG-54 desplegada. La API devolvió 970 CUP/USD de elTOQUE, con actualización del 25 nov a las 06:30 UTC. El carrito web ya mostró la conversión en el piloto anterior. |
-| Capacidad | 11 GiB libres y 95 % de ocupación en la lectura del 25 nov. AG-16 sigue siendo seguimiento operativo. |
+| API | `agestyles-api.eav-labs.com` con la imagen de `7d9f6fa` (`sha256:181b50f5…`), saludable el 8 dic. |
+| Webs | Tienda y Negocio publicadas el 8 dic; Catálogo sin cambios desde AG-82/83. Las tres responden HTTP 200. |
+| APK | Tienda 1.6.1 y Negocio 1.4.1 (ARM64 y x86_64) en Descargas. Sin recorrido registrado en dispositivo para estas versiones. |
+| Desde el corte anterior | Doble moneda CUP/USD (AG-78), planes y módulos (AG-82), atraer negocios (AG-80), alta autoservicio (AG-76), pago manual (AG-73), entrega por municipio y distancia, publicación de fichas según permisos (AG-86), usabilidad de Negocio (AG-84) y Mi cuenta (AG-87). |
+| En código sin publicar | AG-88: tres fallos de Android (tamaño de letra, «Filtros», reintentos). |
+| CUP | Tasa de elTOQUE (975 CUP/USD el 7 dic). La revisión legal de mostrar y cobrar en CUP sigue pendiente. |
+| Capacidad | 23 GB libres (89 %) el 8 dic. |
 
 ## Estado por fase
 
@@ -37,7 +37,8 @@
 2. **Dos storefronts disponibles para vender:** el legado sigue activo junto a 2.0 (AG-08). Elegir escritor único o sincronización antes de ampliar operaciones.
 3. **Piloto comercial incompleto:** queda el recorrido Android y la conciliación de un pago recibido (AG-11).
 4. **Analítica y páginas legales:** falta la prueba con vendedor, el despliegue de las nuevas versiones de Tienda y Catálogo, la identidad del responsable y la política de cambios y devoluciones (AG-59/61).
-5. **Disco al 95 %:** 11 GiB libres el 25 nov; seguir su evolución (AG-16).
+5. **Disco:** 23 GB libres (89 %) el 8 dic; bajó a 2,6 GB el 7 dic al descargar imágenes, así que conviene limpiar versiones antiguas (AG-16).
+6. **CUP sin revisión legal:** los precios y el pago en pesos ya son públicos (AG-78).
 6. **Mensajes de beta/datos de prueba** en páginas que ya apuntan a producción y contenido legado con la palabra «prueba» (AG-07); ajustar copy con aprobación del usuario.
 7. **Comisiones:** fases 1 a 4 desplegadas; quedan revisiones de las fases 3 y 4 (AG-06).
 8. **Pedidos Kickz/B1 en laboratorio:** queda capturar el error 500 y cerrar el diagnóstico (AG-12). El 502 de conexión de Buyer se corrigió por separado (AG-10).

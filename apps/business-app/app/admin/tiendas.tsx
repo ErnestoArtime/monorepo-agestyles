@@ -4,12 +4,19 @@ import { useResponsive } from "../../hooks/use-responsive";
 import { useRouter, type Href } from "expo-router";
 import { Button, Card, PillGroup, SearchField, StatusBadge } from "@agestyles/ui-native";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { StyleSheet, Text, TextInput, View } from "react-native";
+import { StyleSheet, Text, TextInput, View, useWindowDimensions } from "react-native";
 import { CardGrid } from "../../components/card-grid";
 import { OperationList } from "../../components/operation-list";
 import { useAdmin } from "../../context/admin-context";
 import { useBusinessTheme } from "../../hooks/use-business-theme";
-import { adminError, personName, SELLER_STATUS, shortDate, STORE_ROLES } from "../../lib/admin";
+import {
+  adminError,
+  personName,
+  SELLER_STATUS,
+  serverMessage,
+  shortDate,
+  STORE_ROLES,
+} from "../../lib/admin";
 import { memberRoleLabel } from "../../lib/roles";
 
 type Store = {
@@ -29,13 +36,15 @@ type StoreMember = {
   role_id?: string | null;
   member?: { email?: string | null; first_name?: string | null; last_name?: string | null };
 };
-type Lifecycle = "approve" | "suspend" | "unsuspend";
+type Lifecycle = "approve" | "suspend" | "unsuspend" | "terminate" | "unterminate";
+type RemovalCheck = { orders: number; offers: number; can_delete: boolean; reason: string | null };
 
 const FILTERS = [
   { value: "all", label: "Todas" },
   { value: "pending_approval", label: "Pendientes" },
   { value: "open", label: "Abiertas" },
   { value: "suspended", label: "Suspendidas" },
+  { value: "terminated", label: "Cerradas" },
 ];
 
 const ACTION_COPY: Record<Lifecycle, { title: string; message: string; done: string }> = {
@@ -54,12 +63,24 @@ const ACTION_COPY: Record<Lifecycle, { title: string; message: string; done: str
     message: "La tienda vuelve a vender con normalidad.",
     done: "Tienda reactivada.",
   },
+  terminate: {
+    title: "Cerrar definitivamente",
+    message:
+      "La tienda deja de vender y su equipo pierde el acceso. Sus pedidos y su historial se conservan; puedes reabrirla más adelante.",
+    done: "Tienda cerrada.",
+  },
+  unterminate: {
+    title: "Reabrir tienda",
+    message: "La tienda vuelve a estar disponible para su equipo.",
+    done: "Tienda reabierta.",
+  },
 };
 
 /** Every store of the marketplace: status, members and roles, approval and suspension. */
 export default function AdminStoresScreen() {
   const theme = useBusinessTheme();
   const styles = createStyles(theme);
+  const largeText = useWindowDimensions().fontScale >= 1.2;
   const { isWideWeb } = useResponsive();
   const { adminRequest } = useAdmin();
   const router = useRouter();
@@ -140,6 +161,42 @@ export default function AdminStoresScreen() {
     }
   }
 
+  // Deleting: only a store without orders; the name must be typed to confirm.
+  const [removal, setRemoval] = useState<{ store: Store; check: RemovalCheck | null } | null>(null);
+  const [confirmName, setConfirmName] = useState("");
+
+  async function openRemoval(store: Store) {
+    setRemoval({ store, check: null });
+    setConfirmName("");
+    setError("");
+    try {
+      const check = await adminRequest<RemovalCheck>(`/admin/agestyles/stores/${store.id}/delete`);
+      setRemoval({ store, check });
+    } catch (cause) {
+      setRemoval(null);
+      setError(adminError(cause, "No se pudo comprobar si la tienda se puede eliminar."));
+    }
+  }
+
+  async function removeStore() {
+    if (!removal) return;
+    setBusy(true);
+    setError("");
+    try {
+      await adminRequest(`/admin/agestyles/stores/${removal.store.id}/delete`, "POST", {
+        confirm_name: confirmName,
+      });
+      setNotice(`Tienda ${removal.store.name} eliminada.`);
+      setRemoval(null);
+      setOpen(null);
+      await load();
+    } catch (cause) {
+      setError(serverMessage(cause, "No se pudo eliminar la tienda."));
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function inviteMember(store: Store) {
     const email = inviteEmail.trim().toLowerCase();
     if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) {
@@ -168,8 +225,6 @@ export default function AdminStoresScreen() {
       subtitle="Todas las tiendas del marketplace, su estado y su equipo."
       loading={loading}
       error={open && !action ? "" : error}
-      empty="No hay tiendas que coincidan."
-      isEmpty={!visible.length}
       onRefresh={() => void load()}
     >
       {notice ? (
@@ -181,11 +236,31 @@ export default function AdminStoresScreen() {
         <SearchField value={query} onChangeText={setQuery} placeholder="Buscar tienda" />
         <PillGroup
           accessibilityLabel="Estado de la tienda"
+          wrap
           value={filter}
           onChange={setFilter}
           options={FILTERS}
         />
       </View>
+      {!loading && !error && !visible.length ? (
+        <View style={styles.toolbar}>
+          <Text style={styles.muted}>
+            {stores.length
+              ? "Ninguna tienda coincide con la búsqueda y los filtros."
+              : "Aún no hay tiendas en el marketplace."}
+          </Text>
+          {query || filter !== "all" ? (
+            <Button
+              title="Limpiar búsqueda y filtros"
+              variant="secondary"
+              onPress={() => {
+                setQuery("");
+                setFilter("all");
+              }}
+            />
+          ) : null}
+        </View>
+      ) : null}
       {visible.length ? (
         <ResponsiveManagementList
           caption="Tiendas del marketplace"
@@ -244,7 +319,7 @@ export default function AdminStoresScreen() {
                     onPress={() => void openStore(store)}
                     accessibilityLabel={`${store.name}, ${status.label}`}
                   >
-                    <View style={styles.cardTop}>
+                    <View style={[styles.cardTop, largeText && styles.cardTopStacked]}>
                       <Text style={styles.cardTitle}>{store.name}</Text>
                       <StatusBadge label={status.label} tone={status.tone} />
                     </View>
@@ -306,6 +381,23 @@ export default function AdminStoresScreen() {
                   onPress={() => setAction({ store: open, kind: "unsuspend" })}
                 />
               ) : null}
+              {open.status === "terminated" ? (
+                <Button
+                  title="Reabrir"
+                  onPress={() => setAction({ store: open, kind: "unterminate" })}
+                />
+              ) : (
+                <Button
+                  title="Cerrar definitivamente"
+                  variant="secondary"
+                  onPress={() => setAction({ store: open, kind: "terminate" })}
+                />
+              )}
+              <Button
+                title="Eliminar tienda"
+                variant="danger"
+                onPress={() => void openRemoval(open)}
+              />
             </View>
 
             <Button
@@ -362,6 +454,72 @@ export default function AdminStoresScreen() {
         </ManagementPanel>
       ) : null}
 
+      {removal ? (
+        <ManagementPanel
+          wide={false}
+          title={`Eliminar ${removal.store.name}`}
+          onClose={() => setRemoval(null)}
+        >
+          <View style={styles.sheet}>
+            {error ? (
+              <Text accessibilityRole="alert" style={[styles.muted, { color: theme.error }]}>
+                {error}
+              </Text>
+            ) : null}
+            {!removal.check ? (
+              <Text style={styles.muted}>Comprobando si se puede eliminar…</Text>
+            ) : !removal.check.can_delete ? (
+              <>
+                <Text style={styles.muted}>{removal.check.reason}</Text>
+                <View style={styles.actions}>
+                  <Button title="Cancelar" variant="secondary" onPress={() => setRemoval(null)} />
+                  {removal.store.status !== "terminated" ? (
+                    <Button
+                      title="Cerrar definitivamente"
+                      onPress={() => {
+                        const store = removal.store;
+                        setRemoval(null);
+                        setAction({ store, kind: "terminate" });
+                      }}
+                    />
+                  ) : null}
+                </View>
+              </>
+            ) : (
+              <>
+                <Text style={styles.muted}>
+                  Se borra la tienda y su equipo pierde el acceso. Sus {removal.check.offers}{" "}
+                  ofertas dejan de venderse y sus productos propios quedan como borrador. No se
+                  puede deshacer.
+                </Text>
+                <Text style={styles.muted}>Escribe «{removal.store.name}» para confirmar.</Text>
+                <TextInput
+                  value={confirmName}
+                  onChangeText={setConfirmName}
+                  placeholder={removal.store.name}
+                  placeholderTextColor={theme.muted}
+                  accessibilityLabel="Nombre de la tienda para confirmar"
+                  autoCapitalize="none"
+                  style={styles.input}
+                />
+                <View style={styles.actions}>
+                  <Button title="Cancelar" variant="secondary" onPress={() => setRemoval(null)} />
+                  <Button
+                    title={busy ? "Eliminando…" : "Eliminar definitivamente"}
+                    variant="danger"
+                    disabled={
+                      busy ||
+                      confirmName.trim().toLowerCase() !== removal.store.name.trim().toLowerCase()
+                    }
+                    onPress={() => void removeStore()}
+                  />
+                </View>
+              </>
+            )}
+          </View>
+        </ManagementPanel>
+      ) : null}
+
       {action ? (
         <ManagementPanel
           wide={false}
@@ -394,6 +552,7 @@ const createStyles = (theme: ReturnType<typeof useBusinessTheme>) =>
       gap: 6,
       justifyContent: "space-between",
     },
+    cardTopStacked: { flexDirection: "column", alignItems: "flex-start" },
     cardTitle: { color: theme.text, fontSize: 15, fontWeight: "600", flexShrink: 1, flexGrow: 1 },
     muted: { color: theme.muted, fontSize: 13, lineHeight: 18, marginTop: 4 },
     sheet: { gap: 10, padding: 16 },

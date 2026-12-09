@@ -3,18 +3,21 @@ import { View } from "react-native";
 import { StatusBar } from "expo-status-bar";
 import { NotificationBell } from "@agestyles/features-notifications";
 import { MenuButton, MobileMenuProvider } from "../components/mobile-menu";
+import { AdminNav } from "../components/admin-nav";
 import { NotificationsShell } from "../components/notifications-shell";
 import { WebSidebar } from "../components/web-sidebar";
 import { AdminProvider, useAdmin } from "../context/admin-context";
 import { BusinessProvider, useBusiness } from "../context/business-context";
 import { useResponsive } from "../hooks/use-responsive";
 import { useBusinessTheme } from "../hooks/use-business-theme";
-import { ToastProvider, UiThemeProvider } from "@agestyles/ui-native";
+import { useFontScaleReload } from "../lib/use-font-scale-reload";
+import { ToastProvider, UiThemeProvider, useWebTooltips } from "@agestyles/ui-native";
 
 const AUTH_PATHS = ["/forgot-password", "/reset-password", "/aceptar-invitacion", "/alta-negocio"];
 
 /** Wide browsers with a store selected get a fixed side menu next to the pages (web layout). */
 function Shell() {
+  useFontScaleReload();
   const theme = useBusinessTheme();
   const { seller } = useBusiness();
   const { admin } = useAdmin();
@@ -71,14 +74,24 @@ function Shell() {
       <Stack.Screen name="agent-sale" options={{ title: "Registrar venta" }} />
       <Stack.Screen name="notifications" options={{ title: "Notificaciones" }} />
       <Stack.Screen name="notification-preferences" options={{ title: "Avisos" }} />
-      <Stack.Screen name="admin" options={{ title: "Administración" }} />
+      <Stack.Screen
+        name="admin"
+        options={{
+          title: "Administración",
+          header: appHeader && admin ? () => <AdminNav /> : undefined,
+        }}
+      />
     </Stack>
   );
   // The shared Tienda (/tienda) brings its own navigation and a «Mi negocio» way back.
   const inStore = pathname === "/tienda" || pathname.startsWith("/tienda/");
+  // On the entry screen («/» before a store is chosen) the menu waits: while signing in or
+  // choosing a store, a menu next to the form looked half loaded and invited to leave it.
+  const choosing = !seller && (pathname === "/" || pathname === "");
   const sidebar =
     isWideWeb &&
     (!!seller || !!admin) &&
+    !choosing &&
     !inStore &&
     !AUTH_PATHS.some((path) => pathname.startsWith(path));
   // The same tree with or without the menu, so the navigator is never remounted.
@@ -92,6 +105,8 @@ function Shell() {
 
 export default function RootLayout() {
   const theme = useBusinessTheme();
+  // Web: hover captions from each control's accessible label (icon buttons, collapsed menu…).
+  useWebTooltips();
 
   return (
     <UiThemeProvider scheme={theme.scheme}>

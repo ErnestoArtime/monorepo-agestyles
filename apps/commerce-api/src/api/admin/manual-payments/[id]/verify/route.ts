@@ -1,6 +1,7 @@
 import type { AuthenticatedMedusaRequest, MedusaResponse } from "@medusajs/framework/http";
 import { MedusaError, Modules } from "@medusajs/framework/utils";
 import { AGESTYLES_EVENTS, emitAgestylesEventSafely } from "../../../../../lib/notifications";
+import { assertCupProof } from "../../../../../lib/order-settlement";
 import {
   assertPaymentMatchesOrder,
   type ManualPaymentsService,
@@ -48,7 +49,12 @@ export async function POST(req: AuthenticatedMedusaRequest, res: MedusaResponse)
   }
 
   try {
-    assertPaymentMatchesOrder(payment, order);
+    // AG-78: CUP proofs are reconciled against the frozen CUP amount, never the USD total.
+    if (payment.currency_code === "cup") {
+      await assertCupProof(req.scope, order.id, Number(payment.amount));
+    } else {
+      assertPaymentMatchesOrder(payment, order);
+    }
   } catch (error) {
     throw new MedusaError(
       MedusaError.Types.INVALID_DATA,

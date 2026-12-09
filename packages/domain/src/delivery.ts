@@ -20,6 +20,8 @@ export type DistanceFees = {
 };
 
 export type DeliveryTariff = {
+  /** Currency the amounts were typed in (AG-78); missing means USD. CUP is converted at quote time. */
+  currency?: "usd" | "cup";
   municipality_fees: MunicipalityFees;
   distance: DistanceFees;
 };
@@ -49,6 +51,7 @@ export class DeliveryValidationError extends Error {
 }
 
 const MAX_AMOUNT = 10_000;
+const MAX_AMOUNT_CUP = 1_000_000;
 const MAX_KM = 200;
 
 const record = (value: unknown): Record<string, unknown> =>
@@ -65,20 +68,23 @@ function amount(value: unknown, label: string, max = MAX_AMOUNT): number {
 }
 
 function parseTariff(body: Record<string, unknown>): DeliveryTariff {
+  const currency = body.currency === "cup" ? "cup" : "usd";
+  const max = currency === "cup" ? MAX_AMOUNT_CUP : MAX_AMOUNT;
   const fees: MunicipalityFees = {};
   for (const [name, value] of Object.entries(record(body.municipality_fees))) {
     const municipality = findMunicipality(name);
     if (!municipality) throw new DeliveryValidationError(`Municipio no válido: ${name}.`);
     if (value === null || value === "") continue;
-    fees[municipality] = amount(value, municipality);
+    fees[municipality] = amount(value, municipality, max);
   }
   const distance = record(body.distance);
   const maxKm = distance.max_km;
   return {
+    currency,
     municipality_fees: fees,
     distance: {
-      base: amount(distance.base ?? 0, "Precio base"),
-      per_km: amount(distance.per_km ?? 0, "Precio por kilómetro"),
+      base: amount(distance.base ?? 0, "Precio base", max),
+      per_km: amount(distance.per_km ?? 0, "Precio por kilómetro", max),
       max_km:
         maxKm === null || maxKm === undefined || maxKm === ""
           ? null
@@ -124,6 +130,30 @@ export function effectiveTariff(
   store?: StoreDelivery | null,
 ): DeliveryTariff {
   return settings.allow_store_prices && store?.use_own ? store : settings;
+}
+
+/**
+ * The same tariff in USD, which is what Medusa prices shipping in. A tariff typed in CUP is
+ * divided by the rate in force when the option is quoted, so it follows the rate by itself.
+ */
+export function tariffToUsd(
+  tariff: DeliveryTariff,
+  cupPerUsd: number | null,
+): DeliveryTariff | null {
+  if (tariff.currency !== "cup") return tariff;
+  if (!(cupPerUsd && cupPerUsd > 0)) return null;
+  const usd = (value: number) => Math.round((value / cupPerUsd) * 100) / 100;
+  return {
+    currency: "usd",
+    municipality_fees: Object.fromEntries(
+      Object.entries(tariff.municipality_fees).map(([name, fee]) => [name, usd(fee)]),
+    ),
+    distance: {
+      base: usd(tariff.distance.base),
+      per_km: usd(tariff.distance.per_km),
+      max_km: tariff.distance.max_km,
+    },
+  };
 }
 
 export function validPoint(value: unknown): GeoPoint | null {

@@ -135,14 +135,18 @@ export function ChipRow({
   children,
   accessibilityRole,
   accessibilityLabel,
+  wrap = false,
+  wrapWithLargeText = false,
 }: {
   children: React.ReactNode;
   accessibilityRole?: "radiogroup" | "tablist" | "none";
   accessibilityLabel?: string;
+  wrap?: boolean;
+  wrapWithLargeText?: boolean;
 }) {
-  const { width } = useWindowDimensions();
+  const { width, fontScale } = useWindowDimensions();
   const wide = Platform.OS === "web" && width >= 900;
-  if (wide) {
+  if (wide || wrap || (wrapWithLargeText && fontScale >= 1.2)) {
     return (
       <View
         style={styles.pills}
@@ -174,15 +178,22 @@ export function PillGroup<T extends string>({
   value,
   onChange,
   accessibilityLabel,
+  wrap,
 }: {
   options: { value: T; label: string; disabled?: boolean }[];
   value: T | null | undefined;
   onChange: (value: T) => void;
   accessibilityLabel: string;
+  wrap?: boolean;
 }) {
   const { color } = useUiTheme();
   return (
-    <ChipRow accessibilityRole="radiogroup" accessibilityLabel={accessibilityLabel}>
+    <ChipRow
+      accessibilityRole="radiogroup"
+      accessibilityLabel={accessibilityLabel}
+      wrap={wrap}
+      wrapWithLargeText
+    >
       {options.map((option) => {
         const selected = option.value === value;
         return (
@@ -442,9 +453,13 @@ const styles = StyleSheet.create({
   chipScroll: { flexGrow: 0 },
   chipScrollContent: { flexDirection: "row", gap: 8, paddingRight: 8 },
   pill: {
-    minHeight: 40,
-    paddingHorizontal: 16,
-    borderRadius: 20,
+    minHeight: 48,
+    minWidth: 48,
+    maxWidth: "100%",
+    flexShrink: 0,
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    borderRadius: 24,
     borderWidth: 1,
     justifyContent: "center",
   },
@@ -462,7 +477,7 @@ const styles = StyleSheet.create({
     borderRadius: 999,
     alignSelf: "flex-start",
   },
-  badgeText: { fontSize: 12, fontWeight: "600" },
+  badgeText: { fontSize: 12, fontWeight: "600", flexShrink: 1 },
   card: { borderWidth: 1, borderRadius: 14, padding: 14, gap: 8 },
   keyValue: {
     minHeight: 32,
