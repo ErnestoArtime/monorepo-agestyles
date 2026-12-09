@@ -2597,3 +2597,8 @@ A raíz de capturas de Ernesto en producción (Tienda dentro de Negocio):
 
 ## 8 dic 2026 · claude · APK x86_64 1.6.1 / 1.4.1 para emulador
 - Mismo código (`fcda303`) y mismo paquete JS que las ARM64, firmas iguales: Tienda `36999dad…`, Negocio `91f14d8e…`. En Descargas (`/releases/AgeStyles-1.6.1-x86_64.apk`, `/releases/AgeStyles-Negocio-1.4.1-x86_64.apk`), descarga HTTPS = local; no enlazadas en la página. Script en `~/.local/share/agestyles-deploy/apk-20261208-x86_64/`.
+
+## 9 dic 2026 · claude · AG-88 (fallos de Android) y puesta al día del tablero y del estado del plan
+- Texto al 130 %: ambas apps se recargan al cambiar `fontScale` (`reloadAppAsync` de `expo`, solo Android; `lib/use-font-scale-reload.ts`). «Filtros»: modal bajo las barras del sistema con márgenes de área segura. Envío, métodos de pago y detalle de pedido: error distinto de «vacío», con «Reintentar» (404 sigue siendo «Compra no disponible»).
+- Verificado: `tsc` de ambas apps, eslint sin errores, exportación web y navegador con 503/404 simulados. **Sin verificar en Android** la recarga por tamaño de letra ni «Filtros». Sin desplegar ni APK.
+- Actualicé `TABLERO.md` (párrafo «Hoy», filas que seguían «sin publicar», AG-89/90/91) y `STATUS_PLAN_MAESTRO.md` (corte, producción y riesgos) a petición de Ernesto. Codex: revisad AG-88 y las fases del estado.
