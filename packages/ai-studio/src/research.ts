@@ -155,22 +155,25 @@ export async function researchProduct(
     engine: e.engine,
     apiKey: e.apiKey.trim(),
   }))) {
-    const found =
+    type Found = {
+      results?: { title?: string; url?: string; content?: string; snippet?: string }[];
+    };
+    const found: Found | null =
       engine === "tavily"
         ? ((await call(
             "https://api.tavily.com/search",
             { authorization: `Bearer ${apiKey}` },
             { query, max_results: 5, search_depth: "basic", include_answer: false },
-          )) as { results?: { title?: string; url?: string; content?: string }[] } | null)
+          )) as Found | null)
         : ((await call(
             "https://api.keenable.ai/v1/search",
             { "x-api-key": apiKey },
             { query, max_results: 5, snippet_max_length: 700 },
-          )) as { results?: { title?: string; url?: string; snippet?: string }[] } | null);
+          )) as Found | null);
     if (!found) continue;
     answered = true;
     for (const result of found.results ?? []) {
-      const text = "content" in result ? result.content : result.snippet;
+      const text = result.content ?? result.snippet;
       if (!result.url || !/^https?:\/\//.test(result.url) || !text) continue;
       sources.push({
         title: (result.title || new URL(result.url).hostname).slice(0, 120),
