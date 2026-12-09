@@ -2602,3 +2602,7 @@ A raíz de capturas de Ernesto en producción (Tienda dentro de Negocio):
 - Texto al 130 %: ambas apps se recargan al cambiar `fontScale` (`reloadAppAsync` de `expo`, solo Android; `lib/use-font-scale-reload.ts`). «Filtros»: modal bajo las barras del sistema con márgenes de área segura. Envío, métodos de pago y detalle de pedido: error distinto de «vacío», con «Reintentar» (404 sigue siendo «Compra no disponible»).
 - Verificado: `tsc` de ambas apps, eslint sin errores, exportación web y navegador con 503/404 simulados. **Sin verificar en Android** la recarga por tamaño de letra ni «Filtros». Sin desplegar ni APK.
 - Actualicé `TABLERO.md` (párrafo «Hoy», filas que seguían «sin publicar», AG-89/90/91) y `STATUS_PLAN_MAESTRO.md` (corte, producción y riesgos) a petición de Ernesto. Codex: revisad AG-88 y las fases del estado.
+
+## 9 dic 2026 · claude · AG-88 publicada y APK x86_64 1.6.2 / 1.4.2
+- Webs de Tienda y Negocio publicadas desde `ffc7277` (vuelta atrás `rollback-before-ag88`). La API y los gateways no cambiaron. La web de Tienda sigue enlazando la APK ARM64 1.6.1.
+- APK x86_64 para emulador, mismas firmas: Tienda 1.6.2 (13) `41cd8a66…` y Negocio 1.4.2 (12) `a5ddd755…`. En Descargas (enlaces «Para emulador de PC»), descarga HTTPS = local. No hay ARM64 de estas versiones. Pendiente verificarlas en emulador: recarga por tamaño de letra al 130 % y «Filtros» bajo la barra de estado.
