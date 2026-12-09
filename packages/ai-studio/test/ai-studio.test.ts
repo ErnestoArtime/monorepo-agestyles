@@ -13,9 +13,20 @@ assert.deepEqual(
   providerChain({ GROQ_API_KEY: "g", GEMINI_API_KEY: "x", OPENROUTER_API_KEY: " " }).map(
     (p) => `${p.name}:${p.model}`,
   ),
-  ["gemini:gemini-flash-latest", "groq:meta-llama/llama-4-scout-17b-16e-instruct"],
+  [
+    "gemini:gemini-flash-latest",
+    "gemini:gemini-flash-lite-latest",
+    "groq:meta-llama/llama-4-scout-17b-16e-instruct",
+  ],
 );
 assert.equal(providerChain({}).length, 0);
+// Several models of one provider, separated by commas; unsafe names are dropped.
+assert.deepEqual(
+  providerChain({ GEMINI_API_KEY: "x", AGESTYLES_AI_GEMINI_MODEL: "a-1, b-2 ,bad name" }).map(
+    (p) => p.model,
+  ),
+  ["a-1", "b-2"],
+);
 
 assert.deepEqual(parseDraft('```json\n{"title":"Camiseta","description":"Negra."}\n```'), {
   title: "Camiseta",
@@ -53,7 +64,7 @@ const providers = providerChain({ GEMINI_API_KEY: "k1", GROQ_API_KEY: "k2" });
   );
   assert.equal(result.provider, "groq");
   assert.equal(result.usedImage, true);
-  assert.equal(calls.length, 2);
+  assert.equal(calls.length, 3);
 }
 
 // Every provider rejects the photo: one text-only pass, then success from Gemini.
@@ -64,7 +75,7 @@ const providers = providerChain({ GEMINI_API_KEY: "k1", GROQ_API_KEY: "k2" });
     providers,
     async (url, init) => {
       call += 1;
-      if (call <= 2) return { ok: false, status: 400, json: async () => ({}) };
+      if (call <= 3) return { ok: false, status: 400, json: async () => ({}) };
       assert.doesNotMatch(init.body, /inline_data/);
       return {
         ok: true,
@@ -77,7 +88,25 @@ const providers = providerChain({ GEMINI_API_KEY: "k1", GROQ_API_KEY: "k2" });
   );
   assert.equal(result.provider, "gemini");
   assert.equal(result.usedImage, false);
-  assert.equal(call, 3);
+  assert.equal(call, 4);
+}
+
+// The main Gemini model is overloaded (503): the lite one answers, no other provider is touched.
+{
+  const models: string[] = [];
+  const result = await describeProduct({ title: "Camiseta" }, providers, async (url) => {
+    models.push(url.match(/models\/([^:]+):/)?.[1] ?? "");
+    if (models.length === 1) return { ok: false, status: 503, json: async () => ({}) };
+    return {
+      ok: true,
+      status: 200,
+      json: async () => ({
+        candidates: [{ content: { parts: [{ text: '{"title":"T","description":"D"}' }] } }],
+      }),
+    };
+  });
+  assert.equal(result.model, "gemini-flash-lite-latest");
+  assert.deepEqual(models, ["gemini-flash-latest", "gemini-flash-lite-latest"]);
 }
 
 // No keys, bad input and total failure are explicit errors.
@@ -102,7 +131,7 @@ await assert.rejects(
     throw new Error("offline");
   }),
   (e: unknown) =>
-    e instanceof AiStudioError && e.code === "providers_failed" && e.attempts.length === 2,
+    e instanceof AiStudioError && e.code === "providers_failed" && e.attempts.length === 3,
 );
 
 assert.equal(

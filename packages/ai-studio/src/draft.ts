@@ -57,8 +57,12 @@ const TONE_HINT: Record<CopyTone, string> = {
   direct: "tono directo: frases cortas, máximo tres datos",
 };
 
+/**
+ * A provider may list several models separated by commas; each one is a step of the chain. Gemini
+ * has two: the main model is sometimes overloaded («503 high demand») while the lite one answers.
+ */
 export const DEFAULT_MODELS: Record<ProviderName, string> = {
-  gemini: "gemini-flash-latest",
+  gemini: "gemini-flash-latest,gemini-flash-lite-latest",
   openrouter: "openrouter/free",
   groq: "meta-llama/llama-4-scout-17b-16e-instruct",
 };
@@ -72,11 +76,13 @@ export function providerChain(env: Record<string, string | undefined>): Provider
   ];
   return entries
     .filter(([, key]) => !!key?.trim())
-    .map(([name, key, model]) => ({
-      name,
-      apiKey: key!.trim(),
-      model: model?.trim() || DEFAULT_MODELS[name],
-    }));
+    .flatMap(([name, key, model]) =>
+      (model?.trim() || DEFAULT_MODELS[name])
+        .split(",")
+        .map((item) => item.trim())
+        .filter((item) => /^[a-zA-Z0-9_./:-]{1,120}$/.test(item))
+        .map((item) => ({ name, apiKey: key!.trim(), model: item })),
+    );
 }
 
 function clean(value: string | undefined, max: number) {
