@@ -1,5 +1,6 @@
-import { useMemo, useState } from "react";
-import { Pressable, StyleSheet, Text, TextInput, View } from "react-native";
+import { Icon } from "@agestyles/icons";
+import { useMemo, useRef, useState } from "react";
+import { Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { useBusinessTheme } from "../hooks/use-business-theme";
 
 export type CategoryNode = { id: string; name: string; parent_category_id: string | null };
@@ -37,6 +38,8 @@ export function CategoryPicker({
 }) {
   const theme = useBusinessTheme();
   const styles = createStyles(theme);
+  const trigger = useRef<View>(null);
+  const [expanded, setExpanded] = useState(false);
   const [query, setQuery] = useState("");
   const options = useMemo(
     () =>
@@ -45,33 +48,78 @@ export function CategoryPicker({
         .sort((a, b) => a.path.localeCompare(b.path, "es")),
     [categories],
   );
-  const filtered = options
-    .filter((option) => !query.trim() || plain(option.path).includes(plain(query.trim())))
-    .slice(0, 12);
-  const chosen = value ? categoryPath(categories, value) : rootLabel;
+  const search = plain(query.trim());
+  const filtered = options.filter((option) => !search || plain(option.path).includes(search));
+  const chosen = options.find((option) => option.id === value)?.path;
+  const currentLabel = chosen || (value === null ? rootLabel : undefined);
+
+  function select(id: string | null) {
+    onChange(id);
+    setExpanded(false);
+    setQuery("");
+    if (Platform.OS === "web") trigger.current?.focus();
+  }
+
   return (
     <View style={styles.box}>
       <Text style={styles.label}>{label}</Text>
-      {chosen ? <Text style={styles.chosen}>Elegida: {chosen}</Text> : null}
-      <TextInput
-        value={query}
-        onChangeText={setQuery}
-        placeholder="Buscar categoría"
-        placeholderTextColor={theme.muted}
-        accessibilityLabel={`${label}: buscar`}
-        style={styles.input}
-      />
-      {rootLabel ? (
-        <Option text={rootLabel} selected={value === null} onPress={() => onChange(null)} />
+      <Pressable
+        ref={trigger}
+        accessibilityRole="button"
+        accessibilityLabel={`${label}: ${currentLabel || "Elegir categoría"}`}
+        aria-expanded={expanded}
+        onPress={() => {
+          setExpanded(!expanded);
+          setQuery("");
+        }}
+        style={({ pressed }) => [styles.trigger, pressed && styles.optionOn]}
+      >
+        <Text style={[styles.triggerText, !currentLabel && styles.muted]}>
+          {currentLabel || "Elegir categoría"}
+        </Text>
+        <Icon name={expanded ? "chevronUp" : "chevronDown"} size={18} color={theme.muted} />
+      </Pressable>
+      {expanded ? (
+        <>
+          <TextInput
+            value={query}
+            onChangeText={setQuery}
+            placeholder="Buscar categoría"
+            placeholderTextColor={theme.muted}
+            accessibilityLabel={`${label}: buscar`}
+            style={styles.input}
+          />
+          <ScrollView
+            style={styles.options}
+            contentContainerStyle={styles.box}
+            keyboardShouldPersistTaps="handled"
+            nestedScrollEnabled
+          >
+            {rootLabel ? (
+              <Option
+                text={rootLabel}
+                selected={value === null}
+                onPress={() => select(null)}
+                styles={styles}
+              />
+            ) : null}
+            {filtered.map((option) => (
+              <Option
+                key={option.id}
+                text={option.path}
+                selected={value === option.id}
+                onPress={() => select(option.id)}
+                styles={styles}
+              />
+            ))}
+            {!filtered.length ? (
+              <Text accessibilityLiveRegion="polite" style={styles.empty}>
+                {search ? "No hay categorías que coincidan." : "No hay categorías disponibles."}
+              </Text>
+            ) : null}
+          </ScrollView>
+        </>
       ) : null}
-      {filtered.map((option) => (
-        <Option
-          key={option.id}
-          text={option.path}
-          selected={value === option.id}
-          onPress={() => onChange(option.id)}
-        />
-      ))}
     </View>
   );
 }
@@ -80,17 +128,17 @@ function Option({
   text,
   selected,
   onPress,
+  styles,
 }: {
   text: string;
   selected: boolean;
   onPress: () => void;
+  styles: ReturnType<typeof createStyles>;
 }) {
-  const theme = useBusinessTheme();
-  const styles = createStyles(theme);
   return (
     <Pressable
       accessibilityRole="radio"
-      accessibilityState={{ selected }}
+      aria-checked={selected}
       onPress={onPress}
       style={[styles.option, selected && styles.optionOn]}
     >
@@ -103,7 +151,20 @@ const createStyles = (theme: ReturnType<typeof useBusinessTheme>) =>
   StyleSheet.create({
     box: { gap: 6 },
     label: { color: theme.text, fontSize: 14, fontWeight: "600" },
-    chosen: { color: theme.successText, fontSize: 13, fontWeight: "600" },
+    trigger: {
+      minHeight: 44,
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 10,
+      borderWidth: 1,
+      borderColor: theme.border,
+      borderRadius: 10,
+      paddingHorizontal: 12,
+      paddingVertical: 8,
+      backgroundColor: theme.surface,
+    },
+    triggerText: { flex: 1, color: theme.text, fontSize: 15 },
+    muted: { color: theme.muted },
     input: {
       minHeight: 44,
       borderWidth: 1,
@@ -117,6 +178,7 @@ const createStyles = (theme: ReturnType<typeof useBusinessTheme>) =>
     option: {
       minHeight: 40,
       paddingHorizontal: 12,
+      paddingVertical: 6,
       justifyContent: "center",
       borderRadius: 10,
       borderWidth: 1,
@@ -124,4 +186,6 @@ const createStyles = (theme: ReturnType<typeof useBusinessTheme>) =>
     },
     optionOn: { borderColor: theme.action, backgroundColor: theme.quietSurface },
     optionText: { color: theme.text, fontSize: 14 },
+    options: { maxHeight: 220, flexGrow: 0 },
+    empty: { color: theme.muted, fontSize: 14, paddingVertical: 8 },
   });
