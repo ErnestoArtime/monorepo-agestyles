@@ -2681,3 +2681,10 @@ A raíz de capturas de Ernesto en producción (Tienda dentro de Negocio):
 - Diagnóstico de «Sugerir con IA»: la pantalla requiere `title.trim()` para habilitar el botón y la portada se envía solo si existe. La captura muestra el nombre vacío y 100 usos disponibles. Se comprobó en la vista que el nombre habilita el botón sin portada y que la categoría seleccionada llega en la solicitud a la API simulada.
 - Prettier, ESLint, TypeScript, las nueve pruebas de Negocio, exportación de Expo y Chromium con datos simulados pasaron. Comprobé 390 px claro y 1440 px oscuro, abrir con teclado, resultados sin tildes, lista acotada, selección y estado vacío, además de solicitar categoría y seleccionar la categoría superior o existente en Administración. Sin despliegue.
 - CI de main 48581550783: success (lint, formato, unitarias, TypeScript, API desechable, Lighthouse y exportaciones web).
+
+## 10 dic 2026 · Codex · AG-94: distribución web de Nuevo producto
+
+- Ernesto autorizó el cambio de distribución de `product-new.tsx`, compartido con AG-38. `c1e631b` distribuye el formulario en dos o tres columnas según el ancho web, mantiene la acción principal visible y permite desplegar Variantes y las explicaciones de IA. La vista compacta conserva la secuencia de secciones.
+- Prettier, ESLint, TypeScript, nueve pruebas de Negocio, las exportaciones web y Android de Expo y `git diff --check` pasaron. Chromium con datos simulados: 390 × 844 en una columna, 1024 × 768 en dos, 1280 × 720, 1440 × 820 y 1920 × 900 en tres. El formulario inicial de escritorio quedó sin desplazamiento en las cuatro resoluciones probadas.
+- Probé con API simulada la selección de categoría, explicación de IA por teclado, aplicación del texto sugerido, talla, retención de campos al cambiar el ancho, carga de portada y publicación. No se desplegó ni se escribió en producción.
+- CI de main 48587537719: success (lint, formato, unitarias, TypeScript, API desechable, Lighthouse y exportaciones web).
