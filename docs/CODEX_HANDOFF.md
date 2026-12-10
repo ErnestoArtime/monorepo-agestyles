@@ -2666,3 +2666,11 @@ A raíz de capturas de Ernesto en producción (Tienda dentro de Negocio):
 - Publicada a petición del usuario con `docker cp` en `utilitaria-downloads` sustituyendo `AgeStyles-Negocio-1.4.2-x86_64.apk` y su `.sha256` (misma URL; la versión anterior, SHA `a5ddd755…`, queda en `~/.local/share/agestyles-deploy/apk-20261210-x86_64/previous/`).
 - Cloudflare cachea la URL hasta 4 h (`max-age=14400`): quien ya la descargó hoy puede recibir la copia vieja; añadir `?v=2` o comprobar el SHA-256.
 - Pendiente: probar con un dueño real «Buscar datos en internet» y «Sugerir con IA».
+
+## 10 dic 2026 · Codex · AG-92: simplificación de Negocio e integración de main
+
+- Integré `origin/main` con `git fetch origin main` y `git merge --ff-only origin/main` antes de editar. Incorporé los cambios de AI Studio hasta `ca456af` y la actualización posterior `6ca3b92` antes de publicar `b529a88`.
+- Resumen pone los pendientes primero y convierte los indicadores de pedidos, productos e inventario en accesos directos. Más agrupa las opciones en secciones plegables y conserva los accesos por rol, el selector de tiendas y el modo comprador.
+- Prettier, ESLint, `git diff --check`, TypeScript y las nueve pruebas existentes de Negocio pasaron. La exportación local de Expo y Playwright pasaron con datos simulados: 390 px claro, 320 px oscuro y 1280 px claro, accesos de Pedidos, Productos e Inventario, navegación desde las cinco secciones de Más, recuperación de error parcial y permisos visibles. Los pares de texto principal y secundario muestreados en las capturas superaron 4,5:1.
+- En el emulador Android se intentaron 50 rutas de panel, tienda, administración y comprador con la APK instalada 1.4.2 x86_64, cuyo SHA-256 coincide con la publicada en AG-38. La pantalla de entrada, las guardas de rol y los estados de carga/error limitaron la comprobación. La pasada no verificó datos con sesión activa ni las vistas de la nueva versión en una APK. Sin despliegue ni escrituras en producción en este turno.
+- CI de main 48578133720: success (lint, formato, unitarias, TypeScript, API desechable, Lighthouse y exportaciones web).
