@@ -91,7 +91,8 @@ async function preparePhoto(asset: ImagePicker.ImagePickerAsset, maxEdge: number
 /** Product creation with photos and the active store's catalogue permissions. */
 export default function NewProductScreen() {
   const theme = useBusinessTheme();
-  const { isWideWeb } = useResponsive();
+  const { width, isWideWeb } = useResponsive();
+  const threeColumns = isWideWeb && width >= 1240;
   const styles = createStyles(theme);
   const router = useRouter();
   const { request, upload, member, seller } = useBusiness();
@@ -103,8 +104,10 @@ export default function NewProductScreen() {
   const [category, setCategory] = useState("");
   const [description, setDescription] = useState("");
   const [variantTitle, setVariantTitle] = useState("");
+  const [showVariant, setShowVariant] = useState(false);
   const [sku, setSku] = useState("");
   const [tone, setTone] = useState<ProductCopyTone>("commercial");
+  const [showAiHelp, setShowAiHelp] = useState(false);
   const [photos, setPhotos] = useState<StoredPhoto[]>([]);
   const [ai, setAi] = useState<AiStatus | null>(null);
   const [aiBusy, setAiBusy] = useState<string | null>(null);
@@ -387,6 +390,8 @@ export default function NewProductScreen() {
     setCategory("");
     setDescription("");
     setVariantTitle("");
+    setShowVariant(false);
+    setShowAiHelp(false);
     setSku("");
     setCategoryId(null);
     setBrandValueId(null);
@@ -443,409 +448,414 @@ export default function NewProductScreen() {
     { label: "Descripción", ok: description.trim().length >= 20 },
   ];
 
-  return (
-    <View style={styles.screen}>
-      <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-        {/* Phones show «Nuevo producto» in the app header; the page title is for wide browsers. */}
-        {isWideWeb ? (
-          <>
+  const photosSection = (
+    <Card style={styles.card}>
+      <SectionHeader title="Fotos" hint={`${photos.length}/${MAX_PHOTOS}`} styles={styles} />
+      {cover ? (
+        <View style={styles.coverBox}>
+          <Image
+            source={{ uri: cover.uri }}
+            style={styles.coverImage}
+            resizeMode="contain"
+            accessibilityLabel="Foto de portada"
+          />
+          <Text style={styles.coverBadge}>Portada</Text>
+          <View style={styles.coverActions}>
+            {canCutout ? (
+              <Pressable
+                onPress={() => void removeBackground(0)}
+                disabled={!!aiBusy}
+                accessibilityRole="button"
+                accessibilityLabel="Quitar el fondo de la portada"
+                style={styles.chipAction}
+              >
+                <Text style={styles.chipActionText}>
+                  {aiBusy === "cutout-0" ? "Quitando fondo…" : "Quitar fondo"}
+                </Text>
+              </Pressable>
+            ) : null}
             <Pressable
-              onPress={() => router.back()}
+              onPress={() => setPhotos((current) => current.slice(1))}
               accessibilityRole="button"
-              accessibilityLabel="Volver a productos"
-              style={styles.back}
+              accessibilityLabel="Quitar la portada"
+              style={styles.chipAction}
             >
-              <Icon name="arrowLeft" size={18} color={theme.action} />
-              <Text style={styles.link}>Productos</Text>
+              <Icon name="trash" size={14} color="#ffffff" />
             </Pressable>
-            <LargeTitle
-              title="Nuevo producto"
-              subtitle="Una buena portada y una descripción con datos reales venden más."
+          </View>
+        </View>
+      ) : (
+        <Pressable
+          onPress={() => void addPhotos("library")}
+          disabled={preparing}
+          accessibilityRole="button"
+          accessibilityLabel="Añadir la foto de portada"
+          style={({ pressed }) => [
+            styles.dropzone,
+            isWideWeb && styles.desktopDropzone,
+            isWideWeb && !threeColumns && styles.inlineDropzone,
+            pressed && styles.pressed,
+          ]}
+        >
+          <View style={[styles.dropIcon, isWideWeb && styles.desktopDropIcon]}>
+            <Icon name="package" size={isWideWeb ? 22 : 28} color={theme.action} />
+          </View>
+          <View style={[styles.dropText, isWideWeb && !threeColumns && styles.inlineDropText]}>
+            <Text style={[styles.dropTitle, threeColumns && styles.centeredText]}>
+              {preparing ? "Preparando foto…" : "Añade la foto de portada"}
+            </Text>
+            <Text style={[styles.dropHint, isWideWeb && !threeColumns && styles.inlineDropHint]}>
+              Producto centrado, buena luz y fondo liso. Se reduce y comprime antes de subir.
+            </Text>
+          </View>
+        </Pressable>
+      )}
+      {cover ? (
+        <ScrollView horizontal showsHorizontalScrollIndicator={false}>
+          <View style={styles.strip}>
+            {photos.slice(1).map((photo, offset) => {
+              const index = offset + 1;
+              return (
+                <View key={`${photo.url}-${index}`} style={styles.thumb}>
+                  <Pressable
+                    onPress={() => movePhoto(index)}
+                    accessibilityRole="button"
+                    accessibilityLabel={`Usar la foto ${index + 1} como portada`}
+                    style={StyleSheet.absoluteFill}
+                  >
+                    <Image
+                      source={{ uri: photo.uri }}
+                      style={StyleSheet.absoluteFill}
+                      resizeMode="cover"
+                    />
+                  </Pressable>
+                  <Pressable
+                    onPress={() => setPhotos((current) => current.filter((_, i) => i !== index))}
+                    accessibilityRole="button"
+                    accessibilityLabel={`Quitar la foto ${index + 1}`}
+                    hitSlop={6}
+                    style={styles.thumbRemove}
+                  >
+                    <Icon name="close" size={12} color="#ffffff" />
+                  </Pressable>
+                </View>
+              );
+            })}
+            {photos.length < MAX_PHOTOS ? (
+              <Pressable
+                onPress={() => void addPhotos("library")}
+                disabled={preparing}
+                accessibilityRole="button"
+                accessibilityLabel="Añadir más fotos"
+                style={({ pressed }) => [styles.thumb, styles.addThumb, pressed && styles.pressed]}
+              >
+                <Icon name="plus" size={22} color={theme.action} />
+                <Text style={styles.addThumbText}>{preparing ? "…" : "Añadir"}</Text>
+              </Pressable>
+            ) : null}
+          </View>
+        </ScrollView>
+      ) : null}
+      {cover ? <Text style={styles.hint}>Toca una miniatura para usarla como portada.</Text> : null}
+      {Platform.OS !== "web" ? (
+        <Button
+          icon="scan"
+          variant="secondary"
+          title="Hacer foto con la cámara"
+          disabled={preparing || photos.length >= MAX_PHOTOS}
+          onPress={() => void addPhotos("camera")}
+        />
+      ) : null}
+    </Card>
+  );
+
+  const detailsSection = (
+    <Card style={styles.card}>
+      <SectionHeader title="Datos del producto" styles={styles} />
+      <Text style={styles.reviewHint}>
+        {canPublish
+          ? "La ficha se publicará en tu tienda. Configura el precio y las existencias en Productos."
+          : "Tu rol permite preparar la ficha y enviarla a revisión. Consulta el estado en Productos."}
+      </Text>
+      <Field label="Nombre" counter={`${title.length}/120`} styles={styles}>
+        <TextInput
+          value={title}
+          onChangeText={setTitle}
+          maxLength={120}
+          placeholder="Ej.: Camiseta deportiva de tirantes"
+          placeholderTextColor={theme.placeholderText}
+          accessibilityLabel="Nombre del producto"
+          style={styles.input}
+        />
+      </Field>
+      {categoryOptions.length ? (
+        <CategoryPicker
+          label="Categoría"
+          categories={categoryOptions}
+          value={categoryId}
+          onChange={setCategoryId}
+        />
+      ) : (
+        <Field label="Tipo" optional styles={styles}>
+          <TextInput
+            value={category}
+            onChangeText={setCategory}
+            maxLength={60}
+            placeholder="Ej.: Ropa deportiva"
+            placeholderTextColor={theme.placeholderText}
+            accessibilityLabel="Tipo de producto"
+            style={styles.input}
+          />
+        </Field>
+      )}
+      {brandValues.length ? (
+        <Field label="Marca" optional styles={styles}>
+          <TextInput
+            value={brandQuery}
+            onChangeText={setBrandQuery}
+            placeholder="Buscar marca"
+            placeholderTextColor={theme.placeholderText}
+            accessibilityLabel="Buscar marca"
+            style={styles.input}
+          />
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.chipsRow}>
+            <PillGroup
+              accessibilityLabel="Marca"
+              value={brandValueId ?? "__none__"}
+              onChange={(value) => {
+                setBrandValueId(value === "__none__" ? null : value);
+                if (value === "__none__") setBrand("");
+              }}
+              options={[
+                { value: "__none__", label: "Sin marca" },
+                ...brandValues
+                  .filter(
+                    (v) =>
+                      !brandQuery.trim() ||
+                      v.name.toLowerCase().includes(brandQuery.trim().toLowerCase()),
+                  )
+                  .slice(0, 30)
+                  .map((v) => ({ value: v.id, label: v.name })),
+              ]}
             />
+          </ScrollView>
+        </Field>
+      ) : (
+        <Field label="Marca" optional styles={styles}>
+          <TextInput
+            value={brand}
+            onChangeText={setBrand}
+            maxLength={60}
+            placeholder="Ej.: Nike"
+            placeholderTextColor={theme.placeholderText}
+            accessibilityLabel="Marca"
+            style={styles.input}
+          />
+        </Field>
+      )}
+    </Card>
+  );
+
+  const descriptionSection = (
+    <Card style={styles.card}>
+      <SectionHeader title="Descripción" styles={styles} />
+      <TextInput
+        value={description}
+        onChangeText={setDescription}
+        multiline
+        maxLength={5000}
+        textAlignVertical="top"
+        placeholder="Material, medidas, uso, cuidados… Solo datos que puedas confirmar."
+        placeholderTextColor={theme.placeholderText}
+        accessibilityLabel="Descripción"
+        style={[styles.input, styles.multiline, isWideWeb && styles.desktopMultiline]}
+      />
+      <View style={styles.helper}>
+        <View style={styles.helperHead}>
+          <Icon name="sliders" size={16} color={theme.action} />
+          <Text style={styles.helperTitle}>Ayuda para escribir</Text>
+          {isWideWeb && (canDescribe || canResearch) ? (
+            <Pressable
+              accessibilityRole="button"
+              aria-expanded={showAiHelp}
+              onPress={() => setShowAiHelp((open) => !open)}
+              style={styles.aiHelpAction}
+            >
+              <Text style={styles.link}>Cómo funciona la IA</Text>
+            </Pressable>
+          ) : null}
+        </View>
+        <PillGroup
+          accessibilityLabel="Estilo del texto"
+          value={tone}
+          onChange={setTone}
+          options={TONE_OPTIONS}
+        />
+        {canDescribe ? (
+          <>
+            <Button
+              icon="send"
+              title={aiBusy === "describe" ? "La IA está escribiendo…" : "Sugerir con IA"}
+              loading={aiBusy === "describe"}
+              disabled={!title.trim() || !!aiBusy}
+              onPress={() => void suggestWithAi()}
+            />
+            {!isWideWeb || showAiHelp ? (
+              <Text style={styles.hint}>
+                Mira la portada y los datos de la ficha. Lo que escribas en la descripción se usa
+                como datos confirmados. Quedan {aiLeft} usos este mes.
+              </Text>
+            ) : null}
           </>
         ) : null}
-        {error ? (
-          <View accessibilityRole="alert" style={styles.errorBox}>
-            <Icon name="alert" size={18} color={theme.error} />
-            <Text style={styles.errorText}>{error}</Text>
-          </View>
-        ) : null}
-
-        {/* Photos: one large cover, then a strip with the rest. */}
-        <Card style={styles.card}>
-          <SectionHeader title="Fotos" hint={`${photos.length}/${MAX_PHOTOS}`} styles={styles} />
-          {cover ? (
-            <View style={styles.coverBox}>
-              <Image
-                source={{ uri: cover.uri }}
-                style={styles.coverImage}
-                resizeMode="contain"
-                accessibilityLabel="Foto de portada"
-              />
-              <Text style={styles.coverBadge}>Portada</Text>
-              <View style={styles.coverActions}>
-                {canCutout ? (
-                  <Pressable
-                    onPress={() => void removeBackground(0)}
-                    disabled={!!aiBusy}
-                    accessibilityRole="button"
-                    accessibilityLabel="Quitar el fondo de la portada"
-                    style={styles.chipAction}
-                  >
-                    <Text style={styles.chipActionText}>
-                      {aiBusy === "cutout-0" ? "Quitando fondo…" : "Quitar fondo"}
-                    </Text>
-                  </Pressable>
-                ) : null}
-                <Pressable
-                  onPress={() => setPhotos((current) => current.slice(1))}
-                  accessibilityRole="button"
-                  accessibilityLabel="Quitar la portada"
-                  style={styles.chipAction}
-                >
-                  <Icon name="trash" size={14} color="#ffffff" />
-                </Pressable>
-              </View>
-            </View>
-          ) : (
-            <Pressable
-              onPress={() => void addPhotos("library")}
-              disabled={preparing}
-              accessibilityRole="button"
-              accessibilityLabel="Añadir la foto de portada"
-              style={({ pressed }) => [styles.dropzone, pressed && styles.pressed]}
-            >
-              <View style={styles.dropIcon}>
-                <Icon name="package" size={28} color={theme.action} />
-              </View>
-              <Text style={styles.dropTitle}>
-                {preparing ? "Preparando foto…" : "Añade la foto de portada"}
-              </Text>
-              <Text style={styles.dropHint}>
-                Producto centrado, buena luz y fondo liso. Se reduce y comprime antes de subir.
-              </Text>
-            </Pressable>
-          )}
-          {cover ? (
-            <ScrollView horizontal showsHorizontalScrollIndicator={false}>
-              <View style={styles.strip}>
-                {photos.slice(1).map((photo, offset) => {
-                  const index = offset + 1;
-                  return (
-                    <View key={`${photo.url}-${index}`} style={styles.thumb}>
-                      <Pressable
-                        onPress={() => movePhoto(index)}
-                        accessibilityRole="button"
-                        accessibilityLabel={`Usar la foto ${index + 1} como portada`}
-                        style={StyleSheet.absoluteFill}
-                      >
-                        <Image
-                          source={{ uri: photo.uri }}
-                          style={StyleSheet.absoluteFill}
-                          resizeMode="cover"
-                        />
-                      </Pressable>
-                      <Pressable
-                        onPress={() =>
-                          setPhotos((current) => current.filter((_, i) => i !== index))
-                        }
-                        accessibilityRole="button"
-                        accessibilityLabel={`Quitar la foto ${index + 1}`}
-                        hitSlop={6}
-                        style={styles.thumbRemove}
-                      >
-                        <Icon name="close" size={12} color="#ffffff" />
-                      </Pressable>
-                    </View>
-                  );
-                })}
-                {photos.length < MAX_PHOTOS ? (
-                  <Pressable
-                    onPress={() => void addPhotos("library")}
-                    disabled={preparing}
-                    accessibilityRole="button"
-                    accessibilityLabel="Añadir más fotos"
-                    style={({ pressed }) => [
-                      styles.thumb,
-                      styles.addThumb,
-                      pressed && styles.pressed,
-                    ]}
-                  >
-                    <Icon name="plus" size={22} color={theme.action} />
-                    <Text style={styles.addThumbText}>{preparing ? "…" : "Añadir"}</Text>
-                  </Pressable>
-                ) : null}
-              </View>
-            </ScrollView>
-          ) : null}
-          {cover ? (
-            <Text style={styles.hint}>Toca una miniatura para usarla como portada.</Text>
-          ) : null}
-          {Platform.OS !== "web" ? (
+        {canResearch ? (
+          <>
             <Button
-              icon="scan"
+              icon="search"
               variant="secondary"
-              title="Hacer foto con la cámara"
-              disabled={preparing || photos.length >= MAX_PHOTOS}
-              onPress={() => void addPhotos("camera")}
+              title={aiBusy === "research" ? "Buscando en internet…" : "Buscar datos en internet"}
+              loading={aiBusy === "research"}
+              disabled={!title.trim() || !!aiBusy}
+              onPress={() => void searchWeb()}
             />
-          ) : null}
-        </Card>
-
-        <Card style={styles.card}>
-          <SectionHeader title="Datos del producto" styles={styles} />
-          <Text style={styles.reviewHint}>
-            {canPublish
-              ? "La ficha se publicará en tu tienda. Configura el precio y las existencias en Productos."
-              : "Tu rol permite preparar la ficha y enviarla a revisión. Consulta el estado en Productos."}
+            {!isWideWeb || showAiHelp ? (
+              <Text style={styles.hint}>
+                Busca el producto en internet con su nombre, marca y tipo (sin tus notas) y muestra
+                las páginas de donde sale cada dato. Tú decides cuáles añadir. Cuenta como un uso.
+              </Text>
+            ) : null}
+          </>
+        ) : null}
+        <Pressable
+          onPress={() =>
+            setDescription(buildProductCopyDraft({ name: title, brand, category, tone }))
+          }
+          disabled={!title.trim()}
+          accessibilityRole="button"
+          style={({ pressed }) => [
+            styles.textAction,
+            !title.trim() && styles.disabled,
+            pressed && styles.pressed,
+          ]}
+        >
+          <Text style={styles.link}>
+            {canDescribe
+              ? "O montar un texto básico con nombre, marca y tipo"
+              : "Montar un texto básico con nombre, marca y tipo"}
           </Text>
-          <Field label="Nombre" counter={`${title.length}/120`} styles={styles}>
-            <TextInput
-              value={title}
-              onChangeText={setTitle}
-              maxLength={120}
-              placeholder="Ej.: Camiseta deportiva de tirantes"
-              placeholderTextColor={theme.placeholderText}
-              accessibilityLabel="Nombre del producto"
-              style={styles.input}
-            />
-          </Field>
-          {categoryOptions.length ? (
-            <CategoryPicker
-              label="Categoría"
-              categories={categoryOptions}
-              value={categoryId}
-              onChange={setCategoryId}
-            />
-          ) : (
-            <Field label="Tipo" optional styles={styles}>
-              <TextInput
-                value={category}
-                onChangeText={setCategory}
-                maxLength={60}
-                placeholder="Ej.: Ropa deportiva"
-                placeholderTextColor={theme.placeholderText}
-                accessibilityLabel="Tipo de producto"
-                style={styles.input}
+        </Pressable>
+        {isWideWeb && (canDescribe || canResearch) && !title.trim() ? (
+          <Text style={styles.hint}>Escribe el nombre para activar la IA.</Text>
+        ) : null}
+        {aiNotice ? (
+          <Text accessibilityRole="alert" style={styles.aiNotice}>
+            {aiNotice}
+          </Text>
+        ) : null}
+      </View>
+      {research ? (
+        <View style={styles.suggestion}>
+          <Text style={styles.suggestionLabel}>
+            {research.searched
+              ? `Se buscó en internet: «${research.query}»`
+              : "No se encontró nada en internet"}
+          </Text>
+          <Text style={styles.suggestionText}>{research.note}</Text>
+          {research.facts.map((fact, index) => (
+            <View key={`${index}-${fact.text}`} style={styles.fact}>
+              <Text style={styles.suggestionText}>
+                {fact.text} <Text style={styles.hint}>[fuente {fact.source}]</Text>
+              </Text>
+              <Button
+                variant="secondary"
+                title={addedFacts.includes(index) ? "Añadido" : "Añadir a la descripción"}
+                disabled={addedFacts.includes(index)}
+                onPress={() => addFact(index, fact.text)}
               />
-            </Field>
-          )}
-          {brandValues.length ? (
-            <Field label="Marca" optional styles={styles}>
-              <TextInput
-                value={brandQuery}
-                onChangeText={setBrandQuery}
-                placeholder="Buscar marca"
-                placeholderTextColor={theme.placeholderText}
-                accessibilityLabel="Buscar marca"
-                style={styles.input}
-              />
-              <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.chipsRow}>
-                <PillGroup
-                  accessibilityLabel="Marca"
-                  value={brandValueId ?? "__none__"}
-                  onChange={(value) => {
-                    setBrandValueId(value === "__none__" ? null : value);
-                    if (value === "__none__") setBrand("");
+            </View>
+          ))}
+          {research.sources.length ? (
+            <View style={styles.fact}>
+              <Text style={styles.suggestionLabel}>Fuentes · ábrelas para comprobar</Text>
+              {research.sources.map((source, index) => (
+                <Pressable
+                  key={source.url}
+                  onPress={() => {
+                    if (/^https?:\/\//.test(source.url)) void Linking.openURL(source.url);
                   }}
-                  options={[
-                    { value: "__none__", label: "Sin marca" },
-                    ...brandValues
-                      .filter(
-                        (v) =>
-                          !brandQuery.trim() ||
-                          v.name.toLowerCase().includes(brandQuery.trim().toLowerCase()),
-                      )
-                      .slice(0, 30)
-                      .map((v) => ({ value: v.id, label: v.name })),
-                  ]}
-                />
-              </ScrollView>
-            </Field>
-          ) : (
-            <Field label="Marca" optional styles={styles}>
-              <TextInput
-                value={brand}
-                onChangeText={setBrand}
-                maxLength={60}
-                placeholder="Ej.: Nike"
-                placeholderTextColor={theme.placeholderText}
-                accessibilityLabel="Marca"
-                style={styles.input}
-              />
-            </Field>
-          )}
-        </Card>
-
-        <Card style={styles.card}>
-          <SectionHeader title="Descripción" styles={styles} />
-          <TextInput
-            value={description}
-            onChangeText={setDescription}
-            multiline
-            maxLength={5000}
-            textAlignVertical="top"
-            placeholder="Material, medidas, uso, cuidados… Solo datos que puedas confirmar."
-            placeholderTextColor={theme.placeholderText}
-            accessibilityLabel="Descripción"
-            style={[styles.input, styles.multiline]}
-          />
-          <View style={styles.helper}>
-            <View style={styles.helperHead}>
-              <Icon name="sliders" size={16} color={theme.action} />
-              <Text style={styles.helperTitle}>Ayuda para escribir</Text>
-            </View>
-            <PillGroup
-              accessibilityLabel="Estilo del texto"
-              value={tone}
-              onChange={setTone}
-              options={TONE_OPTIONS}
-            />
-            {canDescribe ? (
-              <>
-                <Button
-                  icon="send"
-                  title={aiBusy === "describe" ? "La IA está escribiendo…" : "Sugerir con IA"}
-                  loading={aiBusy === "describe"}
-                  disabled={!title.trim() || !!aiBusy}
-                  onPress={() => void suggestWithAi()}
-                />
-                <Text style={styles.hint}>
-                  Mira la portada y los datos de la ficha. Lo que escribas en la descripción se usa
-                  como datos confirmados. Quedan {aiLeft} usos este mes.
-                </Text>
-              </>
-            ) : null}
-            {canResearch ? (
-              <>
-                <Button
-                  icon="search"
-                  variant="secondary"
-                  title={
-                    aiBusy === "research" ? "Buscando en internet…" : "Buscar datos en internet"
-                  }
-                  loading={aiBusy === "research"}
-                  disabled={!title.trim() || !!aiBusy}
-                  onPress={() => void searchWeb()}
-                />
-                <Text style={styles.hint}>
-                  Busca el producto en internet con su nombre, marca y tipo (sin tus notas) y
-                  muestra las páginas de donde sale cada dato. Tú decides cuáles añadir. Cuenta como
-                  un uso.
-                </Text>
-              </>
-            ) : null}
-            <Pressable
-              onPress={() =>
-                setDescription(buildProductCopyDraft({ name: title, brand, category, tone }))
-              }
-              disabled={!title.trim()}
-              accessibilityRole="button"
-              style={({ pressed }) => [
-                styles.textAction,
-                !title.trim() && styles.disabled,
-                pressed && styles.pressed,
-              ]}
-            >
-              <Text style={styles.link}>
-                {canDescribe
-                  ? "O montar un texto básico con nombre, marca y tipo"
-                  : "Montar un texto básico con nombre, marca y tipo"}
-              </Text>
-            </Pressable>
-            {aiNotice ? (
-              <Text accessibilityRole="alert" style={styles.aiNotice}>
-                {aiNotice}
-              </Text>
-            ) : null}
-          </View>
-          {research ? (
-            <View style={styles.suggestion}>
-              <Text style={styles.suggestionLabel}>
-                {research.searched
-                  ? `Se buscó en internet: «${research.query}»`
-                  : "No se encontró nada en internet"}
-              </Text>
-              <Text style={styles.suggestionText}>{research.note}</Text>
-              {research.facts.map((fact, index) => (
-                <View key={`${index}-${fact.text}`} style={styles.fact}>
-                  <Text style={styles.suggestionText}>
-                    {fact.text} <Text style={styles.hint}>[fuente {fact.source}]</Text>
+                  accessibilityRole="link"
+                  accessibilityLabel={`Fuente ${index + 1}: ${source.title}`}
+                  style={styles.textAction}
+                >
+                  <Text style={styles.link} numberOfLines={2}>
+                    {index + 1}. {source.title}
                   </Text>
-                  <Button
-                    variant="secondary"
-                    title={addedFacts.includes(index) ? "Añadido" : "Añadir a la descripción"}
-                    disabled={addedFacts.includes(index)}
-                    onPress={() => addFact(index, fact.text)}
-                  />
-                </View>
+                </Pressable>
               ))}
-              {research.sources.length ? (
-                <View style={styles.fact}>
-                  <Text style={styles.suggestionLabel}>Fuentes · ábrelas para comprobar</Text>
-                  {research.sources.map((source, index) => (
-                    <Pressable
-                      key={source.url}
-                      onPress={() => {
-                        if (/^https?:\/\//.test(source.url)) void Linking.openURL(source.url);
-                      }}
-                      accessibilityRole="link"
-                      accessibilityLabel={`Fuente ${index + 1}: ${source.title}`}
-                      style={styles.textAction}
-                    >
-                      <Text style={styles.link} numberOfLines={2}>
-                        {index + 1}. {source.title}
-                      </Text>
-                    </Pressable>
-                  ))}
-                </View>
-              ) : null}
-              <Pressable
-                onPress={() => setResearch(null)}
-                accessibilityRole="button"
-                style={styles.textAction}
-              >
-                <Text style={styles.mutedLink}>Cerrar resultados</Text>
-              </Pressable>
             </View>
           ) : null}
-          {suggestion ? (
-            <View style={styles.suggestion}>
-              <Text style={styles.suggestionLabel}>Propuesta de la IA · revisa antes de usar</Text>
-              <Text style={styles.suggestionTitle}>{suggestion.title}</Text>
-              <Text style={styles.suggestionText}>{suggestion.description}</Text>
-              {review.length ? (
-                <Text accessibilityRole="alert" style={styles.aiNotice}>
-                  Revisa antes de usar: la propuesta añade datos que no están en tu ficha (
-                  {review.map((item) => `${item.rule}: ${item.detail}`).join("; ")}).
-                </Text>
-              ) : null}
-              <View style={styles.row}>
-                <Button
-                  variant="secondary"
-                  title="Usar nombre"
-                  onPress={() => setTitle(suggestion.title)}
-                  style={styles.flex}
-                />
-                <Button
-                  title="Usar texto"
-                  onPress={() => setDescription(suggestion.description)}
-                  style={styles.flex}
-                />
-              </View>
-              <Pressable
-                onPress={() => setSuggestion(null)}
-                accessibilityRole="button"
-                style={styles.textAction}
-              >
-                <Text style={styles.mutedLink}>Descartar propuesta</Text>
-              </Pressable>
-            </View>
+          <Pressable
+            onPress={() => setResearch(null)}
+            accessibilityRole="button"
+            style={styles.textAction}
+          >
+            <Text style={styles.mutedLink}>Cerrar resultados</Text>
+          </Pressable>
+        </View>
+      ) : null}
+      {suggestion ? (
+        <View style={styles.suggestion}>
+          <Text style={styles.suggestionLabel}>Propuesta de la IA · revisa antes de usar</Text>
+          <Text style={styles.suggestionTitle}>{suggestion.title}</Text>
+          <Text style={styles.suggestionText}>{suggestion.description}</Text>
+          {review.length ? (
+            <Text accessibilityRole="alert" style={styles.aiNotice}>
+              Revisa antes de usar: la propuesta añade datos que no están en tu ficha (
+              {review.map((item) => `${item.rule}: ${item.detail}`).join("; ")}).
+            </Text>
           ) : null}
-        </Card>
+          <View style={styles.row}>
+            <Button
+              variant="secondary"
+              title="Usar nombre"
+              onPress={() => setTitle(suggestion.title)}
+              style={styles.flex}
+            />
+            <Button
+              title="Usar texto"
+              onPress={() => setDescription(suggestion.description)}
+              style={styles.flex}
+            />
+          </View>
+          <Pressable
+            onPress={() => setSuggestion(null)}
+            accessibilityRole="button"
+            style={styles.textAction}
+          >
+            <Text style={styles.mutedLink}>Descartar propuesta</Text>
+          </Pressable>
+        </View>
+      ) : null}
+    </Card>
+  );
 
-        <Card style={styles.card}>
-          <SectionHeader title="Variante" styles={styles} />
+  const variantSection = (
+    <Card style={styles.card}>
+      {isWideWeb ? (
+        <Pressable
+          accessibilityRole="button"
+          aria-expanded={showVariant}
+          onPress={() => setShowVariant((open) => !open)}
+          style={({ pressed }) => [styles.variantToggle, pressed && styles.pressed]}
+        >
+          <Text style={styles.sectionTitle}>Variante</Text>
+          <Icon name={showVariant ? "chevronUp" : "chevronDown"} size={18} color={theme.muted} />
+        </Pressable>
+      ) : (
+        <SectionHeader title="Variante" styles={styles} />
+      )}
+      {(!isWideWeb || showVariant) && (
+        <>
           {sizeAttributes.length ? (
             <>
               <Text style={styles.hint}>
@@ -934,37 +944,104 @@ export default function NewProductScreen() {
               />
             </Field>
           </View>
-        </Card>
+        </>
+      )}
+    </Card>
+  );
+
+  return (
+    <View style={styles.screen}>
+      <ScrollView
+        contentContainerStyle={[styles.content, isWideWeb && styles.desktopContent]}
+        keyboardShouldPersistTaps="handled"
+      >
+        {/* Phones show «Nuevo producto» in the app header; the page title is for wide browsers. */}
+        {isWideWeb ? (
+          <View style={styles.desktopHeading}>
+            <LargeTitle title="Nuevo producto" />
+            <Pressable
+              onPress={() => router.back()}
+              accessibilityRole="button"
+              accessibilityLabel="Volver a productos"
+              style={styles.back}
+            >
+              <Icon name="arrowLeft" size={18} color={theme.action} />
+              <Text style={styles.link}>Productos</Text>
+            </Pressable>
+          </View>
+        ) : null}
+        {error ? (
+          <View accessibilityRole="alert" style={styles.errorBox}>
+            <Icon name="alert" size={18} color={theme.error} />
+            <Text style={styles.errorText}>{error}</Text>
+          </View>
+        ) : null}
+
+        {isWideWeb ? (
+          <View style={styles.desktopColumns}>
+            {threeColumns ? (
+              <>
+                <View style={styles.photoColumn}>
+                  {photosSection}
+                  {variantSection}
+                </View>
+                <View style={styles.column}>{detailsSection}</View>
+                <View style={[styles.column, styles.descriptionColumn]}>{descriptionSection}</View>
+              </>
+            ) : (
+              <>
+                <View style={styles.column}>
+                  {photosSection}
+                  {detailsSection}
+                </View>
+                <View style={[styles.column, styles.descriptionColumn]}>
+                  {descriptionSection}
+                  {variantSection}
+                </View>
+              </>
+            )}
+          </View>
+        ) : (
+          <>
+            {photosSection}
+            {detailsSection}
+            {descriptionSection}
+            {variantSection}
+          </>
+        )}
       </ScrollView>
 
       {/* Sticky footer: readiness at a glance and the single primary action. */}
       <View style={styles.footer}>
-        <View style={styles.checklist} accessibilityLabel="Estado de la ficha">
-          {checklist.map((item) => (
-            <View key={item.label} style={styles.checkItem}>
-              <Icon
-                name={item.ok ? "check" : "minus"}
-                size={14}
-                color={item.ok ? theme.successText : theme.muted}
-              />
-              <Text style={[styles.checkText, item.ok && styles.checkTextOk]}>{item.label}</Text>
-            </View>
-          ))}
+        <View style={[styles.footerContent, isWideWeb && styles.desktopFooter]}>
+          <View style={styles.checklist} accessibilityLabel="Estado de la ficha">
+            {checklist.map((item) => (
+              <View key={item.label} style={styles.checkItem}>
+                <Icon
+                  name={item.ok ? "check" : "minus"}
+                  size={14}
+                  color={item.ok ? theme.successText : theme.muted}
+                />
+                <Text style={[styles.checkText, item.ok && styles.checkTextOk]}>{item.label}</Text>
+              </View>
+            ))}
+          </View>
+          <Button
+            title={
+              canPublish
+                ? saving
+                  ? "Publicando…"
+                  : "Publicar ficha"
+                : saving
+                  ? "Enviando…"
+                  : "Enviar a revisión"
+            }
+            style={isWideWeb && styles.desktopSubmit}
+            loading={saving}
+            disabled={saving || preparing || !title.trim()}
+            onPress={() => void submit()}
+          />
         </View>
-        <Button
-          title={
-            canPublish
-              ? saving
-                ? "Publicando…"
-                : "Publicar ficha"
-              : saving
-                ? "Enviando…"
-                : "Enviar a revisión"
-          }
-          loading={saving}
-          disabled={saving || preparing || !title.trim()}
-          onPress={() => void submit()}
-        />
       </View>
 
       <BottomSheet
@@ -1094,6 +1171,31 @@ const createStyles = (theme: ReturnType<typeof useBusinessTheme>) =>
       maxWidth: 640,
       alignSelf: "center",
     },
+    desktopContent: {
+      maxWidth: 1440,
+      paddingHorizontal: 24,
+      paddingTop: 12,
+      paddingBottom: 12,
+      gap: 10,
+    },
+    desktopHeading: {
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "space-between",
+      flexWrap: "wrap",
+      gap: 8,
+    },
+    desktopColumns: { flexDirection: "row", alignItems: "flex-start", gap: 16 },
+    photoColumn: { width: 244, gap: 16 },
+    column: { flex: 1, minWidth: 0, gap: 16 },
+    descriptionColumn: { flex: 1.2 },
+    variantToggle: {
+      minHeight: 44,
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "space-between",
+      gap: 8,
+    },
     back: {
       minHeight: 44,
       flexDirection: "row",
@@ -1136,6 +1238,14 @@ const createStyles = (theme: ReturnType<typeof useBusinessTheme>) =>
       fontSize: 15,
     },
     multiline: { minHeight: 140, lineHeight: 21 },
+    desktopMultiline: { minHeight: 104 },
+    desktopDropzone: { aspectRatio: "auto", minHeight: 160, padding: 12 },
+    desktopDropIcon: { width: 38, height: 38, marginBottom: 0 },
+    inlineDropzone: { minHeight: 92, flexDirection: "row", gap: 12 },
+    dropText: { gap: 8, alignItems: "center" },
+    centeredText: { textAlign: "center" },
+    inlineDropText: { flex: 1, alignItems: "flex-start" },
+    inlineDropHint: { textAlign: "left" },
     dropzone: {
       aspectRatio: 4 / 3,
       borderRadius: 14,
@@ -1229,8 +1339,9 @@ const createStyles = (theme: ReturnType<typeof useBusinessTheme>) =>
       borderRadius: 12,
       backgroundColor: theme.background,
     },
-    helperHead: { flexDirection: "row", alignItems: "center", gap: 8 },
+    helperHead: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 8 },
     helperTitle: { color: theme.text, fontSize: 14, fontWeight: "700" },
+    aiHelpAction: { marginLeft: "auto", minHeight: 36, justifyContent: "center" },
     textAction: { minHeight: 36, justifyContent: "center", alignSelf: "flex-start" },
     aiNotice: { color: theme.text, fontSize: 13, lineHeight: 18 },
     suggestion: {
@@ -1248,11 +1359,22 @@ const createStyles = (theme: ReturnType<typeof useBusinessTheme>) =>
       paddingHorizontal: 16,
       paddingTop: 10,
       paddingBottom: 14,
-      gap: 8,
       backgroundColor: theme.surface,
       borderTopWidth: StyleSheet.hairlineWidth,
       borderTopColor: theme.border,
     },
+    footerContent: { gap: 8 },
+    desktopFooter: {
+      width: "100%",
+      maxWidth: 1392,
+      alignSelf: "center",
+      flexDirection: "row",
+      flexWrap: "wrap",
+      alignItems: "center",
+      justifyContent: "space-between",
+      gap: 12,
+    },
+    desktopSubmit: { minWidth: 220, marginLeft: "auto" },
     checklist: { flexDirection: "row", flexWrap: "wrap", gap: 10, justifyContent: "center" },
     checkItem: { flexDirection: "row", alignItems: "center", gap: 4 },
     checkText: { color: theme.muted, fontSize: 12 },
