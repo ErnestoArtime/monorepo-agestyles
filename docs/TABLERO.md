@@ -38,6 +38,7 @@ Estados: `pendiente` · `en curso` · `bloqueada` · `hecha · revisión pendien
 
 | ID | Tarea | Responsable | Estado | Siguiente paso |
 |---|---|---|---|---|
+| AG-94 | Aprovechar el ancho web en Nuevo producto | codex | en curso (10 dic 2026) | Archivo: apps/business-app/app/product-new.tsx. Ernesto autorizó el cambio de distribución web en el archivo compartido con AG-38. |
 | AG-93 | Compactar la selección de categoría en Nuevo producto | codex | hecha en código (10 dic 2026) | `7442255` · CI verde 48581550783. Selector verificado en navegador móvil y escritorio, desde el alta y los formularios de solicitudes. «Sugerir con IA» requiere el nombre y admite fichas sin portada. |
 | AG-92 | Reducir la sobrecarga visual de Negocio | codex | hecha en código (10 dic 2026) | `b529a88` · CI verde 48578133720. Resumen y Más verificados en web compacta y de escritorio con datos simulados. Pasada de 50 rutas en APK 1.4.2; falta verificar con sesión de Negocio y con una APK que incorpore el cambio. |
 | AG-87 | Simplificar Mi cuenta y centrar Mis pedidos vacío en Tienda móvil | codex | hecha en código (8 dic 2026) | `7d9f6fa` · CI verde 48111870134. Web verificada a 320, 390 y 1280 px. Desplegada y en APK 1.6.1 (8 dic 2026); falta comprobar la APK en el emulador. |
