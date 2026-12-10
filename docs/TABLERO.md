@@ -38,6 +38,7 @@ Estados: `pendiente` · `en curso` · `bloqueada` · `hecha · revisión pendien
 
 | ID | Tarea | Responsable | Estado | Siguiente paso |
 |---|---|---|---|---|
+| AG-93 | Compactar la selección de categoría en Nuevo producto | codex | en curso (10 dic 2026) | Archivos: apps/business-app/components/category-picker.tsx. Comprobar alta de producto y los selectores compartidos, y explicar el requisito de nombre para Sugerir con IA. |
 | AG-92 | Reducir la sobrecarga visual de Negocio | codex | en curso (10 dic 2026) | Revisar rutas Android y simplificar Resumen (continúa AG-25) y Más. Archivos: apps/business-app/app/(tabs)/index.tsx y more.tsx, componente común de secciones. |
 | AG-87 | Simplificar Mi cuenta y centrar Mis pedidos vacío en Tienda móvil | codex | hecha en código (8 dic 2026) | `7d9f6fa` · CI verde 48111870134. Web verificada a 320, 390 y 1280 px. Desplegada y en APK 1.6.1 (8 dic 2026); falta comprobar la APK en el emulador. |
 | AG-86 | Publicar altas de catálogo según los permisos de la tienda | codex · revisión cruzada pendiente | hecha · revisión pendiente (8 dic 2026) | `558dd30`. Publicación directa con permiso de gestión. La edición sin gestión envía a revisión. Pruebas de API, aislamiento entre tiendas y gateway aprobadas en CI 48097383190. Revisión de claude conforme; **desplegada** el 8 dic 2026. |
