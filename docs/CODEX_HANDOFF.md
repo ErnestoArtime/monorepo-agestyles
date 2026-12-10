@@ -2659,3 +2659,10 @@ A raíz de capturas de Ernesto en producción (Tienda dentro de Negocio):
 - `apps/business-app/app/product-new.tsx`: botón «Buscar datos en internet», fuentes visibles, datos añadidos uno a uno, aviso de revisión en la propuesta.
 - Claves `GEMINI_API_KEY`, `KEENABLE_API_KEY`, `TAVILY_API_KEY` en `api.env` del VPS (perm 600, solo longitud verificada). Producción aún no las carga hasta recrear `commerce-api` con la imagen nueva. Para revisión cruzada: la ruta nueva y el cupo.
 - **Despliegue (9 dic 2026, autorizado por el usuario):** `commerce-api` recreado con la imagen `sha256:d42f2f7616ca` (commit `c5f25a4`); compose.env anterior en `compose.env.before-ai`. Sano, 0 reinicios, catálogo 200. Carga `GEMINI_API_KEY`, `KEENABLE_API_KEY` y `TAVILY_API_KEY` (solo longitudes verificadas). Cadena de texto: Gemini flash → Gemini lite; búsqueda: Keenable → Tavily. Pendiente: probar «Sugerir con IA» y «Buscar datos en internet» con un titular real.
+
+## 2026-12-10 · Claude · AG-38: APK de Negocio para emulador con «Buscar datos en internet»
+
+- Compilada desde `main` (`54894b2`) en `agestyles-deploy`: Negocio 1.4.2 (código 12), x86_64, misma firma. SHA-256 `3b3f8bba…b443`. Tardó 57 min.
+- Publicada a petición del usuario con `docker cp` en `utilitaria-downloads` sustituyendo `AgeStyles-Negocio-1.4.2-x86_64.apk` y su `.sha256` (misma URL; la versión anterior, SHA `a5ddd755…`, queda en `~/.local/share/agestyles-deploy/apk-20261210-x86_64/previous/`).
+- Cloudflare cachea la URL hasta 4 h (`max-age=14400`): quien ya la descargó hoy puede recibir la copia vieja; añadir `?v=2` o comprobar el SHA-256.
+- Pendiente: probar con un dueño real «Buscar datos en internet» y «Sugerir con IA».
