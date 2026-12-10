@@ -150,14 +150,54 @@ export function Row({
   );
 }
 
-export function Section({ title, children }: { title: string; children: ReactNode }) {
+export function Section({
+  title,
+  children,
+  disclosure,
+  plain,
+}: {
+  title: string;
+  children: ReactNode;
+  disclosure?: { detail: string; expanded: boolean; onToggle: () => void };
+  plain?: boolean;
+}) {
   const theme = useBusinessTheme();
   const styles = createStyles(theme);
+
+  if (disclosure) {
+    return (
+      <View style={[styles.section, styles.sectionBody]}>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityState={{ expanded: disclosure.expanded }}
+          onPress={disclosure.onToggle}
+          style={({ pressed }) => [
+            styles.rowShell,
+            !disclosure.expanded && styles.disclosureClosed,
+            pressed && styles.pressed,
+          ]}
+        >
+          <View style={styles.row}>
+            <View style={styles.rowText}>
+              <Text style={styles.disclosureTitle}>{title}</Text>
+              <Text style={styles.rowDetail}>{disclosure.detail}</Text>
+            </View>
+            <Icon
+              name={disclosure.expanded ? "chevronUp" : "chevronDown"}
+              color={theme.muted}
+              size={20}
+            />
+          </View>
+        </Pressable>
+        {disclosure.expanded ? children : null}
+      </View>
+    );
+  }
 
   return (
     <View style={styles.section}>
       <Text style={styles.sectionTitle}>{title}</Text>
-      <View style={styles.sectionBody}>{children}</View>
+      {plain ? children : <View style={styles.sectionBody}>{children}</View>}
     </View>
   );
 }
@@ -226,6 +266,8 @@ const createStyles = (theme: BusinessTheme) =>
     placeholder: { marginTop: 14 },
     section: { marginTop: 19 },
     sectionTitle: { color: theme.text, fontWeight: "700", fontSize: 18, marginBottom: 10 },
+    disclosureTitle: { color: theme.text, fontWeight: "700", fontSize: 16 },
+    disclosureClosed: { borderBottomWidth: 0 },
     sectionBody: {
       backgroundColor: theme.surface,
       borderColor: theme.border,

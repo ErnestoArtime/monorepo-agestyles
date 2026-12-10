@@ -1,8 +1,15 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { ActivityIndicator, Pressable, StyleSheet, Text, View } from "react-native";
-import { useRouter, type Href } from "expo-router";
+import {
+  ActivityIndicator,
+  Pressable,
+  StyleSheet,
+  Text,
+  useWindowDimensions,
+  View,
+} from "react-native";
+import { useRouter } from "expo-router";
 import { Icon, type IconName } from "@agestyles/icons";
-import { OperationList, Section, hasPermission } from "../../components/operation-list";
+import { OperationList, Row, Section, hasPermission } from "../../components/operation-list";
 import { useBusiness } from "../../context/business-context";
 import { useBusinessTheme, type BusinessTheme } from "../../hooks/use-business-theme";
 import { memberRoleLabel } from "../../lib/roles";
@@ -46,6 +53,7 @@ function countOf(
 export default function OverviewScreen() {
   const theme = useBusinessTheme();
   const styles = createStyles(theme);
+  const { fontScale } = useWindowDimensions();
   const router = useRouter();
   const { seller, member, request } = useBusiness();
   const [summary, setSummary] = useState<DashboardData>(EMPTY);
@@ -158,49 +166,6 @@ export default function OverviewScreen() {
     return items;
   }, [canInventory, canOrders, router, summary.lowStock, summary.openOrders]);
 
-  const actions: { title: string; detail: string; icon: IconName; href: Href }[] = [];
-  if (canOrders)
-    actions.push({
-      title: "Pedidos",
-      detail: "Preparar y actualizar",
-      icon: "list",
-      href: "/(tabs)/orders",
-    });
-  if (canProducts)
-    actions.push({
-      title: "Productos",
-      detail: "Gestionar catálogo",
-      icon: "package",
-      href: "/(tabs)/products",
-    });
-  if (canInventory)
-    actions.push({
-      title: "Inventario",
-      detail: "Consultar existencias",
-      icon: "warehouse",
-      href: "/(tabs)/inventory",
-    });
-  if (canInventory)
-    actions.push({
-      title: "Movimientos",
-      detail: "Historial de existencias",
-      icon: "arrowUpRight",
-      href: "/movements",
-    });
-  if (canManageTeam)
-    actions.push({
-      title: "Equipo",
-      detail: "Personas y permisos",
-      icon: "user",
-      href: "/(tabs)/team",
-    });
-  actions.push({
-    title: "Más opciones",
-    detail: "Cuenta y tiendas",
-    icon: "more",
-    href: "/(tabs)/more",
-  });
-
   const roleLabel = memberRoleLabel(member);
 
   return (
@@ -216,15 +181,12 @@ export default function OverviewScreen() {
           <Icon name="store" size={21} color={theme.onAction} />
         </View>
         <View style={styles.storeCopy}>
-          <Text style={styles.storeName} numberOfLines={1}>
-            {seller?.name ?? "Tienda"}
-          </Text>
+          <Text style={styles.storeName}>{seller?.name ?? "Tienda"}</Text>
           <Text style={styles.storeRole}>
             {roleLabel}
             {seller?.handle ? ` · @${seller.handle}` : ""}
           </Text>
         </View>
-        <Icon name="shieldCheck" size={20} color={theme.onAction} />
       </View>
       {loading ? (
         <View style={styles.loadingState} accessibilityLiveRegion="polite">
@@ -233,54 +195,8 @@ export default function OverviewScreen() {
         </View>
       ) : null}
 
-      <Section title="Actividad de la tienda">
-        <View style={styles.metrics}>
-          {canOrders ? (
-            <Metric
-              label="Pedidos"
-              value={summary.orders}
-              icon="list"
-              theme={theme}
-              styles={styles}
-            />
-          ) : null}
-          {canProducts ? (
-            <Metric
-              label="Productos"
-              value={summary.products}
-              icon="package"
-              theme={theme}
-              styles={styles}
-            />
-          ) : null}
-          {canInventory ? (
-            <Metric
-              label="Artículos"
-              value={summary.inventoryItems}
-              icon="warehouse"
-              theme={theme}
-              styles={styles}
-            />
-          ) : null}
-        </View>
-        {canOrders && summary.openOrders !== null ? (
-          <Pressable
-            onPress={() => router.push("/(tabs)/orders")}
-            accessibilityRole="button"
-            style={({ pressed }) => [styles.openOrders, pressed && styles.pressed]}
-          >
-            <View style={styles.openIcon}>
-              <Icon name="bell" size={18} color={theme.action} />
-            </View>
-            <Text style={styles.openLabel}>Por atender</Text>
-            <Text style={styles.openValue}>{summary.openOrders}</Text>
-            <Icon name="chevronRight" size={18} color={theme.muted} />
-          </Pressable>
-        ) : null}
-      </Section>
-
       {alerts.length ? (
-        <Section title="Avisos">
+        <Section title="Por atender" plain>
           <View style={styles.alertList}>
             {alerts.map((alert) => (
               <Pressable
@@ -317,29 +233,56 @@ export default function OverviewScreen() {
         </View>
       ) : null}
 
-      <Section title="Accesos rápidos">
-        <View style={styles.actionGrid}>
-          {actions.map((action) => (
-            <Pressable
-              key={action.title}
-              onPress={() => router.push(action.href)}
-              accessibilityRole="button"
-              accessibilityLabel={`${action.title}. ${action.detail}`}
-              style={({ pressed }) => [styles.actionCard, pressed && styles.pressed]}
-            >
-              <View style={styles.actionIcon}>
-                <Icon name={action.icon} size={20} color={theme.action} />
-              </View>
-              <Text style={styles.actionTitle}>{action.title}</Text>
-              <Text style={styles.actionDetail}>{action.detail}</Text>
-            </Pressable>
-          ))}
-        </View>
-      </Section>
-      <Text style={styles.footerNote}>
-        Los datos corresponden a {seller?.name ?? "la tienda seleccionada"}. El servidor valida cada
-        permiso al abrir una sección.
-      </Text>
+      {canOrders || canProducts || canInventory ? (
+        <Section title="Actividad de la tienda" plain>
+          <View style={styles.metrics}>
+            {canOrders ? (
+              <Metric
+                label="Pedidos"
+                onPress={() => router.push("/(tabs)/orders")}
+                largeText={fontScale >= 1.3}
+                value={summary.orders}
+                icon="list"
+                theme={theme}
+                styles={styles}
+              />
+            ) : null}
+            {canProducts ? (
+              <Metric
+                label="Productos"
+                onPress={() => router.push("/(tabs)/products")}
+                largeText={fontScale >= 1.3}
+                value={summary.products}
+                icon="package"
+                theme={theme}
+                styles={styles}
+              />
+            ) : null}
+            {canInventory ? (
+              <Metric
+                label="Inventario"
+                onPress={() => router.push("/(tabs)/inventory")}
+                largeText={fontScale >= 1.3}
+                value={summary.inventoryItems}
+                icon="warehouse"
+                theme={theme}
+                styles={styles}
+              />
+            ) : null}
+          </View>
+        </Section>
+      ) : null}
+
+      {canInventory || canManageTeam ? (
+        <Section title="Otras tareas">
+          {canInventory ? (
+            <Row title="Movimientos de inventario" action={() => router.push("/movements")} />
+          ) : null}
+          {canManageTeam ? (
+            <Row title="Equipo y permisos" action={() => router.push("/(tabs)/team")} />
+          ) : null}
+        </Section>
+      ) : null}
     </OperationList>
   );
 }
@@ -348,23 +291,36 @@ function Metric({
   label,
   value,
   icon,
+  onPress,
+  largeText,
   theme,
   styles,
 }: {
   label: string;
   value: number | null;
   icon: IconName;
+  onPress: () => void;
+  largeText: boolean;
   theme: BusinessTheme;
   styles: ReturnType<typeof createStyles>;
 }) {
   return (
-    <View style={styles.metricCard}>
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={value === null ? label : `${label}, ${value}`}
+      onPress={onPress}
+      style={({ pressed }) => [
+        styles.metricCard,
+        largeText && styles.metricLarge,
+        pressed && styles.pressed,
+      ]}
+    >
       <View style={styles.metricIcon}>
         <Icon name={icon} size={18} color={theme.action} />
       </View>
       <Text style={styles.metricValue}>{value === null ? "—" : value}</Text>
       <Text style={styles.metricLabel}>{label}</Text>
-    </View>
+    </Pressable>
   );
 }
 
@@ -398,18 +354,20 @@ const createStyles = (theme: BusinessTheme) =>
       gap: 9,
     },
     loadingText: { color: theme.muted, fontSize: 13 },
-    metrics: { flexDirection: "row", gap: 10 },
+    metrics: { flexDirection: "row", flexWrap: "wrap", gap: 10 },
     metricCard: {
-      flex: 1,
-      minWidth: 0,
-      minHeight: 112,
-      padding: 13,
+      flexGrow: 1,
+      flexBasis: 78,
+      minHeight: 86,
+      gap: 4,
+      padding: 9,
       borderRadius: 15,
       borderWidth: 1,
       borderColor: theme.border,
       backgroundColor: theme.surface,
       justifyContent: "space-between",
     },
+    metricLarge: { flexBasis: 116 },
     metricIcon: {
       width: 34,
       height: 34,
@@ -426,31 +384,6 @@ const createStyles = (theme: BusinessTheme) =>
       fontVariant: ["tabular-nums"],
     },
     metricLabel: { color: theme.muted, fontSize: 13, fontWeight: "500" },
-    openOrders: {
-      minHeight: 56,
-      marginTop: 10,
-      borderRadius: 13,
-      paddingHorizontal: 12,
-      backgroundColor: theme.quietSurface,
-      flexDirection: "row",
-      alignItems: "center",
-      gap: 10,
-    },
-    openIcon: {
-      width: 32,
-      height: 32,
-      borderRadius: 10,
-      backgroundColor: theme.surface,
-      alignItems: "center",
-      justifyContent: "center",
-    },
-    openLabel: { flex: 1, color: theme.text, fontSize: 14, fontWeight: "600" },
-    openValue: {
-      color: theme.action,
-      fontSize: 18,
-      fontWeight: "700",
-      fontVariant: ["tabular-nums"],
-    },
     alertList: { gap: 9 },
     alertCard: {
       minHeight: 76,
@@ -495,35 +428,5 @@ const createStyles = (theme: BusinessTheme) =>
       gap: 9,
     },
     calmText: { color: theme.muted, flex: 1, fontSize: 13 },
-    actionGrid: { flexDirection: "row", flexWrap: "wrap", gap: 10 },
-    actionCard: {
-      width: "48%",
-      minHeight: 116,
-      flexGrow: 1,
-      flexBasis: "44%",
-      padding: 13,
-      borderRadius: 15,
-      borderWidth: 1,
-      borderColor: theme.border,
-      backgroundColor: theme.surface,
-    },
     pressed: { opacity: 0.72 },
-    actionIcon: {
-      width: 36,
-      height: 36,
-      borderRadius: 12,
-      backgroundColor: theme.quietSurface,
-      alignItems: "center",
-      justifyContent: "center",
-      marginBottom: 10,
-    },
-    actionTitle: { color: theme.text, fontSize: 14, fontWeight: "600" },
-    actionDetail: { color: theme.muted, fontSize: 12, lineHeight: 17, marginTop: 4 },
-    footerNote: {
-      color: theme.muted,
-      fontSize: 12,
-      lineHeight: 18,
-      marginTop: 18,
-      paddingHorizontal: 2,
-    },
   });

@@ -19,7 +19,13 @@ export default function MoreScreen() {
   const unread = useOptionalNotifications()?.unreadCount ?? 0;
   const { admin } = useAdmin();
   const [posSeller, setPosSeller] = useState<string | null>(null);
+  const [expanded, setExpanded] = useState<Record<string, boolean>>({ operation: true });
   const plan = usePlan();
+  const disclosure = (group: string, detail: string) => ({
+    detail,
+    expanded: expanded[group] ?? false,
+    onToggle: () => setExpanded((current) => ({ ...current, [group]: !current[group] })),
+  });
   /** A module outside the plan stays listed, marked, and opens «Mi plan» instead (AG-82). */
   const gated = (module: ModuleKey, detail: string, path: string) =>
     plan.has(module)
@@ -86,15 +92,18 @@ export default function MoreScreen() {
                 <Icon name="chevronRight" color={theme.muted} size={20} />
               </Pressable>
             ))}
-          <View style={styles.notice}>
-            <Icon name="shieldCheck" color={theme.action} />
-            <Text style={styles.noticeText}>
-              Al cambiar de tienda se vuelven a consultar tus permisos.
-            </Text>
-          </View>
         </Section>
       ) : null}
-      <Section title="Operación">
+      {admin ? (
+        <Section title="Administración">
+          <Row
+            title="Administrar marketplace"
+            detail="Usuarios, tiendas, pedidos y revisión de productos."
+            action={() => router.push("/admin/resumen")}
+          />
+        </Section>
+      ) : null}
+      <Section title="Operación" disclosure={disclosure("operation", "Ventas, equipo y análisis")}>
         {member?.is_owner || member?.permissions?.members === "manage" ? (
           <Row
             title="Equipo y permisos"
@@ -126,16 +135,10 @@ export default function MoreScreen() {
           )}
         />
       </Section>
-      <Section title="Mi tienda">
-        <Row
-          title="Mi plan"
-          detail={
-            plan.access
-              ? `${plan.access.plan.name} · lo que incluye y sus límites`
-              : "Lo que incluye tu plan y sus límites."
-          }
-          action={() => router.push("/my-plan")}
-        />
+      <Section
+        title="Configurar tienda"
+        disclosure={disclosure("store", "Perfil, contacto, entrega y moneda")}
+      >
         {member?.is_owner ? (
           <Row
             title="Configurar mi tienda"
@@ -167,6 +170,19 @@ export default function MoreScreen() {
           action={() => router.push("/store-currency")}
         />
         <Row
+          title="Cupones"
+          {...gated(
+            "coupons",
+            "Códigos de descuento para los productos de tu tienda.",
+            "/store-coupons",
+          )}
+        />
+      </Section>
+      <Section
+        title="Escaparate y catálogo"
+        disclosure={disclosure("appearance", "Diseño, portada, secciones y enlace público")}
+      >
+        <Row
           title="Compartir mi tienda"
           detail="Tu enlace, tu código QR y cómo recibes los pedidos."
           action={() => router.push("/store-share")}
@@ -177,14 +193,6 @@ export default function MoreScreen() {
             "subdomain",
             "Pide un nombre propio para tu tienda, como lacasita.",
             "/store-subdomain",
-          )}
-        />
-        <Row
-          title="Cupones"
-          {...gated(
-            "coupons",
-            "Códigos de descuento para los productos de tu tienda.",
-            "/store-coupons",
           )}
         />
         <Row
@@ -211,16 +219,7 @@ export default function MoreScreen() {
           action={() => router.push("/category-requests")}
         />
       </Section>
-      {admin ? (
-        <Section title="Administración">
-          <Row
-            title="Administrar marketplace"
-            detail="Usuarios, tiendas, pedidos y productos en revisión."
-            action={() => router.push("/admin/resumen")}
-          />
-        </Section>
-      ) : null}
-      <Section title="Avisos">
+      <Section title="Avisos" disclosure={disclosure("notices", "Notificaciones y preferencias")}>
         <Row
           title="Notificaciones"
           detail="Novedades de los pedidos, pagos e inventario de tu tienda."
@@ -228,27 +227,22 @@ export default function MoreScreen() {
           action={() => router.push("/notifications")}
         />
         <Row
-          title="Avisos"
+          title="Preferencias de avisos"
           detail="Elige qué avisos recibes y cómo."
           action={() => router.push("/notification-preferences")}
         />
       </Section>
-      <Section title="Experiencia AgeStyles">
-        <Row
-          title="Comprar"
-          detail="Explora la tienda como cliente sin cerrar tu sesión de negocio."
-          action={() => router.push("/tienda")}
-        />
-      </Section>
-      <Section title="Cuenta">
+      <Section title="Cuenta" disclosure={disclosure("account", "Plan, sesión y modo comprador")}>
         <Row
           title={memberDisplayName(member)}
-          detail={`${member?.member?.email ?? ""}${member?.member?.email ? " · " : ""}${role}`}
+          detail={[member?.member?.email, role].filter(Boolean).join(" · ")}
         />
         <Row
-          title={seller?.name ?? "Tienda"}
-          detail={`${role} · ${seller?.handle ? `@${seller.handle}` : "AgeStyles"}`}
+          title="Mi plan"
+          detail={plan.access?.plan.name}
+          action={() => router.push("/my-plan")}
         />
+        <Row title="Abrir Tienda como cliente" action={() => router.push("/tienda")} />
         <Row
           title="Cerrar sesión"
           detail="Salir de la cuenta de negocio"
@@ -281,13 +275,4 @@ const createStyles = (theme: ReturnType<typeof useBusinessTheme>) =>
     },
     choiceTitle: { color: theme.text, fontSize: 14, fontWeight: "500" },
     choiceSub: { color: theme.muted, fontSize: 12, marginTop: 3 },
-    notice: {
-      padding: 12,
-      backgroundColor: theme.quietSurface,
-      borderRadius: 13,
-      flexDirection: "row",
-      alignItems: "center",
-      gap: 10,
-    },
-    noticeText: { color: theme.text, flex: 1, fontSize: 13, lineHeight: 19 },
   });
