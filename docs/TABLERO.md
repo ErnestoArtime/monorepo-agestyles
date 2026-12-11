@@ -77,6 +77,7 @@ Estados: `pendiente` · `en curso` · `bloqueada` · `hecha · revisión pendien
 
 | ID | Prioridad | Tarea | Responsable | Depende de | Notas |
 |---|---|---|---|---|---|
+| AG-95 | P1 | Cambiar Tienda y Negocio sin compilar APK: actualizaciones OTA de JavaScript con servidor propio, configuración remota (versión mínima, interruptores, tema) y APK solo para cambios nativos | sin asignar · plan de claude | decisión del usuario | Pedido del usuario (11 dic 2026). Plan y decisiones pendientes en [design/AG-95-cambios-sin-recompilar.md](./design/AG-95-cambios-sin-recompilar.md). Requiere una última APK de cada app con `expo-updates`. |
 | AG-89 | P2 | Tarjetas y carrito con la tasa de cada tienda y su precio fijo en CUP (hoy usan la tasa de la plataforma; la ficha y el pago ya son correctos) | sin asignar | AG-78 | El carrito no trae el id de la tienda en cada línea. |
 | AG-90 | P1 | Probar en producción con sesión: «Moneda y tasa», precios fijos, Administración › Moneda y pagar un pedido en CUP | Decide: usuario | AG-78 | Escribe datos reales; necesita autorización o cuentas de prueba. |
 | AG-91 | P1 | Comprobar en emulador y teléfono las APK 1.6.1 / 1.4.1 y, tras publicarlo, AG-88 (tamaño de letra al 130 % y «Filtros») | Decide: usuario / codex | AG-88 | Este VPS no puede ejecutar un emulador. |
