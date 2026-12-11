@@ -7,7 +7,8 @@ import { Colors } from "../constants/theme";
 import { useColorScheme } from "../hooks/use-color-scheme";
 import { useCupRate } from "../hooks/use-cup-rate";
 import { CONTENT_MAX } from "../hooks/use-responsive";
-import { androidApkUrl, buyerHref, buyerPath } from "../config";
+import { buyerHref, buyerPath } from "../config";
+import { useAndroidRelease } from "../hooks/use-android-release";
 import { rateSourceLine } from "@agestyles/api-client/exchange-rate";
 
 const HOME = "/(drawer)/(tabs)/(home)";
@@ -19,7 +20,7 @@ export function WebFooter() {
   const colors = Colors[useColorScheme() ?? "light"];
   const styles = useMemo(() => createStyles(colors), [colors]);
   const router = useRouter();
-  const apkUrl = androidApkUrl();
+  const { url: apkUrl, version: apkVersion } = useAndroidRelease();
   const cupSource = rateSourceLine(useCupRate());
 
   const link = (label: string, href: Href) => (
@@ -87,7 +88,9 @@ export function WebFooter() {
               style={styles.app}
             >
               <Icon name="phone" size={18} color={colors.tint} />
-              <Text style={[styles.link, { color: colors.tint }]}>Descargar AgeStyles 1.5.0</Text>
+              <Text style={[styles.link, { color: colors.tint }]}>
+                Descargar AgeStyles{apkVersion ? ` ${apkVersion}` : ""}
+              </Text>
             </Pressable>
             <Text style={styles.small}>Android 7.0 o superior</Text>
           </View>

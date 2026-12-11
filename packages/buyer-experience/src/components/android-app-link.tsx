@@ -1,4 +1,4 @@
-import { androidApkUrl } from "../config";
+import { useAndroidRelease } from "../hooks/use-android-release";
 import { Colors } from "../constants/theme";
 import { Icon } from "@agestyles/icons";
 import React from "react";
@@ -8,7 +8,7 @@ import { Linking, Platform, Pressable, StyleSheet, Text, View } from "react-nati
 export function AndroidAppLink() {
   const colorScheme = useColorScheme() ?? "light";
   const theme = Colors[colorScheme];
-  const apkUrl = androidApkUrl();
+  const { url: apkUrl, version } = useAndroidRelease();
 
   if (Platform.OS !== "web" || !apkUrl) return null;
 
@@ -24,7 +24,7 @@ export function AndroidAppLink() {
         <View style={styles.messageText}>
           <Text style={[styles.label, { color: theme.text }]}>Lleva AgeStyles contigo</Text>
           <Text style={[styles.caption, { color: theme.icon }]}>
-            Versión 1.5.0 · Android 7.0 o superior
+            {version ? `Versión ${version} · ` : ""}Android 7.0 o superior
           </Text>
         </View>
       </View>

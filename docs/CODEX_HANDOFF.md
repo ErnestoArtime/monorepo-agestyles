@@ -2688,3 +2688,12 @@ A raíz de capturas de Ernesto en producción (Tienda dentro de Negocio):
 - Prettier, ESLint, TypeScript, nueve pruebas de Negocio, las exportaciones web y Android de Expo y `git diff --check` pasaron. Chromium con datos simulados: 390 × 844 en una columna, 1024 × 768 en dos, 1280 × 720, 1440 × 820 y 1920 × 900 en tres. El formulario inicial de escritorio quedó sin desplazamiento en las cuatro resoluciones probadas.
 - Probé con API simulada la selección de categoría, explicación de IA por teclado, aplicación del texto sugerido, talla, retención de campos al cambiar el ancho, carga de portada y publicación. No se desplegó ni se escribió en producción.
 - CI de main 48587537719: success (lint, formato, unitarias, TypeScript, API desechable, Lighthouse y exportaciones web).
+
+## 2026-12-11 · Claude · Versión de la app Android en la web de Tienda, siempre al día (pedido del usuario)
+
+- **Problema:** el cartel «Lleva AgeStyles contigo» decía «Versión 1.5.0» y el pie «Descargar AgeStyles 1.5.0», escritos a mano, y el enlace salía de `BUYER_WEB_ANDROID_APK_URL`, que había que editar y recompilar en cada versión.
+- **Código:** `useAndroidRelease()` (`packages/buyer-experience/src/hooks/use-android-release.ts`) lee `<url de la APK>.json` (`{"version","file","sha256"}`) y muestra esa versión; si no hay JSON, la saca del nombre del archivo o no pone número. El cartel y el pie lo usan.
+- **Descargas** (repo `utilitaria`, `8fa7edd`, autodesplegado): `scripts/publish-apk.sh --latest <alias>` ahora también escribe `<alias>-latest.apk.json`, y nginx lo sirve con CORS abierto y sin caché. `0a69c78` devuelve a las tarjetas los enlaces de emulador.
+- **Publicado con `publish-apk.sh`** (es el único camino acordado; el contenedor monta `public/releases` en solo lectura desde el 10 dic, así que mi `docker cp` del 10 dic se perdió): alias `agestyles-latest.apk` → Tienda 1.6.1 ARM64, `agestyles-negocio-latest.apk` → Negocio 1.4.1 ARM64, y `AgeStyles-Negocio-1.4.2-54894b2-x86_64.apk` (la de AG-38, SHA `3b3f8bba…`).
+- **Al publicar una APK nueva de teléfono** basta con `publish-apk.sh … --latest agestyles` (o `agestyles-negocio`): la web cambia sola, sin recompilar. La tarjeta de la página de descargas sigue yendo por git en `utilitaria`.
+- Producción: `BUYER_WEB_ANDROID_APK_URL=https://descargas.eav-labs.com/releases/agestyles-latest.apk` en `agestyles-deploy/.env.buyer-web` y web de Tienda recompilada (ver entrada siguiente o el resultado en esta misma).
