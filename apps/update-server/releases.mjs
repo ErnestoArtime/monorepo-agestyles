@@ -1,6 +1,6 @@
 import { createHash, randomUUID, sign, verify, X509Certificate } from "node:crypto";
 import { readFileSync, mkdirSync, writeFileSync, renameSync, realpathSync } from "node:fs";
-import { join, sep, extname } from "node:path";
+import { join, sep } from "node:path";
 
 export function checkScope(app, runtime, channel) {
   if (
@@ -52,7 +52,7 @@ export function loadRelease(root, app, runtime, channel, checkAssets = false, re
   return { body, signature, manifest };
 }
 
-export function publish({ root, app, runtime, channel, origin, dir, key }) {
+export function publish({ root, app, runtime, channel, origin, dir, key, expoClient }) {
   checkScope(app, runtime, channel);
   if (new URL(origin).protocol !== "https:" || new URL(origin).origin !== origin)
     throw Error("Origen HTTPS inválido");
@@ -68,7 +68,7 @@ export function publish({ root, app, runtime, channel, origin, dir, key }) {
     const bytes = readFileSync(path);
     if (!bytes.length) throw Error("Recurso vacío");
     const hash = digest(bytes);
-    const fileExtension = extension ? "." + extension : extname(file);
+    const fileExtension = extension ? "." + extension : ".bundle";
     const contentType = extension
       ? ({
           png: "image/png",
@@ -82,7 +82,8 @@ export function publish({ root, app, runtime, channel, origin, dir, key }) {
     atomic(join(root, app, "assets", hash), bytes);
     return {
       hash,
-      key: hash,
+      // Expo resolves Metro assets by MD5. Integrity uses the signed SHA-256 above.
+      key: createHash("md5").update(bytes).digest("hex"),
       fileExtension,
       contentType,
       url: origin + "/" + app + "/assets/" + hash,
@@ -95,7 +96,7 @@ export function publish({ root, app, runtime, channel, origin, dir, key }) {
     launchAsset: asset(android.bundle),
     assets: android.assets.map((a) => asset(a.path, a.ext)),
     metadata: {},
-    extra: { appId: app, platform: "android", expoClient: metadata.expoClient },
+    extra: { appId: app, platform: "android", expoClient },
   };
   const body = JSON.stringify(manifest);
   const signature = sign("sha256", Buffer.from(body), key).toString("base64");

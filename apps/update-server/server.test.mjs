@@ -74,6 +74,8 @@ test("Aislamiento, firma, integridad, caché y restauración del piloto", async 
   assert.ok(res.headers.get("expo-signature"));
   const manifest = await res.json();
   assert.equal(manifest.id, id);
+  assert.equal(manifest.launchAsset.fileExtension, ".bundle");
+  assert.match(manifest.assets[0].key, /^[a-f0-9]{32}$/);
   const multipart = await get(undefined, { accept: "multipart/mixed" });
   assert.match(await multipart.text(), /expo-signature: sig=/);
   assert.equal((await get("/business/manifest")).status, 204);

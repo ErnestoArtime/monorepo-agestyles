@@ -32,7 +32,7 @@ function runtimeVersion() {
   ).runtimeVersion;
 }
 const origin = process.env.AG95_UPDATES_ORIGIN;
-const config = JSON.parse(run("expo", ["config", "--type", "public", "--json"]));
+const config = JSON.parse(run("expo", ["config", "--json"]));
 if (
   config.android.package !== "com.eavlabs.agestyles." + app + "lab" ||
   config.updates?.url !== origin + "/" + app + "/manifest" ||
@@ -59,6 +59,7 @@ try {
     runtime,
     dir,
     origin,
+    expoClient: JSON.parse(run("expo", ["config", "--type", "public", "--json"])),
     key: readFileSync(keyPath),
   });
   console.log(JSON.stringify({ app, runtime, id }));

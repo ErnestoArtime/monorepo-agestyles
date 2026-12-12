@@ -1,0 +1,46 @@
+import { createHash, verify, X509Certificate } from "node:crypto";
+import { readFileSync } from "node:fs";
+import assert from "node:assert/strict";
+import { checkScope } from "../../apps/update-server/releases.mjs";
+
+const [app, runtime, id] = process.argv.slice(2);
+const channel = process.env.AG95_CHANNEL;
+checkScope(app, runtime, channel);
+const certificate = new X509Certificate(
+  readFileSync(process.env["AG95_" + app.toUpperCase() + "_CERTIFICATE"]),
+);
+const local = "http://127.0.0.1:19295";
+const headers = {
+  "expo-protocol-version": "1",
+  "expo-platform": "android",
+  "expo-runtime-version": runtime,
+  "expo-channel-name": channel,
+  "expo-expect-signature": 'sig, keyid="main", alg="rsa-v1_5-sha256"',
+  accept: "application/expo+json",
+};
+const response = await fetch(local + "/" + app + "/manifest", { headers });
+assert.equal(response.status, 200);
+const bytes = Buffer.from(await response.arrayBuffer());
+const signature = response.headers.get("expo-signature")?.match(/sig="([^"]+)"/)?.[1];
+assert.ok(
+  signature && verify("sha256", bytes, certificate.publicKey, Buffer.from(signature, "base64")),
+);
+const manifest = JSON.parse(bytes);
+assert.equal(manifest.id, id);
+assert.equal(manifest.extra.appId, app);
+assert.equal(manifest.runtimeVersion, runtime);
+let total = 0;
+for (const asset of [manifest.launchAsset, ...manifest.assets]) {
+  const path = "/" + app + "/assets/" + asset.hash;
+  assert.equal(asset.url, process.env.AG95_UPDATES_ORIGIN + path);
+  const result = await fetch(local + path);
+  assert.equal(result.status, 200);
+  const data = Buffer.from(await result.arrayBuffer());
+  assert.equal(createHash("sha256").update(data).digest("base64url"), asset.hash);
+  total += data.length;
+}
+const current = await fetch(local + "/" + app + "/manifest", {
+  headers: { ...headers, "expo-current-update-id": id },
+});
+assert.equal(current.status, 204);
+console.log({ app, runtime, id, assets: manifest.assets.length, total });
