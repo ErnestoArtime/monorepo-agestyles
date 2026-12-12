@@ -6,6 +6,11 @@ import { UpdateNotice } from "@agestyles/app-updates";
 import BuyerLayout from "@agestyles/buyer-experience/routes/_layout";
 import { useFontScaleReload } from "../lib/use-font-scale-reload";
 
+import * as SecureStore from "expo-secure-store";
+import { configurePushStorage } from "@agestyles/features-notifications";
+
+configurePushStorage(SecureStore);
+
 export default function RootLayout() {
   useFontScaleReload();
   return (

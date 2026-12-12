@@ -28,6 +28,8 @@ const PUSH_COPY: Record<PushStatus, string> = {
     : "Has bloqueado las notificaciones. Actívalas en los ajustes del dispositivo.",
   undetermined: "Recibe un aviso cuando haya novedades, aunque no tengas la app abierta.",
   granted: "Las notificaciones están permitidas, pero este dispositivo aún no está activado.",
+  failed: "No pudimos comprobar la activación.",
+  unconfirmed: "Este dispositivo ya se registró. No pudimos renovar la confirmación.",
   registered: "Los avisos están activados en este dispositivo.",
 };
 
@@ -74,7 +76,8 @@ export function NotificationPreferences({ app }: { app: AppName }) {
   }
 
   const groups = groupPreferences(rows);
-  const canAsk = push.status === "undetermined" || push.status === "granted";
+  const retry = push.status === "failed" || push.status === "unconfirmed";
+  const canAsk = retry || push.status === "undetermined" || push.status === "granted";
 
   return (
     <View style={styles.container}>
@@ -90,8 +93,17 @@ export function NotificationPreferences({ app }: { app: AppName }) {
         <Text style={[styles.cardText, { color: color.muted }]} accessibilityLiveRegion="polite">
           {PUSH_COPY[push.status]}
         </Text>
+        {retry && (
+          <Text style={[styles.cardText, { color: color.muted }]}>
+            {push.reason} Puedes seguir consultando tu bandeja.
+          </Text>
+        )}
         {canAsk ? (
-          <Button title="Activar avisos" loading={push.busy} onPress={() => void push.enable()} />
+          <Button
+            title={retry ? "Reintentar" : "Activar avisos"}
+            loading={push.busy}
+            onPress={() => void push.enable()}
+          />
         ) : null}
         {push.status === "denied" && !WEB ? (
           <Button

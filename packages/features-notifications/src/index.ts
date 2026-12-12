@@ -1,3 +1,4 @@
+export { configurePushStorage } from "./push-cache";
 export { NotificationBell } from "./bell";
 export { NotificationInbox } from "./inbox";
 export { NotificationPreferences } from "./preferences";

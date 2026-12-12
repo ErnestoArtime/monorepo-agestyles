@@ -2,7 +2,7 @@ import { UpdateNotice } from "@agestyles/app-updates";
 import { Stack, useRouter, usePathname } from "expo-router";
 import { View } from "react-native";
 import { StatusBar } from "expo-status-bar";
-import { NotificationBell } from "@agestyles/features-notifications";
+import { configurePushStorage, NotificationBell } from "@agestyles/features-notifications";
 import { MenuButton, MobileMenuProvider } from "../components/mobile-menu";
 import { AdminNav } from "../components/admin-nav";
 import { NotificationsShell } from "../components/notifications-shell";
@@ -13,6 +13,10 @@ import { useResponsive } from "../hooks/use-responsive";
 import { useBusinessTheme } from "../hooks/use-business-theme";
 import { useFontScaleReload } from "../lib/use-font-scale-reload";
 import { ToastProvider, UiThemeProvider, useWebTooltips } from "@agestyles/ui-native";
+
+import * as SecureStore from "expo-secure-store";
+
+configurePushStorage(SecureStore);
 
 const AUTH_PATHS = ["/forgot-password", "/reset-password", "/aceptar-invitacion", "/alta-negocio"];
 

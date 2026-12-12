@@ -18,6 +18,7 @@ import {
   browserPushToken,
   browserUnsubscribe,
 } from "./browser-push";
+import { resolveExpoToken } from "./push-cache";
 import { useNotifications } from "./provider";
 
 export type AppName = "buyer" | "business";
@@ -36,7 +37,9 @@ export type PushStatus =
   | "denied"
   | "undetermined"
   | "granted"
-  | "registered";
+  | "registered"
+  | "failed"
+  | "unconfirmed";
 
 const deviceKey = (scope: NotificationScope) => `agestyles.push.device.${scope}`;
 
@@ -81,21 +84,50 @@ async function notificationsModule(): Promise<NotificationsModule> {
   return Notifications;
 }
 
+async function withTimeout<T>(task: Promise<T>): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    return await Promise.race([
+      task,
+      new Promise<never>((_, reject) => {
+        timer = setTimeout(() => reject(new Error("timeout")), 15000);
+      }),
+    ]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 async function registerToken(
   fetcher: Fetcher,
   scope: NotificationScope,
   app: AppName,
   Notifications: NotificationsModule,
+  stage: (reason: string) => void,
 ): Promise<boolean> {
   const projectId = easProjectId();
   if (!projectId) return false;
-  const { data: token } = await Notifications.getExpoPushTokenAsync({ projectId });
+  stage(
+    Platform.OS === "android"
+      ? "No se pudo obtener el registro de Firebase."
+      : "No se pudo obtener el registro de Apple.",
+  );
+  const devicePushToken = await withTimeout(Notifications.getDevicePushTokenAsync());
+  stage("No se pudo completar el registro con Expo.");
+  const request = async () =>
+    (await withTimeout(Notifications.getExpoPushTokenAsync({ projectId, devicePushToken }))).data;
+  const token =
+    Platform.OS === "android" && typeof devicePushToken.data === "string"
+      ? await resolveExpoToken(projectId, devicePushToken.data, request)
+      : await request();
+  stage("AgeStyles no pudo confirmar el registro. Comprueba tu conexión y tu sesión.");
   const { device } = await registerPushDevice(fetcher, scope, {
     token,
     app,
     platform: Platform.OS === "ios" ? "ios" : "android",
     appVersion: Constants.expoConfig?.version,
   });
+  stage("No se pudo guardar la confirmación en este dispositivo.");
   await AsyncStorage.setItem(deviceKey(scope), device.id);
   return true;
 }
@@ -123,6 +155,7 @@ export async function unregisterThisDevice(
 export function usePushRegistration(app: AppName) {
   const { fetcher, scope } = useNotifications();
   const [status, setStatus] = useState<PushStatus>("checking");
+  const [reason, setReason] = useState("");
   const [busy, setBusy] = useState(false);
   const latestFetcher = useRef(fetcher);
   latestFetcher.current = fetcher;
@@ -160,6 +193,8 @@ export function usePushRegistration(app: AppName) {
       if (browserPushSupported()) return syncBrowser(request);
       if (!pushSupported()) return setStatus("unsupported");
       if (!easProjectId()) return setStatus("unconfigured");
+      let failure = "No se pudieron consultar los permisos del teléfono.";
+      setReason("");
       try {
         const Notifications = await notificationsModule();
         let permission = await Notifications.getPermissionsAsync();
@@ -169,10 +204,20 @@ export function usePushRegistration(app: AppName) {
         if (!permission.granted) {
           return setStatus(permission.canAskAgain ? "undetermined" : "denied");
         }
-        const registered = await registerToken(latestFetcher.current, scope, app, Notifications);
+        const registered = await registerToken(
+          latestFetcher.current,
+          scope,
+          app,
+          Notifications,
+          (message) => {
+            failure = message;
+          },
+        );
         setStatus(registered ? "registered" : "unconfigured");
       } catch {
-        setStatus("granted");
+        const prior = await AsyncStorage.getItem(deviceKey(scope)).catch(() => null);
+        setReason(failure);
+        setStatus(prior ? "unconfirmed" : "failed");
       }
     },
     [app, scope, syncBrowser],
@@ -201,7 +246,7 @@ export function usePushRegistration(app: AppName) {
     }
   }, [scope]);
 
-  return { status, busy, enable, disable };
+  return { status, reason, busy, enable, disable };
 }
 
 /** Render once inside the provider: registers this device when the permission is already granted. */
