@@ -56,7 +56,26 @@ if (
   throw Error("Se requiere la huella exacta de la APK instalada");
 const dir = mkdtempSync(join(tmpdir(), "ag95-export-"));
 try {
-  run("expo", ["export", "--platform", "android", "--output-dir", dir, "--max-workers", "1"], true);
+  run(
+    "expo",
+    ["export", "--clear", "--platform", "android", "--output-dir", dir, "--max-workers", "1"],
+    true,
+  );
+  if (pilotAccess) {
+    const metadata = JSON.parse(readFileSync(join(dir, "metadata.json"), "utf8"));
+    const bytes = readFileSync(join(dir, metadata.fileMetadata.android.bundle));
+    const required = [
+      process.env.EXPO_PUBLIC_MEDUSA_URL,
+      process.env.EXPO_PUBLIC_MEDUSA_PUBLISHABLE_API_KEY,
+      base + "/" + app + "/config",
+    ];
+    if (
+      required.some((value) => !value || !bytes.includes(value)) ||
+      bytes.includes("config.invalid")
+    ) {
+      throw Error("El paquete no contiene la configuración de red del piloto");
+    }
+  }
   if (runtimeVersion() !== runtime) throw Error("Cambió la huella durante la exportación");
   const id = publish({
     app,
