@@ -78,6 +78,7 @@ Estados: `pendiente` · `en curso` · `bloqueada` · `hecha · revisión pendien
 
 | ID | Prioridad | Tarea | Responsable | Depende de | Notas |
 |---|---|---|---|---|---|
+| AG-101 | P1 | Auditar Tienda y Negocio de AG-100 en emulador Android | codex | en curso (12 dic 2026 UTC) | Verificar APK, navegación, accesibilidad y actualizaciones sin escrituras comerciales. |
 | AG-100 | P1 | Preparar APK Android x86_64 para auditoría en PC de AG-85/91/95/98/99 | codex | en curso | Versiones firmadas con actualizaciones aisladas de los teléfonos. |
 | AG-99 | P1 | Actualizaciones obligatorias de APK y OTA en Tienda y Negocio | codex | piloto Android publicado | f017588 · [Guía](./design/AG-99-actualizaciones-obligatorias.md). Servidor y OTA opcionales verificados, sin mínimos. Pendientes revisión cruzada y prueba nativa de bloqueo y retirada en entorno aislado. |
 | AG-98 | P1 | Avisos compactos, direcciones, menú y filtros por categoría, ficha de producto y tiendas | codex | gateway en producción y piloto Android publicado | 47bf9fd y 78420f7. Verificados los permisos de ruta por OPTIONS y ambas actualizaciones por HTTPS. Pendientes revisión cruzada, probar Hacer principal y navegación en el móvil, y publicación web. |
