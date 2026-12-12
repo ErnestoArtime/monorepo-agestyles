@@ -1,3 +1,4 @@
+import { confirmedStoreCount } from "../lib/purchase-confirmation";
 import { useCustomer } from "../context/customer-context";
 import { orderWhatsAppLinks } from "../lib/order-whatsapp";
 import { Icon } from "@agestyles/icons";
@@ -8,12 +9,43 @@ import { buyerHref } from "../config";
 
 /** Purchase confirmation (reference POS style): success notice, reference and next actions. */
 export default function MarketplaceConfirmation() {
-  const { groupId, orderCount } = useLocalSearchParams<{ groupId: string; orderCount: string }>();
+  const { groupId } = useLocalSearchParams<{ groupId?: string }>();
   const { color } = useUiTheme();
   const router = useRouter();
   const { customer } = useCustomer();
+  const stores = confirmedStoreCount(groupId);
+  if (!stores) {
+    return (
+      <ScrollView
+        style={{ backgroundColor: color.background }}
+        contentContainerStyle={styles.content}
+      >
+        <Stack.Screen options={{ title: "Estado del pedido" }} />
+        <Card style={styles.card}>
+          <Text accessibilityRole="header" style={[styles.heading, { color: color.text }]}>
+            No podemos confirmar este pedido
+          </Text>
+          <Text style={[styles.help, { color: color.text }]}>
+            {customer
+              ? "Revisa Mis pedidos antes de volver a comprar."
+              : "Si ya realizaste la compra, consulta tu correo antes de repetirla."}
+          </Text>
+          {customer ? (
+            <Button
+              title="Ver mis pedidos"
+              onPress={() => router.replace(buyerHref("/(drawer)/(tabs)/account/orders") as Href)}
+            />
+          ) : null}
+          <Button
+            title="Volver al catálogo"
+            variant="secondary"
+            onPress={() => router.replace(buyerHref("/(drawer)/(tabs)/(home)") as Href)}
+          />
+        </Card>
+      </ScrollView>
+    );
+  }
   const whatsappLinks = orderWhatsAppLinks(groupId);
-  const stores = Number(orderCount) || 1;
 
   return (
     <ScrollView

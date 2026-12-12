@@ -3,29 +3,25 @@ import { Loading } from "../../components/loading";
 import { Button } from "../../components/ui/button";
 import { Icon } from "@agestyles/icons";
 import { Colors } from "../../constants/theme";
-import { useCart } from "../../context/cart-context";
 import { useColorScheme } from "../../hooks/use-color-scheme";
 import { formatPrice, lineAmount } from "../../lib/format-price";
 import { getPaymentProviderInfo } from "../../lib/payment-providers";
-import { sdk } from "../../config";
+import { buyerHref, sdk } from "../../config";
 import type { HttpTypes } from "@medusajs/types";
 import { Image } from "expo-image";
 import { useLocalSearchParams, useRouter } from "expo-router";
-import React, { useCallback, useEffect, useRef, useState } from "react";
+import React, { useCallback, useEffect, useState } from "react";
 import { ScrollView, StyleSheet, Text, View } from "react-native";
-import { buyerHref } from "../../config";
 
 export default function OrderConfirmationScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const router = useRouter();
   const colorScheme = useColorScheme();
   const colors = Colors[colorScheme ?? "light"];
-  const { clearCart } = useCart();
 
   const [order, setOrder] = useState<HttpTypes.StoreOrder | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const hasCleared = useRef(false);
 
   const fetchOrder = useCallback(async () => {
     try {
@@ -51,14 +47,8 @@ export default function OrderConfirmationScreen() {
     }
   }, [id, fetchOrder]);
 
-  // Clear cart when order confirmation page loads (only once)
-  useEffect(() => {
-    if (!hasCleared.current) {
-      hasCleared.current = true;
-      clearCart();
-    }
-  }, [clearCart]);
-
+  // Opening a receipt (even a valid one) must never replace the current cart.
+  // Checkout alone rotates it after the server accepts the order.
   if (loading) {
     return <Loading message="Cargando detalles del pedido..." />;
   }

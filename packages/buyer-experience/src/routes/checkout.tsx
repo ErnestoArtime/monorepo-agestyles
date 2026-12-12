@@ -9,7 +9,7 @@ import {
   HAVANA_COUNTRY_CODE,
   HAVANA_PROVINCE,
 } from "@agestyles/api-client/havana";
-import { useToast } from "@agestyles/ui-native";
+import { Button, useToast } from "@agestyles/ui-native";
 import { CheckoutSummary } from "../components/checkout/checkout-summary";
 import { DeliveryStep } from "../components/checkout/delivery-step";
 import { PaymentStep } from "../components/checkout/payment-step";
@@ -22,6 +22,7 @@ import { useResponsive } from "../hooks/use-responsive";
 import { buyerPath, sdk } from "../config";
 import { forgetAgentCode } from "../lib/agent-code";
 import { fieldsFromSaved, isSaved, useSavedAddresses, type AddressFields } from "../lib/addresses";
+import { rememberPurchase } from "../lib/purchase-confirmation";
 import { rememberOrderWhatsAppLinks, snapshotCartBySeller } from "../lib/order-whatsapp";
 import type { HttpTypes } from "@medusajs/types";
 import { useRouter } from "expo-router";
@@ -44,7 +45,7 @@ export default function CheckoutScreen() {
   const { isWideWeb } = useResponsive();
   const colorScheme = useColorScheme();
   const colors = Colors[colorScheme ?? "light"];
-  const { cart, refreshCart, clearCart } = useCart();
+  const { cart, refreshCart, clearCart, loading: loadingCart } = useCart();
   const { customer } = useCustomer();
 
   const [currentStep, setCurrentStep] = useState<CheckoutStep>("delivery");
@@ -162,7 +163,7 @@ export default function CheckoutScreen() {
     } finally {
       setLoading(false);
     }
-  }, [cart]);
+  }, [cart, toast]);
 
   const fetchPaymentProviders = useCallback(async () => {
     if (!cart) return;
@@ -181,7 +182,7 @@ export default function CheckoutScreen() {
     } finally {
       setLoading(false);
     }
-  }, [cart]);
+  }, [cart, toast]);
 
   useEffect(() => {
     if (currentStep === "shipping") {
@@ -338,12 +339,12 @@ export default function CheckoutScreen() {
         return;
       }
 
+      rememberPurchase(result.order_group.id, result.order_group.orders.length);
       await rememberOrderWhatsAppLinks(sdk.client, result.order_group.id, sellerSnapshots);
       router.replace({
         pathname: buyerPath("/marketplace-confirmation"),
         params: {
           groupId: result.order_group.id,
-          orderCount: String(result.order_group.orders.length),
         },
       });
       await clearCart();
@@ -356,12 +357,18 @@ export default function CheckoutScreen() {
     }
   };
 
-  if (!cart) {
+  if (!cart?.items?.length) {
     return (
       <View style={[styles.centerContainer, { backgroundColor: colors.background }]}>
         <Text style={[styles.errorText, { color: colors.text }]}>
-          No hay ningún carrito. Agrega productos antes de continuar.
+          {loadingCart ? "Cargando carrito…" : "Agrega productos al carrito antes de continuar."}
         </Text>
+        {!loadingCart ? (
+          <Button
+            title="Explorar catálogo"
+            onPress={() => router.replace(buyerPath("/(drawer)/(tabs)/(home)"))}
+          />
+        ) : null}
       </View>
     );
   }
