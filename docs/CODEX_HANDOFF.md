@@ -2783,3 +2783,13 @@ Pendientes revisión cruzada y prueba en Android de ambos bloqueos y su retirada
 Reserva 437c773. Pixel 9 Pro XL API 36 x86_64, 1344 × 2992, 480 dpi. APK de 22e556d, SHA-256 e595130637f5c53aee76296d0b8e8b49e945e2e8c7d868f649a66be70aca7b24 cotejado con el VPS. Verificada con aapt2 dump badging y apksigner verify. adb install -r actualizó 1.5.4 a 1.6.3 (14). Al inicio Android mostró que la IU del sistema no respondía. Tras elegir Esperar se pudo navegar. Sin sesión de comprador. Carrito conservado con un artículo, ficha rápida y Atrás sin cambiar cantidades. Menú 1.6.3, precios USD/CUP, 38 productos, Audio 2, filtros por debajo de la barra de estado. Favoritos vacío y acceso a tiendas seguidas. Desde Tiendas → AgeStyles (15 productos), tanto la flecha como Atrás regresan al catálogo general, saltándose el directorio.
 
 AG-102 reproducida dos veces en claro. Abrir al 100 %, ejecutar adb shell settings put system font_scale 1.3 y esperar a que recargue. Se cortan aviso, marca, Destacados, Agregar, Filtros, categorías, pestañas y botones de filtros. Tras am force-stop y am start al 130 % se leen completos. Se restauraron 1.0 y el tema oscuro. Capturas privadas en el PC. Sin pedidos, pagos, altas ni cambios comerciales.
+
+## 12 dic 2026 · codex · AG-100 · APK x86_64 listas para el PC
+
+Se generaron desde 22e556d con Expo y Gradle assembleRelease, se firmaron con la identidad anterior y se comprobaron con apksigner, aapt y zipalign. Solo x86_64. Se verificaron Firebase, Expo, la API comercial, los textos de AG-98/99 y la configuración aislada de localhost. Se restauraron los dos directorios Android previos. Los cambios posteriores hasta 3bd4032 son documentación.
+
+- Tienda 1.6.3 (14) · SHA-256 e595130637f5c53aee76296d0b8e8b49e945e2e8c7d868f649a66be70aca7b24. Coincide con AG-101.
+- Negocio 1.4.3 (13) · SHA-256 a56a79be582f7641465c469c809cbe42427195a41bf2b7a2c6d082e31f12d4a8.
+- ZIP privado del VPS en ~/proyectos/agestyles-auditoria-android-20261213.zip · SHA-256 efe743db1e079de50a0b12aba4038f990fad0d868de6ca205139c3bee224db9c. Incluye ambas APK, sumas, guía e instalador PowerShell sin desinstalación. Comprobada integridad del ZIP. PowerShell pendiente de ejecutar en Windows.
+
+[Conexión y casos](./design/AG-100-auditoria-android.md). Se probó el servidor HTTPS local de QA en el VPS y se detuvo. Ambas huellas reciben 204 sin actualizaciones, reglas desactivadas. No se modificaron producción, las descargas públicas ni el piloto de teléfonos. Quedan la prueba de Negocio y el ensayo de OTA y bloqueo en el PC bajo AG-101. El hallazgo AG-102 sigue abierto.
