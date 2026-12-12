@@ -495,6 +495,9 @@ importers:
       '@agestyles/api-client':
         specifier: workspace:*
         version: link:../api-client
+      '@agestyles/app-updates':
+        specifier: workspace:*
+        version: link:../app-updates
       '@agestyles/design-tokens':
         specifier: workspace:*
         version: link:../design-tokens
@@ -11402,7 +11405,7 @@ snapshots:
       wrap-ansi: 7.0.0
       ws: 8.23.0
     optionalDependencies:
-      expo-router: 6.0.24(4855cc8077d10ae5a842267c4ddb751f)
+      expo-router: 6.0.24(6cc6431ebd08ff994f5fa6053a589754)
       react-native: 0.81.5(@babel/core@7.29.13)(@types/react@19.1.17)(react@19.1.0)
     transitivePeerDependencies:
       - bufferutil
@@ -18484,7 +18487,7 @@ snapshots:
       react-refresh: 0.14.2
       whatwg-url-without-unicode: 8.0.0-3
     optionalDependencies:
-      '@expo/metro-runtime': 6.1.2(expo@54.0.38)(react-dom@19.1.0(react@19.1.0))(react-native@0.81.5(@babel/core@7.29.13)(@types/react@19.1.17)(react@19.1.0))(react@19.1.0)
+      '@expo/metro-runtime': 6.1.2(expo@54.0.38)(react-dom@19.3.1(react@19.1.0))(react-native@0.81.5(@babel/core@7.29.13)(@types/react@19.1.17)(react@19.1.0))(react@19.1.0)
       react-native-webview: 13.15.0(react-native@0.81.5(@babel/core@7.29.13)(@types/react@19.1.17)(react@19.1.0))(react@19.1.0)
     transitivePeerDependencies:
       - '@babel/core'

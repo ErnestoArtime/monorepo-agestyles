@@ -1,3 +1,4 @@
+export { UpdatePreferences } from "./preferences";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { colors } from "@agestyles/design-tokens";
 import { useEffect, useState } from "react";

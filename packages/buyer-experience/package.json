@@ -18,6 +18,7 @@
   },
   "dependencies": {
     "@agestyles/api-client": "workspace:*",
+    "@agestyles/app-updates": "workspace:*",
     "@agestyles/design-tokens": "workspace:*",
     "@agestyles/features-buyer": "workspace:*",
     "@agestyles/features-notifications": "workspace:*",

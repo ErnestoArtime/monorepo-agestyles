@@ -1,3 +1,4 @@
+import { UpdatePreferences } from "@agestyles/app-updates";
 import { NotificationPreferences } from "@agestyles/features-notifications";
 import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -32,6 +33,7 @@ export default function NotificationPreferencesScreen() {
     <SafeAreaView edges={["bottom"]} style={[styles.flex, { backgroundColor: colors.background }]}>
       <ScrollView keyboardShouldPersistTaps="handled">
         <NotificationPreferences app="buyer" />
+        <UpdatePreferences />
       </ScrollView>
     </SafeAreaView>
   );

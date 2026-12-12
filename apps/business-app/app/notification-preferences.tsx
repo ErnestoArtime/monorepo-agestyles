@@ -1,3 +1,4 @@
+import { UpdatePreferences } from "@agestyles/app-updates";
 import { NotificationPreferences } from "@agestyles/features-notifications";
 import { Redirect } from "expo-router";
 import { ScrollView } from "react-native";
@@ -13,6 +14,7 @@ export default function NotificationPreferencesScreen() {
     <ScreenFrame title="Avisos">
       <ScrollView keyboardShouldPersistTaps="handled">
         <NotificationPreferences app="business" />
+        <UpdatePreferences />
       </ScrollView>
     </ScreenFrame>
   );
