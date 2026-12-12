@@ -160,23 +160,28 @@ export function PressScale({
 /** Gives a quick pop to its content each time `active` turns on (a heart saved, a product added). */
 export function PopWhen({
   active,
+  count,
   children,
   style,
 }: {
   active: boolean;
+  count?: number;
   children: React.ReactNode;
   style?: StyleProp<ViewStyle>;
 }) {
   const reduced = useReducedMotion();
   const scale = useRef(new Animated.Value(1)).current;
   const first = useRef(true);
+  const previous = useRef(count);
   useEffect(() => {
+    const increased = count === undefined || count > (previous.current ?? 0);
+    previous.current = count;
     // Not on the first render: a heart that was already saved must not jump when the list opens.
     if (first.current) {
       first.current = false;
       return;
     }
-    if (!active || reduced) return;
+    if (!active || reduced || !increased) return;
     Animated.sequence([
       Animated.timing(scale, {
         toValue: 1.35,
@@ -186,6 +191,6 @@ export function PopWhen({
       }),
       Animated.spring(scale, { toValue: 1, speed: 20, bounciness: 14, useNativeDriver: true }),
     ]).start();
-  }, [active, reduced, scale]);
+  }, [active, count, reduced, scale]);
   return <Animated.View style={[style, { transform: [{ scale }] }]}>{children}</Animated.View>;
 }

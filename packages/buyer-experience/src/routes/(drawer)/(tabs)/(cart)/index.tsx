@@ -1,3 +1,4 @@
+import { ProductDetail } from "../../../../components/product-detail";
 import { CartItem } from "../../../../components/cart-item";
 import { CartCoupon, plainCouponCode } from "../../../../components/cart-coupon";
 import { Loading } from "../../../../components/loading";
@@ -19,6 +20,11 @@ import { useResponsive } from "../../../../hooks/use-responsive";
  * browser the summary (coupon, totals, actions) is a column on the right, beside the products.
  */
 export default function CartScreen() {
+  const [detail, setDetail] = React.useState<{
+    id: string;
+    variant?: string;
+    offer?: string;
+  } | null>(null);
   const { color } = useUiTheme();
   const { isWideWeb } = useResponsive();
   const router = useRouter();
@@ -77,14 +83,30 @@ export default function CartScreen() {
             {`${units} ${units === 1 ? "artículo" : "artículos"}`}
           </Text>
         }
-        renderItem={({ item }) => (
-          <CartItem
-            item={item}
-            currencyCode={currency}
-            onUpdateQuantity={(quantity) => updateItemQuantity(item.id, quantity)}
-            onRemove={() => removeItem(item.id)}
-          />
-        )}
+        renderItem={({ item }) => {
+          const id = item.product_id ?? item.variant?.product_id ?? item.variant?.product?.id;
+          const offer = item.metadata?.offer_id;
+          return (
+            <CartItem
+              item={item}
+              onOpen={
+                id
+                  ? () =>
+                      setDetail({
+                        id,
+                        variant: item.variant_id ?? item.variant?.id,
+                        offer: typeof offer === "string" ? offer : undefined,
+                      })
+                  : undefined
+              }
+              currencyCode={currency}
+              onUpdateQuantity={(quantity) =>
+                void updateItemQuantity(item.id, quantity).catch(() => undefined)
+              }
+              onRemove={() => void removeItem(item.id).catch(() => undefined)}
+            />
+          );
+        }}
       />
       <View
         style={[
@@ -145,6 +167,15 @@ export default function CartScreen() {
           />
         </View>
       </View>
+      {detail && (
+        <ProductDetail
+          layout="sheet"
+          productId={detail.id}
+          initialVariantId={detail.variant}
+          initialOfferId={detail.offer}
+          onClose={() => setDetail(null)}
+        />
+      )}
     </View>
   );
 }

@@ -1,11 +1,18 @@
+import { useSectionHeader } from "../../../../components/use-section-header";
 import { HAVANA_COUNTRY_CODE } from "@agestyles/api-client/havana";
 import { Icon, type IconName } from "@agestyles/icons";
 import { listBuyerOrderGroups, type BuyerOrderGroup } from "@agestyles/api-client/buyer-orders";
 import { unreadLabel } from "@agestyles/api-client/notifications";
 import { useOptionalNotifications } from "@agestyles/features-notifications";
-import { AppSwitch, SkeletonBlock, SkeletonCards, SkeletonRows } from "@agestyles/ui-native";
+import {
+  useToast,
+  AppSwitch,
+  SkeletonBlock,
+  SkeletonCards,
+  SkeletonRows,
+} from "@agestyles/ui-native";
 import { router, useLocalSearchParams } from "expo-router";
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { Alert, Platform, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { FormField } from "../../../../components/account/form-field";
 import { OrderGroupRow } from "../../../../components/account/order-group-row";
@@ -76,6 +83,15 @@ export default function AccountScreen() {
 
   const go = (next: Section) =>
     router.setParams({ seccion: next === "resumen" ? undefined : next } as never);
+
+  const backToAccount = useCallback(() => router.setParams({ seccion: undefined } as never), []);
+  useSectionHeader(
+    customer && section !== "resumen"
+      ? SECTIONS.find((item) => item.value === section)!.label
+      : null,
+    "Mi cuenta",
+    backToAccount,
+  );
 
   const handleSignOut = async () => {
     setSigningOut(true);
@@ -213,14 +229,6 @@ export default function AccountScreen() {
       />
     );
 
-  const back =
-    !isWideWeb && section !== "resumen" ? (
-      <Pressable accessibilityRole="link" onPress={() => go("resumen")} style={styles.backLink}>
-        <Icon name="arrowLeft" size={16} color={colors.tint} />
-        <Text style={styles.link}>Mi cuenta</Text>
-      </Pressable>
-    ) : null;
-
   return (
     <ScrollView
       key={section}
@@ -234,7 +242,6 @@ export default function AccountScreen() {
         </View>
       ) : (
         <View style={styles.stack}>
-          {back}
           {content}
           {section === "resumen" ? (
             <View style={styles.card}>
@@ -415,22 +422,22 @@ function ProfileSection({ styles }: { styles: ReturnType<typeof createStyles> })
   const [lastName, setLastName] = useState(customer?.last_name ?? "");
   const [phone, setPhone] = useState(customer?.phone ?? "");
   const [saving, setSaving] = useState(false);
-  const [message, setMessage] = useState("");
-  const [error, setError] = useState("");
+
+  const toast = useToast();
+  const { isWideWeb } = useResponsive();
 
   const save = async () => {
     if (!firstName.trim()) {
-      setError("Escribe tu nombre.");
+      toast.show("Escribe tu nombre.", "error");
       return;
     }
     setSaving(true);
-    setError("");
-    setMessage("");
+
     try {
       await updateProfile({ firstName, lastName, phone });
-      setMessage("Datos guardados.");
+      toast.show("Datos personales guardados");
     } catch {
-      setError("No se pudieron guardar tus datos. Inténtalo de nuevo.");
+      toast.show("No se pudieron guardar tus datos. Inténtalo de nuevo.", "error");
     } finally {
       setSaving(false);
     }
@@ -439,7 +446,7 @@ function ProfileSection({ styles }: { styles: ReturnType<typeof createStyles> })
   return (
     <View style={styles.stack}>
       <View style={styles.heading}>
-        <Text style={styles.h1}>Datos personales</Text>
+        {isWideWeb && <Text style={styles.h1}>Datos personales</Text>}
         <Text style={styles.body}>Los usamos para tus pedidos y para contactarte.</Text>
       </View>
       <View style={[styles.card, styles.form]}>
@@ -475,12 +482,7 @@ function ProfileSection({ styles }: { styles: ReturnType<typeof createStyles> })
           style={{ opacity: 0.6 }}
           accessibilityHint="El correo con el que entras no se puede cambiar aquí"
         />
-        {error ? (
-          <Text accessibilityRole="alert" style={styles.error}>
-            {error}
-          </Text>
-        ) : null}
-        {message ? <Text style={styles.success}>{message}</Text> : null}
+
         <View style={styles.actionsRow}>
           <Button title="Guardar cambios" loading={saving} onPress={() => void save()} />
         </View>
@@ -504,11 +506,12 @@ function AddressesSection({
   const [label, setLabel] = useState("");
   const [isDefault, setIsDefault] = useState(false);
   const [saving, setSaving] = useState(false);
-  const [error, setError] = useState("");
+  const toast = useToast();
+  const { isWideWeb } = useResponsive();
 
   const open = (target: SavedAddress | "new") => {
     setEditing(target);
-    setError("");
+
     if (target === "new") {
       setFields({
         ...EMPTY_ADDRESS,
@@ -531,11 +534,11 @@ function AddressesSection({
   const save = async () => {
     const missing = missingAddressField(fields);
     if (missing) {
-      setError(missing);
+      toast.show(missing, "error");
       return;
     }
     setSaving(true);
-    setError("");
+
     try {
       await book.save(fields, {
         id: editing && editing !== "new" ? editing.id : undefined,
@@ -543,8 +546,9 @@ function AddressesSection({
         isDefault,
       });
       setEditing(null);
+      toast.show("Dirección guardada");
     } catch {
-      setError("No se pudo guardar la dirección. Inténtalo de nuevo.");
+      toast.show("No se pudo guardar la dirección. Inténtalo de nuevo.", "error");
     } finally {
       setSaving(false);
     }
@@ -555,6 +559,7 @@ function AddressesSection({
       return;
     try {
       await book.remove(item.id);
+      toast.show("Dirección eliminada");
     } catch {
       notify("No se pudo eliminar", "Inténtalo de nuevo en unos segundos.");
     }
@@ -564,7 +569,7 @@ function AddressesSection({
     <View style={styles.stack}>
       <View style={[styles.heading, styles.headingRow]}>
         <View style={styles.flex}>
-          <Text style={styles.h1}>Direcciones de entrega</Text>
+          {isWideWeb && <Text style={styles.h1}>Direcciones de entrega</Text>}
           <Text style={styles.body}>Elige una de ellas al pagar y no tendrás que escribirla.</Text>
         </View>
         {editing === null ? (
@@ -605,11 +610,7 @@ function AddressesSection({
             <Text style={[styles.body, styles.flex]}>Usar como dirección principal</Text>
             <AppSwitch value={isDefault} onValueChange={setIsDefault} />
           </View>
-          {error ? (
-            <Text accessibilityRole="alert" style={styles.error}>
-              {error}
-            </Text>
-          ) : null}
+
           <View style={styles.actionsRow}>
             <Button title="Cancelar" variant="secondary" onPress={() => setEditing(null)} />
             <Button title="Guardar dirección" loading={saving} onPress={() => void save()} />

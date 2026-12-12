@@ -1,3 +1,4 @@
+import { useSectionHeader } from "../../../../components/use-section-header";
 import { mediaVariant } from "@agestyles/api-client/media";
 import { Loading } from "../../../../components/loading";
 import { ProductCard } from "../../../../components/product-card";
@@ -112,6 +113,14 @@ export default function HomeScreen() {
     if (params.filtro === "novedades") return { kind: "novedades" as const, label: "Novedades" };
     return null;
   }, [params.filtro, params.ids, params.nombre, params.tienda]);
+  const isListing = Boolean(menuFilter) || params.filtro === "todos";
+  const listingTitle = menuFilter?.label || "Todos los productos";
+  const backHome = useCallback(
+    () =>
+      router.setParams({ filtro: undefined, ids: undefined, nombre: undefined, tienda: undefined }),
+    [router],
+  );
+  useSectionHeader(isListing ? listingTitle : null, "Inicio", backHome);
 
   useEffect(() => {
     // Opening a page from the menu starts from a clean list.
@@ -123,7 +132,7 @@ export default function HomeScreen() {
       setDebouncedSearch("");
     }
     setSection(null);
-  }, [params.filtro, params.ids, params.tienda]);
+  }, [params.filtro, params.ids, params.tienda, params.q]);
 
   // Búsqueda que llega desde el sidebar o el drawer: ?q=texto.
   // Va después del efecto de limpieza para que q no se borre.
@@ -362,8 +371,6 @@ export default function HomeScreen() {
 
   // A category, a store, «Novedades» or «Todos los productos» open as their own page,
   // without the home hero.
-  const isListing = Boolean(menuFilter) || params.filtro === "todos";
-  const listingTitle = menuFilter?.label ?? "Todos los productos";
 
   return (
     <View style={[styles.container, { backgroundColor: colors.background }]}>
@@ -378,24 +385,25 @@ export default function HomeScreen() {
         windowSize={5}
         removeClippedSubviews={true}
         ListHeaderComponent={
-          <View style={[styles.header, isWideWeb && [styles.wide, styles.wideHeader]]}>
-            {isListing ? (
+          <View
+            style={[
+              styles.header,
+              isListing && !isWideWeb && !storeProfile && { paddingTop: 16 },
+              isWideWeb && [styles.wide, styles.wideHeader],
+            ]}
+          >
+            {isListing && (isWideWeb || storeProfile) ? (
               <View style={styles.listingHeader}>
-                <TouchableOpacity
-                  accessibilityRole="link"
-                  onPress={() =>
-                    router.setParams({
-                      filtro: undefined,
-                      ids: undefined,
-                      nombre: undefined,
-                      tienda: undefined,
-                    })
-                  }
-                  style={styles.listingBack}
-                >
-                  <Icon name="arrowLeft" size={16} color={colors.tint} />
-                  <Text style={[styles.listingBackText, { color: colors.tint }]}>Inicio</Text>
-                </TouchableOpacity>
+                {isWideWeb && (
+                  <TouchableOpacity
+                    accessibilityRole="link"
+                    onPress={backHome}
+                    style={styles.listingBack}
+                  >
+                    <Icon name="arrowLeft" size={16} color={colors.tint} />
+                    <Text style={[styles.listingBackText, { color: colors.tint }]}>Inicio</Text>
+                  </TouchableOpacity>
+                )}
                 {storeProfile ? (
                   <>
                     <View

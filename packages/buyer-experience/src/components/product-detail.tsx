@@ -1,7 +1,15 @@
 import { ProductImageSlider } from "./product-image-slider";
 import { ProductSkeleton } from "./product-skeleton";
 import { ShareButton } from "./share-button";
-import { useToast } from "@agestyles/ui-native";
+import {
+  useToast,
+  BottomSheet,
+  Button,
+  PillGroup,
+  StatusBadge,
+  Stepper,
+  useUiTheme,
+} from "@agestyles/ui-native";
 import { RateInfo } from "./rate-info";
 import { WebFooter } from "./web-footer";
 import { FollowStoreButton } from "./follow-store-button";
@@ -13,25 +21,19 @@ import { useCurrency } from "../hooks/use-currency";
 import { useStoreDirectory } from "../hooks/use-store-directory";
 import { buildCatalogOrderUrl } from "@agestyles/api-client/sales-mode";
 import { formatPrice } from "../lib/format-price";
-import { sdk } from "../config";
+import { sdk, buyerHref, buyerPath } from "../config";
 import { rateSourceLine } from "@agestyles/api-client/exchange-rate";
 import { listProductOffers } from "@agestyles/api-client/offers";
 import { gaEvent } from "../lib/google-analytics";
 import { trackProductEvent } from "../lib/product-events";
 import { Icon } from "@agestyles/icons";
-import {
-  BottomSheet,
-  Button,
-  PillGroup,
-  StatusBadge,
-  Stepper,
-  useUiTheme,
-} from "@agestyles/ui-native";
 import type { HttpTypes } from "@medusajs/types";
 import { useRouter, type Href } from "expo-router";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ActivityIndicator,
+  Alert,
+  Platform,
   Linking,
   Modal,
   Pressable,
@@ -40,7 +42,6 @@ import {
   Text,
   View,
 } from "react-native";
-import { buyerHref, buyerPath } from "../config";
 
 type Offer = Awaited<ReturnType<typeof listProductOffers>>["offers"][number];
 
@@ -52,7 +53,13 @@ type Offer = Awaited<ReturnType<typeof listProductOffers>>["offers"][number];
 export function ProductDetail(
   props:
     | { productId: string; layout: "screen"; onTitle?: (title: string) => void }
-    | { productId: string | null; layout: "sheet"; onClose: () => void },
+    | {
+        productId: string | null;
+        layout: "sheet";
+        initialOfferId?: string;
+        initialVariantId?: string;
+        onClose: () => void;
+      },
 ) {
   const { color } = useUiTheme();
   const router = useRouter();
@@ -60,6 +67,8 @@ export function ProductDetail(
   const { selectedRegion } = useRegion();
   const money = useCurrency();
   const productId = props.productId;
+  const initialVariantId = props.layout === "sheet" ? props.initialVariantId : undefined;
+  const initialOfferId = props.layout === "sheet" ? props.initialOfferId : undefined;
   const { isWideWeb } = useResponsive();
   // A wide browser shows the product page in two columns, like a web shop, and the
   // catalog's quick view as a centred dialog instead of the phone's bottom sheet.
@@ -80,9 +89,6 @@ export function ProductDetail(
   const [error, setError] = useState<string | null>(null);
   // The shared toast (bottom of the screen, above the tab bar), like every other action.
   const globalToast = useToast();
-  const setToast = (next: { message: string; type: "success" | "error" } | null) => {
-    if (next) globalToast.show(next.message, next.type);
-  };
   /** (product, seller) pairs already reported as views in this mount. */
   const viewedSellers = useRef(new Set<string>());
 
@@ -98,7 +104,9 @@ export function ProductDetail(
       });
       setProduct(fetched);
       const initial: Record<string, string> = {};
-      fetched.variants?.[0]?.options?.forEach((optionValue) => {
+      const variant =
+        fetched.variants?.find((v) => v.id === initialVariantId) ?? fetched.variants?.[0];
+      variant?.options?.forEach((optionValue) => {
         if (optionValue.option_id && optionValue.value) {
           initial[optionValue.option_id] = optionValue.value;
         }
@@ -109,7 +117,7 @@ export function ProductDetail(
     } finally {
       setLoading(false);
     }
-  }, [productId, selectedRegion]);
+  }, [productId, selectedRegion, initialVariantId]);
 
   useEffect(() => {
     void fetchProduct();
@@ -137,7 +145,7 @@ export function ProductDetail(
   const regionId = selectedRegion?.id;
   useEffect(() => {
     setOffers([]);
-    setOfferId(undefined);
+    setOfferId(variantId === initialVariantId ? initialOfferId : undefined);
     setOffersLoading(true);
     if (!variantId || !regionId) {
       // No complete variant chosen yet: nothing to look up.
@@ -151,8 +159,7 @@ export function ProductDetail(
           setOffers(list.filter((offer) => offer.available_quantity !== 0 && offer.price));
       })
       .catch(() => {
-        if (active)
-          setToast({ message: "No se pudieron cargar las ofertas de las tiendas", type: "error" });
+        if (active) globalToast.show("No se pudieron cargar las ofertas de las tiendas", "error");
       })
       .finally(() => {
         if (active) setOffersLoading(false);
@@ -160,7 +167,7 @@ export function ProductDetail(
     return () => {
       active = false;
     };
-  }, [product, regionId, variantId]);
+  }, [product, regionId, variantId, initialVariantId, initialOfferId, globalToast]);
 
   // Anonymous view, once per seller that offers this product (AG-59): each
   // store's traffic is its own. Fires when the offers arrive, not on every
@@ -235,10 +242,10 @@ export function ProductDetail(
 
   async function add() {
     if (!selectedOffer) {
-      setToast({
-        message: showOptions ? "Selecciona todas las opciones" : "Variante no disponible",
-        type: "error",
-      });
+      globalToast.show(
+        showOptions ? "Selecciona todas las opciones" : "Variante no disponible",
+        "error",
+      );
       return;
     }
     // The click itself is the event (AG-59), whether or not the cart accepts it.
@@ -262,8 +269,11 @@ export function ProductDetail(
     try {
       setAdding(true);
       await addToCart(selectedOffer.id, quantity);
+      if (props.layout === "sheet") props.onClose();
     } catch {
-      setToast({ message: "No se pudo añadir el producto al carrito", type: "error" });
+      // The cart provider handles screen errors. Native sheets cover the global toast.
+      if (props.layout === "sheet" && Platform.OS !== "web")
+        Alert.alert("No se pudo añadir al carrito", "Comprueba la conexión y vuelve a intentarlo.");
     } finally {
       setAdding(false);
     }
@@ -428,8 +438,6 @@ export function ProductDetail(
       />
     ) : null;
 
-  const toastView = null;
-
   if (props.layout === "sheet") {
     const onClose = props.onClose;
     // Quick view → full product page with the description, features and every store.
@@ -500,7 +508,6 @@ export function ProductDetail(
                   ))
                 )}
               </ScrollView>
-              {toastView}
             </View>
           </View>
         </Modal>
@@ -511,7 +518,6 @@ export function ProductDetail(
       <BottomSheet visible={!!props.productId} onClose={onClose} footer={purchaseBar}>
         {content}
         {fullPage}
-        {toastView}
       </BottomSheet>
     );
   }
@@ -545,7 +551,6 @@ export function ProductDetail(
           </View>
           <WebFooter />
         </ScrollView>
-        {toastView}
       </View>
     );
   }
@@ -566,7 +571,6 @@ export function ProductDetail(
           {purchaseBar}
         </View>
       ) : null}
-      {toastView}
     </View>
   );
 }

@@ -1,3 +1,4 @@
+import { useToast } from "@agestyles/ui-native";
 import { FormField } from "../../../../components/account/form-field";
 import { Button } from "../../../../components/ui/button";
 import { Colors } from "../../../../constants/theme";
@@ -24,7 +25,8 @@ export default function LoginScreen() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const toast = useToast();
+  const setError = (text: string) => toast.show(text, "error");
 
   const handleLogin = async () => {
     const normalizedEmail = email.trim().toLowerCase();
@@ -34,7 +36,7 @@ export default function LoginScreen() {
     }
 
     setLoading(true);
-    setError(null);
+
     try {
       await login(normalizedEmail, password);
       router.replace(onboarding ?? buyerHref("/(drawer)/(tabs)/account"));
@@ -88,11 +90,7 @@ export default function LoginScreen() {
             onSubmitEditing={handleLogin}
             returnKeyType="go"
           />
-          {error ? (
-            <Text accessibilityRole="alert" style={[styles.error, { color: colors.error }]}>
-              {error}
-            </Text>
-          ) : null}
+
           <Button
             title="Iniciar sesión"
             loading={loading}

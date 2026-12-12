@@ -19,6 +19,13 @@ Place independently maintained business capabilities under `packages/`, using cl
 
 Do not create empty placeholder packages just to reserve names. Add a package when there is a concrete capability to implement, and document how it is registered, which apps consume it, and which upstream extension points it relies on. Keep UI packages independent of server-only Medusa modules.
 
+## Navigation and feedback across AgeStyles
+
+- Give each compact screen one title and one way back in the header. Keep the equivalent destination available to Android's Back action. Leave breathing room before introductory text.
+- Use `useToast` from `@agestyles/ui-native` in Tienda and Negocio (Android, iOS and web), and `sonner` in Catálogo. Show transient results, validation and informational messages through those providers. Use accessible alerts or confirmation dialogs for blocking decisions. Keep persistent status, instructions and recovery controls available on the screen.
+- Confirm cart additions after the server accepts them. Preserve quantity and remove controls as independent targets when linking a cart line to product details. Honor reduced motion and both themes.
+- Show the installed binary version from `expo-application` in native menus. Keep OTA identifiers out of customer-facing settings.
+
 ## Compatibility and integration record
 
 When introducing an AgeStyles extension or upgrading Medusa/Mercur:

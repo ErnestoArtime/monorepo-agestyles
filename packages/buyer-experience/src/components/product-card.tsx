@@ -127,7 +127,8 @@ export const ProductCard = React.memo(function ProductCard({
             styles.add,
             {
               borderColor: color.border,
-              backgroundColor: pressed ? color.placeholder : color.surface,
+              backgroundColor:
+                adding === "done" ? color.successSoft : pressed ? color.placeholder : color.surface,
             },
           ]}
         >
@@ -138,7 +139,15 @@ export const ProductCard = React.memo(function ProductCard({
               color={adding === "done" ? color.success : color.text}
             />
           </PopWhen>
-          <Text style={[styles.addText, { color: adding === "error" ? color.error : color.text }]}>
+          <Text
+            style={[
+              styles.addText,
+              {
+                color:
+                  adding === "done" ? color.success : adding === "error" ? color.error : color.text,
+              },
+            ]}
+          >
             {adding === "busy"
               ? "Agregando…"
               : adding === "done"

@@ -1,5 +1,6 @@
 "use client";
 
+import { Toaster, toast } from "sonner";
 import Medusa from "@medusajs/js-sdk";
 import type { HttpTypes } from "@medusajs/types";
 import { createBuyerCartFeature } from "@agestyles/features-buyer/cart";
@@ -24,7 +25,6 @@ type CartContextValue = {
   cart: HttpTypes.StoreCart | null;
   count: number;
   busy: boolean;
-  error: string | null;
   drawerOpen: boolean;
   checkoutUrl: string | null;
   currency: string;
@@ -33,7 +33,6 @@ type CartContextValue = {
   addOffer: (offerId: string, quantity: number) => Promise<boolean>;
   setQuantity: (itemId: string, quantity: number) => Promise<void>;
   removeItem: (itemId: string) => Promise<void>;
-  clearError: () => void;
   /** «Ir a pagar»: the lines move to Tienda, so this browser forgets its Catálogo cart. */
   handOff: () => void;
   /** Public Store API access, for anonymous events (AG-59); empty when unconfigured. */
@@ -98,7 +97,6 @@ export function CartProvider({
 
   const [cart, setCart] = useState<HttpTypes.StoreCart | null>(null);
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const cartRef = useRef<HttpTypes.StoreCart | null>(null);
   useEffect(() => {
@@ -132,13 +130,12 @@ export function CartProvider({
 
   const run = useCallback(async (action: () => Promise<HttpTypes.StoreCart | null>) => {
     setBusy(true);
-    setError(null);
     try {
       const next = await action();
       if (next) setCart(next);
       return true;
     } catch (cause) {
-      setError(cartErrorMessage(cause));
+      toast.error(cartErrorMessage(cause));
       return false;
     } finally {
       setBusy(false);
@@ -150,14 +147,19 @@ export function CartProvider({
       if (!feature || !config) return false;
       if (!navigator.onLine) {
         // A saved copy of a page is read-only (AG-80): prices and stock may have changed.
-        setError("Sin conexión: conéctate a internet para agregar productos al carrito.");
+        toast.error("Conéctate a internet para agregar productos al carrito.");
         return false;
       }
       const ok = await run(async () => {
         const current = cartRef.current ?? (await feature.loadOrCreate(config.regionId));
         return feature.addOffer(current.id, offerId, quantity);
       });
-      if (ok) setDrawerOpen(true);
+      if (ok) {
+        setDrawerOpen(true);
+        toast.success(
+          quantity === 1 ? "Añadido al carrito" : quantity + " unidades añadidas al carrito",
+        );
+      }
       return ok;
     },
     [config, feature, run],
@@ -187,7 +189,6 @@ export function CartProvider({
       cart,
       count: (cart?.items ?? []).reduce((sum, item) => sum + item.quantity, 0),
       busy,
-      error,
       drawerOpen,
       checkoutUrl: cart ? buildHandoffUrl(buyerAppUrl, cart.id) : null,
       currency: config?.currency ?? cart?.currency_code ?? "usd",
@@ -196,7 +197,6 @@ export function CartProvider({
       addOffer,
       setQuantity,
       removeItem,
-      clearError: () => setError(null),
       handOff: () => {
         // Tienda copies the lines into its own cart; keeping this one would show them twice.
         void browserStorage.removeItem(STORAGE_KEY);
@@ -206,21 +206,23 @@ export function CartProvider({
       apiUrl: config?.apiUrl ?? "",
       publishableKey: config?.publishableKey ?? "",
     }),
-    [
-      addOffer,
-      buyerAppUrl,
-      busy,
-      cart,
-      config,
-      drawerOpen,
-      error,
-      feature,
-      removeItem,
-      setQuantity,
-    ],
+    [addOffer, buyerAppUrl, busy, cart, config, drawerOpen, feature, removeItem, setQuantity],
   );
 
-  return <CartContext.Provider value={value}>{children}</CartContext.Provider>;
+  return (
+    <CartContext.Provider value={value}>
+      {children}
+      <Toaster
+        theme="system"
+        position="bottom-center"
+        duration={3000}
+        containerAriaLabel="Avisos"
+        toastOptions={{
+          style: { background: "var(--paper)", color: "var(--ink)", borderColor: "var(--line)" },
+        }}
+      />
+    </CartContext.Provider>
+  );
 }
 
 export function useCart(): CartContextValue {

@@ -1,3 +1,4 @@
+import { AppVersion } from "@agestyles/app-updates";
 import { Icon, type IconName } from "@agestyles/icons";
 import { SearchField } from "@agestyles/ui-native";
 import { DrawerContentComponentProps, DrawerContentScrollView } from "@react-navigation/drawer";
@@ -229,6 +230,7 @@ export function DrawerContent(props: DrawerContentComponentProps) {
             <RegionSelector onRegionChange={() => props.navigation.closeDrawer()} />
           </View>
         ) : null}
+        <AppVersion />
       </View>
     </DrawerContentScrollView>
   );

@@ -1,3 +1,5 @@
+import { UpdateNotice } from "@agestyles/app-updates";
+import { buyerPath } from "../config";
 import { Platform } from "react-native";
 import { DarkTheme, DefaultTheme, ThemeProvider } from "@react-navigation/native";
 import { Stack, useGlobalSearchParams } from "expo-router";
@@ -62,6 +64,7 @@ function RootNavigation() {
     <UiThemeProvider scheme={colorScheme === "dark" ? "dark" : "light"}>
       <GestureHandlerRootView style={{ flex: 1 }}>
         <ToastProvider bottomOffset={84}>
+          {buyerPath("/") === "/" && <UpdateNotice app="buyer" />}
           <ThemeProvider value={navigationTheme}>
             <RegionProvider>
               <CartProvider>

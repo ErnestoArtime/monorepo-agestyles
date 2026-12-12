@@ -1,8 +1,9 @@
 export { UpdatePreferences } from "./preferences";
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import { colors } from "@agestyles/design-tokens";
+import { useToast, useUiTheme } from "@agestyles/ui-native";
+import { nativeApplicationVersion } from "expo-application";
 import { useEffect, useState } from "react";
-import { AppState, Platform, Text, useColorScheme } from "react-native";
+import { AppState, Platform, Text } from "react-native";
 import { downloadIfAllowed } from "./download";
 
 type AppId = "buyer" | "business";
@@ -33,7 +34,7 @@ function valid(value: unknown, app: AppId): value is Policy {
 }
 
 export function UpdateNotice({ app }: { app: AppId }) {
-  const theme = colors[useColorScheme() === "dark" ? "dark" : "light"];
+  const toast = useToast();
   const [notice, setNotice] = useState<string | null>(null);
   const [ready, setReady] = useState(false);
   useEffect(() => {
@@ -122,18 +123,21 @@ export function UpdateNotice({ app }: { app: AppId }) {
     };
   }, [app]);
   const message = ready ? "Actualización lista para el próximo inicio." : notice;
-  if (!message) return null;
+  useEffect(() => {
+    if (message) toast.show(message, "info");
+  }, [message, toast]);
+  return null;
+}
+
+export function AppVersion() {
+  const { color } = useUiTheme();
+  if (Platform.OS === "web" || !nativeApplicationVersion) return null;
   return (
     <Text
-      accessibilityLiveRegion="polite"
-      style={{
-        backgroundColor: theme.action,
-        color: theme.onAction,
-        padding: 12,
-        textAlign: "center",
-      }}
+      selectable
+      style={{ color: color.muted, fontSize: 13, paddingHorizontal: 16, paddingVertical: 16 }}
     >
-      {message}
+      Versión {nativeApplicationVersion}
     </Text>
   );
 }

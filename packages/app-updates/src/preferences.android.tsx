@@ -1,14 +1,17 @@
 import type { DownloadMode } from "./network-policy";
-import { colors } from "@agestyles/design-tokens";
+import { Card, useToast, useUiTheme } from "@agestyles/ui-native";
+import { Icon } from "@agestyles/icons";
+import { nativeApplicationVersion } from "expo-application";
 import { useState, useEffect } from "react";
-import { View, Text, Pressable, useColorScheme } from "react-native";
+import { View, Text, Pressable } from "react-native";
 import { readPreference, info, savePreference } from "./download.android";
 
 export function UpdatePreferences() {
-  const theme = colors[useColorScheme() === "dark" ? "dark" : "light"];
+  const { color: theme } = useUiTheme();
+  const toast = useToast();
   const [enabled, setEnabled] = useState<DownloadMode | null>(null);
   const [saving, setSaving] = useState(false);
-  const [error, setError] = useState("");
+
   useEffect(() => {
     if (!info) return;
     let active = true;
@@ -17,12 +20,12 @@ export function UpdatePreferences() {
         if (active) setEnabled(value);
       })
       .catch(() => {
-        if (active) setError("No se pudo leer la preferencia.");
+        if (active) toast.show("No se pudo leer la preferencia.", "error");
       });
     return () => {
       active = false;
     };
-  }, []);
+  }, [toast]);
   if (!info || !process.env.EXPO_PUBLIC_MOBILE_CONFIG_URL) return null;
   async function change(value: DownloadMode) {
     if (saving) return;
@@ -30,89 +33,95 @@ export function UpdatePreferences() {
     try {
       await savePreference(value);
       setEnabled(value);
-      setError("");
+      toast.show("Preferencia de descarga guardada");
     } catch {
-      setError("No se pudo guardar el cambio. Inténtalo otra vez.");
+      toast.show("No se pudo guardar el cambio. Inténtalo otra vez.", "error");
     } finally {
       setSaving(false);
     }
   }
   return (
-    <View style={{ padding: 20, gap: 10, backgroundColor: theme.surface }}>
+    <View style={{ paddingHorizontal: 16, paddingBottom: 36, gap: 12 }}>
       <Text
         accessibilityRole="header"
-        style={{ fontWeight: "600", fontSize: 18, color: theme.text }}
+        style={{ fontWeight: "700", fontSize: 19, color: theme.text }}
       >
         Actualizaciones
       </Text>
-      {!info.embedded && info.channel === "pilot" ? (
-        <Text accessibilityRole="text" style={{ color: theme.text, fontWeight: "600" }}>
-          Actualización piloto instalada
+      <Card style={{ gap: 12 }}>
+        <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
+          <View style={{ padding: 10, borderRadius: 12, backgroundColor: theme.selectedSurface }}>
+            <Icon name="refresh" size={20} color={theme.action} />
+          </View>
+          <View style={{ flex: 1, gap: 3 }}>
+            <Text selectable style={{ color: theme.text, fontWeight: "600", fontSize: 16 }}>
+              Versión {nativeApplicationVersion}
+            </Text>
+            <Text style={{ color: theme.muted, fontSize: 13, lineHeight: 19 }}>
+              {info.embedded || !info.date
+                ? "Versión incluida en la aplicación"
+                : "Actualizada el " +
+                  info.date.toLocaleDateString("es-ES", {
+                    day: "numeric",
+                    month: "long",
+                    year: "numeric",
+                  })}
+            </Text>
+          </View>
+        </View>
+        <View style={{ height: 1, backgroundColor: theme.border }} />
+        <Text style={{ color: theme.text, fontWeight: "600", fontSize: 15 }}>
+          Descargas automáticas
         </Text>
-      ) : null}
-      <Text style={{ color: theme.text }}>Descargas automáticas</Text>
-      <View accessibilityRole="radiogroup" accessibilityLabel="Descargas automáticas">
-        {(
-          [
-            ["auto", "Wi-Fi y datos móviles"],
-            ["wifi", "Solo Wi-Fi"],
-            ["off", "Desactivadas"],
-          ] as const
-        ).map(([mode, label]) => (
-          <Pressable
-            key={mode}
-            accessibilityRole="radio"
-            accessibilityState={{ checked: enabled === mode, disabled: saving || enabled === null }}
-            disabled={saving || enabled === null}
-            onPress={() => void change(mode)}
-            style={{ minHeight: 48, flexDirection: "row", alignItems: "center", gap: 12 }}
-          >
-            <View
-              style={{
-                width: 20,
-                height: 20,
-                borderRadius: 10,
-                borderWidth: 2,
-                borderColor: theme.text,
-                alignItems: "center",
-                justifyContent: "center",
-              }}
-            >
-              {enabled === mode && (
-                <View
-                  style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: theme.text }}
-                />
-              )}
-            </View>
-            <Text style={{ color: theme.text, flex: 1 }}>{label}</Text>
-          </Pressable>
-        ))}
-      </View>
-      {enabled === "auto" && (
-        <Text style={{ color: theme.muted }}>
-          Las descargas pueden consumir varios MB de tu plan de datos.
+        <View accessibilityRole="radiogroup" accessibilityLabel="Descargas automáticas">
+          {(
+            [
+              ["auto", "Wi-Fi y datos móviles"],
+              ["wifi", "Solo Wi-Fi"],
+              ["off", "Desactivadas"],
+            ] as const
+          ).map(([mode, label]) => {
+            const checked = enabled === mode;
+            return (
+              <Pressable
+                key={mode}
+                accessibilityRole="radio"
+                accessibilityState={{ checked, disabled: saving || enabled === null }}
+                disabled={saving || enabled === null}
+                onPress={() => void change(mode)}
+                style={({ pressed }) => ({
+                  minHeight: 48,
+                  paddingHorizontal: 12,
+                  borderRadius: 10,
+                  flexDirection: "row",
+                  gap: 8,
+                  alignItems: "center",
+                  backgroundColor: checked || pressed ? theme.selectedSurface : "transparent",
+                })}
+              >
+                <Text
+                  style={{
+                    flex: 1,
+                    fontSize: 15,
+                    fontWeight: checked ? "600" : "400",
+                    color: checked ? theme.action : theme.text,
+                  }}
+                >
+                  {label}
+                </Text>
+                {checked && <Icon name="check" size={19} color={theme.action} />}
+              </Pressable>
+            );
+          })}
+        </View>
+        <Text style={{ color: theme.muted, fontSize: 13, lineHeight: 19 }}>
+          {enabled === "off"
+            ? "No se descargarán mejoras automáticamente."
+            : enabled === "auto"
+              ? "Puede consumir datos móviles. Los cambios se aplican al volver a abrir la app."
+              : "Los cambios se aplican al volver a abrir la app."}
         </Text>
-      )}
-      {error ? (
-        <Text accessibilityRole="alert" style={{ color: theme.error }}>
-          {error}
-        </Text>
-      ) : null}
-      <Text style={{ color: theme.text }}>
-        Los cambios descargados se aplican al volver a abrir la aplicación.
-      </Text>
-      <Text selectable style={{ color: theme.muted }}>
-        Versión {info.embedded ? "incluida en la APK" : "descargada"} · {info.channel}{" "}
-        {info.date?.toLocaleDateString("es-ES")}
-      </Text>
-      <Text selectable style={{ color: theme.muted }}>
-        Compatibilidad · {info.runtime}
-      </Text>
-      {info.id ? (
-        <Text selectable style={{ color: theme.muted }}>
-          Actualización · {info.id}
-        </Text>
-      ) : null}
+      </Card>
     </View>
   );
 }

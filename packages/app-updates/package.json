@@ -8,7 +8,10 @@
     "test": "node --test ../../apps/update-server/*.test.mjs"
   },
   "dependencies": {
-    "@agestyles/design-tokens": "workspace:*"
+    "@agestyles/design-tokens": "workspace:*",
+    "@agestyles/ui-native": "workspace:*",
+    "@agestyles/icons": "workspace:*",
+    "expo-application": "~7.0.8"
   },
   "peerDependencies": {
     "react": "19.1.0",

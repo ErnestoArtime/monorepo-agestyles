@@ -433,6 +433,9 @@ importers:
       react-dom:
         specifier: 19.1.0
         version: 19.1.0(react@19.1.0)
+      sonner:
+        specifier: 2.0.8
+        version: 2.0.8(@types/react@19.1.17)(react-dom@19.1.0(react@19.1.0))(react@19.1.0)
     devDependencies:
       '@types/node':
         specifier: 24.10.1
@@ -470,6 +473,15 @@ importers:
       '@agestyles/design-tokens':
         specifier: workspace:*
         version: link:../design-tokens
+      '@agestyles/icons':
+        specifier: workspace:*
+        version: link:../icons
+      '@agestyles/ui-native':
+        specifier: workspace:*
+        version: link:../ui-native
+      expo-application:
+        specifier: ~7.0.8
+        version: 7.0.8(expo@54.0.38)
     devDependencies:
       '@react-native-async-storage/async-storage':
         specifier: 2.2.0
@@ -21874,6 +21886,13 @@ snapshots:
   slugify@1.6.9: {}
 
   smol-toml@1.9.0: {}
+
+  sonner@2.0.8(@types/react@19.1.17)(react-dom@19.1.0(react@19.1.0))(react@19.1.0):
+    dependencies:
+      react: 19.1.0
+      react-dom: 19.1.0(react@19.1.0)
+    optionalDependencies:
+      '@types/react': 19.1.17
 
   sonner@2.0.8(@types/react@19.2.7)(react-dom@18.3.1(react@18.3.1))(react@18.3.1):
     dependencies:

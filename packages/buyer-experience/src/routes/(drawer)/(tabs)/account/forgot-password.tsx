@@ -1,12 +1,12 @@
+import { useToast } from "@agestyles/ui-native";
 import { FormField } from "../../../../components/account/form-field";
 import { Button } from "../../../../components/ui/button";
 import { Colors } from "../../../../constants/theme";
 import { useColorScheme } from "../../../../hooks/use-color-scheme";
-import { sdk } from "../../../../config";
+import { sdk, buyerHref } from "../../../../config";
 import { Link } from "expo-router";
 import { useState } from "react";
 import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, View } from "react-native";
-import { buyerHref } from "../../../../config";
 
 const SENT =
   "Si existe una cuenta con ese correo, te hemos enviado un enlace para elegir una contraseña nueva.";
@@ -17,7 +17,8 @@ export default function ForgotPasswordScreen() {
   const [email, setEmail] = useState("");
   const [loading, setLoading] = useState(false);
   const [sent, setSent] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const toast = useToast();
+  const setError = (text: string) => toast.show(text, "error");
 
   const handleSubmit = async () => {
     const identifier = email.trim().toLowerCase();
@@ -26,7 +27,7 @@ export default function ForgotPasswordScreen() {
       return;
     }
     setLoading(true);
-    setError(null);
+
     try {
       // The server answers the same way whether or not the account exists.
       await sdk.auth.resetPassword("customer", "emailpass", { identifier });
@@ -87,11 +88,7 @@ export default function ForgotPasswordScreen() {
               returnKeyType="go"
               onSubmitEditing={handleSubmit}
             />
-            {error ? (
-              <Text accessibilityRole="alert" style={[styles.error, { color: colors.error }]}>
-                {error}
-              </Text>
-            ) : null}
+
             <Button
               title="Enviar enlace"
               loading={loading}

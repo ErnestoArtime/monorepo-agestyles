@@ -18,6 +18,7 @@ import {
   Platform,
   useWindowDimensions,
 } from "react-native";
+import { useReducedMotion } from "./motion";
 import { TopLayer } from "./top-layer";
 import { useUiTheme } from "./theme";
 
@@ -71,13 +72,14 @@ function ToastView({
 }) {
   const { color } = useUiTheme();
   const { width } = useWindowDimensions();
+  const reduced = useReducedMotion();
   const opacity = useRef(new Animated.Value(0)).current;
   const lift = useRef(new Animated.Value(12)).current;
 
   useEffect(() => {
     if (!entry) return;
     opacity.setValue(0);
-    lift.setValue(12);
+    lift.setValue(reduced ? 0 : 12);
     Animated.parallel([
       Animated.timing(opacity, { toValue: 1, duration: 160, useNativeDriver: true }),
       Animated.timing(lift, {
@@ -97,7 +99,7 @@ function ToastView({
     );
     return () => clearTimeout(timer);
     // The effect restarts for each new message only.
-  }, [entry?.id]);
+  }, [entry?.id, reduced]);
 
   if (!entry) return null;
   // A wide browser has no tab bar: the message sits near the bottom edge.

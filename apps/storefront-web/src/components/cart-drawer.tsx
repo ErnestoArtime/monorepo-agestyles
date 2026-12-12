@@ -6,6 +6,7 @@ import { useRef } from "react";
 import { formatPrice } from "@/lib/catalog-format";
 import { gaEvent } from "@/lib/google-analytics";
 import { variantLabel } from "@/lib/quick-view-model";
+import { useQuickView } from "./quick-view";
 import { useCart } from "./cart-provider";
 import { useModal } from "./use-modal";
 
@@ -15,7 +16,6 @@ export function CartDrawer() {
     cart,
     count,
     busy,
-    error,
     drawerOpen,
     checkoutUrl,
     currency,
@@ -24,6 +24,7 @@ export function CartDrawer() {
     removeItem,
     handOff,
   } = useCart();
+  const quickView = useQuickView();
   const panel = useRef<HTMLElement>(null);
   useModal(drawerOpen, closeDrawer, panel);
   if (!drawerOpen) return null;
@@ -61,16 +62,11 @@ export function CartDrawer() {
           </button>
         </header>
 
-        {error ? (
-          <p className="inline-alert" role="alert">
-            {error}
-          </p>
-        ) : null}
-
         {items.length ? (
           <ul className="cart-lines">
             {items.map((item) => {
               const title = item.product_title || item.title;
+              const handle = item.product_handle ?? item.variant?.product?.handle;
               const variant = variantLabel(item.variant_title);
               return (
                 <li key={item.id} className="cart-line">
@@ -82,7 +78,20 @@ export function CartDrawer() {
                     )}
                   </div>
                   <div className="cart-info">
-                    <p className="cart-title">{title}</p>
+                    {handle ? (
+                      <button
+                        className="cart-title cart-open"
+                        type="button"
+                        onClick={() => {
+                          closeDrawer();
+                          quickView.open({ handle, title, thumbnail: item.thumbnail });
+                        }}
+                      >
+                        {title}
+                      </button>
+                    ) : (
+                      <p className="cart-title">{title}</p>
+                    )}
                     {variant !== "Variante única" ? (
                       <p className="cart-variant">{variant}</p>
                     ) : null}

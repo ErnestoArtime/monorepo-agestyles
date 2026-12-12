@@ -10,7 +10,7 @@ import {
   type PreferenceRow,
 } from "@agestyles/api-client/notifications";
 import { Icon } from "@agestyles/icons";
-import { AppSwitch, Button, Card, useUiTheme } from "@agestyles/ui-native";
+import { AppSwitch, Button, Card, useToast, useUiTheme } from "@agestyles/ui-native";
 import React, { useCallback, useEffect, useState } from "react";
 import { ActivityIndicator, Linking, Platform, StyleSheet, Text, View } from "react-native";
 import { useNotifications } from "./provider";
@@ -43,7 +43,7 @@ export function NotificationPreferences({ app }: { app: AppName }) {
   const push = usePushRegistration(app);
   const [rows, setRows] = useState<PreferenceRow[]>([]);
   const [phase, setPhase] = useState<"loading" | "ready" | "error">("loading");
-  const [saveError, setSaveError] = useState(false);
+  const toast = useToast();
 
   const load = useCallback(async () => {
     setPhase("loading");
@@ -61,7 +61,7 @@ export function NotificationPreferences({ app }: { app: AppName }) {
 
   async function toggle(group: NotificationGroup, channel: NotificationChannel, enabled: boolean) {
     const previous = rows;
-    setSaveError(false);
+
     setRows((current) =>
       current.map((row) =>
         row.group === group && row.channel === channel ? { ...row, enabled } : row,
@@ -71,7 +71,7 @@ export function NotificationPreferences({ app }: { app: AppName }) {
       setRows(await setNotificationPreferences(fetcher, scope, [{ group, channel, enabled }]));
     } catch {
       setRows(previous);
-      setSaveError(true);
+      toast.show("No se pudo guardar el cambio. Inténtalo de nuevo.", "error");
     }
   }
 
@@ -82,7 +82,7 @@ export function NotificationPreferences({ app }: { app: AppName }) {
   return (
     <View style={styles.container}>
       <Text style={[styles.intro, { color: color.muted }]}>
-        Elige cómo quieres enterarte de las novedades.
+        Elige qué avisos quieres recibir y por qué medio.
       </Text>
 
       <Card style={styles.card}>
@@ -162,19 +162,13 @@ export function NotificationPreferences({ app }: { app: AppName }) {
             </Card>
           ))
         : null}
-
-      {saveError ? (
-        <Text style={[styles.cardText, { color: color.error }]} accessibilityLiveRegion="assertive">
-          No se pudo guardar el cambio. Inténtalo de nuevo.
-        </Text>
-      ) : null}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { paddingHorizontal: 16, paddingBottom: 32, gap: 12 },
-  intro: { fontSize: 14, lineHeight: 20 },
+  container: { paddingHorizontal: 16, paddingTop: 20, paddingBottom: 24, gap: 12 },
+  intro: { fontSize: 14, lineHeight: 21, marginBottom: 4 },
   card: { gap: 10 },
   pushHead: { flexDirection: "row", alignItems: "center", gap: 8 },
   cardTitle: { fontSize: 15, fontWeight: "600" },

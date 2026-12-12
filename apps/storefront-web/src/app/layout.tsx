@@ -75,8 +75,8 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
             <SiteHeader />
             {children}
             <SiteFooter buyerAppUrl={buyerAppUrl} />
+            <CartDrawer />
           </QuickViewProvider>
-          <CartDrawer />
         </CartProvider>
         <CookieBanner />
       </body>

@@ -36,7 +36,6 @@ export function PurchasePanel({
   const sellers = useMemo(() => groupBySeller(data.offers), [data.offers]);
   const [selection, setSelection] = useState<Selection | null>(() => defaultSelection(sellers));
   const [quantity, setQuantity] = useState(1);
-  const [added, setAdded] = useState(false);
 
   const offer = offerFor(sellers, selection);
   const seller = sellers.find((item) => item.id === selection?.sellerId);
@@ -53,8 +52,6 @@ export function PurchasePanel({
 
   function change(next: Selection | null) {
     setSelection(next);
-    setAdded(false);
-    cart.clearError();
   }
 
   async function add() {
@@ -84,7 +81,6 @@ export function PurchasePanel({
       });
     }
     const ok = await cart.addOffer(offer.id, quantity);
-    setAdded(ok);
     if (ok) onAdded?.();
   }
 
@@ -199,16 +195,6 @@ export function PurchasePanel({
       {offer && !offer.inStock ? (
         <p className="purchase-note">
           Esta tienda no tiene unidades ahora. Prueba con otra tienda o variante.
-        </p>
-      ) : null}
-      {cart.error ? (
-        <p className="inline-alert" role="alert">
-          {cart.error}
-        </p>
-      ) : null}
-      {added ? (
-        <p className="purchase-note ok" role="status">
-          <Icon name="check" size={14} /> Agregado a tu carrito.
         </p>
       ) : null}
     </div>

@@ -1,3 +1,4 @@
+import { router } from "expo-router";
 import { createBuyerCartFeature } from "@agestyles/features-buyer/cart";
 import { useToast } from "@agestyles/ui-native";
 import {
@@ -5,7 +6,7 @@ import {
   parseHandoffCartId,
   withoutHandoffParam,
 } from "@agestyles/features-buyer/cart-handoff";
-import { sdk } from "../config";
+import { buyerHref, sdk } from "../config";
 import type { HttpTypes } from "@medusajs/types";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { Platform } from "react-native";
@@ -159,20 +160,27 @@ export function CartProvider({ children }: { children: ReactNode }) {
   }, [selectedRegion]);
 
   const addToCart = async (offerId: string, quantity: number) => {
-    let currentCart = cart;
-
-    if (!currentCart) {
-      currentCart = await loadCart();
-      if (!currentCart) throw new Error("Could not create cart");
-    }
-
     try {
+      let currentCart = cart;
+
+      if (!currentCart) {
+        currentCart = await loadCart();
+        if (!currentCart) throw new Error("Could not create cart");
+      }
+
       setLoading(true);
       setError(null);
 
       const updatedCart = await cartFeature().addOffer(currentCart.id, offerId, quantity);
       setCart(updatedCart);
-      toast.show(quantity > 1 ? `${quantity} unidades añadidas al carrito` : "Añadido al carrito");
+      toast.show(
+        quantity > 1 ? `${quantity} unidades añadidas al carrito` : "Añadido al carrito",
+        "success",
+        {
+          label: "Ver carrito",
+          onPress: () => router.navigate(buyerHref("/(drawer)/(tabs)/(cart)")),
+        },
+      );
     } catch (err) {
       setError("No se pudo añadir el producto al carrito. Inténtalo de nuevo.");
       toast.show("No se pudo añadir al carrito", "error");
@@ -192,7 +200,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
       const updatedCart = await cartFeature().updateItemQuantity(cart.id, itemId, quantity);
       setCart(updatedCart);
     } catch (err) {
-      setError("No se pudo actualizar la cantidad. Inténtalo de nuevo.");
+      toast.show("No se pudo actualizar la cantidad. Inténtalo de nuevo.", "error");
       throw err;
     } finally {
       setLoading(false);

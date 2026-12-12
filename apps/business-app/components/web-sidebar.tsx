@@ -1,3 +1,4 @@
+import { AppVersion } from "@agestyles/app-updates";
 // REVISIÓN PRECISA (2026-11-22, commit deb0e37 del monorepo):
 // Este archivo es el sidebar REAL de Negocio. NO es Next.js ni Tailwind:
 // es React Native + Expo Router + StyleSheet + tokens de
@@ -584,6 +585,7 @@ export function WebSidebar({
             </View>
           );
         })}
+        {!collapsed && <AppVersion />}
       </ScrollView>
       <View style={styles.bottom}>
         <View

@@ -1,3 +1,4 @@
+import { PopWhen } from "@agestyles/ui-native";
 import { Platform } from "react-native";
 import { useColorScheme } from "../../../hooks/use-color-scheme";
 import { Tabs } from "expo-router";
@@ -81,9 +82,14 @@ export default function TabLayout() {
         name="(cart)"
         options={{
           title: "Carrito",
-          tabBarIcon: ({ color }) => <Icon name="shoppingCart" size={24} color={color} />,
+          tabBarIcon: ({ color }) => (
+            <PopWhen active={itemCount > 0} count={itemCount}>
+              <Icon name="shoppingCart" size={24} color={color} />
+            </PopWhen>
+          ),
           tabBarBadge: itemCount > 0 ? itemCount : undefined,
           tabBarBadgeStyle: {
+            color: Colors[colorScheme ?? "light"].onTint,
             backgroundColor: Colors[colorScheme ?? "light"].tint,
           },
           headerShown: false, // Let the cart stack manage its own headers

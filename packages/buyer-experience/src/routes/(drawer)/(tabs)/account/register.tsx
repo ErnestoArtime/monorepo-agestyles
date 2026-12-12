@@ -1,3 +1,4 @@
+import { useToast } from "@agestyles/ui-native";
 import { FormField } from "../../../../components/account/form-field";
 import { Button } from "../../../../components/ui/button";
 import { Colors } from "../../../../constants/theme";
@@ -27,7 +28,8 @@ export default function RegisterScreen() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const toast = useToast();
+  const setError = (text: string) => toast.show(text, "error");
 
   const handleRegister = async () => {
     const normalizedEmail = email.trim().toLowerCase();
@@ -39,7 +41,7 @@ export default function RegisterScreen() {
     }
 
     setLoading(true);
-    setError(null);
+
     try {
       await register({
         firstName: firstName.trim(),
@@ -114,11 +116,7 @@ export default function RegisterScreen() {
             onSubmitEditing={handleRegister}
             returnKeyType="go"
           />
-          {error ? (
-            <Text accessibilityRole="alert" style={[styles.error, { color: colors.error }]}>
-              {error}
-            </Text>
-          ) : null}
+
           <Button
             title="Crear cuenta"
             loading={loading}
