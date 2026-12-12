@@ -2799,3 +2799,7 @@ Se generaron desde 22e556d con Expo y Gradle assembleRelease, se firmaron con la
 Continuación de 3bd4032. Negocio 1.4.3 (13) de 22e556d, x86_64. SHA-256 a56a79be582f7641465c469c809cbe42427195a41bf2b7a2c6d082e31f12d4a8 cotejado con la entrega de AG-100. aapt2 dump badging, apksigner verify y adb install -r sobre 1.4.2 correctos. Sin sesión activa. Probados acceso, entrada al alta de tienda, Atrás y pantalla de recuperación sin enviar formularios. AG-102 también afecta a Negocio al pasar en caliente de 1.0 a 1.3 en claro. Se recortan etiquetas, Continuar, enlace de recuperación y texto de permisos. En arranque en frío a 1.3 en oscuro se ven completos.
 
 Restaurados y verificados en Pixel font_scale 1.0, modo nocturno no y DNS privado por nombre. dumpsys package confirmó ambas versiones. Pendientes cuentas autorizadas para las pantallas privadas y pruebas de actualizaciones y mínimos en preview. Sin cambios de código, políticas, despliegues ni escrituras comerciales.
+
+## 12 dic 2026 · codex · AG-101 · Acceso a Negocio en Pixel
+
+Tras restaurar el DNS privado estricto del Pixel, Android dejó de resolver la API y Google. adb shell ping informó de host desconocido y logcat mostró UnknownHostException. Con adb shell settings put global private_dns_mode opportunistic volvieron a resolverse los dominios. Al reintentar con el formulario ya rellenado se abrió Resumen. Verificado con uiautomator en Negocio 1.4.3. Se dejó el Pixel con DNS privado automático y la sesión abierta. Sin cambios en la aplicación ni en el servidor.
