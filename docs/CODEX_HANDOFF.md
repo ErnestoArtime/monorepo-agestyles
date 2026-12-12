@@ -2763,3 +2763,9 @@ El gateway comprador de producción admite el prefijo cuaddr_ de Medusa y conser
 78420f7 integra avisos compactos, interruptores y totales con la paleta de la app, confirmaciones y mensajes de direcciones, selección y desplazamiento del menú, categorías plegables, filtros laterales y mejoras en la ficha, las tiendas y la ayuda de CUP. TypeScript en buyer-experience, features-notifications y ui-native, ESLint y formato correctos. En Chromium se probaron componentes aislados con datos de ejemplo a 320 px en claro y 390 px en oscuro. Se comprobó cambiar categoría en el panel y cerrarlo desde fuera, así como cerrar la ayuda por desplazamiento y pulsación exterior.
 
 Actualizaciones firmadas del piloto Android verificadas por HTTPS con 30 recursos por app. Tienda e3779f98-7520-4430-a604-bd618a9de5c7 y Negocio 77442c3a-f871-4575-91f5-ca24ebf11d26. Sin reemplazar APK ni desplegar frontales web. Pendientes revisión cruzada y validación nativa del menú, títulos, animación y direcciones.
+
+## 12 dic 2026 · AG-99 · Actualizaciones obligatorias
+
+f017588 incorpora pantalla de bloqueo Android, mínimos independientes de APK y OTA, política en el piloto y en mobile-config y comando de simulación, aplicación y retirada. No se desplegó ni se cambió la política del VPS. Distribuir el cliente primero como opcional. Las versiones anteriores no interpretan el bloqueo.
+
+Pasaron node --test apps/update-server/*.test.mjs (8), ESLint y formato de los cambios y tsc de app-updates y de la ruta mobile-config. Simulación sin escritura en ambos manifiestos publicados. Chromium con datos simulados a 320 y 390 px en ambos temas, incluidos fallo de descarga y reintento. El typecheck completo de commerce-api falló por dependencias locales de Medusa ausentes durante la compilación de módulos. Pendientes CI, revisión cruzada y validación nativa antes de activar una restricción.
