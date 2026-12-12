@@ -99,16 +99,30 @@ jobs:
                 sleep 5
                 capture "$label-02-catalogo"
               fi
+              if tap_label "$label-01-inicio" 'Mochila escolar'; then
+                sleep 5
+                capture "$label-05-ficha"
+                adb shell input keyevent 4
+                sleep 3
+              fi
               adb shell settings put system font_scale 1.3
               sleep 6
               capture "$label-03-texto-130"
               if tap_label "$label-03-texto-130" 'Filtros' 'Filtrar'; then
                 sleep 4
                 capture "$label-04-filtros-130"
+                adb shell input swipe 500 1620 500 770 650
+                sleep 2
+                capture "$label-06-filtros-precio-130"
               fi
-            elif tap_label "$label-01-inicio" 'Iniciar sesión' 'Entrar' 'Entrar a mi cuenta' 'Acceder'; then
-              sleep 4
-              capture "$label-02-acceso"
+            else
+              adb shell settings put system font_scale 1.3
+              sleep 5
+              capture "$label-02-acceso-130"
+              if tap_label "$label-02-acceso-130" 'Mostrar contraseña'; then
+                sleep 2
+                capture "$label-03-mostrar-130"
+              fi
             fi
             adb logcat -b crash -d -t 200 > "evidencia/$label-crashes.txt"
             adb shell am force-stop "$pkg"
