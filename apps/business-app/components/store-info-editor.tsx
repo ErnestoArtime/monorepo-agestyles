@@ -400,7 +400,7 @@ export function StoreInfoEditor({ title, subtitle, backLabel, load, save }: Stor
                 value={draft.area}
                 onChange={(value) => change("area", value)}
                 options={HAVANA_MUNICIPALITIES}
-                placeholder="Escribe y elige tu municipio"
+                placeholder="Buscar"
                 accessibilityLabel="Municipio o barrio"
                 inputStyle={[styles.input, !common.editable && styles.disabled]}
               />
