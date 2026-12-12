@@ -50,3 +50,9 @@ Con los pares ARM64 firmados presentes en Descargas se ejecutó `node tools/scri
 | Negocio 1.4.0 → 1.4.1 (10 → 11) | 35773324 | 4828619 | 86,5 % | 130 ms | `60a3848daea15b2386337e2da1387e391b6d50b0914cd2e8c54b769e57858281` |
 
 Los certificados de distribución SHA-256 son `a58cfbf45b1ab1eac67ebef02c3cfba31830870681f8bf0f81f81c04cd119cba` para Tienda y `96ae756d4d3effe61d2c63109c3eceb7db7d7866d56b512711ffebd3bca33ccb` para Negocio. Los archivos app.json ya indican 1.6.2 (13) y 1.4.2 (12) para las versiones de emulador. Reservar códigos superiores para la transición. Un par por aplicación es insuficiente para activar el instalador. Comparar más versiones, HDiffPatch, espacio temporal, memoria y batería en Android antes de decidir.
+
+## Comprobación en Android pendiente
+
+Con una APK de transición instrumentada, abrir Preferencias de avisos y localizar Actualizaciones. La opción de Android solo aparece con Expo Updates habilitado y una URL de configuración definida. Desactivar la descarga, publicar un aviso nuevo y comprobar que el texto se actualiza sin interrumpir una edición. Activar la descarga por Wi-Fi, esperar el siguiente ciclo, registrar el identificador de actualización y cerrar la aplicación tras guardar el trabajo. Abrir sin red y comprobar que cambió la pantalla sin variar versionCode. Repetir con ambas apps y con la experiencia compradora dentro de Negocio. Comprobar sesión, carrito y borradores antes y después. Restaurar el contenido anterior con una revisión firmada nueva y repetir el arranque en frío.
+
+Probar también una instalación con red intermitente, firma alterada y cierre antes y después del primer render. Ninguna de las validaciones HTTP locales acredita el arranque de la APK, la recuperación automática ni la conservación de datos del teléfono.

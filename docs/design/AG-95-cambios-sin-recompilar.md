@@ -1,6 +1,6 @@
 # AG-95 · Cambiar las apps sin compilar una APK nueva
 
-Estado: **propuesta para decidir** (11 dic 2026, Claude). Nada implementado todavía.
+Estado al 12 dic 2026: **entrega A en curso**. La propuesta original del 11 dic describe la situación inicial. Consulta el [piloto privado y las pruebas](./AG-95-piloto.md) para el estado operativo.
 
 ## Qué queremos
 
