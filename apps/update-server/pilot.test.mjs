@@ -57,6 +57,17 @@ test("El piloto separa los accesos por aplicación, canal y descarga temporal", 
     (await request(prefix + "manifest", { "expo-channel-name": "preview" })).status,
     404,
   );
+  const required = { ota: { runtime: "b".repeat(40), createdAt: "2026-12-12T10:00:00.000Z" } };
+  const configure = (otaEnabled) =>
+    writeFileSync(
+      join(buyer, "config.json"),
+      JSON.stringify({ revision: 3, notice: null, otaEnabled, required }),
+    );
+  configure(true);
+  const updated = await request(android, { "If-None-Match": response.headers.get("etag") });
+  assert.deepEqual((await updated.json()).required, required);
+  configure(false);
+  assert.equal((await request(android)).status, 404);
   const file = "/download/" + link + "/buyer.apk";
   const part = await request(file, { range: "bytes=1-3" });
   assert.equal(part.status, 206);

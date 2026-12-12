@@ -1,14 +1,17 @@
 export { UpdatePreferences } from "./preferences";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useToast, useUiTheme } from "@agestyles/ui-native";
-import { nativeApplicationVersion } from "expo-application";
-import { useEffect, useState } from "react";
+import { RequiredScreen } from "./required-screen";
+import { validRequirements, requirement, type Requirements } from "./requirements";
+import { nativeBuildVersion, nativeApplicationVersion } from "expo-application";
+import { useEffect, useRef, useState } from "react";
 import { AppState, Platform, Text } from "react-native";
-import { downloadIfAllowed } from "./download";
+import { info, downloadIfAllowed } from "./download";
 
 type AppId = "buyer" | "business";
 type Policy = {
   revision: number;
+  required?: Requirements;
   ttlSeconds: number;
   notice: string | null;
   otaEnabled: boolean;
@@ -21,6 +24,7 @@ function valid(value: unknown, app: AppId): value is Policy {
   const p = value as Policy;
   return (
     p.schemaVersion === 1 &&
+    (p.required === undefined || validRequirements(p.required, p.otaEnabled)) &&
     p.appId === app &&
     p.platform === Platform.OS &&
     Number.isSafeInteger(p.revision) &&
@@ -35,7 +39,13 @@ function valid(value: unknown, app: AppId): value is Policy {
 
 export function UpdateNotice({ app }: { app: AppId }) {
   const toast = useToast();
-  const [notice, setNotice] = useState<string | null>(null);
+  const [policy, setPolicy] = useState<Policy>();
+  const [checking, setChecking] = useState(
+    Platform.OS === "android" && !!process.env.EXPO_PUBLIC_MOBILE_CONFIG_URL,
+  );
+  const retry = useRef(() => {});
+  const rule =
+    Platform.OS === "android" ? requirement(policy?.required, nativeBuildVersion, info) : null;
   const [ready, setReady] = useState(false);
   useEffect(() => {
     const base = process.env.EXPO_PUBLIC_MOBILE_CONFIG_URL;
@@ -76,13 +86,18 @@ export function UpdateNotice({ app }: { app: AppId }) {
           if (!valid(policy, app) || policy.revision < (current?.revision ?? 0)) throw Error();
           current = policy;
           etag = response.headers.get("etag") ?? "";
-          setNotice(policy.notice);
+          setPolicy(policy);
           await AsyncStorage.setItem(key, JSON.stringify({ policy, etag })).catch(() => {});
         }
         if (!current) throw Error();
         failures = 0;
         nextCheck = Date.now() + current.ttlSeconds * 1000;
-        if (active && current.otaEnabled && Date.now() >= nextDownload) {
+        if (
+          active &&
+          current.otaEnabled &&
+          !requirement(current.required, nativeBuildVersion, info) &&
+          Date.now() >= nextDownload
+        ) {
           nextDownload = Date.now() + 3600000;
           void downloadIfAllowed()
             .then((downloaded) => {
@@ -97,11 +112,17 @@ export function UpdateNotice({ app }: { app: AppId }) {
         clearTimeout(timeout);
         controller.signal.removeEventListener("abort", cancel);
         busy = false;
+        if (active) setChecking(false);
         if (active) timer = setTimeout(sync, Math.max(0, nextCheck - Date.now()));
       }
     }
+    retry.current = () => {
+      if (busy) return;
+      nextCheck = 0;
+      void sync();
+    };
     const subscription = AppState.addEventListener("change", (state) => {
-      if (state === "active") void sync();
+      if (state === "active") retry.current();
     });
     void AsyncStorage.getItem(key)
       .then((raw) => {
@@ -110,7 +131,7 @@ export function UpdateNotice({ app }: { app: AppId }) {
         if (valid(cached?.policy, app)) {
           current = cached.policy;
           etag = typeof cached.etag === "string" ? cached.etag : "";
-          setNotice(cached.policy.notice);
+          setPolicy(cached.policy);
         }
       })
       .catch(() => {})
@@ -122,11 +143,18 @@ export function UpdateNotice({ app }: { app: AppId }) {
       subscription.remove();
     };
   }, [app]);
-  const message = ready ? "Actualización lista para el próximo inicio." : notice;
+  const message = ready ? "Actualización lista para el próximo inicio." : policy?.notice;
   useEffect(() => {
-    if (message) toast.show(message, "info");
-  }, [message, toast]);
-  return null;
+    if (message && !rule && !checking) toast.show(message, "info");
+  }, [message, toast, rule, checking]);
+  return rule || checking ? (
+    <RequiredScreen
+      key={policy?.revision}
+      rule={rule}
+      notice={policy?.notice ?? null}
+      retry={() => retry.current()}
+    />
+  ) : null;
 }
 
 export function AppVersion() {

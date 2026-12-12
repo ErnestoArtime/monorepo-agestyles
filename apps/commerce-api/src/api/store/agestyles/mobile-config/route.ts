@@ -18,8 +18,32 @@ const policy = z
     notice: z.string().trim().min(1).max(200).nullable(),
     ttlSeconds: z.number().int().min(30).max(86400),
     otaEnabled: z.boolean(),
+    required: z
+      .object({
+        apk: z
+          .object({
+            minBuild: z.number().int().positive().safe(),
+            url: z
+              .string()
+              .regex(
+                /^https:\/\/descargas\.eav-labs\.com\/releases\/[a-zA-Z0-9][a-zA-Z0-9._-]*\.apk$/,
+              ),
+          })
+          .strict()
+          .optional(),
+        ota: z
+          .object({
+            runtime: z.string().regex(/^[a-f0-9]{40,64}$/),
+            createdAt: z.string().datetime({ precision: 3 }),
+          })
+          .strict()
+          .optional(),
+      })
+      .strict()
+      .optional(),
   })
-  .strict();
+  .strict()
+  .refine((p) => !p.required?.ota || p.otaEnabled);
 
 // Only public, application-wide values. Private shop data never enters this cache.
 export async function GET(req: MedusaRequest, res: MedusaResponse) {

@@ -41,3 +41,17 @@ export function downloadIfAllowed() {
   });
   return pending;
 }
+
+// An explicit tap authorizes this one download, even with automatic downloads off.
+export async function installRequired(createdAt: string) {
+  await pending?.catch(() => false);
+  if (!Updates.isEnabled || !["preview", "pilot"].includes(Updates.channel ?? "")) throw Error();
+  const result = await Updates.fetchUpdateAsync();
+  if (
+    !result.isNew ||
+    !("createdAt" in result.manifest) ||
+    !(Date.parse(result.manifest.createdAt) >= Date.parse(createdAt))
+  )
+    throw Error();
+  await Updates.reloadAsync();
+}

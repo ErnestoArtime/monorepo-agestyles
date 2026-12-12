@@ -124,7 +124,37 @@ export function pilot(root) {
           typeof config.otaEnabled !== "boolean"
         )
           return reject();
+        const { required } = config;
+        if (required !== undefined) {
+          if (!required || typeof required !== "object" || Array.isArray(required)) return reject();
+          const { apk, ota } = required;
+          if (
+            apk !== undefined &&
+            (!Number.isSafeInteger(apk?.minBuild) ||
+              apk.minBuild < 1 ||
+              typeof apk.url !== "string" ||
+              !/^https:\/\/descargas\.eav-labs\.com\/releases\/[a-zA-Z0-9][a-zA-Z0-9._-]*\.apk$/.test(
+                apk.url,
+              ))
+          )
+            return reject();
+          if (
+            ota !== undefined &&
+            (!config.otaEnabled ||
+              typeof ota?.runtime !== "string" ||
+              !/^[a-f0-9]{40,64}$/.test(ota.runtime) ||
+              new Date(ota.createdAt).toISOString() !== ota.createdAt)
+          )
+            return reject();
+        }
         const body = JSON.stringify({
+          required: required && {
+            apk: required.apk && { minBuild: required.apk.minBuild, url: required.apk.url },
+            ota: required.ota && {
+              runtime: required.ota.runtime,
+              createdAt: required.ota.createdAt,
+            },
+          },
           appId: app,
           platform: "android",
           schemaVersion: 1,

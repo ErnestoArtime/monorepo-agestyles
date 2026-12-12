@@ -26,10 +26,10 @@ test("Avisos por aplicación, cambio de revisión y ETag", async (t) => {
     },
   };
   const get = (headers = {}) => GET({ query, headers }, res);
-  function update(revision, notice) {
+  function update(revision, notice, required) {
     writeFileSync(
       root + "/buyer-android.json",
-      JSON.stringify({ revision, notice, ttlSeconds: 60, otaEnabled: true }),
+      JSON.stringify({ revision, notice, ttlSeconds: 60, otaEnabled: true, required }),
     );
   }
   update(1, "Primer aviso");
@@ -38,6 +38,16 @@ test("Avisos por aplicación, cambio de revisión y ETag", async (t) => {
   assert.equal(await get(headers), 304);
   update(2, "Segundo aviso");
   assert.equal((await get(headers)).notice, "Segundo aviso");
+  const required = {
+    apk: { minBuild: 15, url: "https://descargas.eav-labs.com/releases/AgeStyles-2.apk" },
+  };
+  update(3, null, required);
+  assert.deepEqual((await get(headers)).required, required);
+  update(4, null, { apk: { ...required.apk, url: "https://example.org/a.apk" } });
+  await get();
+  assert.equal(res.code, 503);
+  update(5, null);
+  assert.equal((await get()).required, undefined);
   query.appId = "business";
   await get();
   assert.equal(res.code, 503);
