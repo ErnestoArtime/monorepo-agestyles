@@ -2704,3 +2704,8 @@ A raíz de capturas de Ernesto en producción (Tienda dentro de Negocio):
 - El 1 de diciembre, Playwright verificó en Tienda web el alta de un comprador nuevo y la creación del cliente (HTTP 200). Una sola confirmación con recogida gratuita en Belleza Vedado y Moda Malecón creó dos pedidos por un total de 31 USD. Mis pedidos mostró ambas tiendas. El seguimiento y la consulta de comprobantes respondieron HTTP 200 para ambos pedidos.
 - La consulta inicial estaba vacía. El piloto terminó sin transferencia de dinero. La prueba posterior con imágenes de comprobantes figura en AG-73.
 - Tras verificar por SHA-256 el respaldo de 25 archivos, guardé los cambios con `git stash push --include-untracked` y actualicé la copia principal con `git merge --ff-only --no-overwrite-ignore origin/main` de `9216a87` a `a1ef3e7`. Recuperé los perfiles locales de EAS y conservé las versiones de AG-77 integradas en main.
+
+## 2026-12-12 — AG-96 · Perfiles de EAS en Git
+
+- Comparé los 25 archivos con main. AG-77 ya incluye las mejoras visuales y de ubicación con sus dependencias. La confirmación de borrado usa el campo correcto, `section.name`. Las notas de AG-72 se recuperaron en `a1002e9`.
+- En `9ab0f89` versioné los dos `eas.json` con el perfil mínimo `production` para gestionar credenciales. Validé ambos con `@expo/eas-json`, Prettier y una comparación del JSON de origin/main con el respaldo. Monorepo checks 48909561028 terminó en verde.
