@@ -109,7 +109,7 @@ export function pilot(root) {
         });
         const tag = '"' + createHash("sha256").update(body).digest("hex") + '"';
         res.setHeader("ETag", tag);
-        if (req.headers["if-none-match"] === tag) {
+        if (req.headers["if-none-match"]?.replace(/^W\//, "") === tag) {
           res.statusCode = 304;
           return res.end();
         }

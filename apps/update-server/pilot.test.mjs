@@ -47,6 +47,10 @@ test("El piloto separa los accesos por aplicación, canal y descarga temporal", 
     (await request(prefix + "config", { "If-None-Match": response.headers.get("etag") })).status,
     304,
   );
+  assert.equal(
+    (await request(android, { "If-None-Match": "W/" + response.headers.get("etag") })).status,
+    304,
+  );
   assert.equal((await request("/buyer/config")).status, 404);
   assert.equal((await request("/pilot/" + token + "/business/config")).status, 404);
   assert.equal(
