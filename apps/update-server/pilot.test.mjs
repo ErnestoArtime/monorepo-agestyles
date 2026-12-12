@@ -1,0 +1,56 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
+import { once } from "node:events";
+import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from "node:fs";
+import { join } from "node:path";
+import { tmpdir } from "node:os";
+import { pilot } from "./pilot.mjs";
+
+test("El piloto separa los accesos por aplicación, canal y descarga temporal", async (t) => {
+  const root = mkdtempSync(join(tmpdir(), "ag95-pilot-"));
+  const hash = (value) => createHash("sha256").update(value).digest("hex");
+  const token = "a".repeat(64);
+  const link = "b".repeat(48);
+  const buyer = join(root, "buyer");
+  const setExpiry = (expiresAt) =>
+    writeFileSync(
+      join(buyer, "access.json"),
+      JSON.stringify({ readHash: hash(token), downloadHash: hash(link), expiresAt }),
+    );
+  mkdirSync(buyer);
+  setExpiry(Date.now() + 60000);
+  writeFileSync(
+    join(buyer, "config.json"),
+    JSON.stringify({ revision: 2, notice: "Piloto", otaEnabled: true }),
+  );
+  writeFileSync(join(buyer, "pilot.apk"), "test-apk");
+  const http = pilot(root).listen(0, "127.0.0.1");
+  t.after(() => {
+    http.close();
+    rmSync(root, { recursive: true, force: true });
+  });
+  await once(http, "listening");
+  const request = (path, headers = {}) =>
+    fetch("http://127.0.0.1:" + http.address().port + path, { headers });
+  const prefix = "/pilot/" + token + "/buyer/";
+  const response = await request(prefix + "config");
+  assert.equal((await response.json()).notice, "Piloto");
+  assert.equal(
+    (await request(prefix + "config", { "If-None-Match": response.headers.get("etag") })).status,
+    304,
+  );
+  assert.equal((await request("/buyer/config")).status, 404);
+  assert.equal((await request("/pilot/" + token + "/business/config")).status, 404);
+  assert.equal(
+    (await request(prefix + "manifest", { "expo-channel-name": "preview" })).status,
+    404,
+  );
+  const file = "/download/" + link + "/buyer.apk";
+  const part = await request(file, { range: "bytes=1-3" });
+  assert.equal(part.status, 206);
+  assert.equal(await part.text(), "est");
+  assert.equal((await request(file, { range: "bytes=100-" })).status, 416);
+  setExpiry(Date.now() - 1000);
+  assert.equal((await request(file)).status, 404);
+});

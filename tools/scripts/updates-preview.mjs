@@ -6,8 +6,9 @@ import { fileURLToPath } from "node:url";
 import { publish } from "../../apps/update-server/releases.mjs";
 
 const app = process.argv[2];
-if (!["buyer", "business"].includes(app) || process.env.AG95_CHANNEL !== "preview")
-  throw Error("Solo preview de buyer o business");
+const channel = process.env.AG95_CHANNEL;
+if (!["buyer", "business"].includes(app) || !["preview", "pilot"].includes(channel))
+  throw Error("Seleccione preview o pilot para buyer o business");
 const root = realpathSync(process.env.UPDATES_ROOT);
 const keyPath = realpathSync(process.env.AG95_PRIVATE_KEY);
 if (keyPath.startsWith(root + "/")) throw Error("La clave debe estar fuera del volumen de lectura");
@@ -32,10 +33,12 @@ function runtimeVersion() {
   ).runtimeVersion;
 }
 const origin = process.env.AG95_UPDATES_ORIGIN;
+const pilotAccess = channel === "pilot" ? process.env.AG95_PILOT_ACCESS : undefined;
+const base = channel === "pilot" ? origin + "/pilot/" + pilotAccess : origin;
 const config = JSON.parse(run("expo", ["config", "--json"]));
 if (
   config.android.package !== "com.eavlabs.agestyles." + app + "lab" ||
-  config.updates?.url !== origin + "/" + app + "/manifest" ||
+  config.updates?.url !== base + "/" + app + "/manifest" ||
   config.runtimeVersion?.policy !== "fingerprint"
 )
   throw Error("Aplicación o configuración incorrecta");
@@ -46,7 +49,10 @@ if (
 )
   throw Error("Certificado incorrecto");
 const runtime = runtimeVersion();
-if (process.env.AG95_APK_RUNTIME !== runtime && origin !== "https://updates.invalid")
+if (
+  process.env.AG95_APK_RUNTIME !== runtime &&
+  (channel === "pilot" || origin !== "https://updates.invalid")
+)
   throw Error("Se requiere la huella exacta de la APK instalada");
 const dir = mkdtempSync(join(tmpdir(), "ag95-export-"));
 try {
@@ -59,6 +65,7 @@ try {
     runtime,
     dir,
     origin,
+    pilotAccess,
     expoClient: JSON.parse(run("expo", ["config", "--type", "public", "--json"])),
     key: readFileSync(keyPath),
   });

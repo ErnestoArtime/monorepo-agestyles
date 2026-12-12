@@ -15,6 +15,11 @@ module.exports = function configureUpdates(config, app, appDir) {
   ) {
     throw Error("AG-95 requiere origen HTTPS, canal privado y certificado de la aplicación");
   }
+  const access = process.env.AG95_PILOT_ACCESS;
+  if (channel === "pilot" && !/^[a-f0-9]{64}$/.test(access ?? "")) {
+    throw Error("Falta el acceso de lectura del piloto");
+  }
+  const base = channel === "pilot" ? origin + "/pilot/" + access : origin;
   const path = resolve(certificate);
   const cert = new X509Certificate(readFileSync(path));
   if (
@@ -28,7 +33,7 @@ module.exports = function configureUpdates(config, app, appDir) {
     runtimeVersion: { policy: "fingerprint" },
     updates: {
       enabled: true,
-      url: origin + "/" + app + "/manifest",
+      url: base + "/" + app + "/manifest",
       checkAutomatically: "ON_ERROR_RECOVERY",
       fallbackToCacheTimeout: 0,
       requestHeaders: { "expo-channel-name": channel },

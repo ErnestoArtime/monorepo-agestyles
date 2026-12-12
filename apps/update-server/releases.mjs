@@ -52,10 +52,23 @@ export function loadRelease(root, app, runtime, channel, checkAssets = false, re
   return { body, signature, manifest };
 }
 
-export function publish({ root, app, runtime, channel, origin, dir, key, expoClient }) {
+export function publish({
+  root,
+  app,
+  runtime,
+  channel,
+  origin,
+  dir,
+  key,
+  expoClient,
+  pilotAccess,
+}) {
   checkScope(app, runtime, channel);
   if (new URL(origin).protocol !== "https:" || new URL(origin).origin !== origin)
     throw Error("Origen HTTPS inválido");
+  if (pilotAccess !== undefined && !/^[a-f0-9]{64}$/.test(pilotAccess))
+    throw Error("Acceso de lectura inválido");
+  const assetBase = pilotAccess ? origin + "/pilot/" + pilotAccess : origin;
   const base = realpathSync(dir);
   const metadata = JSON.parse(readFileSync(join(base, "metadata.json"), "utf8"));
   const android = metadata.fileMetadata.android;
@@ -86,7 +99,7 @@ export function publish({ root, app, runtime, channel, origin, dir, key, expoCli
       key: createHash("md5").update(bytes).digest("hex"),
       fileExtension,
       contentType,
-      url: origin + "/" + app + "/assets/" + hash,
+      url: assetBase + "/" + app + "/assets/" + hash,
     };
   }
   const manifest = {

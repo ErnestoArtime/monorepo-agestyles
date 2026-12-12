@@ -1,0 +1,109 @@
+import { createReadStream, readFileSync, statSync } from "node:fs";
+import { createHash, timingSafeEqual } from "node:crypto";
+import { createServer } from "node:http";
+import { join } from "node:path";
+import { pathToFileURL } from "node:url";
+import { server } from "./server.mjs";
+
+function matches(token, expected) {
+  const hash = createHash("sha256").update(token).digest();
+  return (
+    typeof expected === "string" &&
+    /^[a-f0-9]{64}$/.test(expected) &&
+    timingSafeEqual(hash, Buffer.from(expected, "hex"))
+  );
+}
+
+function download(req, res, file) {
+  const { size } = statSync(file);
+  const range = req.headers.range;
+  const match = range?.match(/^bytes=(\d+)-(\d*)$/);
+  const start = Number(match?.[1] ?? 0);
+  const end = match?.[2] ? Math.min(Number(match[2]), size - 1) : size - 1;
+  if (range && (!match || start > end)) {
+    res.writeHead(416, { "Content-Range": "bytes */" + size });
+    return res.end();
+  }
+  res.setHeader("Content-Type", "application/vnd.android.package-archive");
+  res.setHeader("Content-Length", end - start + 1);
+  res.setHeader("Accept-Ranges", "bytes");
+  if (range) {
+    res.statusCode = 206;
+    res.setHeader("Content-Range", `bytes ${start}-${end}/${size}`);
+  }
+  if (req.method === "HEAD") return res.end();
+  const stream = createReadStream(file, { start, end });
+  stream.on("error", () => res.destroy());
+  res.on("close", () => stream.destroy());
+  stream.pipe(res);
+}
+
+// Only the pilot façade is reachable from the tunnel. All writes stay local.
+export function pilot(root) {
+  const updates = server(root);
+  return createServer((req, res) => {
+    const reject = () => {
+      res.writeHead(404);
+      res.end();
+    };
+    res.setHeader("Cache-Control", "private, no-store");
+    res.setHeader("X-Robots-Tag", "noindex, nofollow");
+    res.setHeader("Referrer-Policy", "no-referrer");
+    res.setHeader("X-Content-Type-Options", "nosniff");
+    try {
+      if (req.method !== "GET" && req.method !== "HEAD") return reject();
+      if (req.url === "/healthz") return res.end("ok");
+      const apk = req.url.match(/^\/download\/([a-f0-9]{48})\/(buyer|business)\.apk$/);
+      const route = req.url.match(
+        /^\/pilot\/([a-f0-9]{64})\/(buyer|business)\/(config|manifest|assets\/[\w-]{43})$/,
+      );
+      if (!apk && !route) return reject();
+      const [, token, app, resource] = apk ?? route;
+      const dir = join(root, app);
+      const access = JSON.parse(readFileSync(join(dir, "access.json"), "utf8"));
+      if (apk) {
+        if (!matches(token, access.downloadHash) || !(Date.now() < access.expiresAt))
+          return reject();
+        return download(req, res, join(dir, "pilot.apk"));
+      }
+      if (!matches(token, access.readHash) || req.method !== "GET") return reject();
+      if (resource === "config") {
+        const config = JSON.parse(readFileSync(join(dir, "config.json"), "utf8"));
+        if (
+          !Number.isSafeInteger(config.revision) ||
+          config.revision < 1 ||
+          !(
+            config.notice === null ||
+            (typeof config.notice === "string" && config.notice.length <= 200)
+          ) ||
+          typeof config.otaEnabled !== "boolean"
+        )
+          return reject();
+        const body = JSON.stringify({
+          appId: app,
+          platform: "android",
+          schemaVersion: 1,
+          ttlSeconds: 60,
+          revision: config.revision,
+          notice: config.notice,
+          otaEnabled: config.otaEnabled,
+        });
+        const tag = '"' + createHash("sha256").update(body).digest("hex") + '"';
+        res.setHeader("ETag", tag);
+        if (req.headers["if-none-match"] === tag) {
+          res.statusCode = 304;
+          return res.end();
+        }
+        res.setHeader("Content-Type", "application/json");
+        return res.end(body);
+      }
+      if (resource === "manifest" && req.headers["expo-channel-name"] !== "pilot") return reject();
+      req.url = "/" + app + "/" + resource;
+      updates.emit("request", req, res);
+    } catch {
+      reject();
+    }
+  });
+}
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href)
+  pilot(process.env.UPDATES_ROOT ?? "/data").listen(19296, "127.0.0.1");

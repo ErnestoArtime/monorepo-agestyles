@@ -9,7 +9,13 @@ checkScope(app, runtime, channel);
 const certificate = new X509Certificate(
   readFileSync(process.env["AG95_" + app.toUpperCase() + "_CERTIFICATE"]),
 );
-const local = "http://127.0.0.1:19295";
+const access = process.env.AG95_PILOT_ACCESS;
+const origin = process.env.AG95_UPDATES_ORIGIN;
+if (access && (origin !== "https://updates.eav-labs.com" || !/^[a-f0-9]{64}$/.test(access)))
+  throw Error("Origen del piloto inválido");
+const prefix = access ? "/pilot/" + access : "";
+const local = access && channel === "pilot" ? origin + prefix : "http://127.0.0.1:19295";
+const get = (path, headers) => fetch(local + path, { headers, redirect: "error" });
 const headers = {
   "expo-protocol-version": "1",
   "expo-platform": "android",
@@ -18,7 +24,7 @@ const headers = {
   "expo-expect-signature": 'sig, keyid="main", alg="rsa-v1_5-sha256"',
   accept: "application/expo+json",
 };
-const response = await fetch(local + "/" + app + "/manifest", { headers });
+const response = await get("/" + app + "/manifest", headers);
 assert.equal(response.status, 200);
 const bytes = Buffer.from(await response.arrayBuffer());
 const signature = response.headers.get("expo-signature")?.match(/sig="([^"]+)"/)?.[1];
@@ -32,15 +38,13 @@ assert.equal(manifest.runtimeVersion, runtime);
 let total = 0;
 for (const asset of [manifest.launchAsset, ...manifest.assets]) {
   const path = "/" + app + "/assets/" + asset.hash;
-  assert.equal(asset.url, process.env.AG95_UPDATES_ORIGIN + path);
-  const result = await fetch(local + path);
+  assert.ok(asset.url === origin + prefix + path, "URL de recurso ajena a la aplicación");
+  const result = await get(path);
   assert.equal(result.status, 200);
   const data = Buffer.from(await result.arrayBuffer());
   assert.equal(createHash("sha256").update(data).digest("base64url"), asset.hash);
   total += data.length;
 }
-const current = await fetch(local + "/" + app + "/manifest", {
-  headers: { ...headers, "expo-current-update-id": id },
-});
+const current = await get("/" + app + "/manifest", { ...headers, "expo-current-update-id": id });
 assert.equal(current.status, 204);
 console.log({ app, runtime, id, assets: manifest.assets.length, total });
