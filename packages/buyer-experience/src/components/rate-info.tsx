@@ -1,84 +1,113 @@
 import { Icon } from "@agestyles/icons";
 import { useUiTheme } from "@agestyles/ui-native";
-import React, { useState } from "react";
-import { Platform, Pressable, StyleSheet, Text, View } from "react-native";
+import React, { useEffect, useRef, useState } from "react";
+import {
+  Modal,
+  Platform,
+  Pressable,
+  StyleSheet,
+  Text,
+  View,
+  useWindowDimensions,
+} from "react-native";
 
-/**
- * A small «i» that explains where a CUP reference comes from («Tasa informativa · Fuente:
- * elTOQUE · fecha») only when asked, instead of repeating that line on every price. The source
- * stays one tap away, as elTOQUE's licence (CC BY 4.0) asks. On the web it is a small floating
- * card that opens under the pointer (or on click) without moving the page; on phones it opens
- * under the price.
- */
 export function RateInfo({
   text,
   children,
   align = "flex-end",
 }: {
   text: string;
-  /** What the «i» sits next to (the CUP amount), so it reads as one line with it. */
   children?: React.ReactNode;
   align?: "flex-end" | "flex-start";
 }) {
   const { color } = useUiTheme();
-  const [open, setOpen] = useState(false);
-  const web = Platform.OS === "web";
+  const anchor = useRef<View>(null);
+  const [position, setPosition] = useState<{ x: number; y: number } | null>(null);
+  const { width, height } = useWindowDimensions();
+  const close = () => setPosition(null);
+  const size = Math.min(265, width - 32);
+  useEffect(() => {
+    if (!position || Platform.OS !== "web") return;
+    window.addEventListener("scroll", close, true);
+    window.addEventListener("wheel", close, true);
+    return () => {
+      window.removeEventListener("scroll", close, true);
+      window.removeEventListener("wheel", close, true);
+    };
+  }, [position]);
+  useEffect(() => {
+    setPosition(null);
+  }, [width, height, text]);
   return (
-    <View style={[styles.wrap, { alignItems: align }, web && open && styles.raised]}>
+    <View style={{ alignItems: align }}>
       <View style={styles.row}>
         {children}
         <Pressable
-          onPress={() => setOpen((value) => !value)}
-          onHoverIn={web ? () => setOpen(true) : undefined}
-          onHoverOut={web ? () => setOpen(false) : undefined}
-          accessibilityRole="button"
+          ref={anchor}
           accessibilityLabel="Información sobre la tasa de cambio"
-          accessibilityState={{ expanded: open }}
-          hitSlop={10}
-          style={({ pressed }) => [styles.button, pressed && { opacity: 0.6 }]}
+          accessibilityRole="button"
+          accessibilityState={{ expanded: !!position }}
+          hitSlop={8}
+          style={styles.button}
+          onPress={() =>
+            position
+              ? close()
+              : anchor.current?.measureInWindow((x, y, w, h) =>
+                  setPosition({ x: x + w / 2, y: y + h / 2 }),
+                )
+          }
         >
-          <Icon name="info" size={15} color={open ? color.action : color.muted} />
+          <Icon name="info" size={16} color={position ? color.action : color.muted} />
         </Pressable>
       </View>
-      {open && web ? (
-        <View
-          role="tooltip"
-          pointerEvents="none"
-          style={[
-            styles.popover,
-            align === "flex-end" ? { right: 0 } : { left: 0 },
-            { backgroundColor: color.surface, borderColor: color.border },
-          ]}
-        >
-          <Text style={[styles.popoverText, { color: color.text }]}>{text}</Text>
-        </View>
-      ) : open ? (
-        <Text style={[styles.text, { color: color.muted }]}>{text}</Text>
-      ) : null}
+      {position && (
+        <Modal transparent animationType="none" visible onRequestClose={close}>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Cerrar información"
+            style={{ flex: 1 }}
+            onPress={close}
+            onTouchMove={close}
+          >
+            <View
+              role="tooltip"
+              style={[
+                styles.popover,
+                {
+                  width: size,
+                  left: Math.min(width - size - 16, Math.max(16, position.x - size / 2)),
+                  ...(position.y > height / 2
+                    ? { bottom: height - position.y + 19 }
+                    : { top: position.y + 19 }),
+                  backgroundColor: color.surface,
+                  borderColor: color.border,
+                },
+              ]}
+            >
+              <Text style={{ fontWeight: "600", color: color.text, fontSize: 14 }}>
+                Tasa de cambio
+              </Text>
+              <Text style={{ fontSize: 13, lineHeight: 19, color: color.muted }}>{text}</Text>
+            </View>
+          </Pressable>
+        </Modal>
+      )}
     </View>
   );
 }
-
 const styles = StyleSheet.create({
-  wrap: { gap: 2 },
-  row: { flexDirection: "row", alignItems: "center", gap: 4 },
-  button: { width: 22, height: 22, alignItems: "center", justifyContent: "center" },
-  text: { fontSize: 11, lineHeight: 15 },
-  raised: { zIndex: 20 },
+  row: { flexDirection: "row", alignItems: "center", gap: 3 },
+  button: { width: 26, height: 26, alignItems: "center", justifyContent: "center" },
   popover: {
     position: "absolute",
-    top: "100%",
-    marginTop: 6,
-    width: 240,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-    borderRadius: 10,
+    gap: 5,
+    padding: 14,
+    borderRadius: 14,
     borderWidth: 1,
+    elevation: 9,
     shadowColor: "#000",
-    shadowOpacity: 0.22,
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.16,
     shadowRadius: 14,
-    shadowOffset: { width: 0, height: 6 },
-    zIndex: 20,
   },
-  popoverText: { fontSize: 12, lineHeight: 17 },
 });

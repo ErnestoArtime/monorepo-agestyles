@@ -1,10 +1,14 @@
 import { AppVersion } from "@agestyles/app-updates";
 import { Icon, type IconName } from "@agestyles/icons";
 import { SearchField } from "@agestyles/ui-native";
-import { DrawerContentComponentProps, DrawerContentScrollView } from "@react-navigation/drawer";
-import { useRouter, type Href } from "expo-router";
-import React, { useMemo, useState } from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import {
+  DrawerContentComponentProps,
+  DrawerContentScrollView,
+  useDrawerStatus,
+} from "@react-navigation/drawer";
+import { useGlobalSearchParams, useSegments, usePathname, useRouter, type Href } from "expo-router";
+import React, { useMemo, useState, useEffect, useRef } from "react";
+import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { Colors } from "../constants/theme";
 import { useCustomer } from "../context/customer-context";
 import { useHasCountryChoice } from "../context/region-context";
@@ -13,7 +17,7 @@ import { useColorScheme } from "../hooks/use-color-scheme";
 import { useTopCategories } from "../hooks/use-top-categories";
 import { CurrencySwitch } from "./currency-switch";
 import { RegionSelector } from "./region-selector";
-import { buyerExit, buyerHref, buyerPath } from "../config";
+import { buyerExit, buyerHref, buyerPath, buyerPathname } from "../config";
 
 const HOME = "/(drawer)/(tabs)/(home)";
 
@@ -32,6 +36,58 @@ export function DrawerContent(props: DrawerContentComponentProps) {
   const [query, setQuery] = useState("");
   // Main categories open in place (several at once) without closing the menu.
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
+  const [categoriesOpen, setCategoriesOpen] = useState(false);
+  const drawerOpen = useDrawerStatus() === "open";
+  const scroll = useRef<ScrollView>(null);
+  const content = useRef<View>(null);
+  const selectedRef = useRef<View>(null);
+  const path = buyerPathname(usePathname());
+  const params = useGlobalSearchParams<{ filtro?: string; ids?: string }>();
+  const categoryId =
+    path === "/" && params.filtro === "categoria" ? params.ids?.split(",")[0] : undefined;
+  const scrolled = useRef<string | null>(null);
+  const isCart = (useSegments() as readonly string[]).includes("(cart)");
+  const active = isCart
+    ? "Carrito"
+    : path.startsWith("/account/orders")
+      ? "Mis pedidos"
+      : path === "/account/login"
+        ? "Iniciar sesión"
+        : path.startsWith("/account")
+          ? "Mi cuenta"
+          : path === "/favorites"
+            ? "Favoritos"
+            : path === "/stores" || params.filtro === "tienda"
+              ? "Tiendas"
+              : params.filtro === "novedades"
+                ? "Novedades"
+                : path === "/" && !params.filtro
+                  ? "Inicio"
+                  : !categoryId && (path === "/" || path.startsWith("/product/"))
+                    ? "Todos los productos"
+                    : null;
+  useEffect(() => {
+    if (!drawerOpen || !categoryId) return;
+    setCategoriesOpen(true);
+    const parent = topCategories.find((c) => c.children.some((child) => child.id === categoryId));
+    if (parent) setExpanded((previous) => new Set(previous).add(parent.id));
+  }, [drawerOpen, categoryId, topCategories]);
+  useEffect(() => {
+    if (!drawerOpen) {
+      scrolled.current = null;
+      return;
+    }
+    const key = categoryId ?? active;
+    if (!key || scrolled.current === key) return;
+    const frame = requestAnimationFrame(() => {
+      if (!content.current || !selectedRef.current) return;
+      selectedRef.current.measureLayout(content.current, (_, y) => {
+        scrolled.current = key;
+        scroll.current?.scrollTo({ y: Math.max(0, y - 76), animated: false });
+      });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [drawerOpen, active, categoryId, topCategories, categoriesOpen, expanded]);
   const toggleCategory = (id: string) =>
     setExpanded((current) => {
       const next = new Set(current);
@@ -51,12 +107,20 @@ export function DrawerContent(props: DrawerContentComponentProps) {
   const item = (label: string, onPress: () => void, icon?: Parameters<typeof Icon>[0]["name"]) => (
     <Pressable
       key={label}
+      ref={active === label ? selectedRef : undefined}
+      accessibilityState={{ selected: active === label }}
       onPress={onPress}
       accessibilityRole="link"
-      style={({ pressed }) => [styles.item, pressed && { backgroundColor: colors.surfaceMuted }]}
+      style={({ pressed }) => [
+        styles.item,
+        active === label && styles.active,
+        pressed && { backgroundColor: colors.surfaceMuted },
+      ]}
     >
-      {icon ? <Icon name={icon} size={18} color={colors.icon} /> : null}
-      <Text style={styles.itemText}>{label}</Text>
+      {icon ? (
+        <Icon name={icon} size={18} color={active === label ? colors.tint : colors.icon} />
+      ) : null}
+      <Text style={[styles.itemText, active === label && styles.activeText]}>{label}</Text>
     </Pressable>
   );
 
@@ -67,8 +131,8 @@ export function DrawerContent(props: DrawerContentComponentProps) {
   ];
 
   return (
-    <DrawerContentScrollView {...props}>
-      <View style={styles.container}>
+    <DrawerContentScrollView {...props} ref={scroll}>
+      <View ref={content} collapsable={false} style={styles.container}>
         <Text style={styles.title} accessibilityRole="header">
           Menú principal
         </Text>
@@ -115,70 +179,104 @@ export function DrawerContent(props: DrawerContentComponentProps) {
 
         {topCategories.length ? (
           <View style={styles.section} accessibilityLabel="Categorías de productos">
-            <Text style={styles.heading}>Categorías</Text>
-            {topCategories.map((category) => {
-              const hasChildren = category.children.length > 0;
-              const isOpen = expanded.has(category.id);
-              const filterBy = (target: { name: string; ids: string[] }) =>
-                go({
-                  pathname: buyerPath(HOME),
-                  params: { filtro: "categoria", nombre: target.name, ids: target.ids.join(",") },
-                });
-              return (
-                <View key={category.id}>
-                  <View style={styles.categoryRow}>
-                    <Pressable
-                      onPress={() => filterBy(category)}
-                      accessibilityRole="link"
-                      accessibilityLabel={`${category.name}, ver todo`}
-                      style={({ pressed }) => [
-                        styles.categoryName,
-                        pressed && { backgroundColor: colors.surfaceMuted },
-                      ]}
-                    >
-                      <Text style={styles.itemText}>{category.name}</Text>
-                    </Pressable>
-                    {hasChildren ? (
-                      // Opens the group inside the menu: the menu stays open to pick a subcategory.
+            <Pressable
+              accessibilityRole="button"
+              accessibilityState={{ expanded: categoriesOpen }}
+              onPress={() => setCategoriesOpen((v) => !v)}
+              style={styles.categoryRow}
+            >
+              <Text style={[styles.heading, { flex: 1 }, categoryId && styles.activeText]}>
+                Categorías
+              </Text>
+              <View style={styles.chevron}>
+                <Icon
+                  name={categoriesOpen ? "chevronUp" : "chevronDown"}
+                  size={18}
+                  color={colors.icon}
+                />
+              </View>
+            </Pressable>
+            {categoriesOpen &&
+              topCategories.map((category) => {
+                const hasChildren = category.children.length > 0;
+                const isOpen = expanded.has(category.id);
+                const filterBy = (target: { name: string; ids: string[] }) =>
+                  go({
+                    pathname: buyerPath(HOME),
+                    params: { filtro: "categoria", nombre: target.name, ids: target.ids.join(",") },
+                  });
+                return (
+                  <View key={category.id}>
+                    <View style={styles.categoryRow}>
                       <Pressable
-                        onPress={() => toggleCategory(category.id)}
-                        accessibilityRole="button"
-                        accessibilityState={{ expanded: isOpen }}
-                        accessibilityLabel={`${category.name}: ${isOpen ? "plegar" : "desplegar"} subcategorías`}
-                        hitSlop={4}
+                        ref={categoryId === category.id ? selectedRef : undefined}
+                        accessibilityState={{ selected: categoryId === category.id }}
+                        onPress={() => filterBy(category)}
+                        accessibilityRole="link"
+                        accessibilityLabel={`${category.name}, ver todo`}
                         style={({ pressed }) => [
-                          styles.chevron,
+                          categoryId === category.id && styles.active,
+                          styles.categoryName,
                           pressed && { backgroundColor: colors.surfaceMuted },
                         ]}
                       >
-                        <Icon
-                          name={isOpen ? "chevronUp" : "chevronDown"}
-                          size={18}
-                          color={colors.icon}
-                        />
+                        <Text
+                          style={[styles.itemText, categoryId === category.id && styles.activeText]}
+                        >
+                          {category.name}
+                        </Text>
                       </Pressable>
-                    ) : null}
-                  </View>
-                  {hasChildren && isOpen ? (
-                    <View style={styles.children}>
-                      {category.children.map((child) => (
+                      {hasChildren ? (
+                        // Opens the group inside the menu: the menu stays open to pick a subcategory.
                         <Pressable
-                          key={child.id}
-                          onPress={() => filterBy(child)}
-                          accessibilityRole="link"
+                          onPress={() => toggleCategory(category.id)}
+                          accessibilityRole="button"
+                          accessibilityState={{ expanded: isOpen }}
+                          accessibilityLabel={`${category.name}: ${isOpen ? "plegar" : "desplegar"} subcategorías`}
+                          hitSlop={4}
                           style={({ pressed }) => [
-                            styles.item,
+                            styles.chevron,
                             pressed && { backgroundColor: colors.surfaceMuted },
                           ]}
                         >
-                          <Text style={styles.childText}>{child.name}</Text>
+                          <Icon
+                            name={isOpen ? "chevronUp" : "chevronDown"}
+                            size={18}
+                            color={colors.icon}
+                          />
                         </Pressable>
-                      ))}
+                      ) : null}
                     </View>
-                  ) : null}
-                </View>
-              );
-            })}
+                    {hasChildren && isOpen ? (
+                      <View style={styles.children}>
+                        {category.children.map((child) => (
+                          <Pressable
+                            key={child.id}
+                            ref={categoryId === child.id ? selectedRef : undefined}
+                            accessibilityState={{ selected: categoryId === child.id }}
+                            onPress={() => filterBy(child)}
+                            accessibilityRole="link"
+                            style={({ pressed }) => [
+                              categoryId === child.id && styles.active,
+                              styles.item,
+                              pressed && { backgroundColor: colors.surfaceMuted },
+                            ]}
+                          >
+                            <Text
+                              style={[
+                                styles.childText,
+                                categoryId === child.id && styles.activeText,
+                              ]}
+                            >
+                              {child.name}
+                            </Text>
+                          </Pressable>
+                        ))}
+                      </View>
+                    ) : null}
+                  </View>
+                );
+              })}
           </View>
         ) : null}
 
@@ -213,6 +311,7 @@ export function DrawerContent(props: DrawerContentComponentProps) {
 
         <View style={styles.section} accessibilityLabel="Tu cuenta">
           <Text style={styles.heading}>Tu cuenta</Text>
+          {item("Carrito", () => go(buyerHref("/(drawer)/(tabs)/(cart)")), "shoppingCart")}
           {item("Favoritos", () => go(buyerHref("/(drawer)/(tabs)/favorites")), "heart")}
           {item("Mis pedidos", () => go(buyerHref("/(drawer)/(tabs)/account/orders")), "package")}
           {customer
@@ -238,7 +337,13 @@ export function DrawerContent(props: DrawerContentComponentProps) {
 
 const createStyles = (colors: (typeof Colors)[keyof typeof Colors]) =>
   StyleSheet.create({
-    container: { flex: 1, paddingHorizontal: 8, paddingBottom: 24 },
+    active: {
+      backgroundColor: colors.surfaceMuted,
+      borderLeftWidth: 3,
+      borderLeftColor: colors.tint,
+    },
+    activeText: { color: colors.tint, fontWeight: "700" },
+    container: { paddingHorizontal: 8, paddingBottom: 24 },
     title: {
       color: colors.text,
       fontSize: 20,

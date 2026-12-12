@@ -1,6 +1,17 @@
 import { Icon } from "@agestyles/icons";
 import React from "react";
-import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import {
+  Animated,
+  Easing,
+  useWindowDimensions,
+  Modal,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+} from "react-native";
+import { useReducedMotion } from "./motion";
 import { Button } from "./components";
 import { useUiTheme } from "./theme";
 
@@ -15,6 +26,7 @@ export function BottomSheet({
   title,
   children,
   footer,
+  compactHeader = false,
 }: {
   visible: boolean;
   onClose: () => void;
@@ -22,10 +34,28 @@ export function BottomSheet({
   children: React.ReactNode;
   /** Sticky actions under the scrollable content (e.g. «Añadir al carrito»). */
   footer?: React.ReactNode;
+  compactHeader?: boolean;
 }) {
   const { color } = useUiTheme();
+  const { height } = useWindowDimensions();
+  const reduced = useReducedMotion();
+  const progress = React.useRef(new Animated.Value(0)).current;
+  React.useEffect(() => {
+    if (!visible) {
+      progress.setValue(0);
+      return;
+    }
+    const show = Animated.timing(progress, {
+      toValue: 1,
+      duration: reduced ? 0 : 420,
+      easing: Easing.bezier(0.22, 0.74, 0.27, 1),
+      useNativeDriver: true,
+    });
+    show.start();
+    return () => show.stop();
+  }, [visible, progress, reduced]);
   return (
-    <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
+    <Modal visible={visible} transparent animationType="none" onRequestClose={onClose}>
       <View style={styles.backdropHost}>
         <Pressable
           style={[StyleSheet.absoluteFill, styles.backdrop]}
@@ -33,9 +63,28 @@ export function BottomSheet({
           accessibilityRole="button"
           accessibilityLabel="Cerrar"
         />
-        <View accessibilityViewIsModal style={[styles.sheet, { backgroundColor: color.surface }]}>
+        <Animated.View
+          accessibilityViewIsModal
+          style={[
+            styles.sheet,
+            {
+              backgroundColor: color.surface,
+              transform: [
+                {
+                  translateY: progress.interpolate({
+                    inputRange: [0, 1],
+                    outputRange: [height, 0],
+                  }),
+                },
+              ],
+            },
+          ]}
+        >
           <View style={[styles.handle, { backgroundColor: color.border }]} />
-          <View style={styles.sheetHeader}>
+          <View
+            style={compactHeader ? styles.overlayHeader : styles.sheetHeader}
+            pointerEvents="box-none"
+          >
             {title ? (
               <Text accessibilityRole="header" style={[styles.sheetTitle, { color: color.text }]}>
                 {title}
@@ -48,7 +97,16 @@ export function BottomSheet({
               accessibilityRole="button"
               accessibilityLabel="Cerrar"
               hitSlop={10}
-              style={styles.close}
+              style={[
+                styles.close,
+                compactHeader && {
+                  backgroundColor: color.surface,
+                  borderRadius: 22,
+                  elevation: 2,
+                  borderWidth: 1,
+                  borderColor: color.border,
+                },
+              ]}
             >
               <Icon name="close" size={22} color={color.text} />
             </Pressable>
@@ -57,7 +115,7 @@ export function BottomSheet({
           {footer ? (
             <View style={[styles.sheetFooter, { borderTopColor: color.border }]}>{footer}</View>
           ) : null}
-        </View>
+        </Animated.View>
       </View>
     </Modal>
   );
@@ -124,6 +182,7 @@ const styles = StyleSheet.create({
     paddingTop: 8,
   },
   handle: { alignSelf: "center", width: 40, height: 4, borderRadius: 2, marginBottom: 4 },
+  overlayHeader: { position: "absolute", right: 23, top: 23, zIndex: 10 },
   sheetHeader: {
     minHeight: 44,
     paddingHorizontal: 16,

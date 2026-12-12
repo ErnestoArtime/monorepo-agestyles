@@ -7,13 +7,14 @@ import { useOptionalNotifications } from "@agestyles/features-notifications";
 import {
   useToast,
   AppSwitch,
+  ConfirmDialog,
   SkeletonBlock,
   SkeletonCards,
   SkeletonRows,
 } from "@agestyles/ui-native";
 import { router, useLocalSearchParams } from "expo-router";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Alert, Platform, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { FormField } from "../../../../components/account/form-field";
 import { OrderGroupRow } from "../../../../components/account/order-group-row";
 import { AddressForm } from "../../../../components/checkout/address-form";
@@ -48,27 +49,11 @@ function initials(name: string, email: string) {
   return letters.join("").toUpperCase();
 }
 
-function notify(title: string, message: string) {
-  if (Platform.OS === "web") {
-    if (typeof window !== "undefined") window.alert(`${title}\n\n${message}`);
-  } else Alert.alert(title, message);
-}
-
-function confirmDelete(message: string): Promise<boolean> {
-  if (Platform.OS === "web")
-    return Promise.resolve(typeof window === "undefined" || window.confirm(message));
-  return new Promise((resolve) =>
-    Alert.alert("Eliminar dirección", message, [
-      { text: "Cancelar", style: "cancel", onPress: () => resolve(false) },
-      { text: "Eliminar", style: "destructive", onPress: () => resolve(true) },
-    ]),
-  );
-}
-
 /**
  * «Mi cuenta»: account sidebar on wide browsers and summary first on phones.
  */
 export default function AccountScreen() {
+  const toast = useToast();
   const { customer, loading, logout } = useCustomer();
   const colors = Colors[useColorScheme() ?? "light"];
   const styles = useMemo(() => createStyles(colors), [colors]);
@@ -98,7 +83,7 @@ export default function AccountScreen() {
     try {
       await logout();
     } catch {
-      notify("No se pudo cerrar sesión", "Verifica tu conexión e inténtalo de nuevo.");
+      toast.show("No se pudo cerrar sesión. Comprueba tu conexión.", "error");
     } finally {
       setSigningOut(false);
     }
@@ -501,6 +486,8 @@ function AddressesSection({
   book: ReturnType<typeof useSavedAddresses>;
 }) {
   const { customer } = useCustomer();
+  const [deleting, setDeleting] = useState<SavedAddress | null>(null);
+  const [changing, setChanging] = useState<string | null>(null);
   const [editing, setEditing] = useState<SavedAddress | "new" | null>(null);
   const [fields, setFields] = useState<AddressFields>(EMPTY_ADDRESS);
   const [label, setLabel] = useState("");
@@ -555,18 +542,35 @@ function AddressesSection({
   };
 
   const remove = async (item: SavedAddress) => {
-    if (!(await confirmDelete(`¿Eliminar la dirección «${item.address_name || item.address_1}»?`)))
-      return;
+    setDeleting(null);
     try {
       await book.remove(item.id);
       toast.show("Dirección eliminada");
     } catch {
-      notify("No se pudo eliminar", "Inténtalo de nuevo en unos segundos.");
+      toast.show("No se pudo eliminar la dirección. Vuelve a intentarlo.", "error");
     }
   };
 
   return (
     <View style={styles.stack}>
+      <ConfirmDialog
+        visible={!!deleting}
+        title="Eliminar dirección"
+        tone="warning"
+        message={
+          "Se quitará de tu cuenta la dirección «" +
+          (deleting?.address_name || deleting?.address_1 || "") +
+          "»."
+        }
+        onClose={() => setDeleting(null)}
+        primary={{
+          label: "Eliminar dirección",
+          onPress: () => {
+            if (deleting) void remove(deleting);
+          },
+        }}
+        secondary={{ label: "Cancelar", onPress: () => setDeleting(null) }}
+      />
       <View style={[styles.heading, styles.headingRow]}>
         <View style={styles.flex}>
           {isWideWeb && <Text style={styles.h1}>Direcciones de entrega</Text>}
@@ -665,16 +669,28 @@ function AddressesSection({
                 {!item.is_default_shipping ? (
                   <Pressable
                     accessibilityRole="button"
-                    onPress={() =>
-                      void book
-                        .makeDefault(item.id)
-                        .catch(() => notify("No se pudo cambiar", "Inténtalo de nuevo."))
-                    }
+                    disabled={!!changing}
+                    onPress={async () => {
+                      setChanging(item.id);
+                      try {
+                        await book.makeDefault(item.id);
+                        toast.show("Dirección principal actualizada");
+                      } catch {
+                        toast.show(
+                          "No se pudo cambiar la dirección principal. Vuelve a intentarlo.",
+                          "error",
+                        );
+                      } finally {
+                        setChanging(null);
+                      }
+                    }}
                   >
-                    <Text style={styles.link}>Hacer principal</Text>
+                    <Text style={styles.link}>
+                      {changing === item.id ? "Guardando…" : "Hacer principal"}
+                    </Text>
                   </Pressable>
                 ) : null}
-                <Pressable accessibilityRole="button" onPress={() => void remove(item)}>
+                <Pressable accessibilityRole="button" onPress={() => setDeleting(item)}>
                   <Text style={styles.danger}>Eliminar</Text>
                 </Pressable>
               </View>

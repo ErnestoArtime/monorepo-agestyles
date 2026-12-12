@@ -1,9 +1,11 @@
 import { Icon } from "@agestyles/icons";
-import { PillGroup, useUiTheme } from "@agestyles/ui-native";
+import { PillGroup, useUiTheme, useReducedMotion } from "@agestyles/ui-native";
 import React from "react";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import {
   Modal,
+  Animated,
+  Easing,
   Platform,
   Pressable,
   ScrollView,
@@ -149,6 +151,23 @@ export function FilterPanel({
 }) {
   const { color } = useUiTheme();
   const { width } = useWindowDimensions();
+  const reduced = useReducedMotion();
+  const panelWidth = Math.min(420, Math.round(width * 0.88));
+  const progress = React.useRef(new Animated.Value(0)).current;
+  React.useEffect(() => {
+    if (!visible) {
+      progress.setValue(0);
+      return;
+    }
+    const animation = Animated.timing(progress, {
+      toValue: 1,
+      duration: reduced ? 0 : 300,
+      easing: Easing.out(Easing.cubic),
+      useNativeDriver: true,
+    });
+    animation.start();
+    return () => animation.stop();
+  }, [visible, progress, reduced]);
   const insets = useSafeAreaInsets();
   // In a browser the bars belong to the browser itself.
   const top = Platform.OS === "web" ? 0 : insets.top;
@@ -161,7 +180,7 @@ export function FilterPanel({
       transparent
       statusBarTranslucent
       navigationBarTranslucent
-      animationType="fade"
+      animationType="none"
       onRequestClose={onClose}
     >
       <View style={styles.host}>
@@ -171,9 +190,23 @@ export function FilterPanel({
           accessibilityRole="button"
           accessibilityLabel="Cerrar filtros"
         />
-        <View
+        <Animated.View
           accessibilityViewIsModal
-          style={[styles.panel, { width: Math.min(420, width), backgroundColor: color.surface }]}
+          style={[
+            styles.panel,
+            {
+              width: panelWidth,
+              transform: [
+                {
+                  translateX: progress.interpolate({
+                    inputRange: [0, 1],
+                    outputRange: [panelWidth, 0],
+                  }),
+                },
+              ],
+              backgroundColor: color.surface,
+            },
+          ]}
         >
           <View style={[styles.header, { borderBottomColor: color.border, paddingTop: 20 + top }]}>
             <View style={styles.flex}>
@@ -213,7 +246,12 @@ export function FilterPanel({
                   accessibilityLabel="Categoría"
                   value={filters.category ?? "__all__"}
                   onChange={(value) =>
-                    set({ category: value === "__all__" ? null : value, color: null })
+                    set({
+                      category: value === "__all__" ? null : value,
+                      color: null,
+                      size: null,
+                      brand: null,
+                    })
                   }
                   options={[{ value: "__all__", label: "Todas" }, ...categories]}
                 />
@@ -290,7 +328,7 @@ export function FilterPanel({
               accessibilityRole="button"
               style={[styles.secondary, { borderColor: color.border }]}
             >
-              <Text style={[styles.secondaryText, { color: color.text }]}>Restablecer filtros</Text>
+              <Text style={[styles.secondaryText, { color: color.text }]}>Restablecer</Text>
             </Pressable>
             <Pressable
               onPress={onClose}
@@ -302,7 +340,7 @@ export function FilterPanel({
               </Text>
             </Pressable>
           </View>
-        </View>
+        </Animated.View>
       </View>
     </Modal>
   );
@@ -323,7 +361,7 @@ const styles = StyleSheet.create({
   title: { fontSize: 20, fontWeight: "700" },
   subtitle: { fontSize: 13, marginTop: 4 },
   close: { width: 36, height: 36, alignItems: "center", justifyContent: "center" },
-  body: { padding: 20, gap: 24 },
+  body: { padding: 16, gap: 18 },
   section: { gap: 10 },
   heading: { fontSize: 13, fontWeight: "700", textTransform: "uppercase", letterSpacing: 0.6 },
   priceRow: { flexDirection: "row", gap: 12 },

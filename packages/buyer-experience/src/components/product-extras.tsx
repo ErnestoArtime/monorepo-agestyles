@@ -47,7 +47,9 @@ export function StoreLink({
       style={[styles.link, inline && styles.linkInline]}
     >
       <Icon name="store" size={16} color={color.action} />
-      <Text style={[styles.linkText, { color: color.action }]}>{label ?? seller.name}</Text>
+      <Text numberOfLines={2} style={[styles.linkText, { color: color.action }]}>
+        {label ?? seller.name}
+      </Text>
       <Icon name="arrowRight" size={14} color={color.action} />
     </Pressable>
   );
@@ -116,10 +118,11 @@ export function ProductExtras({
     <View style={styles.extras}>
       {seller && sameStore.length ? (
         <FeaturedRow
-          title={`Más de ${seller.name}`}
+          title="Más de esta tienda"
+          hideStore
           cards={sameStore}
           tileWidth={isWideWeb ? 230 : 168}
-          action={<StoreLink seller={seller} label="Ver la tienda" />}
+          action={<StoreLink seller={seller} label="Ver tienda" />}
         />
       ) : null}
       {relatedOnly.length ? (
@@ -154,8 +157,8 @@ function RelatedTitle() {
 
 const styles = StyleSheet.create({
   link: { flexDirection: "row", alignItems: "center", gap: 6, alignSelf: "flex-start" },
-  linkInline: { alignSelf: "center" },
-  linkText: { fontSize: 14, fontWeight: "600" },
+  linkInline: { alignSelf: "stretch" },
+  linkText: { flexShrink: 1, fontSize: 14, fontWeight: "600" },
   extras: { marginTop: 12, paddingBottom: 12 },
   related: { marginTop: 26, gap: 6 },
   title: { fontSize: 21, fontWeight: "600", letterSpacing: -0.35, marginHorizontal: 16 },

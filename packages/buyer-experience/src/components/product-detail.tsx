@@ -3,6 +3,7 @@ import { ProductSkeleton } from "./product-skeleton";
 import { ShareButton } from "./share-button";
 import {
   useToast,
+  ConfirmDialog,
   BottomSheet,
   Button,
   PillGroup,
@@ -32,8 +33,6 @@ import { useRouter, type Href } from "expo-router";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ActivityIndicator,
-  Alert,
-  Platform,
   Linking,
   Modal,
   Pressable,
@@ -85,6 +84,7 @@ export function ProductDetail(
   const [offerId, setOfferId] = useState<string>();
   const [quantity, setQuantity] = useState(1);
   const [loading, setLoading] = useState(true);
+  const [purchaseError, setPurchaseError] = useState(false);
   const [adding, setAdding] = useState(false);
   const [error, setError] = useState<string | null>(null);
   // The shared toast (bottom of the screen, above the tab bar), like every other action.
@@ -271,9 +271,7 @@ export function ProductDetail(
       await addToCart(selectedOffer.id, quantity);
       if (props.layout === "sheet") props.onClose();
     } catch {
-      // The cart provider handles screen errors. Native sheets cover the global toast.
-      if (props.layout === "sheet" && Platform.OS !== "web")
-        Alert.alert("No se pudo añadir al carrito", "Comprueba la conexión y vuelve a intentarlo.");
+      if (props.layout === "sheet") setPurchaseError(true);
     } finally {
       setAdding(false);
     }
@@ -294,6 +292,15 @@ export function ProductDetail(
     </View>
   );
 
+  const storeRow = selectedOffer ? (
+    <View style={[styles.soldByRow, { borderColor: color.border, backgroundColor: color.surface }]}>
+      <View style={{ flex: 1, gap: 4 }}>
+        <Text style={[styles.soldBy, { color: color.muted }]}>Vendido por</Text>
+        <StoreLink seller={selectedOffer.seller} onBeforeOpen={closeSheet} inline />
+      </View>
+      <FollowStoreButton store={selectedOffer.seller} />
+    </View>
+  ) : null;
   const info = product ? (
     <>
       <View style={styles.titleRow}>
@@ -370,25 +377,11 @@ export function ProductDetail(
               </Pressable>
             );
           })}
-          {selectedOffer ? (
-            <View style={styles.soldByRow}>
-              <StoreLink
-                seller={selectedOffer.seller}
-                label={`Ver la tienda ${selectedOffer.seller.name}`}
-                onBeforeOpen={closeSheet}
-                inline
-              />
-              <FollowStoreButton store={selectedOffer.seller} />
-            </View>
-          ) : null}
+          {storeRow}
         </View>
-      ) : selectedOffer ? (
-        <View style={styles.soldByRow}>
-          <Text style={[styles.soldBy, { color: color.muted }]}>Vendido por</Text>
-          <StoreLink seller={selectedOffer.seller} onBeforeOpen={closeSheet} inline />
-          <FollowStoreButton store={selectedOffer.seller} />
-        </View>
-      ) : null}
+      ) : (
+        storeRow
+      )}
       {/* Comparing is hidden while the catalog has few products with technical features. */}
       <ShareButton
         product={product}
@@ -515,7 +508,15 @@ export function ProductDetail(
     }
 
     return (
-      <BottomSheet visible={!!props.productId} onClose={onClose} footer={purchaseBar}>
+      <BottomSheet compactHeader visible={!!props.productId} onClose={onClose} footer={purchaseBar}>
+        <ConfirmDialog
+          visible={purchaseError}
+          title="No se pudo añadir al carrito"
+          message="Comprueba tu conexión e inténtalo de nuevo."
+          tone="error"
+          primary={{ label: "Entendido", onPress: () => setPurchaseError(false) }}
+          onClose={() => setPurchaseError(false)}
+        />
         {content}
         {fullPage}
       </BottomSheet>
@@ -580,7 +581,14 @@ const styles = StyleSheet.create({
   screenContent: { padding: 16, paddingBottom: 32 },
   // The sections below bring their own 16 px margins.
   phoneExtras: { marginHorizontal: -16 },
-  soldByRow: { flexDirection: "row", alignItems: "center", gap: 6, flexWrap: "wrap" },
+  soldByRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+    padding: 12,
+    borderWidth: 1,
+    borderRadius: 14,
+  },
   screenBar: {
     flexDirection: "row",
     alignItems: "center",
@@ -592,7 +600,7 @@ const styles = StyleSheet.create({
   },
   center: { alignItems: "center", gap: 12, paddingVertical: 32 },
   error: { fontSize: 16, textAlign: "center" },
-  body: { gap: 16 },
+  body: { gap: 12 },
   gallery: { borderRadius: 14, overflow: "hidden" },
   titleRow: { flexDirection: "row", alignItems: "flex-start", gap: 12 },
   title: { flex: 1, fontSize: 20, lineHeight: 26, fontWeight: "600" },
@@ -612,7 +620,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "space-between",
   },
-  sellerName: { fontSize: 14, fontWeight: "600" },
+  sellerName: { flex: 1, fontSize: 14, fontWeight: "600" },
   sellerPrice: { fontSize: 15, fontWeight: "600" },
   soldBy: { fontSize: 13 },
   compare: { minHeight: 44, flexDirection: "row", alignItems: "center", gap: 8 },

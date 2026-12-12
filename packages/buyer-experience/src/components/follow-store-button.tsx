@@ -24,8 +24,8 @@ export function FollowStoreButton({ store }: { store: StoreRef }) {
       style={({ pressed }) => [
         styles.button,
         {
-          backgroundColor: following ? color.surface : color.action,
-          borderColor: following ? color.border : color.action,
+          backgroundColor: following ? color.quietSurface : color.selectedSurface,
+          borderColor: following ? color.border : color.action + "55",
           opacity: isBusy(store.id) ? 0.55 : pressed ? 0.85 : 1,
         },
       ]}
@@ -33,9 +33,9 @@ export function FollowStoreButton({ store }: { store: StoreRef }) {
       <Icon
         name={following ? "check" : "plus"}
         size={15}
-        color={following ? color.text : color.onAction}
+        color={following ? color.muted : color.action}
       />
-      <Text style={[styles.text, { color: following ? color.text : color.onAction }]}>
+      <Text style={[styles.text, { color: following ? color.muted : color.action }]}>
         {label.text}
       </Text>
     </Pressable>
@@ -66,13 +66,13 @@ export function StoreAlertSwitch({ store }: { store: StoreRef }) {
 
 const styles = StyleSheet.create({
   button: {
-    minHeight: 36,
+    minHeight: 38,
     flexDirection: "row",
     alignItems: "center",
-    alignSelf: "flex-start",
+    alignSelf: "center",
     gap: 6,
-    paddingHorizontal: 14,
-    borderRadius: 18,
+    paddingHorizontal: 12,
+    borderRadius: 12,
     borderWidth: 1,
   },
   text: { fontSize: 14, fontWeight: "600" },

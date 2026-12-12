@@ -1,3 +1,4 @@
+import { useTopCategories } from "../../../../hooks/use-top-categories";
 import { useSectionHeader } from "../../../../components/use-section-header";
 import { mediaVariant } from "@agestyles/api-client/media";
 import { Loading } from "../../../../components/loading";
@@ -80,9 +81,8 @@ export default function HomeScreen() {
   // Order, category, price and colour (the right-hand «Filtros» panel and the category pills).
   const [filters, setFilters] = useState<CatalogFilters>(EMPTY_FILTERS);
   const [filtersOpen, setFiltersOpen] = useState(false);
-  const selectedCategory = filters.category;
-  const setSelectedCategory = (category: string | null) =>
-    setFilters((current) => ({ ...current, category, color: null, size: null, brand: null }));
+  const tree = useTopCategories();
+  const changingCategory = useRef<string | null>(null);
   // Product opened in the bottom sheet (reference POS behaviour).
   const [sheetProductId, setSheetProductId] = useState<string | null>(null);
   // Home banners and «Destacados», managed from Negocio's administration.
@@ -113,8 +113,41 @@ export default function HomeScreen() {
     if (params.filtro === "novedades") return { kind: "novedades" as const, label: "Novedades" };
     return null;
   }, [params.filtro, params.ids, params.nombre, params.tienda]);
+  const selectedCategory = menuFilter?.kind === "categoria" ? menuFilter.ids[0] : filters.category;
+  const panelFilters = { ...filters, category: selectedCategory ?? null };
+  const categoryList = useMemo(() => tree.flatMap((c) => [c, ...c.children]), [tree]);
+  const categories = useMemo(() => {
+    const labels = new Map(categoryOptions.map((c) => [c.id, c.name]));
+    if (menuFilter?.kind !== "tienda") for (const c of categoryList) labels.set(c.id, c.name);
+    if (menuFilter?.kind === "categoria" && menuFilter.ids[0])
+      labels.set(menuFilter.ids[0], menuFilter.label);
+    return Array.from(labels, ([value, label]) => ({ value, label }));
+  }, [categoryOptions, categoryList, menuFilter]);
+  const changeFilters = (next: CatalogFilters) => {
+    if (
+      next.category === selectedCategory ||
+      menuFilter?.kind === "tienda" ||
+      menuFilter?.kind === "novedades"
+    ) {
+      setFilters(menuFilter?.kind === "categoria" ? { ...next, category: null } : next);
+      return;
+    }
+    const target = categories.find((c) => c.value === next.category);
+    const ids = target
+      ? (categoryList.find((c) => c.id === target.value)?.ids ?? [target.value]).join(",")
+      : undefined;
+    changingCategory.current = ids ?? "todos";
+    setFilters({ ...next, category: null, color: null, size: null, brand: null });
+    router.setParams({ filtro: target ? "categoria" : "todos", nombre: target?.label, ids });
+  };
+  const setSelectedCategory = (category: string | null) =>
+    changeFilters({ ...filters, category, color: null, size: null, brand: null });
   const isListing = Boolean(menuFilter) || params.filtro === "todos";
-  const listingTitle = menuFilter?.label || "Todos los productos";
+  const selectedLabel = categories.find((c) => c.value === filters.category)?.label;
+  const listingTitle =
+    selectedLabel && menuFilter
+      ? menuFilter.label + " · " + selectedLabel
+      : menuFilter?.label || "Todos los productos";
   const backHome = useCallback(
     () =>
       router.setParams({ filtro: undefined, ids: undefined, nombre: undefined, tienda: undefined }),
@@ -123,6 +156,10 @@ export default function HomeScreen() {
   useSectionHeader(isListing ? listingTitle : null, "Inicio", backHome);
 
   useEffect(() => {
+    if (changingCategory.current && changingCategory.current === (params.ids ?? params.filtro)) {
+      changingCategory.current = null;
+      return;
+    }
     // Opening a page from the menu starts from a clean list.
     // Excepto cuando llega una búsqueda (params.q): no borrarla, que
     // el efecto de q de abajo la aplica.
@@ -289,11 +326,6 @@ export default function HomeScreen() {
     () => new Map(items.map((card) => [card.id, card.direct_offer_id ?? undefined])),
     [items],
   );
-  const categories = useMemo(
-    () => categoryOptions.map((category) => ({ value: category.id, label: category.name })),
-    [categoryOptions],
-  );
-
   const onRefresh = () => {
     setRefreshing(true);
     setReloadKey((key) => key + 1);
@@ -412,14 +444,14 @@ export default function HomeScreen() {
                         { backgroundColor: colors.cardBackground, borderColor: colors.border },
                       ]}
                     >
-                      <View
-                        style={[
-                          styles.storeCover,
-                          isWideWeb && styles.storeCoverWide,
-                          { backgroundColor: colors.surfaceMuted },
-                        ]}
-                      >
-                        {storeProfile.banner ? (
+                      {storeProfile.banner ? (
+                        <View
+                          style={[
+                            styles.storeCover,
+                            isWideWeb && styles.storeCoverWide,
+                            { backgroundColor: colors.surfaceMuted },
+                          ]}
+                        >
                           <Image
                             source={{
                               uri: mediaVariant(storeProfile.banner, isWideWeb ? 1600 : 800),
@@ -428,8 +460,8 @@ export default function HomeScreen() {
                             contentFit="cover"
                             accessibilityIgnoresInvertColors
                           />
-                        ) : null}
-                      </View>
+                        </View>
+                      ) : null}
                       <View style={styles.storeIdentity}>
                         <View
                           style={[
@@ -454,7 +486,10 @@ export default function HomeScreen() {
                         <View style={styles.storeText}>
                           <Text
                             accessibilityRole="header"
-                            style={[styles.listingTitle, { color: colors.text }]}
+                            style={[
+                              styles.listingTitle,
+                              { color: colors.text, fontSize: 19, lineHeight: 24 },
+                            ]}
                           >
                             {storeProfile.name}
                           </Text>
@@ -575,7 +610,7 @@ export default function HomeScreen() {
             )}
             {(isListing && !homeSellerId) ||
             debouncedSearch ||
-            activeFilterCount(filters) ? null : (
+            activeFilterCount(panelFilters) ? null : (
               <FeaturedRow
                 cards={featured}
                 tileWidth={isWideWeb ? 250 : 172}
@@ -594,8 +629,8 @@ export default function HomeScreen() {
                 <TouchableOpacity
                   accessibilityRole="button"
                   accessibilityLabel={
-                    activeFilterCount(filters)
-                      ? `Filtros, ${activeFilterCount(filters)} activos`
+                    activeFilterCount(panelFilters)
+                      ? `Filtros, ${activeFilterCount(panelFilters)} activos`
                       : "Filtros"
                   }
                   onPress={() => setFiltersOpen(true)}
@@ -606,10 +641,10 @@ export default function HomeScreen() {
                 >
                   <Icon name="sliders" size={18} color={colors.text} />
                   <Text style={[styles.filterText, { color: colors.text }]}>Filtros</Text>
-                  {activeFilterCount(filters) ? (
+                  {activeFilterCount(panelFilters) ? (
                     <View style={[styles.filterBadge, { backgroundColor: colors.tint }]}>
                       <Text style={[styles.filterBadgeText, { color: colors.onTint }]}>
-                        {activeFilterCount(filters)}
+                        {activeFilterCount(panelFilters)}
                       </Text>
                     </View>
                   ) : null}
@@ -665,6 +700,7 @@ export default function HomeScreen() {
           <ProductCard
             index={index}
             product={item}
+            hideStore={!!homeSellerId}
             onOpen={openProduct}
             columns={columns}
             directOfferId={directOffers.get(item.id)}
@@ -691,9 +727,9 @@ export default function HomeScreen() {
           <View style={styles.emptyContainer}>
             <Icon name="search" size={24} color={colors.icon} />
             <Text style={[styles.emptyText, { color: colors.text }]}>
-              {isListing && !searchTerm && !activeFilterCount(filters)
+              {isListing && !searchTerm && !activeFilterCount(panelFilters)
                 ? "Ahora mismo no hay productos disponibles aquí. Vuelve pronto."
-                : !debouncedSearch && !activeFilterCount(filters)
+                : !debouncedSearch && !activeFilterCount(panelFilters)
                   ? "Aún no hay productos disponibles"
                   : "Ningún producto coincide con estos filtros"}
             </Text>
@@ -702,8 +738,8 @@ export default function HomeScreen() {
       />
       <FilterPanel
         visible={filtersOpen}
-        filters={filters}
-        onChange={setFilters}
+        filters={panelFilters}
+        onChange={changeFilters}
         onClose={() => setFiltersOpen(false)}
         categories={categories}
         colors={facets.colors}
@@ -804,26 +840,25 @@ const styles = StyleSheet.create({
   },
   storeCover: { aspectRatio: 16 / 6 },
   storeCoverWide: { aspectRatio: undefined, height: 280 },
-  storeIdentity: { flexDirection: "row", alignItems: "flex-end", gap: 16, padding: 16 },
+  storeIdentity: { flexDirection: "row", alignItems: "center", gap: 10, padding: 12 },
   storeLogo: {
-    width: 96,
-    height: 96,
-    borderRadius: 22,
-    borderWidth: 4,
-    marginTop: -60,
+    width: 52,
+    height: 52,
+    borderRadius: 14,
+    borderWidth: 1,
     overflow: "hidden",
     alignItems: "center",
     justifyContent: "center",
   },
   storeText: { flex: 1, gap: 4 },
-  storeFollow: { marginTop: 6 },
+  storeFollow: { alignSelf: "flex-start", marginTop: 4 },
   storeAlert: {
     marginHorizontal: 16,
     marginBottom: 14,
     paddingTop: 10,
     borderTopWidth: StyleSheet.hairlineWidth,
   },
-  storeDescription: { fontSize: 14, lineHeight: 20 },
+  storeDescription: { fontSize: 13, lineHeight: 18 },
   moreLoading: {
     flexDirection: "row",
     alignItems: "center",

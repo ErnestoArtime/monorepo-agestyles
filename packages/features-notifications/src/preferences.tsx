@@ -81,45 +81,55 @@ export function NotificationPreferences({ app }: { app: AppName }) {
 
   return (
     <View style={styles.container}>
-      <Text style={[styles.intro, { color: color.muted }]}>
-        Elige qué avisos quieres recibir y por qué medio.
-      </Text>
+      <Text style={[styles.intro, { color: color.muted }]}>Elige dónde recibir cada aviso.</Text>
 
       <Card style={styles.card}>
-        <View style={styles.pushHead}>
-          <Icon name="bell" size={20} color={color.action} />
-          <Text style={[styles.cardTitle, { color: color.text }]}>Avisos en este dispositivo</Text>
-        </View>
-        <Text style={[styles.cardText, { color: color.muted }]} accessibilityLiveRegion="polite">
-          {PUSH_COPY[push.status]}
-        </Text>
-        {retry && (
-          <Text style={[styles.cardText, { color: color.muted }]}>
-            {push.reason} Puedes seguir consultando tu bandeja.
-          </Text>
-        )}
-        {canAsk ? (
-          <Button
-            title={retry ? "Reintentar" : "Activar avisos"}
-            loading={push.busy}
-            onPress={() => void push.enable()}
-          />
-        ) : null}
-        {push.status === "denied" && !WEB ? (
-          <Button
-            title="Abrir ajustes"
-            variant="secondary"
-            onPress={() => void Linking.openSettings()}
-          />
-        ) : null}
         {push.status === "registered" ? (
-          <Button
-            title="Desactivar en este dispositivo"
-            variant="secondary"
-            loading={push.busy}
-            onPress={() => void push.disable()}
-          />
-        ) : null}
+          <View style={styles.pushHead}>
+            <Icon name="bell" size={19} color={color.action} />
+            <Text style={[styles.cardTitle, { color: color.text, flex: 1 }]}>Avisos activados</Text>
+            <Button
+              title="Desactivar"
+              variant="secondary"
+              loading={push.busy}
+              onPress={() => void push.disable()}
+            />
+          </View>
+        ) : (
+          <>
+            <View style={styles.pushHead}>
+              <Icon name="bell" size={20} color={color.action} />
+              <Text style={[styles.cardTitle, { color: color.text }]}>
+                Avisos en este dispositivo
+              </Text>
+            </View>
+            <Text
+              style={[styles.cardText, { color: color.muted }]}
+              accessibilityLiveRegion="polite"
+            >
+              {PUSH_COPY[push.status]}
+            </Text>
+            {retry && (
+              <Text style={[styles.cardText, { color: color.muted }]}>
+                {push.reason} Puedes seguir consultando tu bandeja.
+              </Text>
+            )}
+            {canAsk ? (
+              <Button
+                title={retry ? "Reintentar" : "Activar avisos"}
+                loading={push.busy}
+                onPress={() => void push.enable()}
+              />
+            ) : null}
+            {push.status === "denied" && !WEB ? (
+              <Button
+                title="Abrir ajustes"
+                variant="secondary"
+                onPress={() => void Linking.openSettings()}
+              />
+            ) : null}
+          </>
+        )}
       </Card>
 
       {phase === "loading" ? (
@@ -138,44 +148,61 @@ export function NotificationPreferences({ app }: { app: AppName }) {
         </View>
       ) : null}
 
-      {phase === "ready"
-        ? groups.map((entry) => (
-            <Card key={entry.group} style={styles.card}>
+      {phase === "ready" && groups.length > 0 && (
+        <Card style={styles.card}>
+          {groups.map((entry, index) => (
+            <View
+              key={entry.group}
+              style={[
+                styles.group,
+                index > 0 && { borderTopWidth: 1, borderTopColor: color.border },
+              ]}
+            >
               <Text style={[styles.cardTitle, { color: color.text }]}>
                 {GROUP_LABELS[entry.group]}
               </Text>
               <Text style={[styles.cardText, { color: color.muted }]}>
                 {GROUP_HINTS[entry.group]}
               </Text>
-              {entry.channels.map((channel) => (
-                <View key={channel} style={styles.switchRow}>
-                  <Text style={[styles.switchLabel, { color: color.text }]}>
-                    {CHANNEL_LABELS[channel]}
-                  </Text>
-                  <AppSwitch
-                    value={entry[channel]}
-                    onValueChange={(value) => void toggle(entry.group, channel, value)}
-                    accessibilityLabel={`${GROUP_LABELS[entry.group]}: ${CHANNEL_LABELS[channel].toLowerCase()}`}
-                  />
-                </View>
-              ))}
-            </Card>
-          ))
-        : null}
+              <View style={styles.channels}>
+                {entry.channels.map((channel) => (
+                  <View key={channel} style={styles.switchRow}>
+                    <Text style={[styles.switchLabel, { color: color.text }]}>
+                      {channel === "push" ? "Móvil" : "Correo"}
+                    </Text>
+                    <AppSwitch
+                      value={entry[channel]}
+                      onValueChange={(value) => void toggle(entry.group, channel, value)}
+                      accessibilityLabel={
+                        GROUP_LABELS[entry.group] + ": " + CHANNEL_LABELS[channel].toLowerCase()
+                      }
+                    />
+                  </View>
+                ))}
+              </View>
+            </View>
+          ))}
+        </Card>
+      )}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { paddingHorizontal: 16, paddingTop: 20, paddingBottom: 24, gap: 12 },
+  container: { paddingHorizontal: 16, paddingTop: 16, paddingBottom: 18, gap: 10 },
   intro: { fontSize: 14, lineHeight: 21, marginBottom: 4 },
-  card: { gap: 10 },
+  card: { gap: 6, paddingHorizontal: 14, paddingVertical: 8 },
+  group: { paddingTop: 10, gap: 3 },
+  channels: { flexDirection: "row", flexWrap: "wrap", columnGap: 20 },
   pushHead: { flexDirection: "row", alignItems: "center", gap: 8 },
   cardTitle: { fontSize: 15, fontWeight: "600" },
   cardText: { fontSize: 13, lineHeight: 19 },
   center: { alignItems: "center", gap: 10, padding: 24 },
   switchRow: {
-    minHeight: 48,
+    minHeight: 44,
+    flexGrow: 1,
+    flexBasis: 106,
+    maxWidth: 176,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",

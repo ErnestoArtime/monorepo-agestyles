@@ -357,7 +357,12 @@ export function KeyValueRow({
         {label}
       </Text>
       {children ?? (
-        <Text style={[emphasis ? styles.totalValue : styles.keyValueText, { color: color.text }]}>
+        <Text
+          style={[
+            emphasis ? styles.totalValue : styles.keyValueText,
+            { color: emphasis ? color.action : color.text },
+          ]}
+        >
           {value}
         </Text>
       )}
@@ -516,11 +521,11 @@ export function AppSwitch(props: Omit<SwitchProps, "trackColor" | "thumbColor">)
   return (
     <Switch
       {...props}
-      trackColor={{ false: color.border, true: color.success }}
-      thumbColor={props.value ? color.onSuccess : color.muted}
+      trackColor={{ false: color.border, true: color.action }}
+      thumbColor={props.value ? color.onAction : color.muted}
       ios_backgroundColor={color.border}
       // react-native-web ignores `thumbColor` while the switch is on and takes this instead.
-      {...({ activeThumbColor: color.onSuccess } as object)}
+      {...({ activeThumbColor: color.onAction } as object)}
     />
   );
 }

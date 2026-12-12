@@ -20,7 +20,7 @@ export function ProductImageSlider({ images, square, thumbnails }: ProductImageS
   const [currentImageIndex, setCurrentImageIndex] = useState(0);
   const [width, setWidth] = useState(0);
   const imageListRef = useRef<FlatList<string>>(null);
-  const height = square ? width : 400;
+  const height = square ? width : Math.min(360, Math.round(width * 0.9));
 
   const onViewableItemsChanged = useRef(
     ({ viewableItems }: { viewableItems: { index: number | null }[] }) => {

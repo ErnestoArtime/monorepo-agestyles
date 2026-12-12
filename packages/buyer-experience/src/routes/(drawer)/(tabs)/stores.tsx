@@ -12,7 +12,7 @@ import { Icon } from "@agestyles/icons";
 import { currentPosition, PressScale, Reveal, useToast, type MapPoint } from "@agestyles/ui-native";
 import { Colors } from "../../../constants/theme";
 import { useColorScheme } from "../../../hooks/use-color-scheme";
-import { sdk } from "../../../config";
+import { sdk, buyerPath } from "../../../config";
 import { Image } from "expo-image";
 import { useRouter } from "expo-router";
 import React, { useCallback, useEffect, useMemo, useState } from "react";
@@ -28,7 +28,6 @@ import {
   TextInput,
   View,
 } from "react-native";
-import { buyerPath } from "../../../config";
 import { CONTENT_MAX, useResponsive } from "../../../hooks/use-responsive";
 
 /**
@@ -213,15 +212,15 @@ export default function StoresScreen() {
             accessibilityLabel={`Ver los productos de ${item.name}`}
             style={({ pressed }) => [styles.card, pressed && { opacity: 0.7 }]}
           >
-            <View style={styles.cover}>
-              {item.banner ? (
+            {item.banner ? (
+              <View style={styles.cover}>
                 <Image
                   source={{ uri: mediaVariant(item.banner, 800) }}
                   style={styles.fill}
                   contentFit="cover"
                 />
-              ) : null}
-            </View>
+              </View>
+            ) : null}
             <View style={styles.body}>
               <View style={[styles.logo, styles.logoFallback]}>
                 {item.logo ? (
@@ -319,14 +318,14 @@ const createStyles = (colors: (typeof Colors)[keyof typeof Colors]) =>
       borderColor: colors.border,
       backgroundColor: colors.cardBackground,
     },
-    cover: { aspectRatio: 16 / 6, backgroundColor: colors.surfaceMuted },
+    cover: { aspectRatio: 16 / 5, backgroundColor: colors.surfaceMuted },
     fill: { width: "100%", height: "100%" },
     body: { flexDirection: "row", alignItems: "center", gap: 12, padding: 12 },
     logo: {
       width: 56,
       height: 56,
       borderRadius: 14,
-      marginTop: -34,
+
       overflow: "hidden",
       borderWidth: 3,
       borderColor: colors.cardBackground,

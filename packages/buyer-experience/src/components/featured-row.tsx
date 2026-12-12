@@ -13,6 +13,7 @@ export function FeaturedRow({
   onOpen,
   title = "Destacados",
   action,
+  hideStore,
 }: {
   cards: CatalogCard[];
   tileWidth: number;
@@ -21,6 +22,7 @@ export function FeaturedRow({
   title?: string;
   /** Optional link next to the title (e.g. «Ver la tienda»). */
   action?: React.ReactNode;
+  hideStore?: boolean;
 }) {
   const colors = Colors[useColorScheme() ?? "light"];
   if (!cards.length) return null;
@@ -40,6 +42,7 @@ export function FeaturedRow({
         {cards.map((card) => (
           <View key={card.id} style={{ width: tileWidth }}>
             <ProductCard
+              hideStore={hideStore}
               product={cardAsProduct(card)}
               onOpen={onOpen}
               columns={1}
@@ -56,11 +59,11 @@ const styles = StyleSheet.create({
   section: { marginTop: 22, gap: 6 },
   heading: {
     flexDirection: "row",
-    alignItems: "baseline",
+    alignItems: "center",
     justifyContent: "space-between",
     gap: 12,
     marginHorizontal: 16,
   },
-  title: { fontSize: 21, fontWeight: "600", letterSpacing: -0.35, flexShrink: 1 },
+  title: { fontSize: 18, fontWeight: "600", letterSpacing: -0.35, flexShrink: 1 },
   row: { paddingHorizontal: 10 },
 });

@@ -21,6 +21,7 @@ interface ProductCardProps {
   columns?: number;
   /** Offer to add straight to the cart (single variant, single available offer). */
   directOfferId?: string;
+  hideStore?: boolean;
   /** Position in the list: neighbours come in one after another. */
   index?: number;
 }
@@ -31,6 +32,7 @@ export const ProductCard = React.memo(function ProductCard({
   onOpen,
   columns = 2,
   directOfferId,
+  hideStore,
   index = 0,
 }: ProductCardProps) {
   const { addToCart } = useCart();
@@ -83,7 +85,9 @@ export const ProductCard = React.memo(function ProductCard({
         }
         secondaryPrice={lines?.secondary ?? null}
         store={
-          typeof product.metadata?.store_label === "string" ? product.metadata.store_label : null
+          !hideStore && typeof product.metadata?.store_label === "string"
+            ? product.metadata.store_label
+            : null
         }
         imageUrl={imageUrl}
         onPress={open}
