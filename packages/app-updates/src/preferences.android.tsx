@@ -44,6 +44,11 @@ export function UpdatePreferences() {
       >
         Actualizaciones
       </Text>
+      {!info.embedded && info.channel === "pilot" ? (
+        <Text accessibilityRole="text" style={{ color: theme.text, fontWeight: "600" }}>
+          Actualización piloto instalada
+        </Text>
+      ) : null}
       <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
         <Text style={{ flex: 1, color: theme.text }}>Descargar automáticamente por Wi-Fi</Text>
         <Switch
