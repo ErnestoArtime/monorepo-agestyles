@@ -1,3 +1,4 @@
+import { UpdateNotice } from "@agestyles/app-updates";
 import { Stack, useRouter, usePathname } from "expo-router";
 import { View } from "react-native";
 import { StatusBar } from "expo-status-bar";
@@ -117,6 +118,7 @@ export default function RootLayout() {
             <ToastProvider bottomOffset={76}>
               <MobileMenuProvider>
                 <Shell />
+                <UpdateNotice app="business" />
               </MobileMenuProvider>
             </ToastProvider>
           </NotificationsShell>

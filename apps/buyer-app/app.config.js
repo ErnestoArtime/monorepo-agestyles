@@ -1,3 +1,5 @@
 import configureAndroidPush from "../../tools/scripts/expo-android-push.cjs";
+import configureUpdates from "../../tools/scripts/expo-updates.cjs";
 
-export default ({ config }) => configureAndroidPush(config, __dirname, "BUYER");
+export default ({ config }) =>
+  configureUpdates(configureAndroidPush(config, __dirname, "BUYER"), "buyer", __dirname);

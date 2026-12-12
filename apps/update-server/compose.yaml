@@ -1,0 +1,29 @@
+name: agestyles-updates-preview
+services:
+  updates:
+    image: node:24-alpine
+    user: "${UPDATES_UID:?}:${UPDATES_GID:?}"
+    command: ["node", "/app/server.mjs"]
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 192m
+    cpus: 0.5
+    environment:
+      PORT: "19295"
+    network_mode: host
+    volumes:
+      - ./server.mjs:/app/server.mjs:ro
+      - ./releases.mjs:/app/releases.mjs:ro
+      - ${UPDATES_ROOT:?}:/data:ro
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "node",
+          "-e",
+          "fetch('http://127.0.0.1:19295/healthz').then(r=>process.exit(r.ok?0:1))",
+        ]
+      interval: 30s
+      timeout: 5s
+      retries: 3

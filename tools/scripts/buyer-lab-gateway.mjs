@@ -85,6 +85,7 @@ const rules = [
   ["GET", /^\/store\/(product-categories|sellers)$/],
   ["GET", /^\/store\/sellers\/sel_[a-z0-9]+$/i],
   ["GET", /^\/store\/catalog-comparison$/],
+  ["GET", /^\/store\/agestyles\/mobile-config$/],
   ["GET", /^\/store\/agestyles\/exchange-rate$/],
   ["GET", /^\/store\/agestyles\/currency-rates$/],
   [
@@ -168,7 +169,8 @@ createServer({ requestTimeout: 30_000, headersTimeout: 10_000 }, (incoming, outg
           "access-control-allow-origin": origin,
           "access-control-allow-methods": `${matchingRule[0].split(" ").join(", ")}, OPTIONS`,
           "access-control-allow-headers":
-            "authorization, content-type, idempotency-key, x-medusa-locale, x-publishable-api-key",
+            "authorization, content-type, idempotency-key, if-none-match, x-medusa-locale, x-publishable-api-key",
+          "access-control-expose-headers": "etag",
           "access-control-max-age": "600",
           vary: "Origin",
         }
@@ -253,6 +255,7 @@ createServer({ requestTimeout: 30_000, headersTimeout: 10_000 }, (incoming, outg
       "accept",
       "content-type",
       "content-length",
+      ...(path === "/store/agestyles/mobile-config" ? ["if-none-match"] : []),
       "idempotency-key",
       "x-medusa-locale",
       "x-publishable-api-key",
@@ -279,6 +282,9 @@ createServer({ requestTimeout: 30_000, headersTimeout: 10_000 }, (incoming, outg
         logFailedLogin(client, path, response.statusCode);
       }
       outgoing.writeHead(response.statusCode, {
+        ...(path === "/store/agestyles/mobile-config" && response.headers.etag
+          ? { etag: response.headers.etag }
+          : {}),
         "content-type": response.headers["content-type"] ?? "application/json",
         "cache-control": "no-store",
         ...securityHeaders,
