@@ -114,7 +114,7 @@ const rules = [
   ["GET POST", /^\/store\/customers\/me$/],
   // Saved delivery addresses of the signed-in customer (Mi cuenta and checkout).
   ["GET POST", /^\/store\/customers\/me\/addresses$/],
-  ["POST DELETE", /^\/store\/customers\/me\/addresses\/caddr_[a-z0-9]+$/i],
+  ["POST DELETE", /^\/store\/customers\/me\/addresses\/cu?addr_[a-z0-9]+$/i],
   ["GET", /^\/store\/order-groups(?:\/og_[a-z0-9]+)?$/i],
   ["GET", /^\/store\/orders\/order_[a-z0-9]+\/tracking$/i],
   // Payment proofs for one of the customer's own orders (P1 fix): the server forces a
