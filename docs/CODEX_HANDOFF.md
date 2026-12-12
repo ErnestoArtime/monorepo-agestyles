@@ -2793,3 +2793,9 @@ Se generaron desde 22e556d con Expo y Gradle assembleRelease, se firmaron con la
 - ZIP privado del VPS en ~/proyectos/agestyles-auditoria-android-20261213.zip · SHA-256 efe743db1e079de50a0b12aba4038f990fad0d868de6ca205139c3bee224db9c. Incluye ambas APK, sumas, guía e instalador PowerShell sin desinstalación. Comprobada integridad del ZIP. PowerShell pendiente de ejecutar en Windows.
 
 [Conexión y casos](./design/AG-100-auditoria-android.md). Se probó el servidor HTTPS local de QA en el VPS y se detuvo. Ambas huellas reciben 204 sin actualizaciones, reglas desactivadas. No se modificaron producción, las descargas públicas ni el piloto de teléfonos. Quedan la prueba de Negocio y el ensayo de OTA y bloqueo en el PC bajo AG-101. El hallazgo AG-102 sigue abierto.
+
+## 12 dic 2026 · codex · AG-101 · Primera pasada de Negocio
+
+Continuación de 3bd4032. Negocio 1.4.3 (13) de 22e556d, x86_64. SHA-256 a56a79be582f7641465c469c809cbe42427195a41bf2b7a2c6d082e31f12d4a8 cotejado con la entrega de AG-100. aapt2 dump badging, apksigner verify y adb install -r sobre 1.4.2 correctos. Sin sesión activa. Probados acceso, entrada al alta de tienda, Atrás y pantalla de recuperación sin enviar formularios. AG-102 también afecta a Negocio al pasar en caliente de 1.0 a 1.3 en claro. Se recortan etiquetas, Continuar, enlace de recuperación y texto de permisos. En arranque en frío a 1.3 en oscuro se ven completos.
+
+Restaurados y verificados en Pixel font_scale 1.0, modo nocturno no y DNS privado por nombre. dumpsys package confirmó ambas versiones. Pendientes cuentas autorizadas para las pantallas privadas y pruebas de actualizaciones y mínimos en preview. Sin cambios de código, políticas, despliegues ni escrituras comerciales.
