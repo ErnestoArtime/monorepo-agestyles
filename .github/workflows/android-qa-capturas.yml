@@ -1,0 +1,115 @@
+name: Android QA capturas (aislado)
+'on':
+  push:
+    branches: [qa/android-capturas-20261212]
+    paths: [.github/workflows/android-qa-capturas.yml]
+permissions:
+  contents: read
+jobs:
+  capturas:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    steps:
+      - name: Arrancar emulador Android 14 con KVM
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p evidencia
+          test -c /dev/kvm
+          sudo setfacl -m "u:$(id -un):rw" /dev/kvm
+          export PATH="$ANDROID_HOME/emulator:$ANDROID_HOME/platform-tools:$PATH"
+          emulator -accel-check | tee evidencia/kvm.txt
+          sdkmanager --install 'system-images;android-34;google_apis;x86_64' 'build-tools;34.0.0'
+          echo no | avdmanager create avd --name agestyles_qa --package 'system-images;android-34;google_apis;x86_64' --device pixel_6 --force
+          nohup emulator -avd agestyles_qa -port 5554 -accel on -gpu swiftshader_indirect -no-window -no-audio -no-snapshot -no-boot-anim -no-metrics > evidencia/emulator.log 2>&1 < /dev/null &
+          timeout 300 adb wait-for-device
+          for i in {1..100}; do
+            if [[ "$(timeout 10 adb shell getprop sys.boot_completed | tr -d '\r')" == 1 ]]; then
+              adb shell service check package | grep -Fx 'Service package: found'
+              adb shell getprop ro.build.version.release | tee evidencia/android.txt
+              adb shell getprop ro.product.cpu.abilist | tee -a evidencia/android.txt
+              adb shell wm size 1080x2340
+              adb shell wm density 420
+              adb shell input keyevent 82
+              adb shell am start -W -a android.settings.SETTINGS
+              adb exec-out screencap -p > evidencia/control.png
+              test -s evidencia/control.png
+              exit 0
+            fi
+            sleep 3
+          done
+          exit 1
+      - name: Descargar, autenticar y probar las APK x86_64
+        shell: bash
+        run: |
+          set -euo pipefail
+          export PATH="$ANDROID_HOME/platform-tools:$PATH"
+          BT="$ANDROID_HOME/build-tools/34.0.0"
+          capture() {
+            local name="$1"
+            adb exec-out screencap -p > "evidencia/$name.png"
+            timeout 20 adb shell uiautomator dump /sdcard/qa-ui.xml > /dev/null && adb exec-out cat /sdcard/qa-ui.xml > "evidencia/$name.xml" || true
+          }
+          tap_label() {
+            local xy
+            xy=$(python3 - "$@" <<'PY'
+          import re,sys,xml.etree.ElementTree as ET
+          try: ui=ET.parse("evidencia/"+sys.argv[1]+".xml")
+          except (OSError,ET.ParseError): sys.exit(1)
+          for label in sys.argv[2:]:
+            for n in ui.iter('node'):
+              values=[(n.get(k) or "").strip().casefold() for k in ('text','content-desc')]
+              if not any(x==label.casefold() or x.startswith(label.casefold()+',') for x in values):
+                continue
+              b=list(map(int,re.findall(r'\d+',n.get('bounds',''))))
+              if len(b)==4 and b[0]<b[2] and b[1]<b[3]:
+                print((b[0]+b[2])//2,(b[1]+b[3])//2); sys.exit(0)
+          sys.exit(1)
+          PY
+            ) || return 1
+            read -r x y <<<"$xy"
+            adb shell input tap "$x" "$y"
+          }
+          prueba() {
+            local label="$1" apk="$2" sha="$3" cert="$4" pkg="$5" ver="$6" build="$7"
+            curl --fail --silent --show-error --proto '=https' --retry 2 --max-time 120 "https://descargas.eav-labs.com/releases/$apk" -o "$apk"
+            echo "$sha  $apk" | sha256sum --check
+            "$BT/apksigner" verify --print-certs "$apk" | grep -Fi "certificate SHA-256 digest: $cert"
+            "$BT/aapt" dump badging "$apk" > "evidencia/$label-apk.txt"
+            grep -F "package: name='$pkg' versionCode='$build' versionName='$ver'" "evidencia/$label-apk.txt"
+            grep -F "native-code: 'x86_64'" "evidencia/$label-apk.txt"
+            adb install --no-incremental -r "$apk"
+            adb shell settings put system font_scale 1.0
+            adb logcat -b crash -c
+            adb shell am start -W -n "$pkg/.MainActivity" | tee "evidencia/$label-arranque.txt"
+            sleep 12
+            capture "$label-01-inicio"
+            adb shell dumpsys activity activities | grep -E 'topResumedActivity|mResumedActivity' > "evidencia/$label-primer-plano.txt" || true
+            if [[ "$label" == tienda ]]; then
+              if tap_label "$label-01-inicio" 'Catálogo' 'Explorar' 'Productos' 'Comprar' 'Ver catálogo'; then
+                sleep 5
+                capture "$label-02-catalogo"
+              fi
+              adb shell settings put system font_scale 1.3
+              sleep 6
+              capture "$label-03-texto-130"
+              if tap_label "$label-03-texto-130" 'Filtros' 'Filtrar'; then
+                sleep 4
+                capture "$label-04-filtros-130"
+              fi
+            elif tap_label "$label-01-inicio" 'Iniciar sesión' 'Entrar' 'Entrar a mi cuenta' 'Acceder'; then
+              sleep 4
+              capture "$label-02-acceso"
+            fi
+            adb logcat -b crash -d -t 200 > "evidencia/$label-crashes.txt"
+            adb shell am force-stop "$pkg"
+          }
+          prueba tienda AgeStyles-1.6.2-x86_64.apk 41cd8a66751b98806e67b2f9b5054a472929d0ce2aae0da1383b301a3c6c5b4f a58cfbf45b1ab1eac67ebef02c3cfba31830870681f8bf0f81f81c04cd119cba com.eavlabs.agestyles.buyerlab 1.6.2 13
+          prueba negocio AgeStyles-Negocio-1.4.2-54894b2-x86_64.apk 3b3f8bbaca4796499f34cd159945e334c3b781e4d3ed6fe8de2e935df85cb443 96ae756d4d3effe61d2c63109c3eceb7db7d7866d56b512711ffebd3bca33ccb com.eavlabs.agestyles.businesslab 1.4.2 12
+      - name: Guardar capturas y diagnóstico
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: agestyles-android-34-x86_64
+          path: evidencia/
+          retention-days: 7
