@@ -1,17 +1,18 @@
+import type { DownloadMode } from "./network-policy";
 import { colors } from "@agestyles/design-tokens";
 import { useState, useEffect } from "react";
-import { View, Text, Switch, useColorScheme } from "react-native";
-import { allowed, info, savePreference } from "./download.android";
+import { View, Text, Pressable, useColorScheme } from "react-native";
+import { readPreference, info, savePreference } from "./download.android";
 
 export function UpdatePreferences() {
   const theme = colors[useColorScheme() === "dark" ? "dark" : "light"];
-  const [enabled, setEnabled] = useState<boolean | null>(null);
+  const [enabled, setEnabled] = useState<DownloadMode | null>(null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   useEffect(() => {
     if (!info) return;
     let active = true;
-    void allowed()
+    void readPreference()
       .then((value) => {
         if (active) setEnabled(value);
       })
@@ -23,7 +24,7 @@ export function UpdatePreferences() {
     };
   }, []);
   if (!info || !process.env.EXPO_PUBLIC_MOBILE_CONFIG_URL) return null;
-  async function change(value: boolean) {
+  async function change(value: DownloadMode) {
     if (saving) return;
     setSaving(true);
     try {
@@ -49,15 +50,49 @@ export function UpdatePreferences() {
           Actualización piloto instalada
         </Text>
       ) : null}
-      <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
-        <Text style={{ flex: 1, color: theme.text }}>Descargar automáticamente por Wi-Fi</Text>
-        <Switch
-          accessibilityLabel="Descargar automáticamente por Wi-Fi"
-          value={enabled === true}
-          disabled={enabled === null || saving}
-          onValueChange={change}
-        />
+      <Text style={{ color: theme.text }}>Descargas automáticas</Text>
+      <View accessibilityRole="radiogroup" accessibilityLabel="Descargas automáticas">
+        {(
+          [
+            ["auto", "Wi-Fi y datos móviles"],
+            ["wifi", "Solo Wi-Fi"],
+            ["off", "Desactivadas"],
+          ] as const
+        ).map(([mode, label]) => (
+          <Pressable
+            key={mode}
+            accessibilityRole="radio"
+            accessibilityState={{ checked: enabled === mode, disabled: saving || enabled === null }}
+            disabled={saving || enabled === null}
+            onPress={() => void change(mode)}
+            style={{ minHeight: 48, flexDirection: "row", alignItems: "center", gap: 12 }}
+          >
+            <View
+              style={{
+                width: 20,
+                height: 20,
+                borderRadius: 10,
+                borderWidth: 2,
+                borderColor: theme.text,
+                alignItems: "center",
+                justifyContent: "center",
+              }}
+            >
+              {enabled === mode && (
+                <View
+                  style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: theme.text }}
+                />
+              )}
+            </View>
+            <Text style={{ color: theme.text, flex: 1 }}>{label}</Text>
+          </Pressable>
+        ))}
       </View>
+      {enabled === "auto" && (
+        <Text style={{ color: theme.muted }}>
+          Las descargas pueden consumir varios MB de tu plan de datos.
+        </Text>
+      )}
       {error ? (
         <Text accessibilityRole="alert" style={{ color: theme.error }}>
           {error}

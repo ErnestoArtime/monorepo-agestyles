@@ -1,4 +1,4 @@
 // Web updates arrive through the web deployment.
-export async function downloadOnWifi(): Promise<boolean> {
+export async function downloadIfAllowed(): Promise<boolean> {
   return false;
 }

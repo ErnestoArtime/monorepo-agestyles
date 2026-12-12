@@ -3,7 +3,7 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import { colors } from "@agestyles/design-tokens";
 import { useEffect, useState } from "react";
 import { AppState, Platform, Text, useColorScheme } from "react-native";
-import { downloadOnWifi } from "./download";
+import { downloadIfAllowed } from "./download";
 
 type AppId = "buyer" | "business";
 type Policy = {
@@ -83,7 +83,7 @@ export function UpdateNotice({ app }: { app: AppId }) {
         nextCheck = Date.now() + current.ttlSeconds * 1000;
         if (active && current.otaEnabled && Date.now() >= nextDownload) {
           nextDownload = Date.now() + 3600000;
-          void downloadOnWifi()
+          void downloadIfAllowed()
             .then((downloaded) => {
               if (active && downloaded) setReady(true);
             })
@@ -121,7 +121,7 @@ export function UpdateNotice({ app }: { app: AppId }) {
       subscription.remove();
     };
   }, [app]);
-  const message = notice || (ready ? "Actualización lista para el próximo inicio." : null);
+  const message = ready ? "Actualización lista para el próximo inicio." : notice;
   if (!message) return null;
   return (
     <Text

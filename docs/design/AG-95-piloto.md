@@ -50,7 +50,7 @@ En la API comercial, montar `AG95_CONFIG_DIR` en solo lectura. El operador escri
 {"revision":1,"ttlSeconds":60,"notice":"Aviso de prueba","otaEnabled":false}
 ```
 
-Configurar `EXPO_PUBLIC_MOBILE_CONFIG_URL` con la URL completa de `/store/agestyles/mobile-config` del gateway comprador y `EXPO_PUBLIC_MEDUSA_PUBLISHABLE_API_KEY` para ese entorno. El cliente conserva el último aviso válido, admite notice nulo y revisa cambios con ETag. La bandera habilita la búsqueda OTA de Android por Wi-Fi como máximo una vez por hora, además de la política nativa de recuperación de errores. Se aplica al siguiente arranque. La web utiliza su despliegue habitual. El contrato solo permite información global por app y plataforma. La personalización privada por tienda requiere autorización independiente.
+Configurar `EXPO_PUBLIC_MOBILE_CONFIG_URL` con la URL completa de `/store/agestyles/mobile-config` del gateway comprador y `EXPO_PUBLIC_MEDUSA_PUBLISHABLE_API_KEY` para ese entorno. El cliente conserva el último aviso válido, admite notice nulo y revisa cambios con ETag. La bandera habilita la búsqueda OTA de Android según la red permitida, con un intervalo de una hora durante la misma ejecución, además de la política nativa de recuperación de errores. Se aplica al siguiente arranque. La web utiliza su despliegue habitual. El contrato solo permite información global por app y plataforma. La personalización privada por tienda requiere autorización independiente.
 
 ## Medición de transferencia del 12 de diciembre de 2026
 
@@ -62,6 +62,12 @@ Con los pares ARM64 firmados presentes en Descargas se ejecutó `node tools/scri
 | Negocio 1.4.0 → 1.4.1 (10 → 11) | 35773324 | 4828619 | 86,5 % | 130 ms | `60a3848daea15b2386337e2da1387e391b6d50b0914cd2e8c54b769e57858281` |
 
 Los certificados de distribución SHA-256 son `a58cfbf45b1ab1eac67ebef02c3cfba31830870681f8bf0f81f81c04cd119cba` para Tienda y `96ae756d4d3effe61d2c63109c3eceb7db7d7866d56b512711ffebd3bca33ccb` para Negocio. Los archivos app.json ya indican 1.6.2 (13) y 1.4.2 (12) para las versiones de emulador. Reservar códigos superiores para la transición. Un par por aplicación es insuficiente para activar el instalador. Comparar más versiones, HDiffPatch, espacio temporal, memoria y batería en Android antes de decidir.
+
+## Red de descarga en Android
+
+Las APK 1.6.3 y 1.4.3 incorporan el cliente inicial limitado a Wi-Fi. Para recibir la primera actualización que permite datos móviles deben ejecutarse con Wi-Fi y descargas activas. Al reiniciar, Preferencias de avisos ofrece Wi-Fi y datos móviles (predeterminado sin elección previa), Solo Wi-Fi (también si se guardó explícitamente la opción anterior) y Desactivadas. Cada app conserva su propia elección. Desactivar las descargas automáticas mantiene las consultas de configuración y la política nativa de recuperación.
+
+Se vuelve a comprobar red y preferencia antes de descargar. Una transferencia ya iniciada puede continuar si cambia la conexión. Verificar los tres modos con una segunda publicación y comprobar el consumo en el teléfono.
 
 ## Comprobación en Android pendiente
 
