@@ -2755,3 +2755,11 @@ Publicación piloto firmada y verificada por HTTPS en ambas apps con 30 recursos
 TypeScript de app-updates, buyer-experience, features-notifications, ui-native y storefront-web, ESLint, formato, lockfile congelado, 13 pruebas de Catálogo y 4 del servidor de actualizaciones correctos. Chromium con componentes React Native Web y datos simulados a 320 y 390 px en claro y oscuro. Se comprobó cambiar la preferencia, mostrar el toast, abrir el producto, aumentar cantidad sin abrirlo y retirar. Sin compra real.
 
 Piloto Android firmado y verificado por HTTPS con 30 recursos por app. Tienda 58a8259b-a13b-4190-aaf4-478f351ec691 y Negocio 663f5138-623e-4c70-afa5-1d936bd93987. Sin reemplazar APK estables ni desplegar webs. Pendientes revisión cruzada, validación en el teléfono y despliegue web.
+
+## 12 dic 2026 · AG-98 · Direcciones, avisos y catálogo
+
+El gateway comprador de producción admite el prefijo cuaddr_ de Medusa y conserva caddr_ (47bf9fd). Copia previa en ag98-gw-sbsa56yu. OPTIONS local y público devolvió 204 para editar y borrar, 403 para PUT y 404 para un prefijo ajeno. No se cambiaron direcciones de clientes. Queda probar Hacer principal desde el teléfono y confirmar la selección al volver a abrir la lista.
+
+78420f7 integra avisos compactos, interruptores y totales con la paleta de la app, confirmaciones y mensajes de direcciones, selección y desplazamiento del menú, categorías plegables, filtros laterales y mejoras en la ficha, las tiendas y la ayuda de CUP. TypeScript en buyer-experience, features-notifications y ui-native, ESLint y formato correctos. En Chromium se probaron componentes aislados con datos de ejemplo a 320 px en claro y 390 px en oscuro. Se comprobó cambiar categoría en el panel y cerrarlo desde fuera, así como cerrar la ayuda por desplazamiento y pulsación exterior.
+
+Actualizaciones firmadas del piloto Android verificadas por HTTPS con 30 recursos por app. Tienda e3779f98-7520-4430-a604-bd618a9de5c7 y Negocio 77442c3a-f871-4575-91f5-ca24ebf11d26. Sin reemplazar APK ni desplegar frontales web. Pendientes revisión cruzada y validación nativa del menú, títulos, animación y direcciones.
