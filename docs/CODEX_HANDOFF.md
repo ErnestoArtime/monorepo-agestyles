@@ -2729,3 +2729,9 @@ Con autorización de Ernesto se añadió updates.eav-labs.com al túnel tras gua
 Se descartó una exportación con configuración en caché. 87e3254 limpia Metro y valida la configuración antes de firmar. [CI correcto](https://github.com/ErnestoArtime/monorepo-agestyles/actions/runs/48927032866). Verificados por HTTPS los hashes de ambas APK, las descargas parciales, la configuración revisión 2 y su ETag, el aislamiento entre apps, las firmas de los manifiestos, los 30 recursos por app y la respuesta 204 al estar al día. Copia local de datos verificada, directorios Android originales restaurados y swap temporal retirado. Quedan 6,9 GB libres en el VPS.
 
 Pendientes revisión cruzada y prueba física de instalación, apertura por Wi-Fi, reinicio con «Actualización piloto instalada» en preferencias y arranque sin conexión. Sin dispositivo ADB ni KVM. Reservar códigos superiores a 14 y 13 respectivamente para volver al canal estable sin desinstalar.
+
+## 12 dic 2026 · AG-95 · Consultas del móvil
+
+Ernesto confirma que instaló las dos APK. La prueba anterior omitía la consulta que añade UpdateNotice. Reproducido 404 con config?appId=buyer&schemaVersion=1&platform=android y su equivalente business. aadf83c valida esos tres parámetros y conserva la ruta de diagnóstico. El piloto registra solo app, recurso (config o manifest) y estado para estas solicitudes, omitiendo 304. 59120a6 acepta la etiqueta débil devuelta por el proxy.
+
+Tras reiniciar únicamente el contenedor piloto, ambas consultas por HTTPS devuelven 200, 304 con la etiqueta recibida y 404 al cruzar aplicaciones. Manifiestos multipart iguales a los firmados y 204 al indicar la versión vigente. Pasaron node --test apps/update-server/*.test.mjs, ESLint y Prettier. Esas consultas fueron sintéticas. Pendientes confirmación en el teléfono del indicador de actualización descargada, apertura sin red y revisión cruzada.
