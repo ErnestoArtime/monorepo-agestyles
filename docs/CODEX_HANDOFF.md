@@ -2803,3 +2803,7 @@ Restaurados y verificados en Pixel font_scale 1.0, modo nocturno no y DNS privad
 ## 12 dic 2026 · codex · AG-101 · Acceso a Negocio en Pixel
 
 Tras restaurar el DNS privado estricto del Pixel, Android dejó de resolver la API y Google. adb shell ping informó de host desconocido y logcat mostró UnknownHostException. Con adb shell settings put global private_dns_mode opportunistic volvieron a resolverse los dominios. Al reintentar con el formulario ya rellenado se abrió Resumen. Verificado con uiautomator en Negocio 1.4.3. Se dejó el Pixel con DNS privado automático y la sesión abierta. Sin cambios en la aplicación ni en el servidor.
+
+## 12 dic 2026 · codex · AG-101 · Sesión de Tienda
+
+Acceso correcto en Tienda 1.6.3 con la cuenta autorizada para ambas apps. Tras adb shell am force-stop y am start se verificó con uiautomator que Mi cuenta mantiene la sesión. Ver todos los pedidos abrió Mis pedidos con el estado vacío. Sin crear pedidos ni editar datos.
