@@ -2735,3 +2735,9 @@ Pendientes revisión cruzada y prueba física de instalación, apertura por Wi-F
 Ernesto confirma que instaló las dos APK. La prueba anterior omitía la consulta que añade UpdateNotice. Reproducido 404 con config?appId=buyer&schemaVersion=1&platform=android y su equivalente business. aadf83c valida esos tres parámetros y conserva la ruta de diagnóstico. El piloto registra solo app, recurso (config o manifest) y estado para estas solicitudes, omitiendo 304. 59120a6 acepta la etiqueta débil devuelta por el proxy.
 
 Tras reiniciar únicamente el contenedor piloto, ambas consultas por HTTPS devuelven 200, 304 con la etiqueta recibida y 404 al cruzar aplicaciones. Manifiestos multipart iguales a los firmados y 204 al indicar la versión vigente. Pasaron node --test apps/update-server/*.test.mjs, ESLint y Prettier. Esas consultas fueron sintéticas. Pendientes confirmación en el teléfono del indicador de actualización descargada, apertura sin red y revisión cruzada.
+
+## 12 dic 2026 · AG-95 · Red de descarga
+
+2c0df6d y ad8190f. El piloto permite datos móviles y Wi-Fi por defecto si no había elección explícita. Conserva desactivación y Wi-Fi explícito. La primera descarga aún exige Wi-Fi. Se corrigió la resolución de preferencias de Android igualando la extensión del componente de respaldo. Se descartó la exportación de Tienda sin selector y se añadió la comprobación al proceso. Para reproducir la huella se requiere cargar el entorno Firebase de cada APK.
+
+Tienda 479941bf-9e37-4ff6-8b5d-69a56908c96e (5415828 bytes) y Negocio d161d64a-0b59-49c2-ac50-e063d8adb374 (6389507 bytes). Configuración revisión 3 sin aviso fijo. Pasaron typecheck de app-updates, lint, formato y las cuatro pruebas de apps/update-server. Verificados por HTTPS manifiestos firmados, 30 recursos por app, caché y aislamiento. Quedan revisión cruzada, confirmar el selector en Android y probar otra publicación con datos móviles.
