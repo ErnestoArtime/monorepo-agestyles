@@ -1,6 +1,7 @@
 import { ProductDetail } from "../../../../../components/product-detail";
 import { useLocalSearchParams, useNavigation } from "expo-router";
 import React, { useCallback, useEffect } from "react";
+import { Platform } from "react-native";
 
 /** Product page for shared links; the catalog opens the same detail in a bottom sheet. */
 export default function ProductDetailsScreen() {
@@ -8,7 +9,7 @@ export default function ProductDetailsScreen() {
   const navigation = useNavigation();
 
   useEffect(() => {
-    if (title) navigation.setOptions({ title });
+    if (Platform.OS !== "android" && title) navigation.setOptions({ title });
   }, [navigation, title]);
 
   const onTitle = useCallback(
@@ -16,5 +17,11 @@ export default function ProductDetailsScreen() {
     [navigation],
   );
 
-  return <ProductDetail productId={id} layout="screen" onTitle={onTitle} />;
+  return (
+    <ProductDetail
+      productId={id}
+      layout="screen"
+      onTitle={Platform.OS === "android" ? undefined : onTitle}
+    />
+  );
 }

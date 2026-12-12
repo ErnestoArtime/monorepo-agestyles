@@ -489,6 +489,7 @@ const styles = StyleSheet.create({
   },
   centerContainer: {
     flex: 1,
+    gap: 16,
     justifyContent: "center",
     alignItems: "center",
     padding: 20,
