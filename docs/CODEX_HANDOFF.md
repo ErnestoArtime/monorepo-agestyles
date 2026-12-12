@@ -2769,3 +2769,11 @@ Actualizaciones firmadas del piloto Android verificadas por HTTPS con 30 recurso
 f017588 incorpora pantalla de bloqueo Android, mínimos independientes de APK y OTA, política en el piloto y en mobile-config y comando de simulación, aplicación y retirada. No se desplegó ni se cambió la política del VPS. Distribuir el cliente primero como opcional. Las versiones anteriores no interpretan el bloqueo.
 
 Pasaron node --test apps/update-server/*.test.mjs (8), ESLint y formato de los cambios y tsc de app-updates y de la ruta mobile-config. Simulación sin escritura en ambos manifiestos publicados. Chromium con datos simulados a 320 y 390 px en ambos temas, incluidos fallo de descarga y reintento. El typecheck completo de commerce-api falló por dependencias locales de Medusa ausentes durante la compilación de módulos. Pendientes CI, revisión cruzada y validación nativa antes de activar una restricción.
+
+## 12 dic 2026 · AG-99 · Publicación opcional en Android
+
+Con autorización de Ernesto se actualizó el servidor del piloto y se publicaron las OTA de f017588. Copia privada previa ag99-AcfiYJZK. El contenedor del piloto quedó saludable con la huella SHA-256 del código de main. No se modificaron las políticas ni se activaron mínimos. GET por HTTPS respondió 200 y la revalidación con ETag devolvió 304 en ambas apps. Se conserva la revisión 3 con OTA habilitada y sin required.
+
+Tienda 48eed4a8-f078-4f20-9952-abcd6243228a y Negocio c31c905c-50c7-423b-9f47-3326810bfe2f. Se comprobaron los textos y la compatibilidad de cada paquete antes de promoverlo y se verificaron firma e integridad de 30 recursos por app por HTTPS. Pasaron las ocho pruebas de node --test apps/update-server/*.test.mjs y la comprobación de tipos en GitHub Actions (48946270240). No se reemplazaron las APK ni se desplegaron webs o Medusa. Las apps usan el servidor del piloto y la configuración independiente de Medusa sigue deshabilitada.
+
+Pendientes revisión cruzada y prueba en Android de ambos bloqueos y su retirada en un canal aislado. Antes de exigir un mínimo hay que distribuir AG-99 a los dispositivos, incluidas las futuras APK. Las versiones anteriores no interpretan la regla.
