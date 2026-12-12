@@ -2747,3 +2747,11 @@ Tienda 479941bf-9e37-4ff6-8b5d-69a56908c96e (5415828 bytes) y Negocio d161d64a-0
 838911b distingue permisos, Firebase, Expo y API. Reutiliza el registro de Expo en SecureStore hasta siete días si proyecto y token Android coinciden. La API sigue verificando la sesión. Prueba de caché, tipos de features-notifications (tras restablecer el enlace local de expo-location ya instalado), ESLint y pruebas del servidor correctas. 9c9a264 registra origen APK u OTA y transferencias grandes sin identificadores. Reiniciado solo el piloto.
 
 Publicación piloto firmada y verificada por HTTPS en ambas apps con 30 recursos por app. Tienda a65094e8-cbe7-478d-aa14-458849ab1157, Negocio ec2e2620-c692-482e-bcaa-d8c2ff584a04. Tienda consultó desde APK a las 05:59 UTC y desde la OTA vigente a las 06:01:30 (204). PostgreSQL en lectura confirmó renovación de Tienda a las 06:01:40 y un registro Android activo por app. No identifica la red del dispositivo ni demuestra recepción de push. Pendientes contraste sin VPN, reinicio de Negocio y revisión cruzada. Sin envíos de prueba.
+
+## 12 dic 2026 · AG-97 · Navegación, ajustes y carrito
+
+45818fb en main. Versión nativa en los menús y preferencias, selector de red sin identificadores técnicos, separación en Avisos y un único encabezado móvil para datos, direcciones y listados. Avisos transitorios mediante ui-native y Sonner en el carrito de Catálogo. Ficha rápida desde el carrito y confirmación de alta con acceso al carrito. Se documentó la convención en AGENTS.md. Queda extenderla a pantallas ajenas al alcance revisado.
+
+TypeScript de app-updates, buyer-experience, features-notifications, ui-native y storefront-web, ESLint, formato, lockfile congelado, 13 pruebas de Catálogo y 4 del servidor de actualizaciones correctos. Chromium con componentes React Native Web y datos simulados a 320 y 390 px en claro y oscuro. Se comprobó cambiar la preferencia, mostrar el toast, abrir el producto, aumentar cantidad sin abrirlo y retirar. Sin compra real.
+
+Piloto Android firmado y verificado por HTTPS con 30 recursos por app. Tienda 58a8259b-a13b-4190-aaf4-478f351ec691 y Negocio 663f5138-623e-4c70-afa5-1d936bd93987. Sin reemplazar APK estables ni desplegar webs. Pendientes revisión cruzada, validación en el teléfono y despliegue web.
