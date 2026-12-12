@@ -34,7 +34,14 @@ test("El piloto separa los accesos por aplicación, canal y descarga temporal", 
   const request = (path, headers = {}) =>
     fetch("http://127.0.0.1:" + http.address().port + path, { headers });
   const prefix = "/pilot/" + token + "/buyer/";
-  const response = await request(prefix + "config");
+  const android = prefix + "config?appId=buyer&schemaVersion=1&platform=android";
+  const response = await request(android);
+  assert.equal(response.status, 200);
+  assert.equal((await request(android + "&appId=buyer")).status, 404);
+  assert.equal((await request(android.replace("=buyer", "=business"))).status, 404);
+  assert.equal((await request(android.replace("android", "ios"))).status, 404);
+  assert.equal((await request(android.replace("=1", "=2"))).status, 404);
+  assert.equal((await request(android.replace("config?", "manifest?"))).status, 404);
   assert.equal((await response.json()).notice, "Piloto");
   assert.equal(
     (await request(prefix + "config", { "If-None-Match": response.headers.get("etag") })).status,

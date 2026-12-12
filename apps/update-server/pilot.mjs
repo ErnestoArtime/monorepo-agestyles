@@ -54,11 +54,24 @@ export function pilot(root) {
       if (req.method !== "GET" && req.method !== "HEAD") return reject();
       if (req.url === "/healthz") return res.end("ok");
       const apk = req.url.match(/^\/download\/([a-f0-9]{48})\/(buyer|business)\.apk$/);
-      const route = req.url.match(
+      const queryAt = req.url.indexOf("?");
+      const path = queryAt < 0 ? req.url : req.url.slice(0, queryAt);
+      const route = path.match(
         /^\/pilot\/([a-f0-9]{64})\/(buyer|business)\/(config|manifest|assets\/[\w-]{43})$/,
       );
       if (!apk && !route) return reject();
       const [, token, app, resource] = apk ?? route;
+      if (queryAt >= 0) {
+        const params = new URLSearchParams(req.url.slice(queryAt + 1));
+        if (
+          resource !== "config" ||
+          params.size !== 3 ||
+          params.get("appId") !== app ||
+          params.get("schemaVersion") !== "1" ||
+          params.get("platform") !== "android"
+        )
+          return reject();
+      }
       const dir = join(root, app);
       const access = JSON.parse(readFileSync(join(dir, "access.json"), "utf8"));
       if (apk) {
@@ -67,6 +80,12 @@ export function pilot(root) {
         return download(req, res, join(dir, "pilot.apk"));
       }
       if (!matches(token, access.readHash) || req.method !== "GET") return reject();
+      // Never log URLs, request headers, device identifiers or access tokens.
+      if (resource === "manifest" || (resource === "config" && queryAt >= 0)) {
+        res.once("finish", () => {
+          if (res.statusCode !== 304) console.info("pilot", app, resource, res.statusCode);
+        });
+      }
       if (resource === "config") {
         const config = JSON.parse(readFileSync(join(dir, "config.json"), "utf8"));
         if (
