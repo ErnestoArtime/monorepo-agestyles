@@ -9,19 +9,11 @@ import {
   type SocialKey,
   type StoreInfo,
 } from "@agestyles/api-client/store-info";
-import { findMunicipality, HAVANA_MUNICIPALITIES } from "@agestyles/api-client/havana";
+import { HAVANA_MUNICIPALITIES } from "@agestyles/api-client/havana";
 import { useNotice } from "../hooks/use-notice";
 import { AppSwitch, Button, ComboBox, MapPicker, useToast } from "@agestyles/ui-native";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import {
-  Linking,
-  Pressable,
-  StyleSheet,
-  Text,
-  TextInput,
-  View,
-  type KeyboardTypeOptions,
-} from "react-native";
+import { Linking, StyleSheet, Text, TextInput, View, type KeyboardTypeOptions } from "react-native";
 import { OperationList, Section } from "./operation-list";
 import { useBusinessTheme, type BusinessTheme } from "../hooks/use-business-theme";
 import { useResponsive } from "../hooks/use-responsive";
