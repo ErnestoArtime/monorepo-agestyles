@@ -1,3 +1,4 @@
+import { useReducedMotion } from "@agestyles/ui-native";
 import { useColorScheme } from "../../../../hooks/use-color-scheme";
 import { DrawerActions } from "@react-navigation/native";
 import { Stack, useNavigation } from "expo-router";
@@ -11,6 +12,7 @@ import { Colors } from "../../../../constants/theme";
 import { useResponsive } from "../../../../hooks/use-responsive";
 
 export default function HomeStackLayout() {
+  const reduced = useReducedMotion();
   const colorScheme = useColorScheme();
   const navigation = useNavigation();
   const colors = Colors[colorScheme ?? "light"];
@@ -19,6 +21,7 @@ export default function HomeStackLayout() {
   return (
     <Stack
       screenOptions={{
+        ...(reduced ? { animation: "none" as const } : {}),
         // In a browser the bar above the page belongs to the browser; Android Chrome still
         // reports a top safe-area inset, which doubled the header height (AG-24).
         ...(Platform.OS === "web" ? { headerStatusBarHeight: 0 } : {}),

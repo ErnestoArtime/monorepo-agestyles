@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import {
   AccessibilityInfo,
   Animated,
@@ -16,21 +16,44 @@ import {
  * moves and the content simply shows. Only opacity and transforms are animated (native driver).
  */
 
-/** Whether the person asked the device to reduce motion; follows the setting while the app runs. */
-export function useReducedMotion(): boolean {
-  const [reduced, setReduced] = useState(false);
-  useEffect(() => {
-    let alive = true;
+// One native subscription for the whole list, including its skeletons and press targets.
+const listeners = new Set<() => void>();
+let reducedMotion = true;
+let unsubscribe: (() => void) | undefined;
+
+function subscribeMotion(listener: () => void) {
+  listeners.add(listener);
+  if (listeners.size === 1) {
+    let current = true;
+    const update = (value: boolean) => {
+      if (reducedMotion === value) return;
+      reducedMotion = value;
+      listeners.forEach((notify) => notify());
+    };
+    const subscription = AccessibilityInfo.addEventListener("reduceMotionChanged", (value) => {
+      current = false;
+      update(value);
+    });
     AccessibilityInfo.isReduceMotionEnabled()
-      .then((value) => alive && setReduced(value))
+      .then((value) => current && update(value))
       .catch(() => undefined);
-    const subscription = AccessibilityInfo.addEventListener("reduceMotionChanged", setReduced);
-    return () => {
-      alive = false;
+    unsubscribe = () => {
+      current = false;
       subscription.remove();
     };
-  }, []);
-  return reduced;
+  }
+  return () => {
+    listeners.delete(listener);
+    if (!listeners.size) unsubscribe?.();
+  };
+}
+
+export function useReducedMotion(): boolean {
+  return useSyncExternalStore(
+    subscribeMotion,
+    () => reducedMotion,
+    () => true,
+  );
 }
 
 /** Items that already came in once: a list that remounts its rows while scrolling does not replay. */
@@ -38,8 +61,8 @@ const revealed = new Set<string>();
 const MAX_REMEMBERED = 400;
 
 /** Gap between the entrances of neighbouring items, and how many wait for their turn at most. */
-const STAGGER_MS = 55;
-const MAX_STAGGER_STEPS = 8;
+const STAGGER_MS = 32;
+const MAX_STAGGER_STEPS = 4;
 
 /**
  * Fades its content in while it rises a little, once. `index` staggers neighbours so a grid
@@ -57,11 +80,11 @@ export function Reveal({
   style?: StyleProp<ViewStyle>;
 }) {
   const reduced = useReducedMotion();
-  const skip = reduced || (id !== undefined && revealed.has(id));
+  const skip = useRef(reduced || (id !== undefined && revealed.has(id))).current;
   const progress = useRef(new Animated.Value(skip ? 1 : 0)).current;
 
   useEffect(() => {
-    if (skip) {
+    if (skip || reduced) {
       progress.setValue(1);
       return;
     }
@@ -69,15 +92,16 @@ export function Reveal({
       if (revealed.size >= MAX_REMEMBERED) revealed.clear();
       revealed.add(id);
     }
-    Animated.timing(progress, {
+    const entrance = Animated.timing(progress, {
       toValue: 1,
-      duration: 380,
+      duration: 240,
       delay: Math.min(index, MAX_STAGGER_STEPS) * STAGGER_MS,
       easing: Easing.out(Easing.cubic),
       useNativeDriver: true,
-    }).start();
-    // Runs once per mount: the entrance is about arriving, not about every re-render.
-  }, []);
+    });
+    entrance.start();
+    return () => entrance.stop();
+  }, [progress, skip, reduced, id, index]);
 
   return (
     <Animated.View
@@ -86,7 +110,7 @@ export function Reveal({
         {
           opacity: progress,
           transform: [
-            { translateY: progress.interpolate({ inputRange: [0, 1], outputRange: [18, 0] }) },
+            { translateY: progress.interpolate({ inputRange: [0, 1], outputRange: [8, 0] }) },
           ],
         },
       ]}
@@ -121,6 +145,9 @@ export function PressScale({
   const reduced = useReducedMotion();
   const scale = useRef(new Animated.Value(1)).current;
   const [pressed, setPressed] = useState(false);
+  useEffect(() => {
+    if (reduced) scale.setValue(1);
+  }, [reduced, scale]);
   const spring = (to: number) => {
     if (reduced) return;
     Animated.spring(scale, {
@@ -181,7 +208,11 @@ export function PopWhen({
       first.current = false;
       return;
     }
-    if (!active || reduced || !increased) return;
+    if (reduced) {
+      scale.setValue(1);
+      return;
+    }
+    if (!active || !increased) return;
     Animated.sequence([
       Animated.timing(scale, {
         toValue: 1.35,

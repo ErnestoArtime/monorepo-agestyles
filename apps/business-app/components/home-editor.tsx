@@ -747,9 +747,9 @@ const createStyles = (theme: ReturnType<typeof useBusinessTheme>) =>
     flex: { flex: 1, minWidth: 140, gap: 3 },
     tools: { flexDirection: "row", gap: 2, flexWrap: "wrap", justifyContent: "flex-end" },
     iconButton: {
-      width: 36,
-      height: 36,
-      borderRadius: 18,
+      width: 48,
+      height: 48,
+      borderRadius: 24,
       alignItems: "center",
       justifyContent: "center",
     },

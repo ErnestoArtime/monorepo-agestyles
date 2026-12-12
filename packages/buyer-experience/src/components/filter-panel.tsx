@@ -161,7 +161,7 @@ export function FilterPanel({
     }
     const animation = Animated.timing(progress, {
       toValue: 1,
-      duration: reduced ? 0 : 300,
+      duration: reduced ? 0 : 230,
       easing: Easing.out(Easing.cubic),
       useNativeDriver: true,
     });

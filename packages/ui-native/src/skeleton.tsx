@@ -7,6 +7,7 @@ import {
   type StyleProp,
   type ViewStyle,
 } from "react-native";
+import { useReducedMotion } from "./motion";
 import { useUiTheme } from "./theme";
 
 /**
@@ -27,18 +28,33 @@ export function SkeletonBlock({
   style?: StyleProp<ViewStyle>;
 }) {
   const { color } = useUiTheme();
+  const reduced = useReducedMotion();
   const pulse = useRef(new Animated.Value(0)).current;
 
   useEffect(() => {
+    if (reduced) {
+      pulse.setValue(0.5);
+      return;
+    }
     const loop = Animated.loop(
       Animated.sequence([
-        Animated.timing(pulse, { toValue: 1, duration: 800, useNativeDriver: true }),
-        Animated.timing(pulse, { toValue: 0, duration: 800, useNativeDriver: true }),
+        Animated.timing(pulse, {
+          toValue: 1,
+          duration: 800,
+          isInteraction: false,
+          useNativeDriver: true,
+        }),
+        Animated.timing(pulse, {
+          toValue: 0,
+          duration: 800,
+          isInteraction: false,
+          useNativeDriver: true,
+        }),
       ]),
     );
     loop.start();
     return () => loop.stop();
-  }, [pulse]);
+  }, [pulse, reduced]);
 
   return (
     <Animated.View

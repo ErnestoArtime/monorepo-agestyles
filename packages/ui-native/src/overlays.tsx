@@ -47,7 +47,7 @@ export function BottomSheet({
     }
     const show = Animated.timing(progress, {
       toValue: 1,
-      duration: reduced ? 0 : 420,
+      duration: reduced ? 0 : 260,
       easing: Easing.bezier(0.22, 0.74, 0.27, 1),
       useNativeDriver: true,
     });
@@ -140,13 +140,19 @@ export function ConfirmDialog({
   onClose: () => void;
 }) {
   const { color } = useUiTheme();
+  const reduced = useReducedMotion();
   const palette = {
     success: { fg: color.success, bg: color.successSoft, icon: "check" as const },
     error: { fg: color.error, bg: color.errorSoft, icon: "alert" as const },
     warning: { fg: color.warning, bg: color.warningSoft, icon: "alert" as const },
   }[tone];
   return (
-    <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
+    <Modal
+      visible={visible}
+      transparent
+      animationType={reduced ? "none" : "fade"}
+      onRequestClose={onClose}
+    >
       <View style={[styles.center, styles.backdrop]}>
         <View accessibilityViewIsModal style={[styles.dialog, { backgroundColor: color.surface }]}>
           <Text accessibilityRole="header" style={[styles.dialogTitle, { color: color.text }]}>

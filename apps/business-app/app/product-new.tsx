@@ -3,6 +3,7 @@ import { buildProductCopyDraft, type ProductCopyTone } from "@agestyles/domain/p
 import { BottomSheet, Button, Card, LargeTitle, PillGroup } from "@agestyles/ui-native";
 import { manipulateAsync, SaveFormat } from "expo-image-manipulator";
 import * as ImagePicker from "expo-image-picker";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useRouter } from "expo-router";
 import { useEffect, useMemo, useState } from "react";
 import {
@@ -91,6 +92,7 @@ async function preparePhoto(asset: ImagePicker.ImagePickerAsset, maxEdge: number
 /** Product creation with photos and the active store's catalogue permissions. */
 export default function NewProductScreen() {
   const theme = useBusinessTheme();
+  const { bottom } = useSafeAreaInsets();
   const { width, isWideWeb } = useResponsive();
   const threeColumns = isWideWeb && width >= 1240;
   const styles = createStyles(theme);
@@ -1012,7 +1014,7 @@ export default function NewProductScreen() {
       </ScrollView>
 
       {/* Sticky footer: readiness at a glance and the single primary action. */}
-      <View style={styles.footer}>
+      <View style={[styles.footer, { paddingBottom: Math.max(14, bottom + 8) }]}>
         <View style={[styles.footerContent, isWideWeb && styles.desktopFooter]}>
           <View style={styles.checklist} accessibilityLabel="Estado de la ficha">
             {checklist.map((item) => (
@@ -1358,7 +1360,6 @@ const createStyles = (theme: ReturnType<typeof useBusinessTheme>) =>
     footer: {
       paddingHorizontal: 16,
       paddingTop: 10,
-      paddingBottom: 14,
       backgroundColor: theme.surface,
       borderTopWidth: StyleSheet.hairlineWidth,
       borderTopColor: theme.border,

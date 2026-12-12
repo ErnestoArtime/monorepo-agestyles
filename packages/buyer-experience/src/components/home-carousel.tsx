@@ -1,9 +1,13 @@
 import { mediaVariant } from "@agestyles/api-client/media";
+import { palette } from "@agestyles/design-tokens";
+import { useReducedMotion } from "@agestyles/ui-native";
+import { useIsFocused } from "@react-navigation/native";
 import { Icon } from "@agestyles/icons";
 import { Image } from "expo-image";
 import React, { useEffect, useRef, useState } from "react";
 import {
   Linking,
+  useWindowDimensions,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -19,11 +23,11 @@ import type { HomeBanner } from "../lib/storefront";
 
 /**
  * Home banners (AG-34), managed in Negocio's administration: one slide at a time, swipe or
- * arrows, auto-advance every 6 s (paused while the person interacts), dots to jump.
+ * arrows, auto-advance every 6 s (paused while the person interacts), page counter and pause control.
  */
 export function HomeCarousel({
   banners,
-  height,
+  height: requestedHeight,
   onOpen,
 }: {
   banners: HomeBanner[];
@@ -31,6 +35,12 @@ export function HomeCarousel({
   onOpen: (banner: HomeBanner) => void;
 }) {
   const colors = Colors[useColorScheme() ?? "light"];
+  const reduced = useReducedMotion();
+  const focused = useIsFocused();
+  const { fontScale } = useWindowDimensions();
+  const multiple = banners.length > 1;
+  const height = Math.max(requestedHeight, Math.ceil(158 * fontScale) + (multiple ? 84 : 36));
+  const [hovered, setHovered] = useState(false);
   const [width, setWidth] = useState(0);
   const [index, setIndex] = useState(0);
   const [paused, setPaused] = useState(false);
@@ -39,15 +49,23 @@ export function HomeCarousel({
   const go = (next: number) => {
     const target = (next + banners.length) % banners.length;
     setIndex(target);
-    scroller.current?.scrollTo({ x: target * width, animated: true });
+    scroller.current?.scrollTo({ x: target * width, animated: !reduced });
   };
 
   useEffect(() => {
-    if (paused || banners.length < 2 || !width) return;
+    if (!focused || reduced || hovered || paused || banners.length < 2 || !width) return;
     const timer = setInterval(() => go(index + 1), 6000);
     return () => clearInterval(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [banners.length, index, paused, width]);
+  }, [banners.length, index, paused, width, focused, reduced, hovered]);
+
+  useEffect(() => {
+    const page = Math.max(0, Math.min(index, banners.length - 1));
+    if (page !== index) setIndex(page);
+    if (width) scroller.current?.scrollTo({ x: page * width, animated: false });
+    // A resize changes the snap offsets. Normal navigation animates in go().
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [width, banners.length]);
 
   const onScrollEnd = (event: NativeSyntheticEvent<NativeScrollEvent>) => {
     if (width) setIndex(Math.round(event.nativeEvent.contentOffset.x / width));
@@ -72,8 +90,9 @@ export function HomeCarousel({
           <Pressable
             key={banner.id}
             onPress={() => onOpen(banner)}
-            onHoverIn={() => setPaused(true)}
-            onHoverOut={() => setPaused(false)}
+            onHoverIn={() => setHovered(true)}
+            onFocus={() => setPaused(true)}
+            onHoverOut={() => setHovered(false)}
             accessibilityRole={banner.link.kind === "none" ? "image" : "link"}
             accessibilityLabel={banner.title}
             style={{ width, height }}
@@ -84,7 +103,7 @@ export function HomeCarousel({
               contentFit="cover"
             />
             <View style={styles.shade} />
-            <View style={styles.copy}>
+            <View style={[styles.copy, { bottom: multiple ? 60 : 20 }]}>
               <Text style={styles.title} numberOfLines={2}>
                 {banner.title}
               </Text>
@@ -105,36 +124,48 @@ export function HomeCarousel({
           </Pressable>
         ))}
       </ScrollView>
-      {banners.length > 1 ? (
-        <>
-          <Pressable
-            onPress={() => go(index - 1)}
-            accessibilityRole="button"
-            accessibilityLabel="Banner anterior"
-            style={[styles.arrow, styles.left]}
-          >
-            <Icon name="arrowLeft" size={18} color="#fff" />
-          </Pressable>
-          <Pressable
-            onPress={() => go(index + 1)}
-            accessibilityRole="button"
-            accessibilityLabel="Banner siguiente"
-            style={[styles.arrow, styles.right]}
-          >
-            <Icon name="arrowRight" size={18} color="#fff" />
-          </Pressable>
-          <View style={styles.dots}>
-            {banners.map((banner, dot) => (
-              <Pressable
-                key={banner.id}
-                onPress={() => go(dot)}
-                accessibilityRole="button"
-                accessibilityLabel={`Ir al banner ${dot + 1}`}
-                style={[styles.dot, dot === index && styles.dotActive]}
-              />
-            ))}
+      {multiple ? (
+        <View style={styles.controls}>
+          {!reduced ? (
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => setPaused(!paused)}
+              style={styles.control}
+            >
+              <Text style={styles.controlText}>{paused ? "Reanudar" : "Pausar"}</Text>
+            </Pressable>
+          ) : null}
+          <View style={styles.navigation}>
+            <Pressable
+              onPress={() => {
+                setPaused(true);
+                go(index - 1);
+              }}
+              accessibilityRole="button"
+              accessibilityLabel="Banner anterior"
+              style={styles.control}
+            >
+              <Icon name="arrowLeft" size={18} color={palette.white} />
+            </Pressable>
+            <Text
+              style={styles.controlText}
+              accessibilityLabel={`Banner ${index + 1} de ${banners.length}`}
+            >
+              {index + 1} / {banners.length}
+            </Text>
+            <Pressable
+              onPress={() => {
+                setPaused(true);
+                go(index + 1);
+              }}
+              accessibilityRole="button"
+              accessibilityLabel="Banner siguiente"
+              style={styles.control}
+            >
+              <Icon name="arrowRight" size={18} color={palette.white} />
+            </Pressable>
           </View>
-        </>
+        </View>
       ) : null}
     </View>
   );
@@ -158,11 +189,17 @@ export function openBannerLink(
 }
 
 const styles = StyleSheet.create({
-  frame: { borderRadius: 18, overflow: "hidden", backgroundColor: "#222" },
-  shade: { ...StyleSheet.absoluteFillObject, backgroundColor: "rgba(0,0,0,0.38)" },
-  copy: { position: "absolute", left: 24, right: 24, bottom: 34, gap: 8, maxWidth: 560 },
-  title: { color: "#fff", fontSize: 30, lineHeight: 34, fontWeight: "700", letterSpacing: -0.5 },
-  subtitle: { color: "#fff", fontSize: 15, lineHeight: 21, opacity: 0.95 },
+  frame: { borderRadius: 18, overflow: "hidden", backgroundColor: palette.graphite },
+  shade: { ...StyleSheet.absoluteFillObject, backgroundColor: palette.graphite, opacity: 0.66 },
+  copy: { position: "absolute", left: 24, right: 24, gap: 8, maxWidth: 560 },
+  title: {
+    color: palette.white,
+    fontSize: 30,
+    lineHeight: 34,
+    fontWeight: "700",
+    letterSpacing: -0.5,
+  },
+  subtitle: { color: palette.white, fontSize: 15, lineHeight: 21, opacity: 0.95 },
   cta: {
     alignSelf: "flex-start",
     marginTop: 6,
@@ -174,20 +211,26 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   ctaText: { fontSize: 14, fontWeight: "700" },
-  arrow: {
+  controls: {
     position: "absolute",
-    top: "50%",
-    marginTop: -20,
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    backgroundColor: "rgba(0,0,0,0.35)",
+    bottom: 4,
+    left: 12,
+    right: 8,
+    flexDirection: "row",
     alignItems: "center",
-    justifyContent: "center",
   },
-  left: { left: 12 },
-  right: { right: 12 },
-  dots: { position: "absolute", bottom: 12, alignSelf: "center", flexDirection: "row", gap: 6 },
-  dot: { width: 8, height: 8, borderRadius: 4, backgroundColor: "rgba(255,255,255,0.5)" },
-  dotActive: { width: 22, backgroundColor: "#fff" },
+  navigation: { marginLeft: "auto", flexDirection: "row", alignItems: "center" },
+  control: {
+    minHeight: 48,
+    minWidth: 48,
+    paddingHorizontal: 12,
+    justifyContent: "center",
+    alignItems: "center",
+  },
+  controlText: {
+    color: palette.white,
+    fontSize: 13,
+    fontWeight: "600",
+    fontVariant: ["tabular-nums"],
+  },
 });

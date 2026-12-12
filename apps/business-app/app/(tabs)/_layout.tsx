@@ -1,4 +1,5 @@
 import { NotificationBell } from "@agestyles/features-notifications";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Tabs, useRouter } from "expo-router";
 import { Icon, IconName } from "@agestyles/icons";
 import { Platform, Text, View, useWindowDimensions } from "react-native";
@@ -25,6 +26,7 @@ const labels: Record<string, string> = {
 
 export default function BusinessTabs() {
   const { member } = useBusiness();
+  const { bottom } = useSafeAreaInsets();
   const largeText = useWindowDimensions().fontScale >= 1.2;
   const theme = useBusinessTheme();
   const router = useRouter();
@@ -39,6 +41,7 @@ export default function BusinessTabs() {
         headerStyle: { backgroundColor: theme.surface },
         headerTitleStyle: { color: theme.text, fontWeight: "600" },
         headerTintColor: theme.text,
+        headerShadowVisible: false,
         headerLeft: () => <MenuButton />,
         headerRight: () => (
           <View style={{ marginRight: 8 }}>
@@ -51,9 +54,9 @@ export default function BusinessTabs() {
           ...(isWideWeb ? { display: "none" as const } : {}),
           backgroundColor: theme.surface,
           borderTopColor: theme.border,
-          minHeight: largeText ? 72 : 62,
+          minHeight: (largeText ? 72 : 62) + bottom,
           paddingTop: 5,
-          paddingBottom: 5,
+          paddingBottom: 5 + bottom,
         },
         tabBarAccessibilityLabel: labels[route.name],
         tabBarLabel: largeText

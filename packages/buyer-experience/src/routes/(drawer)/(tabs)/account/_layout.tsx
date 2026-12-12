@@ -1,3 +1,4 @@
+import { useReducedMotion } from "@agestyles/ui-native";
 import { Platform } from "react-native";
 import { Stack } from "expo-router";
 import { MenuButton } from "../../../../components/menu-button";
@@ -12,6 +13,7 @@ import {
 } from "../../../../components/web-page-header";
 
 export default function AccountLayout() {
+  const reduced = useReducedMotion();
   const colorScheme = useColorScheme();
   const { isWideWeb } = useResponsive();
   const colors = Colors[colorScheme ?? "light"];
@@ -19,6 +21,7 @@ export default function AccountLayout() {
   return (
     <Stack
       screenOptions={{
+        ...(reduced ? { animation: "none" as const } : {}),
         // Wide browsers: a page heading under the website top bar, not a second app bar.
         ...webPageHeaderOption(isWideWeb),
         // In a browser the bar above the page belongs to the browser; Android Chrome still

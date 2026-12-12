@@ -18,7 +18,12 @@ import { FavoritesProvider } from "../context/favorites-context";
 import { FollowsProvider } from "../context/follows-context";
 import { RegionProvider } from "../context/region-context";
 import { ThemePreferenceProvider } from "../context/theme-preference";
-import { ToastProvider, UiThemeProvider, useWebTooltips } from "@agestyles/ui-native";
+import {
+  useReducedMotion,
+  ToastProvider,
+  UiThemeProvider,
+  useWebTooltips,
+} from "@agestyles/ui-native";
 import { useColorScheme } from "../hooks/use-color-scheme";
 import { useResponsive } from "../hooks/use-responsive";
 import { webContentStyle, webPageHeaderOption } from "../components/web-page-header";
@@ -36,6 +41,7 @@ export default function RootLayout() {
 }
 
 function RootNavigation() {
+  const reduced = useReducedMotion();
   const colorScheme = useColorScheme();
   const { isWideWeb } = useResponsive();
   // A sales agent's link (`?gestor=CODE`) is remembered and offered at checkout (AG-06).
@@ -74,6 +80,7 @@ function RootNavigation() {
                       <NotificationsLayer>
                         <Stack
                           screenOptions={{
+                            ...(reduced ? { animation: "none" as const } : {}),
                             // Wide browsers: a page heading under the website top bar, not a second app bar.
                             ...webPageHeaderOption(isWideWeb),
                             // In a browser the bar above the page belongs to the browser; Android Chrome still
@@ -165,7 +172,7 @@ function RootNavigation() {
                                     ],
                                   }
                                 : {}),
-                              title: "Compra confirmada",
+                              title: "Detalle del pedido",
                               headerLeft: () => null,
                               gestureEnabled: false,
                               headerBackVisible: false,

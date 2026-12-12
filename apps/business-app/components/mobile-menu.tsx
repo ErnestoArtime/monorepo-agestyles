@@ -1,3 +1,4 @@
+import { useReducedMotion } from "@agestyles/ui-native";
 import { Icon } from "@agestyles/icons";
 import {
   createContext,
@@ -46,28 +47,32 @@ function MobileMenuPanel({ visible, onClose }: { visible: boolean; onClose: () =
   const theme = useBusinessTheme();
   const { width } = useWindowDimensions();
   const panelWidth = Math.min(340, Math.round(width * 0.88));
-  const slide = useRef(new Animated.Value(-panelWidth)).current;
+  const reduced = useReducedMotion();
+  const slide = useRef(new Animated.Value(0)).current;
   const [mounted, setMounted] = useState(false);
 
   useEffect(() => {
-    if (visible) {
+    if (visible && !mounted) {
       setMounted(true);
-      slide.setValue(-panelWidth);
-      Animated.timing(slide, {
-        toValue: 0,
-        duration: 200,
-        easing: Easing.out(Easing.cubic),
-        useNativeDriver: true,
-      }).start();
-    } else if (mounted) {
-      Animated.timing(slide, {
-        toValue: -panelWidth,
-        duration: 160,
-        easing: Easing.in(Easing.cubic),
-        useNativeDriver: true,
-      }).start(() => setMounted(false));
+      return;
     }
-  }, [visible, mounted, panelWidth, slide]);
+    if (!mounted) return;
+    if (reduced) {
+      slide.setValue(visible ? 1 : 0);
+      if (!visible) setMounted(false);
+      return;
+    }
+    const transition = Animated.timing(slide, {
+      toValue: visible ? 1 : 0,
+      duration: visible ? 200 : 160,
+      easing: visible ? Easing.out(Easing.cubic) : Easing.in(Easing.cubic),
+      useNativeDriver: true,
+    });
+    transition.start(({ finished }) => {
+      if (finished && !visible) setMounted(false);
+    });
+    return () => transition.stop();
+  }, [visible, mounted, reduced, slide]);
 
   if (!mounted) return null;
   return (
@@ -85,7 +90,14 @@ function MobileMenuPanel({ visible, onClose }: { visible: boolean; onClose: () =
             {
               width: panelWidth,
               backgroundColor: theme.surface,
-              transform: [{ translateX: slide }],
+              transform: [
+                {
+                  translateX: slide.interpolate({
+                    inputRange: [0, 1],
+                    outputRange: [-panelWidth, 0],
+                  }),
+                },
+              ],
             },
           ]}
         >

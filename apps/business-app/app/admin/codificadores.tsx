@@ -325,7 +325,10 @@ function CategoriesTab({ categories, onDone, onFail }: TabProps & { categories: 
         {tree.map(({ category, depth, siblings }) => {
           const index = siblings.findIndex((s) => s.id === category.id);
           return (
-            <View key={category.id} style={[styles.row, { paddingLeft: 14 + depth * 22 }]}>
+            <View
+              key={category.id}
+              style={[styles.row, { paddingLeft: 14 + Math.min(depth, 3) * 14 }]}
+            >
               <View style={styles.flex}>
                 <View style={styles.inline}>
                   {depth ? <Text style={styles.muted}>↳</Text> : null}
@@ -898,6 +901,7 @@ const createStyles = (theme: ReturnType<typeof useBusinessTheme>) =>
     inline: { flexDirection: "row", alignItems: "center", gap: 10, flexWrap: "wrap" },
     row: {
       minHeight: 60,
+      flexWrap: "wrap",
       paddingHorizontal: 14,
       paddingVertical: 10,
       flexDirection: "row",
@@ -906,12 +910,18 @@ const createStyles = (theme: ReturnType<typeof useBusinessTheme>) =>
       borderBottomColor: theme.border,
       borderBottomWidth: StyleSheet.hairlineWidth,
     },
-    flex: { flex: 1, gap: 3 },
-    tools: { flexDirection: "row", gap: 2 },
+    flex: { flexGrow: 1, flexShrink: 1, flexBasis: 156, gap: 3 },
+    tools: {
+      flexDirection: "row",
+      marginLeft: "auto",
+      flexWrap: "wrap",
+      justifyContent: "flex-end",
+      gap: 2,
+    },
     tool: {
-      width: 36,
-      height: 36,
-      borderRadius: 18,
+      width: 48,
+      height: 48,
+      borderRadius: 24,
       alignItems: "center",
       justifyContent: "center",
     },

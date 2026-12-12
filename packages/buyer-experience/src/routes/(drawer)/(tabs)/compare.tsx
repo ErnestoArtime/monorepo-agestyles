@@ -1,7 +1,7 @@
 import { Colors } from "../../../constants/theme";
 import { useRegion } from "../../../context/region-context";
 import { useColorScheme } from "../../../hooks/use-color-scheme";
-import { sdk } from "../../../config";
+import { buyerHref, sdk } from "../../../config";
 import {
   compareStoreProducts,
   type CatalogComparisonResponse,
@@ -10,7 +10,6 @@ import type { HttpTypes } from "@medusajs/types";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import React, { useEffect, useMemo, useState } from "react";
 import { ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from "react-native";
-import { buyerHref } from "../../../config";
 
 const MAX_PRODUCTS = 4;
 const ATTRIBUTE_WIDTH = 128;
@@ -121,7 +120,6 @@ export default function CompareProductsScreen() {
       style={{ backgroundColor: colors.background }}
       contentContainerStyle={styles.content}
     >
-      <Text style={[styles.title, { color: colors.text }]}>Comparar productos</Text>
       <Text style={[styles.intro, { color: colors.icon }]}>
         Selecciona de 2 a 4 productos para revisar sus características lado a lado.
       </Text>
@@ -291,7 +289,6 @@ export default function CompareProductsScreen() {
 
 const styles = StyleSheet.create({
   content: { padding: 20, paddingBottom: 48, gap: 14 },
-  title: { fontSize: 26, lineHeight: 32, fontWeight: "600", letterSpacing: -0.4 },
   intro: { fontSize: 14, lineHeight: 21 },
   search: { minHeight: 48, borderWidth: 1, borderRadius: 12, paddingHorizontal: 14, fontSize: 14 },
   selectedList: { gap: 8 },

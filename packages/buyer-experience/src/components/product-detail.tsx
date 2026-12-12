@@ -10,6 +10,7 @@ import {
   StatusBadge,
   Stepper,
   useUiTheme,
+  useReducedMotion,
 } from "@agestyles/ui-native";
 import { RateInfo } from "./rate-info";
 import { WebFooter } from "./web-footer";
@@ -61,6 +62,7 @@ export function ProductDetail(
       },
 ) {
   const { color } = useUiTheme();
+  const reduced = useReducedMotion();
   const router = useRouter();
   const { addToCart } = useCart();
   const { selectedRegion } = useRegion();
@@ -456,7 +458,7 @@ export function ProductDetail(
         <Modal
           visible={!!props.productId}
           transparent
-          animationType="fade"
+          animationType={reduced ? "none" : "fade"}
           onRequestClose={onClose}
         >
           <View style={styles.dialogHost}>

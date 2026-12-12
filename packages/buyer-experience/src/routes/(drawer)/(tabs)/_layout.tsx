@@ -1,5 +1,6 @@
 import { PopWhen } from "@agestyles/ui-native";
-import { Platform } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { Platform, useWindowDimensions } from "react-native";
 import { useColorScheme } from "../../../hooks/use-color-scheme";
 import { Tabs } from "expo-router";
 import React from "react";
@@ -17,6 +18,8 @@ export default function TabLayout() {
   const { cart } = useCart();
   const { isWideWeb } = useResponsive();
 
+  const { bottom } = useSafeAreaInsets();
+  const { fontScale } = useWindowDimensions();
   const itemCount = cart?.items?.length || 0;
 
   return (
@@ -36,9 +39,9 @@ export default function TabLayout() {
           ...(isWideWeb ? { display: "none" as const } : {}),
           backgroundColor: Colors[colorScheme ?? "light"].cardBackground,
           borderTopColor: Colors[colorScheme ?? "light"].border,
-          height: 68,
+          height: (fontScale >= 1.2 ? 76 : 68) + bottom,
           paddingTop: 8,
-          paddingBottom: 8,
+          paddingBottom: 8 + bottom,
         },
         tabBarLabelStyle: { fontSize: 11, fontWeight: "500" },
         headerShown: true,

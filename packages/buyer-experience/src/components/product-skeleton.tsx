@@ -1,3 +1,4 @@
+import { useReducedMotion } from "@agestyles/ui-native";
 import { Colors } from "../constants/theme";
 import { useColorScheme } from "../hooks/use-color-scheme";
 import React, { useEffect, useRef } from "react";
@@ -6,24 +7,33 @@ import { Animated, StyleSheet, View } from "react-native";
 export function ProductSkeleton() {
   const colorScheme = useColorScheme();
   const colors = Colors[colorScheme ?? "light"];
+  const reduced = useReducedMotion();
   const shimmerAnim = useRef(new Animated.Value(0)).current;
 
   useEffect(() => {
-    Animated.loop(
+    if (reduced) {
+      shimmerAnim.setValue(0.5);
+      return;
+    }
+    const loop = Animated.loop(
       Animated.sequence([
         Animated.timing(shimmerAnim, {
           toValue: 1,
+          isInteraction: false,
           duration: 1000,
           useNativeDriver: true,
         }),
         Animated.timing(shimmerAnim, {
           toValue: 0,
+          isInteraction: false,
           duration: 1000,
           useNativeDriver: true,
         }),
       ]),
-    ).start();
-  }, [shimmerAnim]);
+    );
+    loop.start();
+    return () => loop.stop();
+  }, [shimmerAnim, reduced]);
 
   const opacity = shimmerAnim.interpolate({
     inputRange: [0, 1],

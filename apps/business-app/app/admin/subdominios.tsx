@@ -101,8 +101,8 @@ export default function SubdomainsScreen() {
         <>
           {!data.domain ? (
             <Text style={styles.hint}>
-              Aún no hay un dominio configurado (AGESTYLES_STORE_DOMAIN): aprobar solo reserva el
-              nombre; no se publica nada hasta tener el DNS.
+              Todavía no hay un dominio configurado. Al aprobar una solicitud se reserva el nombre.
+              La dirección estará disponible cuando se conecte el dominio.
             </Text>
           ) : null}
           <Section title={`Peticiones (${data.requests.length})`}>

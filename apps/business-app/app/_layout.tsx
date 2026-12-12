@@ -12,7 +12,12 @@ import { BusinessProvider, useBusiness } from "../context/business-context";
 import { useResponsive } from "../hooks/use-responsive";
 import { useBusinessTheme } from "../hooks/use-business-theme";
 import { useFontScaleReload } from "../lib/use-font-scale-reload";
-import { ToastProvider, UiThemeProvider, useWebTooltips } from "@agestyles/ui-native";
+import {
+  useReducedMotion,
+  ToastProvider,
+  UiThemeProvider,
+  useWebTooltips,
+} from "@agestyles/ui-native";
 
 import * as SecureStore from "expo-secure-store";
 
@@ -23,6 +28,7 @@ const AUTH_PATHS = ["/forgot-password", "/reset-password", "/aceptar-invitacion"
 /** Wide browsers with a store selected get a fixed side menu next to the pages (web layout). */
 function Shell() {
   useFontScaleReload();
+  const reduced = useReducedMotion();
   const theme = useBusinessTheme();
   const { seller } = useBusiness();
   const { admin } = useAdmin();
@@ -37,6 +43,7 @@ function Shell() {
   const stack = (
     <Stack
       screenOptions={{
+        ...(reduced ? { animation: "none" as const } : {}),
         headerShown: appHeader,
         headerStyle: { backgroundColor: theme.surface },
         headerTitleStyle: { color: theme.text, fontWeight: "600" },
