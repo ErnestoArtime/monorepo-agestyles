@@ -2698,3 +2698,9 @@ A raíz de capturas de Ernesto en producción (Tienda dentro de Negocio):
 - **Al publicar una APK nueva de teléfono** basta con `publish-apk.sh … --latest agestyles` (o `agestyles-negocio`): la web cambia sola, sin recompilar. La tarjeta de la página de descargas sigue yendo por git en `utilitaria`.
 - Producción: `BUYER_WEB_ANDROID_APK_URL=https://descargas.eav-labs.com/releases/agestyles-latest.apk` en `agestyles-deploy/.env.buyer-web` y web de Tienda recompilada (ver entrada siguiente o el resultado en esta misma).
 - **Desplegado (11 dic, con autorización del usuario):** `agestyles-deploy` en `ba3ac3a`, `.env.buyer-web` con el alias (copia previa en `~/.local/share/agestyles-deploy/env.buyer-web.before-latest`), web de Tienda compilada y recreada (`entry-7c43216b…`), `/healthz` y portada 200. En Chromium contra producción el pie muestra «Descargar AgeStyles 1.6.1» leído del JSON. Vuelta atrás: imagen `agestyles/buyer-web:rollback-before-apk-latest`.
+
+## 2026-12-12 — Codex recuperó las notas del piloto AG-72
+
+- El 1 de diciembre, Playwright verificó en Tienda web el alta de un comprador nuevo y la creación del cliente (HTTP 200). Una sola confirmación con recogida gratuita en Belleza Vedado y Moda Malecón creó dos pedidos por un total de 31 USD. Mis pedidos mostró ambas tiendas. El seguimiento y la consulta de comprobantes respondieron HTTP 200 para ambos pedidos.
+- La consulta inicial estaba vacía. El piloto terminó sin transferencia de dinero. La prueba posterior con imágenes de comprobantes figura en AG-73.
+- Tras verificar por SHA-256 el respaldo de 25 archivos, guardé los cambios con `git stash push --include-untracked` y actualicé la copia principal con `git merge --ff-only --no-overwrite-ignore origin/main` de `9216a87` a `a1ef3e7`. Recuperé los perfiles locales de EAS y conservé las versiones de AG-77 integradas en main.
