@@ -1,4 +1,16 @@
-# AG-95 · Operación del entorno privado de actualizaciones
+# AG-95 · Actualizaciones de Android
+
+## Piloto con acceso por aplicación
+
+El túnel de Cloudflare dirige `updates.eav-labs.com` a `127.0.0.1:19296`. La interfaz de lectura de `compose.pilot.yaml` utiliza otro volumen y certificados distintos de los del ensayo local. Comprobar el servicio con `curl -fsS https://updates.eav-labs.com/healthz`. El piloto usa la misma API comercial y datos de producción que las APK de distribución.
+
+Cada aplicación lleva su propio acceso de lectura. Quien tenga la APK puede extraerlo. No identifica a una persona ni concede capacidad de escritura. Cada enlace de descarga se revoca por separado al caducar o al sustituir su hash. Tratar las URL como privadas. No registrar rutas completas en logs públicos.
+
+Para operar el piloto definir `UPDATES_ROOT`, `UPDATES_UID` y `UPDATES_GID` y ejecutar `docker compose -f apps/update-server/compose.pilot.yaml up -d`. En el directorio de cada app se monta `access.json` con `readHash` y `downloadHash` (SHA-256 hexadecimal de los identificadores aleatorios de lectura y descarga) y `expiresAt` (milisegundos UTC de vencimiento de la descarga). El binario local es `pilot.apk`. La configuración de prueba se publica por reemplazo atómico de `config.json` con `revision`, `notice` y `otaEnabled`. Su intervalo de actualización es de 60 segundos. Este origen aislado permite ensayar cambios de aviso sin activar la ruta comercial.
+
+Usar `AG95_CHANNEL=pilot`, `AG95_UPDATES_ORIGIN=https://updates.eav-labs.com`, `AG95_PILOT_ACCESS` (32 bytes aleatorios en hexadecimal), certificado, clave y entorno Android correspondientes. Definir `EXPO_PUBLIC_MOBILE_CONFIG_URL` con la ruta privada de configuración. Extraer `AG95_APK_RUNTIME` de `assets/fingerprint` de la APK verificada. La exportación a preview con el entorno del piloto conserva la huella y registra un candidato que el túnel aún no sirve. Revisar el ID y los hashes, promover ese ID a pilot y ejecutar `updates-verify.mjs` en el mismo entorno. Ante fallo de arranque, retirar el puntero pilot.json para detener nuevas descargas y republicar una revisión compatible probada. Los clientes afectados pueden necesitar una APK de rescate.
+
+## Ensayo local independiente
 
 El servidor en el VPS escucha exclusivamente en 127.0.0.1:19295. El volumen contiene certificados públicos, manifiestos y recursos. Las claves de prueba están fuera del volumen. La separación de canales no autentica a un dispositivo. Mantener el servicio en loopback hasta contar con acceso privado autenticado y TLS para el piloto. La vista previa local usa el origen reservado https://updates.invalid para ensayar el protocolo por HTTP local. Las URL de ese ensayo son deliberadamente inaccesibles desde el teléfono.
 
