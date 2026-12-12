@@ -38,6 +38,7 @@ Estados: `pendiente` · `en curso` · `bloqueada` · `hecha · revisión pendien
 
 | ID | Tarea | Responsable | Estado | Siguiente paso |
 |---|---|---|---|---|
+| AG-96 | Recuperar los perfiles de producción de EAS de Tienda y Negocio | codex | en curso (12 dic 2026 UTC) | Revisar el respaldo y validar `apps/buyer-app/eas.json` y `apps/business-app/eas.json`. |
 | AG-94 | Aprovechar el ancho web en Nuevo producto | codex | hecha en código (10 dic 2026) | `c1e631b` · CI verde 48587537719. Formulario inicial sin desplazamiento a 1024 × 768, 1280 × 720, 1440 × 820 y 1920 × 900. Alta con foto, IA y variantes comprobada con API simulada. |
 | AG-93 | Compactar la selección de categoría en Nuevo producto | codex | hecha en código (10 dic 2026) | `7442255` · CI verde 48581550783. Selector verificado en navegador móvil y escritorio, desde el alta y los formularios de solicitudes. «Sugerir con IA» requiere el nombre y admite fichas sin portada. |
 | AG-92 | Reducir la sobrecarga visual de Negocio | codex | hecha en código (10 dic 2026) | `b529a88` · CI verde 48578133720. Resumen y Más verificados en web compacta y de escritorio con datos simulados. Pasada de 50 rutas en APK 1.4.2; falta verificar con sesión de Negocio y con una APK que incorpore el cambio. |
