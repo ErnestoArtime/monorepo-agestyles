@@ -83,7 +83,33 @@ export function pilot(root) {
       // Never log URLs, request headers, device identifiers or access tokens.
       if (resource === "manifest" || (resource === "config" && queryAt >= 0)) {
         res.once("finish", () => {
-          if (res.statusCode !== 304) console.info("pilot", app, resource, res.statusCode);
+          if (res.statusCode === 304) return;
+          const current = req.headers["expo-current-update-id"];
+          const embedded = req.headers["expo-embedded-update-id"];
+          const source = !current || !embedded ? "unknown" : current === embedded ? "apk" : "ota";
+          console.info(
+            "pilot",
+            app,
+            resource,
+            res.statusCode,
+            resource === "manifest" ? source : "",
+          );
+        });
+      } else if (resource.startsWith("assets/") && req.headers["expo-requested-update-id"]) {
+        const socket = req.socket;
+        const start = socket.bytesWritten;
+        res.once("close", () => {
+          if (
+            !res.writableFinished ||
+            res.statusCode !== 200 ||
+            socket.bytesWritten - start > 1000000
+          )
+            console.info(
+              "pilot",
+              app,
+              "asset",
+              res.writableFinished ? res.statusCode : "interrupted",
+            );
         });
       }
       if (resource === "config") {
