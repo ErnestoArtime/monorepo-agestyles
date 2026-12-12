@@ -64,6 +64,9 @@ try {
   if (pilotAccess) {
     const metadata = JSON.parse(readFileSync(join(dir, "metadata.json"), "utf8"));
     const bytes = readFileSync(join(dir, metadata.fileMetadata.android.bundle));
+    // Metro must resolve preferences.android.tsx, not the empty web fallback.
+    if (!bytes.includes("Solo Wi-Fi") && !bytes.includes(Buffer.from("Solo Wi-Fi", "utf16le")))
+      throw Error("Falta el selector de red Android en la actualización");
     const required = [
       process.env.EXPO_PUBLIC_MEDUSA_URL,
       process.env.EXPO_PUBLIC_MEDUSA_PUBLISHABLE_API_KEY,
