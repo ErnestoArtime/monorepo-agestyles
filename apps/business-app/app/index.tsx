@@ -1,3 +1,4 @@
+import { AndroidAppLink } from "@agestyles/buyer-experience/components/android-app-link";
 import { Link, useRouter } from "expo-router";
 import { useEffect, useState } from "react";
 import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
@@ -161,6 +162,7 @@ export default function EntryScreen() {
           Los permisos se comprueban en el servidor para cada tienda.
         </Text>
       </View>
+      <AndroidAppLink placement="business" />
     </AuthFrame>
   );
 }

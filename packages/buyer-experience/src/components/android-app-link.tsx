@@ -1,93 +1,92 @@
-import { useAndroidRelease } from "../hooks/use-android-release";
-import { Colors } from "../constants/theme";
 import { Icon } from "@agestyles/icons";
-import React from "react";
-import { useColorScheme } from "../hooks/use-color-scheme";
-import { Linking, Platform, Pressable, StyleSheet, Text, View } from "react-native";
+import { useUiTheme } from "@agestyles/ui-native";
+import { Platform, StyleSheet, Text, View } from "react-native";
+import { androidApkUrl } from "../config";
+import { useAndroidRelease } from "../hooks/use-android-release";
 
-export function AndroidAppLink() {
-  const colorScheme = useColorScheme() ?? "light";
-  const theme = Colors[colorScheme];
-  const { url: apkUrl, version } = useAndroidRelease();
+const businessUrl = "https://descargas.eav-labs.com/releases/agestyles-negocio-latest.apk";
 
-  if (Platform.OS !== "web" || !apkUrl) return null;
+function Download({
+  url,
+  business = false,
+  primary = false,
+}: {
+  url: string;
+  business?: boolean;
+  primary?: boolean;
+}) {
+  const { color } = useUiTheme();
+  const { version } = useAndroidRelease(url);
+  const name = business ? "Negocio" : "Tienda";
+  const ink = primary ? color.onAction : color.action;
+  return (
+    <a
+      href={url}
+      aria-label={`Descargar AgeStyles ${name} para Android`}
+      style={{
+        display: "flex",
+        alignItems: "center",
+        gap: 10,
+        flex: "1 1 124px",
+        padding: "10px 12px",
+        minHeight: 56,
+        boxSizing: "border-box",
+        borderRadius: 14,
+        textDecoration: "none",
+        border: "1px solid " + (primary ? color.action : color.border),
+        backgroundColor: primary ? color.action : color.surface,
+        color: ink,
+      }}
+    >
+      <View style={styles.label}>
+        <Text style={{ color: ink, fontWeight: "700", fontSize: 15 }}>{name}</Text>
+        <Text style={{ color: primary ? ink : color.muted, fontSize: 12 }}>
+          {version ? "APK " + version : "APK"}
+        </Text>
+      </View>
+      <Icon name="arrowDown" size={19} color={ink} />
+    </a>
+  );
+}
 
+export function AndroidAppLink({
+  placement = "home",
+}: {
+  placement?: "home" | "footer" | "business";
+}) {
+  const { color } = useUiTheme();
+  if (Platform.OS !== "web") return null;
+  const seller = placement === "business";
+  const buyerUrl = seller ? undefined : androidApkUrl();
+  if (!seller && !buyerUrl) return null;
   return (
     <View
       style={[
-        styles.container,
-        { backgroundColor: theme.cardBackground, borderColor: theme.border },
+        styles.block,
+        seller && { marginTop: 22 },
+        placement === "home" && styles.home,
+        placement === "footer" && styles.footer,
       ]}
     >
-      <View style={styles.message}>
-        <Icon name="phone" size={20} color={theme.text} />
-        <View style={styles.messageText}>
-          <Text style={[styles.label, { color: theme.text }]}>Lleva AgeStyles contigo</Text>
-          <Text style={[styles.caption, { color: theme.icon }]}>
-            {version ? `Versión ${version} · ` : ""}Android 7.0 o superior
-          </Text>
-        </View>
+      <View style={styles.heading}>
+        <Icon name="phone" size={16} color={color.muted} />
+        <Text style={[styles.title, { color: color.text }]}>Descargar para Android</Text>
+        <Text style={{ fontSize: 12, color: color.muted }}>7.0 o superior</Text>
       </View>
-      <Pressable
-        accessibilityRole="link"
-        accessibilityLabel="Descargar la aplicación AgeStyles para Android"
-        onPress={() => void Linking.openURL(apkUrl)}
-        style={({ pressed }) => [
-          styles.button,
-          { backgroundColor: theme.tint },
-          pressed && styles.buttonPressed,
-        ]}
-      >
-        <Text style={[styles.buttonText, { color: theme.onTint }]}>Descargar app Android</Text>
-        <Icon name="arrowDown" size={20} color={theme.onTint} />
-      </Pressable>
+      <View style={styles.actions}>
+        {buyerUrl && <Download url={buyerUrl} primary />}
+        <Download url={businessUrl} business />
+      </View>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
-    minHeight: 68,
-    marginHorizontal: 16,
-    marginTop: 18,
-    marginBottom: 8,
-    padding: 12,
-    borderWidth: 1,
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    gap: 12,
-  },
-  message: {
-    flex: 1,
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 9,
-  },
-  label: {
-    fontSize: 13,
-    fontWeight: "500",
-  },
-  messageText: {
-    flexShrink: 1,
-    gap: 2,
-  },
-  caption: {
-    fontSize: 11,
-  },
-  button: {
-    minHeight: 42,
-    paddingHorizontal: 14,
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    gap: 8,
-  },
-  buttonPressed: {
-    opacity: 0.78,
-  },
-  buttonText: {
-    fontSize: 12,
-    fontWeight: "600",
-  },
+  block: { gap: 10 },
+  home: { marginHorizontal: 16, marginTop: 18, marginBottom: 8 },
+  footer: { width: "100%", maxWidth: 320 },
+  heading: { flexDirection: "row", alignItems: "center", gap: 6, flexWrap: "wrap" },
+  title: { fontSize: 14, fontWeight: "600", flexGrow: 1 },
+  actions: { flexDirection: "row", gap: 10, flexWrap: "wrap" },
+  label: { flex: 1, gap: 2 },
 });

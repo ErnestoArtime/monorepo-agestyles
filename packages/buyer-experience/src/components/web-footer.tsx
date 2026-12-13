@@ -1,4 +1,4 @@
-import { Icon } from "@agestyles/icons";
+import { AndroidAppLink } from "./android-app-link";
 import { useRouter, type Href } from "expo-router";
 import React, { useMemo } from "react";
 import { Linking, Pressable, StyleSheet, Text, View } from "react-native";
@@ -8,7 +8,7 @@ import { useColorScheme } from "../hooks/use-color-scheme";
 import { useCupRate } from "../hooks/use-cup-rate";
 import { CONTENT_MAX } from "../hooks/use-responsive";
 import { buyerHref, buyerPath } from "../config";
-import { useAndroidRelease } from "../hooks/use-android-release";
+
 import { rateSourceLine } from "@agestyles/api-client/exchange-rate";
 
 const HOME = "/(drawer)/(tabs)/(home)";
@@ -20,7 +20,7 @@ export function WebFooter() {
   const colors = Colors[useColorScheme() ?? "light"];
   const styles = useMemo(() => createStyles(colors), [colors]);
   const router = useRouter();
-  const { url: apkUrl, version: apkVersion } = useAndroidRelease();
+
   const cupSource = rateSourceLine(useCupRate());
 
   const link = (label: string, href: Href) => (
@@ -79,22 +79,7 @@ export function WebFooter() {
           {externalLink("Términos", "/terminos")}
           {externalLink("Cookies", "/cookies")}
         </View>
-        {apkUrl ? (
-          <View style={styles.column}>
-            <Text style={styles.heading}>App para Android</Text>
-            <Pressable
-              onPress={() => void Linking.openURL(apkUrl)}
-              accessibilityRole="link"
-              style={styles.app}
-            >
-              <Icon name="phone" size={18} color={colors.tint} />
-              <Text style={[styles.link, { color: colors.tint }]}>
-                Descargar AgeStyles{apkVersion ? ` ${apkVersion}` : ""}
-              </Text>
-            </Pressable>
-            <Text style={styles.small}>Android 7.0 o superior</Text>
-          </View>
-        ) : null}
+        <AndroidAppLink placement="footer" />
       </View>
       <View style={[styles.inner, styles.legal]}>
         <Text style={styles.small}>
@@ -139,7 +124,7 @@ const createStyles = (colors: (typeof Colors)[keyof typeof Colors]) =>
     text: { color: colors.icon, fontSize: 14, lineHeight: 21, maxWidth: 360 },
     link: { color: colors.icon, fontSize: 14 },
     linkHover: { color: colors.text, textDecorationLine: "underline" },
-    app: { flexDirection: "row", alignItems: "center", gap: 8 },
+
     small: { color: colors.icon, fontSize: 12 },
     legal: {
       paddingTop: 18,

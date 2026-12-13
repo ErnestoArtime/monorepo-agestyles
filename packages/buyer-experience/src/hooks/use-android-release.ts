@@ -1,5 +1,4 @@
 import { useEffect, useState } from "react";
-import { androidApkUrl } from "../config";
 import {
   androidReleaseInfoUrl,
   parseAndroidRelease,
@@ -10,8 +9,10 @@ import {
  * Current Android download and its version. The link points at a fixed "latest" file, and the
  * version comes from the JSON published beside it, so the web never needs a rebuild per release.
  */
-export function useAndroidRelease(): { url: string | undefined; version: string | undefined } {
-  const url = androidApkUrl();
+export function useAndroidRelease(url: string | undefined): {
+  url: string | undefined;
+  version: string | undefined;
+} {
   const [version, setVersion] = useState<string | undefined>(() =>
     url ? versionFromApkUrl(url) : undefined,
   );
