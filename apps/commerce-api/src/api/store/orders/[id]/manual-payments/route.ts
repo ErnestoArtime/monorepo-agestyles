@@ -107,6 +107,9 @@ export async function POST(req: AuthenticatedMedusaRequest, res: MedusaResponse)
     throw new MedusaError(MedusaError.Types.UNAUTHORIZED, "Authentication is required.");
   }
   const order = await loadOwnOrder(req, req.params.id, actorId);
+  if (order.status === "canceled") {
+    throw new MedusaError(MedusaError.Types.NOT_ALLOWED, "Este pedido está cancelado.");
+  }
   const parsed = manualPaymentBodySchema.safeParse(req.body ?? {});
   if (!parsed.success) throw invalidBody(parsed.error);
   const body = parsed.data;
@@ -126,7 +129,7 @@ export async function POST(req: AuthenticatedMedusaRequest, res: MedusaResponse)
     );
   }
 
-  if (body.receipt_image_base64 && (!sellerId || order.status === "canceled")) {
+  if (body.receipt_image_base64 && !sellerId) {
     throw new MedusaError(MedusaError.Types.NOT_ALLOWED, "Este pedido no admite comprobantes.");
   }
 
