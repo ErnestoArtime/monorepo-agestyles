@@ -3,10 +3,19 @@
 Laboratorio ejecutable, no activado. No registra módulos, no llama a la API, no crea tablas ni cambia inventario. Ninguna aplicación lo importa. Desde la raíz, con Node 24:
 
 ```sh
-node --test packages/inventory-movements/test/{inventory-movements.test.ts,procurement-lab/receipt.test.ts}
+pnpm --filter @agestyles/inventory-movements test
 ```
 
 El ensayo reutiliza las reglas de alta de AG-03. No añade un segundo inventario. En la base revisada, framework Medusa 2.22.3 y Mercur 2.4.1, revisar antes de integrar los puntos de extensión oficiales para esas versiones y contrastarlos con `apps/commerce-api/src/lib/vendor-inventory-movements.ts` y `apps/commerce-api/src/workflows/record-inventory-movement.ts`. Un flujo con compensación no demuestra por sí solo exclusión mutua ni atomicidad.
+
+## AG-122 · Contrato de dominio
+
+El archivo `src/procurement.ts` contiene funciones puras sin exportación desde el módulo de Medusa. Las pruebas enlazan una orden de dos líneas con `previewReceipt`. La confirmación congela proveedor, costos y cantidades, sin generar altas.
+
+- El servidor suministra el ámbito de permisos, los identificadores, el listado de proveedores y el inventario autorizado. La referencia se normaliza en mayúsculas y permanece reservada al archivar. `saveSupplier` recibe nombre y referencia completos. El adaptador de edición deberá combinar cambios con el proveedor actual antes de llamar.
+- Una orden usa una moneda y hasta 500 líneas. El costo unitario se recibe como cadena de 1 a 18 cifras positivas en unidades menores, sin fracciones ni ceros iniciales. Son límites provisionales del ensayo. La posición de cada línea queda fija al confirmar. El índice interno empieza en cero y el identificador de recepción en uno dentro de cada orden.
+- Resolver reintentos por vendedor y clave **antes** de comprobar si la orden sigue abierta, previa autorización. Solo una recepción nueva y validada puede pasar su cantidad a `applyReceiptQuantity`. Nunca aceptar ese incremento directamente del cliente. El estado `closed` conserva la parte recibida. `cancelled` exige cero recepciones.
+- Faltan persistencia, índices únicos, control de versión, autorización real, pruebas de concurrencia y coordinación transaccional con el movimiento de stock. Estas funciones por sí solas no impiden repetir una escritura. Las aplicaciones y la API siguen sin activar Compras.
 
 ## Condiciones para pasar del ensayo a un piloto
 

@@ -4,6 +4,7 @@
     "module": "Node16",
     "moduleResolution": "Node16",
     "noEmit": false,
+    "rewriteRelativeImportExtensions": true,
     "declaration": true,
     "outDir": "dist",
     "rootDir": "src",

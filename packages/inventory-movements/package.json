@@ -27,6 +27,6 @@
   "scripts": {
     "build": "tsc -p tsconfig.build.json",
     "typecheck": "tsc --noEmit",
-    "test": "node test/inventory-movements.test.ts"
+    "test": "node --test test/inventory-movements.test.ts test/procurement-lab/*.test.ts"
   }
 }
