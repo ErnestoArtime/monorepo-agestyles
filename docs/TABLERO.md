@@ -78,7 +78,7 @@ Estados: `pendiente` · `en curso` · `bloqueada` · `hecha · revisión pendien
 
 | ID | Prioridad | Tarea | Responsable | Depende de | Notas |
 |---|---|---|---|---|---|
-| AG-107 | P1 | Diseño de Productos, Pedidos e Inventario en Negocio y portada de Tienda con comparativas web | codex | verificada en web aislada | Carrusel original recuperado (b8dc944). [50 capturas](./design/AG-107/README.md) con filtros y portada en ambos temas. Pendientes validación nativa y publicación. |
+| AG-107 | P1 | Diseño de Productos, Pedidos e Inventario en Negocio y portada de Tienda con comparativas web | codex | en curso · comparar variante intermedia del carrusel | Carrusel original recuperado (b8dc944). [50 capturas](./design/AG-107/README.md) con filtros y portada en ambos temas. Pendientes validación nativa y publicación. |
 | AG-106 | P1 | Jerarquía visual de Resumen, Análisis y Equipo de Negocio con galería web comparativa | codex | verificada en web aislada | 503f129 y ajuste sin lazo · [34 capturas y comparativas](./design/AG-106/README.md). Pendientes validación nativa y publicación. |
 | AG-105 | P1 | Unificar cabeceras, mejorar Equipo y Análisis, rendimiento y pruebas Android AG-102/104 | codex | UI verificada · validación nativa y fluidez pendientes | 60cd009, 32084a0, c51c2e5. [Comparación Android](./design/AG-103-auditoria-visual-android.md) en 3 anchos y 2 temas. CI 49060623642 correcta. |
 | AG-104 | P1 | Investigar el cierre nativo de Negocio al arrancar en Android x86_64 | codex | selector retirado en c51c2e5 · pendiente de APK | SIGABRT de Scudo en el registro de RNCAndroidDropdownPickerProps con Fabric. Ver AG-103 antes de publicar. |
