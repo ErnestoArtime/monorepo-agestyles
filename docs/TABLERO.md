@@ -78,8 +78,8 @@ Estados: `pendiente` · `en curso` · `bloqueada` · `hecha · revisión pendien
 
 | ID | Prioridad | Tarea | Responsable | Depende de | Notas |
 |---|---|---|---|---|---|
-| AG-114 | P1 | Descargas de Android en Tienda y Negocio web | codex | en curso | Cada web ofrece exclusivamente su APK. |
-| AG-113 | P1 | Tienda · pestaña activa, actualización de portada y propuestas de menú | codex | despliegue en curso · B+C lateral con moneda y versión al pie | [Capturas y pruebas](design/AG-113/README.md). Pendientes publicación y prueba Android. |
+| AG-114 | P1 | Descargas de Android en Tienda y Negocio web | codex | hecha · revisión pendiente | Cada web ofrece exclusivamente su APK. [Producción](design/AG-114/README.md). |
+| AG-113 | P1 | Tienda · pestaña activa, actualización de portada y propuestas de menú | codex | hecha · revisión pendiente | Web y OTA piloto publicadas. [Capturas](design/AG-114/README.md). Pendiente dispositivo físico. |
 | AG-112 | P1 | Publicar Tienda y Negocio web y OTA compatibles del piloto Android | codex | hecha · revisión pendiente | Web y piloto opcional publicados. [Capturas](design/AG-112/README.md). Pendiente Android físico. |
 | AG-111 | P1 | Negocio y Administración · modernizar navegación, formularios, directorios y estados con galería | codex | verificada en web aislada | 3024c88 · [83 capturas](./design/AG-111/README.md). Publicada en AG-112. Pendiente validación nativa. POS aparcado. |
 | AG-110 | P1 | Tienda · completar revisión visual de rutas, navegación y detalle comercial | codex | hecho | e53fe54 · [75 capturas](design/AG-110/README.md), 14 pruebas, tipos y contraste. Pendiente validación nativa en AG-85. |
@@ -145,6 +145,7 @@ Estados: `pendiente` · `en curso` · `bloqueada` · `hecha · revisión pendien
 
 | Qué | Hecho por | Revisa | Referencia |
 |---|---|---|---|
+| AG-113 y AG-114 · Menú, piloto Android y descargas por aplicación | Codex | Claude | [Producción](design/AG-114/README.md) |
 | AG-112 · Metro web, versiones públicas y compatibilidad del piloto Android | Codex | Claude | de1f940 · [Registro](CODEX_HANDOFF.md) |
 | Seguir tiendas (AG-70): módulo `store-follows`, rutas autenticadas del cliente, subscriber de avisos con dedupe y ventana de 14 días, migraciones y reglas del gateway | claude | codex | `79c120b`…`6a5d72f` · [diseño](./design/AG-70-seguir-tiendas.md) |
 | Runtime de producción: migraciones, tienda oficial, importación de 33 productos, región Cuba/USD, almacén, envíos, 31 ofertas, publicación y corrección de stock (15 con stock, 26 uds) | claude | codex | Registro 17 nov, entradas F6; commits `85d2d17`, `0dd9241`, `9329475` |

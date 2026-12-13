@@ -2906,3 +2906,9 @@ Se incorporaron los cuatro accesos y el tema en cabecera de B junto al panel lat
 ### AG-113 · Ancho del menú y pie de preferencias
 
 El panel frontal ocupa el 80 % hasta 320 px, también en Categorías. Se eliminó el margen horizontal duplicado. Moneda y versión quedan al pie con desplazamiento en pantallas bajas. [Mediciones y capturas](design/AG-113/README.md). Sin despliegue. Pendiente Android físico.
+
+## AG-113 y AG-114 · Publicación
+
+Web de Tienda y Negocio en d5f4a63. Se comparó cada JS público con su exportación (7613ffb7417364b5d72acba0067e1a4a y 60d1e2d6ddb64b8ee9a4a8d2167fe990). Chromium a 390 y 1280 px confirmó un único enlace APK por web, la URL propia y su versión. Las dos descargas completas por curl coincidieron con los SHA-256 publicados (Tienda 1.6.1 y Negocio 1.4.1). En Tienda se abrió y cerró el menú y se volvió desde Categorías, ambos a 312 px sobre 390. [Capturas públicas](design/AG-114/README.md). Tipos de buyer-experience y business-app y ESLint correctos. Reversión con las imágenes pre-ag114 o pre-ag113.
+
+OTA opcional de 43cabc1, conservando configuración nativa de f017588 como en AG-112. Tienda 1.6.3 recibió en el canal piloto 0173a9bc-275b-41c7-aa0b-09ee8394d3e5 y Negocio 1.4.3 f3e5edb2-66ed-4b9c-9903-4d52fb024ba6. Verificadas huellas, firmas públicas, 30 recursos por app y respuesta al cliente actualizado. Las políticas permanecen idénticas. Sin nuevas APK. Pendiente comprobar actualización, sesión y gesto de refresco en Android físico. AG-114 afecta solo a las webs.
