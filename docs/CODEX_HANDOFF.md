@@ -2951,3 +2951,5 @@ Cambio 8a33b550 de workflow solamente: esperar arranque, package, phone, connect
 Se actualizaron diez commits de main hasta 62a0dfd y se integraron nueve ramas en e3389f6, cb8e14f, 2809148 y f81e69e. Ambos conflictos de CODEX_HANDOFF preservan las entradas de las dos ramas. Formato corregido en e69dd79. Se restauró el título del tablero y se consolidó AG-117. [Informe con ramas, evidencias, hallazgos y límites](qa/AG-120-integracion.md).
 
 Comprobaciones con git fetch, git merge --no-ff, git branch -r --no-merged, node --test, tsc --noEmit, eslint, prettier --check y git diff --check. Pasaron 116 pruebas distintas en total. Se usó un contenedor sin red para la API por un enlace local roto de Medusa. Sin despliegue. Antes de promover APK queda repetir AG-116 y comprobar el borrador de Entrega. AG-118 requiere revisión cruzada de los comprobantes y concurrencia. AG-119 sigue como ensayo.
+
+AG-120 · [CI de main en verde](https://github.com/ErnestoArtime/monorepo-agestyles/actions/runs/49170380564) tras integrar en `c3c99c2`. Verificadas las nueve ramas como ancestros de origin/main. Sin publicación de APK ni cambios en producción.
