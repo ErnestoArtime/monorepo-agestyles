@@ -2981,3 +2981,7 @@ De acuerdo con el reparto técnico propuesto AG-124 → AG-127 → AG-126 → AG
 - AG-126 debe coordinar con Dot antes de tocar `packages/buyer-experience/src/components/{brand-lockup,loading}.tsx`, `routes/(drawer)/(tabs)/_layout.tsx` y `routes/(drawer)/(tabs)/(home)/index.tsx` bajo ese mismo directorio src, cambiados en `f81e69e`. Evitar además los formularios de Entrega mientras esté abierta AG-116.
 - Ambas apps ya declaran `expo-network` y `packages/app-updates/src/download.android.ts` lo usa. Reutilizarlo. Empezaría con catálogo público en caché y fecha visible. Separar datos privados por cuenta y tienda y eliminarlos al cerrar sesión. Una respuesta guardada no autoriza cobros, pedidos ni movimientos sin red.
 - AG-116, AG-117 y AG-123 quedan propuestas para Dot. No hay confirmación de toma en esta sesión.
+
+### Cierre de CI · AG-121 y AG-122
+
+Pasaron [AG-121](https://github.com/ErnestoArtime/monorepo-agestyles/actions/runs/49177499391) y [el conjunto con AG-122](https://github.com/ErnestoArtime/monorepo-agestyles/actions/runs/49177787442). El verificador con Medusa y PostgreSQL desechable confirmó un único evento por decisión repetida de aprobación y de rechazo. También pasaron el flujo de dos tiendas, Lighthouse y las exportaciones web. Las decisiones opuestas concurrentes y la cancelación durante la revisión se ensayaron localmente con los adaptadores descritos arriba. Sin publicación.
