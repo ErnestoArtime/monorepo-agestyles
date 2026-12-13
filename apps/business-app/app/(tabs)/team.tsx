@@ -1,12 +1,11 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useNotice } from "../../hooks/use-notice";
-import { Pressable, StyleSheet, Text, TextInput, View } from "react-native";
+import { Pressable, StyleSheet, Text, TextInput, View, useWindowDimensions } from "react-native";
 import { Icon } from "@agestyles/icons";
 import { OperationList, Section } from "../../components/operation-list";
 import { useBusiness } from "../../context/business-context";
 import { confirmAction } from "../../lib/confirm";
 import { useBusinessTheme } from "../../hooks/use-business-theme";
-import { useResponsive } from "../../hooks/use-responsive";
 
 type SellerMember = {
   id: string;
@@ -34,6 +33,13 @@ function roleName(roleId: string) {
   return roles.find(({ id }) => id === roleId)?.label ?? "Miembro";
 }
 
+function normalizeSearch(text: string) {
+  return text
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase();
+}
+
 function memberName(member: SellerMember) {
   const fullName = [member.member?.first_name, member.member?.last_name].filter(Boolean).join(" ");
   return fullName || member.member?.email || "Miembro de tienda";
@@ -41,10 +47,26 @@ function memberName(member: SellerMember) {
 
 export default function TeamScreen() {
   const theme = useBusinessTheme();
-  const { isWideWeb } = useResponsive();
+  const { fontScale } = useWindowDimensions();
+  const [available, setAvailable] = useState(0);
+  const split = available >= 760 * fontScale;
+  const [inviting, setInviting] = useState(false);
+  const [selected, setSelected] = useState<string | null>(null);
+  const [search, setSearch] = useState("");
+  const query = normalizeSearch(search.trim());
+
   const styles = createStyles(theme);
   const { seller, member, request } = useBusiness();
   const [members, setMembers] = useState<SellerMember[]>([]);
+  const visible = members.filter((person) =>
+    normalizeSearch(
+      [
+        memberName(person),
+        person.member?.email,
+        person.is_owner ? "Propietario" : roleName(person.role_id),
+      ].join(" "),
+    ).includes(query),
+  );
   const [email, setEmail] = useState("");
   const [inviteRole, setInviteRole] = useState<string>(roles[0].id);
   const [rolePicker, setRolePicker] = useState<string | null>(null);
@@ -95,6 +117,8 @@ export default function TeamScreen() {
     try {
       await request(membersPath, "POST", { email: normalizedEmail, role_id: inviteRole });
       setEmail("");
+      setInviting(false);
+      setSearch("");
       setNotice("La invitación se creó correctamente.");
       await loadMembers();
     } catch {
@@ -112,6 +136,7 @@ export default function TeamScreen() {
     try {
       await request(`${membersPath}/${target.id}`, "POST", { role_id: roleId });
       setRolePicker(null);
+      setSelected(null);
       setNotice(`Permisos actualizados para ${memberName(target)}.`);
       await loadMembers();
     } catch {
@@ -160,6 +185,47 @@ export default function TeamScreen() {
     );
   }
 
+  const invitation = (
+    <Section first title="Invitar a la tienda">
+      <View style={styles.form}>
+        <Text style={styles.label}>Correo electrónico</Text>
+        <TextInput
+          value={email}
+          onChangeText={setEmail}
+          placeholder="persona@ejemplo.com"
+          placeholderTextColor={theme.placeholderText}
+          autoCapitalize="none"
+          autoComplete="email"
+          keyboardType="email-address"
+          accessibilityLabel="Correo electrónico de la persona invitada"
+          style={styles.input}
+        />
+        <Text style={styles.label}>Permisos iniciales</Text>
+        <View style={styles.roleChoices}>
+          {roles.map((role) => (
+            <RoleChoice
+              key={role.id}
+              role={role}
+              selected={inviteRole === role.id}
+              onPress={() => setInviteRole(role.id)}
+            />
+          ))}
+        </View>
+        <Pressable
+          onPress={() => void inviteMember()}
+          disabled={saving || loading}
+          accessibilityRole="button"
+          style={({ pressed }) => [
+            styles.primaryButton,
+            pressed && styles.pressed,
+            (saving || loading) && styles.disabled,
+          ]}
+        >
+          <Text style={styles.primaryText}>{saving ? "Guardando…" : "Crear invitación"}</Text>
+        </Pressable>
+      </View>
+    </Section>
+  );
   return (
     <OperationList
       title="Equipo"
@@ -174,72 +240,116 @@ export default function TeamScreen() {
           <Text style={styles.noticeText}>{notice}</Text>
         </View>
       ) : null}
-      <View style={isWideWeb ? styles.columns : undefined}>
-        <View style={isWideWeb ? styles.columnInvite : undefined}>
-          <Section first title="Invitar a la tienda">
-            <View style={styles.form}>
-              <Text style={styles.label}>Correo electrónico</Text>
-              <TextInput
-                value={email}
-                onChangeText={setEmail}
-                placeholder="persona@ejemplo.com"
-                placeholderTextColor={theme.placeholderText}
-                autoCapitalize="none"
-                autoComplete="email"
-                keyboardType="email-address"
-                accessibilityLabel="Correo electrónico de la persona invitada"
-                style={styles.input}
-              />
-              <Text style={styles.label}>Permisos iniciales</Text>
-              <View style={styles.roleChoices}>
-                {roles.map((role) => (
-                  <RoleChoice
-                    key={role.id}
-                    role={role}
-                    selected={inviteRole === role.id}
-                    onPress={() => setInviteRole(role.id)}
-                  />
-                ))}
-              </View>
+      <View
+        onLayout={(e) => setAvailable(e.nativeEvent.layout.width)}
+        style={split ? styles.columns : undefined}
+      >
+        <View style={split ? styles.columnMembers : undefined}>
+          <View style={styles.directoryHeader}>
+            <Text style={styles.title} accessibilityRole="header">
+              Miembros · {query ? `${visible.length} de ` : ""}
+              {members.length}
+            </Text>
+            {!split && (
               <Pressable
-                onPress={() => void inviteMember()}
-                disabled={saving || loading}
                 accessibilityRole="button"
-                style={({ pressed }) => [
-                  styles.primaryButton,
-                  pressed && styles.pressed,
-                  (saving || loading) && styles.disabled,
-                ]}
+                accessibilityState={{ expanded: inviting }}
+                style={styles.inviteToggle}
+                onPress={() => setInviting((v) => !v)}
               >
-                <Text style={styles.primaryText}>{saving ? "Guardando…" : "Crear invitación"}</Text>
+                <Icon name={inviting ? "close" : "plus"} color={theme.onAction} size={16} />
+                <Text style={styles.primaryText}>{inviting ? "Cerrar" : "Invitar"}</Text>
               </Pressable>
-            </View>
-          </Section>
-        </View>
-        <View style={isWideWeb ? styles.columnMembers : undefined}>
-          <Section title={`Miembros (${members.length})`}>
+            )}
+          </View>
+          {!split && inviting && <View style={{ marginBottom: 20 }}>{invitation}</View>}
+          <View style={styles.search}>
+            <Icon name="search" size={18} color={theme.muted} />
+            <TextInput
+              style={styles.searchField}
+              accessibilityLabel="Buscar miembros"
+              placeholder="Nombre, correo o rol"
+              placeholderTextColor={theme.muted}
+              value={search}
+              onChangeText={setSearch}
+              autoCapitalize="none"
+            />
+            {search.length > 0 && (
+              <Pressable
+                accessibilityLabel="Limpiar búsqueda"
+                accessibilityRole="button"
+                hitSlop={10}
+                onPress={() => setSearch("")}
+              >
+                <Icon name="close" color={theme.action} size={18} />
+              </Pressable>
+            )}
+          </View>
+          {members.length === 50 && (
+            <Text style={styles.limit}>La búsqueda incluye los 50 miembros cargados.</Text>
+          )}
+          <View style={styles.directory}>
+            {!visible.length && members.length > 0 && (
+              <Text style={styles.empty}>Nadie coincide con la búsqueda.</Text>
+            )}
             {members.length === 0 && !loading ? (
               <Text style={styles.empty}>Todavía no hay miembros en esta tienda.</Text>
             ) : null}
-            {members.map((person) => (
-              <View key={person.id} style={styles.memberCard}>
-                <View style={styles.memberHeading}>
-                  <View style={styles.avatar}>
-                    <Text style={styles.avatarText}>
-                      {memberName(person).slice(0, 1).toUpperCase()}
+            {visible.map((person, i) => (
+              <View key={person.id} style={[styles.memberCard, i > 0 && styles.divider]}>
+                <Pressable
+                  disabled={person.is_owner}
+                  accessibilityRole={person.is_owner ? "text" : "button"}
+                  accessibilityState={person.is_owner ? {} : { expanded: selected === person.id }}
+                  onPress={() => {
+                    setSelected(selected === person.id ? null : person.id);
+                    setRolePicker(null);
+                  }}
+                  style={({ pressed }) => [styles.memberHeading, pressed && styles.pressed]}
+                >
+                  <View
+                    style={[styles.avatar, person.is_owner && { backgroundColor: theme.action }]}
+                  >
+                    <Text style={[styles.avatarText, person.is_owner && { color: theme.onAction }]}>
+                      {memberName(person)
+                        .trim()
+                        .split(/\s+/)
+                        .slice(0, 2)
+                        .map((n) => n[0])
+                        .join("")
+                        .toUpperCase()}
                     </Text>
                   </View>
                   <View style={styles.memberInfo}>
                     <Text style={styles.memberName}>{memberName(person)}</Text>
-                    {person.member?.email ? (
+                    {person.member?.email && person.member.email !== memberName(person) ? (
                       <Text style={styles.memberEmail}>{person.member.email}</Text>
                     ) : null}
+                    <Text
+                      style={[
+                        styles.roleBadge,
+                        person.is_owner && {
+                          color: theme.success,
+                          backgroundColor: theme.successSoft,
+                        },
+                      ]}
+                    >
+                      {person.is_owner ? "Propietario" : roleName(person.role_id)}
+                    </Text>
                   </View>
-                  <Text style={styles.roleBadge}>
-                    {person.is_owner ? "Propietario" : roleName(person.role_id)}
-                  </Text>
-                </View>
-                {!person.is_owner ? (
+                  <Icon
+                    name={
+                      person.is_owner
+                        ? "shieldCheck"
+                        : selected === person.id
+                          ? "chevronUp"
+                          : "chevronDown"
+                    }
+                    size={18}
+                    color={person.is_owner ? theme.success : theme.muted}
+                  />
+                </Pressable>
+                {selected === person.id && !person.is_owner ? (
                   <View style={styles.memberActions}>
                     <Pressable
                       onPress={() => setRolePicker(rolePicker === person.id ? null : person.id)}
@@ -260,11 +370,7 @@ export default function TeamScreen() {
                       <Text style={styles.revokeText}>Revocar acceso</Text>
                     </Pressable>
                   </View>
-                ) : (
-                  <Text style={styles.ownerNote}>
-                    El propietario mantiene el control de esta tienda.
-                  </Text>
-                )}
+                ) : null}
                 {rolePicker === person.id ? (
                   <View style={styles.roleChoices}>
                     {roles.map((role) => (
@@ -279,13 +385,15 @@ export default function TeamScreen() {
                 ) : null}
               </View>
             ))}
-          </Section>
+          </View>
         </View>
+        {split && <View style={styles.columnInvite}>{invitation}</View>}
       </View>
       <View style={styles.accessNotice}>
         <Icon name="shieldCheck" color={theme.action} size={20} />
         <Text style={styles.accessText}>
-          Los permisos se vuelven a validar en el servidor en cada operación.
+          Selecciona a una persona para revisar sus permisos. El propietario conserva el control de
+          la tienda.
         </Text>
       </View>
     </OperationList>
@@ -326,8 +434,47 @@ function RoleChoice({
 
 const createStyles = (theme: ReturnType<typeof useBusinessTheme>) =>
   StyleSheet.create({
+    directoryHeader: {
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "space-between",
+      gap: 10,
+      flexWrap: "wrap",
+      marginBottom: 12,
+    },
+    title: { color: theme.text, fontWeight: "700", fontSize: 20, letterSpacing: -0.3 },
+    inviteToggle: {
+      backgroundColor: theme.action,
+      paddingHorizontal: 14,
+      minHeight: 44,
+      borderRadius: 12,
+      alignItems: "center",
+      flexDirection: "row",
+      gap: 6,
+    },
+    search: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 9,
+      paddingHorizontal: 14,
+      backgroundColor: theme.surface,
+      borderWidth: 1,
+      borderColor: theme.border,
+      borderRadius: 12,
+      marginBottom: 14,
+    },
+    searchField: { flex: 1, minHeight: 46, color: theme.text, fontSize: 15 },
+    limit: { fontSize: 13, color: theme.muted, marginBottom: 10 },
+    directory: {
+      backgroundColor: theme.surface,
+      borderWidth: 1,
+      borderColor: theme.border,
+      borderRadius: 16,
+      overflow: "hidden",
+    },
+    divider: { borderTopColor: theme.border, borderTopWidth: 1 },
     columns: { flexDirection: "row", alignItems: "flex-start", gap: 24 },
-    columnInvite: { width: 400, flexShrink: 0 },
+    columnInvite: { width: "42%", flexShrink: 0 },
     columnMembers: { flex: 1, minWidth: 0 },
     form: { padding: 16 },
     label: { color: theme.text, fontSize: 13, fontWeight: "600", marginBottom: 8, marginTop: 6 },
@@ -372,8 +519,6 @@ const createStyles = (theme: ReturnType<typeof useBusinessTheme>) =>
     pressed: { opacity: 0.72 },
     memberCard: {
       padding: 15,
-      borderBottomColor: theme.border,
-      borderBottomWidth: StyleSheet.hairlineWidth,
     },
     memberHeading: { flexDirection: "row", alignItems: "center", gap: 11 },
     avatar: {
@@ -386,21 +531,24 @@ const createStyles = (theme: ReturnType<typeof useBusinessTheme>) =>
     },
     avatarText: { color: theme.action, fontSize: 15, fontWeight: "700" },
     memberInfo: { flex: 1 },
-    memberName: { color: theme.text, fontSize: 14, fontWeight: "600" },
-    memberEmail: { color: theme.muted, fontSize: 12, marginTop: 3 },
+    memberName: { color: theme.text, fontSize: 16, fontWeight: "600" },
+    memberEmail: { color: theme.muted, fontSize: 13, marginTop: 3 },
     roleBadge: {
+      maxWidth: "100%",
+      alignSelf: "flex-start",
+      marginTop: 6,
       color: theme.action,
       backgroundColor: theme.selectedSurface,
       paddingHorizontal: 9,
-      paddingVertical: 6,
+      paddingVertical: 4,
       borderRadius: 20,
-      fontSize: 11,
+      fontSize: 12,
       fontWeight: "600",
       overflow: "hidden",
     },
     memberActions: { flexWrap: "wrap", flexDirection: "row", gap: 9, marginTop: 13 },
     secondaryButton: {
-      minHeight: 40,
+      minHeight: 44,
       paddingHorizontal: 12,
       justifyContent: "center",
       borderColor: theme.border,
@@ -408,9 +556,9 @@ const createStyles = (theme: ReturnType<typeof useBusinessTheme>) =>
       borderRadius: 10,
     },
     secondaryText: { color: theme.action, fontSize: 12, fontWeight: "600" },
-    revokeButton: { minHeight: 40, paddingHorizontal: 12, justifyContent: "center" },
+    revokeButton: { minHeight: 44, paddingHorizontal: 12, justifyContent: "center" },
     revokeText: { color: theme.error, fontSize: 12, fontWeight: "600" },
-    ownerNote: { color: theme.muted, fontSize: 12, marginTop: 11 },
+
     empty: { padding: 15, color: theme.muted, fontSize: 14 },
     notice: {
       backgroundColor: theme.quietSurface,

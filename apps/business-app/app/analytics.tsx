@@ -1,3 +1,5 @@
+import { colors, palette } from "@agestyles/design-tokens";
+import { Icon } from "@agestyles/icons";
 import { mediaVariant } from "@agestyles/api-client/media";
 import { PillGroup } from "@agestyles/ui-native";
 import { useRouter } from "expo-router";
@@ -123,6 +125,7 @@ export default function AnalyticsScreen() {
   const { fontScale } = useWindowDimensions();
   const { request, seller, member } = useBusiness();
   const canEditProducts = hasPermission(member, "products", "edit");
+  const [panelWidth, setPanelWidth] = useState(0);
   const [period, setPeriod] = useState<Period>("30");
   const [data, setData] = useState<Analytics | null>(null);
   const [loading, setLoading] = useState(true);
@@ -156,10 +159,6 @@ export default function AnalyticsScreen() {
     void load();
   }, [load]);
 
-  const max = useMemo(
-    () => Math.max(1, ...(data?.sales.daily ?? []).map((day) => day.amount)),
-    [data],
-  );
   const maxViews = useMemo(
     () => Math.max(1, ...(data?.traffic.daily ?? []).map((day) => day.views)),
     [data],
@@ -191,26 +190,34 @@ export default function AnalyticsScreen() {
       </View>
       {data ? (
         <>
-          <View style={styles.summary}>
-            <View style={styles.sales}>
-              <Text style={styles.salesLabel}>Ventas</Text>
-              <Text style={styles.salesAmount}>{money(data.sales.amount)}</Text>
-              <Text style={styles.salesLabel}>
-                {data.sales.change.amount === null
-                  ? "Sin datos del período anterior"
-                  : `${data.sales.change.amount >= 0 ? "↑" : "↓"} ${Math.abs(data.sales.change.amount)} % frente al período anterior`}
-              </Text>
-              <View style={styles.channels}>
-                {[
-                  ["Online", data.sales.online_amount],
-                  ["En tienda", data.sales.in_store_amount],
-                ].map(([name, amount]) => (
-                  <View key={name} style={styles.channel}>
-                    <Text style={styles.salesLabel}>{name}</Text>
-                    <Text style={styles.channelValue}>{money(Number(amount))}</Text>
-                  </View>
-                ))}
+          <View style={styles.summary} onLayout={(e) => setPanelWidth(e.nativeEvent.layout.width)}>
+            <View
+              style={[
+                styles.hero,
+                panelWidth > 700 * fontScale && { flexDirection: "row", alignItems: "center" },
+              ]}
+            >
+              <View style={[styles.sales, panelWidth > 700 * fontScale && { width: "44%" }]}>
+                <Text style={styles.salesLabel}>Ventas totales</Text>
+                <Text style={styles.salesAmount}>{money(data.sales.amount)}</Text>
+                <Text style={styles.salesLabel}>
+                  {data.sales.change.amount === null
+                    ? "Sin datos del período anterior"
+                    : `${data.sales.change.amount >= 0 ? "↑" : "↓"} ${Math.abs(data.sales.change.amount).toLocaleString("es-ES")} % frente al período anterior`}
+                </Text>
+                <View style={styles.channels}>
+                  {[
+                    ["En línea", data.sales.online_amount],
+                    ["En tienda", data.sales.in_store_amount],
+                  ].map(([name, amount]) => (
+                    <View key={name} style={styles.channel}>
+                      <Text style={styles.salesLabel}>{name}</Text>
+                      <Text style={styles.channelValue}>{money(Number(amount))}</Text>
+                    </View>
+                  ))}
+                </View>
               </View>
+              <DailySales key={seller?.id + data.from + data.to} days={data.sales.daily} />
             </View>
             <View style={styles.figures}>
               <Kpi
@@ -219,8 +226,13 @@ export default function AnalyticsScreen() {
                 value={String(data.sales.count)}
                 change={data.sales.change.count}
               />
-              <Kpi compact label="Ticket medio" value={money(data.sales.average_ticket)} />
-              <Kpi compact label="Unidades vendidas" value={String(data.sales.units)} />
+              <Kpi
+                compact
+                basis={112}
+                label="Ticket medio"
+                value={money(data.sales.average_ticket)}
+              />
+              <Kpi compact label="Unidades" value={String(data.sales.units)} />
             </View>
           </View>
           {data.cup && (data.cup.paid.count > 0 || data.cup.rate) ? (
@@ -245,52 +257,23 @@ export default function AnalyticsScreen() {
             </Section>
           ) : null}
 
-          <Section title="Ventas por día">
-            {data.sales.daily.some((day) => day.amount !== 0) ? (
-              <>
-                <View style={styles.chart} accessibilityLabel="Gráfico de ventas por día">
-                  {data.sales.daily.map((day) => (
-                    <View
-                      key={day.date}
-                      style={styles.barSlot}
-                      accessibilityLabel={`${day.date}: ${money(day.amount)}`}
-                    >
-                      <View
-                        style={[
-                          styles.bar,
-                          {
-                            height: `${Math.max(day.amount ? 4 : 1, (day.amount / max) * 100)}%`,
-                            backgroundColor: day.amount ? theme.action : theme.border,
-                          },
-                        ]}
-                      />
-                    </View>
-                  ))}
-                </View>
-                <View style={styles.axis}>
-                  <Text style={styles.muted}>
-                    {data.sales.daily[0]?.date.slice(5).split("-").reverse().join("/")}
-                  </Text>
-                  <Text style={styles.muted}>Máximo diario {money(max)}</Text>
-                  <Text style={styles.muted}>
-                    {data.sales.daily.at(-1)?.date.slice(5).split("-").reverse().join("/")}
-                  </Text>
-                </View>
-              </>
-            ) : (
-              <Text style={[styles.muted, { padding: 16 }]}>
-                No se registraron ventas en este período.
-              </Text>
-            )}
-          </Section>
-
+          <View style={{ marginTop: 24, marginBottom: 12 }}>
+            <Text
+              accessibilityRole="header"
+              style={{ fontWeight: "600", color: theme.text, fontSize: 18 }}
+            >
+              Tráfico de la tienda
+            </Text>
+          </View>
           <CardGrid minColumnWidth={Math.max(158, 158 * fontScale)} maxColumns={4}>
             <Kpi label="Vistas de la tienda" value={String(data.traffic.store_views)} />
             <Kpi label="Vistas de productos" value={String(data.traffic.product_views)} />
             <Kpi label="Clics en productos" value={String(data.traffic.product_clicks)} />
             <Kpi
               label="CTR (clics / vistas)"
-              value={data.traffic.ctr === null ? "—" : `${data.traffic.ctr} %`}
+              value={
+                data.traffic.ctr === null ? "—" : `${data.traffic.ctr.toLocaleString("es-ES")} %`
+              }
               detail={`${data.traffic.add_to_cart_clicks} clics en «Añadir al carrito»`}
             />
           </CardGrid>
@@ -342,7 +325,13 @@ export default function AnalyticsScreen() {
             <Section title={`Pedidos por atender (${pendingTotal})`}>
               <View style={styles.stages}>
                 {(["unprepared", "preparing", "ready", "shipped"] as const).map((stage) => (
-                  <View key={stage} style={styles.stage}>
+                  <View
+                    key={stage}
+                    style={[
+                      styles.stage,
+                      { flexBasis: panelWidth >= 420 * fontScale ? "25%" : "50%" },
+                    ]}
+                  >
                     <Text style={styles.stageValue}>{data.pending_orders[stage]}</Text>
                     <Text style={styles.muted}>{STAGE[stage]}</Text>
                   </View>
@@ -398,7 +387,7 @@ export default function AnalyticsScreen() {
                   product={product}
                   lead={`${index + 1}`}
                   detail={`${product.views} vistas · ${product.clicks} clics · CTR ${
-                    product.ctr === null ? "—" : `${product.ctr} %`
+                    product.ctr === null ? "—" : `${product.ctr.toLocaleString("es-ES")} %`
                   } · ${product.add_to_cart} al carrito · ${product.orders} ${
                     product.orders === 1 ? "pedido" : "pedidos"
                   }`}
@@ -484,19 +473,21 @@ export default function AnalyticsScreen() {
 
   function Kpi({
     compact = false,
+    basis = 80,
     label,
     value,
     change,
     detail,
   }: {
     compact?: boolean;
+    basis?: number;
     label: string;
     value: string;
     change?: number | null;
     detail?: string;
   }) {
     return (
-      <View style={compact ? { flexGrow: 1, flexBasis: 105 * fontScale, gap: 4 } : styles.kpi}>
+      <View style={compact ? { flexGrow: 1, flexBasis: basis * fontScale, gap: 4 } : styles.kpi}>
         <Text style={styles.muted}>{label}</Text>
         <Text style={styles.kpiValue}>{value}</Text>
         {change !== undefined ? (
@@ -511,7 +502,7 @@ export default function AnalyticsScreen() {
           >
             {change === null
               ? "Sin datos del período anterior"
-              : `${change >= 0 ? "▲" : "▼"} ${Math.abs(change)} % frente al período anterior`}
+              : `${change >= 0 ? "↑" : "↓"} ${Math.abs(change).toLocaleString("es-ES")} %`}
           </Text>
         ) : null}
         {detail ? <Text style={styles.muted}>{detail}</Text> : null}
@@ -589,27 +580,129 @@ export default function AnalyticsScreen() {
   }
 }
 
+function DailySales({ days }: { days: Analytics["sales"]["daily"] }) {
+  const [chartWidth, setChartWidth] = useState(0);
+  const [index, setIndex] = useState<number | null>(null);
+  const peak = days.reduce((best, d, i) => (d.amount > (days[best]?.amount ?? 0) ? i : best), 0);
+  const max = days[peak]?.amount ?? 0;
+  if (max <= 0)
+    return (
+      <Text style={{ color: colors.dark.action, padding: 20, flexGrow: 1, flexShrink: 1 }}>
+        No se registraron ventas en este período.
+      </Text>
+    );
+  const active = index !== null && days[index] ? index : peak;
+  const label = (i: number) => days[i].date.slice(5).split("-").reverse().join("/");
+  const summary = `${active === peak ? "Máximo diario" : "Ventas"} · ${label(active)}`;
+  return (
+    <View style={{ flexGrow: 1, flexShrink: 1, paddingHorizontal: 20, paddingBottom: 16 }}>
+      <View style={timeline.heading}>
+        <View style={{ flex: 1, gap: 3 }} accessibilityLiveRegion="polite">
+          <Text style={timeline.label}>{summary}</Text>
+          <Text style={timeline.value}>{money(days[active].amount)}</Text>
+        </View>
+        {([-1, 1] as const).map((step) => (
+          <Pressable
+            key={step}
+            accessibilityRole="button"
+            accessibilityLabel={step === 1 ? "Día siguiente" : "Día anterior"}
+            disabled={!days[active + step]}
+            onPress={() => setIndex(active + step)}
+            style={({ pressed }) => [
+              timeline.nav,
+              { opacity: !days[active + step] ? 0.35 : pressed ? 0.6 : 1 },
+            ]}
+          >
+            <Icon name={step === 1 ? "arrowRight" : "arrowLeft"} color={palette.white} size={19} />
+          </Pressable>
+        ))}
+      </View>
+      <Pressable
+        accessible={false}
+        focusable={false}
+        onLayout={(e) => setChartWidth(e.nativeEvent.layout.width)}
+        onPress={(e) => {
+          // React Native Web delivers a MouseEvent on click.
+          const point = e.nativeEvent;
+          const x =
+            "offsetX" in point && typeof point.offsetX === "number"
+              ? point.offsetX
+              : point.locationX;
+          if (!chartWidth || !Number.isFinite(x)) return;
+          const position = Math.floor((x * days.length) / chartWidth);
+          setIndex(Math.max(0, Math.min(days.length - 1, position)));
+        }}
+        style={timeline.bars}
+      >
+        <View pointerEvents="none" style={{ flex: 1, flexDirection: "row", height: "100%" }}>
+          {days.map((day, i) => (
+            <View
+              key={day.date}
+              style={{ flex: 1, height: "100%", justifyContent: "flex-end", alignItems: "center" }}
+            >
+              <View
+                style={{
+                  width: "72%",
+                  maxWidth: 36,
+                  borderRadius: 3,
+                  backgroundColor: i === active ? colors.dark.accent : colors.dark.action,
+                  opacity: !day.amount ? 0.32 : i === active ? 1 : 0.76,
+                  height: `${Math.max(day.amount ? 4 : 1, (day.amount / max) * 100)}%`,
+                }}
+              />
+            </View>
+          ))}
+        </View>
+      </Pressable>
+      <View style={timeline.labels}>
+        <Text style={timeline.label}>{label(0)}</Text>
+        {days.length > 1 && <Text style={timeline.label}>{label(days.length - 1)}</Text>}
+      </View>
+    </View>
+  );
+}
+const timeline = StyleSheet.create({
+  heading: {
+    flexDirection: "row",
+    alignItems: "center",
+    paddingVertical: 12,
+    borderTopWidth: 1,
+    borderTopColor: palette.nightBlueHover,
+  },
+  label: { color: colors.dark.action, fontSize: 13 },
+  value: {
+    color: colors.dark.accent,
+    fontSize: 18,
+    fontWeight: "600",
+    fontVariant: ["tabular-nums"],
+  },
+  nav: { width: 44, minHeight: 44, alignItems: "center", justifyContent: "center" },
+  bars: { height: 106, flexDirection: "row", alignItems: "flex-end" },
+  labels: { flexDirection: "row", justifyContent: "space-between", marginTop: 8 },
+});
+
 const createStyles = (theme: ReturnType<typeof useBusinessTheme>) =>
   StyleSheet.create({
     summary: {
       backgroundColor: theme.surface,
-      borderRadius: 18,
+      borderRadius: 16,
       borderWidth: StyleSheet.hairlineWidth,
       borderColor: theme.border,
       overflow: "hidden",
     },
-    sales: { padding: 20, backgroundColor: theme.action, gap: 4 },
-    salesLabel: { color: theme.onAction, fontSize: 14 },
+    hero: { backgroundColor: palette.nightBlue },
+    sales: { padding: 20, gap: 5 },
+    salesLabel: { color: colors.dark.action, fontSize: 14 },
     salesAmount: {
-      color: theme.onAction,
-      fontSize: 34,
+      color: palette.white,
+      fontSize: 35,
       fontWeight: "700",
       letterSpacing: -0.6,
       fontVariant: ["tabular-nums"],
     },
     channels: { flexDirection: "row", flexWrap: "wrap", gap: 14, marginTop: 14 },
     channel: { flexGrow: 1, flexBasis: 125, gap: 4 },
-    channelValue: { fontSize: 17, fontWeight: "600", color: theme.onAction },
+    channelValue: { fontSize: 17, fontWeight: "600", color: palette.white },
     figures: { flexDirection: "row", flexWrap: "wrap", gap: 10, padding: 14 },
     toolbar: { marginBottom: 14 },
     cupNote: {
@@ -627,9 +720,9 @@ const createStyles = (theme: ReturnType<typeof useBusinessTheme>) =>
       borderWidth: StyleSheet.hairlineWidth,
       borderColor: theme.border,
       backgroundColor: theme.surface,
-      marginBottom: 12,
+      marginBottom: 0,
     },
-    kpiValue: { color: theme.text, fontSize: 22, fontWeight: "700", letterSpacing: -0.5 },
+    kpiValue: { color: theme.text, fontSize: 20, fontWeight: "700", letterSpacing: -0.5 },
     change: { fontSize: 12, fontWeight: "600" },
     muted: { color: theme.muted, fontSize: 13, lineHeight: 18 },
     warn: { color: theme.error, fontSize: 13, fontWeight: "600" },
@@ -649,13 +742,15 @@ const createStyles = (theme: ReturnType<typeof useBusinessTheme>) =>
     barSlot: { flex: 1, height: "100%", justifyContent: "flex-end" },
     bar: { width: "100%", borderTopLeftRadius: 3, borderTopRightRadius: 3 },
     axis: {
+      flexWrap: "wrap",
+      gap: 6,
       flexDirection: "row",
       justifyContent: "space-between",
       paddingHorizontal: 14,
       paddingVertical: 8,
     },
-    stages: { flexDirection: "row", paddingHorizontal: 6, paddingTop: 12 },
-    stage: { flex: 1, alignItems: "center", gap: 2 },
+    stages: { flexDirection: "row", flexWrap: "wrap", paddingHorizontal: 6, paddingTop: 12 },
+    stage: { flexGrow: 1, paddingVertical: 6, alignItems: "center", gap: 2 },
     stageValue: { color: theme.text, fontSize: 22, fontWeight: "700" },
     row: {
       paddingHorizontal: 14,
