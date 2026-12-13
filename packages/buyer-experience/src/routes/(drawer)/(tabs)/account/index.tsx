@@ -406,6 +406,7 @@ function SummarySection({
 }
 
 function ProfileSection({ styles }: { styles: ReturnType<typeof createStyles> }) {
+  const colors = Colors[useColorScheme() ?? "light"];
   const { customer, updateProfile } = useCustomer();
   const [firstName, setFirstName] = useState(customer?.first_name ?? "");
   const [lastName, setLastName] = useState(customer?.last_name ?? "");
@@ -436,7 +437,12 @@ function ProfileSection({ styles }: { styles: ReturnType<typeof createStyles> })
     <View style={styles.stack}>
       <View style={styles.heading}>
         {isWideWeb && <Text style={styles.h1}>Datos personales</Text>}
-        <Text style={styles.body}>Los usamos para tus pedidos y para contactarte.</Text>
+        <View style={styles.addressTitle}>
+          <View style={styles.pin}>
+            <Icon name="userCircle" size={22} color={colors.tint} />
+          </View>
+          <Text style={[styles.muted, styles.flex]}>Datos de contacto para tus pedidos.</Text>
+        </View>
       </View>
       <View style={[styles.card, styles.form]}>
         <View style={styles.formRow}>
@@ -575,10 +581,10 @@ function AddressesSection({
         }}
         secondary={{ label: "Cancelar", onPress: () => setDeleting(null) }}
       />
-      <View style={[styles.heading, styles.headingRow]}>
+      <View style={[styles.heading, isWideWeb && styles.headingRow]}>
         <View style={styles.flex}>
           {isWideWeb && <Text style={styles.h1}>Direcciones de entrega</Text>}
-          <Text style={styles.body}>Elige una de ellas al pagar y no tendrás que escribirla.</Text>
+          <Text style={styles.muted}>Guarda tus direcciones para futuras compras.</Text>
         </View>
         {editing === null ? (
           <Button
@@ -648,7 +654,9 @@ function AddressesSection({
             <View key={item.id} style={[styles.card, styles.gridItem]}>
               <View style={styles.cardHeader}>
                 <View style={styles.addressTitle}>
-                  <Icon name="mapPin" size={18} color={colors.tint} />
+                  <View style={styles.pin}>
+                    <Icon name="mapPin" size={18} color={colors.tint} />
+                  </View>
                   <Text style={styles.strong} numberOfLines={1}>
                     {item.address_name || item.address_1 || "Dirección"}
                   </Text>
@@ -825,10 +833,17 @@ const createStyles = (colors: Palette) =>
       paddingHorizontal: 10,
       paddingVertical: 3,
       borderRadius: 999,
-      backgroundColor: colors.surfaceMuted,
+      backgroundColor: colors.tint,
     },
-    pillText: { color: colors.text, fontSize: 12, fontWeight: "600" },
-    linkRow: { flexDirection: "row", flexWrap: "wrap", gap: 18, paddingTop: 4 },
+    pillText: { color: colors.onTint, fontSize: 12, fontWeight: "600" },
+    linkRow: {
+      flexDirection: "row",
+      flexWrap: "wrap",
+      gap: 18,
+      paddingTop: 12,
+      borderTopWidth: StyleSheet.hairlineWidth,
+      borderColor: colors.border,
+    },
     emptyCard: { alignItems: "center", paddingVertical: 32 },
     backLink: { flexDirection: "row", alignItems: "center", gap: 6, alignSelf: "flex-start" },
   });

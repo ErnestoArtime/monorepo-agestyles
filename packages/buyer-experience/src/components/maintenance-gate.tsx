@@ -62,7 +62,16 @@ export function MaintenanceGate() {
         ]}
       >
         <BrandLockup />
-        <Icon name="settings" size={34} color={colors.tint} />
+        <View
+          style={{
+            alignSelf: "center",
+            padding: 14,
+            backgroundColor: colors.surfaceMuted,
+            borderRadius: 18,
+          }}
+        >
+          <Icon name="settings" size={26} color={colors.tint} />
+        </View>
         <Text accessibilityRole="header" style={[styles.title, { color: colors.text }]}>
           {state.title}
         </Text>

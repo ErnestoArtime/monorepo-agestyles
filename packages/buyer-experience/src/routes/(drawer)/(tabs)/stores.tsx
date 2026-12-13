@@ -124,15 +124,18 @@ export default function StoresScreen() {
               <Text style={styles.retry}>Reintentar</Text>
             </Pressable>
           ) : null}
-          <TextInput
-            value={query}
-            onChangeText={setQuery}
-            placeholder="Buscar una tienda"
-            placeholderTextColor={colors.icon}
-            accessibilityLabel="Buscar una tienda"
-            returnKeyType="search"
-            style={[styles.search, { color: colors.text, borderColor: colors.border }]}
-          />
+          <View style={styles.searchBar}>
+            <Icon name="search" size={19} color={colors.icon} />
+            <TextInput
+              value={query}
+              onChangeText={setQuery}
+              placeholder="Buscar una tienda"
+              placeholderTextColor={colors.icon}
+              accessibilityLabel="Buscar una tienda"
+              returnKeyType="search"
+              style={[styles.search, { color: colors.text }]}
+            />
+          </View>
           <ScrollView
             horizontal
             showsHorizontalScrollIndicator={false}
@@ -222,7 +225,13 @@ export default function StoresScreen() {
               </View>
             ) : null}
             <View style={styles.body}>
-              <View style={[styles.logo, styles.logoFallback]}>
+              <View
+                style={[
+                  styles.logo,
+                  styles.logoFallback,
+                  item.banner && { marginTop: -30, alignSelf: "flex-start" },
+                ]}
+              >
                 {item.logo ? (
                   <Image
                     source={{ uri: mediaVariant(item.logo, 400) }}
@@ -313,7 +322,7 @@ const createStyles = (colors: (typeof Colors)[keyof typeof Colors]) =>
     card: {
       flex: 1,
       overflow: "hidden",
-      borderRadius: 14,
+      borderRadius: 18,
       borderWidth: StyleSheet.hairlineWidth,
       borderColor: colors.border,
       backgroundColor: colors.cardBackground,
@@ -324,7 +333,7 @@ const createStyles = (colors: (typeof Colors)[keyof typeof Colors]) =>
     logo: {
       width: 56,
       height: 56,
-      borderRadius: 14,
+      borderRadius: 18,
 
       overflow: "hidden",
       borderWidth: 3,
@@ -336,16 +345,20 @@ const createStyles = (colors: (typeof Colors)[keyof typeof Colors]) =>
       backgroundColor: colors.surfaceMuted,
     },
     text: { flex: 1, gap: 4 },
-    name: { color: colors.text, fontSize: 16, fontWeight: "600" },
+    name: { color: colors.text, fontSize: 17, fontWeight: "700" },
     description: { color: colors.icon, fontSize: 13 },
     filters: { gap: 10, marginBottom: 4 },
-    search: {
-      minHeight: 44,
-      borderWidth: 1,
-      borderRadius: 12,
+    searchBar: {
+      flexDirection: "row",
+      alignItems: "center",
       paddingHorizontal: 14,
-      fontSize: 15,
+      gap: 10,
+      backgroundColor: colors.cardBackground,
+      borderWidth: 1,
+      borderRadius: 16,
+      borderColor: colors.border,
     },
+    search: { flex: 1, minHeight: 48, fontSize: 15 },
     chips: { gap: 8, paddingVertical: 2 },
     place: { color: colors.tint, fontSize: 12, fontWeight: "600" },
     message: { gap: 6, marginBottom: 12 },

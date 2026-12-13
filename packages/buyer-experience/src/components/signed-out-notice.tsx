@@ -13,7 +13,16 @@ export function SignedOutNotice({ title, description }: { title: string; descrip
   const colors = Colors[colorScheme ?? "light"];
   return (
     <View style={[styles.container, { backgroundColor: colors.background }]}>
-      <Icon name="bell" size={28} color={colors.icon} />
+      <View
+        style={{
+          alignSelf: "center",
+          padding: 14,
+          backgroundColor: colors.surfaceMuted,
+          borderRadius: 18,
+        }}
+      >
+        <Icon name="bell" size={26} color={colors.tint} />
+      </View>
       <Text accessibilityRole="header" style={[styles.title, { color: colors.text }]}>
         {title}
       </Text>
@@ -31,5 +40,5 @@ const styles = StyleSheet.create({
   container: { flex: 1, alignItems: "center", justifyContent: "center", gap: 12, padding: 32 },
   title: { fontSize: 18, fontWeight: "600", textAlign: "center" },
   description: { fontSize: 14, lineHeight: 21, textAlign: "center" },
-  button: { alignSelf: "stretch", marginTop: 8 },
+  button: { width: "100%", maxWidth: 360, marginTop: 8 },
 });

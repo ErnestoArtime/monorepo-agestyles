@@ -11,8 +11,8 @@ import {
 import { Colors } from "../../constants/theme";
 import { useColorScheme } from "../../hooks/use-color-scheme";
 import React, { useRef, useState } from "react";
-import { Linking } from "react-native";
-import { Platform, StyleSheet, Text, TextInput, View } from "react-native";
+
+import { Linking, Platform, StyleSheet, Text, TextInput, View } from "react-native";
 
 interface AddressFormProps {
   firstName: string;
@@ -102,7 +102,10 @@ export function AddressForm({
         : { label: "Reintentar", onPress: () => void locateMe() },
     );
   }
-  const field = [styles.input, { color: colors.text, borderColor: colors.icon + "30" }];
+  const field = [
+    styles.input,
+    { color: colors.text, borderColor: colors.border, backgroundColor: colors.surfaceMuted },
+  ];
 
   const fields = (
     <>
@@ -235,8 +238,9 @@ const styles = StyleSheet.create({
   wideMap: { width: 340 },
   input: {
     borderWidth: 1,
-    borderRadius: 8,
+    borderRadius: 12,
     padding: 12,
+    minHeight: 48,
     fontSize: 16,
     marginBottom: 12,
   },
@@ -251,7 +255,7 @@ const styles = StyleSheet.create({
   label: { fontSize: 13, marginBottom: 6 },
   mapBox: { gap: 8, marginBottom: 12 },
   mapActions: { flexDirection: "row", gap: 8, flexWrap: "wrap" },
-  pickerBox: { borderWidth: 1, borderRadius: 8, marginBottom: 12, overflow: "hidden" },
+  pickerBox: { borderWidth: 1, borderRadius: 12, marginBottom: 12, overflow: "hidden" },
   picker: {
     width: "100%",
     height: Platform.OS === "web" ? 46 : 54,

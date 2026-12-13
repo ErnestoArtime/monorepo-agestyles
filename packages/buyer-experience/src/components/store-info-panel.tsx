@@ -41,6 +41,7 @@ export function StoreInfoPanel({ sellerId }: { sellerId: string }) {
   useEffect(() => {
     let active = true;
     setInfo(undefined);
+    setExpanded(false);
     getPublicStoreInfo(sdk.client, { sellerId }).then((result) => {
       if (active) setInfo(result);
     });
@@ -71,7 +72,10 @@ export function StoreInfoPanel({ sellerId }: { sellerId: string }) {
   const map = mapsHref(info);
   const hours = hoursSummary(info.hours);
   const socials = SOCIAL_KEYS.filter((key) => info.socials[key]);
-  const showFull = expanded || isWideWeb;
+  const hasLocation = !!(hours.length || address || info.fulfillment.delivery_note);
+  const hasContact = !!(info.phones.length || info.whatsapp || info.email || socials.length);
+  const expandable = (hasLocation || hasContact) && !isWideWeb;
+  const showFull = (expanded || isWideWeb) && (hasLocation || hasContact);
 
   const row = (icon: IconName, content: React.ReactNode) => (
     <View style={styles.row}>
@@ -84,74 +88,67 @@ export function StoreInfoPanel({ sellerId }: { sellerId: string }) {
       key={url}
       onPress={() => open(url)}
       accessibilityRole="link"
-      style={styles.contactLink}
+      style={({ pressed }) => [styles.contactLink, pressed && { opacity: 0.68 }]}
       accessibilityLabel={hint ?? label}
     >
       {({ hovered }: { hovered?: boolean; pressed: boolean }) => (
-        <Text style={[styles.link, hovered && styles.linkHover]}>{label}</Text>
+        <>
+          <Text style={[styles.link, hovered && styles.linkHover]}>{label}</Text>
+          <Icon name="arrowUpRight" size={15} color={colors.tint} />
+        </>
       )}
     </Pressable>
   );
 
   return (
     <View style={styles.card} accessibilityLabel="Información de la tienda">
-      <View style={styles.summary}>
-        {status ? (
-          <View style={styles.chip}>
-            <View
-              style={[
-                styles.dot,
-                {
-                  backgroundColor:
-                    status.state === "open"
-                      ? colors.success
-                      : status.state === "closed"
-                        ? colors.error
-                        : colors.icon,
-                },
-              ]}
-            />
-            <Text style={styles.chipText}>{status.label}</Text>
-          </View>
+      <Pressable
+        disabled={!expandable}
+        accessibilityRole={expandable ? "button" : undefined}
+        accessibilityState={expandable ? { expanded } : undefined}
+        aria-expanded={expandable ? expanded : undefined}
+        onPress={() => setExpanded((v) => !v)}
+        style={({ pressed }) => [styles.summary, pressed && { opacity: 0.72 }]}
+      >
+        <View style={styles.icon}>
+          <Icon name="store" size={21} color={colors.tint} />
+        </View>
+        <View style={styles.rowBody}>
+          <Text style={styles.strong}>Información de la tienda</Text>
+          {fulfillment ? <Text style={styles.muted}>{fulfillment}</Text> : null}
+          {status ? (
+            <View style={styles.chip}>
+              <View
+                style={[
+                  styles.dot,
+                  {
+                    backgroundColor:
+                      status.state === "open"
+                        ? colors.success
+                        : status.state === "closed"
+                          ? colors.error
+                          : colors.icon,
+                  },
+                ]}
+              />
+              <Text style={styles.chipText}>{status.label}</Text>
+            </View>
+          ) : null}
+        </View>
+        {expandable ? (
+          <Icon name={expanded ? "chevronUp" : "chevronDown"} size={19} color={colors.tint} />
         ) : null}
-        {info.fulfillment.pickup ? (
-          <View style={styles.chip}>
-            <Icon name="store" size={14} color={colors.tint} />
-            <Text style={styles.chipText}>Recogida</Text>
-          </View>
-        ) : null}
-        {info.fulfillment.delivery ? (
-          <View style={styles.chip}>
-            <Icon name="truck" size={14} color={colors.tint} />
-            <Text style={styles.chipText}>Envío a domicilio</Text>
-          </View>
-        ) : null}
-        {!isWideWeb ? (
-          <Pressable
-            onPress={() => setExpanded((value) => !value)}
-            accessibilityRole="button"
-            accessibilityState={{ expanded }}
-            aria-expanded={expanded}
-            style={styles.toggle}
-          >
-            <Text style={styles.link}>{expanded ? "Ocultar información" : "Ver información"}</Text>
-            <Icon name={expanded ? "chevronUp" : "chevronDown"} size={16} color={colors.tint} />
-          </Pressable>
-        ) : null}
-      </View>
-
+      </Pressable>
       {showFull ? (
         <View style={[styles.detail, isWideWeb && styles.detailWide]}>
-          {fulfillment || hours.length || address ? (
+          {hasLocation ? (
             <View style={isWideWeb ? styles.column : styles.mobileColumn}>
-              {fulfillment
+              {info.fulfillment.delivery_note
                 ? row(
                     "truck",
                     <>
-                      <Text style={styles.strong}>{fulfillment}</Text>
-                      {info.fulfillment.delivery_note ? (
-                        <Text style={styles.muted}>{info.fulfillment.delivery_note}</Text>
-                      ) : null}
+                      <Text style={styles.strong}>Envío a domicilio</Text>
+                      <Text style={styles.muted}>{info.fulfillment.delivery_note}</Text>
                     </>,
                   )
                 : null}
@@ -182,20 +179,22 @@ export function StoreInfoPanel({ sellerId }: { sellerId: string }) {
                 : null}
             </View>
           ) : null}
-          {info.phones.length || info.whatsapp || info.email || socials.length ? (
+          {hasContact ? (
             <View style={isWideWeb ? styles.column : styles.mobileColumn}>
               {info.phones.length || info.whatsapp || info.email
                 ? row(
                     "phone",
                     <>
                       <Text style={styles.strong}>Contacto</Text>
-                      {info.phones.map((phone) =>
-                        link(phone, phoneHref(phone), `Llamar al ${phone}`),
-                      )}
-                      {info.whatsapp
-                        ? link("WhatsApp", whatsappHref(info.whatsapp), "Escribir por WhatsApp")
-                        : null}
-                      {info.email ? link(info.email, emailHref(info.email)) : null}
+                      <View style={styles.socials}>
+                        {info.phones.map((phone) =>
+                          link(phone, phoneHref(phone), `Llamar al ${phone}`),
+                        )}
+                        {info.whatsapp
+                          ? link("WhatsApp", whatsappHref(info.whatsapp), "Escribir por WhatsApp")
+                          : null}
+                        {info.email ? link(info.email, emailHref(info.email)) : null}
+                      </View>
                     </>,
                   )
                 : null}
@@ -234,38 +233,43 @@ const createStyles = (colors: Palette) =>
       borderColor: colors.border,
       backgroundColor: colors.cardBackground,
     },
-    summary: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 8 },
-    chip: {
-      flexDirection: "row",
+    summary: { flexDirection: "row", alignItems: "center", gap: 12, minHeight: 44 },
+    icon: {
+      width: 40,
+      height: 40,
       alignItems: "center",
-      gap: 6,
-      paddingHorizontal: 10,
-      paddingVertical: 5,
-      borderRadius: 999,
+      justifyContent: "center",
       backgroundColor: colors.surfaceMuted,
+      borderRadius: 13,
     },
-    chipText: { color: colors.text, fontSize: 13, fontWeight: "600" },
+    chip: { flexDirection: "row", alignItems: "center", gap: 6 },
+    chipText: { flexShrink: 1, color: colors.text, fontSize: 13, fontWeight: "600" },
     dot: { width: 8, height: 8, borderRadius: 4 },
-    toggle: {
-      flexDirection: "row",
-      alignItems: "center",
-      gap: 4,
-      minHeight: 44,
-      width: "100%",
-      justifyContent: "space-between",
-      borderTopColor: colors.border,
+    detail: {
+      gap: 18,
+      paddingTop: 16,
       borderTopWidth: StyleSheet.hairlineWidth,
+      borderColor: colors.border,
     },
-    detail: { gap: 16 },
     detailWide: { flexDirection: "row", alignItems: "flex-start", gap: 32 },
     mobileColumn: { gap: 14 },
-    contactLink: { minHeight: 40, justifyContent: "center", maxWidth: "100%" },
+    contactLink: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 5,
+      paddingHorizontal: 11,
+      borderRadius: 12,
+      backgroundColor: colors.surfaceMuted,
+      minHeight: 44,
+      justifyContent: "center",
+      maxWidth: "100%",
+    },
     column: { flex: 1, minWidth: 0, gap: 14 },
     row: { flexDirection: "row", gap: 12 },
     rowBody: { flex: 1, minWidth: 0, gap: 3 },
     strong: { color: colors.text, fontSize: 15, fontWeight: "600" },
     muted: { color: colors.icon, fontSize: 14, lineHeight: 20 },
-    link: { color: colors.tint, fontSize: 14, fontWeight: "600" },
+    link: { flexShrink: 1, color: colors.tint, fontSize: 14, fontWeight: "600" },
     linkHover: { textDecorationLine: "underline" },
-    socials: { flexDirection: "row", flexWrap: "wrap", gap: 14 },
+    socials: { flexDirection: "row", flexWrap: "wrap", marginTop: 5, gap: 6 },
   });

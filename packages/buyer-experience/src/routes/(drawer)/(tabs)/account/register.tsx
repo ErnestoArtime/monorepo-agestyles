@@ -1,3 +1,4 @@
+import { AccessPanel, styles } from "../../../../components/account/access";
 import { useToast } from "@agestyles/ui-native";
 import { FormField } from "../../../../components/account/form-field";
 import { Button } from "../../../../components/ui/button";
@@ -6,7 +7,7 @@ import { useCustomer } from "../../../../context/customer-context";
 import { useColorScheme } from "../../../../hooks/use-color-scheme";
 import { Link, Redirect, router, useLocalSearchParams } from "expo-router";
 import { useState } from "react";
-import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, View } from "react-native";
+import { KeyboardAvoidingView, Platform, ScrollView, Text, View } from "react-native";
 import { buyerHref, merchantOnboardingHref } from "../../../../config";
 
 function registrationError(error: unknown) {
@@ -67,88 +68,83 @@ export default function RegisterScreen() {
       behavior={Platform.OS === "ios" ? "padding" : undefined}
     >
       <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-        <View style={styles.intro}>
-          <Text style={[styles.title, { color: colors.text }]}>Crea tu cuenta</Text>
-          <Text style={[styles.description, { color: colors.icon }]}>
-            {onboarding
-              ? "Usarás esta cuenta para guardar el borrador y consultar el estado de tu tienda."
-              : "Tus compras se guardarán aquí cuando hagas compras mientras estás conectado."}
+        <AccessPanel icon="user">
+          <View style={styles.intro}>
+            <Text accessibilityRole="header" style={[styles.title, { color: colors.text }]}>
+              Crea tu cuenta
+            </Text>
+            <Text style={[styles.description, { color: colors.icon }]}>
+              {onboarding
+                ? "Usarás esta cuenta para guardar el borrador y consultar el estado de tu tienda."
+                : "Tus compras se guardarán aquí cuando hagas compras mientras estás conectado."}
+            </Text>
+          </View>
+
+          <View style={styles.form}>
+            <FormField
+              label="Nombre"
+              value={firstName}
+              onChangeText={setFirstName}
+              autoComplete="given-name"
+              textContentType="givenName"
+              returnKeyType="next"
+            />
+            <FormField
+              label="Apellido"
+              value={lastName}
+              onChangeText={setLastName}
+              autoComplete="family-name"
+              textContentType="familyName"
+              returnKeyType="next"
+            />
+            <FormField
+              label="Correo electrónico"
+              value={email}
+              onChangeText={setEmail}
+              placeholder="nombre@ejemplo.com"
+              keyboardType="email-address"
+              autoCapitalize="none"
+              autoComplete="email"
+              textContentType="emailAddress"
+              returnKeyType="next"
+            />
+            <FormField
+              label="Contraseña"
+              value={password}
+              onChangeText={setPassword}
+              placeholder="Al menos 8 caracteres"
+              secureTextEntry
+              autoCapitalize="none"
+              autoComplete="new-password"
+              textContentType="newPassword"
+              onSubmitEditing={handleRegister}
+              returnKeyType="go"
+            />
+
+            <Button
+              title="Crear cuenta"
+              loading={loading}
+              disabled={
+                !firstName.trim() || !lastName.trim() || !email.trim() || password.length < 8
+              }
+              onPress={handleRegister}
+            />
+          </View>
+
+          <Text style={[styles.footer, { color: colors.icon }]}>
+            ¿Ya tienes una cuenta?{" "}
+            <Link
+              href={buyerHref({
+                pathname: "/(drawer)/(tabs)/account/login",
+                params: onboarding ? { intent: "merchant" } : undefined,
+              })}
+              style={{ color: colors.tint }}
+            >
+              Iniciar sesión
+            </Link>
           </Text>
-        </View>
-
-        <View style={styles.form}>
-          <FormField
-            label="Nombre"
-            value={firstName}
-            onChangeText={setFirstName}
-            autoComplete="given-name"
-            textContentType="givenName"
-            returnKeyType="next"
-          />
-          <FormField
-            label="Apellido"
-            value={lastName}
-            onChangeText={setLastName}
-            autoComplete="family-name"
-            textContentType="familyName"
-            returnKeyType="next"
-          />
-          <FormField
-            label="Correo electrónico"
-            value={email}
-            onChangeText={setEmail}
-            placeholder="nombre@ejemplo.com"
-            keyboardType="email-address"
-            autoCapitalize="none"
-            autoComplete="email"
-            textContentType="emailAddress"
-            returnKeyType="next"
-          />
-          <FormField
-            label="Contraseña"
-            value={password}
-            onChangeText={setPassword}
-            placeholder="Al menos 8 caracteres"
-            secureTextEntry
-            autoCapitalize="none"
-            autoComplete="new-password"
-            textContentType="newPassword"
-            onSubmitEditing={handleRegister}
-            returnKeyType="go"
-          />
-
-          <Button
-            title="Crear cuenta"
-            loading={loading}
-            disabled={!firstName.trim() || !lastName.trim() || !email.trim() || password.length < 8}
-            onPress={handleRegister}
-          />
-        </View>
-
-        <Text style={[styles.footer, { color: colors.icon }]}>
-          ¿Ya tienes una cuenta?{" "}
-          <Link
-            href={buyerHref({
-              pathname: "/(drawer)/(tabs)/account/login",
-              params: onboarding ? { intent: "merchant" } : undefined,
-            })}
-            style={{ color: colors.tint }}
-          >
-            Iniciar sesión
-          </Link>
-        </Text>
+        </AccessPanel>
       </ScrollView>
     </KeyboardAvoidingView>
   );
 }
-
-const styles = StyleSheet.create({
-  flex: { flex: 1 },
-  content: { flexGrow: 1, padding: 24, gap: 24 },
-  intro: { gap: 8 },
-  title: { fontSize: 27, fontWeight: "700" },
-  description: { fontSize: 15, lineHeight: 22 },
-  form: { gap: 16 },
-  error: { fontSize: 14, lineHeight: 20 },
-  footer: { fontSize: 14, textAlign: "center" },
-});

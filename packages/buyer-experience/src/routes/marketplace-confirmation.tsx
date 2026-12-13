@@ -54,20 +54,28 @@ export default function MarketplaceConfirmation() {
     >
       <Stack.Screen options={{ title: "Compra confirmada" }} />
       <Card style={styles.card}>
+        <View
+          style={{
+            alignSelf: "center",
+            padding: 13,
+            borderRadius: 28,
+            backgroundColor: color.successSoft,
+          }}
+        >
+          <Icon name="check" size={28} color={color.success} />
+        </View>
         <Text accessibilityRole="header" style={[styles.heading, { color: color.text }]}>
           ¡Pedido confirmado!
         </Text>
         <View
           accessibilityRole="alert"
-          style={[styles.notice, { backgroundColor: color.successSoft }]}
+          style={[styles.notice, { backgroundColor: color.quietSurface }]}
         >
-          <Text style={[styles.noticeText, { color: color.success }]}>
-            Tu pedido se registró correctamente.
+          <Text style={[styles.noticeText, { color: color.text }]}>
             {stores > 1
-              ? ` Se separó en ${stores} pedidos, uno por tienda, para que cada una prepare su parte.`
-              : " La tienda lo preparará en breve."}
+              ? `Dividimos tu compra en ${stores} pedidos, uno por tienda, para que cada una prepare su parte.`
+              : "La tienda lo preparará en breve."}
           </Text>
-          <Icon name="check" size={18} color={color.success} />
         </View>
         <KeyValueRow label="Referencia">
           <Text selectable style={[styles.reference, { color: color.text }]}>
@@ -123,9 +131,9 @@ export default function MarketplaceConfirmation() {
 const styles = StyleSheet.create({
   content: { flexGrow: 1, justifyContent: "center", padding: 16 },
   card: { width: "100%", maxWidth: 480, alignSelf: "center", padding: 18, gap: 14 },
-  heading: { fontSize: 22, fontWeight: "700" },
+  heading: { textAlign: "center", fontSize: 24, fontWeight: "700" },
   notice: { flexDirection: "row", gap: 10, borderRadius: 12, padding: 14 },
-  noticeText: { flex: 1, fontSize: 14, lineHeight: 20 },
+  noticeText: { textAlign: "center", flex: 1, fontSize: 14, lineHeight: 20 },
   reference: { fontSize: 13, fontWeight: "600", flexShrink: 1, textAlign: "right" },
   block: { gap: 10, marginTop: 4 },
   help: { fontSize: 14, lineHeight: 20 },

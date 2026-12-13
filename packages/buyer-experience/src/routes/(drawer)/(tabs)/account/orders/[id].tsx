@@ -106,7 +106,7 @@ export default function PurchaseDetailsScreen() {
       <View style={[styles.center, { backgroundColor: colors.background }]}>
         <Text style={[styles.title, { color: colors.text }]}>Compra no disponible</Text>
         <Text style={[styles.muted, { color: colors.icon }]}>
-          Puede que haya sido removido o pertenezca a otra cuenta
+          Puede que se haya eliminado o pertenezca a otra cuenta.
         </Text>
       </View>
     );
@@ -160,7 +160,17 @@ export default function PurchaseDetailsScreen() {
           />
           <OrderPayment order={order} />
           {order.items.map((item) => (
-            <View key={item.id} style={styles.item}>
+            <View
+              key={item.id}
+              style={[
+                styles.item,
+                {
+                  borderTopWidth: StyleSheet.hairlineWidth,
+                  borderColor: colors.border,
+                  paddingTop: 12,
+                },
+              ]}
+            >
               <Text style={[styles.itemTitle, { color: colors.text }]}>{item.title}</Text>
               <Text style={{ color: colors.icon }}>Cant. {item.quantity}</Text>
               <Text style={{ color: colors.text }}>
@@ -229,40 +239,31 @@ function OrderSteps({
   const known = (statuses.length ? statuses : [fallback]).map((status) => STEP_OF[status] ?? 0);
   const current = Math.min(...known);
   return (
-    <View style={styles.steps} accessibilityLabel={`Seguimiento: ${STEPS[current]}`}>
-      {STEPS.map((label, index) => {
-        const done = index <= current;
-        return (
-          <View key={label} style={styles.step}>
-            <View
-              style={[
-                styles.stepDot,
-                {
-                  backgroundColor: done ? colors.tint : "transparent",
-                  borderColor: done ? colors.tint : colors.icon,
-                },
-              ]}
-            />
-            <Text
-              style={{
-                color: done ? colors.text : colors.icon,
-                fontWeight: index === current ? "700" : "400",
-                fontSize: 14,
-              }}
-            >
-              {label}
-              {index === current && index < 4 ? " · ahora" : ""}
-            </Text>
-          </View>
-        );
-      })}
-      {NEXT_HINT[current] ? (
-        <Text style={[styles.muted, { color: colors.icon }]}>{NEXT_HINT[current]}</Text>
-      ) : (
-        <Text style={[styles.muted, { color: colors.icon }]}>
-          ¡Pedido entregado! Gracias por tu compra.
+    <View
+      style={[styles.steps, { backgroundColor: colors.surfaceMuted }]}
+      accessible
+      accessibilityLabel={`Seguimiento: ${STEPS[current]}, paso ${current + 1} de ${STEPS.length}. ${NEXT_HINT[current]}`}
+    >
+      <View style={styles.sellerHeading}>
+        <Text style={{ fontWeight: "700", color: colors.text }}>{STEPS[current]}</Text>
+        <Text style={{ fontSize: 13, color: colors.icon }}>
+          Paso {current + 1} de {STEPS.length}
         </Text>
-      )}
+      </View>
+      <View style={styles.track}>
+        {STEPS.map((label, i) => (
+          <View
+            key={label}
+            style={[
+              styles.segment,
+              { backgroundColor: i <= current ? colors.tint : colors.border },
+            ]}
+          />
+        ))}
+      </View>
+      {current < STEPS.length - 1 ? (
+        <Text style={{ color: colors.icon, fontSize: 13 }}>{NEXT_HINT[current]}</Text>
+      ) : null}
     </View>
   );
 }
@@ -280,7 +281,7 @@ function TrackingLine({
   if (!line)
     return (
       <Text style={{ color: colors.icon }}>
-        No hay información de seguimiento disponible para este ítem.
+        No hay información de seguimiento disponible para este artículo.
       </Text>
     );
 
@@ -291,9 +292,9 @@ function TrackingLine({
   return (
     <View style={styles.trackingDetails}>
       <Text style={{ color: colors.icon }}>
-        {getStatusLabel(line.status)}
+        {line.status === "shipped" ? "Enviado" : getStatusLabel(line.status)}
         {line.shipped_quantity > 0
-          ? ` · ${line.shipped_quantity} de ${line.quantity} enviados`
+          ? ` · ${line.shipped_quantity} de ${line.quantity} ${line.quantity === 1 ? "unidad" : "unidades"}`
           : line.preparing_quantity + line.ready_quantity > 0
             ? ` · ${Math.min(line.quantity, line.preparing_quantity + line.ready_quantity)} de ${line.quantity} en preparación`
             : ""}
@@ -323,14 +324,14 @@ function TrackingLine({
 }
 
 const styles = StyleSheet.create({
-  content: { padding: 20, gap: 8 },
+  content: { width: "100%", maxWidth: 760, alignSelf: "center", padding: 16, gap: 8 },
   summary: { gap: 8, paddingBottom: 14 },
-  title: { fontSize: 30, fontWeight: "700", letterSpacing: -0.4, marginBottom: 6 },
+  title: { fontSize: 24, fontWeight: "700", letterSpacing: -0.4, marginBottom: 6 },
   sellerSection: { marginBottom: 12 },
   badges: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
-  steps: { gap: 6, paddingVertical: 8 },
-  step: { flexDirection: "row", alignItems: "center", gap: 10 },
-  stepDot: { width: 12, height: 12, borderRadius: 6, borderWidth: 2 },
+  steps: { padding: 12, borderRadius: 12, gap: 8 },
+  track: { flexDirection: "row", gap: 4 },
+  segment: { height: 5, borderRadius: 4, flex: 1 },
   sellerHeading: {
     flexDirection: "row",
     justifyContent: "space-between",

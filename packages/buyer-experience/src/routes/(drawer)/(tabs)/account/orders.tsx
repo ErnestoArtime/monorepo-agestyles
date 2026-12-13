@@ -112,8 +112,8 @@ export default function OrdersScreen() {
 }
 
 const styles = StyleSheet.create({
-  content: { flexGrow: 1, padding: 20 },
-  list: { gap: 12 },
+  content: { flexGrow: 1, padding: 16, width: "100%", maxWidth: 760, alignSelf: "center" },
+  list: { gap: 10 },
   rowLine: { flexDirection: "row", alignItems: "center", gap: 6 },
   row: { gap: 8, paddingVertical: 18, borderBottomWidth: StyleSheet.hairlineWidth },
   rowHeading: {

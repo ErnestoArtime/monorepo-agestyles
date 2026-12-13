@@ -133,7 +133,14 @@ export function DeliveryStep({
           </Text>
 
           <TextInput
-            style={[styles.input, { color: colors.text, borderColor: colors.icon + "30" }]}
+            style={[
+              styles.input,
+              {
+                color: colors.text,
+                borderColor: colors.border,
+                backgroundColor: colors.cardBackground,
+              },
+            ]}
             placeholder="Correo electrónico"
             placeholderTextColor={colors.icon}
             value={email}
@@ -170,7 +177,7 @@ export function DeliveryStep({
                       styles.savedItem,
                       {
                         borderColor: selected ? colors.tint : colors.border,
-                        backgroundColor: colors.cardBackground,
+                        backgroundColor: selected ? colors.surfaceMuted : colors.cardBackground,
                       },
                     ]}
                   >
@@ -266,7 +273,7 @@ export function DeliveryStep({
         style={[
           styles.buttonContainer,
           wide && styles.buttonWide,
-          { backgroundColor: colors.background, borderTopColor: colors.icon + "30" },
+          { backgroundColor: colors.background, borderTopColor: colors.border },
           !wide && { paddingBottom: insets.bottom + 12 },
         ]}
       >

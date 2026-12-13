@@ -1,29 +1,19 @@
+import { GROUP_ICONS } from "./group-icons";
 import {
   displayNotification,
   formatNotificationTime,
   listNotifications,
   markNotificationsRead,
   type AppNotification,
-  type NotificationGroup,
   type NotificationTarget,
 } from "@agestyles/api-client/notifications";
-import { Icon, type IconName } from "@agestyles/icons";
+import { Icon } from "@agestyles/icons";
 import { Button, useUiTheme } from "@agestyles/ui-native";
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { ActivityIndicator, FlatList, Pressable, StyleSheet, Text, View } from "react-native";
 import { useNotifications } from "./provider";
 
 const PAGE = 20;
-
-const GROUP_ICONS: Record<NotificationGroup, IconName> = {
-  orders: "package",
-  payments: "creditCard",
-  inventory: "warehouse",
-  commissions: "tag",
-  catalog: "boxes",
-  account: "shieldCheck",
-  following: "store",
-};
 
 /**
  * The inbox: newest first, unread highlighted, pull to refresh and «Cargar más».
@@ -214,13 +204,19 @@ export function NotificationInbox({
               },
             ]}
           >
-            <View style={[styles.icon, { backgroundColor: color.quietSurface }]}>
-              <Icon name={GROUP_ICONS[item.group] ?? "bell"} size={20} color={color.action} />
+            <View
+              style={[styles.icon, { backgroundColor: unread ? color.action : color.quietSurface }]}
+            >
+              <Icon
+                name={GROUP_ICONS[item.group] ?? "bell"}
+                size={20}
+                color={unread ? color.onAction : color.action}
+              />
             </View>
             <View style={styles.rowText}>
               <View style={styles.rowHead}>
                 <Text
-                  numberOfLines={1}
+                  numberOfLines={2}
                   style={[
                     styles.rowTitle,
                     { color: color.text, fontWeight: unread ? "700" : "500" },
@@ -243,7 +239,15 @@ export function NotificationInbox({
 }
 
 const styles = StyleSheet.create({
-  list: { paddingHorizontal: 16, paddingBottom: 32, gap: 8 },
+  list: {
+    width: "100%",
+    maxWidth: 700,
+    alignSelf: "center",
+    paddingTop: 12,
+    paddingHorizontal: 14,
+    paddingBottom: 32,
+    gap: 8,
+  },
   emptyContainer: { flexGrow: 1, paddingHorizontal: 16 },
   center: { alignItems: "center", justifyContent: "center", gap: 10, padding: 32, flexGrow: 1 },
   centerTitle: { fontSize: 16, fontWeight: "600", textAlign: "center" },
@@ -264,6 +268,6 @@ const styles = StyleSheet.create({
   rowHead: { flexDirection: "row", alignItems: "center", gap: 8 },
   rowTitle: { flex: 1, fontSize: 15 },
   rowTime: { fontSize: 12 },
-  rowBody: { fontSize: 13, lineHeight: 18 },
+  rowBody: { fontSize: 14, lineHeight: 20 },
   dot: { width: 10, height: 10, borderRadius: 5, marginTop: 6 },
 });

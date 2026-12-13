@@ -19,7 +19,9 @@ export default function NotFoundScreen() {
             { backgroundColor: colors.cardBackground, borderColor: colors.border },
           ]}
         >
-          <Icon name="search" size={30} color={colors.tint} />
+          <View style={{ padding: 14, backgroundColor: colors.surfaceMuted, borderRadius: 18 }}>
+            <Icon name="search" size={26} color={colors.tint} />
+          </View>
           <Text accessibilityRole="header" style={[styles.title, { color: colors.text }]}>
             Esta página no existe
           </Text>
@@ -54,8 +56,8 @@ const styles = StyleSheet.create({
   panel: {
     width: "100%",
     maxWidth: 440,
-    padding: 28,
-    borderRadius: 16,
+    padding: 20,
+    borderRadius: 20,
     borderWidth: StyleSheet.hairlineWidth,
     alignItems: "center",
     gap: 12,

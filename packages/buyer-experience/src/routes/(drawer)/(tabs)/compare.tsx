@@ -1,3 +1,6 @@
+import { Icon } from "@agestyles/icons";
+import { Image } from "expo-image";
+import { mediaVariant } from "@agestyles/api-client/media";
 import { Colors } from "../../../constants/theme";
 import { useRegion } from "../../../context/region-context";
 import { useColorScheme } from "../../../hooks/use-color-scheme";
@@ -21,6 +24,7 @@ export default function CompareProductsScreen() {
   const { selectedRegion } = useRegion();
   const colorScheme = useColorScheme();
   const colors = Colors[colorScheme ?? "light"];
+  const [tableWidth, setTableWidth] = useState(0);
   const [products, setProducts] = useState<HttpTypes.StoreProduct[]>([]);
   const [selectedIds, setSelectedIds] = useState<string[]>(productId ? [productId] : []);
   const [comparison, setComparison] = useState<CatalogComparisonResponse | null>(null);
@@ -115,6 +119,9 @@ export default function CompareProductsScreen() {
     });
   }
 
+  const count = comparison?.products.length ?? 0;
+  const compact = tableWidth > 0 && tableWidth < ATTRIBUTE_WIDTH + PRODUCT_WIDTH * count;
+  const cellWidth = compact ? Math.max(130, Math.floor(tableWidth / count)) : PRODUCT_WIDTH;
   return (
     <ScrollView
       style={{ backgroundColor: colors.background }}
@@ -142,7 +149,20 @@ export default function CompareProductsScreen() {
       {selectedProducts.length ? (
         <View style={styles.selectedList}>
           {selectedProducts.map((product) => (
-            <View key={product.id} style={[styles.selectedRow, { borderColor: colors.border }]}>
+            <View
+              key={product.id}
+              style={[
+                styles.selectedRow,
+                { backgroundColor: colors.surfaceMuted, borderColor: colors.border },
+              ]}
+            >
+              {product.thumbnail ? (
+                <Image
+                  source={{ uri: mediaVariant(product.thumbnail, 400) }}
+                  style={{ width: 38, height: 38, borderRadius: 9 }}
+                  contentFit="cover"
+                />
+              ) : null}
               <Text style={[styles.selectedName, { color: colors.text }]} numberOfLines={2}>
                 {product.title}
               </Text>
@@ -159,28 +179,6 @@ export default function CompareProductsScreen() {
         </View>
       ) : null}
 
-      {selectedIds.length < MAX_PRODUCTS ? (
-        <View style={styles.candidateSection}>
-          <Text style={[styles.sectionTitle, { color: colors.text }]}>Añadir producto</Text>
-          {loadingProducts ? <Text style={{ color: colors.icon }}>Cargando productos…</Text> : null}
-          {!loadingProducts && !candidates.length ? (
-            <Text style={{ color: colors.icon }}>No hay más productos que coincidan.</Text>
-          ) : null}
-          {candidates.map((product) => (
-            <TouchableOpacity
-              key={product.id}
-              accessibilityRole="button"
-              accessibilityLabel={`Añadir ${product.title} a la comparación`}
-              onPress={() => toggleProduct(product.id)}
-              style={[styles.candidateRow, { borderColor: colors.border }]}
-            >
-              <Text style={[styles.candidateName, { color: colors.text }]}>{product.title}</Text>
-              <Text style={{ color: colors.tint }}>Añadir</Text>
-            </TouchableOpacity>
-          ))}
-        </View>
-      ) : null}
-
       {error ? (
         <Text accessibilityRole="alert" style={[styles.error, { color: colors.error }]}>
           {error}
@@ -190,7 +188,10 @@ export default function CompareProductsScreen() {
         <Text style={{ color: colors.icon }}>Preparando comparación…</Text>
       ) : null}
       {comparison && !loadingComparison ? (
-        <View style={styles.resultSection}>
+        <View
+          style={styles.resultSection}
+          onLayout={(e) => setTableWidth(e.nativeEvent.layout.width)}
+        >
           {!comparison.comparison.compatibility.compatible ? (
             <Text
               style={[
@@ -217,22 +218,33 @@ export default function CompareProductsScreen() {
             <ScrollView horizontal showsHorizontalScrollIndicator>
               <View>
                 <View style={styles.tableRow}>
-                  <Text
-                    style={[
-                      styles.attributeCell,
-                      styles.headerCell,
-                      { color: colors.text, backgroundColor: colors.cardBackground },
-                    ]}
-                  >
-                    Característica
-                  </Text>
+                  {!compact && (
+                    <Text
+                      style={[
+                        styles.attributeCell,
+                        styles.headerCell,
+                        {
+                          color: colors.onTint,
+                          backgroundColor: colors.tint,
+                          borderColor: colors.tint,
+                        },
+                      ]}
+                    >
+                      Característica
+                    </Text>
+                  )}
                   {comparison.products.map((product) => (
                     <Text
                       key={product.id}
                       style={[
                         styles.productCell,
+                        { width: cellWidth },
                         styles.headerCell,
-                        { color: colors.text, backgroundColor: colors.cardBackground },
+                        {
+                          color: colors.onTint,
+                          backgroundColor: colors.tint,
+                          borderColor: colors.tint,
+                        },
                       ]}
                       numberOfLines={2}
                     >
@@ -241,10 +253,21 @@ export default function CompareProductsScreen() {
                   ))}
                 </View>
                 {comparison.comparison.attributes.rows.map((row) => (
-                  <View key={row.key} style={styles.tableRow}>
+                  <View
+                    key={row.key}
+                    style={[
+                      styles.tableRow,
+                      compact && { flexWrap: "wrap", width: cellWidth * count },
+                    ]}
+                  >
                     <Text
                       style={[
                         styles.attributeCell,
+                        compact && {
+                          width: "100%",
+                          paddingVertical: 6,
+                          backgroundColor: colors.surfaceMuted,
+                        },
                         { color: colors.icon, borderColor: colors.border },
                       ]}
                     >
@@ -257,6 +280,7 @@ export default function CompareProductsScreen() {
                           key={product.id}
                           style={[
                             styles.productCell,
+                            { width: cellWidth },
                             { color: colors.text, borderColor: colors.border },
                           ]}
                         >
@@ -269,6 +293,31 @@ export default function CompareProductsScreen() {
               </View>
             </ScrollView>
           )}
+        </View>
+      ) : null}
+
+      {selectedIds.length < MAX_PRODUCTS ? (
+        <View style={styles.candidateSection}>
+          <Text style={[styles.sectionTitle, { color: colors.text }]}>
+            Añadir producto · {selectedIds.length} de {MAX_PRODUCTS}
+          </Text>
+          {loadingProducts ? <Text style={{ color: colors.icon }}>Cargando productos…</Text> : null}
+          {!loadingProducts && !candidates.length ? (
+            <Text style={{ color: colors.icon }}>No hay más productos que coincidan.</Text>
+          ) : null}
+          {candidates.map((product) => (
+            <TouchableOpacity
+              key={product.id}
+              accessibilityRole="button"
+              accessibilityLabel={`Añadir ${product.title} a la comparación`}
+              onPress={() => toggleProduct(product.id)}
+              style={[styles.candidateRow, { borderColor: colors.border }]}
+            >
+              <Text style={[styles.candidateName, { color: colors.text }]}>{product.title}</Text>
+              <Icon name="plus" color={colors.tint} size={16} />
+              <Text style={{ color: colors.tint }}>Añadir</Text>
+            </TouchableOpacity>
+          ))}
         </View>
       ) : null}
 
@@ -288,13 +337,22 @@ export default function CompareProductsScreen() {
 }
 
 const styles = StyleSheet.create({
-  content: { padding: 20, paddingBottom: 48, gap: 14 },
+  content: {
+    width: "100%",
+    maxWidth: 880,
+    alignSelf: "center",
+    padding: 16,
+    paddingBottom: 48,
+    gap: 14,
+  },
   intro: { fontSize: 14, lineHeight: 21 },
   search: { minHeight: 48, borderWidth: 1, borderRadius: 12, paddingHorizontal: 14, fontSize: 14 },
   selectedList: { gap: 8 },
   selectedRow: {
-    minHeight: 56,
-    borderBottomWidth: StyleSheet.hairlineWidth,
+    minHeight: 52,
+    borderRadius: 12,
+    paddingHorizontal: 12,
+    borderWidth: StyleSheet.hairlineWidth,
     flexDirection: "row",
     alignItems: "center",
     gap: 12,
@@ -318,14 +376,13 @@ const styles = StyleSheet.create({
   tableRow: { flexDirection: "row" },
   attributeCell: {
     width: ATTRIBUTE_WIDTH,
-    padding: 12,
+    padding: 10,
     borderBottomWidth: StyleSheet.hairlineWidth,
     textTransform: "capitalize",
     fontSize: 12,
   },
   productCell: {
-    width: PRODUCT_WIDTH,
-    padding: 12,
+    padding: 10,
     borderBottomWidth: StyleSheet.hairlineWidth,
     fontSize: 13,
     lineHeight: 19,

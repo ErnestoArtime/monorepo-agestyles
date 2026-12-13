@@ -31,7 +31,10 @@ export default function NotificationPreferencesScreen() {
   }
   return (
     <SafeAreaView edges={["bottom"]} style={[styles.flex, { backgroundColor: colors.background }]}>
-      <ScrollView keyboardShouldPersistTaps="handled">
+      <ScrollView
+        contentContainerStyle={{ width: "100%", alignSelf: "center", maxWidth: 640 }}
+        keyboardShouldPersistTaps="handled"
+      >
         <NotificationPreferences app="buyer" />
         <UpdatePreferences />
       </ScrollView>

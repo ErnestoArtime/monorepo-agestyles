@@ -289,9 +289,13 @@ const createStyles = (colors: (typeof Colors)[keyof typeof Colors]) =>
       gap: 12,
     },
     itemCollapsed: { justifyContent: "center", paddingHorizontal: 0 },
-    itemActive: { backgroundColor: colors.surfaceMuted },
+    itemActive: {
+      backgroundColor: colors.surfaceMuted,
+      borderLeftWidth: 3,
+      borderLeftColor: colors.tint,
+    },
     itemText: { flex: 1, color: colors.text, fontSize: 14 },
-    itemTextActive: { color: colors.tint, fontWeight: "600" },
+    itemTextActive: { color: colors.tint, fontWeight: "700" },
     badge: {
       minWidth: 20,
       height: 20,

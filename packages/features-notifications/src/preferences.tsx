@@ -9,6 +9,7 @@ import {
   type NotificationGroup,
   type PreferenceRow,
 } from "@agestyles/api-client/notifications";
+import { GROUP_ICONS } from "./group-icons";
 import { Icon } from "@agestyles/icons";
 import { AppSwitch, Button, Card, useToast, useUiTheme } from "@agestyles/ui-native";
 import React, { useCallback, useEffect, useState } from "react";
@@ -158,15 +159,21 @@ export function NotificationPreferences({ app }: { app: AppName }) {
                 index > 0 && { borderTopWidth: 1, borderTopColor: color.border },
               ]}
             >
-              <Text style={[styles.cardTitle, { color: color.text }]}>
-                {GROUP_LABELS[entry.group]}
-              </Text>
+              <View style={styles.pushHead}>
+                <Icon name={GROUP_ICONS[entry.group] ?? "bell"} size={18} color={color.action} />
+                <Text style={[styles.cardTitle, { color: color.text, flex: 1 }]}>
+                  {GROUP_LABELS[entry.group]}
+                </Text>
+              </View>
               <Text style={[styles.cardText, { color: color.muted }]}>
                 {GROUP_HINTS[entry.group]}
               </Text>
               <View style={styles.channels}>
                 {entry.channels.map((channel) => (
-                  <View key={channel} style={styles.switchRow}>
+                  <View
+                    key={channel}
+                    style={[styles.switchRow, { backgroundColor: color.quietSurface }]}
+                  >
                     <Text style={[styles.switchLabel, { color: color.text }]}>
                       {channel === "push" ? "Móvil" : "Correo"}
                     </Text>
@@ -192,17 +199,19 @@ const styles = StyleSheet.create({
   container: { paddingHorizontal: 16, paddingTop: 16, paddingBottom: 18, gap: 10 },
   intro: { fontSize: 14, lineHeight: 21, marginBottom: 4 },
   card: { gap: 6, paddingHorizontal: 14, paddingVertical: 8 },
-  group: { paddingTop: 10, gap: 3 },
-  channels: { flexDirection: "row", flexWrap: "wrap", columnGap: 20 },
+  group: { paddingTop: 12, gap: 6 },
+  channels: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
   pushHead: { flexDirection: "row", alignItems: "center", gap: 8 },
-  cardTitle: { fontSize: 15, fontWeight: "600" },
+  cardTitle: { flexShrink: 1, fontSize: 16, fontWeight: "700" },
   cardText: { fontSize: 13, lineHeight: 19 },
   center: { alignItems: "center", gap: 10, padding: 24 },
   switchRow: {
     minHeight: 44,
+    borderRadius: 12,
+    paddingHorizontal: 9,
     flexGrow: 1,
-    flexBasis: 106,
-    maxWidth: 176,
+    flexBasis: 120,
+    marginBottom: 6,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",

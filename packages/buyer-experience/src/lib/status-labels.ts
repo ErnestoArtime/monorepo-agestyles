@@ -27,6 +27,12 @@ export const ORDER_STATUS_LABELS: StatusLabelMap = {
 };
 
 export const PAYMENT_STATUS_LABELS: StatusLabelMap = {
+  awaiting: "Pendiente de pago",
+  not_paid: "Sin pagar",
+  partially_authorized: "Autorizado parcialmente",
+  requires_action: "Requiere acción",
+  canceled: "Cancelado",
+  failed: "Pago fallido",
   pending: "Pendiente",
   authorized: "Autorizado",
   captured: "Pagado",

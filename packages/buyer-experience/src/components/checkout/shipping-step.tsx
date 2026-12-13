@@ -44,9 +44,7 @@ export function ShippingStep({
     <View style={styles.container}>
       <ScrollView style={styles.contentWrapper}>
         <View style={styles.section}>
-          <Text style={[styles.sectionTitle, { color: colors.text }]}>
-            Seleccionar envío para cada vendedor
-          </Text>
+          <Text style={[styles.sectionTitle, { color: colors.text }]}>Entrega por tienda</Text>
           {loading ? (
             <Loading />
           ) : failed ? (
@@ -63,9 +61,14 @@ export function ShippingStep({
           ) : (
             Object.entries(shippingOptions).map(([sellerId, options]) => (
               <View key={sellerId} accessibilityRole="radiogroup">
-                <Text style={[styles.optionTitle, { color: colors.text }]}>
-                  {options[0]?.seller?.name || "Vendedor"}
-                </Text>
+                <View style={styles.seller}>
+                  <Icon name="store" size={18} color={colors.tint} />
+                  <Text
+                    style={[styles.optionTitle, { color: colors.text, flex: 1, marginBottom: 0 }]}
+                  >
+                    {options[0]?.seller?.name || "Vendedor"}
+                  </Text>
+                </View>
                 {options.map((option) => {
                   const unavailable = option.delivery_unavailable;
                   const selected = !unavailable && selectedShipping[sellerId] === option.id;
@@ -78,8 +81,8 @@ export function ShippingStep({
                       style={[
                         styles.optionCard,
                         {
-                          backgroundColor: selected ? colors.tint + "20" : "transparent",
-                          borderColor: selected ? colors.tint : colors.icon + "30",
+                          backgroundColor: selected ? colors.surfaceMuted : colors.cardBackground,
+                          borderColor: selected ? colors.tint : colors.border,
                           opacity: unavailable ? 0.6 : 1,
                         },
                       ]}
@@ -118,7 +121,7 @@ export function ShippingStep({
       <View
         style={[
           styles.buttonContainer,
-          { backgroundColor: colors.background, borderTopColor: colors.icon + "30" },
+          { backgroundColor: colors.background, borderTopColor: colors.border },
           { paddingBottom: insets.bottom + 12 },
         ]}
       >
@@ -145,7 +148,10 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   section: {
-    padding: 20,
+    width: "100%",
+    maxWidth: 720,
+    alignSelf: "center",
+    padding: 16,
   },
   buttonContainer: {
     paddingHorizontal: 20,
@@ -157,12 +163,13 @@ const styles = StyleSheet.create({
     fontWeight: "700",
     marginBottom: 20,
   },
+  seller: { flexDirection: "row", alignItems: "center", gap: 8, marginBottom: 10 },
   optionCard: {
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "center",
     padding: 16,
-    borderRadius: 8,
+    borderRadius: 14,
     borderWidth: 1,
     marginBottom: 12,
   },

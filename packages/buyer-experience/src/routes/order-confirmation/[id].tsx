@@ -97,7 +97,7 @@ export default function OrderConfirmationScreen() {
         <View
           style={[
             styles.card,
-            { backgroundColor: colors.background, borderColor: colors.icon + "30" },
+            { backgroundColor: colors.cardBackground, borderColor: colors.border },
           ]}
         >
           <Text style={[styles.cardTitle, { color: colors.text }]}>Detalles del pedido</Text>
@@ -116,7 +116,7 @@ export default function OrderConfirmationScreen() {
         <View
           style={[
             styles.card,
-            { backgroundColor: colors.background, borderColor: colors.icon + "30" },
+            { backgroundColor: colors.cardBackground, borderColor: colors.border },
           ]}
         >
           <Text style={[styles.cardTitle, { color: colors.text }]}>Artículos del pedido</Text>
@@ -160,7 +160,7 @@ export default function OrderConfirmationScreen() {
         <View
           style={[
             styles.card,
-            { backgroundColor: colors.background, borderColor: colors.icon + "30" },
+            { backgroundColor: colors.cardBackground, borderColor: colors.border },
           ]}
         >
           <Text style={[styles.cardTitle, { color: colors.text }]}>Envío</Text>
@@ -198,7 +198,7 @@ export default function OrderConfirmationScreen() {
         <View
           style={[
             styles.card,
-            { backgroundColor: colors.background, borderColor: colors.icon + "30" },
+            { backgroundColor: colors.cardBackground, borderColor: colors.border },
           ]}
         >
           <Text style={[styles.cardTitle, { color: colors.text }]}>Pago</Text>
@@ -244,7 +244,7 @@ export default function OrderConfirmationScreen() {
         <View
           style={[
             styles.card,
-            { backgroundColor: colors.background, borderColor: colors.icon + "30" },
+            { backgroundColor: colors.cardBackground, borderColor: colors.border },
           ]}
         >
           <Text style={[styles.cardTitle, { color: colors.text }]}>Resumen del pedido</Text>
@@ -273,7 +273,7 @@ export default function OrderConfirmationScreen() {
 
           <View style={[styles.summaryRow, styles.totalRow, { borderTopColor: colors.border }]}>
             <Text style={[styles.totalLabel, { color: colors.text }]}>Total</Text>
-            <Text style={[styles.totalValue, { color: colors.tint }]}>
+            <Text style={[styles.totalValue, { color: colors.text }]}>
               {formatPrice(order.total, order.currency_code)}
             </Text>
           </View>
@@ -293,12 +293,10 @@ const styles = StyleSheet.create({
     alignItems: "center",
     padding: 20,
   },
-  content: {
-    padding: 20,
-  },
+  content: { width: "100%", maxWidth: 680, alignSelf: "center", padding: 16 },
   successIcon: {
-    width: 80,
-    height: 80,
+    width: 62,
+    height: 62,
     borderRadius: 40,
     alignItems: "center",
     justifyContent: "center",
@@ -306,7 +304,7 @@ const styles = StyleSheet.create({
     marginBottom: 24,
   },
   title: {
-    fontSize: 28,
+    fontSize: 24,
     fontWeight: "700",
     textAlign: "center",
     marginBottom: 8,
@@ -314,11 +312,11 @@ const styles = StyleSheet.create({
   subtitle: {
     fontSize: 16,
     textAlign: "center",
-    marginBottom: 32,
+    marginBottom: 18,
   },
   card: {
     borderWidth: 1,
-    borderRadius: 12,
+    borderRadius: 16,
     padding: 16,
     marginBottom: 16,
   },

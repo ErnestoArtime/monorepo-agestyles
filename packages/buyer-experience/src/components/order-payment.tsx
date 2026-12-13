@@ -220,7 +220,13 @@ export function OrderPayment({ order }: { order: Order }) {
         </>
       ) : null}
       {proof ? (
-        <View accessibilityLiveRegion="polite" style={styles.status}>
+        <View
+          accessibilityLiveRegion="polite"
+          style={[
+            styles.status,
+            { padding: 12, borderRadius: 12, backgroundColor: colors.surfaceMuted },
+          ]}
+        >
           {proof.status === "verified" ? (
             <StatusBadge label="Pago verificado" tone="success" icon="creditCard" />
           ) : proof.status === "pending" ? (
@@ -274,7 +280,14 @@ export function OrderPayment({ order }: { order: Order }) {
               <TextInput
                 ref={referenceInput}
                 accessibilityLabel="Referencia del pago"
-                style={[styles.input, { borderColor: colors.border, color: colors.text }]}
+                style={[
+                  styles.input,
+                  {
+                    backgroundColor: colors.surfaceMuted,
+                    borderColor: colors.border,
+                    color: colors.text,
+                  },
+                ]}
                 value={reference}
                 onChangeText={(text) => {
                   setReference(text);
@@ -318,7 +331,7 @@ export function OrderPayment({ order }: { order: Order }) {
 
 const styles = StyleSheet.create({
   section: { borderTopWidth: StyleSheet.hairlineWidth, paddingTop: 16, gap: 10 },
-  heading: { fontSize: 17, fontWeight: "600" },
+  heading: { fontSize: 16, fontWeight: "700" },
   input: { borderWidth: 1, borderRadius: 10, paddingHorizontal: 12, minHeight: 48, fontSize: 16 },
   status: { alignItems: "flex-start", gap: 6 },
 });

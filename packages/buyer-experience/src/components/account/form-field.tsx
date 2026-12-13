@@ -10,6 +10,7 @@ type FormFieldProps = TextInputProps & { label: string };
 export function FormField({ label, style, secureTextEntry, ...props }: FormFieldProps) {
   const colorScheme = useColorScheme();
   const colors = Colors[colorScheme ?? "light"];
+  const [focused, setFocused] = useState(false);
   const [visible, setVisible] = useState(false);
 
   return (
@@ -25,13 +26,21 @@ export function FormField({ label, style, secureTextEntry, ...props }: FormField
             styles.input,
             secureTextEntry && styles.withEye,
             {
-              backgroundColor: colors.cardBackground,
-              borderColor: colors.border,
+              backgroundColor: focused ? colors.cardBackground : colors.surfaceMuted,
+              borderColor: focused ? colors.tint : colors.border,
               color: colors.text,
             },
             style,
           ]}
           {...props}
+          onFocus={(e) => {
+            setFocused(true);
+            props.onFocus?.(e);
+          }}
+          onBlur={(e) => {
+            setFocused(false);
+            props.onBlur?.(e);
+          }}
         />
         {secureTextEntry ? (
           <Pressable
@@ -53,9 +62,9 @@ const styles = StyleSheet.create({
   container: { gap: 7 },
   label: { fontSize: 14, fontWeight: "600" },
   input: {
-    minHeight: 50,
+    minHeight: 48,
     borderWidth: 1,
-    borderRadius: 10,
+    borderRadius: 12,
     paddingHorizontal: 14,
     fontSize: 16,
   },
