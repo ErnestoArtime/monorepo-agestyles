@@ -38,11 +38,11 @@ Estados: `pendiente` · `en curso` · `bloqueada` · `hecha · revisión pendien
 
 | ID | Tarea | Responsable | Estado | Siguiente paso |
 |---|---|---|---|---|
-| AG-115 | Recuperar margen de disco del VPS sin afectar datos, backups ni rollback | codex | en curso | Lectura local AG-120, 98 % ocupado y 4,6 GiB libres. [Inventario seguro](runbooks/AG-115-espacio-vps.md). Sin limpieza. |
+| AG-115 | Recuperar margen de disco del VPS sin afectar datos, backups ni rollback | codex | parcial · decide Ernesto | [Limpieza y mediciones](runbooks/AG-115-espacio-vps.md) del 13 dic UTC. 11,83 GiB libres (94 % ocupado). Valorar ampliación para llegar a 20 GiB. Sin APK en este VPS. |
 | AG-116 | Estabilidad y escala en Android | Dot (propuesto) | en curso | Integrado en f81e69e. [Último ensayo](https://github.com/ErnestoArtime/monorepo-agestyles/actions/runs/49118942952) sin instalar APK por aislamiento del AVD. Repetir control de Entrega al 115 % y comprobar el borrador y la fluidez. |
 | AG-117 | Validar mínimos y reversión OTA y preparar candidatas Tienda 1.7.0 / Negocio 1.5.0 | Dot (propuesto) | HTTP y APK laboratorio verificados · publicación bloqueada | [CI vigente](https://github.com/ErnestoArtime/monorepo-agestyles/actions/runs/49095280626) verde (ensayos OTA aislados, dos APK x86_64 efímeras, Android 16 offline). No acredita mínimo en binario ni ARM64. Depende de AG-116. |
-| AG-121 | Evitar revisiones simultáneas de comprobantes | codex | en curso | Servicio, rutas y pruebas aisladas. |
-| AG-122 | Compras · preparar backend de proveedores y órdenes | codex | en curso | Contrato y lógica aislados, sin activar escrituras. |
+| AG-121 | Evitar revisiones simultáneas de comprobantes | codex | hecha · revisión pendiente | `2e3f49b` · bloqueo por comprobante y control de cancelación. [CI con PostgreSQL](https://github.com/ErnestoArtime/monorepo-agestyles/actions/runs/49177499391). Sin despliegue. |
+| AG-122 | Compras · preparar backend de proveedores y órdenes | codex | hecha · revisión pendiente | `5d1fced` · [Contrato](../packages/inventory-movements/test/procurement-lab/README.md) y pruebas de proveedores, órdenes y recepciones. Persistencia y activación pendientes de estabilidad Android y revisión. |
 | AG-123 | Recorrido comercial Android | Dot (propuesto) | pendiente | Retomar AG-116/117 y validar AG-118 en emulador sin usar producción. |
 | AG-118 | Validar flujo multi-vendedor, doble moneda, pedidos y permisos en entorno desechable | codex | integrada · revisión pendiente | [Cuba HTTP verde](https://github.com/ErnestoArtime/monorepo-agestyles/actions/runs/49111850157): 95d6907, comprobantes CUP/USD del mismo grupo, entrega parcial y total A2. Integrado en 2809148, sin despliegue. Pendientes Android conectado, concurrencia de revisión, cancelaciones y devoluciones. Ver 9ef7e1c. |
 | AG-119 | Preparar Proveedores, Compras y Costos (AG-79.5) | codex | ensayo integrado · revisión pendiente | `packages/inventory-movements/test/procurement-lab/`: contrato y pruebas aisladas en cb8e14f. Integración de módulos después de cerrar estabilidad; sin POS ni migración. |
@@ -158,6 +158,9 @@ Estados: `pendiente` · `en curso` · `bloqueada` · `hecha · revisión pendien
 
 | Qué | Hecho por | Revisa | Referencia |
 |---|---|---|---|
+| AG-115 · Operación del VPS | Codex | Claude | Validar mediciones y recomendación de capacidad, sin otra purga. |
+| AG-121 · Revisiones simultáneas | Codex | Claude | Revisar bloqueo, reintentos, cancelación y evento después del commit en `2e3f49b`. |
+| AG-122 · Compras | Codex | Claude | Revisar alcance por tienda, importes, cierre y contrato de persistencia en `5d1fced`. |
 | AG-120 · Revisión de comprobantes cancelados, pruebas de compra y condiciones de publicación Android | Codex | Claude | [Informe y pendientes](qa/AG-120-integracion.md) |
 | AG-113 y AG-114 · Menú, piloto Android y descargas por aplicación | Codex | Claude | [Producción](design/AG-114/README.md) |
 | AG-112 · Metro web, versiones públicas y compatibilidad del piloto Android | Codex | Claude | de1f940 · [Registro](CODEX_HANDOFF.md) |
