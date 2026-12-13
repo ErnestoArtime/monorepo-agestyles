@@ -128,6 +128,13 @@ jobs:
               cold
               scale "$value"
               capture "warm-$value"
+              if [[ "$value" == 1.5 ]]; then
+                scale 1.15
+                capture "warm-150-to-115"
+                scale 1.0
+                capture "warm-150-to-115-to-100"
+                scale 1.5
+              fi
               cold
               capture "cold-$value"
               shell am force-stop "$pkg"
