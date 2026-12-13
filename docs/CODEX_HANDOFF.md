@@ -2847,3 +2847,7 @@ Productos, Pedidos e Inventario comparten filtros con recuentos sobre los datos 
 ## AG-107 · Carrusel original de Tienda · Codex
 
 Se recuperó únicamente HomeCarousel desde `b8dc944`. La galería identifica la versión elegida. Se mantienen los filtros de Negocio y la portada sin campañas de `b656d38`. En Chromium aislado, `cmp` confirmó que las cinco capturas coinciden byte por byte con las de «Antes». Playwright verificó la navegación al segundo anuncio y su apertura en ambos temas a 390 px. Pasaron ESLint, Prettier y `git diff --exit-code b8dc944` sobre el componente. Sin despliegue.
+
+## AG-107 · Carrusel intermedio · Codex
+
+Se mantuvo la foto a fondo completo con un degradado azul orientado según el ancho, controles agrupados y altura adaptable. [Comparativa de las tres versiones](./design/AG-107/README.md#portada). Playwright en Chromium aislado con datos simulados a 320, 390 y 1120 px, navegación al segundo anuncio y apertura en ambos temas a 390 px. A 320 px con letra simulada al 160 % el texto largo se trunca a dos líneas por campo y el botón se adapta. Pasaron ESLint, Prettier, TypeScript de buyer-experience y git diff --check. Pendiente comprobar experimental_backgroundImage y escalado en Android. Sin despliegue.

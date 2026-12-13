@@ -7,6 +7,7 @@ import { Image } from "expo-image";
 import React, { useEffect, useRef, useState } from "react";
 import {
   Linking,
+  Platform,
   useWindowDimensions,
   Pressable,
   ScrollView,
@@ -34,14 +35,16 @@ export function HomeCarousel({
   height: number;
   onOpen: (banner: HomeBanner) => void;
 }) {
-  const colors = Colors[useColorScheme() ?? "light"];
+  const dark = useColorScheme() === "dark";
   const reduced = useReducedMotion();
   const focused = useIsFocused();
   const { fontScale } = useWindowDimensions();
   const multiple = banners.length > 1;
-  const height = Math.max(requestedHeight, Math.ceil(158 * fontScale) + (multiple ? 84 : 36));
+  const minHeight = Math.max(requestedHeight, Math.ceil(158 * fontScale) + (multiple ? 84 : 36));
+  const [controlsHeight, setControlsHeight] = useState(44);
   const [hovered, setHovered] = useState(false);
   const [width, setWidth] = useState(0);
+  const wide = width >= 640 * fontScale;
   const [index, setIndex] = useState(0);
   const [paused, setPaused] = useState(false);
   const scroller = useRef<ScrollView>(null);
@@ -73,7 +76,7 @@ export function HomeCarousel({
 
   return (
     <View
-      style={[styles.frame, { height }]}
+      style={styles.frame}
       onLayout={(event: LayoutChangeEvent) => setWidth(event.nativeEvent.layout.width)}
       accessibilityRole="none"
       accessibilityLabel="Destacamos"
@@ -95,16 +98,19 @@ export function HomeCarousel({
             onHoverOut={() => setHovered(false)}
             accessibilityRole={banner.link.kind === "none" ? "image" : "link"}
             accessibilityLabel={banner.title}
-            style={{ width, height }}
+            style={[
+              styles.slide,
+              { width, minHeight, paddingBottom: multiple ? controlsHeight + 18 : 22 },
+            ]}
           >
             <Image
               source={{ uri: mediaVariant(banner.image_url, width <= 520 ? 800 : 1600) }}
               style={StyleSheet.absoluteFill}
               contentFit="cover"
             />
-            <View style={styles.shade} />
-            <View style={[styles.copy, { bottom: multiple ? 60 : 20 }]}>
-              <Text style={styles.title} numberOfLines={2}>
+            <View pointerEvents="none" style={[styles.shade, wide ? styles.side : styles.bottom]} />
+            <View style={[styles.copy, wide && styles.wideCopy]}>
+              <Text style={[styles.title, wide && styles.wideTitle]} numberOfLines={2}>
                 {banner.title}
               </Text>
               {banner.subtitle ? (
@@ -113,11 +119,18 @@ export function HomeCarousel({
                 </Text>
               ) : null}
               {banner.link.kind !== "none" ? (
-                <View style={[styles.cta, { backgroundColor: colors.background }]}>
-                  <Text style={[styles.ctaText, { color: colors.text }]}>
+                <View
+                  style={[
+                    styles.cta,
+                    {
+                      backgroundColor: dark ? Colors.dark.tint : palette.ivory,
+                    },
+                  ]}
+                >
+                  <Text style={[styles.ctaText, { color: palette.nightBlue }]}>
                     {banner.cta ?? "Ver más"}
                   </Text>
-                  <Icon name="arrowRight" size={14} color={colors.text} />
+                  <Icon name="arrowRight" size={14} color={palette.nightBlue} />
                 </View>
               ) : null}
             </View>
@@ -125,12 +138,15 @@ export function HomeCarousel({
         ))}
       </ScrollView>
       {multiple ? (
-        <View style={styles.controls}>
+        <View
+          style={styles.controls}
+          onLayout={(event) => setControlsHeight(event.nativeEvent.layout.height)}
+        >
           {!reduced ? (
             <Pressable
               accessibilityRole="button"
               onPress={() => setPaused(!paused)}
-              style={styles.control}
+              style={[styles.control, styles.pause]}
             >
               <Text style={styles.controlText}>{paused ? "Reanudar" : "Pausar"}</Text>
             </Pressable>
@@ -188,14 +204,30 @@ export function openBannerLink(
   else if (kind === "url") void Linking.openURL(value);
 }
 
+// React Native Web uses CSS. Native uses the gradient property available in RN 0.81.
+function overlay(gradient: string) {
+  return Platform.OS === "web"
+    ? { backgroundImage: gradient }
+    : { experimental_backgroundImage: gradient };
+}
+
 const styles = StyleSheet.create({
   frame: { borderRadius: 18, overflow: "hidden", backgroundColor: palette.graphite },
-  shade: { ...StyleSheet.absoluteFillObject, backgroundColor: palette.graphite, opacity: 0.66 },
-  copy: { position: "absolute", left: 24, right: 24, gap: 8, maxWidth: 560 },
+  slide: { justifyContent: "flex-end", paddingTop: 16 },
+  shade: { ...StyleSheet.absoluteFillObject, backgroundColor: palette.nightBlue + "40" },
+  side: overlay(
+    `linear-gradient(90deg, ${palette.nightBlue}ed 0%, ${palette.nightBlue}a8 42%, ${palette.nightBlue}00 89%)`,
+  ),
+  bottom: overlay(
+    `linear-gradient(25deg, ${palette.nightBlue}fa 0%, ${palette.nightBlue}b8 50%, ${palette.nightBlue}00 100%)`,
+  ),
+  copy: { marginHorizontal: 18, gap: 6 },
+  wideCopy: { marginHorizontal: 36, maxWidth: "48%", gap: 10, marginBottom: 14 },
+  wideTitle: { fontSize: 38, lineHeight: 44 },
   title: {
     color: palette.white,
-    fontSize: 30,
-    lineHeight: 34,
+    fontSize: 26,
+    lineHeight: 30,
     fontWeight: "700",
     letterSpacing: -0.5,
   },
@@ -204,30 +236,38 @@ const styles = StyleSheet.create({
     alignSelf: "flex-start",
     marginTop: 6,
     paddingHorizontal: 16,
-    minHeight: 40,
-    borderRadius: 20,
+    minHeight: 44,
+    borderRadius: 22,
     flexDirection: "row",
     alignItems: "center",
     gap: 8,
   },
-  ctaText: { fontSize: 14, fontWeight: "700" },
+  ctaText: { flexShrink: 1, fontSize: 14, fontWeight: "700" },
   controls: {
     position: "absolute",
-    bottom: 4,
+    bottom: 7,
     left: 12,
-    right: 8,
+    right: 12,
     flexDirection: "row",
     alignItems: "center",
   },
-  navigation: { marginLeft: "auto", flexDirection: "row", alignItems: "center" },
+  pause: { flexShrink: 1, backgroundColor: palette.nightBlue + "bc", borderRadius: 24 },
+  navigation: {
+    backgroundColor: palette.nightBlue + "bc",
+    borderRadius: 24,
+    marginLeft: "auto",
+    flexDirection: "row",
+    alignItems: "center",
+  },
   control: {
-    minHeight: 48,
-    minWidth: 48,
+    minHeight: 44,
+    minWidth: 44,
     paddingHorizontal: 12,
     justifyContent: "center",
     alignItems: "center",
   },
   controlText: {
+    textAlign: "center",
     color: palette.white,
     fontSize: 13,
     fontWeight: "600",

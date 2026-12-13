@@ -146,49 +146,39 @@ Cada registro corresponde a un artículo y su almacén. Las unidades bajas (1 o 
 
 ## Portada
 
-**Se recuperó el diseño de «Antes»** en móvil y escritorio. La foto ocupa el fondo del carrusel, con el mensaje y los controles superpuestos. La segunda columna conserva la propuesta descartada para comparar.
+**La versión intermedia conserva la foto de fondo y los controles superpuestos.** En móvil el degradado se concentra en la zona inferior y en escritorio oscurece el lado del texto. El carrusel puede crecer si la letra o el contenido necesitan más espacio.
+
+**390 px · oscuro**
+
+| Original | Panel separado | Intermedia · actual |
+| --- | --- | --- |
+| ![Original · 390 px · oscuro](antes-portada-390-dark.png) | ![Panel · 390 px · oscuro](despues-portada-390-dark.png) | ![Intermedia · 390 px · oscuro](balance-portada-390-dark.png) |
 
 **390 px · claro**
 
-| Actual · Antes | Propuesta descartada |
-| --- | --- |
-| ![Portada antes · 390 px · claro](antes-portada-390-light.png) | ![Portada después · 390 px · claro](despues-portada-390-light.png) |
+| Original | Panel separado | Intermedia · actual |
+| --- | --- | --- |
+| ![Original · 390 px · claro](antes-portada-390-light.png) | ![Panel · 390 px · claro](despues-portada-390-light.png) | ![Intermedia · 390 px · claro](balance-portada-390-light.png) |
 
-<details>
-<summary>390 px · oscuro</summary>
+**320 px · claro**
 
-| Actual · Antes | Propuesta descartada |
-| --- | --- |
-| ![Portada antes · 390 px · oscuro](antes-portada-390-dark.png) | ![Portada después · 390 px · oscuro](despues-portada-390-dark.png) |
+| Original | Panel separado | Intermedia · actual |
+| --- | --- | --- |
+| ![Original · 320 px · claro](antes-portada-320-light.png) | ![Panel · 320 px · claro](despues-portada-320-light.png) | ![Intermedia · 320 px · claro](balance-portada-320-light.png) |
 
-</details>
+**1120 px · claro**
 
-<details>
-<summary>320 px · claro</summary>
+| Original | Panel separado | Intermedia · actual |
+| --- | --- | --- |
+| ![Original · 1120 px · claro](antes-portada-1120-light.png) | ![Panel · 1120 px · claro](despues-portada-1120-light.png) | ![Intermedia · 1120 px · claro](balance-portada-1120-light.png) |
 
-| Actual · Antes | Propuesta descartada |
-| --- | --- |
-| ![Portada antes · 320 px · claro](antes-portada-320-light.png) | ![Portada después · 320 px · claro](despues-portada-320-light.png) |
+**1120 px · oscuro**
 
-</details>
+| Original | Panel separado | Intermedia · actual |
+| --- | --- | --- |
+| ![Original · 1120 px · oscuro](antes-portada-1120-dark.png) | ![Panel · 1120 px · oscuro](despues-portada-1120-dark.png) | ![Intermedia · 1120 px · oscuro](balance-portada-1120-dark.png) |
 
-<details>
-<summary>1120 px · claro</summary>
-
-| Actual · Antes | Propuesta descartada |
-| --- | --- |
-| ![Portada antes · 1120 px · claro](antes-portada-1120-light.png) | ![Portada después · 1120 px · claro](despues-portada-1120-light.png) |
-
-</details>
-
-<details>
-<summary>1120 px · oscuro</summary>
-
-| Actual · Antes | Propuesta descartada |
-| --- | --- |
-| ![Portada antes · 1120 px · oscuro](antes-portada-1120-dark.png) | ![Portada después · 1120 px · oscuro](despues-portada-1120-dark.png) |
-
-</details>
+[Ejemplo con texto largo y letra ampliada al 160 %](large-portada-320-light.png) en Chromium a 320 px. El título y el subtítulo se limitan a dos líneas cada uno. La simulación web no reproduce la configuración nativa de Android.
 
 ## Sin campañas
 
