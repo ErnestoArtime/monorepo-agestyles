@@ -1,4 +1,4 @@
-| AG-117 | Validar mínimos y reversión OTA y preparar candidatas Tienda 1.7.0 / Negocio 1.5.0 | codex | HTTP y APK laboratorio verificados · publicación bloqueada | `731d475`: [CI](https://github.com/ErnestoArtime/monorepo-agestyles/actions/runs/49091251776) verde (7 ensayos OTA, dos APK x86_64 efímeras, Android 16 offline). No acredita mínimo en binario ni ARM64. Depende de AG-116. |
+| AG-117 | Validar mínimos y reversión OTA y preparar candidatas Tienda 1.7.0 / Negocio 1.5.0 | codex | HTTP y APK laboratorio verificados · publicación bloqueada | [CI vigente](https://github.com/ErnestoArtime/monorepo-agestyles/actions/runs/49093399423) verde (ensayos OTA aislados, dos APK x86_64 efímeras, Android 16 offline). No acredita mínimo en binario ni ARM64. Depende de AG-116. |
 
 Fuente única de tareas y progreso para **todas** las personas y agentes que trabajan en el monorepo: Codex, Claude Code y OpenCode. Si una tarea no está aquí, no existe; si su estado aquí no está al día, es lo primero que se corrige.
 
