@@ -28,10 +28,12 @@ import type { HomeBanner } from "../lib/storefront";
  */
 export function HomeCarousel({
   banners,
+  refreshing = false,
   height: requestedHeight,
   onOpen,
 }: {
   banners: HomeBanner[];
+  refreshing?: boolean;
   height: number;
   onOpen: (banner: HomeBanner) => void;
 }) {
@@ -56,11 +58,12 @@ export function HomeCarousel({
   };
 
   useEffect(() => {
-    if (!focused || reduced || hovered || paused || banners.length < 2 || !width) return;
+    if (refreshing || !focused || reduced || hovered || paused || banners.length < 2 || !width)
+      return;
     const timer = setInterval(() => go(index + 1), 6000);
     return () => clearInterval(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [banners.length, index, paused, width, focused, reduced, hovered]);
+  }, [refreshing, banners.length, index, paused, width, focused, reduced, hovered]);
 
   useEffect(() => {
     const page = Math.max(0, Math.min(index, banners.length - 1));
@@ -76,67 +79,72 @@ export function HomeCarousel({
 
   return (
     <View
-      style={styles.frame}
+      style={[styles.frame, { minHeight }]}
       onLayout={(event: LayoutChangeEvent) => setWidth(event.nativeEvent.layout.width)}
       accessibilityRole="none"
       accessibilityLabel="Destacamos"
     >
-      <ScrollView
-        ref={scroller}
-        horizontal
-        pagingEnabled
-        showsHorizontalScrollIndicator={false}
-        onMomentumScrollEnd={onScrollEnd}
-        onScrollBeginDrag={() => setPaused(true)}
-      >
-        {banners.map((banner) => (
-          <Pressable
-            key={banner.id}
-            onPress={() => onOpen(banner)}
-            onHoverIn={() => setHovered(true)}
-            onFocus={() => setPaused(true)}
-            onHoverOut={() => setHovered(false)}
-            accessibilityRole={banner.link.kind === "none" ? "image" : "link"}
-            accessibilityLabel={banner.title}
-            style={[
-              styles.slide,
-              { width, minHeight, paddingBottom: multiple ? controlsHeight + 18 : 22 },
-            ]}
-          >
-            <Image
-              source={{ uri: mediaVariant(banner.image_url, width <= 520 ? 800 : 1600) }}
-              style={StyleSheet.absoluteFill}
-              contentFit="cover"
-            />
-            <View pointerEvents="none" style={[styles.shade, wide ? styles.side : styles.bottom]} />
-            <View style={[styles.copy, wide && styles.wideCopy]}>
-              <Text style={[styles.title, wide && styles.wideTitle]} numberOfLines={2}>
-                {banner.title}
-              </Text>
-              {banner.subtitle ? (
-                <Text style={styles.subtitle} numberOfLines={2}>
-                  {banner.subtitle}
+      {width > 0 && (
+        <ScrollView
+          ref={scroller}
+          horizontal
+          pagingEnabled
+          showsHorizontalScrollIndicator={false}
+          onMomentumScrollEnd={onScrollEnd}
+          onScrollBeginDrag={() => setPaused(true)}
+        >
+          {banners.map((banner) => (
+            <Pressable
+              key={banner.id}
+              onPress={() => onOpen(banner)}
+              onHoverIn={() => setHovered(true)}
+              onFocus={() => setPaused(true)}
+              onHoverOut={() => setHovered(false)}
+              accessibilityRole={banner.link.kind === "none" ? "image" : "link"}
+              accessibilityLabel={banner.title}
+              style={[
+                styles.slide,
+                { width, minHeight, paddingBottom: multiple ? controlsHeight + 18 : 22 },
+              ]}
+            >
+              <Image
+                source={{ uri: mediaVariant(banner.image_url, width <= 520 ? 800 : 1600) }}
+                style={StyleSheet.absoluteFill}
+                contentFit="cover"
+              />
+              <View
+                pointerEvents="none"
+                style={[styles.shade, wide ? styles.side : styles.bottom]}
+              />
+              <View style={[styles.copy, wide && styles.wideCopy]}>
+                <Text style={[styles.title, wide && styles.wideTitle]} numberOfLines={2}>
+                  {banner.title}
                 </Text>
-              ) : null}
-              {banner.link.kind !== "none" ? (
-                <View
-                  style={[
-                    styles.cta,
-                    {
-                      backgroundColor: dark ? Colors.dark.tint : palette.ivory,
-                    },
-                  ]}
-                >
-                  <Text style={[styles.ctaText, { color: palette.nightBlue }]}>
-                    {banner.cta ?? "Ver más"}
+                {banner.subtitle ? (
+                  <Text style={styles.subtitle} numberOfLines={2}>
+                    {banner.subtitle}
                   </Text>
-                  <Icon name="arrowRight" size={14} color={palette.nightBlue} />
-                </View>
-              ) : null}
-            </View>
-          </Pressable>
-        ))}
-      </ScrollView>
+                ) : null}
+                {banner.link.kind !== "none" ? (
+                  <View
+                    style={[
+                      styles.cta,
+                      {
+                        backgroundColor: dark ? Colors.dark.tint : palette.ivory,
+                      },
+                    ]}
+                  >
+                    <Text style={[styles.ctaText, { color: palette.nightBlue }]}>
+                      {banner.cta ?? "Ver más"}
+                    </Text>
+                    <Icon name="arrowRight" size={14} color={palette.nightBlue} />
+                  </View>
+                ) : null}
+              </View>
+            </Pressable>
+          ))}
+        </ScrollView>
+      )}
       {multiple ? (
         <View
           style={styles.controls}

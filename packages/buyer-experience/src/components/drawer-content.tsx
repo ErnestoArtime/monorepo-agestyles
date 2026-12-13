@@ -1,6 +1,6 @@
 import { AppVersion } from "@agestyles/app-updates";
 import { Icon, type IconName } from "@agestyles/icons";
-import { SearchField } from "@agestyles/ui-native";
+import { SearchField, useReducedMotion } from "@agestyles/ui-native";
 import {
   DrawerContentComponentProps,
   DrawerContentScrollView,
@@ -8,7 +8,7 @@ import {
 } from "@react-navigation/drawer";
 import { useGlobalSearchParams, useSegments, usePathname, useRouter, type Href } from "expo-router";
 import React, { useMemo, useState, useEffect, useRef } from "react";
-import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Animated, Easing, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { Colors } from "../constants/theme";
 import { useCustomer } from "../context/customer-context";
 import { useHasCountryChoice } from "../context/region-context";
@@ -20,6 +20,72 @@ import { RegionSelector } from "./region-selector";
 import { buyerExit, buyerHref, buyerPath, buyerPathname } from "../config";
 
 const HOME = "/(drawer)/(tabs)/(home)";
+
+function useExpansion(open: boolean, onEnd?: (open: boolean) => void) {
+  const reduced = useReducedMotion();
+  const progress = useRef(new Animated.Value(open ? 1 : 0)).current;
+  useEffect(() => {
+    const animation = Animated.timing(progress, {
+      toValue: open ? 1 : 0,
+      duration: reduced ? 0 : open ? 250 : 190,
+      easing: Easing.out(Easing.cubic),
+      useNativeDriver: false,
+    });
+    animation.start(({ finished }) => {
+      if (finished) onEnd?.(open);
+    });
+    return () => animation.stop();
+  }, [open, progress, reduced, onEnd]);
+  return progress;
+}
+
+function CategoryArrow({ open, color }: { open: boolean; color: string }) {
+  const progress = useExpansion(open);
+  const rotate = progress.interpolate({ inputRange: [0, 1], outputRange: ["0deg", "180deg"] });
+  return (
+    <Animated.View style={{ transform: [{ rotate }] }}>
+      <Icon name="chevronDown" size={18} color={color} />
+    </Animated.View>
+  );
+}
+
+function CategoryList({
+  open,
+  children,
+  onOpened,
+}: React.PropsWithChildren<{ open: boolean; onOpened?: () => void }>) {
+  const [height, setHeight] = useState(0);
+  // Keep the content during collapse, then remove its links from keyboard navigation.
+  const [mounted, setMounted] = useState(open);
+  const onEnd = React.useCallback(
+    (visible: boolean) => {
+      setMounted(visible);
+      if (visible) onOpened?.();
+    },
+    [onOpened],
+  );
+  const progress = useExpansion(open, onEnd);
+  useEffect(() => {
+    if (open) setMounted(true);
+  }, [open]);
+  const animatedHeight = useMemo(() => Animated.multiply(progress, height), [height, progress]);
+  if (!open && !mounted) return null;
+  return (
+    <Animated.View
+      pointerEvents={open ? "auto" : "none"}
+      accessibilityElementsHidden={!open}
+      importantForAccessibility={open ? "auto" : "no-hide-descendants"}
+      style={{ overflow: "hidden", height: animatedHeight, opacity: progress }}
+    >
+      <View
+        style={{ position: "absolute", top: 0, left: 0, right: 0 }}
+        onLayout={(e) => setHeight(e.nativeEvent.layout.height)}
+      >
+        {children}
+      </View>
+    </Animated.View>
+  );
+}
 
 /** Same menu as the legacy catalog: pages, categories, appearance and account. */
 export function DrawerContent(props: DrawerContentComponentProps) {
@@ -45,6 +111,8 @@ export function DrawerContent(props: DrawerContentComponentProps) {
   const params = useGlobalSearchParams<{ filtro?: string; ids?: string }>();
   const categoryId =
     path === "/" && params.filtro === "categoria" ? params.ids?.split(",")[0] : undefined;
+  const [categoriesReady, setCategoriesReady] = useState(false);
+  const onCategoriesOpened = React.useCallback(() => setCategoriesReady(true), []);
   const scrolled = useRef<string | null>(null);
   const isCart = (useSegments() as readonly string[]).includes("(cart)");
   const active = isCart
@@ -77,6 +145,7 @@ export function DrawerContent(props: DrawerContentComponentProps) {
       scrolled.current = null;
       return;
     }
+    if (categoryId && !categoriesReady) return;
     const key = categoryId ?? active;
     if (!key || scrolled.current === key) return;
     const frame = requestAnimationFrame(() => {
@@ -87,7 +156,7 @@ export function DrawerContent(props: DrawerContentComponentProps) {
       });
     });
     return () => cancelAnimationFrame(frame);
-  }, [drawerOpen, active, categoryId, topCategories, categoriesOpen, expanded]);
+  }, [drawerOpen, active, categoryId, topCategories, categoriesOpen, categoriesReady, expanded]);
   const toggleCategory = (id: string) =>
     setExpanded((current) => {
       const next = new Set(current);
@@ -182,22 +251,21 @@ export function DrawerContent(props: DrawerContentComponentProps) {
             <Pressable
               accessibilityRole="button"
               accessibilityState={{ expanded: categoriesOpen }}
-              onPress={() => setCategoriesOpen((v) => !v)}
+              onPress={() => {
+                setCategoriesReady(false);
+                setCategoriesOpen((v) => !v);
+              }}
               style={styles.categoryRow}
             >
               <Text style={[styles.heading, { flex: 1 }, categoryId && styles.activeText]}>
                 Categorías
               </Text>
               <View style={styles.chevron}>
-                <Icon
-                  name={categoriesOpen ? "chevronUp" : "chevronDown"}
-                  size={18}
-                  color={colors.icon}
-                />
+                <CategoryArrow open={categoriesOpen} color={colors.icon} />
               </View>
             </Pressable>
-            {categoriesOpen &&
-              topCategories.map((category) => {
+            <CategoryList open={categoriesOpen} onOpened={onCategoriesOpened}>
+              {topCategories.map((category) => {
                 const hasChildren = category.children.length > 0;
                 const isOpen = expanded.has(category.id);
                 const filterBy = (target: { name: string; ids: string[] }) =>
@@ -239,49 +307,58 @@ export function DrawerContent(props: DrawerContentComponentProps) {
                             pressed && { backgroundColor: colors.surfaceMuted },
                           ]}
                         >
-                          <Icon
-                            name={isOpen ? "chevronUp" : "chevronDown"}
-                            size={18}
-                            color={colors.icon}
-                          />
+                          <CategoryArrow open={isOpen} color={colors.icon} />
                         </Pressable>
                       ) : null}
                     </View>
-                    {hasChildren && isOpen ? (
-                      <View style={styles.children}>
-                        {category.children.map((child) => (
-                          <Pressable
-                            key={child.id}
-                            ref={categoryId === child.id ? selectedRef : undefined}
-                            accessibilityState={{ selected: categoryId === child.id }}
-                            onPress={() => filterBy(child)}
-                            accessibilityRole="link"
-                            style={({ pressed }) => [
-                              categoryId === child.id && styles.active,
-                              styles.item,
-                              pressed && { backgroundColor: colors.surfaceMuted },
-                            ]}
-                          >
-                            <Text
-                              style={[
-                                styles.childText,
-                                categoryId === child.id && styles.activeText,
+                    {hasChildren ? (
+                      <CategoryList open={isOpen}>
+                        <View style={styles.children}>
+                          {category.children.map((child) => (
+                            <Pressable
+                              key={child.id}
+                              ref={categoryId === child.id ? selectedRef : undefined}
+                              accessibilityState={{ selected: categoryId === child.id }}
+                              onPress={() => filterBy(child)}
+                              accessibilityRole="link"
+                              style={({ pressed }) => [
+                                categoryId === child.id && styles.active,
+                                styles.item,
+                                pressed && { backgroundColor: colors.surfaceMuted },
                               ]}
                             >
-                              {child.name}
-                            </Text>
-                          </Pressable>
-                        ))}
-                      </View>
+                              <Text
+                                style={[
+                                  styles.childText,
+                                  categoryId === child.id && styles.activeText,
+                                ]}
+                              >
+                                {child.name}
+                              </Text>
+                            </Pressable>
+                          ))}
+                        </View>
+                      </CategoryList>
                     ) : null}
                   </View>
                 );
               })}
+            </CategoryList>
           </View>
         ) : null}
 
-        <View style={styles.section}>
-          <Text style={styles.heading}>Apariencia</Text>
+        <View style={styles.section} accessibilityLabel="Tu cuenta">
+          <Text style={styles.heading}>Tu cuenta</Text>
+          {item("Carrito", () => go(buyerHref("/(drawer)/(tabs)/(cart)")), "shoppingCart")}
+          {item("Favoritos", () => go(buyerHref("/(drawer)/(tabs)/favorites")), "heart")}
+          {item("Mis pedidos", () => go(buyerHref("/(drawer)/(tabs)/account/orders")), "package")}
+          {customer
+            ? item("Mi cuenta", () => go(buyerHref("/(drawer)/(tabs)/account")), "user")
+            : item("Iniciar sesión", () => go(buyerHref("/(drawer)/(tabs)/account/login")), "user")}
+        </View>
+
+        <View style={[styles.section, styles.preferences]}>
+          <CurrencySwitch />
           <View style={styles.segment} accessibilityRole="radiogroup" accessibilityLabel="Tema">
             {themes.map((theme) => {
               const selected = preference === theme.value;
@@ -307,21 +384,6 @@ export function DrawerContent(props: DrawerContentComponentProps) {
               );
             })}
           </View>
-        </View>
-
-        <View style={styles.section} accessibilityLabel="Tu cuenta">
-          <Text style={styles.heading}>Tu cuenta</Text>
-          {item("Carrito", () => go(buyerHref("/(drawer)/(tabs)/(cart)")), "shoppingCart")}
-          {item("Favoritos", () => go(buyerHref("/(drawer)/(tabs)/favorites")), "heart")}
-          {item("Mis pedidos", () => go(buyerHref("/(drawer)/(tabs)/account/orders")), "package")}
-          {customer
-            ? item("Mi cuenta", () => go(buyerHref("/(drawer)/(tabs)/account")), "user")
-            : item("Iniciar sesión", () => go(buyerHref("/(drawer)/(tabs)/account/login")), "user")}
-        </View>
-
-        <View style={styles.section} accessibilityLabel="Moneda">
-          <Text style={styles.heading}>Moneda de los precios</Text>
-          <CurrencySwitch />
         </View>
 
         {hasCountryChoice ? (
@@ -395,20 +457,25 @@ const createStyles = (colors: (typeof Colors)[keyof typeof Colors]) =>
       borderLeftColor: colors.border,
     },
     childText: { color: colors.text, fontSize: 14 },
+    preferences: {
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "space-between",
+      gap: 6,
+      flexWrap: "wrap",
+    },
     segment: {
       flexDirection: "row",
       alignSelf: "flex-start",
-      marginHorizontal: 8,
-      padding: 4,
-      gap: 4,
+      padding: 2,
       borderRadius: 14,
       borderWidth: 1,
       borderColor: colors.border,
       backgroundColor: colors.background,
     },
     segmentItem: {
-      width: 48,
-      height: 40,
+      width: 44,
+      height: 44,
       borderRadius: 10,
       alignItems: "center",
       justifyContent: "center",

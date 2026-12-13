@@ -43,7 +43,7 @@ export default function TabLayout() {
           paddingTop: 8,
           paddingBottom: 8 + bottom,
         },
-        tabBarActiveBackgroundColor: Colors[colorScheme ?? "light"].surfaceMuted,
+        tabBarActiveBackgroundColor: "transparent",
         tabBarItemStyle: { borderRadius: 14, marginHorizontal: 3 },
         tabBarLabelStyle: { fontSize: 12, fontWeight: "600" },
         headerShown: true,

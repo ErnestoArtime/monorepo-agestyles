@@ -294,13 +294,18 @@ export default function HomeScreen() {
 
   // The marketplace home, or the store's own banners and featured products on its page.
   const homeSellerId = menuFilter?.kind === "tienda" ? menuFilter.seller : null;
+  const regionId = selectedRegion?.id;
+  // Only clear content when changing storefront. A refresh keeps the current slide mounted.
   useEffect(() => {
-    if (!selectedRegion) return;
-    let active = true;
     setBanners([]);
     setFeatured([]);
     setStoreSections([]);
-    fetchHome(selectedRegion.id, homeSellerId)
+  }, [regionId, homeSellerId]);
+
+  useEffect(() => {
+    if (!regionId) return;
+    let active = true;
+    fetchHome(regionId, homeSellerId)
       .then((home) => {
         if (!active) return;
         setBanners(home.banners);
@@ -308,16 +313,12 @@ export default function HomeScreen() {
         setStoreSections(home.sections ?? []);
       })
       .catch(() => {
-        // The home works without banners or featured products.
-        if (active) {
-          setBanners([]);
-          setFeatured([]);
-        }
+        // Keep the last valid content for this storefront on a transient failure.
       });
     return () => {
       active = false;
     };
-  }, [selectedRegion, reloadKey, homeSellerId]);
+  }, [regionId, reloadKey, homeSellerId]);
 
   const products = useMemo(
     () => items.map((card) => cardAsProduct(card, !homeSellerId)),
@@ -529,6 +530,7 @@ export default function HomeScreen() {
             {homeSellerId && banners.length ? (
               <View style={[styles.carousel, styles.storeCarousel]}>
                 <HomeCarousel
+                  refreshing={refreshing}
                   banners={banners}
                   height={isWideWeb ? 320 : 200}
                   onOpen={openBanner}
@@ -547,6 +549,7 @@ export default function HomeScreen() {
               <>
                 <View style={styles.carousel}>
                   <HomeCarousel
+                    refreshing={refreshing}
                     banners={banners}
                     height={isWideWeb ? 380 : 220}
                     onOpen={openBanner}

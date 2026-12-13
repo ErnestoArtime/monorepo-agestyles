@@ -1,0 +1,1245 @@
+<!doctype html>
+<html lang="es">
+  <meta charset="UTF-8" /><meta
+    name="viewport"
+    content="width=device-width, initial-scale=1"
+  /><title>AgeStyles · Propuestas de menú</title
+  ><style>
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: 0;
+      background: #e8e7e2;
+      font:
+        15px Arial,
+        sans-serif;
+      color: #14263a;
+    }
+    main {
+      display: flex;
+      gap: 22px;
+      justify-content: center;
+      flex-wrap: wrap;
+      padding: 16px 0 22px;
+    }
+    section {
+      width: min(336px, 100%);
+    }
+    h3 {
+      margin: 3px 4px 13px;
+      font-size: 17px;
+    }
+    article {
+      --bg: white;
+      --ink: #172a40;
+      --muted: #626970;
+      --line: #e4e6e8;
+      --soft: #f4f5f6;
+      --sel: #e7eef6;
+      position: relative;
+      background: var(--bg);
+      color: var(--ink);
+      height: 755px;
+      display: flex;
+      flex-direction: column;
+      overflow: auto;
+      border-radius: 20px;
+      padding: 12px 18px;
+      box-shadow: 0 6px 18px #172a400c;
+    }
+    .dark {
+      --bg: #1e2022;
+      --ink: #e7eff8;
+      --muted: #bfc3c7;
+      --line: #3a4045;
+      --soft: #282c31;
+      --sel: #37495e;
+    }
+    button,
+    input {
+      font: inherit;
+      color: inherit;
+      border: 0;
+      background: none;
+      cursor: pointer;
+    }
+    button {
+      transition: background 0.16s;
+    }
+    button:hover {
+      background: var(--soft);
+    }
+    button:focus-visible,
+    input:focus-visible {
+      outline: 2px solid #649ad0;
+      outline-offset: -2px;
+    }
+    header,
+    footer,
+    label,
+    strong,
+    .row,
+    .opts,
+    .tabs {
+      display: flex;
+      align-items: center;
+    }
+    header,
+    footer {
+      justify-content: space-between;
+    }
+    header {
+      min-height: 54px;
+      font-size: 22px;
+    }
+    strong {
+      font-weight: 400;
+      letter-spacing: -0.7px;
+      gap: 9px;
+    }
+    label {
+      flex-shrink: 0;
+      height: 44px;
+      background: var(--soft);
+      border-radius: 14px;
+      color: var(--muted);
+      gap: 8px;
+      padding: 0 12px;
+      margin: 6px 0 14px;
+    }
+    input {
+      width: 85%;
+      height: 100%;
+      cursor: text;
+    }
+    input::placeholder {
+      color: inherit;
+    }
+    .row {
+      flex-shrink: 0;
+      width: 100%;
+      min-height: 46px;
+      gap: 14px;
+      text-align: left;
+      border-radius: 11px;
+      padding: 0 12px;
+    }
+    .selected {
+      background: var(--sel);
+      font-weight: bold;
+    }
+    .cat svg:last-child {
+      margin-left: auto;
+      transition: transform 0.24s;
+    }
+    .cat[aria-expanded="true"] svg:last-child {
+      transform: rotate(180deg);
+    }
+    h4 {
+      padding: 16px 10px 0;
+      border-top: 1px solid var(--line);
+      font-size: 13px;
+      color: var(--muted);
+      margin: 10px 0 6px;
+    }
+    footer {
+      padding-top: 12px;
+      margin-top: auto;
+      border-top: 1px solid var(--line);
+      font-size: 14px;
+    }
+    small {
+      padding: 12px 3px 5px;
+      color: var(--muted);
+    }
+    .opts {
+      background: var(--soft);
+      border-radius: 14px;
+      padding: 3px;
+    }
+    .opts button {
+      border-radius: 11px;
+      min-width: 42px;
+      height: 40px;
+      font-size: 13px;
+      font-weight: bold;
+      display: grid;
+      place-items: center;
+    }
+    .opts [aria-pressed="true"] {
+      background: var(--ink);
+      color: var(--bg);
+    }
+    .fold {
+      display: grid;
+      grid-template-rows: 0fr;
+      opacity: 0;
+      transition:
+        grid-template-rows 0.26s ease,
+        opacity 0.22s;
+      flex-shrink: 0;
+    }
+    .fold > div {
+      overflow: hidden;
+    }
+    .cat[aria-expanded="true"] + .fold {
+      grid-template-rows: 1fr;
+      opacity: 1;
+    }
+    .sub {
+      padding-left: 46px;
+      font-size: 14px;
+      min-height: 44px;
+    }
+    .tiles {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 7px;
+      margin-bottom: 12px;
+    }
+    .tiles .row {
+      flex-direction: column;
+      align-items: flex-start;
+      justify-content: center;
+      gap: 7px;
+      font-size: 13px;
+      min-height: 72px;
+      border: 1px solid var(--line);
+    }
+    .b .selected {
+      background: #192d44;
+      color: white;
+    }
+    .b .cat {
+      background: var(--soft);
+    }
+    .tabs {
+      border-bottom: 1px solid var(--line);
+      margin-bottom: 14px;
+    }
+    .tabs button {
+      flex: 1;
+      padding: 13px 0;
+      color: var(--muted);
+      border-bottom: 3px solid transparent;
+    }
+    .tabs [aria-pressed="true"] {
+      font-weight: bold;
+      border-color: var(--ink);
+      color: var(--ink);
+    }
+    .c .fold {
+      position: absolute;
+      inset: 0;
+      z-index: 2;
+      background: var(--bg);
+      transform: translateX(100%);
+      transition: transform 0.28s ease;
+      display: block;
+      opacity: 1;
+      padding: 18px;
+      visibility: hidden;
+    }
+    .c .cat[aria-expanded="true"] + .fold {
+      transform: none;
+      visibility: visible;
+    }
+    .c .sub {
+      padding: 0 12px;
+      border-bottom: 1px solid var(--line);
+      border-radius: 0;
+    }
+    .c h2 {
+      margin-left: 10px;
+    }
+    .c .selected {
+      background: transparent;
+      box-shadow: inset 3px 0 var(--ink);
+      border-radius: 0;
+    }
+    @media (prefers-reduced-motion: reduce) {
+      * {
+        transition: none !important;
+      }
+    }
+  </style>
+  <main>
+    <section>
+      <h3>A · Lista compacta</h3>
+      <article class="a menu">
+        <header>
+          <strong
+            ><svg viewBox="0 0 36 18" width="32" fill="currentColor">
+              <path d="M0 0L36 18V0L0 18Z" /></svg
+            >AgeStyles</strong
+          >
+        </header>
+        <label
+          ><svg
+            xmlns="http://www.w3.org/2000/svg"
+            width="20"
+            height="20"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.75"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            class="lucide lucide-search"
+            aria-hidden="true"
+          >
+            <path d="m21 21-4.34-4.34"></path>
+            <circle cx="11" cy="11" r="8"></circle></svg
+          ><input placeholder="Buscar productos" aria-label="Buscar productos" /></label
+        ><button class="row selected">
+          <svg
+            xmlns="http://www.w3.org/2000/svg"
+            width="20"
+            height="20"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.75"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            class="lucide lucide-house lucide-home"
+            aria-hidden="true"
+          >
+            <path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8"></path>
+            <path
+              d="M3 10a2 2 0 0 1 .709-1.528l7-6a2 2 0 0 1 2.582 0l7 6A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"
+            ></path></svg
+          ><span>Inicio</span></button
+        ><button class="row">
+          <svg
+            xmlns="http://www.w3.org/2000/svg"
+            width="20"
+            height="20"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.75"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            class="lucide lucide-list"
+            aria-hidden="true"
+          >
+            <path d="M3 5h.01"></path>
+            <path d="M3 12h.01"></path>
+            <path d="M3 19h.01"></path>
+            <path d="M8 5h13"></path>
+            <path d="M8 12h13"></path>
+            <path d="M8 19h13"></path></svg
+          ><span>Todos los productos</span></button
+        ><button class="row">
+          <svg
+            xmlns="http://www.w3.org/2000/svg"
+            width="20"
+            height="20"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.75"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            class="lucide lucide-bell"
+            aria-hidden="true"
+          >
+            <path d="M10.268 21a2 2 0 0 0 3.464 0"></path>
+            <path
+              d="M3.262 15.326A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.673C19.41 13.956 18 12.499 18 8A6 6 0 0 0 6 8c0 4.499-1.411 5.956-2.738 7.326"
+            ></path></svg
+          ><span>Novedades</span></button
+        ><button class="row">
+          <svg
+            xmlns="http://www.w3.org/2000/svg"
+            width="20"
+            height="20"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.75"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            class="lucide lucide-store"
+            aria-hidden="true"
+          >
+            <path d="M15 21v-5a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v5"></path>
+            <path
+              d="M17.774 10.31a1.12 1.12 0 0 0-1.549 0 2.5 2.5 0 0 1-3.451 0 1.12 1.12 0 0 0-1.548 0 2.5 2.5 0 0 1-3.452 0 1.12 1.12 0 0 0-1.549 0 2.5 2.5 0 0 1-3.77-3.248l2.889-4.184A2 2 0 0 1 7 2h10a2 2 0 0 1 1.653.873l2.895 4.192a2.5 2.5 0 0 1-3.774 3.244"
+            ></path>
+            <path d="M4 10.95V19a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8.05"></path></svg
+          ><span>Tiendas</span></button
+        ><button class="row cat" aria-expanded="false">
+          <svg
+            xmlns="http://www.w3.org/2000/svg"
+            width="20"
+            height="20"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.75"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            class="lucide lucide-layout-grid"
+            aria-hidden="true"
+          >
+            <rect width="7" height="7" x="3" y="3" rx="1"></rect>
+            <rect width="7" height="7" x="14" y="3" rx="1"></rect>
+            <rect width="7" height="7" x="14" y="14" rx="1"></rect>
+            <rect width="7" height="7" x="3" y="14" rx="1"></rect></svg
+          ><span>Categorías</span
+          ><svg
+            xmlns="http://www.w3.org/2000/svg"
+            width="20"
+            height="20"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.75"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            class="lucide lucide-chevron-down"
+            aria-hidden="true"
+          >
+            <path d="m6 9 6 6 6-6"></path>
+          </svg>
+        </button>
+        <div class="fold" inert>
+          <div>
+            <button class="row sub">Alimentos y bebidas</button
+            ><button class="row sub">Audio</button
+            ><button class="row sub">Belleza y cuidado personal</button
+            ><button class="row sub">Electrodomésticos</button
+            ><button class="row sub">Electrónica</button><button class="row sub">Ferretería</button
+            ><button class="row sub">Moda</button>
+          </div>
+        </div>
+        <h4>Tu cuenta</h4>
+        <button class="row">
+          <svg
+            xmlns="http://www.w3.org/2000/svg"
+            width="20"
+            height="20"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.75"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            class="lucide lucide-shopping-cart"
+            aria-hidden="true"
+          >
+            <path
+              d="m2.05 2.05 1.099-.028a1 1 0 0 1 1.008.815l2.69 14.347A1 1 0 0 0 7.83 18H18"
+            ></path>
+            <path
+              d="M4.563 5h16.435a1 1 0 0 1 .981 1.204l-1.026 6.226A2 2 0 0 1 18.962 14H6.25"
+            ></path>
+            <circle cx="18" cy="20" r="2"></circle>
+            <circle cx="8" cy="20" r="2"></circle></svg
+          ><span>Carrito</span></button
+        ><button class="row">
+          <svg
+            xmlns="http://www.w3.org/2000/svg"
+            width="20"
+            height="20"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.75"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            class="lucide lucide-heart"
+            aria-hidden="true"
+          >
+            <path
+              d="M2 9.5a5.5 5.5 0 0 1 9.591-3.676.56.56 0 0 0 .818 0A5.49 5.49 0 0 1 22 9.5c0 2.29-1.5 4-3 5.5l-5.492 5.313a2 2 0 0 1-3 .019L5 15c-1.5-1.5-3-3.2-3-5.5"
+            ></path></svg
+          ><span>Favoritos</span></button
+        ><button class="row">
+          <svg
+            xmlns="http://www.w3.org/2000/svg"
+            width="20"
+            height="20"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.75"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            class="lucide lucide-package"
+            aria-hidden="true"
+          >
+            <path
+              d="M11 21.73a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73z"
+            ></path>
+            <path d="M12 22V12"></path>
+            <polyline points="3.29 7 12 12 20.71 7"></polyline>
+            <path d="m7.5 4.27 9 5.15"></path></svg
+          ><span>Mis pedidos</span></button
+        ><button class="row">
+          <svg
+            xmlns="http://www.w3.org/2000/svg"
+            width="20"
+            height="20"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.75"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            class="lucide lucide-user-round lucide-user-2"
+            aria-hidden="true"
+          >
+            <circle cx="12" cy="8" r="5"></circle>
+            <path d="M20 21a8 8 0 0 0-16 0"></path></svg
+          ><span>Iniciar sesión</span>
+        </button>
+        <footer>
+          <div class="opts money">
+            <button aria-pressed="true">USD</button><button aria-pressed="false">CUP</button>
+          </div>
+          <div class="opts theme">
+            <button title="Sistema" aria-pressed="false">
+              <svg
+                xmlns="http://www.w3.org/2000/svg"
+                width="20"
+                height="20"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.75"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                class="lucide lucide-monitor"
+                aria-hidden="true"
+              >
+                <rect width="20" height="14" x="2" y="3" rx="2"></rect>
+                <line x1="8" x2="16" y1="21" y2="21"></line>
+                <line x1="12" x2="12" y1="17" y2="21"></line>
+              </svg></button
+            ><button title="Claro" aria-pressed="true">
+              <svg
+                xmlns="http://www.w3.org/2000/svg"
+                width="20"
+                height="20"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.75"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                class="lucide lucide-sun"
+                aria-hidden="true"
+              >
+                <circle cx="12" cy="12" r="4"></circle>
+                <path d="M12 2v2"></path>
+                <path d="M12 20v2"></path>
+                <path d="m4.93 4.93 1.41 1.41"></path>
+                <path d="m17.66 17.66 1.41 1.41"></path>
+                <path d="M2 12h2"></path>
+                <path d="M20 12h2"></path>
+                <path d="m6.34 17.66-1.41 1.41"></path>
+                <path d="m19.07 4.93-1.41 1.41"></path>
+              </svg></button
+            ><button title="Oscuro" aria-pressed="false">
+              <svg
+                xmlns="http://www.w3.org/2000/svg"
+                width="20"
+                height="20"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.75"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                class="lucide lucide-moon"
+                aria-hidden="true"
+              >
+                <path
+                  d="M20.985 12.486a9 9 0 1 1-9.473-9.472c.405-.022.617.46.402.803a6 6 0 0 0 8.268 8.268c.344-.215.825-.004.803.401"
+                ></path>
+              </svg>
+            </button>
+          </div>
+        </footer>
+        <small>Versión 1.6.3</small>
+      </article>
+    </section>
+    <section>
+      <h3>B · Accesos visuales</h3>
+      <article class="b menu">
+        <header>
+          <b>Menú</b>
+          <div class="opts theme">
+            <button title="Sistema" aria-pressed="false">
+              <svg
+                xmlns="http://www.w3.org/2000/svg"
+                width="20"
+                height="20"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.75"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                class="lucide lucide-monitor"
+                aria-hidden="true"
+              >
+                <rect width="20" height="14" x="2" y="3" rx="2"></rect>
+                <line x1="8" x2="16" y1="21" y2="21"></line>
+                <line x1="12" x2="12" y1="17" y2="21"></line>
+              </svg></button
+            ><button title="Claro" aria-pressed="true">
+              <svg
+                xmlns="http://www.w3.org/2000/svg"
+                width="20"
+                height="20"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.75"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                class="lucide lucide-sun"
+                aria-hidden="true"
+              >
+                <circle cx="12" cy="12" r="4"></circle>
+                <path d="M12 2v2"></path>
+                <path d="M12 20v2"></path>
+                <path d="m4.93 4.93 1.41 1.41"></path>
+                <path d="m17.66 17.66 1.41 1.41"></path>
+                <path d="M2 12h2"></path>
+                <path d="M20 12h2"></path>
+                <path d="m6.34 17.66-1.41 1.41"></path>
+                <path d="m19.07 4.93-1.41 1.41"></path>
+              </svg></button
+            ><button title="Oscuro" aria-pressed="false">
+              <svg
+                xmlns="http://www.w3.org/2000/svg"
+                width="20"
+                height="20"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.75"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                class="lucide lucide-moon"
+                aria-hidden="true"
+              >
+                <path
+                  d="M20.985 12.486a9 9 0 1 1-9.473-9.472c.405-.022.617.46.402.803a6 6 0 0 0 8.268 8.268c.344-.215.825-.004.803.401"
+                ></path>
+              </svg>
+            </button>
+          </div>
+        </header>
+        <label
+          ><svg
+            xmlns="http://www.w3.org/2000/svg"
+            width="20"
+            height="20"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.75"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            class="lucide lucide-search"
+            aria-hidden="true"
+          >
+            <path d="m21 21-4.34-4.34"></path>
+            <circle cx="11" cy="11" r="8"></circle></svg
+          ><input placeholder="Buscar productos" aria-label="Buscar productos"
+        /></label>
+        <div class="tiles">
+          <button class="row selected">
+            <svg
+              xmlns="http://www.w3.org/2000/svg"
+              width="20"
+              height="20"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.75"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              class="lucide lucide-house lucide-home"
+              aria-hidden="true"
+            >
+              <path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8"></path>
+              <path
+                d="M3 10a2 2 0 0 1 .709-1.528l7-6a2 2 0 0 1 2.582 0l7 6A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"
+              ></path></svg
+            ><span>Inicio</span></button
+          ><button class="row">
+            <svg
+              xmlns="http://www.w3.org/2000/svg"
+              width="20"
+              height="20"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.75"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              class="lucide lucide-list"
+              aria-hidden="true"
+            >
+              <path d="M3 5h.01"></path>
+              <path d="M3 12h.01"></path>
+              <path d="M3 19h.01"></path>
+              <path d="M8 5h13"></path>
+              <path d="M8 12h13"></path>
+              <path d="M8 19h13"></path></svg
+            ><span>Todos los productos</span></button
+          ><button class="row">
+            <svg
+              xmlns="http://www.w3.org/2000/svg"
+              width="20"
+              height="20"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.75"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              class="lucide lucide-bell"
+              aria-hidden="true"
+            >
+              <path d="M10.268 21a2 2 0 0 0 3.464 0"></path>
+              <path
+                d="M3.262 15.326A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.673C19.41 13.956 18 12.499 18 8A6 6 0 0 0 6 8c0 4.499-1.411 5.956-2.738 7.326"
+              ></path></svg
+            ><span>Novedades</span></button
+          ><button class="row">
+            <svg
+              xmlns="http://www.w3.org/2000/svg"
+              width="20"
+              height="20"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.75"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              class="lucide lucide-store"
+              aria-hidden="true"
+            >
+              <path d="M15 21v-5a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v5"></path>
+              <path
+                d="M17.774 10.31a1.12 1.12 0 0 0-1.549 0 2.5 2.5 0 0 1-3.451 0 1.12 1.12 0 0 0-1.548 0 2.5 2.5 0 0 1-3.452 0 1.12 1.12 0 0 0-1.549 0 2.5 2.5 0 0 1-3.77-3.248l2.889-4.184A2 2 0 0 1 7 2h10a2 2 0 0 1 1.653.873l2.895 4.192a2.5 2.5 0 0 1-3.774 3.244"
+              ></path>
+              <path d="M4 10.95V19a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8.05"></path></svg
+            ><span>Tiendas</span>
+          </button>
+        </div>
+        <button class="row cat" aria-expanded="false">
+          <svg
+            xmlns="http://www.w3.org/2000/svg"
+            width="20"
+            height="20"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.75"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            class="lucide lucide-layout-grid"
+            aria-hidden="true"
+          >
+            <rect width="7" height="7" x="3" y="3" rx="1"></rect>
+            <rect width="7" height="7" x="14" y="3" rx="1"></rect>
+            <rect width="7" height="7" x="14" y="14" rx="1"></rect>
+            <rect width="7" height="7" x="3" y="14" rx="1"></rect></svg
+          ><span>Categorías</span
+          ><svg
+            xmlns="http://www.w3.org/2000/svg"
+            width="20"
+            height="20"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.75"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            class="lucide lucide-chevron-down"
+            aria-hidden="true"
+          >
+            <path d="m6 9 6 6 6-6"></path>
+          </svg>
+        </button>
+        <div class="fold" inert>
+          <div>
+            <button class="row sub">Alimentos y bebidas</button
+            ><button class="row sub">Audio</button
+            ><button class="row sub">Belleza y cuidado personal</button
+            ><button class="row sub">Electrodomésticos</button
+            ><button class="row sub">Electrónica</button><button class="row sub">Ferretería</button
+            ><button class="row sub">Moda</button>
+          </div>
+        </div>
+        <h4>Tu cuenta</h4>
+        <button class="row">
+          <svg
+            xmlns="http://www.w3.org/2000/svg"
+            width="20"
+            height="20"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.75"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            class="lucide lucide-shopping-cart"
+            aria-hidden="true"
+          >
+            <path
+              d="m2.05 2.05 1.099-.028a1 1 0 0 1 1.008.815l2.69 14.347A1 1 0 0 0 7.83 18H18"
+            ></path>
+            <path
+              d="M4.563 5h16.435a1 1 0 0 1 .981 1.204l-1.026 6.226A2 2 0 0 1 18.962 14H6.25"
+            ></path>
+            <circle cx="18" cy="20" r="2"></circle>
+            <circle cx="8" cy="20" r="2"></circle></svg
+          ><span>Carrito</span></button
+        ><button class="row">
+          <svg
+            xmlns="http://www.w3.org/2000/svg"
+            width="20"
+            height="20"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.75"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            class="lucide lucide-heart"
+            aria-hidden="true"
+          >
+            <path
+              d="M2 9.5a5.5 5.5 0 0 1 9.591-3.676.56.56 0 0 0 .818 0A5.49 5.49 0 0 1 22 9.5c0 2.29-1.5 4-3 5.5l-5.492 5.313a2 2 0 0 1-3 .019L5 15c-1.5-1.5-3-3.2-3-5.5"
+            ></path></svg
+          ><span>Favoritos</span></button
+        ><button class="row">
+          <svg
+            xmlns="http://www.w3.org/2000/svg"
+            width="20"
+            height="20"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.75"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            class="lucide lucide-package"
+            aria-hidden="true"
+          >
+            <path
+              d="M11 21.73a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73z"
+            ></path>
+            <path d="M12 22V12"></path>
+            <polyline points="3.29 7 12 12 20.71 7"></polyline>
+            <path d="m7.5 4.27 9 5.15"></path></svg
+          ><span>Mis pedidos</span></button
+        ><button class="row">
+          <svg
+            xmlns="http://www.w3.org/2000/svg"
+            width="20"
+            height="20"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.75"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            class="lucide lucide-user-round lucide-user-2"
+            aria-hidden="true"
+          >
+            <circle cx="12" cy="8" r="5"></circle>
+            <path d="M20 21a8 8 0 0 0-16 0"></path></svg
+          ><span>Iniciar sesión</span>
+        </button>
+        <footer>
+          Moneda
+          <div class="opts money">
+            <button aria-pressed="true">USD</button><button aria-pressed="false">CUP</button>
+          </div>
+        </footer>
+        <small>Versión 1.6.3</small>
+      </article>
+    </section>
+    <section>
+      <h3>C · Explorar y cuenta</h3>
+      <article class="c menu">
+        <header>
+          <strong
+            ><svg viewBox="0 0 36 18" width="32" fill="currentColor">
+              <path d="M0 0L36 18V0L0 18Z" /></svg
+            >AgeStyles</strong
+          >
+        </header>
+        <label
+          ><svg
+            xmlns="http://www.w3.org/2000/svg"
+            width="20"
+            height="20"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.75"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            class="lucide lucide-search"
+            aria-hidden="true"
+          >
+            <path d="m21 21-4.34-4.34"></path>
+            <circle cx="11" cy="11" r="8"></circle></svg
+          ><input placeholder="Buscar productos" aria-label="Buscar productos"
+        /></label>
+        <div class="tabs">
+          <button aria-pressed="true">Explorar</button
+          ><button aria-pressed="false">Mi cuenta</button>
+        </div>
+        <div class="explore">
+          <button class="row selected">
+            <svg
+              xmlns="http://www.w3.org/2000/svg"
+              width="20"
+              height="20"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.75"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              class="lucide lucide-house lucide-home"
+              aria-hidden="true"
+            >
+              <path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8"></path>
+              <path
+                d="M3 10a2 2 0 0 1 .709-1.528l7-6a2 2 0 0 1 2.582 0l7 6A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"
+              ></path></svg
+            ><span>Inicio</span></button
+          ><button class="row">
+            <svg
+              xmlns="http://www.w3.org/2000/svg"
+              width="20"
+              height="20"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.75"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              class="lucide lucide-list"
+              aria-hidden="true"
+            >
+              <path d="M3 5h.01"></path>
+              <path d="M3 12h.01"></path>
+              <path d="M3 19h.01"></path>
+              <path d="M8 5h13"></path>
+              <path d="M8 12h13"></path>
+              <path d="M8 19h13"></path></svg
+            ><span>Todos los productos</span></button
+          ><button class="row">
+            <svg
+              xmlns="http://www.w3.org/2000/svg"
+              width="20"
+              height="20"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.75"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              class="lucide lucide-bell"
+              aria-hidden="true"
+            >
+              <path d="M10.268 21a2 2 0 0 0 3.464 0"></path>
+              <path
+                d="M3.262 15.326A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.673C19.41 13.956 18 12.499 18 8A6 6 0 0 0 6 8c0 4.499-1.411 5.956-2.738 7.326"
+              ></path></svg
+            ><span>Novedades</span></button
+          ><button class="row">
+            <svg
+              xmlns="http://www.w3.org/2000/svg"
+              width="20"
+              height="20"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.75"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              class="lucide lucide-store"
+              aria-hidden="true"
+            >
+              <path d="M15 21v-5a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v5"></path>
+              <path
+                d="M17.774 10.31a1.12 1.12 0 0 0-1.549 0 2.5 2.5 0 0 1-3.451 0 1.12 1.12 0 0 0-1.548 0 2.5 2.5 0 0 1-3.452 0 1.12 1.12 0 0 0-1.549 0 2.5 2.5 0 0 1-3.77-3.248l2.889-4.184A2 2 0 0 1 7 2h10a2 2 0 0 1 1.653.873l2.895 4.192a2.5 2.5 0 0 1-3.774 3.244"
+              ></path>
+              <path d="M4 10.95V19a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8.05"></path></svg
+            ><span>Tiendas</span></button
+          ><button class="row cat" aria-expanded="false">
+            <svg
+              xmlns="http://www.w3.org/2000/svg"
+              width="20"
+              height="20"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.75"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              class="lucide lucide-layout-grid"
+              aria-hidden="true"
+            >
+              <rect width="7" height="7" x="3" y="3" rx="1"></rect>
+              <rect width="7" height="7" x="14" y="3" rx="1"></rect>
+              <rect width="7" height="7" x="14" y="14" rx="1"></rect>
+              <rect width="7" height="7" x="3" y="14" rx="1"></rect></svg
+            ><span>Categorías</span
+            ><svg
+              xmlns="http://www.w3.org/2000/svg"
+              width="20"
+              height="20"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.75"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              class="lucide lucide-chevron-right"
+              aria-hidden="true"
+            >
+              <path d="m9 18 6-6-6-6"></path>
+            </svg>
+          </button>
+          <div class="fold" inert>
+            <div>
+              <button class="row back">
+                <svg
+                  xmlns="http://www.w3.org/2000/svg"
+                  width="20"
+                  height="20"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.75"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  class="lucide lucide-arrow-left"
+                  aria-hidden="true"
+                >
+                  <path d="m12 19-7-7 7-7"></path>
+                  <path d="M19 12H5"></path></svg
+                >Volver al menú
+              </button>
+              <h2>Categorías</h2>
+              <button class="row sub">Alimentos y bebidas</button
+              ><button class="row sub">Audio</button
+              ><button class="row sub">Belleza y cuidado personal</button
+              ><button class="row sub">Electrodomésticos</button
+              ><button class="row sub">Electrónica</button
+              ><button class="row sub">Ferretería</button><button class="row sub">Moda</button>
+            </div>
+          </div>
+        </div>
+        <div class="personal" hidden>
+          <button class="row">
+            <svg
+              xmlns="http://www.w3.org/2000/svg"
+              width="20"
+              height="20"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.75"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              class="lucide lucide-shopping-cart"
+              aria-hidden="true"
+            >
+              <path
+                d="m2.05 2.05 1.099-.028a1 1 0 0 1 1.008.815l2.69 14.347A1 1 0 0 0 7.83 18H18"
+              ></path>
+              <path
+                d="M4.563 5h16.435a1 1 0 0 1 .981 1.204l-1.026 6.226A2 2 0 0 1 18.962 14H6.25"
+              ></path>
+              <circle cx="18" cy="20" r="2"></circle>
+              <circle cx="8" cy="20" r="2"></circle></svg
+            ><span>Carrito</span></button
+          ><button class="row">
+            <svg
+              xmlns="http://www.w3.org/2000/svg"
+              width="20"
+              height="20"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.75"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              class="lucide lucide-heart"
+              aria-hidden="true"
+            >
+              <path
+                d="M2 9.5a5.5 5.5 0 0 1 9.591-3.676.56.56 0 0 0 .818 0A5.49 5.49 0 0 1 22 9.5c0 2.29-1.5 4-3 5.5l-5.492 5.313a2 2 0 0 1-3 .019L5 15c-1.5-1.5-3-3.2-3-5.5"
+              ></path></svg
+            ><span>Favoritos</span></button
+          ><button class="row">
+            <svg
+              xmlns="http://www.w3.org/2000/svg"
+              width="20"
+              height="20"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.75"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              class="lucide lucide-package"
+              aria-hidden="true"
+            >
+              <path
+                d="M11 21.73a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73z"
+              ></path>
+              <path d="M12 22V12"></path>
+              <polyline points="3.29 7 12 12 20.71 7"></polyline>
+              <path d="m7.5 4.27 9 5.15"></path></svg
+            ><span>Mis pedidos</span></button
+          ><button class="row">
+            <svg
+              xmlns="http://www.w3.org/2000/svg"
+              width="20"
+              height="20"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.75"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              class="lucide lucide-user-round lucide-user-2"
+              aria-hidden="true"
+            >
+              <circle cx="12" cy="8" r="5"></circle>
+              <path d="M20 21a8 8 0 0 0-16 0"></path></svg
+            ><span>Iniciar sesión</span>
+          </button>
+        </div>
+        <footer>
+          <div class="opts money">
+            <button aria-pressed="true">USD</button><button aria-pressed="false">CUP</button>
+          </div>
+          <div class="opts theme">
+            <button title="Sistema" aria-pressed="false">
+              <svg
+                xmlns="http://www.w3.org/2000/svg"
+                width="20"
+                height="20"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.75"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                class="lucide lucide-monitor"
+                aria-hidden="true"
+              >
+                <rect width="20" height="14" x="2" y="3" rx="2"></rect>
+                <line x1="8" x2="16" y1="21" y2="21"></line>
+                <line x1="12" x2="12" y1="17" y2="21"></line>
+              </svg></button
+            ><button title="Claro" aria-pressed="true">
+              <svg
+                xmlns="http://www.w3.org/2000/svg"
+                width="20"
+                height="20"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.75"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                class="lucide lucide-sun"
+                aria-hidden="true"
+              >
+                <circle cx="12" cy="12" r="4"></circle>
+                <path d="M12 2v2"></path>
+                <path d="M12 20v2"></path>
+                <path d="m4.93 4.93 1.41 1.41"></path>
+                <path d="m17.66 17.66 1.41 1.41"></path>
+                <path d="M2 12h2"></path>
+                <path d="M20 12h2"></path>
+                <path d="m6.34 17.66-1.41 1.41"></path>
+                <path d="m19.07 4.93-1.41 1.41"></path>
+              </svg></button
+            ><button title="Oscuro" aria-pressed="false">
+              <svg
+                xmlns="http://www.w3.org/2000/svg"
+                width="20"
+                height="20"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.75"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                class="lucide lucide-moon"
+                aria-hidden="true"
+              >
+                <path
+                  d="M20.985 12.486a9 9 0 1 1-9.473-9.472c.405-.022.617.46.402.803a6 6 0 0 0 8.268 8.268c.344-.215.825-.004.803.401"
+                ></path>
+              </svg>
+            </button>
+          </div>
+        </footer>
+        <small>Versión 1.6.3</small>
+      </article>
+    </section>
+  </main>
+  <script>
+    for (const a of document.querySelectorAll("article")) {
+      const cat = a.querySelector(".cat"),
+        fold = a.querySelector(".fold");
+      function toggle() {
+        const open = cat.getAttribute("aria-expanded") === "false";
+        cat.setAttribute("aria-expanded", open);
+        fold.inert = !open;
+        if (a.className.includes("c ")) {
+          (open ? fold.querySelector(".back") : cat).focus();
+        }
+      }
+      cat.onclick = toggle;
+      if (fold.querySelector(".back")) fold.querySelector(".back").onclick = toggle;
+      a.onkeydown = (e) => {
+        if (e.key === "Escape" && !fold.inert) toggle();
+      };
+      for (const g of a.querySelectorAll(".opts,.tabs"))
+        for (const b of g.children)
+          b.onclick = () => {
+            for (const item of g.children) item.setAttribute("aria-pressed", item === b);
+            if (g.classList.contains("theme"))
+              a.classList.toggle(
+                "dark",
+                b.title === "Oscuro" ||
+                  (b.title === "Sistema" && matchMedia("(prefers-color-scheme:dark)").matches),
+              );
+            if (g.classList.contains("tabs")) {
+              a.querySelector(".explore").hidden = b !== g.firstChild;
+              a.querySelector(".personal").hidden = b === g.firstChild;
+            }
+          };
+      for (const b of a.querySelectorAll(".row:not(.cat,.back)"))
+        b.onclick = () => {
+          a.querySelector(".selected")?.classList.remove("selected");
+          b.classList.add("selected");
+        };
+    }
+  </script>
+</html>

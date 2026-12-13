@@ -2894,3 +2894,7 @@ Se publicó el JS de 4226bd7 para el piloto Android en una copia aislada con con
 - Negocio 1.4.3 (13) · de7c4206-7b9f-45e7-873d-0326c2e42a77
 
 Políticas opcionales intactas. Sin cambios de API, APK o POS. Falta validar en móvil y compilar nuevas APK para los cambios nativos de métricas. Revisión cruzada pendiente.
+
+## AG-113 · Navegación y actualización en Tienda
+
+La pestaña activa usa un indicador superior. Se conserva el contenido de cada portada al refrescar, se espera al ancho del carrusel antes de montar las diapositivas y se pausa el avance automático durante el refresco. El menú reúne moneda y tema y anima las categorías en ambos niveles. [Comparativa y pruebas](design/AG-113/README.md). Pendiente elegir menú y comprobar en Android. Sin despliegue.
