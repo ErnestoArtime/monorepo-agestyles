@@ -169,6 +169,10 @@ function Workspace() {
     );
   }
   function add() {
+    if (lines.length >= 100) {
+      toast.show("Guarda estas 100 líneas y prepara otra orden para el resto.", "info");
+      return;
+    }
     const price = cost.trim().replace(",", ".");
     if (
       !level ||

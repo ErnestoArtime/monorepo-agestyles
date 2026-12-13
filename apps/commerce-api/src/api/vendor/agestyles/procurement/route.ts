@@ -37,7 +37,7 @@ const action = z.discriminatedUnion("action", [
             .strict(),
         )
         .min(1)
-        .max(500),
+        .max(100),
     })
     .strict(),
   z.object({ action: z.literal("confirm"), id }).strict(),
