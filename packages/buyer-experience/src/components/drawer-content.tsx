@@ -8,20 +8,32 @@ import {
 } from "@react-navigation/drawer";
 import { useGlobalSearchParams, useSegments, usePathname, useRouter, type Href } from "expo-router";
 import React, { useMemo, useState, useEffect, useRef } from "react";
-import { Animated, Easing, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import {
+  Animated,
+  BackHandler,
+  Platform,
+  Keyboard,
+  Easing,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+} from "react-native";
 import { Colors } from "../constants/theme";
 import { useCustomer } from "../context/customer-context";
 import { useHasCountryChoice } from "../context/region-context";
 import { useThemePreference, type ThemePreference } from "../context/theme-preference";
 import { useColorScheme } from "../hooks/use-color-scheme";
 import { useTopCategories } from "../hooks/use-top-categories";
+import { useCurrency } from "../hooks/use-currency";
 import { CurrencySwitch } from "./currency-switch";
 import { RegionSelector } from "./region-selector";
 import { buyerExit, buyerHref, buyerPath, buyerPathname } from "../config";
 
 const HOME = "/(drawer)/(tabs)/(home)";
 
-function useExpansion(open: boolean, onEnd?: (open: boolean) => void) {
+function useExpansion(open: boolean, onEnd?: (open: boolean) => void, native = false) {
   const reduced = useReducedMotion();
   const progress = useRef(new Animated.Value(open ? 1 : 0)).current;
   useEffect(() => {
@@ -29,13 +41,13 @@ function useExpansion(open: boolean, onEnd?: (open: boolean) => void) {
       toValue: open ? 1 : 0,
       duration: reduced ? 0 : open ? 250 : 190,
       easing: Easing.out(Easing.cubic),
-      useNativeDriver: false,
+      useNativeDriver: native && Platform.OS !== "web",
     });
     animation.start(({ finished }) => {
       if (finished) onEnd?.(open);
     });
     return () => animation.stop();
-  }, [open, progress, reduced, onEnd]);
+  }, [open, progress, reduced, onEnd, native]);
   return progress;
 }
 
@@ -49,22 +61,11 @@ function CategoryArrow({ open, color }: { open: boolean; color: string }) {
   );
 }
 
-function CategoryList({
-  open,
-  children,
-  onOpened,
-}: React.PropsWithChildren<{ open: boolean; onOpened?: () => void }>) {
+function CategoryList({ open, children }: React.PropsWithChildren<{ open: boolean }>) {
   const [height, setHeight] = useState(0);
   // Keep the content during collapse, then remove its links from keyboard navigation.
   const [mounted, setMounted] = useState(open);
-  const onEnd = React.useCallback(
-    (visible: boolean) => {
-      setMounted(visible);
-      if (visible) onOpened?.();
-    },
-    [onOpened],
-  );
-  const progress = useExpansion(open, onEnd);
+  const progress = useExpansion(open, setMounted);
   useEffect(() => {
     if (open) setMounted(true);
   }, [open]);
@@ -87,7 +88,7 @@ function CategoryList({
   );
 }
 
-/** Same menu as the legacy catalog: pages, categories, appearance and account. */
+/** Keep the main menu mounted while browsing categories so its scroll position survives. */
 export function DrawerContent(props: DrawerContentComponentProps) {
   const colors = Colors[useColorScheme() ?? "light"];
   const styles = useMemo(() => createStyles(colors), [colors]);
@@ -95,12 +96,13 @@ export function DrawerContent(props: DrawerContentComponentProps) {
   const exit = buyerExit();
   const { customer } = useCustomer();
   const { preference, setPreference } = useThemePreference();
+  const { available: hasCurrency } = useCurrency();
   const hasCountryChoice = useHasCountryChoice();
   const topCategories = useTopCategories();
   // Búsqueda del drawer (móvil): la home lee q con useLocalSearchParams
   // y busca en el servidor, igual que la búsqueda del sidebar web.
   const [query, setQuery] = useState("");
-  // Main categories open in place (several at once) without closing the menu.
+  // Multiple groups can stay expanded in the categories panel.
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
   const [categoriesOpen, setCategoriesOpen] = useState(false);
   const drawerOpen = useDrawerStatus() === "open";
@@ -111,8 +113,46 @@ export function DrawerContent(props: DrawerContentComponentProps) {
   const params = useGlobalSearchParams<{ filtro?: string; ids?: string }>();
   const categoryId =
     path === "/" && params.filtro === "categoria" ? params.ids?.split(",")[0] : undefined;
-  const [categoriesReady, setCategoriesReady] = useState(false);
-  const onCategoriesOpened = React.useCallback(() => setCategoriesReady(true), []);
+  const [panelVisible, setPanelVisible] = useState(false);
+  const [panelWidth, setPanelWidth] = useState(0);
+  const panelScroll = useRef<ScrollView>(null);
+  const panelContent = useRef<View>(null);
+  const opener = useRef<View>(null);
+  const back = useRef<View>(null);
+  const previousOpen = useRef(false);
+  const onPanelEnd = React.useCallback(
+    (visible: boolean) => {
+      setPanelVisible(visible);
+      if (drawerOpen && Platform.OS === "web" && visible !== previousOpen.current) {
+        if (visible) back.current?.focus();
+        else opener.current?.focus();
+      }
+      previousOpen.current = visible;
+    },
+    [drawerOpen],
+  );
+  const progress = useExpansion(categoriesOpen, onPanelEnd, true);
+  const translateX = progress.interpolate({ inputRange: [0, 1], outputRange: [panelWidth, 0] });
+  useEffect(() => {
+    if (!drawerOpen || !categoriesOpen) return;
+    const close = () => {
+      setCategoriesOpen(false);
+      return true;
+    };
+    if (Platform.OS === "web") {
+      const escape = (event: KeyboardEvent) => {
+        if (event.key === "Escape") {
+          event.preventDefault();
+          event.stopPropagation();
+          close();
+        }
+      };
+      document.addEventListener("keydown", escape, true);
+      return () => document.removeEventListener("keydown", escape, true);
+    }
+    const sub = BackHandler.addEventListener("hardwareBackPress", close);
+    return () => sub.remove();
+  }, [drawerOpen, categoriesOpen]);
   const scrolled = useRef<string | null>(null);
   const isCart = (useSegments() as readonly string[]).includes("(cart)");
   const active = isCart
@@ -135,7 +175,11 @@ export function DrawerContent(props: DrawerContentComponentProps) {
                     ? "Todos los productos"
                     : null;
   useEffect(() => {
-    if (!drawerOpen || !categoryId) return;
+    if (!drawerOpen) {
+      setCategoriesOpen(false);
+      return;
+    }
+    if (!categoryId || !topCategories.length) return;
     setCategoriesOpen(true);
     const parent = topCategories.find((c) => c.children.some((child) => child.id === categoryId));
     if (parent) setExpanded((previous) => new Set(previous).add(parent.id));
@@ -145,18 +189,22 @@ export function DrawerContent(props: DrawerContentComponentProps) {
       scrolled.current = null;
       return;
     }
-    if (categoryId && !categoriesReady) return;
+    if (categoryId && (!categoriesOpen || !panelVisible)) return;
     const key = categoryId ?? active;
     if (!key || scrolled.current === key) return;
     const frame = requestAnimationFrame(() => {
-      if (!content.current || !selectedRef.current) return;
-      selectedRef.current.measureLayout(content.current, (_, y) => {
+      const target = categoryId ? panelContent : content;
+      const list = categoryId ? panelScroll : scroll;
+      if (!target.current || !selectedRef.current) return;
+      selectedRef.current.measureLayout(target.current, (_, y) => {
         scrolled.current = key;
-        scroll.current?.scrollTo({ y: Math.max(0, y - 76), animated: false });
+        const nearTop =
+          !categoryId && ["Inicio", "Todos los productos", "Novedades", "Tiendas"].includes(key);
+        list.current?.scrollTo({ y: nearTop ? 0 : Math.max(0, y - 76), animated: false });
       });
     });
     return () => cancelAnimationFrame(frame);
-  }, [drawerOpen, active, categoryId, topCategories, categoriesOpen, categoriesReady, expanded]);
+  }, [drawerOpen, active, categoryId, topCategories, categoriesOpen, panelVisible, expanded]);
   const toggleCategory = (id: string) =>
     setExpanded((current) => {
       const next = new Set(current);
@@ -173,25 +221,31 @@ export function DrawerContent(props: DrawerContentComponentProps) {
     go(buyerHref({ pathname: HOME, params: { q: query.trim() } }));
   };
 
-  const item = (label: string, onPress: () => void, icon?: Parameters<typeof Icon>[0]["name"]) => (
-    <Pressable
-      key={label}
-      ref={active === label ? selectedRef : undefined}
-      accessibilityState={{ selected: active === label }}
-      onPress={onPress}
-      accessibilityRole="link"
-      style={({ pressed }) => [
-        styles.item,
-        active === label && styles.active,
-        pressed && { backgroundColor: colors.surfaceMuted },
-      ]}
-    >
-      {icon ? (
-        <Icon name={icon} size={18} color={active === label ? colors.tint : colors.icon} />
-      ) : null}
-      <Text style={[styles.itemText, active === label && styles.activeText]}>{label}</Text>
-    </Pressable>
-  );
+  const item = (label: string, onPress: () => void, icon: IconName, tile = false) => {
+    const selected = active === label;
+    const color = selected ? (tile ? colors.onTint : colors.tint) : colors.text;
+    return (
+      <Pressable
+        key={label}
+        ref={selected ? selectedRef : undefined}
+        accessibilityState={{ selected }}
+        onPress={onPress}
+        accessibilityRole="link"
+        style={({ pressed }) => [
+          tile ? styles.tile : styles.item,
+          selected && (tile ? styles.tileActive : styles.active),
+          pressed && styles.pressed,
+        ]}
+      >
+        <Icon name={icon} size={tile ? 21 : 18} color={selected || tile ? color : colors.icon} />
+        <Text
+          style={[tile ? styles.tileText : styles.itemText, { color }, selected && styles.bold]}
+        >
+          {label}
+        </Text>
+      </Pressable>
+    );
+  };
 
   const themes: { value: ThemePreference; label: string; icon: IconName }[] = [
     { value: "system", label: "Tema del sistema", icon: "monitor" },
@@ -200,71 +254,158 @@ export function DrawerContent(props: DrawerContentComponentProps) {
   ];
 
   return (
-    <DrawerContentScrollView {...props} ref={scroll}>
-      <View ref={content} collapsable={false} style={styles.container}>
-        <Text style={styles.title} accessibilityRole="header">
-          Menú principal
-        </Text>
+    <View style={styles.root} onLayout={(e) => setPanelWidth(e.nativeEvent.layout.width)}>
+      <View
+        style={{ flex: 1 }}
+        pointerEvents={categoriesOpen ? "none" : "auto"}
+        accessibilityElementsHidden={categoriesOpen}
+        importantForAccessibility={categoriesOpen ? "no-hide-descendants" : "auto"}
+        {...(Platform.OS === "web" && categoriesOpen ? { inert: true } : {})}
+      >
+        <DrawerContentScrollView {...props} ref={scroll} keyboardShouldPersistTaps="handled">
+          <View ref={content} collapsable={false} style={styles.container}>
+            <View style={[styles.preferences, { marginBottom: 12 }]}>
+              <Text style={styles.title} accessibilityRole="header">
+                Menú
+              </Text>
+              <View style={styles.segment} accessibilityRole="radiogroup" accessibilityLabel="Tema">
+                {themes.map((theme) => {
+                  const selected = preference === theme.value;
+                  return (
+                    <Pressable
+                      key={theme.value}
+                      onPress={() => setPreference(theme.value)}
+                      accessibilityRole="radio"
+                      accessibilityLabel={theme.label}
+                      accessibilityState={{ selected, checked: selected }}
+                      style={({ pressed }) => [
+                        styles.segmentItem,
+                        selected && styles.segmentItemSelected,
+                        pressed && !selected && styles.segmentPressed,
+                      ]}
+                    >
+                      <Icon
+                        name={theme.icon}
+                        size={20}
+                        color={selected ? colors.onTint : colors.icon}
+                      />
+                    </Pressable>
+                  );
+                })}
+              </View>
+            </View>
+            <View style={styles.searchWrap}>
+              <SearchField
+                value={query}
+                onChangeText={setQuery}
+                placeholder="Buscar productos"
+                accessibilityLabel="Buscar productos"
+                returnKeyType="search"
+                onSubmitEditing={submitSearch}
+              />
+            </View>
 
-        <View style={styles.searchWrap}>
-          <SearchField
-            value={query}
-            onChangeText={setQuery}
-            placeholder="Buscar productos"
-            accessibilityLabel="Buscar productos"
-            returnKeyType="search"
-            onSubmitEditing={submitSearch}
-          />
-        </View>
+            {exit ? (
+              // Inside Negocio (AG-31): back to the managed store, keeping both sessions.
+              <View style={styles.section}>
+                {item(
+                  exit.label,
+                  () => {
+                    props.navigation.closeDrawer();
+                    router.replace(exit.href);
+                  },
+                  "store",
+                )}
+              </View>
+            ) : null}
 
-        {exit ? (
-          // Inside Negocio (AG-31): back to the managed store, keeping both sessions.
-          <View style={styles.section}>
-            {item(
-              exit.label,
-              () => {
-                props.navigation.closeDrawer();
-                router.replace(exit.href);
-              },
-              "store",
+            <View style={styles.grid} accessibilityLabel="Páginas del sitio">
+              {item("Inicio", () => go(buyerHref(HOME)), "home", true)}
+              {item(
+                "Todos los productos",
+                () => go({ pathname: buyerPath(HOME), params: { filtro: "todos" } }),
+                "list",
+                true,
+              )}
+              {item(
+                "Novedades",
+                () => go({ pathname: buyerPath(HOME), params: { filtro: "novedades" } }),
+                "bell",
+                true,
+              )}
+              {item("Tiendas", () => go(buyerHref("/stores")), "store", true)}
+            </View>
+
+            {topCategories.length > 0 && (
+              <Pressable
+                ref={opener}
+                accessibilityRole="button"
+                accessibilityState={{ expanded: categoriesOpen }}
+                onPress={() => {
+                  Keyboard.dismiss();
+                  setCategoriesOpen(true);
+                }}
+                style={({ pressed }) => [styles.item, styles.categories, pressed && styles.pressed]}
+              >
+                <Icon name="boxes" size={19} color={colors.text} />
+                <Text style={[styles.itemText, styles.bold, { flex: 1 }]}>Categorías</Text>
+                <Icon name="chevronRight" size={18} color={colors.icon} />
+              </Pressable>
             )}
+
+            <View style={styles.section} accessibilityLabel="Tu cuenta">
+              <Text style={styles.heading}>Tu cuenta</Text>
+              {item("Carrito", () => go(buyerHref("/(drawer)/(tabs)/(cart)")), "shoppingCart")}
+              {item("Favoritos", () => go(buyerHref("/(drawer)/(tabs)/favorites")), "heart")}
+              {item(
+                "Mis pedidos",
+                () => go(buyerHref("/(drawer)/(tabs)/account/orders")),
+                "package",
+              )}
+              {customer
+                ? item("Mi cuenta", () => go(buyerHref("/(drawer)/(tabs)/account")), "user")
+                : item(
+                    "Iniciar sesión",
+                    () => go(buyerHref("/(drawer)/(tabs)/account/login")),
+                    "user",
+                  )}
+            </View>
+
+            {hasCurrency && (
+              <View style={[styles.section, styles.preferences]}>
+                <Text style={styles.heading}>Moneda</Text>
+                <CurrencySwitch />
+              </View>
+            )}
+
+            {hasCountryChoice ? (
+              <View style={styles.section}>
+                <RegionSelector onRegionChange={() => props.navigation.closeDrawer()} />
+              </View>
+            ) : null}
+            <AppVersion />
           </View>
-        ) : null}
-
-        <View style={styles.section} accessibilityLabel="Páginas del sitio">
-          {item("Inicio", () => go(buyerHref(HOME)), "home")}
-          {item(
-            "Todos los productos",
-            () => go({ pathname: buyerPath(HOME), params: { filtro: "todos" } }),
-            "list",
-          )}
-          {item(
-            "Novedades",
-            () => go({ pathname: buyerPath(HOME), params: { filtro: "novedades" } }),
-            "bell",
-          )}
-          {item("Tiendas", () => go(buyerHref("/stores")), "store")}
-        </View>
-
-        {topCategories.length ? (
-          <View style={styles.section} accessibilityLabel="Categorías de productos">
-            <Pressable
-              accessibilityRole="button"
-              accessibilityState={{ expanded: categoriesOpen }}
-              onPress={() => {
-                setCategoriesReady(false);
-                setCategoriesOpen((v) => !v);
-              }}
-              style={styles.categoryRow}
-            >
-              <Text style={[styles.heading, { flex: 1 }, categoryId && styles.activeText]}>
+        </DrawerContentScrollView>
+      </View>
+      {(categoriesOpen || panelVisible) && (
+        <Animated.View
+          style={[styles.panel, { transform: [{ translateX }] }]}
+          accessibilityViewIsModal
+        >
+          <DrawerContentScrollView {...props} ref={panelScroll}>
+            <View ref={panelContent} collapsable={false} style={styles.container}>
+              <Pressable
+                accessibilityRole="button"
+                ref={back}
+                onPress={() => setCategoriesOpen(false)}
+                style={({ pressed }) => [styles.item, pressed && styles.pressed]}
+              >
+                <Icon name="arrowLeft" size={20} color={colors.tint} />
+                <Text style={styles.activeText}>Volver al menú</Text>
+              </Pressable>
+              <Text accessibilityRole="header" style={[styles.title, { marginVertical: 14 }]}>
                 Categorías
               </Text>
-              <View style={styles.chevron}>
-                <CategoryArrow open={categoriesOpen} color={colors.icon} />
-              </View>
-            </Pressable>
-            <CategoryList open={categoriesOpen} onOpened={onCategoriesOpened}>
               {topCategories.map((category) => {
                 const hasChildren = category.children.length > 0;
                 const isOpen = expanded.has(category.id);
@@ -343,62 +484,40 @@ export function DrawerContent(props: DrawerContentComponentProps) {
                   </View>
                 );
               })}
-            </CategoryList>
-          </View>
-        ) : null}
-
-        <View style={styles.section} accessibilityLabel="Tu cuenta">
-          <Text style={styles.heading}>Tu cuenta</Text>
-          {item("Carrito", () => go(buyerHref("/(drawer)/(tabs)/(cart)")), "shoppingCart")}
-          {item("Favoritos", () => go(buyerHref("/(drawer)/(tabs)/favorites")), "heart")}
-          {item("Mis pedidos", () => go(buyerHref("/(drawer)/(tabs)/account/orders")), "package")}
-          {customer
-            ? item("Mi cuenta", () => go(buyerHref("/(drawer)/(tabs)/account")), "user")
-            : item("Iniciar sesión", () => go(buyerHref("/(drawer)/(tabs)/account/login")), "user")}
-        </View>
-
-        <View style={[styles.section, styles.preferences]}>
-          <CurrencySwitch />
-          <View style={styles.segment} accessibilityRole="radiogroup" accessibilityLabel="Tema">
-            {themes.map((theme) => {
-              const selected = preference === theme.value;
-              return (
-                <Pressable
-                  key={theme.value}
-                  onPress={() => setPreference(theme.value)}
-                  accessibilityRole="radio"
-                  accessibilityLabel={theme.label}
-                  accessibilityState={{ selected, checked: selected }}
-                  style={({ pressed }) => [
-                    styles.segmentItem,
-                    selected && styles.segmentItemSelected,
-                    pressed && !selected && styles.segmentPressed,
-                  ]}
-                >
-                  <Icon
-                    name={theme.icon}
-                    size={20}
-                    color={selected ? colors.onTint : colors.icon}
-                  />
-                </Pressable>
-              );
-            })}
-          </View>
-        </View>
-
-        {hasCountryChoice ? (
-          <View style={styles.section}>
-            <RegionSelector onRegionChange={() => props.navigation.closeDrawer()} />
-          </View>
-        ) : null}
-        <AppVersion />
-      </View>
-    </DrawerContentScrollView>
+            </View>
+          </DrawerContentScrollView>
+        </Animated.View>
+      )}
+    </View>
   );
 }
 
 const createStyles = (colors: (typeof Colors)[keyof typeof Colors]) =>
   StyleSheet.create({
+    root: { flex: 1, overflow: "hidden", backgroundColor: colors.cardBackground },
+    panel: { ...StyleSheet.absoluteFillObject, backgroundColor: colors.cardBackground },
+    grid: {
+      flexDirection: "row",
+      flexWrap: "wrap",
+      justifyContent: "space-between",
+      rowGap: 8,
+      marginVertical: 12,
+    },
+    tile: {
+      width: "48.5%",
+      padding: 10,
+      minHeight: 76,
+      justifyContent: "center",
+      gap: 8,
+      borderRadius: 13,
+      borderWidth: 1,
+      borderColor: colors.border,
+    },
+    tileActive: { backgroundColor: colors.tint, borderColor: colors.tint },
+    tileText: { fontSize: 14, lineHeight: 18 },
+    bold: { fontWeight: "700" },
+    pressed: { opacity: 0.68 },
+    categories: { backgroundColor: colors.surfaceMuted, marginBottom: 12, paddingHorizontal: 12 },
     active: {
       backgroundColor: colors.surfaceMuted,
       borderLeftWidth: 3,
@@ -410,10 +529,8 @@ const createStyles = (colors: (typeof Colors)[keyof typeof Colors]) =>
       color: colors.text,
       fontSize: 22,
       fontWeight: "700",
-      paddingHorizontal: 8,
-      marginBottom: 8,
     },
-    searchWrap: { marginHorizontal: 8, marginBottom: 4 },
+    searchWrap: { marginBottom: 2 },
     section: {
       paddingVertical: 8,
       borderTopColor: colors.border,
@@ -435,7 +552,12 @@ const createStyles = (colors: (typeof Colors)[keyof typeof Colors]) =>
       borderRadius: 10,
     },
     itemText: { flexShrink: 1, color: colors.text, fontSize: 15 },
-    categoryRow: { flexDirection: "row", alignItems: "center" },
+    categoryRow: {
+      borderBottomWidth: StyleSheet.hairlineWidth,
+      borderBottomColor: colors.border,
+      flexDirection: "row",
+      alignItems: "center",
+    },
     categoryName: {
       flex: 1,
       minHeight: 44,

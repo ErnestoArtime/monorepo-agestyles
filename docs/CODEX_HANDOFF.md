@@ -2898,3 +2898,7 @@ Políticas opcionales intactas. Sin cambios de API, APK o POS. Falta validar en 
 ## AG-113 · Navegación y actualización en Tienda
 
 La pestaña activa usa un indicador superior. Se conserva el contenido de cada portada al refrescar, se espera al ancho del carrusel antes de montar las diapositivas y se pausa el avance automático durante el refresco. El menú reúne moneda y tema y anima las categorías en ambos niveles. [Comparativa y pruebas](design/AG-113/README.md). Pendiente elegir menú y comprobar en Android. Sin despliegue.
+
+### AG-113 · Elección B+C
+
+Se incorporaron los cuatro accesos y el tema en cabecera de B junto al panel lateral de C en la experiencia compartida de compra. Se mantienen los grupos desplegables, la búsqueda y el acceso de vuelta a Negocio. [Capturas y pruebas de Chromium](design/AG-113/README.md). Pasaron tipos, ESLint, Prettier y las tres pruebas de buyer-experience. Falta publicar y probar en Android.
