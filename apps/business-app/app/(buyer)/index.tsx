@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import { Icon } from "@agestyles/icons";
 import { useRouter } from "expo-router";
@@ -63,45 +63,68 @@ export default function BuyerModeScreen() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
+  const generation = useRef(0);
   const load = useCallback(async (search = "") => {
+    const run = ++generation.current;
     setLoading(true);
     setError("");
     try {
       const session = await buyer.getCustomer();
+      if (run !== generation.current) return;
       setCustomer(session);
       const result = await buyerSdk.client.fetch<{ regions: Region[] }>("/store/regions?limit=1");
       const selectedRegion = result.regions?.[0];
       if (!selectedRegion) throw new Error("No hay una región de compra configurada.");
+      if (run !== generation.current) return;
       setRegion(selectedRegion);
       const [catalog, loadedCart] = await Promise.all([
         buyerCatalog.listProducts(selectedRegion.id, search || undefined),
         buyerCart.loadOrCreate(selectedRegion.id),
       ]);
       const currentCart = session ? await buyerCart.transfer(loadedCart.id) : loadedCart;
+      if (run !== generation.current) return;
+      setOffers({});
       setProducts(catalog.products);
       setCart(currentCart);
       setQuote(null);
-      const productOffers = await Promise.all(
-        catalog.products.map(async (product) => {
-          const page = await buyerCatalog.listOffers(product.id, selectedRegion.id);
-          return [
-            product.id,
-            page.offers
-              .filter((offer) => offer.price)
-              .map((offer) => ({ id: offer.id, seller: offer.seller, price: offer.price })),
-          ] as const;
-        }),
-      );
-      setOffers(Object.fromEntries(productOffers));
-    } catch {
-      setError("No se pudo cargar la tienda.");
-    } finally {
       setLoading(false);
+      for (let i = 0; i < catalog.products.length; i += 8) {
+        if (run !== generation.current) return;
+        const batch = await Promise.all(
+          catalog.products.slice(i, i + 8).map(async (product) => {
+            try {
+              const page = await buyerCatalog.listOffers(product.id, selectedRegion.id);
+              return [
+                product.id,
+                page.offers
+                  .filter((offer) => offer.price)
+                  .map((offer) => ({ id: offer.id, seller: offer.seller, price: offer.price })),
+              ] as const;
+            } catch {
+              return [product.id, null] as const;
+            }
+          }),
+        );
+        if (run !== generation.current) return;
+        if (batch.some(([, items]) => items === null))
+          setError("No se pudieron cargar algunas ofertas. Vuelve a buscar para reintentar.");
+        setOffers((prev) => ({
+          ...prev,
+          ...Object.fromEntries(batch.map(([id, list]) => [id, list ?? []])),
+        }));
+      }
+    } catch {
+      if (run === generation.current) setError("No se pudo cargar la tienda.");
+    } finally {
+      if (run === generation.current) setLoading(false);
     }
   }, []);
 
   useEffect(() => {
     void load("");
+    return () => {
+      generation.current++;
+    };
   }, [load]);
 
   async function signIn() {
@@ -268,6 +291,7 @@ export default function BuyerModeScreen() {
         {products.map((product) => (
           <View key={product.id} style={styles.product}>
             <Text style={styles.productTitle}>{product.title}</Text>
+            {!offers[product.id] ? <Text style={styles.seller}>Cargando ofertas…</Text> : null}
             {(offers[product.id] ?? []).map((offer) => (
               <View key={offer.id} style={styles.offer}>
                 <View style={{ flex: 1 }}>

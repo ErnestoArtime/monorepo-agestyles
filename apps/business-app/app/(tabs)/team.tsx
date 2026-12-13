@@ -23,11 +23,11 @@ type SellerMember = {
 type SellerMembersResponse = { seller_members: SellerMember[] };
 
 const roles = [
-  { id: "role_seller_inventory_management", label: "Gestor de inventario" },
-  { id: "role_seller_order_management", label: "Gestor de pedidos" },
-  { id: "role_seller_accounting", label: "Contabilidad" },
-  { id: "role_seller_support", label: "Solo lectura" },
-];
+  { id: "role_seller_inventory_management", icon: "warehouse", label: "Gestor de inventario" },
+  { id: "role_seller_order_management", icon: "list", label: "Gestor de pedidos" },
+  { id: "role_seller_accounting", icon: "chart", label: "Contabilidad" },
+  { id: "role_seller_support", icon: "eye", label: "Solo lectura" },
+] as const;
 
 function roleName(roleId: string) {
   if (roleId === "role_seller_administration") return "Administración";
@@ -46,7 +46,7 @@ export default function TeamScreen() {
   const { seller, member, request } = useBusiness();
   const [members, setMembers] = useState<SellerMember[]>([]);
   const [email, setEmail] = useState("");
-  const [inviteRole, setInviteRole] = useState(roles[0].id);
+  const [inviteRole, setInviteRole] = useState<string>(roles[0].id);
   const [rolePicker, setRolePicker] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -176,7 +176,7 @@ export default function TeamScreen() {
       ) : null}
       <View style={isWideWeb ? styles.columns : undefined}>
         <View style={isWideWeb ? styles.columnInvite : undefined}>
-          <Section title="Invitar a la tienda">
+          <Section first title="Invitar a la tienda">
             <View style={styles.form}>
               <Text style={styles.label}>Correo electrónico</Text>
               <TextInput
@@ -315,6 +315,7 @@ function RoleChoice({
         pressed && styles.pressed,
       ]}
     >
+      <Icon name={role.icon} size={19} color={selected ? theme.action : theme.muted} />
       <Text style={[styles.roleChoiceText, selected && styles.roleChoiceTextSelected]}>
         {role.label}
       </Text>
@@ -343,7 +344,9 @@ const createStyles = (theme: ReturnType<typeof useBusinessTheme>) =>
     },
     roleChoices: { gap: 8, marginVertical: 5 },
     roleChoice: {
-      minHeight: 43,
+      minHeight: 48,
+      gap: 10,
+      paddingVertical: 8,
       borderColor: theme.border,
       borderWidth: 1,
       borderRadius: 10,
@@ -354,7 +357,7 @@ const createStyles = (theme: ReturnType<typeof useBusinessTheme>) =>
       backgroundColor: theme.surface,
     },
     roleChoiceSelected: { backgroundColor: theme.selectedSurface, borderColor: theme.action },
-    roleChoiceText: { color: theme.text, fontSize: 13 },
+    roleChoiceText: { flex: 1, color: theme.text, fontSize: 14 },
     roleChoiceTextSelected: { color: theme.action, fontWeight: "600" },
     primaryButton: {
       backgroundColor: theme.action,
@@ -395,7 +398,7 @@ const createStyles = (theme: ReturnType<typeof useBusinessTheme>) =>
       fontWeight: "600",
       overflow: "hidden",
     },
-    memberActions: { flexDirection: "row", gap: 9, marginTop: 13 },
+    memberActions: { flexWrap: "wrap", flexDirection: "row", gap: 9, marginTop: 13 },
     secondaryButton: {
       minHeight: 40,
       paddingHorizontal: 12,

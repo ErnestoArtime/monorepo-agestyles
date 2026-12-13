@@ -57,6 +57,8 @@ export function OperationList({
   return (
     <View style={styles.frame}>
       <ScrollView
+        keyboardShouldPersistTaps="handled"
+        keyboardDismissMode="on-drag"
         style={styles.page}
         contentContainerStyle={[styles.content, isWideWeb && styles.contentWide]}
         refreshControl={
@@ -154,11 +156,13 @@ export function Section({
   title,
   children,
   disclosure,
+  first,
   plain,
 }: {
   title: string;
   children: ReactNode;
   disclosure?: { detail: string; expanded: boolean; onToggle: () => void };
+  first?: boolean;
   plain?: boolean;
 }) {
   const theme = useBusinessTheme();
@@ -195,7 +199,7 @@ export function Section({
   }
 
   return (
-    <View style={styles.section}>
+    <View style={first ? undefined : styles.section}>
       <Text style={styles.sectionTitle}>{title}</Text>
       {plain ? children : <View style={styles.sectionBody}>{children}</View>}
     </View>

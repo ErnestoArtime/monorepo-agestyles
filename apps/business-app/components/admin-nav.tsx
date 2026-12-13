@@ -1,13 +1,13 @@
 import { Icon } from "@agestyles/icons";
-import { NotificationBell } from "@agestyles/features-notifications";
+
 import { BottomSheet } from "@agestyles/ui-native";
 import { usePathname, useRouter, type Href } from "expo-router";
 import { useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
+
 import { useBusiness } from "../context/business-context";
 import { useBusinessTheme } from "../hooks/use-business-theme";
-import { MenuButton } from "./mobile-menu";
+import { BusinessHeader } from "./business-header";
 
 const GROUPS = [
   {
@@ -61,9 +61,9 @@ export function AdminNav() {
         )?.title ?? "Administración");
 
   return (
-    <SafeAreaView edges={["top"]} style={{ backgroundColor: theme.surface }}>
-      <View style={[styles.header, { borderBottomColor: theme.border }]}>
-        <MenuButton />
+    <>
+      {" "}
+      <BusinessHeader>
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={`${title}. Secciones de Administración`}
@@ -74,8 +74,7 @@ export function AdminNav() {
           <Text style={[styles.title, { color: theme.text }]}>{title}</Text>
           <Icon name="chevronDown" size={18} color={theme.action} />
         </Pressable>
-        <NotificationBell onPress={() => router.push("/notifications")} />
-      </View>
+      </BusinessHeader>
       <BottomSheet visible={open} onClose={() => setOpen(false)} title="Administración">
         {GROUPS.map((group) => (
           <View key={group.label}>
@@ -118,18 +117,11 @@ export function AdminNav() {
           </Pressable>
         ) : null}
       </BottomSheet>
-    </SafeAreaView>
+    </>
   );
 }
 
 const styles = StyleSheet.create({
-  header: {
-    flexDirection: "row",
-    alignItems: "center",
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-  },
   sectionTrigger: {
     flex: 1,
     minHeight: 48,
@@ -139,7 +131,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
     gap: 8,
   },
-  title: { flexShrink: 1, fontSize: 17, fontWeight: "600" },
+  title: { flexShrink: 1, fontSize: 20, fontWeight: "600" },
   groupTitle: { fontSize: 13, fontWeight: "600", marginHorizontal: 12, marginBottom: 4 },
   item: {
     minHeight: 48,

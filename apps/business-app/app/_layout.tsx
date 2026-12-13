@@ -1,9 +1,10 @@
+import { BusinessHeader } from "../components/business-header";
 import { UpdateNotice } from "@agestyles/app-updates";
-import { Stack, useRouter, usePathname } from "expo-router";
+import { Stack, usePathname } from "expo-router";
 import { View } from "react-native";
 import { StatusBar } from "expo-status-bar";
-import { configurePushStorage, NotificationBell } from "@agestyles/features-notifications";
-import { MenuButton, MobileMenuProvider } from "../components/mobile-menu";
+import { configurePushStorage } from "@agestyles/features-notifications";
+import { MobileMenuProvider } from "../components/mobile-menu";
 import { AdminNav } from "../components/admin-nav";
 import { NotificationsShell } from "../components/notifications-shell";
 import { WebSidebar } from "../components/web-sidebar";
@@ -34,7 +35,7 @@ function Shell() {
   const { admin } = useAdmin();
   const { isWideWeb } = useResponsive();
   const pathname = usePathname();
-  const router = useRouter();
+
   // Phones and narrow browsers: every page after sign-in gets the app header (menu button,
   // title, bell). The pages that are not part of the managed area (sign-in, recovery, the
   // shared Tienda, tabs which bring their own header) opt out below.
@@ -45,16 +46,7 @@ function Shell() {
       screenOptions={{
         ...(reduced ? { animation: "none" as const } : {}),
         headerShown: appHeader,
-        headerStyle: { backgroundColor: theme.surface },
-        headerTitleStyle: { color: theme.text, fontWeight: "600" },
-        headerTintColor: theme.text,
-        headerShadowVisible: false,
-        headerLeft: () => <MenuButton />,
-        headerRight: () => (
-          <View style={{ marginRight: 8 }}>
-            <NotificationBell onPress={() => router.push("/notifications")} />
-          </View>
-        ),
+        header: ({ options }) => <BusinessHeader title={options.title} />,
         contentStyle: { backgroundColor: theme.background },
       }}
     >

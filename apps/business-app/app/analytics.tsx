@@ -2,7 +2,16 @@ import { mediaVariant } from "@agestyles/api-client/media";
 import { PillGroup } from "@agestyles/ui-native";
 import { useRouter } from "expo-router";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Image, Linking, Platform, Pressable, StyleSheet, Text, View } from "react-native";
+import {
+  useWindowDimensions,
+  Image,
+  Linking,
+  Platform,
+  Pressable,
+  StyleSheet,
+  Text,
+  View,
+} from "react-native";
 import { hasPermission } from "../lib/permissions";
 import { CardGrid } from "../components/card-grid";
 import { OperationList, Section } from "../components/operation-list";
@@ -111,6 +120,7 @@ export default function AnalyticsScreen() {
   const theme = useBusinessTheme();
   const styles = createStyles(theme);
   const router = useRouter();
+  const { fontScale } = useWindowDimensions();
   const { request, seller, member } = useBusiness();
   const canEditProducts = hasPermission(member, "products", "edit");
   const [period, setPeriod] = useState<Period>("30");
@@ -181,25 +191,41 @@ export default function AnalyticsScreen() {
       </View>
       {data ? (
         <>
-          <CardGrid minColumnWidth={200} maxColumns={4}>
-            <Kpi
-              label="Ventas"
-              value={money(data.sales.amount)}
-              change={data.sales.change.amount}
-              detail={`Online ${money(data.sales.online_amount)} · En tienda ${money(data.sales.in_store_amount)}`}
-            />
-            <Kpi
-              label="Pedidos"
-              value={String(data.sales.count)}
-              change={data.sales.change.count}
-            />
-            <Kpi label="Ticket medio" value={money(data.sales.average_ticket)} />
-            <Kpi label="Unidades vendidas" value={String(data.sales.units)} />
-          </CardGrid>
-
+          <View style={styles.summary}>
+            <View style={styles.sales}>
+              <Text style={styles.salesLabel}>Ventas</Text>
+              <Text style={styles.salesAmount}>{money(data.sales.amount)}</Text>
+              <Text style={styles.salesLabel}>
+                {data.sales.change.amount === null
+                  ? "Sin datos del período anterior"
+                  : `${data.sales.change.amount >= 0 ? "↑" : "↓"} ${Math.abs(data.sales.change.amount)} % frente al período anterior`}
+              </Text>
+              <View style={styles.channels}>
+                {[
+                  ["Online", data.sales.online_amount],
+                  ["En tienda", data.sales.in_store_amount],
+                ].map(([name, amount]) => (
+                  <View key={name} style={styles.channel}>
+                    <Text style={styles.salesLabel}>{name}</Text>
+                    <Text style={styles.channelValue}>{money(Number(amount))}</Text>
+                  </View>
+                ))}
+              </View>
+            </View>
+            <View style={styles.figures}>
+              <Kpi
+                compact
+                label="Pedidos"
+                value={String(data.sales.count)}
+                change={data.sales.change.count}
+              />
+              <Kpi compact label="Ticket medio" value={money(data.sales.average_ticket)} />
+              <Kpi compact label="Unidades vendidas" value={String(data.sales.units)} />
+            </View>
+          </View>
           {data.cup && (data.cup.paid.count > 0 || data.cup.rate) ? (
-            <Section title="En pesos cubanos (CUP)">
-              <CardGrid minColumnWidth={200} maxColumns={3}>
+            <Section plain title="En pesos cubanos (CUP)">
+              <CardGrid minColumnWidth={Math.max(158, 158 * fontScale)} maxColumns={3}>
                 <Kpi
                   label="Cobrado en CUP"
                   value={pesos(data.cup.paid.cup)}
@@ -250,7 +276,7 @@ export default function AnalyticsScreen() {
             </View>
           </Section>
 
-          <CardGrid minColumnWidth={200} maxColumns={4}>
+          <CardGrid minColumnWidth={Math.max(158, 158 * fontScale)} maxColumns={4}>
             <Kpi label="Vistas de la tienda" value={String(data.traffic.store_views)} />
             <Kpi label="Vistas de productos" value={String(data.traffic.product_views)} />
             <Kpi label="Clics en productos" value={String(data.traffic.product_clicks)} />
@@ -441,18 +467,20 @@ export default function AnalyticsScreen() {
   );
 
   function Kpi({
+    compact = false,
     label,
     value,
     change,
     detail,
   }: {
+    compact?: boolean;
     label: string;
     value: string;
     change?: number | null;
     detail?: string;
   }) {
     return (
-      <View style={styles.kpi}>
+      <View style={compact ? { flexGrow: 1, flexBasis: 105 * fontScale, gap: 4 } : styles.kpi}>
         <Text style={styles.muted}>{label}</Text>
         <Text style={styles.kpiValue}>{value}</Text>
         {change !== undefined ? (
@@ -547,6 +575,26 @@ export default function AnalyticsScreen() {
 
 const createStyles = (theme: ReturnType<typeof useBusinessTheme>) =>
   StyleSheet.create({
+    summary: {
+      backgroundColor: theme.surface,
+      borderRadius: 18,
+      borderWidth: StyleSheet.hairlineWidth,
+      borderColor: theme.border,
+      overflow: "hidden",
+    },
+    sales: { padding: 20, backgroundColor: theme.action, gap: 4 },
+    salesLabel: { color: theme.onAction, fontSize: 14 },
+    salesAmount: {
+      color: theme.onAction,
+      fontSize: 34,
+      fontWeight: "700",
+      letterSpacing: -0.6,
+      fontVariant: ["tabular-nums"],
+    },
+    channels: { flexDirection: "row", flexWrap: "wrap", gap: 14, marginTop: 14 },
+    channel: { flexGrow: 1, flexBasis: 125, gap: 4 },
+    channelValue: { fontSize: 17, fontWeight: "600", color: theme.onAction },
+    figures: { flexDirection: "row", flexWrap: "wrap", gap: 10, padding: 14 },
     toolbar: { marginBottom: 14 },
     cupNote: {
       color: theme.muted,
@@ -556,7 +604,8 @@ const createStyles = (theme: ReturnType<typeof useBusinessTheme>) =>
       paddingBottom: 12,
     },
     kpi: {
-      padding: 16,
+      padding: 14,
+      flexGrow: 1,
       gap: 4,
       borderRadius: 14,
       borderWidth: StyleSheet.hairlineWidth,
@@ -564,7 +613,7 @@ const createStyles = (theme: ReturnType<typeof useBusinessTheme>) =>
       backgroundColor: theme.surface,
       marginBottom: 12,
     },
-    kpiValue: { color: theme.text, fontSize: 26, fontWeight: "700", letterSpacing: -0.5 },
+    kpiValue: { color: theme.text, fontSize: 22, fontWeight: "700", letterSpacing: -0.5 },
     change: { fontSize: 12, fontWeight: "600" },
     muted: { color: theme.muted, fontSize: 13, lineHeight: 18 },
     warn: { color: theme.error, fontSize: 13, fontWeight: "600" },

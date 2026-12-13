@@ -1,9 +1,10 @@
-import { NotificationBell } from "@agestyles/features-notifications";
+import { BusinessHeader } from "../../components/business-header";
+
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { Tabs, useRouter } from "expo-router";
+import { Tabs } from "expo-router";
 import { Icon, IconName } from "@agestyles/icons";
-import { Platform, Text, View, useWindowDimensions } from "react-native";
-import { MenuButton } from "../../components/mobile-menu";
+import { Platform, Text, useWindowDimensions } from "react-native";
+
 import { hasPermission } from "../../components/operation-list";
 import { useBusiness } from "../../context/business-context";
 import { useBusinessTheme } from "../../hooks/use-business-theme";
@@ -29,7 +30,7 @@ export default function BusinessTabs() {
   const { bottom } = useSafeAreaInsets();
   const largeText = useWindowDimensions().fontScale >= 1.2;
   const theme = useBusinessTheme();
-  const router = useRouter();
+
   const { isWideWeb } = useResponsive();
   return (
     <Tabs
@@ -38,16 +39,7 @@ export default function BusinessTabs() {
         ...(Platform.OS === "web" ? { headerStatusBarHeight: 0 } : {}),
         // In a wide browser the side menu replaces the app header and the tab bar.
         headerShown: !isWideWeb,
-        headerStyle: { backgroundColor: theme.surface },
-        headerTitleStyle: { color: theme.text, fontWeight: "600" },
-        headerTintColor: theme.text,
-        headerShadowVisible: false,
-        headerLeft: () => <MenuButton />,
-        headerRight: () => (
-          <View style={{ marginRight: 8 }}>
-            <NotificationBell onPress={() => router.push("/notifications")} />
-          </View>
-        ),
+        header: ({ options }) => <BusinessHeader title={options.title} />,
         tabBarActiveTintColor: theme.action,
         tabBarInactiveTintColor: theme.muted,
         tabBarStyle: {
