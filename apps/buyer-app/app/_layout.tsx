@@ -4,7 +4,6 @@ import "../lib/sdk";
 // Shared with the buyer mode of Negocio (AG-31): the screen lives in @agestyles/buyer-experience.
 
 import BuyerLayout from "@agestyles/buyer-experience/routes/_layout";
-import { useFontScaleReload } from "../lib/use-font-scale-reload";
 
 import * as SecureStore from "expo-secure-store";
 import { configurePushStorage } from "@agestyles/features-notifications";
@@ -12,6 +11,5 @@ import { configurePushStorage } from "@agestyles/features-notifications";
 configurePushStorage(SecureStore);
 
 export default function RootLayout() {
-  useFontScaleReload();
   return <BuyerLayout />;
 }

@@ -1,9 +1,11 @@
+import { useAndroidTracking } from "@agestyles/ui-native";
 import { StyleSheet, Text, View } from "react-native";
 import { useBusinessTheme } from "../hooks/use-business-theme";
 
 export function BrandLockup() {
   const theme = useBusinessTheme();
-  const styles = createStyles(theme.action);
+  const tracking = useAndroidTracking();
+  const styles = createStyles(theme.action, tracking);
 
   return (
     <View accessible accessibilityLabel="AgeStyles" style={styles.lockup}>
@@ -16,7 +18,7 @@ export function BrandLockup() {
   );
 }
 
-const createStyles = (markColor: string) =>
+const createStyles = (markColor: string, tracking: number) =>
   StyleSheet.create({
     lockup: { flexDirection: "row", alignItems: "center", gap: 8 },
     mark: { width: 28, height: 16, flexDirection: "row", alignItems: "center" },
@@ -40,5 +42,5 @@ const createStyles = (markColor: string) =>
       borderBottomColor: "transparent",
       borderRightColor: markColor,
     },
-    wordmark: { color: markColor, fontSize: 18, fontWeight: "300", letterSpacing: -0.7 },
+    wordmark: { color: markColor, fontSize: 18, fontWeight: "300", letterSpacing: -0.7 + tracking },
   });

@@ -1,4 +1,4 @@
-import { PopWhen } from "@agestyles/ui-native";
+import { PopWhen, useAndroidTracking } from "@agestyles/ui-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Platform, useWindowDimensions } from "react-native";
 import { useColorScheme } from "../../../hooks/use-color-scheme";
@@ -14,6 +14,7 @@ import { useResponsive } from "../../../hooks/use-responsive";
 import { webContentStyle, webPageHeaderOption } from "../../../components/web-page-header";
 
 export default function TabLayout() {
+  const tracking = useAndroidTracking();
   const colorScheme = useColorScheme();
   const { cart } = useCart();
   const { isWideWeb } = useResponsive();
@@ -45,7 +46,7 @@ export default function TabLayout() {
         },
         tabBarActiveBackgroundColor: "transparent",
         tabBarItemStyle: { borderRadius: 14, marginHorizontal: 3 },
-        tabBarLabelStyle: { fontSize: 12, fontWeight: "600" },
+        tabBarLabelStyle: { fontSize: 12, fontWeight: "600", letterSpacing: tracking },
         headerShown: true,
         headerStyle: { backgroundColor: Colors[colorScheme ?? "light"].cardBackground },
         headerTintColor: Colors[colorScheme ?? "light"].text,
