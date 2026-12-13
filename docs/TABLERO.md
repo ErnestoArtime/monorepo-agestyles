@@ -1,4 +1,4 @@
-| AG-119 | Preparar Proveedores, Compras y Costos (AG-79.5) | codex | contrato y laboratorio listos · activación aplazada | `4411ef9`, 8/8. Revisar política contable e integrar persistencia solo tras cerrar estabilidad. Sin POS, módulo activo ni migraciones. |
+| AG-118 | Validar flujo multi-vendedor, doble moneda, pedidos y permisos en entorno desechable | codex | CI verde · concurrencia y Android pendientes | `a4c1630`, [47 pasos](https://github.com/ErnestoArtime/monorepo-agestyles/actions/runs/49090812306). Compra multivendedor HTTP y comprobantes CUP/USD, en pruebas separadas. Sin merge ni despliegue. |
 
 Fuente única de tareas y progreso para **todas** las personas y agentes que trabajan en el monorepo: Codex, Claude Code y OpenCode. Si una tarea no está aquí, no existe; si su estado aquí no está al día, es lo primero que se corrige.
 
