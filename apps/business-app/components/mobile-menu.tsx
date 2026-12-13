@@ -1,13 +1,6 @@
 import { useReducedMotion } from "@agestyles/ui-native";
 import { Icon } from "@agestyles/icons";
-import {
-  createContext,
-  useCallback,
-  useContext,
-  useEffect,
-  useMemo,
-  useState,
-} from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 import type { ReactNode } from "react";
 import {
   Animated,

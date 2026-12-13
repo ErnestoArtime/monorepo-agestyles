@@ -1,8 +1,8 @@
 name: AG-118 Cuba checkout isolated
 on:
   push:
-    branches: ['qa/ag-118-cu-http-20261213']
-    paths: ['.github/workflows/ag118-cu-http.yml']
+    branches: ["qa/ag-118-cu-http-20261213"]
+    paths: [".github/workflows/ag118-cu-http.yml"]
 permissions:
   contents: read
 jobs:
@@ -16,7 +16,7 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-node@v4
         with:
-          node-version: '24'
+          node-version: "24"
       - name: Validate fixture and localize this disposable checkout only
         run: |
           set -euo pipefail
@@ -25,7 +25,7 @@ jobs:
           import { writeFileSync } from "node:fs";
           import assert from "node:assert/strict";
           import { readFileSync } from "node:fs";
-          
+
           const read = (path) => readFileSync(new URL(path, import.meta.url), "utf8");
           const sources = {
             seed: read("../src/scripts/seed.ts"),
@@ -52,7 +52,7 @@ jobs:
           }
           const eur = 'currency_code: "eur"';
           const usd = 'currency_code: "usd"';
-          
+
           function plan(input, config) {
             assert.deepEqual(config, profile, "Fresh isolated fixture only");
             let seed = replace(
@@ -97,8 +97,8 @@ jobs:
             );
             return { seed, sellers, offers, checkout, preflight };
           }
-          
-          
+
+
           assert.equal(process.env.GITHUB_ACTIONS,"true");
           assert.equal(process.env.GITHUB_REF,"refs/heads/qa/ag-118-cu-http-20261213");
           assert.equal(process.env.GITHUB_REPOSITORY,"ErnestoArtime/monorepo-agestyles");

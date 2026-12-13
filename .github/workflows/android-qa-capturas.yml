@@ -1,5 +1,5 @@
 name: Android QA capturas (aislado)
-'on':
+"on":
   push:
     branches: [qa/android-capturas-20261212]
     paths: [.github/workflows/android-qa-capturas.yml]
