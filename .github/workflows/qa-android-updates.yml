@@ -1,0 +1,41 @@
+name: Android · ensayo OTA sin publicación
+
+on:
+  workflow_dispatch:
+    inputs:
+      require_candidate:
+        description: Exigir versiones candidatas 1.7.0 y 1.5.0 en la fuente
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  isolated:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .node-version
+      - name: Ensayar mínimos y reversión con claves efímeras en localhost
+        run: |
+          node --test apps/update-server/requirements.test.mjs \
+            apps/update-server/server.test.mjs apps/update-server/mandatory-rollback.test.mjs
+      - name: Validar identidad y versión fuente (no certifica binarios)
+        if: inputs.require_candidate
+        run: |
+          node --input-type=module <<'JS'
+          import assert from "node:assert/strict";
+          import { readFileSync } from "node:fs";
+          for (const [app, version, previous] of [["buyer","1.7.0",14],["business","1.5.0",13]]) {
+            const {expo} = JSON.parse(readFileSync("apps/" + app + "-app/app.json", "utf8"));
+            assert.equal(expo.android.package, "com.eavlabs.agestyles." + app + "lab");
+            assert.equal(expo.version, version);
+            assert.ok(Number.isSafeInteger(expo.android.versionCode) && expo.android.versionCode > previous);
+          }
+          JS
