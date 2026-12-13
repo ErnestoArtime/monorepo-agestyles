@@ -1,3 +1,4 @@
+import { OperationSummary } from "../../components/operation-summary";
 import { ManagementPanel, ResponsiveManagementList } from "../../components/management-list";
 import { useNotice } from "../../hooks/use-notice";
 import { Button, ChipRow, SearchField } from "@agestyles/ui-native";
@@ -42,6 +43,7 @@ export default function InventoryScreen() {
   const [notice, setNotice] = useNotice();
   const [open, setOpen] = useState("");
   const [detailKey, setDetailKey] = useState("");
+  const [stock, setStock] = useState<"all" | "low" | "empty" | "available" | "unknown">("all");
   const [query, setQuery] = useState("");
   const [type, setType] = useState<MovementType>("alta");
   const [quantity, setQuantity] = useState("");
@@ -52,6 +54,7 @@ export default function InventoryScreen() {
     setOpen("");
     setDetailKey("");
     setItems([]);
+    setStock("all");
     setNames(new Map());
   }, [seller?.id]);
 
@@ -169,11 +172,30 @@ export default function InventoryScreen() {
     })),
   );
   const text = query.trim().toLowerCase();
-  const visible = rows.filter(({ item, level, title }) =>
+  const matches = rows.filter(({ item, level, title }) =>
     `${title} ${item.sku ?? ""} ${level.location?.name ?? ""}`.toLowerCase().includes(text),
   );
+  function stockState(level: Level) {
+    const n = level.stocked_quantity;
+    return n == null ? "unknown" : n <= 0 ? "empty" : n <= 2 ? "low" : "available";
+  }
+  const visible = matches.filter((row) => stock === "all" || stockState(row.level) === stock);
   const selected = rows.find(({ key }) => key === detailKey);
 
+  function renderQuantity(level: Level) {
+    const state = stockState(level);
+    return (
+      <Text
+        style={[
+          styles.quantity,
+          state === "empty" && { backgroundColor: theme.errorSoft, color: theme.error },
+          state === "low" && { backgroundColor: theme.warningSoft, color: theme.warning },
+        ]}
+      >
+        {level.stocked_quantity ?? "—"}
+      </Text>
+    );
+  }
   function renderLevel({ item, level, key, title }: (typeof rows)[number]) {
     const busy = saving === key;
     const help = MOVEMENT_TYPE_OPTIONS.find((option) => option.value === type)?.help;
@@ -192,7 +214,7 @@ export default function InventoryScreen() {
                     : ""}
               </Text>
             </View>
-            <Text style={styles.quantity}>{level.stocked_quantity ?? "—"}</Text>
+            {renderQuantity(level)}
           </View>
           <View style={styles.itemBottom}>
             <Pressable
@@ -313,11 +335,27 @@ export default function InventoryScreen() {
       }
       loading={loading}
       error={error}
-      scope={seller ? "Tienda · " + seller.name : undefined}
+      scope={!items.length && seller ? "Tienda · " + seller.name : undefined}
       empty="Esta tienda aún no tiene artículos de inventario."
       isEmpty={!items.length}
       onRefresh={() => void load()}
     >
+      {items.length ? (
+        <OperationSummary
+          store={seller?.name}
+          scope={query.trim() ? "Búsqueda" : "Registros cargados"}
+          states={matches.map((row) => stockState(row.level))}
+          options={[
+            { value: "all", label: "Todos" },
+            { value: "empty", label: "Sin stock" },
+            { value: "low", label: "1–2 uds." },
+            { value: "available", label: "Más de 2" },
+            { value: "unknown", label: "Sin datos" },
+          ]}
+          value={stock}
+          onChange={setStock}
+        />
+      ) : null}
       <Pressable
         onPress={() => router.push("/movements")}
         accessibilityRole="button"
@@ -342,7 +380,7 @@ export default function InventoryScreen() {
         </View>
       ) : null}
       {items.length ? (
-        <Section title={`${items.length} artículos`}>
+        <Section first title={`Existencias · ${visible.length}`}>
           {visible.length ? (
             <ResponsiveManagementList
               caption="Inventario por almacén"
@@ -366,7 +404,7 @@ export default function InventoryScreen() {
                   id: "stock",
                   label: "Existencias",
                   width: "11%",
-                  render: (row) => row.level.stocked_quantity ?? "—",
+                  render: (row) => renderQuantity(row.level),
                 },
               ]}
               renderCompact={() => visible.map(renderLevel)}
@@ -374,7 +412,14 @@ export default function InventoryScreen() {
           ) : (
             <View style={{ padding: 12, gap: 8 }}>
               <Text style={styles.itemSub}>Ningún artículo coincide con la búsqueda.</Text>
-              <Button title="Limpiar búsqueda" variant="secondary" onPress={() => setQuery("")} />
+              <Button
+                title="Limpiar filtros"
+                variant="secondary"
+                onPress={() => {
+                  setQuery("");
+                  setStock("all");
+                }}
+              />
             </View>
           )}
         </Section>
@@ -434,7 +479,12 @@ const createStyles = (theme: ReturnType<typeof useBusinessTheme>) =>
     itemTitle: { color: theme.text, fontWeight: "500", fontSize: 14 },
     itemSub: { color: theme.muted, fontSize: 12, marginTop: 4 },
     quantity: {
-      minWidth: 32,
+      minWidth: 36,
+      paddingHorizontal: 6,
+      paddingVertical: 4,
+      borderRadius: 9,
+      overflow: "hidden",
+      backgroundColor: theme.quietSurface,
       textAlign: "center",
       color: theme.text,
       fontSize: 16,

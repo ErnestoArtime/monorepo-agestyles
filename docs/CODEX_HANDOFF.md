@@ -2837,3 +2837,9 @@ Reserva a180d69. Cambios 60cd009, 32084a0 y c51c2e5 en main. Cabecera compartida
 ## 13 dic 2026 · AG-106 · Resumen sin lazo
 
 Retirados el dibujo y la reserva de espacio de la cabecera de tienda. Se actualizaron las cinco capturas de Resumen con Chromium y datos simulados. Sin desbordamiento a 320, 390 y 1120 px. Navegación a Análisis y Pedidos comprobada a 390 px en ambos temas. ESLint y Prettier correctos. Sin despliegue.
+
+## AG-107 · Negocio y portada de Tienda · Codex
+
+Productos, Pedidos e Inventario comparten filtros con recuentos sobre los datos cargados. Productos e Inventario respetan la búsqueda. Pedidos limita las etapas a la página actual. Se resaltan existencias bajas o agotadas por almacén sin equiparar datos ausentes a cero. Tienda separa imagen, mensaje y controles en el carrusel. La portada sin campañas permite abrir el catálogo o el producto.
+
+[50 capturas comparativas](./design/AG-107/README.md) en Chromium a 320 px en claro y a 390 y 1120 px en ambos temas. Se comprobaron la búsqueda por SKU, los filtros de estado, entrega y existencias, el segundo anuncio y los dos destinos de la portada alternativa con navegación simulada. Pasaron TypeScript de Negocio y buyer-experience, ESLint y Prettier de los archivos TSX afectados, las 9 pruebas de Negocio y el contraste de tokens. Quedan la validación en dispositivo y la publicación. Sin cambios en la API, los permisos o producción.

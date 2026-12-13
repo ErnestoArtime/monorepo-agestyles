@@ -1,3 +1,4 @@
+import { OperationSummary } from "../../components/operation-summary";
 import { ManagementPager, ManagementPanel } from "../../components/management-list";
 import { useNotice } from "../../hooks/use-notice";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -18,7 +19,7 @@ import {
   type BusinessOrder as Order,
   type DeliveryStage as Stage,
 } from "../../lib/order-details";
-import { Button, PillGroup } from "@agestyles/ui-native";
+import { Button } from "@agestyles/ui-native";
 
 const PAGE_SIZE = 20;
 
@@ -223,7 +224,7 @@ export default function OrdersScreen() {
       subtitle="Consulta los pedidos de la tienda y prepara los artículos pendientes de envío."
       loading={loading}
       error={selectedOrder ? "" : error}
-      scope={seller ? "Tienda · " + seller.name : undefined}
+      scope={!items.length && seller ? "Tienda · " + seller.name : undefined}
       empty="Esta tienda aún no tiene pedidos. Los nuevos pedidos aparecerán aquí."
       isEmpty={!items.length}
       onRefresh={() => void load()}
@@ -234,20 +235,21 @@ export default function OrdersScreen() {
         </Text>
       ) : null}
       {items.length ? (
-        <View style={styles.filters}>
-          {count > PAGE_SIZE ? (
-            <Text style={{ color: theme.muted }}>Etapa en esta página</Text>
-          ) : null}
-          <PillGroup
-            accessibilityLabel="Filtrar por etapa en esta página"
-            value={stageFilter}
-            onChange={setStageFilter}
-            options={STAGE_FILTERS}
-          />
-        </View>
+        <OperationSummary
+          store={seller?.name}
+          scope={
+            count > PAGE_SIZE
+              ? `Página ${Math.floor(offset / PAGE_SIZE) + 1} · ${count} pedidos`
+              : "Etapa de entrega"
+          }
+          states={items.map((order) => orderDeliveryStatus(order).stage)}
+          options={[...STAGE_FILTERS, { value: "other", label: "Otros" }]}
+          value={stageFilter}
+          onChange={setStageFilter}
+        />
       ) : null}
       {items.length ? (
-        <Section title="Pedidos de la tienda">
+        <Section first plain title={`Pedidos · ${visible.length}`}>
           <OrderDirectory
             caption="Pedidos de la tienda"
             orders={visible}

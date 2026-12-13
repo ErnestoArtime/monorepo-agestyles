@@ -1,3 +1,4 @@
+import { OperationSummary } from "../../components/operation-summary";
 import { mediaVariant } from "@agestyles/api-client/media";
 import { useNotice } from "../../hooks/use-notice";
 import { useCallback, useEffect, useMemo, useState } from "react";
@@ -13,7 +14,6 @@ import {
   Button,
   Card,
   ConfirmDialog,
-  PillGroup,
   SearchField,
   StatusBadge,
   type BadgeTone,
@@ -368,16 +368,18 @@ export default function ProductsScreen() {
     }
   }
 
-  const visibleItems = useMemo(() => {
+  const matches = useMemo(() => {
     const needle = query.trim().toLowerCase();
     return items.filter(
       (item) =>
-        (statusFilter === "all" || (item.status ?? "").toLowerCase() === statusFilter) &&
-        (!needle ||
-          item.title?.toLowerCase().includes(needle) ||
-          item.variants?.some((variant) => variant.sku?.toLowerCase().includes(needle))),
+        !needle ||
+        item.title?.toLowerCase().includes(needle) ||
+        item.variants?.some((variant) => variant.sku?.toLowerCase().includes(needle)),
     );
-  }, [items, query, statusFilter]);
+  }, [items, query]);
+  const visibleItems = matches.filter(
+    (item) => statusFilter === "all" || item.status?.toLowerCase() === statusFilter,
+  );
   const openItem = items.find((item) => item.id === openId) ?? null;
 
   function closeSheet() {
@@ -397,7 +399,7 @@ export default function ProductsScreen() {
       }
       loading={loading}
       error={error && !openItem ? error : ""}
-      scope={seller ? "Tienda · " + seller.name : undefined}
+      scope={!items.length && seller ? "Tienda · " + seller.name : undefined}
       empty="Esta tienda aún no tiene productos visibles."
       isEmpty={!items.length}
       onRefresh={() => void load()}
@@ -412,6 +414,16 @@ export default function ProductsScreen() {
         <Text accessibilityRole="alert" style={styles.notice}>
           {notice}
         </Text>
+      ) : null}
+      {items.length ? (
+        <OperationSummary
+          store={seller?.name}
+          scope={query.trim() ? "Búsqueda" : "Productos cargados"}
+          states={matches.map((item) => item.status?.toLowerCase())}
+          options={STATUS_FILTERS}
+          value={statusFilter}
+          onChange={setStatusFilter}
+        />
       ) : null}
       {canEdit && isWideWeb ? (
         // In a wide browser both actions sit side by side at their natural width, like a web page.
@@ -460,21 +472,6 @@ export default function ProductsScreen() {
               </Pressable>
             ) : null}
           </View>
-          {items.length ? (
-            <>
-              <PillGroup
-                accessibilityLabel="Filtrar por estado"
-                value={statusFilter}
-                onChange={setStatusFilter}
-                options={STATUS_FILTERS}
-              />
-              <Text style={styles.count}>
-                {visibleItems.length === items.length
-                  ? `${items.length} ${items.length === 1 ? "producto" : "productos"}`
-                  : `${visibleItems.length} de ${items.length} productos`}
-              </Text>
-            </>
-          ) : null}
         </View>
       ) : null}
       {canImport ? (
@@ -926,8 +923,8 @@ const createStyles = (theme: ReturnType<typeof useBusinessTheme>) =>
       backgroundColor: theme.surface,
     },
     actionLabel: { color: theme.action, fontSize: 14 },
-    actionsWide: { flexDirection: "row", gap: 12, alignItems: "flex-start" },
-    count: { color: theme.muted, fontSize: 13 },
+    actionsWide: { marginBottom: 12, flexDirection: "row", gap: 12, alignItems: "flex-start" },
+
     cards: { gap: 10 },
     cardRow: { flexDirection: "row", alignItems: "center", gap: 12 },
     thumb: {

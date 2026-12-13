@@ -1,3 +1,4 @@
+import { palette } from "@agestyles/design-tokens";
 import { useTopCategories } from "../../../../hooks/use-top-categories";
 import { useSectionHeader } from "../../../../components/use-section-header";
 import { mediaVariant } from "@agestyles/api-client/media";
@@ -563,7 +564,7 @@ export default function HomeScreen() {
                   style={[
                     styles.hero,
                     isWideWeb && styles.heroWide,
-                    { backgroundColor: colors.tint },
+                    { backgroundColor: palette.nightBlue },
                   ]}
                 >
                   <View style={styles.heroCopy}>
@@ -571,23 +572,29 @@ export default function HomeScreen() {
                       style={[
                         styles.heroTitle,
                         isWideWeb && styles.heroTitleWide,
-                        { color: colors.onTint },
+                        { color: palette.white },
                       ]}
                     >
-                      Lo que buscas.{"\n"}Más opciones.
+                      Explora las tiendas
                     </Text>
                     <Text
                       style={[
                         styles.heroDescription,
                         isWideWeb && styles.heroDescriptionWide,
-                        { color: colors.onTint },
+                        { color: palette.white },
                       ]}
                     >
-                      Descubre productos y compara ofertas de distintas tiendas.
+                      Compara precios y encuentra tu próxima compra.
                     </Text>
-                    <Text style={[styles.heroLink, { color: colors.onTint }]}>
-                      Explora el catálogo <Icon name="arrowRight" size={14} color={colors.onTint} />
-                    </Text>
+                    <TouchableOpacity
+                      accessibilityRole="button"
+                      onPress={() => router.setParams({ filtro: "todos" })}
+                      style={styles.heroButton}
+                    >
+                      <Text style={styles.heroLink}>
+                        Ver catálogo <Icon name="arrowRight" size={14} color={palette.nightBlue} />
+                      </Text>
+                    </TouchableOpacity>
                   </View>
                   {products[0]?.thumbnail ? (
                     <TouchableOpacity
@@ -814,15 +821,17 @@ const styles = StyleSheet.create({
     lineHeight: 19,
     opacity: 0.9,
   },
-  heroLink: {
-    marginTop: 3,
-    fontSize: 13,
-    fontWeight: "600",
+  heroButton: {
+    backgroundColor: palette.ivory,
+    minHeight: 44,
+    justifyContent: "center",
+    paddingHorizontal: 12,
+    borderRadius: 22,
+    alignSelf: "flex-start",
   },
+  heroLink: { color: palette.nightBlue, fontSize: 13, fontWeight: "600" },
   heroImageFrame: {
-    width: "38%",
-    margin: 8,
-    borderRadius: 12,
+    width: "40%",
     overflow: "hidden",
   },
   heroImage: {
@@ -946,7 +955,7 @@ const styles = StyleSheet.create({
   heroWide: { minHeight: 340, borderRadius: 20 },
   heroTitleWide: { fontSize: 46, lineHeight: 52, letterSpacing: -1.2 },
   heroDescriptionWide: { maxWidth: 440, fontSize: 17, lineHeight: 26 },
-  heroImageFrameWide: { width: "46%", margin: 12, borderRadius: 16 },
+  heroImageFrameWide: { width: "50%" },
   row: {
     justifyContent: "flex-start",
     paddingHorizontal: 8,
