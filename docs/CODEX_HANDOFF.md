@@ -2851,3 +2851,9 @@ Se recuperó únicamente HomeCarousel desde `b8dc944`. La galería identifica la
 ## AG-107 · Carrusel intermedio · Codex
 
 Se mantuvo la foto a fondo completo con un degradado azul orientado según el ancho, controles agrupados y altura adaptable. [Comparativa de las tres versiones](./design/AG-107/README.md#portada). Playwright en Chromium aislado con datos simulados a 320, 390 y 1120 px, navegación al segundo anuncio y apertura en ambos temas a 390 px. A 320 px con letra simulada al 160 % el texto largo se trunca a dos líneas por campo y el botón se adapta. Pasaron ESLint, Prettier, TypeScript de buyer-experience y git diff --check. Pendiente comprobar experimental_backgroundImage y escalado en Android. Sin despliegue.
+
+## AG-108 · Recorrido de compra y propuestas de Compartir · Codex
+
+Tienda compartida por comprador y modo Comprar de Negocio. Se ajustaron tarjetas de catálogo, elección de oferta, carrito y cupón, etapas y resumen de pago, historial y detalle de compra. Se unificaron los totales y el formato español con código de moneda. El cálculo y la selección de divisa se mantienen. [Galería](./design/AG-108/README.md) con 50 capturas comparativas y 12 simulaciones del botón de compartir. La posición sigue pendiente de elección.
+
+Chromium aislado a 320, 390 y 1120 px. A 390 px en ambos temas se probaron la confirmación de agregar, la selección de otra oferta y su precio, el incremento de cantidad, la navegación al pago, el regreso y la apertura del pedido con servicios simulados. A 320 px se corrigió el recorte de Aplicar. Pasaron ESLint, Prettier, TypeScript de buyer-experience, las dos pruebas de confirmación de compra, comprobaciones de formato USD, CUP y EUR y git diff --check. Sin compras reales ni despliegue. Pendiente comprobar las apps nativas.

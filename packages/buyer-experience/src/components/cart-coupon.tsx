@@ -8,7 +8,7 @@ import { useCart } from "../context/cart-context";
 export const plainCouponCode = (stored: string) => stored.slice(stored.indexOf("~") + 1);
 
 /**
- * «¿Tienes un cupón?» (AG-80). The server checks the code against the stores in the cart and
+ * «Código de cupón» (AG-80). The server checks the code against the stores in the cart and
  * discounts only that store's products; the cart then comes back with the new total.
  */
 export function CartCoupon({ appliedCode }: { appliedCode: string | null }) {
@@ -59,7 +59,7 @@ export function CartCoupon({ appliedCode }: { appliedCode: string | null }) {
           onChangeText={setCode}
           autoCapitalize="characters"
           autoCorrect={false}
-          placeholder="¿Tienes un cupón?"
+          placeholder="Código de cupón"
           placeholderTextColor={color.muted}
           accessibilityLabel="Código del cupón"
           style={[
@@ -92,6 +92,8 @@ const styles = StyleSheet.create({
   row: { flexDirection: "row", alignItems: "center", gap: 8, marginBottom: 6 },
   input: {
     flex: 1,
+    minWidth: 0,
+    width: 0,
     minHeight: 44,
     borderWidth: 1,
     borderRadius: 10,

@@ -1,9 +1,10 @@
+import { PurchaseTotal } from "../../../../../components/purchase-total";
 import { OrderPayment } from "../../../../../components/order-payment";
 import { Colors } from "../../../../../constants/theme";
 import { useCustomer } from "../../../../../context/customer-context";
 import { formatPrice, lineAmount } from "../../../../../lib/format-price";
 import { fulfillmentStatusView } from "../../../../../lib/order-status";
-import { Button, Card, KeyValueRow, StatusBadge } from "@agestyles/ui-native";
+import { Button, Card, StatusBadge } from "@agestyles/ui-native";
 import { buyerHref, sdk } from "../../../../../config";
 import { getBuyerOrderGroup, BuyerOrderGroupDetail } from "@agestyles/api-client/buyer-orders";
 import { getOrderTracking, OrderTracking } from "@agestyles/api-client/order-tracking";
@@ -121,13 +122,12 @@ export default function PurchaseDetailsScreen() {
         <Text accessibilityRole="header" style={[styles.title, { color: colors.text }]}>
           Compra #{group.display_id ?? group.id}
         </Text>
-        <KeyValueRow
-          label="Fecha"
-          value={new Intl.DateTimeFormat("es-ES", { dateStyle: "long" }).format(
+        <Text style={{ color: colors.icon }}>
+          {new Intl.DateTimeFormat("es-ES", { dateStyle: "long" }).format(
             new Date(group.created_at),
           )}
-        />
-        <KeyValueRow label="Total" value={formatPrice(group.total, currency)} emphasis />
+        </Text>
+        <PurchaseTotal value={formatPrice(group.total, currency)} />
       </View>
 
       {group.orders.map((order) => (
@@ -136,7 +136,7 @@ export default function PurchaseDetailsScreen() {
             <Text style={[styles.sellerName, { color: colors.text }]}>
               {order.seller?.name ?? "Tienda"}
             </Text>
-            <Text style={[styles.muted, { color: colors.icon }]}>Orden #{order.display_id}</Text>
+            <Text style={[styles.muted, { color: colors.icon }]}>Pedido #{order.display_id}</Text>
           </View>
           <View style={styles.badges}>
             {(() => {
@@ -168,7 +168,7 @@ export default function PurchaseDetailsScreen() {
               </Text>
               <View style={styles.itemTracking}>
                 <Text style={[styles.trackingHeading, { color: colors.text }]}>
-                  Seguimiento del ítem
+                  Seguimiento del artículo
                 </Text>
                 {trackingLoading ? (
                   <Text style={{ color: colors.icon }}>Cargando seguimiento…</Text>
@@ -324,7 +324,7 @@ function TrackingLine({
 
 const styles = StyleSheet.create({
   content: { padding: 20, gap: 8 },
-  summary: { gap: 6, paddingBottom: 16 },
+  summary: { gap: 8, paddingBottom: 14 },
   title: { fontSize: 30, fontWeight: "700", letterSpacing: -0.4, marginBottom: 6 },
   sellerSection: { marginBottom: 12 },
   badges: { flexDirection: "row", flexWrap: "wrap", gap: 8 },

@@ -3,7 +3,7 @@ import { Loading } from "../loading";
 import { Button } from "../ui/button";
 import { Colors } from "../../constants/theme";
 import { useColorScheme } from "../../hooks/use-color-scheme";
-import { formatPrice } from "../../lib/format-price";
+import { CheckoutSummary } from "./checkout-summary";
 import { getPaymentProviderInfo } from "../../lib/payment-providers";
 import { Icon } from "@agestyles/icons";
 import type { HttpTypes } from "@medusajs/types";
@@ -48,9 +48,7 @@ export function PaymentStep({
       {/* Scrolls: the agent code can open below and the order summary must stay reachable. */}
       <ScrollView style={styles.contentWrapper} keyboardShouldPersistTaps="handled">
         <View style={styles.section}>
-          <Text style={[styles.sectionTitle, { color: colors.text }]}>
-            Seleccionar método de pago
-          </Text>
+          <Text style={[styles.sectionTitle, { color: colors.text }]}>Método de pago</Text>
 
           {loading ? (
             <Loading />
@@ -112,37 +110,7 @@ export function PaymentStep({
           <AgentCodeField cart={cart} onChanged={onCartChanged} />
 
           {/* Wide browsers already show «Tu pedido» beside the steps. */}
-          {isWideWeb ? null : (
-            <View style={[styles.summary, { borderColor: colors.icon + "30" }]}>
-              <Text style={[styles.summaryTitle, { color: colors.text }]}>Resumen de la orden</Text>
-              <View style={styles.summaryRow}>
-                <Text style={[styles.summaryLabel, { color: colors.text }]}>Subtotal</Text>
-                <Text style={[styles.summaryValue, { color: colors.text }]}>
-                  {formatPrice(cart.item_subtotal || 0, cart.currency_code)}
-                </Text>
-              </View>
-              {(cart.discount_total || 0) > 0 ? (
-                <View style={styles.summaryRow}>
-                  <Text style={[styles.summaryLabel, { color: colors.text }]}>Descuento</Text>
-                  <Text style={[styles.summaryValue, { color: colors.text }]}>
-                    -{formatPrice(cart.discount_total || 0, cart.currency_code)}
-                  </Text>
-                </View>
-              ) : null}
-              <View style={styles.summaryRow}>
-                <Text style={[styles.summaryLabel, { color: colors.text }]}>Envío</Text>
-                <Text style={[styles.summaryValue, { color: colors.text }]}>
-                  {formatPrice(cart.shipping_total || 0, cart.currency_code)}
-                </Text>
-              </View>
-              <View style={[styles.summaryRow, styles.totalRow, { borderTopColor: colors.border }]}>
-                <Text style={[styles.totalLabel, { color: colors.text }]}>Total</Text>
-                <Text style={[styles.totalValue, { color: colors.tint }]}>
-                  {formatPrice(cart.total, cart.currency_code)}
-                </Text>
-              </View>
-            </View>
-          )}
+          {isWideWeb ? null : <CheckoutSummary cart={cart} compact />}
         </View>
       </ScrollView>
 
@@ -176,7 +144,7 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   section: {
-    padding: 20,
+    padding: 16,
   },
   buttonContainer: {
     paddingHorizontal: 20,
@@ -184,16 +152,16 @@ const styles = StyleSheet.create({
     borderTopWidth: 1,
   },
   sectionTitle: {
-    fontSize: 20,
+    fontSize: 17,
     fontWeight: "700",
-    marginBottom: 20,
+    marginBottom: 12,
   },
   optionCard: {
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "center",
     padding: 16,
-    borderRadius: 8,
+    borderRadius: 14,
     borderWidth: 1,
     marginBottom: 12,
   },
@@ -210,44 +178,7 @@ const styles = StyleSheet.create({
   emptyText: {
     fontSize: 16,
     textAlign: "center",
-    padding: 20,
-  },
-  summary: {
-    borderWidth: 1,
-    borderRadius: 8,
     padding: 16,
-    marginTop: 20,
-    marginBottom: 20,
-  },
-  summaryTitle: {
-    fontSize: 18,
-    fontWeight: "700",
-    marginBottom: 12,
-  },
-  summaryRow: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    marginBottom: 8,
-  },
-  summaryLabel: {
-    fontSize: 14,
-  },
-  summaryValue: {
-    fontSize: 14,
-    fontWeight: "500",
-  },
-  totalRow: {
-    marginTop: 12,
-    paddingTop: 12,
-    borderTopWidth: 1,
-  },
-  totalLabel: {
-    fontSize: 18,
-    fontWeight: "700",
-  },
-  totalValue: {
-    fontSize: 20,
-    fontWeight: "700",
   },
   buttonRow: {
     flexDirection: "row",

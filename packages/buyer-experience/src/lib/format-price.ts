@@ -5,11 +5,12 @@
  */
 export function formatPrice(amount: number | undefined, currencyCode: string | undefined): string {
   if (amount === undefined || !currencyCode) {
-    return "N/A";
+    return "—";
   }
 
-  return new Intl.NumberFormat("en-US", {
+  return new Intl.NumberFormat("es-ES", {
     style: "currency",
+    currencyDisplay: "code",
     currency: currencyCode.toUpperCase(),
   }).format(amount);
 }

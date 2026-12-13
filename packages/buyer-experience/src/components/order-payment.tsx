@@ -193,7 +193,7 @@ export function OrderPayment({ order }: { order: Order }) {
       </Text>
       <KeyValueRow
         label="Importe de esta tienda"
-        value={`${formatPrice(order.total, order.currency_code)} ${order.currency_code.toUpperCase()}`}
+        value={formatPrice(order.total, order.currency_code)}
       />
       {maySend ? (
         <>

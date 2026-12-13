@@ -1,3 +1,4 @@
+import { PurchaseTotal } from "../../../../components/purchase-total";
 import { ProductDetail } from "../../../../components/product-detail";
 import { CartItem } from "../../../../components/cart-item";
 import { CartCoupon, plainCouponCode } from "../../../../components/cart-coupon";
@@ -76,12 +77,12 @@ export default function CartScreen() {
         keyExtractor={(item) => item.id}
         contentContainerStyle={styles.list}
         ListHeaderComponent={
-          // The header already says «Carrito»; only the count is new information.
-          <Text
-            style={{ color: color.muted, fontSize: 14, paddingHorizontal: 4, paddingBottom: 8 }}
-          >
-            {`${units} ${units === 1 ? "artículo" : "artículos"}`}
-          </Text>
+          <View style={styles.listHeading}>
+            <Icon name="shoppingBag" size={18} color={color.action} />
+            <Text
+              style={{ color: color.text, fontSize: 17, fontWeight: "700" }}
+            >{`${units} ${units === 1 ? "artículo" : "artículos"}`}</Text>
+          </View>
         }
         renderItem={({ item }) => {
           const id = item.product_id ?? item.variant?.product_id ?? item.variant?.product?.id;
@@ -132,11 +133,7 @@ export default function CartScreen() {
         {cart.shipping_total ? (
           <KeyValueRow label="Envío" value={formatPrice(cart.shipping_total, currency)} />
         ) : null}
-        <KeyValueRow
-          label="Total"
-          value={totalLines?.primary ?? formatPrice(cart.total, currency)}
-          emphasis
-        />
+        <PurchaseTotal value={totalLines?.primary ?? formatPrice(cart.total, currency)} />
         {cup ? (
           cupSource ? (
             <RateInfo text={cupSource}>
@@ -154,7 +151,7 @@ export default function CartScreen() {
         ) : null}
         <View style={[styles.actions, isWideWeb && styles.actionsWide]}>
           <Button
-            title="Seguir comprando"
+            title={isWideWeb ? "Seguir comprando" : "Ver catálogo"}
             variant="secondary"
             onPress={() => router.navigate(buyerHref("/(drawer)/(tabs)/(home)"))}
             style={styles.action}
@@ -201,6 +198,7 @@ const styles = StyleSheet.create({
   },
   summaryTitle: { fontSize: 18, fontWeight: "700", marginBottom: 8 },
   actionsWide: { flexDirection: "column-reverse" },
+  listHeading: { flexDirection: "row", gap: 8, alignItems: "center", marginBottom: 12 },
   list: { paddingHorizontal: 16, paddingTop: 16, paddingBottom: 24 },
   footer: {
     paddingHorizontal: 16,
@@ -209,7 +207,7 @@ const styles = StyleSheet.create({
     gap: 2,
     borderTopWidth: StyleSheet.hairlineWidth,
   },
-  cup: { fontSize: 12, textAlign: "right", marginBottom: 4 },
+  cup: { fontSize: 12, textAlign: "right", marginTop: 3 },
   cupSource: { fontSize: 11, textAlign: "right", marginBottom: 8 },
   actions: { flexDirection: "row", gap: 12, marginTop: 10 },
   action: { flex: 1 },

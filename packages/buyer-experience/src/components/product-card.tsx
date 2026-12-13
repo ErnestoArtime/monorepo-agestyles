@@ -10,7 +10,7 @@ import { PopWhen, PressScale, ProductTile, Reveal, useUiTheme } from "@agestyles
 import type { HttpTypes } from "@medusajs/types";
 import { useRouter, type Href } from "expo-router";
 import React from "react";
-import { StyleSheet, Text, View } from "react-native";
+import { StyleSheet, Text, useWindowDimensions, View } from "react-native";
 import { buyerPath } from "../config";
 
 interface ProductCardProps {
@@ -39,6 +39,10 @@ export const ProductCard = React.memo(function ProductCard({
   const [adding, setAdding] = React.useState<"idle" | "busy" | "done" | "error">("idle");
   const router = useRouter();
   const { color } = useUiTheme();
+  const { width, fontScale } = useWindowDimensions();
+  const compact = width / columns < 176 * fontScale;
+  const addInk =
+    adding === "done" ? color.success : adding === "error" ? color.error : color.onAction;
   const { selectedRegion } = useRegion();
   const money = useCurrency();
   const { isFavorite, toggleFavorite, ready } = useFavorites();
@@ -76,97 +80,98 @@ export const ProductCard = React.memo(function ProductCard({
       index={index % (columns * 3)}
       style={[styles.cell, { maxWidth: `${100 / columns}%` }]}
     >
-      <ProductTile
-        title={product.title ?? "Producto"}
-        price={
-          amount === undefined
-            ? "Consultar precio"
-            : (lines?.primary ?? formatPrice(amount, currency))
-        }
-        secondaryPrice={lines?.secondary ?? null}
-        store={
-          !hideStore && typeof product.metadata?.store_label === "string"
-            ? product.metadata.store_label
-            : null
-        }
-        imageUrl={imageUrl}
-        onPress={open}
-        accessory={
-          <PressScale
-            scaleTo={0.88}
-            accessibilityRole="button"
-            accessibilityLabel={
-              favorite
-                ? `Quitar ${product.title} de favoritos`
-                : `Guardar ${product.title} en favoritos`
-            }
-            accessibilityState={{ selected: favorite }}
-            disabled={!ready}
-            onPress={() => void toggleFavorite(product.id).catch(() => undefined)}
-            hitSlop={6}
-            style={[styles.favorite, { backgroundColor: color.surface, borderColor: color.border }]}
-          >
-            {/* A saved favourite is a filled red heart, as in the legacy catalog. */}
-            <PopWhen active={favorite}>
-              <Icon
-                name="heart"
-                size={18}
-                color={favorite ? color.error : color.muted}
-                fill={favorite ? color.error : "none"}
-              />
-            </PopWhen>
-          </PressScale>
-        }
-      />
-      <View style={styles.actions}>
-        {/* With one variant and one available offer «Agregar» adds it at once; otherwise it
+      <View style={[styles.panel, { backgroundColor: color.surface, borderColor: color.border }]}>
+        <ProductTile
+          title={product.title ?? "Producto"}
+          price={
+            amount === undefined
+              ? "Consultar precio"
+              : (lines?.primary ?? formatPrice(amount, currency))
+          }
+          secondaryPrice={lines?.secondary ?? null}
+          store={
+            !hideStore && typeof product.metadata?.store_label === "string"
+              ? product.metadata.store_label
+              : null
+          }
+          imageUrl={imageUrl}
+          onPress={open}
+          accessory={
+            <PressScale
+              scaleTo={0.88}
+              accessibilityRole="button"
+              accessibilityLabel={
+                favorite
+                  ? `Quitar ${product.title} de favoritos`
+                  : `Guardar ${product.title} en favoritos`
+              }
+              accessibilityState={{ selected: favorite }}
+              disabled={!ready}
+              onPress={() => void toggleFavorite(product.id).catch(() => undefined)}
+              hitSlop={6}
+              style={[
+                styles.favorite,
+                { backgroundColor: color.surface, borderColor: color.border },
+              ]}
+            >
+              {/* A saved favourite is a filled red heart, as in the legacy catalog. */}
+              <PopWhen active={favorite}>
+                <Icon
+                  name="heart"
+                  size={18}
+                  color={favorite ? color.error : color.muted}
+                  fill={favorite ? color.error : "none"}
+                />
+              </PopWhen>
+            </PressScale>
+          }
+        />
+        <View style={styles.actions}>
+          {/* With one variant and one available offer «Agregar» adds it at once; otherwise it
             opens the quick view to choose store, variant and quantity (as in the Catálogo). */}
-        <PressScale
-          scaleTo={0.95}
-          onPress={directOfferId ? () => void addDirect(directOfferId) : open}
-          disabled={adding === "busy"}
-          accessibilityRole="button"
-          accessibilityLabel={`Agregar ${product.title ?? "producto"} al carrito`}
-          style={({ pressed }: { pressed: boolean }) => [
-            styles.add,
-            {
-              borderColor: color.border,
-              backgroundColor:
-                adding === "done" ? color.successSoft : pressed ? color.placeholder : color.surface,
-            },
-          ]}
-        >
-          <PopWhen active={adding === "done"}>
-            <Icon
-              name={adding === "done" ? "check" : "shoppingBag"}
-              size={16}
-              color={adding === "done" ? color.success : color.text}
-            />
-          </PopWhen>
-          <Text
-            style={[
-              styles.addText,
+          <PressScale
+            scaleTo={0.95}
+            onPress={directOfferId ? () => void addDirect(directOfferId) : open}
+            disabled={adding === "busy"}
+            accessibilityRole="button"
+            accessibilityLabel={`Agregar ${product.title ?? "producto"} al carrito`}
+            style={({ pressed }: { pressed: boolean }) => [
+              styles.add,
               {
-                color:
-                  adding === "done" ? color.success : adding === "error" ? color.error : color.text,
+                borderColor: adding === "error" ? color.error : "transparent",
+                backgroundColor:
+                  adding === "done"
+                    ? color.successSoft
+                    : adding === "error"
+                      ? color.errorSoft
+                      : pressed
+                        ? color.actionHover
+                        : color.action,
               },
             ]}
           >
-            {adding === "busy"
-              ? "Agregando…"
-              : adding === "done"
-                ? "Añadido"
-                : adding === "error"
-                  ? "No se pudo"
-                  : "Agregar"}
-          </Text>
-        </PressScale>
-        {/* Next to «Agregar», not on the photo, so the image keeps all its detail. */}
-        <ShareButton
-          product={product}
-          price={amount === undefined ? undefined : formatPrice(amount, currency)}
-          variant="button"
-        />
+            {compact ? null : (
+              <PopWhen active={adding === "done"}>
+                <Icon name={adding === "done" ? "check" : "shoppingBag"} size={16} color={addInk} />
+              </PopWhen>
+            )}
+            <Text style={[styles.addText, { color: addInk }]}>
+              {adding === "busy"
+                ? "Agregando…"
+                : adding === "done"
+                  ? "Añadido"
+                  : adding === "error"
+                    ? "No se pudo"
+                    : "Agregar"}
+            </Text>
+          </PressScale>
+          {/* Next to «Agregar», not on the photo, so the image keeps all its detail. */}
+          <ShareButton
+            product={product}
+            price={amount === undefined ? undefined : formatPrice(amount, currency)}
+            variant="button"
+          />
+        </View>
       </View>
     </Reveal>
   );
@@ -174,21 +179,22 @@ export const ProductCard = React.memo(function ProductCard({
 
 const styles = StyleSheet.create({
   cell: { flex: 1, padding: 6 },
-  actions: { flexDirection: "row", gap: 8, marginTop: 8 },
+  panel: { flex: 1, borderRadius: 16, borderWidth: StyleSheet.hairlineWidth, padding: 7 },
+  actions: { flexDirection: "row", gap: 5, marginTop: 9 },
   add: {
     flex: 1,
-    minHeight: 40,
+    minHeight: 44,
     borderRadius: 10,
     borderWidth: 1,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
-    gap: 8,
+    gap: 4,
   },
-  addText: { fontSize: 14, fontWeight: "600" },
+  addText: { flexShrink: 1, textAlign: "center", fontSize: 13, fontWeight: "600" },
   favorite: {
-    width: 36,
-    height: 36,
+    width: 34,
+    height: 34,
     borderRadius: 18,
     borderWidth: StyleSheet.hairlineWidth,
     alignItems: "center",

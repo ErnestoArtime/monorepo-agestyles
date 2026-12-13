@@ -30,7 +30,7 @@ export const CartItem = React.memo(function CartItem({
     item.variant_title && item.variant_title !== "Default" ? item.variant_title : null;
 
   return (
-    <View style={[styles.row, { borderBottomColor: color.border }]}>
+    <View style={[styles.row, { borderColor: color.border, backgroundColor: color.surface }]}>
       <Pressable
         disabled={!onOpen}
         accessibilityRole={onOpen ? "button" : undefined}
@@ -58,9 +58,16 @@ export const CartItem = React.memo(function CartItem({
               {formatPrice(lineAmount(item), currencyCode)}
             </Text>
           </View>
-          {variant ? (
+          {variant || (item.quantity > 1 && item.unit_price != null) ? (
             <Text style={[styles.variant, { color: color.muted }]}>
-              Variante: <Text style={{ color: color.text, fontWeight: "600" }}>{variant}</Text>
+              {[
+                variant,
+                item.quantity > 1 && item.unit_price != null
+                  ? formatPrice(item.unit_price, currencyCode) + " c/u"
+                  : null,
+              ]
+                .filter(Boolean)
+                .join(" · ")}
             </Text>
           ) : null}
         </View>
@@ -91,8 +98,10 @@ const styles = StyleSheet.create({
   product: { flexDirection: "row", gap: 12, alignItems: "center" },
   row: {
     gap: 4,
-    paddingVertical: 14,
-    borderBottomWidth: StyleSheet.hairlineWidth,
+    padding: 10,
+    marginBottom: 10,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderRadius: 16,
   },
   thumb: {
     width: 64,
@@ -103,9 +112,9 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   info: { flex: 1, gap: 6 },
-  topLine: { flexDirection: "row", alignItems: "flex-start", gap: 12 },
-  title: { flex: 1, fontSize: 15, fontWeight: "600" },
-  price: { fontSize: 15, fontWeight: "600" },
+  topLine: { flexDirection: "row", alignItems: "flex-start", flexWrap: "wrap", gap: 6 },
+  title: { flexGrow: 1, flexBasis: 100, fontSize: 15, fontWeight: "600" },
+  price: { fontSize: 16, fontWeight: "700", fontVariant: ["tabular-nums"] },
   variant: { fontSize: 13 },
   actions: {
     paddingLeft: 76,

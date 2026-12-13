@@ -355,7 +355,7 @@ export function ProductDetail(
       {offers.length > 1 ? (
         <View style={styles.group}>
           {/* Each store in the list, and below it a link to the chosen one's page. */}
-          <Text style={[styles.groupTitle, { color: color.text }]}>Tienda</Text>
+          <Text style={[styles.groupTitle, { color: color.text }]}>Elige una tienda</Text>
           {offers.map((offer) => {
             const selected = selectedOffer?.id === offer.id;
             return (
@@ -363,17 +363,29 @@ export function ProductDetail(
                 key={offer.id}
                 onPress={() => setOfferId(offer.id)}
                 accessibilityRole="radio"
-                accessibilityState={{ selected }}
+                aria-checked={selected}
+                accessibilityState={{ checked: selected }}
                 style={[
                   styles.seller,
                   {
                     borderColor: selected ? color.action : color.border,
-                    backgroundColor: selected ? color.selectedSurface : color.surface,
+                    backgroundColor: selected ? color.action : color.surface,
                   },
                 ]}
               >
-                <Text style={[styles.sellerName, { color: color.text }]}>{offer.seller.name}</Text>
-                <Text style={[styles.sellerPrice, { color: color.text }]}>
+                <Icon
+                  name={selected ? "check" : "store"}
+                  size={17}
+                  color={selected ? color.onAction : color.muted}
+                />
+                <Text
+                  style={[styles.sellerName, { color: selected ? color.onAction : color.text }]}
+                >
+                  {offer.seller.name}
+                </Text>
+                <Text
+                  style={[styles.sellerPrice, { color: selected ? color.onAction : color.text }]}
+                >
                   {formatPrice(offer.price?.amount, offer.price?.currency_code ?? currency)}
                 </Text>
               </Pressable>
@@ -604,17 +616,19 @@ const styles = StyleSheet.create({
   error: { fontSize: 16, textAlign: "center" },
   body: { gap: 12 },
   gallery: { borderRadius: 14, overflow: "hidden" },
-  titleRow: { flexDirection: "row", alignItems: "flex-start", gap: 12 },
-  title: { flex: 1, fontSize: 20, lineHeight: 26, fontWeight: "600" },
-  priceBlock: { alignItems: "flex-end" },
-  price: { fontSize: 20, fontWeight: "700" },
+  titleRow: { gap: 6 },
+  title: { fontSize: 22, lineHeight: 28, fontWeight: "700", letterSpacing: -0.4 },
+  priceBlock: { flexDirection: "row", alignItems: "center", gap: 10, flexWrap: "wrap" },
+  price: { fontSize: 20, fontWeight: "700", fontVariant: ["tabular-nums"] },
   cup: { fontSize: 13, marginTop: 2 },
   cupSource: { fontSize: 11, marginTop: 1 },
   description: { fontSize: 14, lineHeight: 21 },
-  group: { gap: 10 },
+  group: { gap: 8 },
   groupTitle: { fontSize: 15, fontWeight: "600" },
   seller: {
-    minHeight: 52,
+    minHeight: 48,
+    gap: 9,
+    paddingVertical: 9,
     borderWidth: 1,
     borderRadius: 12,
     paddingHorizontal: 14,

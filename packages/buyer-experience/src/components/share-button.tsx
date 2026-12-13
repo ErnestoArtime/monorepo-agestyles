@@ -113,7 +113,7 @@ const styles = StyleSheet.create({
   },
   square: {
     width: 44,
-    minHeight: 40,
+    minHeight: 44,
     borderRadius: 10,
     borderWidth: 1,
     alignItems: "center",

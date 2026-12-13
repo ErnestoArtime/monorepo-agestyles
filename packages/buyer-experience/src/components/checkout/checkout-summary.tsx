@@ -1,3 +1,4 @@
+import { PurchaseTotal } from "../purchase-total";
 import type { HttpTypes } from "@medusajs/types";
 import { Card, KeyValueRow } from "@agestyles/ui-native";
 import { StyleSheet, Text, View } from "react-native";
@@ -5,12 +6,18 @@ import { Colors } from "../../constants/theme";
 import { useColorScheme } from "../../hooks/use-color-scheme";
 import { formatPrice, lineAmount } from "../../lib/format-price";
 
-/** The order at a glance beside the checkout steps on wide screens. */
-export function CheckoutSummary({ cart }: { cart: HttpTypes.StoreCart }) {
+/** One breakdown for the payment step and the wide checkout sidebar. */
+export function CheckoutSummary({
+  cart,
+  compact = false,
+}: {
+  cart: HttpTypes.StoreCart;
+  compact?: boolean;
+}) {
   const colors = Colors[useColorScheme() ?? "light"];
   const currency = cart.currency_code;
   return (
-    <Card style={styles.card}>
+    <Card style={[styles.card, compact ? styles.compact : styles.wide]}>
       <Text accessibilityRole="header" style={[styles.title, { color: colors.text }]}>
         Tu pedido
       </Text>
@@ -19,7 +26,7 @@ export function CheckoutSummary({ cart }: { cart: HttpTypes.StoreCart }) {
           <Text style={[styles.name, { color: colors.text }]} numberOfLines={2}>
             {item.quantity} × {item.product_title || item.title}
           </Text>
-          <Text style={{ color: colors.text }}>
+          <Text style={{ color: colors.text, fontWeight: "600", fontVariant: ["tabular-nums"] }}>
             {formatPrice(lineAmount(item, "total"), currency)}
           </Text>
         </View>
@@ -36,15 +43,17 @@ export function CheckoutSummary({ cart }: { cart: HttpTypes.StoreCart }) {
         />
       ) : null}
       <KeyValueRow label="Envío" value={formatPrice(cart.shipping_total ?? 0, currency)} />
-      <KeyValueRow label="Total" value={formatPrice(cart.total ?? 0, currency)} emphasis />
+      <PurchaseTotal value={formatPrice(cart.total ?? 0, currency)} />
     </Card>
   );
 }
 
 const styles = StyleSheet.create({
-  card: { width: 340, padding: 18, gap: 10 },
+  card: { padding: 16, gap: 8 },
+  wide: { width: 340 },
+  compact: { marginVertical: 12 },
   title: { fontSize: 18, fontWeight: "700" },
-  line: { flexDirection: "row", justifyContent: "space-between", gap: 12 },
+  line: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 12 },
   name: { flex: 1, fontSize: 14 },
   divider: { height: StyleSheet.hairlineWidth },
 });

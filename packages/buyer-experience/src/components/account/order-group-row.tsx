@@ -30,19 +30,22 @@ export function OrderGroupRow({ group }: { group: BuyerOrderGroup }) {
         <Text style={[styles.orderName, { color: color.text }]}>
           Compra #{group.display_id ?? group.id}
         </Text>
-        <Text style={{ color: color.muted }}>{formatDate(group.created_at)}</Text>
+        <StatusBadge label={status.label} tone={status.tone} icon={status.icon} />
       </View>
       <View style={styles.rowLine}>
         <Icon name="store" size={16} color={color.muted} />
-        <Text style={{ color: color.text, flexShrink: 1 }} numberOfLines={1}>
+        <Text style={{ color: color.text, flexShrink: 1 }} numberOfLines={2}>
           {group.orders.map((order) => order.seller?.name ?? "Tienda").join(" · ")}
         </Text>
       </View>
-      <View style={styles.rowHeading}>
-        <Text style={[styles.total, { color: color.text }]}>
-          {formatPrice(group.total, currency)}
-        </Text>
-        <StatusBadge label={status.label} tone={status.tone} icon={status.icon} />
+      <View style={[styles.rowHeading, styles.footer, { borderColor: color.border }]}>
+        <Text style={{ color: color.muted, fontSize: 13 }}>{formatDate(group.created_at)}</Text>
+        <View style={styles.rowLine}>
+          <Text style={[styles.total, { color: color.text }]}>
+            {formatPrice(group.total, currency)}
+          </Text>
+          <Icon name="chevronRight" color={color.action} size={16} />
+        </View>
       </View>
     </Card>
   );
@@ -50,12 +53,14 @@ export function OrderGroupRow({ group }: { group: BuyerOrderGroup }) {
 
 const styles = StyleSheet.create({
   rowLine: { flexDirection: "row", alignItems: "center", gap: 6 },
+  footer: { paddingTop: 9, borderTopWidth: StyleSheet.hairlineWidth },
   rowHeading: {
+    flexWrap: "wrap",
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "center",
-    gap: 12,
+    gap: 6,
   },
-  orderName: { fontSize: 16, fontWeight: "600", flexShrink: 1 },
-  total: { fontSize: 16, fontWeight: "600" },
+  orderName: { fontSize: 17, fontWeight: "700", flexShrink: 1 },
+  total: { fontSize: 17, fontWeight: "700" },
 });

@@ -1,3 +1,4 @@
+import { Icon } from "@agestyles/icons";
 import {
   completeCart,
   listShippingOptions,
@@ -395,21 +396,21 @@ export default function CheckoutScreen() {
           accessibilityRole="progressbar"
           accessibilityLabel={`Paso ${stepIndex + 1} de 3: ${STEP_LABELS[currentStep]}`}
         >
-          <Text style={[styles.stepCaption, { color: colors.icon }]}>
-            Paso {stepIndex + 1} de 3
-          </Text>
-          <Text style={[styles.stepTitle, { color: colors.text }]}>{STEP_LABELS[currentStep]}</Text>
-          <View style={styles.segments}>
-            {STEP_ORDER.map((step, index) => (
-              <View
-                key={step}
-                style={[
-                  styles.segment,
-                  { backgroundColor: index <= stepIndex ? colors.tint : colors.border },
-                ]}
-              />
-            ))}
-          </View>
+          {STEP_ORDER.map((step, index) => {
+            const current = step === currentStep,
+              done = index < stepIndex;
+            const ink = current ? colors.onTint : done ? colors.success : colors.icon;
+            return (
+              <View key={step} style={[styles.stage, current && { backgroundColor: colors.tint }]}>
+                {done ? (
+                  <Icon name="check" size={16} color={ink} />
+                ) : (
+                  <Text style={[styles.number, { color: ink }]}>{index + 1}</Text>
+                )}
+                <Text style={[styles.stageLabel, { color: ink }]}>{STEP_LABELS[step]}</Text>
+              </View>
+            );
+          })}
         </View>
 
         <View style={styles.content}>
@@ -495,16 +496,26 @@ const styles = StyleSheet.create({
     padding: 20,
   },
   steps: {
-    paddingHorizontal: 16,
-    paddingTop: 16,
-    paddingBottom: 14,
-    gap: 4,
+    flexDirection: "row",
+    paddingHorizontal: 12,
+    paddingVertical: 10,
     borderBottomWidth: StyleSheet.hairlineWidth,
   },
-  stepCaption: { fontSize: 13 },
-  stepTitle: { fontSize: 28, fontWeight: "700", letterSpacing: -0.4 },
-  segments: { flexDirection: "row", gap: 6, marginTop: 8 },
-  segment: { flex: 1, height: 4, borderRadius: 2 },
+  stage: {
+    flex: 1,
+    minHeight: 40,
+    paddingHorizontal: 3,
+    paddingVertical: 5,
+    borderRadius: 12,
+    flexDirection: "row",
+    flexWrap: "wrap",
+    alignContent: "center",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 5,
+  },
+  stageLabel: { fontSize: 14, fontWeight: "600", textAlign: "center", flexShrink: 1 },
+  number: { fontSize: 13, fontWeight: "700" },
   content: {
     flex: 1,
   },
