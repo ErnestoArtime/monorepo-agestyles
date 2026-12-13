@@ -35,8 +35,12 @@ config.resolver.resolveRequest = (context, moduleName, platform) => {
       platform,
     );
   }
+  // React Native Web can resolve a different react-dom peer through pnpm.
+  // Keep the entire web renderer on the app's exact React version.
+  const webRenderer =
+    platform === "web" && ["react", "react-dom"].includes(packageName(moduleName));
   const target =
-    fromSharedPackage && isAppLibrary(moduleName)
+    webRenderer || (fromSharedPackage && isAppLibrary(moduleName))
       ? { ...context, originModulePath: appOrigin }
       : context;
   return context.resolveRequest(target, moduleName, platform);
