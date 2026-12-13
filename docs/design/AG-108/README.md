@@ -4,10 +4,12 @@
 
 ## Compartir
 
-Tres propuestas para las dos vistas. La ubicación actual se mantiene en el código hasta elegir una. Son montajes en React Native Web a 390 px con el componente de compartir, la información de producto y controles simulados. Las fotos y los precios se mantienen iguales para poder comparar las posiciones.
+**Opción B aplicada en la vista rápida y la ficha completa.** El botón permanece a la derecha del título. Ejemplos con nombre largo a 320 px en [vista rápida](final-titulo-rapida-320-light.png) y [ficha completa](final-titulo-ficha-320-light.png).
+
+Se conservan las tres propuestas para comparar. Son montajes en React Native Web a 390 px con el componente de compartir, la información de producto y controles simulados. Las fotos y los precios se mantienen iguales para poder comparar las posiciones.
 
 - **A · Sobre la foto.** Deja todo el ancho al título. Puede tapar detalles del producto o quedar cerca del cierre de la vista rápida.
-- **B · Junto al título.** Recomendada para ambas vistas. Identifica el producto que se comparte, deja libre la foto y conserva el espacio de las dos monedas.
+- **B · Junto al título.** Elegida para ambas vistas. Identifica el producto que se comparte, deja libre la foto y conserva el espacio de las dos monedas.
 - **C · Junto al precio.** El texto «Compartir» explica la acción. En pantallas estrechas o con importes largos puede necesitar otra línea.
 
 ### Vista rápida · Claro

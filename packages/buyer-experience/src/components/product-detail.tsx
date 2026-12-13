@@ -306,9 +306,16 @@ export function ProductDetail(
   const info = product ? (
     <>
       <View style={styles.titleRow}>
-        <Text style={[styles.title, (wide || dialog) && styles.titleWide, { color: color.text }]}>
-          {product.title}
-        </Text>
+        <View style={styles.heading}>
+          <Text style={[styles.title, (wide || dialog) && styles.titleWide, { color: color.text }]}>
+            {product.title}
+          </Text>
+          <ShareButton
+            product={product}
+            price={price === undefined ? undefined : formatPrice(price, currency)}
+            variant="button"
+          />
+        </View>
         <View style={styles.priceBlock}>
           {offersLoading ? (
             <View style={[styles.priceSkeleton, { backgroundColor: color.placeholder }]} />
@@ -396,12 +403,6 @@ export function ProductDetail(
       ) : (
         storeRow
       )}
-      {/* Comparing is hidden while the catalog has few products with technical features. */}
-      <ShareButton
-        product={product}
-        price={price === undefined ? undefined : formatPrice(price, currency)}
-        variant="label"
-      />
     </>
   ) : null;
 
@@ -617,7 +618,15 @@ const styles = StyleSheet.create({
   body: { gap: 12 },
   gallery: { borderRadius: 14, overflow: "hidden" },
   titleRow: { gap: 6 },
-  title: { fontSize: 22, lineHeight: 28, fontWeight: "700", letterSpacing: -0.4 },
+  heading: { flexDirection: "row", alignItems: "center", gap: 6 },
+  title: {
+    flex: 1,
+    minWidth: 0,
+    fontSize: 22,
+    lineHeight: 28,
+    fontWeight: "700",
+    letterSpacing: -0.4,
+  },
   priceBlock: { flexDirection: "row", alignItems: "center", gap: 10, flexWrap: "wrap" },
   price: { fontSize: 20, fontWeight: "700", fontVariant: ["tabular-nums"] },
   cup: { fontSize: 13, marginTop: 2 },

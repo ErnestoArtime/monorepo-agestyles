@@ -78,7 +78,7 @@ Estados: `pendiente` · `en curso` · `bloqueada` · `hecha · revisión pendien
 
 | ID | Prioridad | Tarea | Responsable | Depende de | Notas |
 |---|---|---|---|---|---|
-| AG-108 | P1 | Tienda · catálogo, ficha, carrito, pago y pedidos con comparativas | codex | en curso · aplicar Compartir B | [50 capturas comparativas y 12 vistas de Compartir](./design/AG-108/README.md). Pendientes elección de Compartir, validación nativa y publicación. |
+| AG-108 | P1 | Tienda · catálogo, ficha, carrito, pago y pedidos con comparativas | codex | verificada en web aislada | [Compartir B junto al título en ambas vistas](./design/AG-108/README.md#compartir). Pendientes validación nativa y publicación. |
 | AG-107 | P1 | Diseño de Productos, Pedidos e Inventario en Negocio y portada de Tienda con comparativas web | codex | verificada en web aislada | Carrusel intermedio con foto completa y degradado. [56 capturas](./design/AG-107/README.md#portada) con filtros y portada en ambos temas. Pendientes validación nativa y publicación. |
 | AG-106 | P1 | Jerarquía visual de Resumen, Análisis y Equipo de Negocio con galería web comparativa | codex | verificada en web aislada | 503f129 y ajuste sin lazo · [34 capturas y comparativas](./design/AG-106/README.md). Pendientes validación nativa y publicación. |
 | AG-105 | P1 | Unificar cabeceras, mejorar Equipo y Análisis, rendimiento y pruebas Android AG-102/104 | codex | UI verificada · validación nativa y fluidez pendientes | 60cd009, 32084a0, c51c2e5. [Comparación Android](./design/AG-103-auditoria-visual-android.md) en 3 anchos y 2 temas. CI 49060623642 correcta. |
