@@ -2,11 +2,7 @@ import type { AuthenticatedMedusaRequest, MedusaResponse } from "@medusajs/frame
 import { MedusaError } from "@medusajs/framework/utils";
 import { z } from "zod";
 import { AGESTYLES_EVENTS, emitAgestylesEventSafely } from "../../../../../lib/notifications";
-import type { ManualPaymentsService, ManualPaymentRecord } from "@agestyles/manual-payments";
-
-type ManualPayments = ManualPaymentsService & {
-  rejectPayment(id: string, reason: string, reviewedBy: string): Promise<ManualPaymentRecord>;
-};
+import type { ManualPaymentsService } from "@agestyles/manual-payments";
 
 /**
  * Route-level shape for a rejection. The 3–240 character range mirrors
@@ -28,15 +24,17 @@ export async function POST(req: AuthenticatedMedusaRequest, res: MedusaResponse)
   }
   const body = parsed.data;
 
-  const service = req.scope.resolve("agestylesManualPayments") as unknown as ManualPayments;
-  const rejected = await service.rejectPayment(
+  const service = req.scope.resolve<ManualPaymentsService>("agestylesManualPayments");
+  const { payment: rejected, changed } = await service.reviewPayment(
     req.params.id,
-    body.reason,
     req.auth_context.actor_id,
+    { status: "rejected", reason: body.reason },
   );
-  await emitAgestylesEventSafely(req.scope, AGESTYLES_EVENTS.PAYMENT_REJECTED, {
-    payment_id: rejected.id,
-    order_id: rejected.order_id,
-  });
+  if (changed) {
+    await emitAgestylesEventSafely(req.scope, AGESTYLES_EVENTS.PAYMENT_REJECTED, {
+      payment_id: rejected.id,
+      order_id: rejected.order_id,
+    });
+  }
   res.json({ manual_payment: rejected });
 }

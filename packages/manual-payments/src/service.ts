@@ -1,4 +1,10 @@
-import { MedusaError, MedusaService } from "@medusajs/framework/utils";
+import type { Context } from "@medusajs/framework/types";
+import {
+  InjectTransactionManager,
+  MedusaContext,
+  MedusaError,
+  MedusaService,
+} from "@medusajs/framework/utils";
 import ManualPayment from "./models/manual-payment";
 import {
   ManualPaymentValidationError,
@@ -104,64 +110,57 @@ class ManualPaymentsService extends MedusaService({ ManualPayment }) {
     return paymentSummary(created);
   }
 
-  /** Idempotent: verifying a verified proof returns it unchanged. */
-  async verifyPayment(
+  // The transaction spans the status read and the Medusa write, even across API replicas.
+  @InjectTransactionManager()
+  async reviewPayment(
     paymentId: string,
     reviewedBy: string,
-    reviewedAt: Date = new Date(),
-  ): Promise<ManualPaymentRecord> {
-    const payment = await this.retrievePayment(paymentId);
-    if (payment.status === "verified") return payment;
-    if (payment.status === "rejected") {
-      notAllowed(`Payment proof ${paymentId} was rejected and cannot be verified.`);
+    decision: { status: "verified" } | { status: "rejected"; reason: string },
+    @MedusaContext() context: Context = {},
+  ): Promise<{ payment: ManualPaymentRecord; changed: boolean }> {
+    const manager = context.transactionManager as {
+      execute(sql: string, values: string[]): Promise<{ status: string; order_id: string }[]>;
+    };
+    const [proof] = await manager.execute(
+      "select status, order_id from agestyles_manual_payment where id = ? and deleted_at is null for update",
+      [paymentId],
+    );
+    if (!proof) notFound(`Payment proof ${paymentId} was not found.`);
+    if (proof.status === decision.status) {
+      const current = await this.retrieveManualPayment(
+        paymentId,
+        { select: PAYMENT_FIELDS },
+        context,
+      );
+      return { payment: paymentSummary(current), changed: false };
     }
-    const reviewer = this.runValidation(() => {
-      if (typeof reviewedBy !== "string" || !reviewedBy.trim()) {
-        throw new ManualPaymentValidationError("reviewedBy is required.");
-      }
-      return reviewedBy.trim();
-    });
-
-    const updated = await this.updateManualPayments({
-      id: paymentId,
-      status: "verified",
-      reviewed_by: reviewer,
-      reviewed_at: reviewedAt,
-      rejection_reason: null,
-    });
-    return paymentSummary(updated);
-  }
-
-  /** Idempotent: rejecting a rejected proof returns it unchanged. */
-  async rejectPayment(
-    paymentId: string,
-    reason: string,
-    reviewedBy: string,
-    reviewedAt: Date = new Date(),
-  ): Promise<ManualPaymentRecord> {
-    const payment = await this.retrievePayment(paymentId);
-    if (payment.status === "rejected") return payment;
-    if (payment.status === "verified") {
-      notAllowed(`Payment proof ${paymentId} was verified and cannot be rejected.`);
+    if (proof.status !== "pending") notAllowed("El comprobante ya tiene otra decisión.");
+    if (typeof reviewedBy !== "string" || !reviewedBy.trim()) invalid("reviewedBy is required.");
+    if (decision.status !== "verified" && decision.status !== "rejected")
+      invalid("Invalid decision.");
+    if (decision.status === "verified") {
+      // Cancellation can race with the route's amount check. Never write to the core table.
+      const [order] = await manager.execute(
+        'select status, id as order_id from "order" where id = ? and deleted_at is null for share',
+        [proof.order_id],
+      );
+      if (!order) notFound("No se encontró el pedido.");
+      if (order.status === "canceled") notAllowed("Este pedido está cancelado.");
     }
-    const normalized = this.runValidation(() => ({
-      reason: validateRejectionReason(reason),
-      reviewer:
-        typeof reviewedBy === "string" && reviewedBy.trim()
-          ? reviewedBy.trim()
-          : (() => {
-              throw new ManualPaymentValidationError("reviewedBy is required.");
-            })(),
-    }));
-
-    const updated = await this.updateManualPayments({
-      id: paymentId,
-      status: "rejected",
-      reviewed_by: normalized.reviewer,
-      reviewed_at: reviewedAt,
-      rejection_reason: normalized.reason,
-    });
-    return paymentSummary(updated);
+    const updated = await this.updateManualPayments(
+      {
+        id: paymentId,
+        status: decision.status,
+        reviewed_by: reviewedBy.trim(),
+        reviewed_at: new Date(),
+        rejection_reason:
+          decision.status === "rejected"
+            ? this.runValidation(() => validateRejectionReason(decision.reason))
+            : null,
+      },
+      context,
+    );
+    return { payment: paymentSummary(updated), changed: true };
   }
 
   async retrievePayment(paymentId: string): Promise<ManualPaymentRecord> {

@@ -12,6 +12,7 @@ import {
 } from "../api/store/orders/[id]/manual-payments/route";
 import { GET as adminReceipt } from "../api/admin/manual-payments/[id]/receipt/route";
 import { GET as adminList } from "../api/admin/manual-payments/route";
+import { AGESTYLES_EVENTS, notificationsService } from "../lib/notifications";
 import { POST as adminVerify } from "../api/admin/manual-payments/[id]/verify/route";
 import { POST as adminReject } from "../api/admin/manual-payments/[id]/reject/route";
 
@@ -251,20 +252,45 @@ export default async function verifyManualPayments({ container }: ExecArgs) {
       "rejection without a reason must fail",
     );
 
-    const rejectedRes = createResponse();
-    await adminReject(
-      request(container, {
-        params: { id: first.id },
-        actorId: "user_admin",
-        body: { reason: "Comprobante ilegible" },
-      }),
-      rejectedRes.res,
-    );
-    const rejected = (rejectedRes.state.body as { manual_payment: ManualPaymentRecord })
-      .manual_payment;
+    async function race(id: string, action: "verify" | "reject") {
+      const route = action === "verify" ? adminVerify : adminReject;
+      const results = await Promise.all(
+        ["user_admin", "user_other"].map(async (actorId) => {
+          const response = createResponse();
+          await route(
+            request(container, {
+              params: { id },
+              actorId,
+              actorType: "user",
+              body: action === "verify" ? {} : { reason: "Comprobante ilegible" },
+            }),
+            response.res,
+          );
+          return (response.state.body as { manual_payment: ManualPaymentRecord }).manual_payment;
+        }),
+      );
+      assert.ok(["user_admin", "user_other"].includes(results[0].reviewed_by ?? ""));
+      assert.equal(results[0].reviewed_by, results[1].reviewed_by);
+      assert.equal(String(results[0].reviewed_at), String(results[1].reviewed_at));
+      const name =
+        action === "verify" ? AGESTYLES_EVENTS.PAYMENT_VERIFIED : AGESTYLES_EVENTS.PAYMENT_REJECTED;
+      const outbox = notificationsService(container) as unknown as {
+        listEventOutboxes(
+          filter: { name: string },
+          config: { take: number },
+        ): Promise<{ data: { payment_id: string } }[]>;
+      };
+      const events = await outbox.listEventOutboxes({ name }, { take: 1000 });
+      assert.equal(
+        events.filter((event) => event.data.payment_id === id).length,
+        1,
+        "one review event per proof",
+      );
+      return results[0];
+    }
+    const rejected = await race(first.id, "reject");
     assert.equal(rejected.status, "rejected");
     assert.equal(rejected.rejection_reason, "Comprobante ilegible");
-    assert.equal(rejected.reviewed_by, "user_admin");
 
     // After a rejection the buyer can attach a photo to a replacement proof.
     const receiptImage = await sharp({
@@ -318,19 +344,9 @@ export default async function verifyManualPayments({ container }: ExecArgs) {
     assert.equal(stored.width, 200);
 
     // Verification reconciles amount and currency with the order.
-    const verifiedRes = createResponse();
-    await adminVerify(
-      request(container, {
-        params: { id: second.id },
-        actorId: "user_admin",
-      }),
-      verifiedRes.res,
-    );
-    const verified = (verifiedRes.state.body as { manual_payment: ManualPaymentRecord })
-      .manual_payment;
+    const verified = await race(second.id, "verify");
     assert.equal(verified.status, "verified");
     assert.ok(verified.reviewed_at);
-    assert.equal(verified.reviewed_by, "user_admin");
 
     // Verifying again is idempotent; rejecting a verified proof is not allowed.
     const alreadyVerified = createResponse();
@@ -388,6 +404,7 @@ export default async function verifyManualPayments({ container }: ExecArgs) {
         privateReceiptImageVerified: true,
         verifiedMatchesOrder: true,
         verifyIdempotent: true,
+        concurrentReviewsSingleEvent: true,
         verifiedCannotBeRejected: true,
       }),
     );

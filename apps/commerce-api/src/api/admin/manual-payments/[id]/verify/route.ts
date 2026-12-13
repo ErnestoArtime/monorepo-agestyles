@@ -2,16 +2,7 @@ import type { AuthenticatedMedusaRequest, MedusaResponse } from "@medusajs/frame
 import { MedusaError, Modules } from "@medusajs/framework/utils";
 import { AGESTYLES_EVENTS, emitAgestylesEventSafely } from "../../../../../lib/notifications";
 import { assertCupProof } from "../../../../../lib/order-settlement";
-import {
-  assertPaymentMatchesOrder,
-  type ManualPaymentsService,
-  type ManualPaymentRecord,
-} from "@agestyles/manual-payments";
-
-type ManualPayments = ManualPaymentsService & {
-  retrievePayment(id: string): Promise<ManualPaymentRecord>;
-  verifyPayment(id: string, reviewedBy: string): Promise<ManualPaymentRecord>;
-};
+import { assertPaymentMatchesOrder, type ManualPaymentsService } from "@agestyles/manual-payments";
 
 type OrderServiceLike = {
   retrieveOrder(
@@ -35,7 +26,7 @@ type OrderServiceLike = {
  * or rejected at submit time instead.
  */
 export async function POST(req: AuthenticatedMedusaRequest, res: MedusaResponse) {
-  const service = req.scope.resolve("agestylesManualPayments") as unknown as ManualPayments;
+  const service = req.scope.resolve<ManualPaymentsService>("agestylesManualPayments");
   const payment = await service.retrievePayment(req.params.id);
 
   // A retry is a read of a completed review, even if the order was canceled later.
@@ -72,10 +63,16 @@ export async function POST(req: AuthenticatedMedusaRequest, res: MedusaResponse)
     );
   }
 
-  const verified = await service.verifyPayment(payment.id, req.auth_context.actor_id);
-  await emitAgestylesEventSafely(req.scope, AGESTYLES_EVENTS.PAYMENT_VERIFIED, {
-    payment_id: payment.id,
-    order_id: payment.order_id,
-  });
+  const { payment: verified, changed } = await service.reviewPayment(
+    req.params.id,
+    req.auth_context.actor_id,
+    { status: "verified" },
+  );
+  if (changed) {
+    await emitAgestylesEventSafely(req.scope, AGESTYLES_EVENTS.PAYMENT_VERIFIED, {
+      payment_id: payment.id,
+      order_id: payment.order_id,
+    });
+  }
   res.json({ manual_payment: verified });
 }
