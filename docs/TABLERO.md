@@ -78,7 +78,7 @@ Estados: `pendiente` · `en curso` · `bloqueada` · `hecha · revisión pendien
 
 | ID | Prioridad | Tarea | Responsable | Depende de | Notas |
 |---|---|---|---|---|---|
-| AG-113 | P1 | Tienda · pestaña activa, actualización de portada y propuestas de menú | codex | implementada · B+C lateral con moneda y versión al pie | [Capturas y pruebas](design/AG-113/README.md). Pendientes publicación y prueba Android. |
+| AG-113 | P1 | Tienda · pestaña activa, actualización de portada y propuestas de menú | codex | despliegue en curso · B+C lateral con moneda y versión al pie | [Capturas y pruebas](design/AG-113/README.md). Pendientes publicación y prueba Android. |
 | AG-112 | P1 | Publicar Tienda y Negocio web y OTA compatibles del piloto Android | codex | hecha · revisión pendiente | Web y piloto opcional publicados. [Capturas](design/AG-112/README.md). Pendiente Android físico. |
 | AG-111 | P1 | Negocio y Administración · modernizar navegación, formularios, directorios y estados con galería | codex | verificada en web aislada | 3024c88 · [83 capturas](./design/AG-111/README.md). Publicada en AG-112. Pendiente validación nativa. POS aparcado. |
 | AG-110 | P1 | Tienda · completar revisión visual de rutas, navegación y detalle comercial | codex | hecho | e53fe54 · [75 capturas](design/AG-110/README.md), 14 pruebas, tipos y contraste. Pendiente validación nativa en AG-85. |
