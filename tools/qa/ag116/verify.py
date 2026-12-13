@@ -1,6 +1,8 @@
 """AG-116: only a new Android AVD with airplane mode and a private adb reverse."""
-import json, re, subprocess, time, unicodedata, urllib.request, xml.etree.ElementTree as ET
+import sys, json, re, subprocess, time, unicodedata, urllib.request, xml.etree.ElementTree as ET
 from pathlib import Path
+mode=sys.argv[1]
+assert mode in ['control','treatment']
 SERIAL='emulator-5554'
 PKG='com.eavlabs.agestyles.buyerlab'
 def adb(*args, raw=False):
@@ -37,16 +39,12 @@ def tap(n):
     time.sleep(1)
 def enter(pattern,value):
     if pattern=='municipio':
-        # React Native marks its TextInput as role=combobox on Android.
-        targets=[n for n in tree() if 'municipio' in label(n) and n.get('class')!='android.widget.TextView']
-        if targets:
-            tap(max(targets,key=lambda n:bounds(n)[1]))
-        else:
-            # On the fixed Pixel 6 1080x2340, locate the visible field under its label.
-            l,t,r,b=bounds(locate('municipio de la habana'))
-            assert 990<b<1650
-            sh('input','tap','470',b+70)
-            time.sleep(1)
+        # Baseline Pixel 6 at fontScale=1: tap the field below the actual visible label.
+        labels=[n for n in tree() if n.get('class')=='android.widget.TextView' and norm(n.get('text','')).strip()=='municipio de la habana']
+        y=bounds(labels[0])[3]+70 if len(labels)==1 else 1380
+        assert 1190<y<1570
+        sh('input','tap','470',y)
+        time.sleep(1)
     else:
         tap(locate(pattern,True))
     sh('input','text',value.replace(' ','%s'))
@@ -62,7 +60,7 @@ def capture(name):
     verify_process()
     png=adb('exec-out','screencap','-p',raw=True)
     assert png.startswith(b'\x89PNG') and len(png)>10000
-    Path('capturas',name+'.png').write_bytes(png)
+    Path('capturas',mode+'-'+name+'.png').write_bytes(png)
 def scale(value):
     sh('settings','put','system','font_scale',value)
     time.sleep(4)
@@ -74,15 +72,23 @@ def check_form(value):
     editable=[norm(n.get('text','')).strip() for n in ns if n.get('class')=='android.widget.EditText']
     assert 'calle qa 116' in editable, 'Calle de prueba ausente a '+value
     assert not any('sugerencias' in label(n) for n in ns), 'Cerrar sugerencias del municipio'
-    # The combobox can map to a generic View or Button, not only EditText.
-    assert any(re.search(r'\bplaya\b',label(n)) for n in ns), 'Municipio ausente a '+value
+    expected='ag116:'+str(round(float(value)*100))+':1:1:1'
+    if not any(expected in label(n) for n in ns):
+        failures.append('No coincide '+expected+' con '+str([label(n) for n in ns if 'ag116:' in label(n)]))
+        print('FAIL',failures[-1],flush=True)
     assert counts()["cart"]==1 and counts()["rejected_writes"]==0, 'Se recreó la cesta o hubo un envío'
-    print('PASS: dirección y municipio editables intactos a '+value+'; sin envío',flush=True)
+    if not failures: print('PASS: dirección y municipio editables intactos a '+value+'; sin envío',flush=True)
 assert sh('getprop','ro.kernel.qemu')=='1'
 assert sh('settings','get','global','airplane_mode_on')=='1'
 assert sh('pm','path',PKG).startswith('package:')
 assert counts()==dict(cart=0,catalog=0,rejected_writes=0)
-Path('capturas').mkdir()
+Path('capturas').mkdir(exist_ok=True)
+def events():
+    data=adb('logcat','-d','-v','raw','--pid='+pid,'AG116Activity:I','*:S')
+    rows=[line for line in data.splitlines() if re.fullmatch(r'(created|changed):[0-9]+:[.0-9]+',line.strip())]
+    print(mode, 'lifecycle:',rows,flush=True)
+    return rows
+failures=[]
 initial=sh('settings','get','system','font_scale')
 try:
     scale('1.0')
@@ -105,6 +111,7 @@ try:
     locate('4 articulos')
     capture('03-carrito')
     tap(locate('ir a pagar'))
+    time.sleep(3)
     capture('04-entrega')
     enter('direccion|calle, numero','Calle QA 116')
     enter('municipio','Playa')
@@ -115,9 +122,20 @@ try:
     time.sleep(2)
     before=counts()
     assert before['cart']==1 and before['catalog']>=1 and before['rejected_writes']==0, before
-    for value in ['1.0','1.15','1.30','1.50','1.00']:
+    check_form('1.0')
+    first=events()
+    assert len([x for x in first if x.startswith('created:')])==1
+    for value in ['1.15','1.30','1.50','1.00']:
         scale(value)
+        trail=events()
+        if mode=='control':
+            capture('entrega-'+value)
+            print('CONTROL: Activity recreada=',len([x for x in trail if x.startswith('created:')])>1,'catalogo visible=',any('meridian' in label(n) for n in tree()),flush=True)
+            assert not failures, failures
+            sys.exit(0)
         check_form(value)
+        assert len([x for x in trail if x.startswith('created:')])==1, 'Activity recreada'
+        assert any(x.startswith('changed:') and float(x.split(':')[2])==float(value) for x in trail)
     sh('input','keyevent','KEYCODE_BACK')
     time.sleep(2)
     locate('meridian a2')
@@ -125,6 +143,7 @@ try:
     locate('4 articulos')
     capture('05-carrito-final')
     assert counts()['cart']==1 and counts()['rejected_writes']==0
+    assert not failures, failures
     print('PASS: carrito sintético Meridian 3+1 conservado, sin checkout enviado')
 finally:
     if 'pid' in globals() and sh('pidof',PKG)==pid:

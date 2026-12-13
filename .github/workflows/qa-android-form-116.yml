@@ -81,6 +81,10 @@ jobs:
           PY
               keytool -genkeypair -keystore app/fixture.keystore -storepass android -keypass android -alias androiddebugkey -keyalg RSA -keysize 2048 -validity 2 -dname "CN=Disposable QA"
               mv app/fixture.keystore app/debug.keystore
+              python3 ../../../tools/qa/ag116/instrument.py control
+              bash gradlew :app:assembleRelease -PreactNativeArchitectures=x86_64 --max-workers=2 -Dorg.gradle.jvmargs="-Xmx3072m -XX:MaxMetaspaceSize=768m"
+              cp app/build/outputs/apk/release/app-release.apk "$RUNNER_TEMP/control.apk"
+              python3 ../../../tools/qa/ag116/instrument.py treatment
               bash gradlew :app:assembleRelease -PreactNativeArchitectures=x86_64 --max-workers=2 -Dorg.gradle.jvmargs="-Xmx3072m -XX:MaxMetaspaceSize=768m"
               apk=app/build/outputs/apk/release/app-release.apk
               expected=$(keytool -exportcert -alias androiddebugkey -keystore app/debug.keystore -storepass android | sha256sum | cut -d' ' -f1)
@@ -121,11 +125,11 @@ jobs:
           done
           exit 1
       - name: Cesta precargada y borrador sin enviar en Tienda (sin Medusa ni red exterior)
-        timeout-minutes: 8
+        timeout-minutes: 12
         run: |
           set -euo pipefail
           export PATH="$ANDROID_HOME/platform-tools:$PATH"
-          adb install "$RUNNER_TEMP/buyer.apk"
+          adb install "$RUNNER_TEMP/control.apk"
           adb reverse tcp:19081 tcp:19081
           python3 tools/qa/ag116/fixture.py &
           local_pid=$!
@@ -140,7 +144,19 @@ jobs:
           else
             echo "Netcat no confirmó el cuerpo: se exige catálogo y cesta desde la APK"
           fi
-          python3 -u tools/qa/ag116/verify.py
+          control=0
+          python3 -u tools/qa/ag116/verify.py control || control=$?
+          echo "Estado control: $control"
+          adb uninstall com.eavlabs.agestyles.buyerlab
+          kill "$local_pid"
+          wait "$local_pid" || true
+          adb install "$RUNNER_TEMP/buyer.apk"
+          python3 tools/qa/ag116/fixture.py &
+          local_pid=$!
+          sleep 1
+          kill -0 "$local_pid"
+          python3 -u tools/qa/ag116/verify.py treatment
+          test "$control" = 0
       - name: Solo PNG de la sesión ficticia
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
