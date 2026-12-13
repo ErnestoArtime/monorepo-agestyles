@@ -1,4 +1,4 @@
-# Tablero único de AgeStyles 2.0
+| AG-119 | Preparar Proveedores, Compras y Costos (AG-79.5) | codex | contrato y laboratorio listos · activación aplazada | `4411ef9`, 8/8. Revisar política contable e integrar persistencia solo tras cerrar estabilidad. Sin POS, módulo activo ni migraciones. |
 
 Fuente única de tareas y progreso para **todas** las personas y agentes que trabajan en el monorepo: Codex, Claude Code y OpenCode. Si una tarea no está aquí, no existe; si su estado aquí no está al día, es lo primero que se corrige.
 
