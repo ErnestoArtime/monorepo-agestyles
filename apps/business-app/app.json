@@ -22,6 +22,7 @@
     },
     "plugins": [
       "expo-router",
+      "../../tools/scripts/with-android-metrics.cjs",
       "expo-notifications",
       [
         "expo-location",
