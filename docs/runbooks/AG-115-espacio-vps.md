@@ -1,7 +1,7 @@
 # AG-115 · Recuperar espacio sin afectar datos del VPS
 
 ## Estado del incidente
-El 13 dic 2026 Ernesto informó 4,7 GB libres (98 % ocupado). Aún no se ha repetido la medición: el SSH de operaciones pide reautenticación de Cloudflare Access. Tienda, Negocio, Descargas y la salud del servicio OTA devolvieron HTTP 200 desde fuera. Esto no comprueba el disco ni las bases. No se borró nada ni se lanzó una compilación en el VPS.
+La primera sesión remota quedó bloqueada por Cloudflare Access. Durante AG-120 se pudo leer el disco desde el propio VPS con `df -h /`. Quedaban 4,6 GiB libres y un 98 % ocupado. Falta completar el inventario antes de limpiar. No se eliminó ningún dato ni respaldo.
 
 ## Inventario antes de actuar
 Con una sesión autorizada, ejecutar como el operador apropiado. Los comandos de esta sección son de lectura. Ejecutar `du` con prioridad baja, uno a la vez; saltarlo si la carga o los errores ya son altos. No enviar salidas con rutas privadas, credenciales ni datos de clientes por chat.

@@ -2945,3 +2945,9 @@ Rama QA aislada de 92a3f7c, sin publicación. Prueba con catálogo Meridian y ca
 ## AG-116 · 13 dic 2026 · Arranque acotado antes del ensayo
 
 Cambio 8a33b550 de workflow solamente: esperar arranque, package, phone, connectivity, wifi, Ajustes y lanzador. Comprobar modo avión, Wi-Fi, datos y ausencia de ruta exterior antes de instalar cada variante y levantar cada servidor. YAML y sintaxis Bash correctos. Simulación local: arranque nominal aceptado; rechazados teléfono no disponible, Wi-Fi o datos activos y ruta IPv6 exterior. En la [ejecución 49118942952](https://github.com/ErnestoArtime/monorepo-agestyles/actions/runs/49118942952), el repositorio de Maven Central devolvió HTTP 429 al resolver gson 2.9.1 para Gradle; falló la compilación antes del AVD. Sin prueba nativa de la nueva espera o de la mitigación. No se repitió la descarga ni se cambiaron dependencias.
+
+## AG-120 · Integración de ramas recientes de Dot
+
+Se actualizaron diez commits de main hasta 62a0dfd y se integraron nueve ramas en e3389f6, cb8e14f, 2809148 y f81e69e. Ambos conflictos de CODEX_HANDOFF preservan las entradas de las dos ramas. Formato corregido en e69dd79. Se restauró el título del tablero y se consolidó AG-117. [Informe con ramas, evidencias, hallazgos y límites](qa/AG-120-integracion.md).
+
+Comprobaciones con git fetch, git merge --no-ff, git branch -r --no-merged, node --test, tsc --noEmit, eslint, prettier --check y git diff --check. Pasaron 116 pruebas distintas en total. Se usó un contenedor sin red para la API por un enlace local roto de Medusa. Sin despliegue. Antes de promover APK queda repetir AG-116 y comprobar el borrador de Entrega. AG-118 requiere revisión cruzada de los comprobantes y concurrencia. AG-119 sigue como ensayo.

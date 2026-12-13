@@ -1,4 +1,4 @@
-| AG-117 | Validar mínimos y reversión OTA y preparar candidatas Tienda 1.7.0 / Negocio 1.5.0 | codex | HTTP y APK laboratorio verificados · publicación bloqueada | [CI vigente](https://github.com/ErnestoArtime/monorepo-agestyles/actions/runs/49095280626) verde (ensayos OTA aislados, dos APK x86_64 efímeras, Android 16 offline). No acredita mínimo en binario ni ARM64. Depende de AG-116. |
+# Tablero único de AgeStyles 2.0
 
 Fuente única de tareas y progreso para **todas** las personas y agentes que trabajan en el monorepo: Codex, Claude Code y OpenCode. Si una tarea no está aquí, no existe; si su estado aquí no está al día, es lo primero que se corrige.
 
@@ -38,11 +38,11 @@ Estados: `pendiente` · `en curso` · `bloqueada` · `hecha · revisión pendien
 
 | ID | Tarea | Responsable | Estado | Siguiente paso |
 |---|---|---|---|---|
-| AG-115 | Recuperar margen de disco del VPS sin afectar datos, backups ni rollback | codex | bloqueada (13 dic 2026 UTC) · Decide: usuario | Cloudflare Access requiere renovar SSH; no se borró nada. [Inventario seguro](runbooks/AG-115-espacio-vps.md). Sin builds en el VPS. |
-| AG-116 | Completar AG-102/104/105: fluidez, cambio de tamaño de letra y estabilidad Android | codex | en curso (13 dic 2026 UTC) | `packages/ui-native`, menú móvil de Negocio y validación Android; no publicar APK sin resultados nativos. |
-| AG-117 | Validar mínimos y reversión OTA (AG-99) y preparar candidatas Tienda 1.7.0 / Negocio 1.5.0 | codex | en curso (13 dic 2026 UTC) | `apps/update-server/mandatory-rollback.test.mjs` y workflow QA Android; no cambiar mínimos activos ni Descargas. |
-| AG-118 | Validar flujo multi-vendedor, doble moneda, pedidos y permisos en entorno desechable | codex | en curso (13 dic 2026 UTC) | [Cuba HTTP verde](https://github.com/ErnestoArtime/monorepo-agestyles/actions/runs/49111850157): 95d6907, comprobantes CUP/USD del mismo grupo, entrega parcial y total A2. Solo QA, sin producción. Pendientes Android conectado, concurrencia de revisión, cancelaciones y devoluciones. Ver 9ef7e1c. |
-| AG-119 | Preparar Proveedores, Compras y Costos (AG-79.5) | codex | en curso (13 dic 2026 UTC) | `packages/inventory-movements/test/procurement-lab/`: contrato y pruebas aisladas. Integración de módulos después de cerrar estabilidad; sin POS ni migración. |
+| AG-115 | Recuperar margen de disco del VPS sin afectar datos, backups ni rollback | codex | pendiente | Lectura local AG-120, 98 % ocupado y 4,6 GiB libres. [Inventario seguro](runbooks/AG-115-espacio-vps.md). Sin limpieza. |
+| AG-116 | Estabilidad y escala en Android | codex | en curso | Integrado en f81e69e. [Último ensayo](https://github.com/ErnestoArtime/monorepo-agestyles/actions/runs/49118942952) sin instalar APK por aislamiento del AVD. Repetir control de Entrega al 115 % y comprobar el borrador y la fluidez. |
+| AG-117 | Validar mínimos y reversión OTA y preparar candidatas Tienda 1.7.0 / Negocio 1.5.0 | codex | HTTP y APK laboratorio verificados · publicación bloqueada | [CI vigente](https://github.com/ErnestoArtime/monorepo-agestyles/actions/runs/49095280626) verde (ensayos OTA aislados, dos APK x86_64 efímeras, Android 16 offline). No acredita mínimo en binario ni ARM64. Depende de AG-116. |
+| AG-118 | Validar flujo multi-vendedor, doble moneda, pedidos y permisos en entorno desechable | codex | integrada · revisión pendiente | [Cuba HTTP verde](https://github.com/ErnestoArtime/monorepo-agestyles/actions/runs/49111850157): 95d6907, comprobantes CUP/USD del mismo grupo, entrega parcial y total A2. Integrado en 2809148, sin despliegue. Pendientes Android conectado, concurrencia de revisión, cancelaciones y devoluciones. Ver 9ef7e1c. |
+| AG-119 | Preparar Proveedores, Compras y Costos (AG-79.5) | codex | ensayo integrado · revisión pendiente | `packages/inventory-movements/test/procurement-lab/`: contrato y pruebas aisladas en cb8e14f. Integración de módulos después de cerrar estabilidad; sin POS ni migración. |
 | AG-96 | Recuperar los perfiles de producción de EAS de Tienda y Negocio | codex | hecha (12 dic 2026 UTC) | `9ab0f89` · Ambos perfiles validados con el lector de EAS y Prettier. [CI verde](https://github.com/ErnestoArtime/monorepo-agestyles/actions/runs/48909561028). |
 | AG-94 | Aprovechar el ancho web en Nuevo producto | codex | hecha en código (10 dic 2026) | `c1e631b` · CI verde 48587537719. Formulario inicial sin desplazamiento a 1024 × 768, 1280 × 720, 1440 × 820 y 1920 × 900. Alta con foto, IA y variantes comprobada con API simulada. |
 | AG-93 | Compactar la selección de categoría en Nuevo producto | codex | hecha en código (10 dic 2026) | `7442255` · CI verde 48581550783. Selector verificado en navegador móvil y escritorio, desde el alta y los formularios de solicitudes. «Sugerir con IA» requiere el nombre y admite fichas sin portada. |
@@ -83,7 +83,7 @@ Estados: `pendiente` · `en curso` · `bloqueada` · `hecha · revisión pendien
 
 | ID | Prioridad | Tarea | Responsable | Depende de | Notas |
 |---|---|---|---|---|---|
-| AG-120 | P1 | Revisar e integrar ramas recientes de Dot en main | codex | en curso | Consolidar pruebas y conservar límites de publicación. |
+| AG-120 | P1 | Revisar e integrar ramas recientes de Dot en main | codex | hecha · revisión pendiente | Nueve ramas en cuatro fusiones. [Informe](qa/AG-120-integracion.md). Sin despliegue. |
 | AG-114 | P1 | Descargas de Android en Tienda y Negocio web | codex | hecha · revisión pendiente | Cada web ofrece exclusivamente su APK. [Producción](design/AG-114/README.md). |
 | AG-113 | P1 | Tienda · pestaña activa, actualización de portada y propuestas de menú | codex | hecha · revisión pendiente | Web y OTA piloto publicadas. [Capturas](design/AG-114/README.md). Pendiente dispositivo físico. |
 | AG-112 | P1 | Publicar Tienda y Negocio web y OTA compatibles del piloto Android | codex | hecha · revisión pendiente | Web y piloto opcional publicados. [Capturas](design/AG-112/README.md). Pendiente Android físico. |
@@ -151,6 +151,7 @@ Estados: `pendiente` · `en curso` · `bloqueada` · `hecha · revisión pendien
 
 | Qué | Hecho por | Revisa | Referencia |
 |---|---|---|---|
+| AG-120 · Revisión de comprobantes cancelados, pruebas de compra y condiciones de publicación Android | Codex | Claude | [Informe y pendientes](qa/AG-120-integracion.md) |
 | AG-113 y AG-114 · Menú, piloto Android y descargas por aplicación | Codex | Claude | [Producción](design/AG-114/README.md) |
 | AG-112 · Metro web, versiones públicas y compatibilidad del piloto Android | Codex | Claude | de1f940 · [Registro](CODEX_HANDOFF.md) |
 | Seguir tiendas (AG-70): módulo `store-follows`, rutas autenticadas del cliente, subscriber de avisos con dedupe y ventana de 14 días, migraciones y reglas del gateway | claude | codex | `79c120b`…`6a5d72f` · [diseño](./design/AG-70-seguir-tiendas.md) |
