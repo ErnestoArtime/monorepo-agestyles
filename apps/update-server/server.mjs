@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { randomUUID } from "node:crypto";
 import { pathToFileURL } from "node:url";
-import { loadRelease, digest } from "./releases.mjs";
+import { APPS, loadRelease, digest } from "./releases.mjs";
 
 export function server(root) {
   return createServer((req, res) => {
@@ -16,8 +16,8 @@ export function server(root) {
       if (req.method !== "GET") return finish(405);
       const url = new URL(req.url, "http://localhost");
       if (url.pathname === "/healthz") return finish(200, "ok");
-      const match = url.pathname.match(/^\/(buyer|business)\/(manifest|assets\/([\w-]{43}))$/);
-      if (!match) return finish(404);
+      const match = url.pathname.match(/^\/([a-z]+)\/(manifest|assets\/([\w-]{43}))$/);
+      if (!match || !APPS.includes(match[1])) return finish(404);
       const [, app, , hash] = match;
       if (hash) {
         const bytes = readFileSync(join(root, app, "assets", hash));

@@ -2,9 +2,12 @@ import { createHash, randomUUID, sign, verify, X509Certificate } from "node:cryp
 import { readFileSync, mkdirSync, writeFileSync, renameSync, realpathSync } from "node:fs";
 import { join, sep } from "node:path";
 
+// Each app has its own certificate, access file and directory under UPDATES_ROOT.
+export const APPS = ["buyer", "business", "mustmia"];
+
 export function checkScope(app, runtime, channel) {
   if (
-    !["buyer", "business"].includes(app) ||
+    !APPS.includes(app) ||
     !/^[a-f0-9]{40,64}$/.test(runtime) ||
     !["preview", "pilot"].includes(channel)
   )

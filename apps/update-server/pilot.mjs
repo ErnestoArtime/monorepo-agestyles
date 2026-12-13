@@ -3,6 +3,7 @@ import { createHash, timingSafeEqual } from "node:crypto";
 import { createServer } from "node:http";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
+import { APPS } from "./releases.mjs";
 import { server } from "./server.mjs";
 
 function matches(token, expected) {
@@ -53,14 +54,15 @@ export function pilot(root) {
     try {
       if (req.method !== "GET" && req.method !== "HEAD") return reject();
       if (req.url === "/healthz") return res.end("ok");
-      const apk = req.url.match(/^\/download\/([a-f0-9]{48})\/(buyer|business)\.apk$/);
+      const apk = req.url.match(/^\/download\/([a-f0-9]{48})\/([a-z]+)\.apk$/);
       const queryAt = req.url.indexOf("?");
       const path = queryAt < 0 ? req.url : req.url.slice(0, queryAt);
       const route = path.match(
-        /^\/pilot\/([a-f0-9]{64})\/(buyer|business)\/(config|manifest|assets\/[\w-]{43})$/,
+        /^\/pilot\/([a-f0-9]{64})\/([a-z]+)\/(config|manifest|assets\/[\w-]{43})$/,
       );
       if (!apk && !route) return reject();
       const [, token, app, resource] = apk ?? route;
+      if (!APPS.includes(app)) return reject();
       if (queryAt >= 0) {
         const params = new URLSearchParams(req.url.slice(queryAt + 1));
         if (

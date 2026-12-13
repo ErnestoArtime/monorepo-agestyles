@@ -76,3 +76,34 @@ test("El piloto separa los accesos por aplicación, canal y descarga temporal", 
   setExpiry(Date.now() - 1000);
   assert.equal((await request(file)).status, 404);
 });
+
+test("El piloto admite must-mia con su propio acceso y rechaza apps desconocidas", async (t) => {
+  const root = mkdtempSync(join(tmpdir(), "ag128-pilot-"));
+  const hash = (value) => createHash("sha256").update(value).digest("hex");
+  const token = "c".repeat(64);
+  for (const app of ["mustmia", "otra"]) {
+    mkdirSync(join(root, app));
+    writeFileSync(
+      join(root, app, "access.json"),
+      JSON.stringify({ readHash: hash(token), downloadHash: hash("d".repeat(48)), expiresAt: 0 }),
+    );
+    writeFileSync(
+      join(root, app, "config.json"),
+      JSON.stringify({ revision: 1, notice: null, otaEnabled: true }),
+    );
+  }
+  const http = pilot(root).listen(0, "127.0.0.1");
+  t.after(() => {
+    http.close();
+    rmSync(root, { recursive: true, force: true });
+  });
+  await once(http, "listening");
+  const request = (path) => fetch("http://127.0.0.1:" + http.address().port + path);
+  const config = (app) =>
+    request(`/pilot/${token}/${app}/config?appId=${app}&schemaVersion=1&platform=android`);
+  const response = await config("mustmia");
+  assert.equal(response.status, 200);
+  assert.equal((await response.json()).appId, "mustmia");
+  assert.equal((await config("otra")).status, 404);
+  assert.equal((await request(`/pilot/${"e".repeat(64)}/mustmia/config`)).status, 404);
+});
