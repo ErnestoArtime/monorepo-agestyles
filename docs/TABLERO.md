@@ -38,6 +38,11 @@ Estados: `pendiente` · `en curso` · `bloqueada` · `hecha · revisión pendien
 
 | ID | Tarea | Responsable | Estado | Siguiente paso |
 |---|---|---|---|---|
+| AG-115 | Recuperar margen de disco del VPS sin afectar datos, backups ni rollback | codex | en curso (13 dic 2026 UTC) | Solo lectura primero; separar cachés comprobadas de imágenes activas, bases y backups. Sin compilar APK en el VPS. |
+| AG-116 | Completar AG-102/104/105: fluidez, cambio de tamaño de letra y estabilidad Android | codex | en curso (13 dic 2026 UTC) | `packages/ui-native`, menú móvil de Negocio y validación Android; no publicar APK sin resultados nativos. |
+| AG-117 | Validar mínimos y reversión OTA (AG-99) y preparar candidatas Tienda 1.7.0 / Negocio 1.5.0 | codex | en curso (13 dic 2026 UTC) | `apps/update-server/mandatory-rollback.test.mjs` y workflow QA Android; no cambiar mínimos activos ni Descargas. |
+| AG-118 | Validar flujo multi-vendedor, doble moneda, pedidos y permisos en entorno desechable | codex | en curso (13 dic 2026 UTC) | Scripts y pruebas aisladas de comercio; sin datos de clientes, órdenes, notificaciones ni pagos reales. |
+| AG-119 | Preparar Proveedores, Compras y Costos (AG-79.5) | codex | en curso (13 dic 2026 UTC) | `packages/inventory-movements/test/procurement-lab/`: contrato y pruebas aisladas. Integración de módulos después de cerrar estabilidad; sin POS ni migración. |
 | AG-96 | Recuperar los perfiles de producción de EAS de Tienda y Negocio | codex | hecha (12 dic 2026 UTC) | `9ab0f89` · Ambos perfiles validados con el lector de EAS y Prettier. [CI verde](https://github.com/ErnestoArtime/monorepo-agestyles/actions/runs/48909561028). |
 | AG-94 | Aprovechar el ancho web en Nuevo producto | codex | hecha en código (10 dic 2026) | `c1e631b` · CI verde 48587537719. Formulario inicial sin desplazamiento a 1024 × 768, 1280 × 720, 1440 × 820 y 1920 × 900. Alta con foto, IA y variantes comprobada con API simulada. |
 | AG-93 | Compactar la selección de categoría en Nuevo producto | codex | hecha en código (10 dic 2026) | `7442255` · CI verde 48581550783. Selector verificado en navegador móvil y escritorio, desde el alta y los formularios de solicitudes. «Sugerir con IA» requiere el nombre y admite fichas sin portada. |
