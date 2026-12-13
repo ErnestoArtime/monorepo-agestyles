@@ -1,9 +1,11 @@
+import { useAndroidTracking } from "@agestyles/ui-native";
 import React from "react";
 import { StyleSheet, Text, View } from "react-native";
 import { Colors } from "../constants/theme";
 import { useColorScheme } from "../hooks/use-color-scheme";
 
 export function BrandLockup() {
+  const tracking = useAndroidTracking();
   const colorScheme = useColorScheme();
   const color = Colors[colorScheme ?? "light"].text;
 
@@ -13,7 +15,7 @@ export function BrandLockup() {
         <View style={[styles.leftHalf, { borderLeftColor: color }]} />
         <View style={[styles.rightHalf, { borderRightColor: color }]} />
       </View>
-      <Text style={[styles.wordmark, { color }]}>AgeStyles</Text>
+      <Text style={[styles.wordmark, { color, letterSpacing: -0.7 + tracking }]}>AgeStyles</Text>
     </View>
   );
 }
@@ -51,6 +53,5 @@ const styles = StyleSheet.create({
   wordmark: {
     fontSize: 18,
     fontWeight: "300",
-    letterSpacing: -0.7,
   },
 });

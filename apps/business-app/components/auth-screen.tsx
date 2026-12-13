@@ -1,3 +1,4 @@
+import { useAndroidTracking } from "@agestyles/ui-native";
 import { Icon } from "@agestyles/icons";
 import type { ReactNode } from "react";
 import { StyleSheet, Text, TextInput, View, type TextInputProps } from "react-native";
@@ -16,7 +17,8 @@ export function AuthScreen({
   children: ReactNode;
 }) {
   const theme = useBusinessTheme();
-  const styles = createStyles(theme);
+  const tracking = useAndroidTracking();
+  const styles = createStyles(theme, tracking);
   return (
     <AuthFrame>
       <Text accessibilityRole="header" style={styles.title}>
@@ -34,7 +36,8 @@ export function AuthInput({
   ...props
 }: TextInputProps & { label: string }) {
   const theme = useBusinessTheme();
-  const styles = createStyles(theme);
+  const tracking = useAndroidTracking();
+  const styles = createStyles(theme, tracking);
   const Input = secureTextEntry ? PasswordInput : TextInput;
   return (
     <View style={styles.field}>
@@ -52,7 +55,8 @@ export function AuthInput({
 /** Result of an action, announced to screen readers; never carries raw backend text. */
 export function AuthNotice({ tone, children }: { tone: "error" | "success"; children: ReactNode }) {
   const theme = useBusinessTheme();
-  const styles = createStyles(theme);
+  const tracking = useAndroidTracking();
+  const styles = createStyles(theme, tracking);
   const error = tone === "error";
   return (
     <View
@@ -70,17 +74,18 @@ export function AuthNotice({ tone, children }: { tone: "error" | "success"; chil
   );
 }
 
-const createStyles = (theme: ReturnType<typeof useBusinessTheme>) =>
+const createStyles = (theme: ReturnType<typeof useBusinessTheme>, tracking: number) =>
   StyleSheet.create({
     title: {
       fontSize: 25,
       lineHeight: 30,
-      letterSpacing: -0.8,
+      letterSpacing: -0.8 + tracking,
       fontWeight: "600",
       color: theme.text,
     },
     subtitle: {
       color: theme.muted,
+      letterSpacing: tracking,
       fontSize: 16,
       lineHeight: 23,
       marginTop: 10,
@@ -89,7 +94,7 @@ const createStyles = (theme: ReturnType<typeof useBusinessTheme>) =>
     },
     form: { gap: 14, maxWidth: 440 },
     field: { gap: 8 },
-    label: { color: theme.text, fontSize: 14, fontWeight: "500" },
+    label: { color: theme.text, letterSpacing: tracking, fontSize: 14, fontWeight: "500" },
     input: { ...theme.field, height: 52 },
     notice: {
       flexDirection: "row",
@@ -98,5 +103,5 @@ const createStyles = (theme: ReturnType<typeof useBusinessTheme>) =>
       padding: 14,
       borderRadius: 12,
     },
-    noticeText: { flex: 1, fontSize: 14, lineHeight: 20 },
+    noticeText: { flex: 1, letterSpacing: tracking, fontSize: 14, lineHeight: 20 },
   });

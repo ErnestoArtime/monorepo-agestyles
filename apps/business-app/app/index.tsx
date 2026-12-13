@@ -1,3 +1,4 @@
+import { useAndroidTracking } from "@agestyles/ui-native";
 import { AndroidAppLink } from "@agestyles/buyer-experience/components/android-app-link";
 import { Link, useRouter } from "expo-router";
 import { useEffect, useState } from "react";
@@ -11,7 +12,8 @@ import { useBusinessTheme } from "../hooks/use-business-theme";
 
 export default function EntryScreen() {
   const theme = useBusinessTheme();
-  const styles = createStyles(theme);
+  const tracking = useAndroidTracking();
+  const styles = createStyles(theme, tracking);
   const router = useRouter();
   const { ready, loading, error, sellers, seller, login, selectSeller } = useBusiness();
   const [email, setEmail] = useState("");
@@ -170,7 +172,7 @@ export default function EntryScreen() {
   );
 }
 
-const createStyles = (theme: ReturnType<typeof useBusinessTheme>) =>
+const createStyles = (theme: ReturnType<typeof useBusinessTheme>, tracking: number) =>
   StyleSheet.create({
     loading: {
       flex: 1,
@@ -183,12 +185,13 @@ const createStyles = (theme: ReturnType<typeof useBusinessTheme>) =>
     title: {
       fontSize: 25,
       lineHeight: 30,
-      letterSpacing: -0.8,
+      letterSpacing: -0.8 + tracking,
       fontWeight: "600",
       color: theme.text,
     },
     subtitle: {
       color: theme.muted,
+      letterSpacing: tracking,
       fontSize: 16,
       lineHeight: 23,
       marginTop: 10,
@@ -196,7 +199,13 @@ const createStyles = (theme: ReturnType<typeof useBusinessTheme>) =>
       maxWidth: 440,
     },
     form: { gap: 9 },
-    label: { color: theme.text, fontSize: 14, fontWeight: "500", marginTop: 12 },
+    label: {
+      color: theme.text,
+      letterSpacing: tracking,
+      fontSize: 14,
+      fontWeight: "500",
+      marginTop: 12,
+    },
     input: { ...theme.field, height: 52 },
     primary: {
       minHeight: 52,
@@ -206,10 +215,15 @@ const createStyles = (theme: ReturnType<typeof useBusinessTheme>) =>
       justifyContent: "center",
       marginTop: 17,
     },
-    primaryText: { color: theme.onAction, fontSize: 16, fontWeight: "600" },
+    primaryText: {
+      color: theme.onAction,
+      letterSpacing: tracking,
+      fontSize: 16,
+      fontWeight: "600",
+    },
     disabled: { opacity: 0.45 },
     link: { minHeight: 44, alignItems: "center", justifyContent: "center", marginTop: 4 },
-    linkText: { color: theme.action, fontSize: 15, fontWeight: "500" },
+    linkText: { color: theme.action, letterSpacing: tracking, fontSize: 15, fontWeight: "500" },
     seller: {
       minHeight: 76,
       borderWidth: 1,
@@ -231,10 +245,16 @@ const createStyles = (theme: ReturnType<typeof useBusinessTheme>) =>
       justifyContent: "center",
     },
     sellerInfo: { flex: 1, gap: 4 },
-    sellerName: { color: theme.text, fontSize: 16, fontWeight: "600" },
+    sellerName: { color: theme.text, letterSpacing: tracking, fontSize: 16, fontWeight: "600" },
     muted: { color: theme.muted, fontSize: 14 },
     pressed: { opacity: 0.72 },
-    error: { color: theme.error, fontSize: 14, lineHeight: 20, marginTop: 15 },
+    error: {
+      color: theme.error,
+      letterSpacing: tracking,
+      fontSize: 14,
+      lineHeight: 20,
+      marginTop: 15,
+    },
     note: {
       flexDirection: "row",
       alignItems: "center",
@@ -244,5 +264,11 @@ const createStyles = (theme: ReturnType<typeof useBusinessTheme>) =>
       marginTop: 30,
       paddingTop: 18,
     },
-    noteText: { flex: 1, color: theme.muted, fontSize: 13, lineHeight: 19 },
+    noteText: {
+      flex: 1,
+      color: theme.muted,
+      letterSpacing: tracking,
+      fontSize: 13,
+      lineHeight: 19,
+    },
   });

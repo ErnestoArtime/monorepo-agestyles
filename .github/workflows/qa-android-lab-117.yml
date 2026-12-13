@@ -115,10 +115,33 @@ jobs:
           export PATH="$ANDROID_HOME/platform-tools:$PATH"
           for app in buyer business; do adb install "$RUNNER_TEMP/$app.apk"; done
           bash tools/scripts/verify-android-stability.sh emulator-5554 capturas
+      - name: Comparaciones adicionales 115 y 150 por ciento
+        run: |
+          set -euo pipefail
+          export PATH="$ANDROID_HOME/platform-tools:$PATH"
+          sed '/^for app in businesslab buyerlab; do/,$d' tools/scripts/verify-android-stability.sh > "$RUNNER_TEMP/extra.sh"
+          cat >> "$RUNNER_TEMP/extra.sh" <<'EXTRA'
+          for app in businesslab buyerlab; do
+            pkg=com.eavlabs.agestyles.$app
+            for value in 1.15 1.5; do
+              scale 1.0
+              cold
+              scale "$value"
+              capture "warm-$value"
+              cold
+              capture "cold-$value"
+              shell am force-stop "$pkg"
+            done
+          done
+          EXTRA
+          bash "$RUNNER_TEMP/extra.sh" emulator-5554 capturas-extra
       - name: Solo capturas de laboratorio sin APK
+        if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: android-16-lab-sin-red
-          path: capturas/*.png
+          path: |
+            capturas/*.png
+            capturas-extra/*.png
           if-no-files-found: error
           retention-days: 3
