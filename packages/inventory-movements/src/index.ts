@@ -1,3 +1,4 @@
+export { PurchaseError, type PurchaseAction } from "./procurement-store";
 import { Module } from "@medusajs/framework/utils";
 import InventoryMovementsService from "./service";
 

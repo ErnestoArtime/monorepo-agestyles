@@ -1,4 +1,6 @@
-import { MedusaService } from "@medusajs/framework/utils";
+import { MedusaService, InjectTransactionManager, MedusaContext } from "@medusajs/framework/utils";
+import type { Context } from "@medusajs/framework/types";
+import { procurementStore, type PurchaseAction } from "./procurement-store";
 import InventoryMovement from "./models/inventory-movement";
 
 export type InventoryMovementRecord = {
@@ -19,6 +21,21 @@ export type InventoryMovementRecord = {
   created_at: Date;
 };
 
-class InventoryMovementsService extends MedusaService({ InventoryMovement }) {}
+class InventoryMovementsService extends MedusaService({ InventoryMovement }) {
+  @InjectTransactionManager()
+  async procurement(
+    access: Parameters<typeof procurementStore>[1],
+    actor: string,
+    command?: PurchaseAction,
+    @MedusaContext() context: Context = {},
+  ) {
+    return procurementStore(
+      context.transactionManager as Parameters<typeof procurementStore>[0],
+      access,
+      actor,
+      command,
+    );
+  }
+}
 
 export default InventoryMovementsService;

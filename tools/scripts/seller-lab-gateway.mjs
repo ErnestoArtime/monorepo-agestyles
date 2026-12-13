@@ -106,6 +106,7 @@ const rules = [
   // location-level write is not exposed so nothing bypasses the history.
   // Características del producto según la familia de su categoría (AG-28); la API valida la propiedad.
   ["GET POST", /^\/vendor\/agestyles\/products\/prod_[A-Za-z0-9]+\/specifications$/],
+  ["GET POST", /^\/vendor\/agestyles\/procurement$/],
   ["GET POST", /^\/vendor\/agestyles\/inventory-movements$/],
   ["GET", /^\/vendor\/agestyles\/inventory-movements\/export$/],
   // Sales agents and commissions (AG-06); authorization is enforced by the API.

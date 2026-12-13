@@ -21,6 +21,22 @@ export default function MoreScreen() {
   const { seller, sellers, member, request, selectSeller, logout } = useBusiness();
   const unread = useOptionalNotifications()?.unreadCount ?? 0;
   const { admin } = useAdmin();
+  const [purchasesSeller, setPurchasesSeller] = useState<string | null>(null);
+  useEffect(() => {
+    setPurchasesSeller(null);
+    if (!seller || !member?.is_owner || process.env.EXPO_PUBLIC_PURCHASES !== "1") return;
+    let live = true;
+    void request<{ enabled: boolean }>("/vendor/agestyles/procurement?access=1")
+      .then((result) => {
+        if (live && result.enabled) setPurchasesSeller(seller.id);
+      })
+      .catch(() => {
+        if (live) setPurchasesSeller(null);
+      });
+    return () => {
+      live = false;
+    };
+  }, [member?.is_owner, request, seller]);
   const [posSeller, setPosSeller] = useState<string | null>(null);
   const [expanded, setExpanded] = useState<Record<string, boolean>>({ operation: true });
   const plan = usePlan();
@@ -145,6 +161,13 @@ export default function MoreScreen() {
             "/analytics",
           )}
         />
+        {seller && purchasesSeller === seller.id && member?.is_owner ? (
+          <Row
+            title="Compras y proveedores"
+            detail="Prepara órdenes y consulta costos."
+            action={() => router.push("/purchases" as never)}
+          />
+        ) : null}
         <Row
           title="Comisiones"
           {...gated(
