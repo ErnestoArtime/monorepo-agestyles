@@ -78,6 +78,7 @@ Estados: `pendiente` · `en curso` · `bloqueada` · `hecha · revisión pendien
 
 | ID | Prioridad | Tarea | Responsable | Depende de | Notas |
 |---|---|---|---|---|---|
+| AG-105 | P1 | Unificar cabeceras, mejorar Equipo y Análisis, rendimiento y pruebas Android AG-102/104 | codex | en curso | Apps móviles y UI compartida. |
 | AG-104 | P1 | Investigar el cierre nativo de Negocio al arrancar en Android x86_64 | codex | pendiente de reproducción controlada | SIGABRT de Scudo en el registro de RNCAndroidDropdownPickerProps con Fabric. Ver AG-103 antes de publicar. |
 | AG-103 | P1 | Revisar y ajustar alineación, temas y movimiento en todas las rutas Android de Tienda y Negocio | codex | revisión visual hecha · fluidez y revisión cruzada pendientes | [Informe](./design/AG-103-auditoria-visual-android.md) · 78f1a7e, 898e2f1, cf55b93, 463f83d y 4cd399f. 91 rutas en dos temas, pruebas de comprador, tipos, contraste y vídeo. Revisar confirmaciones con otra persona. Pendientes saltos de menú y pestañas, carga de Comprar y AG-102/104. |
 | AG-102 | P1 | Corregir recortes al cambiar la letra en caliente en Android | codex | reproducida en ambas · pendiente de corrección | El cambio del 100 al 130 % sigue recortando títulos y botones de Tienda tras los ajustes. En frío se muestran completos. Negocio original recorta Continuar y recuperación. Ver AG-103. |
