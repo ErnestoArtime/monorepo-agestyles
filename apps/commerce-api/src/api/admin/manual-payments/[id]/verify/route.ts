@@ -17,7 +17,7 @@ type OrderServiceLike = {
   retrieveOrder(
     id: string,
     config?: Record<string, unknown>,
-  ): Promise<{ id: string; total: number; currency_code: string }>;
+  ): Promise<{ id: string; total: number; currency_code: string; status: string }>;
 };
 
 /**
@@ -41,11 +41,15 @@ export async function POST(req: AuthenticatedMedusaRequest, res: MedusaResponse)
   const orderService = req.scope.resolve(Modules.ORDER) as unknown as OrderServiceLike;
   const order = await orderService
     .retrieveOrder(payment.order_id, {
-      select: ["id", "total", "currency_code"],
+      select: ["id", "total", "currency_code", "status"],
     })
     .catch(() => null);
   if (!order) {
     throw new MedusaError(MedusaError.Types.NOT_FOUND, `Order ${payment.order_id} was not found.`);
+  }
+
+  if (order.status === "canceled") {
+    throw new MedusaError(MedusaError.Types.NOT_ALLOWED, "Este pedido está cancelado.");
   }
 
   try {

@@ -79,6 +79,7 @@ export default async function verifyAg78({ container }: ExecArgs) {
   const query = container.resolve(ContainerRegistrationKeys.QUERY);
   const link = container.resolve(ContainerRegistrationKeys.LINK);
   const orders = container.resolve(Modules.ORDER) as unknown as {
+    updateOrders(id: string, changes: { status: "canceled" }): Promise<unknown>;
     createOrders(data: unknown): Promise<{ id: string }>;
     retrieveOrder(id: string, config: unknown): Promise<{ total: number }>;
   };
@@ -86,6 +87,8 @@ export default async function verifyAg78({ container }: ExecArgs) {
     createCustomers(data: unknown): Promise<{ id: string }>;
   };
   const payments = container.resolve("agestylesManualPayments") as unknown as {
+    retrievePayment(id: string): Promise<{ status: string }>;
+    listForOrder(id: string): Promise<unknown[]>;
     submitPayment(input: unknown): Promise<{ id: string }>;
   };
 
@@ -193,14 +196,14 @@ export default async function verifyAg78({ container }: ExecArgs) {
       .png()
       .toBuffer()
   ).toString("base64");
-  const proof = async (orderId: string, amount: number) => {
+  const proof = async (orderId: string, amount: number, currency = "cup") => {
     const { res, state } = response();
     await submitProof(
       req(
         container,
         {
           amount,
-          currency_code: "cup",
+          currency_code: currency,
           method: "transfer",
           reference: `TRF-${amount}`,
           receipt_image_base64: image,
@@ -272,6 +275,45 @@ export default async function verifyAg78({ container }: ExecArgs) {
     /no coincide/,
     "verifying an out-of-tolerance proof",
   );
+
+  // AG-118: synthetic USD receipts and canceled order states. No payment provider or refund.
+  const verify = async (id: string) => {
+    const { res, state } = response();
+    const admin = req(container, {}, { id }, "user_admin");
+    admin.auth_context.actor_type = "user";
+    await adminVerify(admin, res);
+    return (state.body as { manual_payment: { status: string } }).manual_payment.status;
+  };
+  const makeUsd = () => make(b.id, [{ title: "USD test", quantity: 1, unit_price: 12 }]);
+  const usd = await makeUsd();
+  await choose(usd, "usd");
+  const valid = await proof(usd, 12, "usd");
+  assert.equal(await verify(valid.id), "verified");
+
+  const before = await makeUsd();
+  await orders.updateOrders(before, { status: "canceled" });
+  await fails(
+    () =>
+      submitProof(
+        req(
+          container,
+          { amount: 12, currency_code: "usd", method: "transfer", reference: "CANCELED-USD" },
+          { id: before },
+          customer.id,
+        ),
+        response().res,
+      ),
+    /cancelado/,
+    "a canceled order cannot accept even a text-only proof",
+  );
+  assert.equal((await payments.listForOrder(before)).length, 0);
+
+  const during = await makeUsd();
+  const pending = await proof(during, 12, "usd");
+  await orders.updateOrders(during, { status: "canceled" });
+  await fails(() => verify(pending.id), /cancelado/, "cancel between submission and review");
+  assert.equal((await payments.retrievePayment(pending.id)).status, "pending");
+  assert.equal((await payments.retrievePayment(valid.id)).status, "verified");
 
   console.log(
     "AG-78 verified: rates, band, isolation, fixed price, frozen amount, tolerance, verify.",
