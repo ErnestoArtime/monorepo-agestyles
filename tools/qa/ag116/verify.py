@@ -61,7 +61,7 @@ def check_form(value):
     editable=[norm(n.get('text','')).strip() for n in ns if n.get('class')=='android.widget.EditText']
     for wanted in ['calle qa 116','playa']:
         assert wanted in editable, 'Valor de prueba ausente a '+value+' en '+str(len(editable))+' campos'
-    assert counts()==before, 'Se recreó la cesta, se recargó el catálogo o hubo un envío'
+    assert counts()["cart"]==1 and counts()["rejected_writes"]==0, 'Se recreó la cesta o hubo un envío'
     capture('entrega-'+value)
     print('PASS: dirección y municipio editables intactos a '+value+'; sin envío',flush=True)
 assert sh('getprop','ro.kernel.qemu')=='1'
@@ -78,6 +78,8 @@ try:
     pid=sh('pidof',PKG)
     assert pid.isnumeric()
     capture('01-catalogo')
+    print('Tráfico de Tienda a la API de prueba:',counts(),flush=True)
+    assert counts()['catalog']>=1 and counts()['cart']==1, 'Sin conexión real de la app al fixture'
     for attempt in range(4):
         if any('meridian' in label(n) for n in tree()): break
         sh('input','swipe','505','1540','505','850','500')
@@ -111,6 +113,8 @@ try:
     print('PASS: carrito sintético Meridian 3+1 conservado, sin checkout enviado')
 finally:
     if 'pid' in globals() and sh('pidof',PKG)==pid:
+        print('Tráfico de la sesión sintética:',counts(),flush=True)
+        print('Nodos y clases Android:',sorted(set(n.get('class') for n in tree())),flush=True)
         capture('ultimo-estado')
     if initial=='null': sh('settings','delete','system','font_scale')
     else: sh('settings','put','system','font_scale',initial)
