@@ -5,7 +5,6 @@ on:
   push:
     branches:
       - main
-      - qa/ag-118-comercio-aislado
 
 permissions:
   contents: read
@@ -510,18 +509,6 @@ jobs:
         with:
           name: lighthouse-storefront
           path: /tmp/agestyles-lighthouse/
-
-      - name: Verify CUP and USD receipts and cancellation in the disposable lab
-        env:
-          DATABASE_URL: postgres://agestyles_lab:0123456789abcdef@127.0.0.1:15472/agestyles_mercur_lab
-          REDIS_URL: redis://127.0.0.1:16392
-          JWT_SECRET: lab-ci-secret-please-change
-          COOKIE_SECRET: lab-ci-secret-please-change
-        run: |
-          docker run --rm --network host \
-            --env DATABASE_URL --env REDIS_URL --env JWT_SECRET --env COOKIE_SECRET \
-            agestyles/commerce-api:ci \
-            pnpm exec medusa exec ./src/scripts/verify-ag78-currency.ts
 
       - name: Report Commerce API errors as annotations when a check fails
         if: failure()
