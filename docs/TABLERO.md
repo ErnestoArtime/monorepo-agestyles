@@ -78,7 +78,7 @@ Estados: `pendiente` · `en curso` · `bloqueada` · `hecha · revisión pendien
 
 | ID | Prioridad | Tarea | Responsable | Depende de | Notas |
 |---|---|---|---|---|---|
-| AG-109 | P1 | Tienda · Mi cuenta, Favoritos y perfil comercial con galería | codex | en curso | Mantener permisos, acciones y temas. |
+| AG-109 | P1 | Tienda · Mi cuenta, Favoritos y perfil comercial con galería | codex | verificada en web aislada | [56 capturas](./design/AG-109/README.md). Pendientes validación nativa y publicación. |
 | AG-108 | P1 | Tienda · catálogo, ficha, carrito, pago y pedidos con comparativas | codex | verificada en web aislada | [Compartir B junto al título en ambas vistas](./design/AG-108/README.md#compartir). Pendientes validación nativa y publicación. |
 | AG-107 | P1 | Diseño de Productos, Pedidos e Inventario en Negocio y portada de Tienda con comparativas web | codex | verificada en web aislada | Carrusel intermedio con foto completa y degradado. [56 capturas](./design/AG-107/README.md#portada) con filtros y portada en ambos temas. Pendientes validación nativa y publicación. |
 | AG-106 | P1 | Jerarquía visual de Resumen, Análisis y Equipo de Negocio con galería web comparativa | codex | verificada en web aislada | 503f129 y ajuste sin lazo · [34 capturas y comparativas](./design/AG-106/README.md). Pendientes validación nativa y publicación. |

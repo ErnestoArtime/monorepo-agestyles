@@ -24,7 +24,7 @@ export function FollowStoreButton({ store }: { store: StoreRef }) {
       style={({ pressed }) => [
         styles.button,
         {
-          backgroundColor: following ? color.quietSurface : color.selectedSurface,
+          backgroundColor: following ? color.quietSurface : color.action,
           borderColor: following ? color.border : color.action + "55",
           opacity: isBusy(store.id) ? 0.55 : pressed ? 0.85 : 1,
         },
@@ -33,9 +33,9 @@ export function FollowStoreButton({ store }: { store: StoreRef }) {
       <Icon
         name={following ? "check" : "plus"}
         size={15}
-        color={following ? color.muted : color.action}
+        color={following ? color.text : color.onAction}
       />
-      <Text style={[styles.text, { color: following ? color.muted : color.action }]}>
+      <Text style={[styles.text, { color: following ? color.text : color.onAction }]}>
         {label.text}
       </Text>
     </Pressable>
@@ -48,12 +48,8 @@ export function StoreAlertSwitch({ store }: { store: StoreRef }) {
   const { alertOn, isBusy, setAlert } = useFollows();
   return (
     <View style={styles.alertRow}>
-      <View style={styles.alertText}>
-        <Text style={[styles.alertTitle, { color: color.text }]}>Avisarme de productos nuevos</Text>
-        <Text style={[styles.alertHint, { color: color.muted }]}>
-          Recibe un aviso en el móvil cuando {store.name} publique algo nuevo.
-        </Text>
-      </View>
+      <Icon name="bell" size={16} color={color.muted} />
+      <Text style={[styles.alertTitle, { color: color.text }]}>Avisarme de productos nuevos</Text>
       <AppSwitch
         value={alertOn(store.id)}
         disabled={isBusy(store.id)}
@@ -66,18 +62,17 @@ export function StoreAlertSwitch({ store }: { store: StoreRef }) {
 
 const styles = StyleSheet.create({
   button: {
-    minHeight: 38,
+    minHeight: 44,
     flexDirection: "row",
     alignItems: "center",
     alignSelf: "center",
     gap: 6,
     paddingHorizontal: 12,
-    borderRadius: 12,
+    borderRadius: 22,
     borderWidth: 1,
   },
   text: { fontSize: 14, fontWeight: "600" },
-  alertRow: { flexDirection: "row", alignItems: "center", gap: 12, minHeight: 48 },
-  alertText: { flex: 1, gap: 2 },
-  alertTitle: { fontSize: 14, fontWeight: "600" },
-  alertHint: { fontSize: 12, lineHeight: 17 },
+  alertRow: { flexDirection: "row", alignItems: "center", gap: 8, minHeight: 44 },
+
+  alertTitle: { flex: 1, fontSize: 14, fontWeight: "500" },
 });

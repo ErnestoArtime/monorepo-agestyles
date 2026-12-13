@@ -464,51 +464,47 @@ export default function HomeScreen() {
                         </View>
                       ) : null}
                       <View style={styles.storeIdentity}>
-                        <View
-                          style={[
-                            styles.storeLogo,
-                            {
-                              backgroundColor: colors.surfaceMuted,
-                              borderColor: colors.cardBackground,
-                            },
-                          ]}
-                        >
-                          {storeProfile.logo ? (
-                            <Image
-                              source={{ uri: mediaVariant(storeProfile.logo, 400) }}
-                              style={styles.fill}
-                              contentFit="cover"
-                              accessibilityLabel={`Logo de ${storeProfile.name}`}
-                            />
-                          ) : (
-                            <Icon name="store" size={30} color={colors.tint} />
-                          )}
-                        </View>
-                        <View style={styles.storeText}>
-                          <Text
-                            accessibilityRole="header"
+                        <View style={styles.storeActions}>
+                          <View
                             style={[
-                              styles.listingTitle,
-                              { color: colors.text, fontSize: 19, lineHeight: 24 },
+                              styles.storeLogo,
+                              storeProfile.banner ? styles.overlap : null,
+                              {
+                                backgroundColor: colors.surfaceMuted,
+                                borderColor: colors.cardBackground,
+                              },
                             ]}
                           >
-                            {storeProfile.name}
-                          </Text>
-                          {storeProfile.description ? (
-                            <Text style={[styles.storeDescription, { color: colors.icon }]}>
-                              {storeProfile.description}
-                            </Text>
-                          ) : null}
-                          <View style={styles.storeFollow}>
-                            <FollowStoreButton
-                              store={{
-                                id: storeProfile.id,
-                                name: storeProfile.name,
-                                logo: storeProfile.logo,
-                              }}
-                            />
+                            {storeProfile.logo ? (
+                              <Image
+                                source={{ uri: mediaVariant(storeProfile.logo, 400) }}
+                                style={styles.fill}
+                                contentFit="cover"
+                                accessibilityLabel={`Logo de ${storeProfile.name}`}
+                              />
+                            ) : (
+                              <Icon name="store" size={30} color={colors.tint} />
+                            )}
                           </View>
+                          <FollowStoreButton
+                            store={{
+                              id: storeProfile.id,
+                              name: storeProfile.name,
+                              logo: storeProfile.logo,
+                            }}
+                          />
                         </View>
+                        <Text
+                          accessibilityRole="header"
+                          style={[styles.storeName, { color: colors.text }]}
+                        >
+                          {storeProfile.name}
+                        </Text>
+                        {storeProfile.description ? (
+                          <Text style={[styles.storeDescription, { color: colors.icon }]}>
+                            {storeProfile.description}
+                          </Text>
+                        ) : null}
                       </View>
                       {follows.isFollowing(storeProfile.id) ? (
                         <View style={[styles.storeAlert, { borderColor: colors.border }]}>
@@ -847,27 +843,35 @@ const styles = StyleSheet.create({
     borderWidth: StyleSheet.hairlineWidth,
     overflow: "hidden",
   },
-  storeCover: { aspectRatio: 16 / 6 },
-  storeCoverWide: { aspectRatio: undefined, height: 280 },
-  storeIdentity: { flexDirection: "row", alignItems: "center", gap: 10, padding: 12 },
+  storeCover: { aspectRatio: 3 },
+  storeCoverWide: { aspectRatio: undefined, height: 224 },
+  storeIdentity: { gap: 5, paddingHorizontal: 16, paddingBottom: 14, paddingTop: 10 },
+  storeActions: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    flexWrap: "wrap",
+    gap: 8,
+  },
+  overlap: { marginTop: -38 },
+  storeName: { fontSize: 22, fontWeight: "700", letterSpacing: -0.5 },
   storeLogo: {
-    width: 52,
-    height: 52,
-    borderRadius: 14,
-    borderWidth: 1,
+    width: 60,
+    height: 60,
+    borderRadius: 18,
+    borderWidth: 3,
     overflow: "hidden",
     alignItems: "center",
     justifyContent: "center",
   },
-  storeText: { flex: 1, gap: 4 },
-  storeFollow: { alignSelf: "flex-start", marginTop: 4 },
+
   storeAlert: {
     marginHorizontal: 16,
     marginBottom: 14,
     paddingTop: 10,
     borderTopWidth: StyleSheet.hairlineWidth,
   },
-  storeDescription: { fontSize: 13, lineHeight: 18 },
+  storeDescription: { fontSize: 14, lineHeight: 20 },
   moreLoading: {
     flexDirection: "row",
     alignItems: "center",

@@ -2861,3 +2861,9 @@ Chromium aislado a 320, 390 y 1120 px. A 390 px en ambos temas se probaron la co
 ## AG-108 · Compartir junto al título · Codex
 
 Aplicada la opción B en el bloque compartido de ProductDetail. Se retiró el enlace debajo de las tiendas. [Galería actualizada](./design/AG-108/README.md#compartir). En Chromium con servicios simulados se verificó un único botón de 44 px, precio al cambiar de tienda, enlace y texto enviados a las interfaces simuladas de compartir y copiar. Las cuatro vistas a 390 px coinciden con la propuesta B según cmp. Se comprobó el título largo a 320 px y el bloque a 1120 px. Pasaron ESLint y TypeScript de buyer-experience. Sin validación nativa ni despliegue.
+
+## AG-109 · Cuenta, favoritos y tiendas · Codex
+
+En Mi cuenta se comparte la identidad entre anchos, se agrupan los accesos móviles y se diferencia un error al cargar pedidos de una lista vacía. Favoritos muestra las cantidades guardadas y separa el seguimiento de los avisos. El perfil comercial admite tiendas con o sin portada y permite desplegar los datos de contacto.
+
+[56 capturas](./design/AG-109/README.md) en Chromium con servicios simulados. A 390 px en ambos temas se probaron datos, direcciones, pedidos, preferencias, acceso, reintento tras fallo de pedidos, cambio de pestaña, navegación a la tienda, seguimiento, interruptor de avisos y apertura y cierre de información. Comparativas adicionales a 320 y 1120 px. Pasaron ESLint, Prettier, TypeScript de buyer-experience, las 13 pruebas de buyer-experience y features-buyer, contraste de tokens y git diff --check. Sin acciones reales sobre cuentas, entregas push ni despliegue. Queda validar Android.

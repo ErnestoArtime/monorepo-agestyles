@@ -46,6 +46,9 @@ export function FollowedStores() {
 
   return (
     <FlatList
+      key={isWideWeb ? "columns" : "list"}
+      numColumns={isWideWeb ? 2 : 1}
+      columnWrapperStyle={isWideWeb ? styles.columns : undefined}
       data={follows}
       keyExtractor={(store) => store.seller_id}
       contentContainerStyle={[
@@ -89,33 +92,49 @@ export function FollowedStores() {
         </View>
       }
       renderItem={({ item }) => (
-        <View style={[styles.card, { backgroundColor: color.surface, borderColor: color.border }]}>
-          <Pressable
-            onPress={() => openStore(item)}
-            accessibilityRole="link"
-            accessibilityLabel={`Ver la tienda ${item.name}`}
-            style={styles.head}
+        <View
+          style={[
+            styles.card,
+            isWideWeb && styles.half,
+            { backgroundColor: color.surface, borderColor: color.border },
+          ]}
+        >
+          <View style={styles.top}>
+            <Pressable
+              onPress={() => openStore(item)}
+              accessibilityRole="link"
+              accessibilityLabel={`Ver la tienda ${item.name}`}
+              style={styles.head}
+            >
+              <View style={[styles.logo, { backgroundColor: color.border }]}>
+                {item.logo ? (
+                  <Image
+                    source={{ uri: mediaVariant(item.logo, 400) }}
+                    style={styles.fill}
+                    contentFit="cover"
+                  />
+                ) : (
+                  <Icon name="store" size={22} color={color.action} />
+                )}
+              </View>
+              <Text style={[styles.name, { color: color.text }]} numberOfLines={2}>
+                {item.name}
+              </Text>
+              <Icon name="chevronRight" size={14} color={color.muted} />
+            </Pressable>
+            <FollowStoreButton
+              store={{ id: item.seller_id, name: item.name, logo: item.logo, handle: item.handle }}
+            />
+          </View>
+          <View
+            style={{
+              borderTopWidth: StyleSheet.hairlineWidth,
+              borderColor: color.border,
+              paddingTop: 4,
+            }}
           >
-            <View style={[styles.logo, { backgroundColor: color.border }]}>
-              {item.logo ? (
-                <Image
-                  source={{ uri: mediaVariant(item.logo, 400) }}
-                  style={styles.fill}
-                  contentFit="cover"
-                />
-              ) : (
-                <Icon name="store" size={22} color={color.action} />
-              )}
-            </View>
-            <Text style={[styles.name, { color: color.text }]} numberOfLines={2}>
-              {item.name}
-            </Text>
-            <Icon name="chevronRight" size={18} color={color.muted} />
-          </Pressable>
-          <StoreAlertSwitch store={{ id: item.seller_id, name: item.name }} />
-          <FollowStoreButton
-            store={{ id: item.seller_id, name: item.name, logo: item.logo, handle: item.handle }}
-          />
+            <StoreAlertSwitch store={{ id: item.seller_id, name: item.name }} />
+          </View>
         </View>
       )}
     />
@@ -128,16 +147,32 @@ const styles = StyleSheet.create({
   wide: { width: "100%", maxWidth: CONTENT_MAX, alignSelf: "center" },
   state: { flex: 1, minHeight: 220, alignItems: "center", justifyContent: "center", gap: 14 },
   stateText: { maxWidth: 300, textAlign: "center", fontSize: 15, lineHeight: 22 },
-  card: { borderWidth: 1, borderRadius: 14, padding: 14, gap: 10 },
-  head: { flexDirection: "row", alignItems: "center", gap: 12, minHeight: 48 },
+  columns: { justifyContent: "space-between" },
+  half: { maxWidth: "49.25%" },
+  top: {
+    flexDirection: "row",
+    alignItems: "center",
+    flexWrap: "wrap",
+    justifyContent: "space-between",
+    gap: 6,
+  },
+  card: { flex: 1, borderWidth: 1, borderRadius: 16, padding: 12, gap: 9 },
+  head: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 7,
+    minHeight: 44,
+    flexGrow: 1,
+    flexBasis: 136,
+  },
   logo: {
-    width: 48,
-    height: 48,
-    borderRadius: 12,
+    width: 38,
+    height: 38,
+    borderRadius: 19,
     overflow: "hidden",
     alignItems: "center",
     justifyContent: "center",
   },
   fill: { width: "100%", height: "100%" },
-  name: { flex: 1, fontSize: 16, fontWeight: "600" },
+  name: { flex: 1, fontSize: 15, fontWeight: "700" },
 });

@@ -84,6 +84,7 @@ export function StoreInfoPanel({ sellerId }: { sellerId: string }) {
       key={url}
       onPress={() => open(url)}
       accessibilityRole="link"
+      style={styles.contactLink}
       accessibilityLabel={hint ?? label}
     >
       {({ hovered }: { hovered?: boolean; pressed: boolean }) => (
@@ -130,6 +131,7 @@ export function StoreInfoPanel({ sellerId }: { sellerId: string }) {
             onPress={() => setExpanded((value) => !value)}
             accessibilityRole="button"
             accessibilityState={{ expanded }}
+            aria-expanded={expanded}
             style={styles.toggle}
           >
             <Text style={styles.link}>{expanded ? "Ocultar información" : "Ver información"}</Text>
@@ -140,78 +142,82 @@ export function StoreInfoPanel({ sellerId }: { sellerId: string }) {
 
       {showFull ? (
         <View style={[styles.detail, isWideWeb && styles.detailWide]}>
-          <View style={styles.column}>
-            {fulfillment
-              ? row(
-                  "truck",
-                  <>
-                    <Text style={styles.strong}>{fulfillment}</Text>
-                    {info.fulfillment.delivery_note ? (
-                      <Text style={styles.muted}>{info.fulfillment.delivery_note}</Text>
-                    ) : null}
-                  </>,
-                )
-              : null}
-            {hours.length
-              ? row(
-                  "list",
-                  <>
-                    <Text style={styles.strong}>Horario</Text>
-                    {hours.map((line) => (
-                      <Text key={line.days} style={styles.muted}>
-                        {line.days}: {line.hours}
-                      </Text>
-                    ))}
-                  </>,
-                )
-              : null}
-            {address
-              ? row(
-                  "mapPin",
-                  <>
-                    <Text style={styles.strong}>{address}</Text>
-                    {info.address.reference ? (
-                      <Text style={styles.muted}>{info.address.reference}</Text>
-                    ) : null}
-                    {map ? link("Cómo llegar", map, "Cómo llegar, abre el mapa") : null}
-                  </>,
-                )
-              : null}
-          </View>
-          <View style={styles.column}>
-            {info.phones.length || info.whatsapp || info.email
-              ? row(
-                  "phone",
-                  <>
-                    <Text style={styles.strong}>Contacto</Text>
-                    {info.phones.map((phone) =>
-                      link(phone, phoneHref(phone), `Llamar al ${phone}`),
-                    )}
-                    {info.whatsapp
-                      ? link("WhatsApp", whatsappHref(info.whatsapp), "Escribir por WhatsApp")
-                      : null}
-                    {info.email ? link(info.email, emailHref(info.email)) : null}
-                  </>,
-                )
-              : null}
-            {socials.length
-              ? row(
-                  "share",
-                  <>
-                    <Text style={styles.strong}>Redes sociales</Text>
-                    <View style={styles.socials}>
-                      {socials.map((key) =>
-                        link(
-                          SOCIAL_LABEL[key],
-                          info.socials[key] as string,
-                          `${SOCIAL_LABEL[key]} de la tienda`,
-                        ),
+          {fulfillment || hours.length || address ? (
+            <View style={isWideWeb ? styles.column : styles.mobileColumn}>
+              {fulfillment
+                ? row(
+                    "truck",
+                    <>
+                      <Text style={styles.strong}>{fulfillment}</Text>
+                      {info.fulfillment.delivery_note ? (
+                        <Text style={styles.muted}>{info.fulfillment.delivery_note}</Text>
+                      ) : null}
+                    </>,
+                  )
+                : null}
+              {hours.length
+                ? row(
+                    "list",
+                    <>
+                      <Text style={styles.strong}>Horario</Text>
+                      {hours.map((line) => (
+                        <Text key={line.days} style={styles.muted}>
+                          {line.days}: {line.hours}
+                        </Text>
+                      ))}
+                    </>,
+                  )
+                : null}
+              {address
+                ? row(
+                    "mapPin",
+                    <>
+                      <Text style={styles.strong}>{address}</Text>
+                      {info.address.reference ? (
+                        <Text style={styles.muted}>{info.address.reference}</Text>
+                      ) : null}
+                      {map ? link("Cómo llegar", map, "Cómo llegar, abre el mapa") : null}
+                    </>,
+                  )
+                : null}
+            </View>
+          ) : null}
+          {info.phones.length || info.whatsapp || info.email || socials.length ? (
+            <View style={isWideWeb ? styles.column : styles.mobileColumn}>
+              {info.phones.length || info.whatsapp || info.email
+                ? row(
+                    "phone",
+                    <>
+                      <Text style={styles.strong}>Contacto</Text>
+                      {info.phones.map((phone) =>
+                        link(phone, phoneHref(phone), `Llamar al ${phone}`),
                       )}
-                    </View>
-                  </>,
-                )
-              : null}
-          </View>
+                      {info.whatsapp
+                        ? link("WhatsApp", whatsappHref(info.whatsapp), "Escribir por WhatsApp")
+                        : null}
+                      {info.email ? link(info.email, emailHref(info.email)) : null}
+                    </>,
+                  )
+                : null}
+              {socials.length
+                ? row(
+                    "share",
+                    <>
+                      <Text style={styles.strong}>Redes sociales</Text>
+                      <View style={styles.socials}>
+                        {socials.map((key) =>
+                          link(
+                            SOCIAL_LABEL[key],
+                            info.socials[key] as string,
+                            `${SOCIAL_LABEL[key]} de la tienda`,
+                          ),
+                        )}
+                      </View>
+                    </>,
+                  )
+                : null}
+            </View>
+          ) : null}
         </View>
       ) : null}
     </View>
@@ -222,7 +228,7 @@ const createStyles = (colors: Palette) =>
   StyleSheet.create({
     card: {
       gap: 12,
-      padding: 14,
+      padding: 12,
       borderRadius: 14,
       borderWidth: StyleSheet.hairlineWidth,
       borderColor: colors.border,
@@ -240,9 +246,20 @@ const createStyles = (colors: Palette) =>
     },
     chipText: { color: colors.text, fontSize: 13, fontWeight: "600" },
     dot: { width: 8, height: 8, borderRadius: 4 },
-    toggle: { flexDirection: "row", alignItems: "center", gap: 4, marginLeft: "auto" },
+    toggle: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 4,
+      minHeight: 44,
+      width: "100%",
+      justifyContent: "space-between",
+      borderTopColor: colors.border,
+      borderTopWidth: StyleSheet.hairlineWidth,
+    },
     detail: { gap: 16 },
     detailWide: { flexDirection: "row", alignItems: "flex-start", gap: 32 },
+    mobileColumn: { gap: 14 },
+    contactLink: { minHeight: 40, justifyContent: "center", maxWidth: "100%" },
     column: { flex: 1, minWidth: 0, gap: 14 },
     row: { flexDirection: "row", gap: 12 },
     rowBody: { flex: 1, minWidth: 0, gap: 3 },

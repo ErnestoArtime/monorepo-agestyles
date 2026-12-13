@@ -8,7 +8,7 @@ import { useRegion } from "../../../context/region-context";
 import { useColorScheme } from "../../../hooks/use-color-scheme";
 import { buyerPath, sdk } from "../../../config";
 import { Icon } from "@agestyles/icons";
-import { PillGroup } from "@agestyles/ui-native";
+import { useFollows } from "../../../context/follows-context";
 import { useRouter } from "expo-router";
 import { listStoreProducts } from "@agestyles/api-client/store";
 import type { HttpTypes } from "@medusajs/types";
@@ -31,18 +31,56 @@ export default function FavoritesScreen() {
   const colorScheme = useColorScheme();
   const colors = Colors[colorScheme ?? "light"];
   const [tab, setTab] = useState<FavoritesTab>("productos");
+  const { favoriteIds, ready } = useFavorites();
+  const { follows, phase, signedIn } = useFollows();
+  const { isWideWeb } = useResponsive();
+  const tabs = [
+    {
+      value: "productos",
+      label: "Productos",
+      icon: "heart",
+      count: ready ? favoriteIds.length : null,
+    },
+    {
+      value: "tiendas",
+      label: "Tiendas",
+      icon: "store",
+      count: signedIn && phase === "ready" ? follows.length : null,
+    },
+  ] as const;
   return (
     <View style={[styles.container, { backgroundColor: colors.background }]}>
-      <View style={styles.tabs}>
-        <PillGroup<FavoritesTab>
-          accessibilityLabel="Tipo de favoritos"
-          value={tab}
-          onChange={setTab}
-          options={[
-            { value: "productos", label: "Productos" },
-            { value: "tiendas", label: "Tiendas" },
-          ]}
-        />
+      <View style={[styles.heading, styles.wide]}>
+        {isWideWeb ? (
+          <Text accessibilityRole="header" style={[styles.title, { color: colors.text }]}>
+            Tus favoritos
+          </Text>
+        ) : null}
+        <View style={[styles.tabs, { backgroundColor: colors.surfaceMuted }]}>
+          {tabs.map((item) => {
+            const selected = item.value === tab;
+            const ink = selected ? colors.onTint : colors.text;
+            return (
+              <TouchableOpacity
+                key={item.value}
+                accessibilityRole="button"
+                accessibilityState={{ selected }}
+                aria-pressed={selected}
+                accessibilityLabel={
+                  item.count === null ? item.label : `${item.label}, ${item.count}`
+                }
+                onPress={() => setTab(item.value)}
+                style={[styles.tab, selected && { backgroundColor: colors.tint }]}
+              >
+                <Icon name={item.icon} color={ink} size={16} />
+                <Text style={[styles.tabLabel, { color: ink }]}>{item.label}</Text>
+                {item.count !== null ? (
+                  <Text style={[styles.count, { color: ink }]}>{item.count}</Text>
+                ) : null}
+              </TouchableOpacity>
+            );
+          })}
+        </View>
       </View>
       {tab === "productos" ? <FavoriteProducts /> : <FollowedStores />}
     </View>
@@ -110,7 +148,7 @@ function FavoriteProducts() {
       : error
         ? "No se pudieron cargar tus favoritos. Vuelve a intentarlo."
         : favoriteIds.length === 0
-          ? "Guarda los productos que te interesan y aparecerán aquí."
+          ? "Toca el corazón de un producto para encontrarlo aquí."
           : "Tus favoritos no están disponibles en esta región por ahora.";
 
   return (
@@ -122,17 +160,6 @@ function FavoriteProducts() {
         numColumns={columns}
         columnWrapperStyle={[styles.row, isWideWeb && styles.wide]}
         contentContainerStyle={products.length ? styles.list : styles.emptyList}
-        ListHeaderComponent={
-          // Phones show «Favoritos» in the app header; the website layout has no header there.
-          isWideWeb ? (
-            <View style={[styles.heading, styles.wide]}>
-              <Text style={[styles.title, { color: colors.text }]}>Tus favoritos</Text>
-              <Text style={[styles.subtitle, { color: colors.icon }]}>
-                Productos que guardaste para volver a verlos.
-              </Text>
-            </View>
-          ) : null
-        }
         ListEmptyComponent={
           <View style={[styles.emptyState, isWideWeb && styles.wide]}>
             {(!ready || loading) && (
@@ -160,7 +187,20 @@ function FavoriteProducts() {
             ) : null}
             {!error && ready && !loading && (
               <>
-                <Icon name="heart" size={32} color={colors.icon} />
+                <View style={[styles.emptyIcon, { backgroundColor: colors.surfaceMuted }]}>
+                  <Icon name="heart" size={28} color={colors.tint} />
+                </View>
+                <Text
+                  accessibilityRole="header"
+                  style={{
+                    fontWeight: "700",
+                    fontSize: 20,
+                    textAlign: "center",
+                    color: colors.text,
+                  }}
+                >
+                  {favoriteIds.length ? "Sin productos disponibles" : "Guarda tus favoritos"}
+                </Text>
                 <Text style={[styles.emptyText, { color: colors.icon }]}>{message}</Text>
                 <TouchableOpacity
                   accessibilityRole="link"
@@ -199,15 +239,35 @@ function FavoriteProducts() {
 
 const styles = StyleSheet.create({
   container: { flex: 1 },
-  tabs: { flexGrow: 0, flexShrink: 0, paddingTop: 12, paddingBottom: 4, paddingHorizontal: 16 },
+  tabs: { flexDirection: "row", padding: 4, borderRadius: 16, width: "100%", maxWidth: 460 },
+  tab: {
+    flex: 1,
+    minHeight: 44,
+    borderRadius: 13,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 6,
+    paddingHorizontal: 4,
+    paddingVertical: 6,
+  },
+  tabLabel: { fontSize: 14, fontWeight: "600", textAlign: "center", flexShrink: 1 },
+  count: { fontSize: 13, fontWeight: "700", fontVariant: ["tabular-nums"] },
   list: { paddingHorizontal: 10, paddingBottom: 24 },
   emptyList: { flexGrow: 1, paddingHorizontal: 20, paddingBottom: 24 },
   row: { justifyContent: "flex-start" },
   wide: { width: "100%", maxWidth: CONTENT_MAX, alignSelf: "center" },
-  heading: { paddingHorizontal: 5, paddingTop: 24, paddingBottom: 16 },
+  heading: { paddingHorizontal: 16, paddingTop: 12, paddingBottom: 6, gap: 12 },
   title: { fontSize: 28, lineHeight: 34, fontWeight: "600", letterSpacing: -0.5 },
-  subtitle: { fontSize: 14, lineHeight: 21, marginTop: 5 },
+
   emptyState: { flex: 1, minHeight: 220, justifyContent: "center", alignItems: "center", gap: 14 },
+  emptyIcon: {
+    width: 60,
+    height: 60,
+    borderRadius: 30,
+    alignItems: "center",
+    justifyContent: "center",
+  },
   emptyText: { maxWidth: 280, textAlign: "center", fontSize: 15, lineHeight: 22 },
   retryButton: { minHeight: 44, paddingHorizontal: 20, borderRadius: 22, justifyContent: "center" },
   retryText: { fontSize: 15, fontWeight: "600" },

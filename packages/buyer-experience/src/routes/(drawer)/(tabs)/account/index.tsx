@@ -1,3 +1,4 @@
+import { palette, colors as tokens } from "@agestyles/design-tokens";
 import { useSectionHeader } from "../../../../components/use-section-header";
 import { HAVANA_COUNTRY_CODE } from "@agestyles/api-client/havana";
 import { Icon, type IconName } from "@agestyles/icons";
@@ -107,12 +108,11 @@ export default function AccountScreen() {
       <ScrollView contentContainerStyle={[styles.page, styles.signedOutPage]}>
         <View style={[styles.card, styles.signedOut]}>
           <View style={styles.avatarLarge}>
-            <Icon name="user" size={28} color={colors.tint} />
+            <Icon name="user" size={28} color={palette.white} />
           </View>
-          <Text style={styles.h1}>Tu cuenta de AgeStyles</Text>
-          <Text style={styles.body}>
-            Inicia sesión para ver tus compras, guardar tus direcciones de entrega y pagar más
-            rápido.
+          <Text style={[styles.h1, { textAlign: "center" }]}>Tu cuenta de AgeStyles</Text>
+          <Text style={[styles.body, { textAlign: "center", color: colors.icon }]}>
+            Guarda tus direcciones y sigue tus pedidos desde un solo lugar.
           </Text>
           <Button
             title="Iniciar sesión"
@@ -130,6 +130,17 @@ export default function AccountScreen() {
 
   const name = [customer.first_name, customer.last_name].filter(Boolean).join(" ");
 
+  const notifications = (
+    <NavItem
+      styles={styles}
+      colors={colors}
+      icon="bell"
+      label="Notificaciones"
+      badge={unread}
+      accessibilityLabel={unreadLabel(unread)}
+      onPress={() => router.push(buyerHref("/notifications"))}
+    />
+  );
   const preferences = (
     <NavItem
       styles={styles}
@@ -148,21 +159,24 @@ export default function AccountScreen() {
     />
   );
 
+  const identity = (
+    <View style={styles.identity}>
+      <View style={styles.avatar}>
+        <Text style={styles.avatarText}>{initials(name, customer.email)}</Text>
+      </View>
+      <View style={styles.flex}>
+        <Text style={styles.identityName} numberOfLines={1}>
+          {name || "Tu cuenta"}
+        </Text>
+        <Text style={styles.identityEmail} numberOfLines={1}>
+          {customer.email}
+        </Text>
+      </View>
+    </View>
+  );
   const nav = (
     <View style={[styles.card, styles.aside]}>
-      <View style={styles.identity}>
-        <View style={styles.avatar}>
-          <Text style={styles.avatarText}>{initials(name, customer.email)}</Text>
-        </View>
-        <View style={styles.flex}>
-          <Text style={styles.identityName} numberOfLines={1}>
-            {name || "Tu cuenta"}
-          </Text>
-          <Text style={styles.muted} numberOfLines={1}>
-            {customer.email}
-          </Text>
-        </View>
-      </View>
+      {identity}
       <View style={styles.navList} role="navigation" accessibilityLabel="Secciones de tu cuenta">
         {SECTIONS.map((item) => (
           <NavItem
@@ -182,15 +196,7 @@ export default function AccountScreen() {
           label="Mis pedidos"
           onPress={() => router.push(buyerHref("/(drawer)/(tabs)/account/orders"))}
         />
-        <NavItem
-          styles={styles}
-          colors={colors}
-          icon="bell"
-          label="Notificaciones"
-          badge={unread}
-          accessibilityLabel={unreadLabel(unread)}
-          onPress={() => router.push(buyerHref("/notifications"))}
-        />
+        {notifications}
         {preferences}
       </View>
       <View style={styles.separator} />
@@ -208,7 +214,6 @@ export default function AccountScreen() {
         key={customer.id}
         styles={styles}
         colors={colors}
-        firstName={customer.first_name ?? ""}
         book={addressBook}
         onOpen={go}
       />
@@ -227,9 +232,18 @@ export default function AccountScreen() {
         </View>
       ) : (
         <View style={styles.stack}>
+          {section === "resumen" ? identity : null}
           {content}
           {section === "resumen" ? (
             <View style={styles.card}>
+              <NavItem
+                styles={styles}
+                colors={colors}
+                label="Datos personales"
+                icon="user"
+                onPress={() => go("datos")}
+              />
+              {notifications}
               {preferences}
               <View style={styles.separator} />
               {signOut}
@@ -288,50 +302,52 @@ function NavItem({
 function SummarySection({
   styles,
   colors,
-  firstName,
   book,
   onOpen,
 }: {
   styles: ReturnType<typeof createStyles>;
   colors: Palette;
-  firstName: string;
   book: ReturnType<typeof useSavedAddresses>;
   onOpen: (section: Section) => void;
 }) {
+  const [attempt, retry] = useState(0);
+  const [failed, setFailed] = useState(false);
   const [orders, setOrders] = useState<BuyerOrderGroup[] | null>(null);
   useEffect(() => {
     let active = true;
+    setFailed(false);
     listBuyerOrderGroups(sdk.client, { limit: 3 })
       .then((result) => active && setOrders(result.order_groups ?? []))
-      .catch(() => active && setOrders([]));
+      .catch(() => active && setFailed(true));
     return () => {
       active = false;
     };
-  }, []);
+  }, [attempt]);
   const { addresses } = book;
   const main = addresses[0];
 
   return (
     <View style={styles.stack}>
-      <View style={styles.heading}>
-        <Text accessibilityRole="header" style={styles.h1}>
-          {firstName ? `Hola, ${firstName}` : "Hola"}
-        </Text>
-        <Text style={styles.body}>Aquí tienes tus compras, tus datos y tus direcciones.</Text>
-      </View>
-
-      <View style={styles.card}>
+      <View style={styles.stackSmall}>
         <View style={styles.cardHeader}>
           <Text style={styles.h2}>Pedidos recientes</Text>
           <Pressable
             accessibilityRole="link"
             accessibilityLabel="Ver todos los pedidos"
+            style={styles.seeAll}
             onPress={() => router.push(buyerHref("/(drawer)/(tabs)/account/orders"))}
           >
             <Text style={styles.link}>Ver todos</Text>
           </Pressable>
         </View>
-        {orders === null ? (
+        {failed ? (
+          <View style={styles.card}>
+            <Text accessibilityRole="alert" style={styles.muted}>
+              No pudimos cargar tus pedidos.
+            </Text>
+            <Button variant="secondary" title="Reintentar" onPress={() => retry((n) => n + 1)} />
+          </View>
+        ) : orders === null ? (
           <SkeletonRows rows={2} />
         ) : orders.length ? (
           <View style={styles.stackSmall}>
@@ -357,46 +373,34 @@ function SummarySection({
         )}
       </View>
 
-      <View style={styles.grid}>
-        <View style={[styles.card, styles.gridItem]}>
-          <View style={styles.cardHeader}>
-            <Text style={styles.h2}>Dirección de entrega</Text>
-            <Pressable accessibilityRole="link" onPress={() => onOpen("direcciones")}>
-              <Text style={styles.link}>
-                {addresses.length || book.loading || book.error ? "Gestionar" : "Añadir"}
-              </Text>
-            </Pressable>
-          </View>
-          {main ? (
-            <>
-              <Text style={styles.strong}>{main.address_name || "Principal"}</Text>
-              <Text style={styles.muted}>{addressSummary(main)}</Text>
-              {addresses.length > 1 ? (
-                <Text style={styles.muted}>
-                  y {addresses.length - 1} {addresses.length === 2 ? "dirección más" : "más"}
-                </Text>
-              ) : null}
-            </>
-          ) : book.loading ? (
+      <Pressable
+        accessibilityRole="link"
+        onPress={() => onOpen("direcciones")}
+        style={({ pressed }) => [styles.card, styles.addressLink, pressed && { opacity: 0.72 }]}
+      >
+        <View style={styles.pin}>
+          <Icon name="mapPin" size={20} color={colors.tint} />
+        </View>
+        <View style={[styles.flex, styles.heading]}>
+          <Text style={styles.h2}>Dirección de entrega</Text>
+          {book.loading ? (
             <SkeletonRows rows={1} />
           ) : book.error ? (
             <Text style={styles.error}>{book.error}</Text>
-          ) : (
-            <Text style={styles.muted}>
-              Guarda dónde quieres recibir tus pedidos y elígela al pagar.
+          ) : main ? (
+            <Text style={styles.muted} numberOfLines={3}>
+              {main.address_name ? main.address_name + " · " : ""}
+              {addressSummary(main)}
             </Text>
+          ) : (
+            <Text style={styles.link}>Añadir dirección</Text>
           )}
+          {addresses.length > 1 ? (
+            <Text style={styles.link}>Ver las {addresses.length} direcciones</Text>
+          ) : null}
         </View>
-        <View style={[styles.card, styles.gridItem]}>
-          <View style={styles.cardHeader}>
-            <Text style={styles.h2}>Datos personales</Text>
-            <Pressable accessibilityRole="link" onPress={() => onOpen("datos")}>
-              <Text style={styles.link}>Editar</Text>
-            </Pressable>
-          </View>
-          <Text style={styles.muted}>Tu nombre y teléfono de contacto para las entregas.</Text>
-        </View>
-      </View>
+        <Icon name="chevronRight" size={17} color={colors.icon} />
+      </Pressable>
     </View>
   );
 }
@@ -710,13 +714,13 @@ function AddressesSection({
 
 const createStyles = (colors: Palette) =>
   StyleSheet.create({
-    page: { flexGrow: 1, padding: 20, paddingBottom: 40 },
+    page: { flexGrow: 1, padding: 16, paddingBottom: 40 },
     signedOutPage: { justifyContent: "center", alignItems: "center" },
     center: { flex: 1, justifyContent: "center", alignItems: "center", gap: 12 },
     columns: { flexDirection: "row", alignItems: "flex-start", gap: 28 },
-    aside: { width: 300, flexShrink: 0 },
+    aside: { width: 300, flexShrink: 0, padding: 12 },
     main: { flex: 1, minWidth: 0 },
-    stack: { gap: 18 },
+    stack: { gap: 12 },
     stackSmall: { gap: 10 },
     flex: { flex: 1, minWidth: 0 },
     card: {
@@ -727,7 +731,7 @@ const createStyles = (colors: Palette) =>
       padding: 18,
       gap: 10,
     },
-    signedOut: { width: "100%", maxWidth: 440, alignItems: "stretch", gap: 14, padding: 28 },
+    signedOut: { width: "100%", maxWidth: 440, alignItems: "stretch", gap: 14, padding: 22 },
     avatarLarge: {
       width: 56,
       height: 56,
@@ -735,19 +739,38 @@ const createStyles = (colors: Palette) =>
       alignSelf: "center",
       alignItems: "center",
       justifyContent: "center",
+      backgroundColor: palette.nightBlue,
+    },
+    identity: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 12,
+      padding: 16,
+      borderRadius: 16,
+      backgroundColor: palette.nightBlue,
+    },
+    identityEmail: { color: tokens.dark.action, fontSize: 13, marginTop: 4 },
+    pin: {
+      width: 38,
+      height: 38,
+      borderRadius: 12,
+      alignItems: "center",
+      justifyContent: "center",
       backgroundColor: colors.surfaceMuted,
     },
-    identity: { flexDirection: "row", alignItems: "center", gap: 12, paddingBottom: 6 },
+    addressLink: { flexDirection: "row", alignItems: "center", padding: 14 },
+    seeAll: { minHeight: 44, justifyContent: "center" },
+
     avatar: {
       width: 44,
       height: 44,
       borderRadius: 22,
       alignItems: "center",
       justifyContent: "center",
-      backgroundColor: colors.tint,
+      backgroundColor: palette.nightBlueHover,
     },
-    avatarText: { color: colors.onTint, fontSize: 16, fontWeight: "700" },
-    identityName: { color: colors.text, fontSize: 16, fontWeight: "700" },
+    avatarText: { color: palette.white, fontSize: 16, fontWeight: "700" },
+    identityName: { color: palette.white, fontSize: 19, fontWeight: "700" },
     navList: { gap: 2 },
     navItem: {
       minHeight: 48,
@@ -789,7 +812,7 @@ const createStyles = (colors: Palette) =>
       justifyContent: "space-between",
       gap: 12,
     },
-    emptyRow: { gap: 8 },
+    emptyRow: { gap: 8, padding: 16, backgroundColor: colors.cardBackground, borderRadius: 14 },
     grid: { flexDirection: "row", flexWrap: "wrap", gap: 16 },
     gridItem: { flexGrow: 1, flexBasis: 280 },
     form: { gap: 14 },
