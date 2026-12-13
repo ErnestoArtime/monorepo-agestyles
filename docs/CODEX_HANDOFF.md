@@ -2843,3 +2843,7 @@ Retirados el dibujo y la reserva de espacio de la cabecera de tienda. Se actuali
 Productos, Pedidos e Inventario comparten filtros con recuentos sobre los datos cargados. Productos e Inventario respetan la búsqueda. Pedidos limita las etapas a la página actual. Se resaltan existencias bajas o agotadas por almacén sin equiparar datos ausentes a cero. Tienda separa imagen, mensaje y controles en el carrusel. La portada sin campañas permite abrir el catálogo o el producto.
 
 [50 capturas comparativas](./design/AG-107/README.md) en Chromium a 320 px en claro y a 390 y 1120 px en ambos temas. Se comprobaron la búsqueda por SKU, los filtros de estado, entrega y existencias, el segundo anuncio y los dos destinos de la portada alternativa con navegación simulada. Pasaron TypeScript de Negocio y buyer-experience, ESLint y Prettier de los archivos TSX afectados, las 9 pruebas de Negocio y el contraste de tokens. Quedan la validación en dispositivo y la publicación. Sin cambios en la API, los permisos o producción.
+
+## AG-107 · Carrusel original de Tienda · Codex
+
+Se recuperó únicamente HomeCarousel desde `b8dc944`. La galería identifica la versión elegida. Se mantienen los filtros de Negocio y la portada sin campañas de `b656d38`. En Chromium aislado, `cmp` confirmó que las cinco capturas coinciden byte por byte con las de «Antes». Playwright verificó la navegación al segundo anuncio y su apertura en ambos temas a 390 px. Pasaron ESLint, Prettier y `git diff --exit-code b8dc944` sobre el componente. Sin despliegue.

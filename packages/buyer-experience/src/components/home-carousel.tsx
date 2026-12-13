@@ -34,15 +34,14 @@ export function HomeCarousel({
   height: number;
   onOpen: (banner: HomeBanner) => void;
 }) {
-  const dark = useColorScheme() === "dark";
+  const colors = Colors[useColorScheme() ?? "light"];
   const reduced = useReducedMotion();
   const focused = useIsFocused();
   const { fontScale } = useWindowDimensions();
   const multiple = banners.length > 1;
-
+  const height = Math.max(requestedHeight, Math.ceil(158 * fontScale) + (multiple ? 84 : 36));
   const [hovered, setHovered] = useState(false);
   const [width, setWidth] = useState(0);
-  const wide = width >= 640 * fontScale;
   const [index, setIndex] = useState(0);
   const [paused, setPaused] = useState(false);
   const scroller = useRef<ScrollView>(null);
@@ -74,7 +73,7 @@ export function HomeCarousel({
 
   return (
     <View
-      style={styles.frame}
+      style={[styles.frame, { height }]}
       onLayout={(event: LayoutChangeEvent) => setWidth(event.nativeEvent.layout.width)}
       accessibilityRole="none"
       accessibilityLabel="Destacamos"
@@ -96,16 +95,16 @@ export function HomeCarousel({
             onHoverOut={() => setHovered(false)}
             accessibilityRole={banner.link.kind === "none" ? "image" : "link"}
             accessibilityLabel={banner.title}
-            style={[styles.slide, { width, minHeight: requestedHeight }, wide && styles.wide]}
+            style={{ width, height }}
           >
             <Image
               source={{ uri: mediaVariant(banner.image_url, width <= 520 ? 800 : 1600) }}
-              style={wide ? styles.imageWide : styles.image}
+              style={StyleSheet.absoluteFill}
               contentFit="cover"
             />
-
-            <View style={[styles.copy, wide && styles.copyWide]}>
-              <Text style={[styles.title, wide && styles.titleWide]} numberOfLines={2}>
+            <View style={styles.shade} />
+            <View style={[styles.copy, { bottom: multiple ? 60 : 20 }]}>
+              <Text style={styles.title} numberOfLines={2}>
                 {banner.title}
               </Text>
               {banner.subtitle ? (
@@ -114,13 +113,11 @@ export function HomeCarousel({
                 </Text>
               ) : null}
               {banner.link.kind !== "none" ? (
-                <View
-                  style={[styles.cta, { backgroundColor: dark ? Colors.dark.tint : palette.ivory }]}
-                >
-                  <Text style={[styles.ctaText, { color: palette.nightBlue }]}>
+                <View style={[styles.cta, { backgroundColor: colors.background }]}>
+                  <Text style={[styles.ctaText, { color: colors.text }]}>
                     {banner.cta ?? "Ver más"}
                   </Text>
-                  <Icon name="arrowRight" size={14} color={palette.nightBlue} />
+                  <Icon name="arrowRight" size={14} color={colors.text} />
                 </View>
               ) : null}
             </View>
@@ -192,18 +189,13 @@ export function openBannerLink(
 }
 
 const styles = StyleSheet.create({
-  frame: { borderRadius: 18, overflow: "hidden", backgroundColor: palette.nightBlue },
-  slide: { justifyContent: "center" },
-  wide: { flexDirection: "row-reverse", alignItems: "stretch" },
-  image: { width: "100%", height: 140 },
-  imageWide: { width: "50%" },
-  copy: { padding: 18, gap: 6, justifyContent: "center" },
-  copyWide: { flex: 1, padding: 32, gap: 12 },
-  titleWide: { fontSize: 38, lineHeight: 44, letterSpacing: -1 },
+  frame: { borderRadius: 18, overflow: "hidden", backgroundColor: palette.graphite },
+  shade: { ...StyleSheet.absoluteFillObject, backgroundColor: palette.graphite, opacity: 0.66 },
+  copy: { position: "absolute", left: 24, right: 24, gap: 8, maxWidth: 560 },
   title: {
     color: palette.white,
-    fontSize: 25,
-    lineHeight: 30,
+    fontSize: 30,
+    lineHeight: 34,
     fontWeight: "700",
     letterSpacing: -0.5,
   },
@@ -212,17 +204,18 @@ const styles = StyleSheet.create({
     alignSelf: "flex-start",
     marginTop: 6,
     paddingHorizontal: 16,
-    minHeight: 44,
-    borderRadius: 22,
+    minHeight: 40,
+    borderRadius: 20,
     flexDirection: "row",
     alignItems: "center",
     gap: 8,
   },
-  ctaText: { flexShrink: 1, fontSize: 14, fontWeight: "700" },
+  ctaText: { fontSize: 14, fontWeight: "700" },
   controls: {
-    backgroundColor: palette.nightBlueHover,
-    paddingHorizontal: 6,
-    flexWrap: "wrap",
+    position: "absolute",
+    bottom: 4,
+    left: 12,
+    right: 8,
     flexDirection: "row",
     alignItems: "center",
   },

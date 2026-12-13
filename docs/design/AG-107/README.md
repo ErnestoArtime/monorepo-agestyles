@@ -146,18 +146,18 @@ Cada registro corresponde a un artículo y su almacén. Las unidades bajas (1 o 
 
 ## Portada
 
-El carrusel de Tienda separa la imagen, el mensaje y los controles. En escritorio la imagen ocupa la mitad derecha.
+**Se recuperó el diseño de «Antes»** en móvil y escritorio. La foto ocupa el fondo del carrusel, con el mensaje y los controles superpuestos. La segunda columna conserva la propuesta descartada para comparar.
 
 **390 px · claro**
 
-| Antes | Después |
+| Actual · Antes | Propuesta descartada |
 | --- | --- |
 | ![Portada antes · 390 px · claro](antes-portada-390-light.png) | ![Portada después · 390 px · claro](despues-portada-390-light.png) |
 
 <details>
 <summary>390 px · oscuro</summary>
 
-| Antes | Después |
+| Actual · Antes | Propuesta descartada |
 | --- | --- |
 | ![Portada antes · 390 px · oscuro](antes-portada-390-dark.png) | ![Portada después · 390 px · oscuro](despues-portada-390-dark.png) |
 
@@ -166,7 +166,7 @@ El carrusel de Tienda separa la imagen, el mensaje y los controles. En escritori
 <details>
 <summary>320 px · claro</summary>
 
-| Antes | Después |
+| Actual · Antes | Propuesta descartada |
 | --- | --- |
 | ![Portada antes · 320 px · claro](antes-portada-320-light.png) | ![Portada después · 320 px · claro](despues-portada-320-light.png) |
 
@@ -175,7 +175,7 @@ El carrusel de Tienda separa la imagen, el mensaje y los controles. En escritori
 <details>
 <summary>1120 px · claro</summary>
 
-| Antes | Después |
+| Actual · Antes | Propuesta descartada |
 | --- | --- |
 | ![Portada antes · 1120 px · claro](antes-portada-1120-light.png) | ![Portada después · 1120 px · claro](despues-portada-1120-light.png) |
 
@@ -184,7 +184,7 @@ El carrusel de Tienda separa la imagen, el mensaje y los controles. En escritori
 <details>
 <summary>1120 px · oscuro</summary>
 
-| Antes | Después |
+| Actual · Antes | Propuesta descartada |
 | --- | --- |
 | ![Portada antes · 1120 px · oscuro](antes-portada-1120-dark.png) | ![Portada después · 1120 px · oscuro](despues-portada-1120-dark.png) |
 
