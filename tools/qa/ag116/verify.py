@@ -36,7 +36,19 @@ def tap(n):
     sh('input','tap',(l+r)//2,(t+b)//2)
     time.sleep(1)
 def enter(pattern,value):
-    tap(locate(pattern,True))
+    if pattern=='municipio':
+        # React Native marks its TextInput as role=combobox on Android.
+        targets=[n for n in tree() if 'municipio' in label(n) and n.get('class')!='android.widget.TextView']
+        if targets:
+            tap(max(targets,key=lambda n:bounds(n)[1]))
+        else:
+            # On the fixed Pixel 6 1080x2340, locate the visible field under its label.
+            l,t,r,b=bounds(locate('municipio de la habana'))
+            assert 990<b<1650
+            sh('input','tap','470',b+70)
+            time.sleep(1)
+    else:
+        tap(locate(pattern,True))
     sh('input','text',value.replace(' ','%s'))
     time.sleep(0.7)
     if 'mInputShown=true' in sh('dumpsys','input_method'):
@@ -57,12 +69,14 @@ def scale(value):
     assert float(sh('settings','get','system','font_scale'))==float(value)
 def check_form(value):
     verify_process()
+    capture('entrega-'+value)
     ns=tree()
     editable=[norm(n.get('text','')).strip() for n in ns if n.get('class')=='android.widget.EditText']
-    for wanted in ['calle qa 116','playa']:
-        assert wanted in editable, 'Valor de prueba ausente a '+value+' en '+str(len(editable))+' campos'
+    assert 'calle qa 116' in editable, 'Calle de prueba ausente a '+value
+    assert not any('sugerencias' in label(n) for n in ns), 'Cerrar sugerencias del municipio'
+    # The combobox can map to a generic View or Button, not only EditText.
+    assert any(re.search(r'\bplaya\b',label(n)) for n in ns), 'Municipio ausente a '+value
     assert counts()["cart"]==1 and counts()["rejected_writes"]==0, 'Se recreó la cesta o hubo un envío'
-    capture('entrega-'+value)
     print('PASS: dirección y municipio editables intactos a '+value+'; sin envío',flush=True)
 assert sh('getprop','ro.kernel.qemu')=='1'
 assert sh('settings','get','global','airplane_mode_on')=='1'
@@ -94,6 +108,7 @@ try:
     capture('04-entrega')
     enter('direccion|calle, numero','Calle QA 116')
     enter('municipio','Playa')
+    capture('municipio-entrada')
     # The strict picker accepts an exact municipality on blur.
     tap(locate('direccion|calle qa 116',True))
     if 'mInputShown=true' in sh('dumpsys','input_method'): sh('input','keyevent','KEYCODE_BACK')
@@ -114,7 +129,7 @@ try:
 finally:
     if 'pid' in globals() and sh('pidof',PKG)==pid:
         print('Tráfico de la sesión sintética:',counts(),flush=True)
-        print('Nodos y clases Android:',sorted(set(n.get('class') for n in tree())),flush=True)
+        print('Clases y posiciones de los controles de prueba:',[(n.get('class'),bounds(n),n.get('focused')) for n in tree() if 'municipio' in label(n) or 'playa' in label(n) or 'calle qa' in label(n)],flush=True)
         capture('ultimo-estado')
     if initial=='null': sh('settings','delete','system','font_scale')
     else: sh('settings','put','system','font_scale',initial)
