@@ -17,6 +17,7 @@ import {
   type TextInputProps,
   type ViewStyle,
 } from "react-native";
+import { useAndroidTracking } from "./use-android-tracking";
 import { PressScale } from "./motion";
 import { useUiTheme } from "./theme";
 
@@ -91,6 +92,7 @@ export function Button({
   accessibilityLabel?: string;
 }) {
   const { color } = useUiTheme();
+  const tracking = useAndroidTracking();
   const filled = variant === "primary" || variant === "danger";
   const background =
     variant === "primary" ? color.action : variant === "danger" ? color.error : color.surface;
@@ -120,7 +122,9 @@ export function Button({
       ) : (
         <>
           {icon ? <Icon name={icon} size={18} color={foreground} /> : null}
-          <Text style={[styles.buttonText, { color: foreground }]}>{title}</Text>
+          <Text style={[styles.buttonText, { color: foreground, letterSpacing: tracking }]}>
+            {title}
+          </Text>
         </>
       )}
     </PressScale>
