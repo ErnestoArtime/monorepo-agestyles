@@ -78,6 +78,7 @@ Estados: `pendiente` · `en curso` · `bloqueada` · `hecha · revisión pendien
 
 | ID | Prioridad | Tarea | Responsable | Depende de | Notas |
 |---|---|---|---|---|---|
+| AG-111 | P1 | Negocio y Administración · modernizar navegación, formularios, directorios y estados con galería | codex | en curso | Mantener POS aparcado. |
 | AG-110 | P1 | Tienda · completar revisión visual de rutas, navegación y detalle comercial | codex | hecho | e53fe54 · [75 capturas](design/AG-110/README.md), 14 pruebas, tipos y contraste. Pendiente validación nativa en AG-85. |
 | AG-109 | P1 | Tienda · Mi cuenta, Favoritos y perfil comercial con galería | codex | verificada en web aislada | [56 capturas](./design/AG-109/README.md). Pendientes validación nativa y publicación. |
 | AG-108 | P1 | Tienda · catálogo, ficha, carrito, pago y pedidos con comparativas | codex | verificada en web aislada | [Compartir B junto al título en ambas vistas](./design/AG-108/README.md#compartir). Pendientes validación nativa y publicación. |
