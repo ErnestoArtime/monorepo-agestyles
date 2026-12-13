@@ -2902,3 +2902,7 @@ La pestaña activa usa un indicador superior. Se conserva el contenido de cada p
 ### AG-113 · Elección B+C
 
 Se incorporaron los cuatro accesos y el tema en cabecera de B junto al panel lateral de C en la experiencia compartida de compra. Se mantienen los grupos desplegables, la búsqueda y el acceso de vuelta a Negocio. [Capturas y pruebas de Chromium](design/AG-113/README.md). Pasaron tipos, ESLint, Prettier y las tres pruebas de buyer-experience. Falta publicar y probar en Android.
+
+### AG-113 · Ancho del menú y pie de preferencias
+
+El panel frontal ocupa el 80 % hasta 320 px, también en Categorías. Se eliminó el margen horizontal duplicado. Moneda y versión quedan al pie con desplazamiento en pantallas bajas. [Mediciones y capturas](design/AG-113/README.md). Sin despliegue. Pendiente Android físico.

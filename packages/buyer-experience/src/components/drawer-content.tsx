@@ -262,8 +262,13 @@ export function DrawerContent(props: DrawerContentComponentProps) {
         importantForAccessibility={categoriesOpen ? "no-hide-descendants" : "auto"}
         {...(Platform.OS === "web" && categoriesOpen ? { inert: true } : {})}
       >
-        <DrawerContentScrollView {...props} ref={scroll} keyboardShouldPersistTaps="handled">
-          <View ref={content} collapsable={false} style={styles.container}>
+        <DrawerContentScrollView
+          {...props}
+          ref={scroll}
+          contentContainerStyle={styles.fill}
+          keyboardShouldPersistTaps="handled"
+        >
+          <View ref={content} collapsable={false} style={styles.fill}>
             <View style={[styles.preferences, { marginBottom: 12 }]}>
               <Text style={styles.title} accessibilityRole="header">
                 Menú
@@ -371,19 +376,21 @@ export function DrawerContent(props: DrawerContentComponentProps) {
                   )}
             </View>
 
-            {hasCurrency && (
-              <View style={[styles.section, styles.preferences]}>
-                <Text style={styles.heading}>Moneda</Text>
-                <CurrencySwitch />
-              </View>
-            )}
-
-            {hasCountryChoice ? (
-              <View style={styles.section}>
-                <RegionSelector onRegionChange={() => props.navigation.closeDrawer()} />
-              </View>
-            ) : null}
-            <AppVersion />
+            <View style={styles.footer}>
+              {" "}
+              {hasCountryChoice ? (
+                <View style={styles.section}>
+                  <RegionSelector onRegionChange={() => props.navigation.closeDrawer()} />
+                </View>
+              ) : null}
+              {hasCurrency && (
+                <View style={[styles.section, styles.preferences]}>
+                  <Text style={styles.heading}>Moneda</Text>
+                  <CurrencySwitch />
+                </View>
+              )}
+              <AppVersion />
+            </View>
           </View>
         </DrawerContentScrollView>
       </View>
@@ -524,7 +531,9 @@ const createStyles = (colors: (typeof Colors)[keyof typeof Colors]) =>
       borderLeftColor: colors.tint,
     },
     activeText: { color: colors.tint, fontWeight: "700" },
-    container: { paddingTop: 12, paddingHorizontal: 12, paddingBottom: 24 },
+    fill: { flexGrow: 1 },
+    footer: { marginTop: "auto" },
+    container: { paddingBottom: 12 },
     title: {
       color: colors.text,
       fontSize: 22,

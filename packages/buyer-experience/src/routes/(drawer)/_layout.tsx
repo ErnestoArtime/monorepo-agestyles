@@ -15,7 +15,7 @@ import { buyerHref } from "../../config";
 export default function DrawerLayout() {
   const colorScheme = useColorScheme();
   const colors = Colors[colorScheme ?? "light"];
-  const { isWideWeb } = useResponsive();
+  const { width, isWideWeb } = useResponsive();
 
   // A cart handed over from the Catálogo opens on the cart. The tab shares the home URL, so it can
   // only be reached through the router, which refuses to navigate until its container is ready.
@@ -49,7 +49,13 @@ export default function DrawerLayout() {
       screenOptions={{
         headerShown: false,
         drawerPosition: "left",
-        drawerStyle: { backgroundColor: colors.cardBackground },
+        drawerType: "front",
+        // Keep the underlying page visible and tappable, including in the categories panel.
+        drawerStyle: {
+          width: Math.min(320, Math.floor(width * 0.8)),
+          backgroundColor: colors.cardBackground,
+        },
+        overlayAccessibilityLabel: "Cerrar menú",
         drawerActiveTintColor: colors.tint,
         drawerInactiveTintColor: colors.icon,
         drawerActiveBackgroundColor: colors.surfaceMuted,

@@ -1,6 +1,17 @@
 # AG-113 · Menú de Tienda
 
-## B+C · Implementación elegida
+## Menú lateral B+C · Versión actual
+
+El menú y Categorías ocupan el 80 % del ancho hasta 320 px. Tocar fuera cierra el panel. El pie agrupa la moneda y la versión de la aplicación instalada. Si falta altura se llega al pie desplazando el menú.
+
+| Menú | Categorías |
+|---|---|
+| ![Claro](sidebar-390-light-menu.png) | ![Categorías](sidebar-390-light-categorias.png) |
+| ![Oscuro](sidebar-390-dark-menu.png) | ![Categorías en oscuro](sidebar-390-dark-categorias.png) |
+
+Prueba aislada del componente y el panel de React Native Web en Chromium. Fondo de AG-112, categorías y versión 1.6.3 simuladas. El binario obtiene su propia versión de Expo Application. La web pública omite la versión de APK. Se verificaron el cierre exterior, el acceso al pie y los anchos de 256, 312 y 320 px para pantallas de 320, 390 y 768 px. Pendiente comprobar en Android.
+
+## Capturas anteriores del contenido aislado
 
 Componente real de Tienda en Chromium con datos simulados y sin versión nativa. El tema está en la cabecera y la moneda aparece debajo de la cuenta cuando hay conversión.
 
