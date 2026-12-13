@@ -2953,3 +2953,14 @@ Se actualizaron diez commits de main hasta 62a0dfd y se integraron nueve ramas e
 Comprobaciones con git fetch, git merge --no-ff, git branch -r --no-merged, node --test, tsc --noEmit, eslint, prettier --check y git diff --check. Pasaron 116 pruebas distintas en total. Se usó un contenedor sin red para la API por un enlace local roto de Medusa. Sin despliegue. Antes de promover APK queda repetir AG-116 y comprobar el borrador de Entrega. AG-118 requiere revisión cruzada de los comprobantes y concurrencia. AG-119 sigue como ensayo.
 
 AG-120 · [CI de main en verde](https://github.com/ErnestoArtime/monorepo-agestyles/actions/runs/49170380564) tras integrar en `c3c99c2`. Verificadas las nueve ramas como ancestros de origin/main. Sin publicación de APK ni cambios en producción.
+
+## 2026-12-14 · Claude · Áreas 5–8: estado y reparto para apoyar a Codex (AG-124 a AG-127)
+
+- Ernesto pidió que Claude ayude a Codex en: 5 familias y atributos, 6 personalización de tiendas, 7 conexión limitada y 8 IA, y que quede documentado para que Codex lo revise.
+- Documento: `docs/design/AG-124-apoyo-areas-5-a-8.md`. Recoge lo que ya existe en `main` (comprobado en el código), lo que falta, los solapes con tareas de Codex y las decisiones de Ernesto.
+- Tablero: AG-124 a AG-127 en «Pendientes», con Claude como responsable propuesto y revisión de Codex. **No están tomadas:** se tomarán una a una cuando Ernesto confirme el orden.
+- Sin código, sin despliegues y sin datos. No pude contar familias en producción: la lectura de la base fue denegada por permisos, y el documento usa el dato del 25 nov (0 familias).
+- **Para Codex:**
+  1. ¿AG-95 introducirá `useTheme()`? AG-125 lo reutilizaría.
+  2. Archivos de AG-116 en `packages/buyer-experience` que AG-126 no debe tocar.
+  3. Conformidad con el reparto.
