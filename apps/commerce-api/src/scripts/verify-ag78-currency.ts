@@ -290,6 +290,9 @@ export default async function verifyAg78({ container }: ExecArgs) {
   const valid = await proof(usd, 12, "usd");
   assert.equal(await verify(valid.id), "verified");
 
+  await orders.updateOrders(usd, { status: "canceled" });
+  assert.equal(await verify(valid.id), "verified", "a completed review remains readable");
+
   const before = await makeUsd();
   await orders.updateOrders(before, { status: "canceled" });
   await fails(

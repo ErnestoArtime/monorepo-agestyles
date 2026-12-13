@@ -38,6 +38,12 @@ export async function POST(req: AuthenticatedMedusaRequest, res: MedusaResponse)
   const service = req.scope.resolve("agestylesManualPayments") as unknown as ManualPayments;
   const payment = await service.retrievePayment(req.params.id);
 
+  // A retry is a read of a completed review, even if the order was canceled later.
+  if (payment.status === "verified") {
+    res.json({ manual_payment: payment });
+    return;
+  }
+
   const orderService = req.scope.resolve(Modules.ORDER) as unknown as OrderServiceLike;
   const order = await orderService
     .retrieveOrder(payment.order_id, {
