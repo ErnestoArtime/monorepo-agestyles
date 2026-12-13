@@ -38,7 +38,7 @@ Estados: `pendiente` · `en curso` · `bloqueada` · `hecha · revisión pendien
 
 | ID | Tarea | Responsable | Estado | Siguiente paso |
 |---|---|---|---|---|
-| AG-115 | Recuperar margen de disco del VPS sin afectar datos, backups ni rollback | codex | en curso (13 dic 2026 UTC) | Solo lectura primero; separar cachés comprobadas de imágenes activas, bases y backups. Sin compilar APK en el VPS. |
+| AG-115 | Recuperar margen de disco del VPS sin afectar datos, backups ni rollback | codex | bloqueada (13 dic 2026 UTC) · Decide: usuario | Cloudflare Access requiere renovar SSH; no se borró nada. [Inventario seguro](runbooks/AG-115-espacio-vps.md). Sin builds en el VPS. |
 | AG-116 | Completar AG-102/104/105: fluidez, cambio de tamaño de letra y estabilidad Android | codex | en curso (13 dic 2026 UTC) | `packages/ui-native`, menú móvil de Negocio y validación Android; no publicar APK sin resultados nativos. |
 | AG-117 | Validar mínimos y reversión OTA (AG-99) y preparar candidatas Tienda 1.7.0 / Negocio 1.5.0 | codex | en curso (13 dic 2026 UTC) | `apps/update-server/mandatory-rollback.test.mjs` y workflow QA Android; no cambiar mínimos activos ni Descargas. |
 | AG-118 | Validar flujo multi-vendedor, doble moneda, pedidos y permisos en entorno desechable | codex | en curso (13 dic 2026 UTC) | Scripts y pruebas aisladas de comercio; sin datos de clientes, órdenes, notificaciones ni pagos reales. |
