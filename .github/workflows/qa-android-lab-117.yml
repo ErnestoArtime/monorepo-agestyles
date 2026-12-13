@@ -52,7 +52,7 @@ jobs:
           cp -a "$RUNNER_TEMP/android-cli/cmdline-tools/." "$ANDROID_HOME/cmdline-tools/latest/"
           export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/emulator:$ANDROID_HOME/platform-tools:$PATH"
           sdkmanager --licenses < <(yes) > /dev/null
-          sdkmanager --install 'emulator' 'platform-tools' 'system-images;android-36;google_apis;x86_64' 'build-tools;36.0.0' 'platforms;android-36' 'ndk;27.1.12297006' 'cmake;3.22.1'
+          sdkmanager --install 'emulator' 'platform-tools' 'system-images;android-36;google_apis;x86_64' 'build-tools;36.0.0' 'platforms;android-36' 'build-tools;35.0.0' 'ndk;27.1.12297006' 'cmake;3.22.1'
       - name: Dependencias
         run: pnpm install --frozen-lockfile --prod=false --filter @agestyles/buyer-app... --filter @agestyles/business-app... --filter monorepo-agestyles
       - name: Compilar exclusivamente para emulador y comprobar firma efímera
@@ -66,7 +66,7 @@ jobs:
               cd "apps/$app-app"
               if [[ "$app" == buyer ]]; then version=1.7.0-lab; code=15; else version=1.5.0-lab; code=14; fi
               node -e 'const fs=require("fs"), j=require("./app.json"); j.expo.version=process.argv[1]; j.expo.android.versionCode=Number(process.argv[2]); fs.writeFileSync("app.json", JSON.stringify(j))' "$version" "$code"
-              pnpm exec expo prebuild --platform android --no-install
+              node --require ../../tools/scripts/qa-expo54-tar8.cjs ./node_modules/expo/bin/cli prebuild --platform android --no-install
               cd android
               keytool -genkeypair -keystore app/fixture.keystore -storepass android -keypass android -alias androiddebugkey -keyalg RSA -keysize 2048 -validity 2 -dname "CN=Disposable QA"
               mv app/fixture.keystore app/debug.keystore
@@ -76,7 +76,7 @@ jobs:
               "$BT/apksigner" verify --print-certs "$apk" | grep -F "certificate SHA-256 digest: $expected"
               "$BT/aapt" dump badging "$apk" > "$RUNNER_TEMP/$app.txt"
               grep -F "package: name='com.eavlabs.agestyles.${app}lab' versionCode='$code' versionName='$version'" "$RUNNER_TEMP/$app.txt"
-              grep -Fx "native-code: 'x86_64'" "$RUNNER_TEMP/$app.txt"
+              grep -E "^native-code: 'x86_64'[[:space:]]*$" "$RUNNER_TEMP/$app.txt"
               cp "$apk" "$RUNNER_TEMP/$app.apk"
               sha256sum "$apk"
             )
