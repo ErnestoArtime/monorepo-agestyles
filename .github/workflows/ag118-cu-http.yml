@@ -1,0 +1,170 @@
+name: AG-118 Cuba checkout isolated
+on:
+  push:
+    branches: ['qa/ag-118-cu-http-20261213']
+    paths: ['.github/workflows/ag118-cu-http.yml']
+permissions:
+  contents: read
+jobs:
+  cu:
+    if: github.repository == 'ErnestoArtime/monorepo-agestyles' && github.ref == 'refs/heads/qa/ag-118-cu-http-20261213'
+    runs-on: ubuntu-latest
+    timeout-minutes: 22
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Validate fixture and localize this disposable checkout only
+        run: |
+          set -euo pipefail
+          node --test apps/commerce-api/scripts/verify-android-{commerce-lab,cuba-profile}.test.mjs
+          cat > apps/commerce-api/scripts/prepare-cu-only.mjs <<'MJS'
+          import { writeFileSync } from "node:fs";
+          import assert from "node:assert/strict";
+          import { readFileSync } from "node:fs";
+          
+          const read = (path) => readFileSync(new URL(path, import.meta.url), "utf8");
+          const sources = {
+            seed: read("../src/scripts/seed.ts"),
+            sellers: read("../../../tools/scripts/verify-multistore-memberships.mjs"),
+            offers: read("../src/scripts/seed-lab-multistore-offers.ts"),
+            checkout: read("./verify-mixed-checkout-buyer-ownership.mjs"),
+            preflight: read("./verify-android-commerce-lab.mjs"),
+          };
+          const profile = {
+            name: "cu-usd-ephemeral",
+            origin: "http://127.0.0.1:19081",
+            database: "agestyles_mercur_lab",
+            isolated: true,
+            initialRegions: 0,
+            delivery: "manual_manual",
+            payment: "pp_system_default",
+            push: false,
+            email: false,
+            ota: false,
+          };
+          function replace(source, oldValue, newValue, count = 1) {
+            assert.equal(source.split(oldValue).length - 1, count, "Seed drift: " + oldValue);
+            return source.replaceAll(oldValue, () => newValue);
+          }
+          const eur = 'currency_code: "eur"';
+          const usd = 'currency_code: "usd"';
+          
+          function plan(input, config) {
+            assert.deepEqual(config, profile, "Fresh isolated fixture only");
+            let seed = replace(
+              input.seed,
+              'const countries = ["gb", "de", "dk", "se", "fr", "es", "it"];',
+              'const countries = ["cu"];',
+            );
+            seed = replace(
+              seed,
+              'name: "Europe",\n            ' + eur,
+              'name: "Cuba LAB",\n            ' + usd,
+              2,
+            );
+            seed = replace(
+              seed,
+              eur + ",\n          is_default: true,\n        },\n        {\n          " + usd,
+              usd + ",\n          is_default: true,\n        },\n        {\n          " + eur,
+            );
+            seed = replace(seed, eur + ",\n          description:", usd + ",\n          description:");
+            seed = replace(seed, "${sellerConfig.name} Europe", "${sellerConfig.name} Cuba LAB");
+            const sellers = replace(input.sellers, eur, usd);
+            let offers = replace(input.offers, eur, usd, 4);
+            offers = replace(offers, 'country_code: "es"', 'country_code: "cu"', 2);
+            offers = replace(offers, '"Madrid"', '"La Habana"');
+            offers = replace(offers, "} Spain", "} Cuba LAB");
+            offers = replace(offers, "The EUR region", "The USD region");
+            let checkout = replace(input.checkout, 'currency_code === "eur"', 'currency_code === "usd"');
+            checkout = replace(checkout, "seeded EUR", "seeded USD");
+            checkout = replace(checkout, '"Madrid"', '"Playa"');
+            checkout = replace(checkout, '"28001"', '"11300"');
+            checkout = replace(checkout, 'country_code: "es"', 'country_code: "cu"');
+            let preflight = replace(
+              input.preflight,
+              'region.currency_code === "eur"',
+              'region.currency_code === "usd" && regions.length === 1 && region.countries?.some(c=>c.iso_2==="cu")',
+            );
+            preflight = replace(preflight, "EUR in Spain", "USD in Cuba");
+            preflight = replace(
+              preflight,
+              "EUR/Spain shipping does not cover Cuba.",
+              "CU shipping must be independently verified.",
+            );
+            return { seed, sellers, offers, checkout, preflight };
+          }
+          
+          
+          assert.equal(process.env.GITHUB_ACTIONS,"true");
+          assert.equal(process.env.GITHUB_REF,"refs/heads/qa/ag-118-cu-http-20261213");
+          assert.equal(process.env.GITHUB_REPOSITORY,"ErnestoArtime/monorepo-agestyles");
+          assert.equal(process.env.RUNNER_ENVIRONMENT,"github-hosted");
+          const mixed = plan(sources,profile);
+          mixed.preflight = replace(mixed.preflight,'get("/store/regions")','get("/store/regions", {fields:"id,currency_code,*countries"})');
+          mixed.preflight = replace(mixed.preflight,"Stop at unsent address: CU shipping must be independently verified.","CU catalog ready. Shipping verified separately.");
+          mixed.checkout = replace(mixed.checkout,'const ownedTracking =', "// The same checkout, both actual children; synthetic image, no other orders.\nconst adminEmail = \"qa-cu@agestyles.example\";\nconst { token: adminToken } = await expectStatus(\"/auth/user/emailpass\", {\n  method:\"POST\",body:{email:adminEmail,password:process.env.CU_ADMIN_PASSWORD}\n},200);\nassert(adminToken);\nconst setRate = (rate) => expectStatus(\"/admin/agestyles/exchange-rate\", {\n  method:\"POST\",token:adminToken, body:{rate,source:\"synthetic-cu-lab\"}\n},200);\nawait setRate(400);\nconst { default: sharp } = await import(\"sharp\");\nconst image = (await sharp({create:{width:200,height:100,channels:3,background:\"white\"}}).png().toBuffer()).toString(\"base64\");\nlet aggregate = 0;\nfor (const child of orders) {\n  const isA = child.seller_id === sellerA.id;\n  const currency = isA ? \"cup\" : \"usd\";\n  const expectedUsd = isA ? 154 : 58;\n  const orderPath = \"/store/orders/\" + child.id;\n  const { order } = await expectStatus(orderPath+\"?fields=id,total,currency_code\", {token:ownerToken},200);\n  assert.equal(order.id,child.id);\n  assert.equal(order.currency_code,\"usd\");\n  assert.equal(Number(order.total),expectedUsd,\"Expected quantity × offer price + local delivery\");\n  aggregate += Number(order.total);\n  const {settlement} = await expectStatus(orderPath+\"/settlement\", {\n    token:ownerToken,method:\"POST\",body:{currency}\n  },200);\n  if(isA){\n    assert.equal(Number(settlement.amount),expectedUsd*400);\n    await setRate(420);\n    const frozen = await expectStatus(orderPath+\"/settlement\",{token:ownerToken},200);\n    assert.deepEqual(frozen.settlement,settlement);\n  } else assert.equal(settlement,null);\n  const path = orderPath+\"/manual-payments\";\n  const body = {amount:isA?expectedUsd*400:expectedUsd,currency_code:currency,method:\"transfer\",seller_id:child.seller_id,reference:\"LAB-\"+randomUUID(),receipt_image_base64:image};\n  await expectStatus(path,{token:otherToken,method:\"POST\",body},404);\n  await expectStatus(path,{token:ownerToken,method:\"POST\",body:{...body,seller_id:isA?sellerB.id:sellerA.id}},400);\n  const {manual_payment:p} = await expectStatus(path,{token:ownerToken,method:\"POST\",body},201);\n  assert.equal(p.status,\"pending\");\n  assert.equal(p.order_id,child.id); assert.equal(p.seller_id,child.seller_id);\n  assert.equal(p.order_group_id,groupId); assert.equal(p.currency_code,currency);\n  assert.equal(Number(p.amount),body.amount);\n  const verify = () => expectStatus(\"/admin/manual-payments/\"+p.id+\"/verify\",{token:adminToken,method:\"POST\",body:{}},200);\n  const result = await verify();\n  assert.equal(result.manual_payment.status,\"verified\");\n  assert.equal(result.manual_payment.id,p.id);\n  assert.equal((await verify()).manual_payment.id,p.id);\n  const mine = await expectStatus(path,{token:ownerToken},200);\n  assert.equal(mine.count,1); assert.equal(mine.manual_payments[0].status,\"verified\");\n  console.log(\"PASS: verified the actual checkout child and isolated its receipt in\",currency);\n}\nassert.equal(aggregate,212);\nconsole.log(\"PASS: CU checkout 3×49 + 51 + 2×7 = 212 USD, one CUP proof frozen at 400 and one USD proof\");\n"+'\nconst ownedTracking =');
+          for(const [field, path] of Object.entries({
+            seed:"../src/scripts/seed.ts", sellers:"../../../tools/scripts/verify-multistore-memberships.mjs",
+            offers:"../src/scripts/seed-lab-multistore-offers.ts", checkout:"./verify-mixed-checkout-buyer-ownership.mjs",
+            preflight:"./verify-android-commerce-lab.mjs"
+          })) writeFileSync(new URL(path,import.meta.url),mixed[field]);
+          MJS
+          node apps/commerce-api/scripts/prepare-cu-only.mjs
+          node --check apps/commerce-api/scripts/verify-mixed-checkout-buyer-ownership.mjs
+      - name: Build local API and acquire disposable test images
+        run: |
+          set -euo pipefail
+          umask 077
+          cfg=$(mktemp)
+          trap 'rm -f -- "$cfg"' EXIT
+          printf 'DATABASE_URL=postgres://agestyles_lab:%s@127.0.0.1:15472/agestyles_mercur_lab\nREDIS_URL=redis://127.0.0.1:16392\nJWT_SECRET=%s\nCOOKIE_SECRET=%s\n' "$(openssl rand -hex 24)" "$(openssl rand -hex 32)" "$(openssl rand -hex 32)" > "$cfg"
+          docker pull postgres:17-alpine
+          docker pull redis:7-alpine
+          docker build --quiet --secret id=lab_env,src="$cfg" -f apps/commerce-api/Dockerfile.public -t ag118-cu:ci .
+      - name: Start internet-isolated PostgreSQL, Redis and Commerce API; checkout and verify both orders
+        run: |
+          set -euo pipefail
+          [[ "$RUNNER_ENVIRONMENT" == github-hosted ]]
+          trap 'docker rm -fv cu-api cu-cache cu-pg >/dev/null 2>&1 || true' EXIT
+          export POSTGRES_PASSWORD="$(openssl rand -hex 24)"
+          export DATABASE_URL="postgres://agestyles_lab:$POSTGRES_PASSWORD@127.0.0.1:15472/agestyles_mercur_lab"
+          export REDIS_URL=redis://127.0.0.1:16392
+          export JWT_SECRET="$(openssl rand -hex 32)" COOKIE_SECRET="$(openssl rand -hex 32)"
+          export AGESTYLES_LAB_SEEDED_PASSWORD="$(openssl rand -hex 24)Aa1!"
+          export CU_ADMIN_PASSWORD="$(openssl rand -hex 24)Aa1!"
+          for v in "$POSTGRES_PASSWORD" "$JWT_SECRET" "$COOKIE_SECRET" "$AGESTYLES_LAB_SEEDED_PASSWORD" "$CU_ADMIN_PASSWORD"; do echo "::add-mask::$v"; done
+          docker run -d --name cu-pg --network none -e POSTGRES_USER=agestyles_lab -e POSTGRES_PASSWORD -e POSTGRES_DB=agestyles_mercur_lab postgres:17-alpine -p 15472
+          test "$(docker inspect -f '{{.HostConfig.NetworkMode}}' cu-pg)" = none
+          network=(--network container:cu-pg)
+          docker run -d --name cu-cache "${network[@]}" redis:7-alpine redis-server --port 16392 --bind 127.0.0.1
+          envs=(-e DATABASE_URL -e REDIS_URL -e JWT_SECRET -e COOKIE_SECRET -e AGESTYLES_LAB_SEEDED_PASSWORD -e MEDUSA_DISABLE_TELEMETRY=true -e AGESTYLES_EXPO_API_URL=http://127.0.0.1:19290/--/api/v2 -e AGESTYLES_NOTIFICATIONS_QUIET_HOURS=off)
+          api() { docker run --rm "${network[@]}" "${envs[@]}" ag118-cu:ci "$@"; }
+          sql() { docker exec cu-pg psql -XAt -v ON_ERROR_STOP=1 -p 15472 -U agestyles_lab -d agestyles_mercur_lab -c "$1"; }
+          for i in {1..60}; do if docker exec cu-pg pg_isready -h 127.0.0.1 -p 15472 -U agestyles_lab -d agestyles_mercur_lab >/dev/null; then break; fi; sleep 1; done
+          [[ "$(sql 'SELECT current_database()')" == agestyles_mercur_lab ]]
+          [[ "$(sql "SELECT count(*) FROM pg_tables WHERE schemaname='public'")" == 0 ]]
+          [[ "$(docker exec cu-cache redis-cli -p 16392 dbsize)" == 0 ]]
+          api node -e 'if(Object.keys(require("node:os").networkInterfaces()).some(n=>n!=="lo")) process.exit(1)'
+          echo "PASS: fresh PostgreSQL 17/Redis, nothing but loopback"
+          api pnpm migrate > /dev/null
+          [[ "$(sql "SELECT count(*) FROM region")" == 0 ]]
+          api pnpm seed > /dev/null
+          api pnpm exec medusa user -e qa-cu@agestyles.example -p "$CU_ADMIN_PASSWORD" > /dev/null
+          export EXPO_PUBLIC_MEDUSA_PUBLISHABLE_API_KEY
+          EXPO_PUBLIC_MEDUSA_PUBLISHABLE_API_KEY=$(sql "SELECT token FROM api_key WHERE type='publishable' AND revoked_at IS NULL ORDER BY created_at LIMIT 1")
+          [[ "$EXPO_PUBLIC_MEDUSA_PUBLISHABLE_API_KEY" =~ ^pk_[a-zA-Z0-9]+$ ]]
+          echo "::add-mask::$EXPO_PUBLIC_MEDUSA_PUBLISHABLE_API_KEY"
+          docker run -d --name cu-api "${network[@]}" "${envs[@]}" ag118-cu:ci
+          docker exec cu-api node -e 'const wait=async()=>{for(let i=0;i<90;i++){if(await fetch("http://127.0.0.1:19081/health").then(r=>r.ok).catch(()=>false))return;await new Promise(r=>setTimeout(r,2000))}process.exit(1)};wait()'
+          check() { docker exec -e EXPO_PUBLIC_MEDUSA_PUBLISHABLE_API_KEY -e EXPO_PUBLIC_MEDUSA_URL=http://127.0.0.1:19081 -e EXPO_NO_DOTENV=1 -e AGESTYLES_CI_DISPOSABLE=true -e CU_ADMIN_PASSWORD cu-api node "$1"; }
+          check /workspace/tools/scripts/verify-multistore-memberships.mjs
+          api pnpm exec medusa exec ./src/scripts/approve-lab-sellers.ts > /dev/null
+          api pnpm exec medusa exec ./src/scripts/seed-lab-multistore-offers.ts > /dev/null
+          preflight=0
+          check scripts/verify-android-commerce-lab.mjs || preflight=$?
+          check scripts/verify-mixed-checkout-buyer-ownership.mjs
+          exit "$preflight"
