@@ -2867,3 +2867,11 @@ Aplicada la opción B en el bloque compartido de ProductDetail. Se retiró el en
 En Mi cuenta se comparte la identidad entre anchos, se agrupan los accesos móviles y se diferencia un error al cargar pedidos de una lista vacía. Favoritos muestra las cantidades guardadas y separa el seguimiento de los avisos. El perfil comercial admite tiendas con o sin portada y permite desplegar los datos de contacto.
 
 [56 capturas](./design/AG-109/README.md) en Chromium con servicios simulados. A 390 px en ambos temas se probaron datos, direcciones, pedidos, preferencias, acceso, reintento tras fallo de pedidos, cambio de pestaña, navegación a la tienda, seguimiento, interruptor de avisos y apertura y cierre de información. Comparativas adicionales a 320 y 1120 px. Pasaron ESLint, Prettier, TypeScript de buyer-experience, las 13 pruebas de buyer-experience y features-buyer, contraste de tokens y git diff --check. Sin acciones reales sobre cuentas, entregas push ni despliegue. Queda validar Android.
+
+## AG-110 · Recorrido de Tienda y perfil comercial · Codex
+
+En `e53fe54` se reorganizaron el perfil público de tienda, el directorio, el comparador, el acceso, la cuenta, la navegación, los avisos, la entrega, las confirmaciones y el seguimiento por tienda. Se comparten los cambios con el modo Comprar de Negocio. También se tradujeron estados de pago pendientes.
+
+[Galería de 75 capturas](./design/AG-110/README.md) con vistas aisladas de React Native Web en Chromium y datos simulados a 320, 390 y 1120 px. A 390 px se incluyen ambos temas. Se abrió, cerró y volvió a abrir la información comercial y se añadió un segundo producto al comparador. Las capturas permitieron corregir la carga del tema en Datos personales y el corte de la segunda columna a 320 px.
+
+Pasaron Prettier, ESLint, `tsc --noEmit` de buyer-experience y features-notifications, `node --test packages/buyer-experience/test/*.test.ts packages/features-buyer/test/*.test.ts` (14 pruebas), `node packages/design-tokens/test/colors.test.mjs` y `git diff --check`. Una ejecución interrumpida de las comprobaciones estáticas se repitió correctamente. Pendientes las pruebas en dispositivos, la integración con servicios reales y la revisión de los estados indicados en la galería. Sin despliegue ni compilación de APK.
