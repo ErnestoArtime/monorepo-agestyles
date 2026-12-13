@@ -78,7 +78,7 @@ Estados: `pendiente` · `en curso` · `bloqueada` · `hecha · revisión pendien
 
 | ID | Prioridad | Tarea | Responsable | Depende de | Notas |
 |---|---|---|---|---|---|
-| AG-106 | P1 | Jerarquía visual de Resumen, Análisis y Equipo de Negocio con galería web comparativa | codex | en curso | Claro y oscuro con datos simulados. |
+| AG-106 | P1 | Jerarquía visual de Resumen, Análisis y Equipo de Negocio con galería web comparativa | codex | verificada en web aislada | 503f129 · [34 capturas y comparativas](./design/AG-106/README.md). Pendientes validación nativa y publicación. |
 | AG-105 | P1 | Unificar cabeceras, mejorar Equipo y Análisis, rendimiento y pruebas Android AG-102/104 | codex | UI verificada · validación nativa y fluidez pendientes | 60cd009, 32084a0, c51c2e5. [Comparación Android](./design/AG-103-auditoria-visual-android.md) en 3 anchos y 2 temas. CI 49060623642 correcta. |
 | AG-104 | P1 | Investigar el cierre nativo de Negocio al arrancar en Android x86_64 | codex | selector retirado en c51c2e5 · pendiente de APK | SIGABRT de Scudo en el registro de RNCAndroidDropdownPickerProps con Fabric. Ver AG-103 antes de publicar. |
 | AG-103 | P1 | Revisar y ajustar alineación, temas y movimiento en todas las rutas Android de Tienda y Negocio | codex | revisión visual hecha · fluidez y revisión cruzada pendientes | [Informe](./design/AG-103-auditoria-visual-android.md) · 78f1a7e, 898e2f1, cf55b93, 463f83d y 4cd399f. 91 rutas en dos temas, pruebas de comprador, tipos, contraste y vídeo. Revisar confirmaciones con otra persona. Pendientes saltos de menú y pestañas, carga de Comprar y AG-102/104. |
