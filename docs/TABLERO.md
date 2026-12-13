@@ -83,6 +83,7 @@ Estados: `pendiente` · `en curso` · `bloqueada` · `hecha · revisión pendien
 
 | ID | Prioridad | Tarea | Responsable | Depende de | Notas |
 |---|---|---|---|---|---|
+| AG-120 | P1 | Revisar e integrar ramas recientes de Dot en main | codex | en curso | Consolidar pruebas y conservar límites de publicación. |
 | AG-114 | P1 | Descargas de Android en Tienda y Negocio web | codex | hecha · revisión pendiente | Cada web ofrece exclusivamente su APK. [Producción](design/AG-114/README.md). |
 | AG-113 | P1 | Tienda · pestaña activa, actualización de portada y propuestas de menú | codex | hecha · revisión pendiente | Web y OTA piloto publicadas. [Capturas](design/AG-114/README.md). Pendiente dispositivo físico. |
 | AG-112 | P1 | Publicar Tienda y Negocio web y OTA compatibles del piloto Android | codex | hecha · revisión pendiente | Web y piloto opcional publicados. [Capturas](design/AG-112/README.md). Pendiente Android físico. |
