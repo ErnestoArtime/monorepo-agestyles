@@ -78,6 +78,7 @@ Estados: `pendiente` · `en curso` · `bloqueada` · `hecha · revisión pendien
 
 | ID | Prioridad | Tarea | Responsable | Depende de | Notas |
 |---|---|---|---|---|---|
+| AG-114 | P1 | Descargas de Android en Tienda y Negocio web | codex | en curso | Compartir acceso a ambas APK. |
 | AG-113 | P1 | Tienda · pestaña activa, actualización de portada y propuestas de menú | codex | despliegue en curso · B+C lateral con moneda y versión al pie | [Capturas y pruebas](design/AG-113/README.md). Pendientes publicación y prueba Android. |
 | AG-112 | P1 | Publicar Tienda y Negocio web y OTA compatibles del piloto Android | codex | hecha · revisión pendiente | Web y piloto opcional publicados. [Capturas](design/AG-112/README.md). Pendiente Android físico. |
 | AG-111 | P1 | Negocio y Administración · modernizar navegación, formularios, directorios y estados con galería | codex | verificada en web aislada | 3024c88 · [83 capturas](./design/AG-111/README.md). Publicada en AG-112. Pendiente validación nativa. POS aparcado. |
