@@ -97,40 +97,78 @@ jobs:
             )
           done
       - name: Emulador Android 16 desconectado
+        timeout-minutes: 11
         run: |
           set -euo pipefail
           export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/emulator:$ANDROID_HOME/platform-tools:$PATH"
           emulator -accel-check | tee evidencia/kvm.txt
           echo no | avdmanager create avd --name agestyles_qa --package 'system-images;android-36;google_apis;x86_64' --device pixel_6 --force
           nohup emulator -avd agestyles_qa -port 5554 -accel on -gpu swiftshader -no-window -no-audio -no-snapshot -no-boot-anim -no-metrics > evidencia/emulator.log 2>&1 < /dev/null &
-          timeout 300 adb wait-for-device
-          for i in {1..100}; do
-            if [[ "$(timeout 10 adb shell getprop sys.boot_completed | tr -d '\r')" == 1 ]]; then
-              adb shell service check package | grep -Fx 'Service package: found'
-              adb shell getprop ro.build.version.release | tee evidencia/android.txt
-              adb shell getprop ro.product.cpu.abilist | tee -a evidencia/android.txt
-              adb shell wm size 1080x2340
-              adb shell wm density 420
-              adb shell input keyevent 82
-              adb shell am start -W -a android.settings.SETTINGS
+          timeout 240 adb wait-for-device
+          cat > "$RUNNER_TEMP/qa-network.sh" <<'GATE'
+          set -euo pipefail
+          avd() { timeout 18 adb -s emulator-5554 shell "$@" | tr -d '\r'; }
+          ready() {
+            local svc
+            [[ "$(avd getprop ro.kernel.qemu)" == 1 && "$(avd getprop sys.boot_completed)" == 1 ]] || return 1
+            for svc in package phone connectivity wifi; do
+              avd service check "$svc" | grep -Fxq "Service $svc: found" || return 1
+            done
+          }
+          isolated() {
+            local settings routes4 routes6
+            ready || return 1
+            [[ "$(avd settings get global airplane_mode_on)" == 1 ]] || return 1
+            avd cmd wifi status | grep -Ei '^Wi-?Fi is disabled' >/dev/null || return 1
+            settings=$(avd settings list global | grep -E '^mobile_data[0-9]*=') || return 1
+            grep -Fxq 'mobile_data=0' <<< "$settings" || return 1
+            if grep -Evq '=0$' <<< "$settings"; then return 1; fi
+            routes4=$(avd ip -4 route show table all) || return 1
+            routes6=$(avd ip -6 route show table all) || return 1
+            if grep -Eq '^default([[:space:]]|$)' <<< "$routes4" ; then return 1; fi
+            if grep -Eq '^default([[:space:]]|$)' <<< "$routes6"; then return 1; fi
+            echo "AVD: modo avión confirmado, Wi-Fi y datos desactivados, sin ruta exterior por defecto."
+          }
+          GATE
+          source "$RUNNER_TEMP/qa-network.sh"
+          deadline=$((SECONDS + 330))
+          while (( SECONDS < deadline )); do
+            if ! ready; then sleep 4; continue; fi
+            avd wm size 1080x2340 || continue
+            avd wm density 420 || continue
+            avd input keyevent 82 || continue
+            if ! avd am start -W -a android.settings.SETTINGS | grep -Fx 'Status: ok'; then sleep 4; continue; fi
+            if ! avd dumpsys window | grep -E 'mCurrentFocus=.*com\.android\.settings/' >/dev/null; then sleep 4; continue; fi
+            avd input keyevent KEYCODE_HOME || continue
+            sleep 3
+            if ! avd dumpsys window | grep -Ei 'mCurrentFocus=.*(launcher|nexuslauncher)' >/dev/null; then sleep 4; continue; fi
+            avd svc wifi disable || continue
+            avd svc data disable || continue
+            avd settings put global mobile_data 0 || continue
+            avd cmd connectivity airplane-mode enable || continue
+            sleep 5
+            if isolated && sleep 2 && isolated; then
+              avd getprop ro.build.version.release | tee evidencia/android.txt
+              avd getprop ro.product.cpu.abilist | tee -a evidencia/android.txt
               adb exec-out screencap -p > evidencia/control.png
               test -s evidencia/control.png
-              adb shell svc wifi disable
-              adb shell svc data disable
-              adb shell cmd connectivity airplane-mode enable
-              test "$(adb shell settings get global airplane_mode_on | tr -d '\r')" = 1
               exit 0
             fi
-            sleep 3
+            echo "Esperando estabilidad de servicios y aislamiento del AVD…"
+            sleep 5
           done
+          echo "No se alcanzó un arranque aislado y estable. No se instala la APK." >&2
           exit 1
       - name: Cesta precargada y borrador sin enviar en Tienda (sin Medusa ni red exterior)
         timeout-minutes: 12
         run: |
           set -euo pipefail
           export PATH="$ANDROID_HOME/platform-tools:$PATH"
+          source "$RUNNER_TEMP/qa-network.sh"
+          isolated
           adb install "$RUNNER_TEMP/control.apk"
           adb reverse tcp:19081 tcp:19081
+          isolated
           python3 tools/qa/ag116/fixture.py &
           local_pid=$!
           trap 'kill "$local_pid" || true; adb reverse --remove tcp:19081 || true' EXIT
@@ -150,7 +188,9 @@ jobs:
           adb uninstall com.eavlabs.agestyles.buyerlab
           kill "$local_pid"
           wait "$local_pid" || true
+          isolated
           adb install "$RUNNER_TEMP/buyer.apk"
+          isolated
           python3 tools/qa/ag116/fixture.py &
           local_pid=$!
           sleep 1
