@@ -7,7 +7,6 @@ import {
   useWindowDimensions,
   View,
 } from "react-native";
-import Svg, { Path } from "react-native-svg";
 import { palette, colors } from "@agestyles/design-tokens";
 import { useRouter } from "expo-router";
 import { Icon, type IconName } from "@agestyles/icons";
@@ -200,18 +199,11 @@ export default function OverviewScreen() {
     >
       <View style={[styles.storeCard, width >= 900 && { marginTop: 18 }]}>
         <View style={styles.storeIdentity}>
-          <View pointerEvents="none" style={styles.ribbon}>
-            <Svg width={stack ? 76 : 114} height="85" viewBox="0 0 128 85">
-              <Path d={ribbon} fill="none" stroke={colors.dark.accent} strokeWidth={0.8} />
-            </Svg>
-          </View>
-          <View style={[styles.storeCopy, stack && { paddingRight: 80 }]}>
-            <Text style={styles.storeName}>{seller?.name ?? "Tienda"}</Text>
-            <Text style={styles.storeRole}>
-              {roleLabel}
-              {seller?.handle ? ` · @${seller.handle}` : ""}
-            </Text>
-          </View>
+          <Text style={styles.storeName}>{seller?.name ?? "Tienda"}</Text>
+          <Text style={styles.storeRole}>
+            {roleLabel}
+            {seller?.handle ? ` · @${seller.handle}` : ""}
+          </Text>
         </View>
         {canOrders || canProducts || canInventory ? (
           <View style={styles.metrics}>
@@ -340,12 +332,6 @@ export default function OverviewScreen() {
   );
 }
 
-// Líneas de la pajarita de AgeStyles. Un solo trazado estático.
-const ribbon = Array.from(
-  { length: 14 },
-  (_, i) =>
-    `M2 ${3 + i * 2.7} C48 ${28 + i} 80 ${57 - i} 126 ${82 - i * 2.7} M2 ${82 - i * 2.7} C48 ${57 - i} 80 ${28 + i} 126 ${3 + i * 2.7}`,
-).join(" ");
 function Metric({
   label,
   value,
@@ -392,13 +378,11 @@ const createStyles = (theme: BusinessTheme) =>
       overflow: "hidden",
     },
     storeIdentity: {
-      minHeight: 108,
+      gap: 5,
       justifyContent: "center",
       paddingHorizontal: 20,
       paddingVertical: 20,
     },
-    ribbon: { position: "absolute", right: 14, top: 10, opacity: 0.86 },
-    storeCopy: { gap: 5, paddingRight: 114 },
     storeName: { fontSize: 26, fontWeight: "700", letterSpacing: -0.6, color: palette.white },
     storeRole: { fontSize: 13, color: colors.dark.action },
     link: {

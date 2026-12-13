@@ -2833,3 +2833,7 @@ Reserva a180d69. Cambios 60cd009, 32084a0 y c51c2e5 en main. Cabecera compartida
 503f129 en main. Resumen integra actividad y tienda, atajos según permisos y avisos agrupados. Análisis reúne el importe por canal y la gráfica con selección diaria. Equipo muestra primero los miembros, búsqueda sin tildes entre los datos cargados, invitación desplegable en móvil y directorio junto al formulario si hay espacio. El listado mantiene el límite de 50 miembros y lo indica al alcanzarlo.
 
 [Galería de 34 capturas](./design/AG-106/README.md) con pantallas React Native Web aisladas en Chromium a 320, 390 y 1120 px. Sesión, datos y navegación simulados, sin escrituras. Se probaron enlaces de Resumen, selección de día por flechas y clic (corregido offsetX), búsqueda, permisos e invitación. Tipo de rutas Expo regenerado en la caché local de Negocio, que estaba desfasada. Pasaron tsc --noEmit -p apps/business-app, ESLint sin avisos sobre los tres archivos, formato, nueve pruebas de Negocio y contraste de tokens. Sin publicación ni pruebas nativas. AG-102/104 y la fluidez de AG-105 requieren revisión Android con APK actualizada.
+
+## 13 dic 2026 · AG-106 · Resumen sin lazo
+
+Retirados el dibujo y la reserva de espacio de la cabecera de tienda. Se actualizaron las cinco capturas de Resumen con Chromium y datos simulados. Sin desbordamiento a 320, 390 y 1120 px. Navegación a Análisis y Pedidos comprobada a 390 px en ambos temas. ESLint y Prettier correctos. Sin despliegue.
