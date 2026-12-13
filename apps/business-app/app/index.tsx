@@ -162,7 +162,10 @@ export default function EntryScreen() {
           Los permisos se comprueban en el servidor para cada tienda.
         </Text>
       </View>
-      <AndroidAppLink placement="business" />
+      <AndroidAppLink
+        placement="business"
+        url="https://descargas.eav-labs.com/releases/agestyles-negocio-latest.apk"
+      />
     </AuthFrame>
   );
 }
