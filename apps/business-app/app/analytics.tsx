@@ -246,34 +246,42 @@ export default function AnalyticsScreen() {
           ) : null}
 
           <Section title="Ventas por día">
-            <View style={styles.chart} accessibilityLabel="Gráfico de ventas por día">
-              {data.sales.daily.map((day) => (
-                <View
-                  key={day.date}
-                  style={styles.barSlot}
-                  accessibilityLabel={`${day.date}: ${money(day.amount)}`}
-                >
-                  <View
-                    style={[
-                      styles.bar,
-                      {
-                        height: `${Math.max(day.amount ? 4 : 1, (day.amount / max) * 100)}%`,
-                        backgroundColor: day.amount ? theme.action : theme.border,
-                      },
-                    ]}
-                  />
+            {data.sales.daily.some((day) => day.amount !== 0) ? (
+              <>
+                <View style={styles.chart} accessibilityLabel="Gráfico de ventas por día">
+                  {data.sales.daily.map((day) => (
+                    <View
+                      key={day.date}
+                      style={styles.barSlot}
+                      accessibilityLabel={`${day.date}: ${money(day.amount)}`}
+                    >
+                      <View
+                        style={[
+                          styles.bar,
+                          {
+                            height: `${Math.max(day.amount ? 4 : 1, (day.amount / max) * 100)}%`,
+                            backgroundColor: day.amount ? theme.action : theme.border,
+                          },
+                        ]}
+                      />
+                    </View>
+                  ))}
                 </View>
-              ))}
-            </View>
-            <View style={styles.axis}>
-              <Text style={styles.muted}>
-                {data.sales.daily[0]?.date.slice(5).split("-").reverse().join("/")}
+                <View style={styles.axis}>
+                  <Text style={styles.muted}>
+                    {data.sales.daily[0]?.date.slice(5).split("-").reverse().join("/")}
+                  </Text>
+                  <Text style={styles.muted}>Máximo diario {money(max)}</Text>
+                  <Text style={styles.muted}>
+                    {data.sales.daily.at(-1)?.date.slice(5).split("-").reverse().join("/")}
+                  </Text>
+                </View>
+              </>
+            ) : (
+              <Text style={[styles.muted, { padding: 16 }]}>
+                No se registraron ventas en este período.
               </Text>
-              <Text style={styles.muted}>Máximo diario {money(max)}</Text>
-              <Text style={styles.muted}>
-                {data.sales.daily.at(-1)?.date.slice(5).split("-").reverse().join("/")}
-              </Text>
-            </View>
+            )}
           </Section>
 
           <CardGrid minColumnWidth={Math.max(158, 158 * fontScale)} maxColumns={4}>
@@ -292,34 +300,42 @@ export default function AnalyticsScreen() {
               Vistas de la tienda y de sus productos, en la vitrina y en Tienda. Las vistas se
               cuentan desde que se publicó esta versión; los días anteriores muestran cero.
             </Text>
-            <View style={styles.chart} accessibilityLabel="Gráfico de vistas por día">
-              {data.traffic.daily.map((day) => (
-                <View
-                  key={day.date}
-                  style={styles.barSlot}
-                  accessibilityLabel={`${day.date}: ${day.views} vistas`}
-                >
-                  <View
-                    style={[
-                      styles.bar,
-                      {
-                        height: `${Math.max(day.views ? 4 : 1, (day.views / maxViews) * 100)}%`,
-                        backgroundColor: day.views ? theme.action : theme.border,
-                      },
-                    ]}
-                  />
+            {data.traffic.daily.some((day) => day.views !== 0) ? (
+              <>
+                <View style={styles.chart} accessibilityLabel="Gráfico de vistas por día">
+                  {data.traffic.daily.map((day) => (
+                    <View
+                      key={day.date}
+                      style={styles.barSlot}
+                      accessibilityLabel={`${day.date}: ${day.views} vistas`}
+                    >
+                      <View
+                        style={[
+                          styles.bar,
+                          {
+                            height: `${Math.max(day.views ? 4 : 1, (day.views / maxViews) * 100)}%`,
+                            backgroundColor: day.views ? theme.action : theme.border,
+                          },
+                        ]}
+                      />
+                    </View>
+                  ))}
                 </View>
-              ))}
-            </View>
-            <View style={styles.axis}>
-              <Text style={styles.muted}>
-                {data.traffic.daily[0]?.date.slice(5).split("-").reverse().join("/")}
+                <View style={styles.axis}>
+                  <Text style={styles.muted}>
+                    {data.traffic.daily[0]?.date.slice(5).split("-").reverse().join("/")}
+                  </Text>
+                  <Text style={styles.muted}>Máximo diario {maxViews} vistas</Text>
+                  <Text style={styles.muted}>
+                    {data.traffic.daily.at(-1)?.date.slice(5).split("-").reverse().join("/")}
+                  </Text>
+                </View>
+              </>
+            ) : (
+              <Text style={[styles.muted, { padding: 16 }]}>
+                No se registraron vistas en este período.
               </Text>
-              <Text style={styles.muted}>Máximo diario {maxViews} vistas</Text>
-              <Text style={styles.muted}>
-                {data.traffic.daily.at(-1)?.date.slice(5).split("-").reverse().join("/")}
-              </Text>
-            </View>
+            )}
           </Section>
 
           <CardGrid minColumnWidth={340}>

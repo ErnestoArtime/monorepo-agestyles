@@ -78,18 +78,13 @@ function MobileMenuPanel({ visible, onClose }: { visible: boolean; onClose: () =
   return (
     <Modal transparent visible animationType="none" onRequestClose={onClose} statusBarTranslucent>
       <View style={styles.root}>
-        <Animated.View
-          pointerEvents="none"
-          style={[styles.scrim, { backgroundColor: "rgba(0,0,0,0.5)", opacity: slide }]}
-        />
         <Pressable
-          style={styles.scrim}
+          style={[styles.scrim, { backgroundColor: "rgba(0,0,0,0.5)" }]}
           onPress={onClose}
           accessibilityRole="button"
           accessibilityLabel="Cerrar menú"
         />
         <Animated.View
-          renderToHardwareTextureAndroid={!reduced}
           style={[
             styles.panel,
             {

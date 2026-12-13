@@ -121,9 +121,10 @@ export default function BuyerModeScreen() {
   }, []);
 
   useEffect(() => {
+    const activeRequests = generation;
     void load("");
     return () => {
-      generation.current++;
+      activeRequests.current++;
     };
   }, [load]);
 
