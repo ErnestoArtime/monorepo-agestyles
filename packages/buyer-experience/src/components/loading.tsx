@@ -1,3 +1,4 @@
+import { useAndroidTracking } from "@agestyles/ui-native";
 import { Colors } from "../constants/theme";
 import { useColorScheme } from "../hooks/use-color-scheme";
 import React from "react";
@@ -8,13 +9,18 @@ interface LoadingProps {
 }
 
 export function Loading({ message }: LoadingProps) {
+  const tracking = useAndroidTracking();
   const colorScheme = useColorScheme();
   const colors = Colors[colorScheme ?? "light"];
 
   return (
     <View style={[styles.container, { backgroundColor: colors.background }]}>
       <ActivityIndicator size="large" color={colors.tint} />
-      {message && <Text style={[styles.message, { color: colors.text }]}>{message}</Text>}
+      {message && (
+        <Text style={[styles.message, { color: colors.text, letterSpacing: tracking }]}>
+          {message}
+        </Text>
+      )}
     </View>
   );
 }

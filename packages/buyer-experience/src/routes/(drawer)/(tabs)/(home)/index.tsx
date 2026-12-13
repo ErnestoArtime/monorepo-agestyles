@@ -17,7 +17,7 @@ import { StoreInfoPanel } from "../../../../components/store-info-panel";
 import { useFollows } from "../../../../context/follows-context";
 import { HomeCarousel, openBannerLink } from "../../../../components/home-carousel";
 import { FeaturedRow } from "../../../../components/featured-row";
-import { PillGroup, SearchField } from "@agestyles/ui-native";
+import { PillGroup, SearchField, useAndroidTracking } from "@agestyles/ui-native";
 import { AndroidAppLink } from "../../../../components/android-app-link";
 import { WebFooter } from "../../../../components/web-footer";
 import { CONTENT_MAX, useResponsive } from "../../../../hooks/use-responsive";
@@ -53,6 +53,7 @@ import {
 const PAGE_SIZE = 24;
 
 export default function HomeScreen() {
+  const tracking = useAndroidTracking();
   const colorScheme = useColorScheme();
   const colors = Colors[colorScheme ?? "light"];
   const { selectedRegion, loading: regionLoading, error: regionError, reloadRegions } = useRegion();
@@ -354,10 +355,10 @@ export default function HomeScreen() {
           ]}
         >
           <Icon name="refresh" size={28} color={colors.tint} />
-          <Text style={[styles.stateTitle, { color: colors.text }]}>
+          <Text style={[styles.stateTitle, { color: colors.text, letterSpacing: tracking }]}>
             No pudimos preparar la tienda
           </Text>
-          <Text style={[styles.errorText, { color: colors.icon }]}>
+          <Text style={[styles.errorText, { color: colors.icon, letterSpacing: tracking }]}>
             {regionError ?? "No hay una región de compra disponible en este momento."}
           </Text>
           <TouchableOpacity
@@ -366,7 +367,9 @@ export default function HomeScreen() {
             onPress={() => void reloadRegions()}
             style={[styles.retryButton, { backgroundColor: colors.tint }]}
           >
-            <Text style={[styles.retryText, { color: colors.onTint }]}>Reintentar</Text>
+            <Text style={[styles.retryText, { color: colors.onTint, letterSpacing: tracking }]}>
+              Reintentar
+            </Text>
           </TouchableOpacity>
         </View>
       </View>
@@ -387,16 +390,20 @@ export default function HomeScreen() {
           ]}
         >
           <Icon name="refresh" size={28} color={colors.tint} />
-          <Text style={[styles.stateTitle, { color: colors.text }]}>
+          <Text style={[styles.stateTitle, { color: colors.text, letterSpacing: tracking }]}>
             El catálogo está tardando un poco más de lo habitual
           </Text>
-          <Text style={[styles.errorText, { color: colors.icon }]}>{error}</Text>
+          <Text style={[styles.errorText, { color: colors.icon, letterSpacing: tracking }]}>
+            {error}
+          </Text>
           <TouchableOpacity
             accessibilityRole="button"
             onPress={() => void loadFirstPage()}
             style={[styles.retryButton, { backgroundColor: colors.tint }]}
           >
-            <Text style={[styles.retryText, { color: colors.onTint }]}>Reintentar</Text>
+            <Text style={[styles.retryText, { color: colors.onTint, letterSpacing: tracking }]}>
+              Reintentar
+            </Text>
           </TouchableOpacity>
         </View>
       </View>

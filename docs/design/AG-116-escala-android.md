@@ -26,3 +26,18 @@ de la Activity por Android es un riesgo separado.
   editor de producto a medio escribir; comprobar paso, campos, foto y ausencia de
   envíos o reintentos inesperados. Registrar recreación de Activity y proceso.
   No subir capturas de formularios con datos. Un fallo bloquea la versión pública.
+
+## Segundo pase · ejecución 49093399423 (41d7803)
+
+El acceso de Negocio y las marcas ya aparecen completos. En Tienda sin conexión,
+al 115 % en caliente quedan cortados el título, Reintentar y las cuatro pestañas;
+en frío se muestran completos. Comparación de píxeles de Tienda (1080×2110 desde
+y=110, sin barras del sistema): 70 870 píxeles distintos al 115 %, 0 al 130 %
+y 0 al 150 %. Es una observación de estas imágenes, no un umbral general.
+
+La pantalla de inicio usa texto propio para reintentar en lugar del Button
+compartido. Además, 100 y 115 % comparten la misma altura de barra, que solo
+cambia al llegar al 120 %. Se aplica la misma separación dependiente de la escala
+a ambas variantes del error de inicio, carga y etiquetas de la barra. Falta
+repetir el control con una nueva compilación y verificar también el catálogo
+conectado. No afecta al flujo de acceso de Negocio.
