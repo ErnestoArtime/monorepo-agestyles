@@ -180,15 +180,6 @@ const createStyles = (theme: BusinessTheme) =>
       borderColor: theme.border,
     },
     name: { color: theme.text, fontSize: 17, fontWeight: "700" },
-    input: {
-      minHeight: 44,
-      borderWidth: 1,
-      borderColor: theme.border,
-      borderRadius: 10,
-      paddingHorizontal: 12,
-      color: theme.text,
-      backgroundColor: theme.surface,
-      fontSize: 15,
-    },
+    input: theme.field,
     actions: { flexDirection: "row", gap: 10, flexWrap: "wrap" },
   });

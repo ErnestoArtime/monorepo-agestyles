@@ -177,7 +177,7 @@ export default function MyPlanScreen() {
       ) : null}
       {data && access ? (
         <>
-          <Section title="Tu plan">
+          <Section icon="store" title="Tu plan">
             <View style={styles.block}>
               <Text style={styles.name}>{access.plan.name}</Text>
               {access.plan.description ? (
@@ -222,7 +222,7 @@ export default function MyPlanScreen() {
           </Section>
 
           {data.payable.length && !access.unrestricted ? (
-            <Section title="Pagar mi plan">
+            <Section icon="creditCard" title="Pagar mi plan">
               <View style={styles.block}>
                 {pending ? (
                   <Text style={styles.text}>
@@ -370,7 +370,7 @@ export default function MyPlanScreen() {
             </Section>
           ) : null}
 
-          <Section title="Límites">
+          <Section icon="sliders" title="Límites">
             <View style={styles.block}>
               {LIMIT_KEYS.map((key) => (
                 <View key={key} style={styles.line}>
@@ -457,16 +457,7 @@ const createStyles = (theme: BusinessTheme) =>
     module: { flexDirection: "row", alignItems: "flex-start", gap: 10 },
     moduleText: { flex: 1, gap: 2 },
     field: { gap: 6 },
-    input: {
-      minHeight: 44,
-      borderWidth: 1,
-      borderColor: theme.border,
-      borderRadius: 10,
-      paddingHorizontal: 12,
-      color: theme.text,
-      backgroundColor: theme.surface,
-      fontSize: 15,
-    },
+    input: theme.field,
     actions: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
     switchRow: { flexDirection: "row", alignItems: "center", gap: 12 },
     switchText: { flex: 1 },

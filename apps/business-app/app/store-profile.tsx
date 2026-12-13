@@ -143,7 +143,7 @@ export default function StoreProfileScreen() {
           Solo quien tenga permiso para editar la tienda puede cambiar el perfil.
         </Text>
       ) : null}
-      <Section title="Vista previa">
+      <Section icon="eye" title="Vista previa">
         <View style={styles.cover}>
           {banner ? (
             <Image
@@ -178,7 +178,7 @@ export default function StoreProfileScreen() {
         </View>
       </Section>
       {canEdit ? (
-        <Section title="Imágenes y descripción">
+        <Section icon="store" title="Imágenes y descripción">
           <View style={styles.form}>
             <Text style={styles.label}>Logo o foto de la tienda</Text>
             <Text style={styles.muted}>Cuadrada, al menos 400 × 400 px.</Text>
@@ -259,16 +259,6 @@ const createStyles = (theme: ReturnType<typeof useBusinessTheme>) =>
     form: { padding: 14, gap: 10 },
     label: { color: theme.text, fontSize: 14, fontWeight: "600", marginTop: 6 },
     actions: { flexDirection: "row", gap: 10, flexWrap: "wrap" },
-    input: {
-      minHeight: 44,
-      borderWidth: 1,
-      borderColor: theme.border,
-      borderRadius: 10,
-      paddingHorizontal: 12,
-      paddingVertical: 10,
-      color: theme.text,
-      backgroundColor: theme.surface,
-      fontSize: 15,
-    },
+    input: { ...theme.field, paddingVertical: 10 },
     multiline: { minHeight: 96, textAlignVertical: "top" },
   });

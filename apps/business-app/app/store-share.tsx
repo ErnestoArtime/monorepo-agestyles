@@ -111,7 +111,7 @@ export default function StoreShareScreen() {
       ) : null}
       {data ? (
         <>
-          <Section title="Tu enlace y tu código QR">
+          <Section icon="scan" title="Tu enlace y tu código QR">
             <View style={styles.form}>
               {link && matrix ? (
                 <>
@@ -146,7 +146,7 @@ export default function StoreShareScreen() {
           </Section>
 
           {referrals?.link ? (
-            <Section title="Invitar a otro negocio">
+            <Section icon="send" title="Invitar a otro negocio">
               <View style={styles.form}>
                 <Text style={styles.hint}>
                   Comparte este enlace con otro negocio para que abra su tienda en AgeStyles. Aquí

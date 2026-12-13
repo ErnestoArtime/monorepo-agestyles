@@ -165,16 +165,7 @@ const createStyles = (theme: ReturnType<typeof useBusinessTheme>) =>
     },
     triggerText: { flex: 1, color: theme.text, fontSize: 15 },
     muted: { color: theme.muted },
-    input: {
-      minHeight: 44,
-      borderWidth: 1,
-      borderColor: theme.border,
-      borderRadius: 10,
-      paddingHorizontal: 12,
-      color: theme.text,
-      backgroundColor: theme.surface,
-      fontSize: 15,
-    },
+    input: theme.field,
     option: {
       minHeight: 40,
       paddingHorizontal: 12,

@@ -784,14 +784,5 @@ const createStyles = (theme: ReturnType<typeof useBusinessTheme>) =>
     choiceOn: { borderColor: theme.action, backgroundColor: theme.quietSurface },
     choiceText: { color: theme.text, fontSize: 14, flexShrink: 1 },
     actions: { flexDirection: "row", alignItems: "center", gap: 14 },
-    input: {
-      minHeight: 44,
-      borderWidth: 1,
-      borderColor: theme.border,
-      borderRadius: 10,
-      paddingHorizontal: 12,
-      color: theme.text,
-      backgroundColor: theme.surface,
-      fontSize: 15,
-    },
+    input: theme.field,
   });

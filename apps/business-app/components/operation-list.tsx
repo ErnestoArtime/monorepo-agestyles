@@ -1,6 +1,6 @@
 import { Children, ReactNode, useEffect, useState } from "react";
 import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from "react-native";
-import { Icon } from "@agestyles/icons";
+import { Icon, type IconName } from "@agestyles/icons";
 import { Button, SkeletonCards, SkeletonRows, SkeletonStats } from "@agestyles/ui-native";
 import { useBusinessTheme, type BusinessTheme } from "../hooks/use-business-theme";
 import { CONTENT_MAX, useResponsive } from "../hooks/use-responsive";
@@ -97,7 +97,12 @@ export function OperationList({
         ) : null}
         {!loading && !error && !firstLoad && showEmpty && empty ? (
           <View style={styles.message}>
-            <Text style={styles.empty}>{empty}</Text>
+            <View style={styles.emptyState}>
+              <View style={styles.symbol}>
+                <Icon name="list" color={theme.action} size={20} />
+              </View>
+              <Text style={styles.empty}>{empty}</Text>
+            </View>
           </View>
         ) : null}
         {firstLoad ? null : children}
@@ -110,12 +115,14 @@ export function OperationList({
 export function Row({
   title,
   detail,
+  icon,
   trailing,
   action,
   disabled,
 }: {
   title: string;
   detail?: string;
+  icon?: IconName;
   trailing?: string;
   action?: () => void;
   disabled?: boolean;
@@ -125,6 +132,11 @@ export function Row({
 
   const content = (
     <View style={styles.row}>
+      {icon ? (
+        <View style={styles.symbol}>
+          <Icon name={icon} color={theme.action} size={19} />
+        </View>
+      ) : null}
       <View style={styles.rowText}>
         <Text style={styles.rowTitle}>{title}</Text>
         {detail ? <Text style={styles.rowDetail}>{detail}</Text> : null}
@@ -155,12 +167,14 @@ export function Row({
 export function Section({
   title,
   children,
+  icon,
   disclosure,
   first,
   plain,
 }: {
   title: string;
   children: ReactNode;
+  icon?: IconName;
   disclosure?: { detail: string; expanded: boolean; onToggle: () => void };
   first?: boolean;
   plain?: boolean;
@@ -182,6 +196,17 @@ export function Section({
           ]}
         >
           <View style={styles.row}>
+            {icon ? (
+              <View
+                style={[styles.symbol, disclosure.expanded && { backgroundColor: theme.action }]}
+              >
+                <Icon
+                  name={icon}
+                  size={19}
+                  color={disclosure.expanded ? theme.onAction : theme.action}
+                />
+              </View>
+            ) : null}
             <View style={styles.rowText}>
               <Text style={styles.disclosureTitle}>{title}</Text>
               <Text style={styles.rowDetail}>{disclosure.detail}</Text>
@@ -200,7 +225,12 @@ export function Section({
 
   return (
     <View style={first ? undefined : styles.section}>
-      <Text style={styles.sectionTitle}>{title}</Text>
+      <View style={styles.sectionHeading}>
+        {icon ? <Icon name={icon} size={19} color={theme.action} /> : null}
+        <Text accessibilityRole="header" style={styles.sectionTitle}>
+          {title}
+        </Text>
+      </View>
       {plain ? children : <View style={styles.sectionBody}>{children}</View>}
     </View>
   );
@@ -227,7 +257,7 @@ const createStyles = (theme: BusinessTheme) =>
       borderTopWidth: StyleSheet.hairlineWidth,
     },
     page: { flex: 1, backgroundColor: theme.background },
-    content: { padding: 20, paddingBottom: 42 },
+    content: { padding: 16, paddingBottom: 42 },
     // Web layout: a centred page with room around it, like a back office.
     contentWide: {
       width: "100%",
@@ -240,17 +270,17 @@ const createStyles = (theme: BusinessTheme) =>
     title: {
       color: theme.text,
       fontWeight: "700",
-      fontSize: 32,
+      fontSize: 28,
       lineHeight: 38,
       letterSpacing: -0.5,
-      marginTop: 14,
+      marginTop: 4,
     },
     subtitle: {
       color: theme.muted,
       fontSize: 15,
       lineHeight: 22,
       marginTop: 7,
-      marginBottom: 22,
+      marginBottom: 16,
       maxWidth: 480,
     },
     scope: { color: theme.muted, fontSize: 13, marginBottom: 10 },
@@ -266,10 +296,20 @@ const createStyles = (theme: BusinessTheme) =>
       marginBottom: 12,
     },
     error: { color: theme.error, flex: 1, fontSize: 14, lineHeight: 20 },
-    empty: { color: theme.muted, fontSize: 14, lineHeight: 20 },
+    empty: { textAlign: "center", color: theme.muted, fontSize: 14, lineHeight: 20 },
     placeholder: { marginTop: 14 },
-    section: { marginTop: 19 },
-    sectionTitle: { color: theme.text, fontWeight: "700", fontSize: 18, marginBottom: 10 },
+    section: { marginTop: 14 },
+    symbol: {
+      width: 36,
+      height: 36,
+      borderRadius: 12,
+      alignItems: "center",
+      justifyContent: "center",
+      backgroundColor: theme.quietSurface,
+    },
+    sectionHeading: { flexDirection: "row", alignItems: "center", gap: 8, marginBottom: 9 },
+    emptyState: { alignItems: "center", gap: 10, paddingVertical: 14 },
+    sectionTitle: { color: theme.text, fontWeight: "700", fontSize: 17, flex: 1 },
     disclosureTitle: { color: theme.text, fontWeight: "700", fontSize: 16 },
     disclosureClosed: { borderBottomWidth: 0 },
     sectionBody: {
@@ -289,8 +329,8 @@ const createStyles = (theme: BusinessTheme) =>
     },
     row: { flexDirection: "row", alignItems: "center", gap: 12 },
     rowText: { flex: 1, gap: 4 },
-    rowTitle: { color: theme.text, fontSize: 15, fontWeight: "500" },
+    rowTitle: { color: theme.text, fontSize: 15, fontWeight: "600" },
     rowDetail: { color: theme.muted, fontSize: 13, lineHeight: 18 },
     trailing: { color: theme.text, fontSize: 14, fontWeight: "500", flexShrink: 1 },
-    pressed: { opacity: 0.65 },
+    pressed: { backgroundColor: theme.quietSurface },
   });

@@ -13,30 +13,30 @@ const GROUPS = [
   {
     label: "Operación",
     sections: [
-      { path: "/admin/resumen", title: "Resumen del marketplace" },
-      { path: "/admin/avisos", title: "Avisos de Administración" },
-      { path: "/admin/pedidos", title: "Pedidos del marketplace" },
-      { path: "/admin/revision", title: "Productos en revisión" },
+      { icon: "chart", path: "/admin/resumen", title: "Resumen del marketplace" },
+      { icon: "bell", path: "/admin/avisos", title: "Avisos de Administración" },
+      { icon: "shoppingBag", path: "/admin/pedidos", title: "Pedidos del marketplace" },
+      { icon: "boxes", path: "/admin/revision", title: "Productos en revisión" },
     ],
   },
   {
     label: "Tiendas y catálogo",
     sections: [
-      { path: "/admin/tiendas", title: "Tiendas del marketplace" },
-      { path: "/admin/usuarios", title: "Usuarios" },
-      { path: "/admin/planes", title: "Planes" },
-      { path: "/admin/portada", title: "Portada de la Tienda" },
-      { path: "/admin/codificadores", title: "Codificadores" },
-      { path: "/admin/categorias", title: "Solicitudes de categoría" },
+      { icon: "store", path: "/admin/tiendas", title: "Tiendas del marketplace" },
+      { icon: "userCircle", path: "/admin/usuarios", title: "Usuarios" },
+      { icon: "creditCard", path: "/admin/planes", title: "Planes" },
+      { icon: "monitor", path: "/admin/portada", title: "Portada de la Tienda" },
+      { icon: "list", path: "/admin/codificadores", title: "Codificadores" },
+      { icon: "tag", path: "/admin/categorias", title: "Solicitudes de categoría" },
     ],
   },
   {
     label: "Configuración",
     sections: [
-      { path: "/admin/entregas", title: "Entregas" },
-      { path: "/admin/moneda", title: "Moneda" },
-      { path: "/admin/subdominios", title: "Direcciones web" },
-      { path: "/admin/mantenimiento", title: "Mantenimiento" },
+      { icon: "truck", path: "/admin/entregas", title: "Entregas" },
+      { icon: "creditCard", path: "/admin/moneda", title: "Moneda" },
+      { icon: "code", path: "/admin/subdominios", title: "Direcciones web" },
+      { icon: "settings", path: "/admin/mantenimiento", title: "Mantenimiento" },
     ],
   },
 ] as const;
@@ -62,7 +62,6 @@ export function AdminNav() {
 
   return (
     <>
-      {" "}
       <BusinessHeader>
         <Pressable
           accessibilityRole="button"
@@ -94,10 +93,22 @@ export function AdminNav() {
                   }}
                   style={({ pressed }) => [
                     styles.item,
-                    (selected || pressed) && { backgroundColor: theme.selectedSurface },
+                    (selected || pressed) && { backgroundColor: theme.quietSurface },
                   ]}
                 >
-                  <Text style={[styles.itemTitle, { color: theme.text }]}>{section.title}</Text>
+                  <Icon
+                    name={section.icon}
+                    size={19}
+                    color={selected ? theme.action : theme.muted}
+                  />
+                  <Text
+                    style={[
+                      styles.itemTitle,
+                      { color: theme.text, fontWeight: selected ? "700" : "500" },
+                    ]}
+                  >
+                    {section.title}
+                  </Text>
                   {selected ? <Icon name="check" size={18} color={theme.action} /> : null}
                 </Pressable>
               );
@@ -132,10 +143,16 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   title: { flexShrink: 1, fontSize: 20, fontWeight: "600" },
-  groupTitle: { fontSize: 13, fontWeight: "600", marginHorizontal: 12, marginBottom: 4 },
+  groupTitle: {
+    fontSize: 13,
+    fontWeight: "600",
+    marginHorizontal: 12,
+    marginTop: 10,
+    marginBottom: 4,
+  },
   item: {
     minHeight: 48,
-    borderRadius: 8,
+    borderRadius: 12,
     paddingHorizontal: 12,
     paddingVertical: 8,
     flexDirection: "row",

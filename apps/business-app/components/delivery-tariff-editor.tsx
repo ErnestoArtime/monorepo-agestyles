@@ -166,16 +166,5 @@ const createStyles = (theme: ReturnType<typeof useBusinessTheme>) =>
     chipOn: { backgroundColor: theme.action, borderColor: theme.action },
     chipText: { color: theme.text, fontSize: 14 },
     chipOnText: { color: theme.onAction, fontSize: 14, fontWeight: "600" },
-    input: {
-      width: 130,
-      minHeight: 42,
-      borderWidth: 1,
-      borderColor: theme.border,
-      borderRadius: 10,
-      paddingHorizontal: 12,
-      color: theme.text,
-      backgroundColor: theme.surface,
-      fontSize: 15,
-      textAlign: "right",
-    },
+    input: { ...theme.field, width: 130, textAlign: "right" },
   });

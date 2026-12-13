@@ -374,16 +374,7 @@ const createStyles = (theme: ReturnType<typeof useBusinessTheme>) =>
     label: { color: theme.text, fontSize: 14, fontWeight: "600" },
     link: { color: theme.action, fontSize: 14, fontWeight: "600" },
     editor: { padding: 14, gap: 10 },
-    input: {
-      minHeight: 44,
-      borderWidth: 1,
-      borderColor: theme.border,
-      borderRadius: 10,
-      paddingHorizontal: 12,
-      color: theme.text,
-      backgroundColor: theme.surface,
-      fontSize: 15,
-    },
+    input: theme.field,
     choice: {
       minHeight: 52,
       paddingHorizontal: 10,

@@ -123,7 +123,7 @@ export default function StoreCurrencyScreen() {
       ) : null}
       {data ? (
         <>
-          <Section title="Tasa de hoy">
+          <Section icon="chart" title="Tasa de hoy">
             <View style={styles.form}>
               {platform ? (
                 <Text style={styles.label}>Tasa de la plataforma: {platform} CUP por USD</Text>
@@ -145,7 +145,7 @@ export default function StoreCurrencyScreen() {
             </View>
           </Section>
 
-          <Section title="Cómo fijar tu tasa">
+          <Section icon="settings" title="Cómo fijar tu tasa">
             <View style={styles.form}>
               {data.allow_store_rates ? (
                 <View style={styles.switchRow}>
@@ -204,7 +204,7 @@ export default function StoreCurrencyScreen() {
             </View>
           </Section>
 
-          <Section title="Redondeo del importe a cobrar">
+          <Section icon="creditCard" title="Redondeo del importe a cobrar">
             <View style={styles.form}>
               <PillGroup
                 accessibilityLabel="Redondeo del importe en CUP"
@@ -219,7 +219,7 @@ export default function StoreCurrencyScreen() {
             </View>
           </Section>
 
-          <Section title="Precios fijos por artículo">
+          <Section icon="tag" title="Precios fijos por artículo">
             <View style={styles.form}>
               <Text style={styles.hint}>
                 Si quieres cobrar un artículo a un precio redondo en CUP, fíjalo aparte: no sigue la
@@ -253,15 +253,5 @@ const createStyles = (theme: ReturnType<typeof useBusinessTheme>) =>
     switchRow: { flexDirection: "row", alignItems: "center", gap: 12 },
     switchText: { flex: 1, gap: 2 },
     actions: { marginVertical: 12, alignItems: "flex-start" },
-    input: {
-      borderWidth: 1,
-      borderColor: theme.border,
-      backgroundColor: theme.surface,
-      color: theme.text,
-      borderRadius: 10,
-      paddingHorizontal: 12,
-      paddingVertical: 10,
-      fontSize: 16,
-      maxWidth: 220,
-    },
+    input: { ...theme.field, paddingVertical: 10, maxWidth: 220 },
   });

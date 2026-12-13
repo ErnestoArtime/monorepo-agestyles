@@ -264,7 +264,7 @@ export default function CommissionsScreen() {
 
       {ownAgentId && balance ? (
         <>
-          <Section title="Mi saldo">
+          <Section icon="creditCard" title="Mi saldo">
             <View style={styles.block}>
               <View style={styles.figures}>
                 <Figure
@@ -340,7 +340,7 @@ export default function CommissionsScreen() {
               ))}
             </View>
           </Section>
-          <Section title="Mis ventas">
+          <Section icon="chart" title="Mis ventas">
             {ownSales.length ? (
               ownSales
                 .slice(0, 20)
@@ -547,7 +547,7 @@ export default function CommissionsScreen() {
             ) : null}
           </Section>
 
-          <Section title="Gestores de venta">
+          <Section icon="userCircle" title="Gestores de venta">
             {agents.map((agent) => (
               <View key={agent.id} style={styles.row}>
                 <View style={styles.flex}>
@@ -631,7 +631,7 @@ export default function CommissionsScreen() {
             </View>
           </Section>
 
-          <Section title="Reglas de comisión">
+          <Section icon="settings" title="Reglas de comisión">
             <View style={styles.block}>
               <Text style={styles.label}>Porcentaje general de la tienda</Text>
               <Text style={styles.muted}>Se aplica a los productos sin comisión propia.</Text>
@@ -903,16 +903,7 @@ const createStyles = (theme: ReturnType<typeof useBusinessTheme>) =>
     label: { color: theme.text, fontSize: 13, fontWeight: "500", marginTop: 4 },
     muted: { color: theme.muted, fontSize: 12 },
     inline: { flexDirection: "row", alignItems: "center", gap: 8 },
-    input: {
-      minHeight: 44,
-      borderWidth: 1,
-      borderColor: theme.border,
-      borderRadius: 10,
-      paddingHorizontal: 12,
-      color: theme.text,
-      backgroundColor: theme.surface,
-      fontSize: 15,
-    },
+    input: theme.field,
     secondary: { minHeight: 44, paddingHorizontal: 10, justifyContent: "center" },
     disabled: { opacity: 0.45 },
     row: {

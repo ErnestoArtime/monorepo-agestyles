@@ -141,15 +141,5 @@ const createStyles = (theme: ReturnType<typeof useBusinessTheme>) =>
     text: { gap: 2 },
     label: { color: theme.text, fontSize: 15, fontWeight: "600" },
     hint: { color: theme.muted, fontSize: 13, lineHeight: 18, padding: 14 },
-    input: {
-      borderWidth: 1,
-      borderColor: theme.border,
-      backgroundColor: theme.surface,
-      color: theme.text,
-      borderRadius: 10,
-      paddingHorizontal: 12,
-      paddingVertical: 10,
-      fontSize: 16,
-      maxWidth: 220,
-    },
+    input: { ...theme.field, paddingVertical: 10, maxWidth: 220 },
   });

@@ -32,18 +32,27 @@ export function ManagementTable<T>({
 }: TableProps<T>) {
   const theme = useBusinessTheme();
   return (
-    <div className="ag-management-table" style={{ color: theme.text }}>
+    <div
+      className="ag-management-table"
+      style={{
+        color: theme.text,
+        background: theme.surface,
+        border: "1px solid " + theme.border,
+        borderRadius: 15,
+        overflow: "hidden",
+      }}
+    >
       <style>{`
         .ag-management-table table { border-collapse: collapse; width: 100%; table-layout: fixed; font: 14px system-ui, sans-serif; }
-        .ag-management-table th, .ag-management-table td { padding: 10px 12px; text-align: start; overflow-wrap: anywhere; }
-        .ag-management-table thead th { color: ${theme.muted}; font-size: 13px; font-weight: 600; background: ${theme.quietSurface}; }
+        .ag-management-table th, .ag-management-table td { padding: 12px; text-align: start; overflow-wrap: anywhere; }
+        .ag-management-table thead th { color: ${theme.text}; font-size: 13px; font-weight: 600; background: ${theme.quietSurface}; }
         .ag-management-table tbody th, .ag-management-table td { border-block-start: 1px solid ${theme.border}; }
         .ag-management-table tbody tr { cursor: pointer; }
-        .ag-management-table tbody tr:hover, .ag-management-table tbody tr:focus-within { background: ${theme.selectedSurface}; }
+        .ag-management-table tbody tr:hover, .ag-management-table tbody tr:focus-within { background: ${theme.quietSurface}; }
         .ag-management-table button { font: inherit; color: inherit; cursor: pointer; background: transparent; border: 0; padding: 0; min-height: 32px; text-align: start; }
         .ag-management-table thead button { display: inline-flex; gap: 5px; align-items: center; }
         .ag-management-table button:focus-visible { outline: 2px solid ${theme.action}; outline-offset: 3px; border-radius: 4px; }
-        .ag-management-table .ag-row-action { min-width: 40px; text-align: center; }
+        .ag-management-table .ag-row-action { min-width: 36px; text-align: center; border-radius: 10px; background: ${theme.quietSurface}; }
         .ag-management-table .ag-cell-detail { display: block; margin-block-start: 4px; color: ${theme.muted}; font-size: 12px; font-weight: 400; }
         .ag-management-table caption { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
       `}</style>
@@ -255,7 +264,7 @@ export function ManagementPanel({
         .ag-management-panel::backdrop { background: rgba(0,0,0,.46); overflow: hidden; overscroll-behavior: contain; }
         .ag-management-panel header { position: sticky; top: 0; z-index: 2; background: ${theme.surface}; display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 12px 18px; border-bottom: 1px solid ${theme.border}; }
         .ag-management-panel h1 { font-size: 21px; margin: 0; overflow-wrap: anywhere; }
-        .ag-management-panel button.ag-dialog-close { cursor: pointer; color: inherit; font: inherit; display: grid; place-items: center; padding: 0; width: 44px; height: 44px; flex: 0 0 44px; background: transparent; border: 0; }
+        .ag-management-panel button.ag-dialog-close { cursor: pointer; color: inherit; font: inherit; display: grid; place-items: center; padding: 0; width: 44px; height: 44px; flex: 0 0 44px; background: ${theme.quietSurface}; border: 0; border-radius: 14px; }
         .ag-management-panel button.ag-dialog-close:focus-visible { outline: 2px solid ${theme.action}; outline-offset: 3px; border-radius: 4px; }
         .ag-management-panel button.ag-dialog-close:hover { background: ${theme.quietSurface}; border-radius: 8px; }
       `}</style>

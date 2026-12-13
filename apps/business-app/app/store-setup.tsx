@@ -1,9 +1,10 @@
 import type { StoreInfo } from "@agestyles/api-client/store-info";
-import { Button, KeyValueRow } from "@agestyles/ui-native";
+import { palette, colors } from "@agestyles/design-tokens";
+import { Button } from "@agestyles/ui-native";
 import { useIsFocused } from "@react-navigation/native";
 import { useRouter, type Href } from "expo-router";
 import { useEffect, useState } from "react";
-import { Linking, StyleSheet, Text, View } from "react-native";
+import { useWindowDimensions, Linking, StyleSheet, Text, View } from "react-native";
 import { OperationList, Row, Section } from "../components/operation-list";
 import { useBusiness } from "../context/business-context";
 import { useBusinessTheme } from "../hooks/use-business-theme";
@@ -41,6 +42,8 @@ export default function StoreSetupScreen() {
 
 function StoreChecklist({ sellerId, name }: { sellerId: string; name: string }) {
   const router = useRouter();
+  const { width, fontScale } = useWindowDimensions();
+  const compact = width / fontScale < 380;
   const theme = useBusinessTheme();
   const { request } = useBusiness();
   const [data, setData] = useState<Data>({});
@@ -134,24 +137,26 @@ function StoreChecklist({ sellerId, name }: { sellerId: string; name: string }) 
       error=""
       onRefresh={() => setRefresh((value) => value + 1)}
     >
-      <Section title="Preparación de la tienda">
-        <View style={styles.summary}>
-          <Text style={{ color: theme.text, fontSize: 17, fontWeight: "600" }}>{name}</Text>
-          <KeyValueRow label="Pasos completos" value={`${checked} de ${steps.length}`} emphasis />
+      <Section first title="Preparación de la tienda">
+        <View style={[styles.summary, { backgroundColor: palette.nightBlue }]}>
+          <Text style={{ color: palette.white, fontSize: 20, fontWeight: "600" }}>{name}</Text>
+          <Text style={{ color: colors.dark.action, fontSize: 14 }}>
+            {checked} de {steps.length} pasos completos
+          </Text>
           <View
             accessibilityRole="progressbar"
             accessibilityLabel="Preparación de la tienda"
             accessibilityValue={{ min: 0, max: steps.length, now: checked }}
             style={[
               styles.track,
-              { backgroundColor: theme.quietSurface, borderColor: theme.border },
+              { backgroundColor: palette.nightBlueHover, borderColor: palette.nightBlueHover },
             ]}
           >
             <View
               style={{
                 width: `${(checked / steps.length) * 100}%`,
                 height: "100%",
-                backgroundColor: theme.action,
+                backgroundColor: colors.dark.action,
               }}
             />
           </View>
@@ -160,10 +165,23 @@ function StoreChecklist({ sellerId, name }: { sellerId: string; name: string }) 
         {steps.map((step) => (
           <Row
             key={step.title}
+            icon={step.done === undefined ? "help" : step.done ? "check" : "arrowRight"}
             title={step.title}
-            detail={step.done === undefined ? "No se pudo consultar este paso." : step.detail}
+            detail={
+              step.done === undefined
+                ? "No se pudo consultar este paso."
+                : compact
+                  ? (step.done ? "Completo · " : "Pendiente · ") + step.detail
+                  : step.detail
+            }
             trailing={
-              step.done === undefined ? "Por verificar" : step.done ? "Completo" : "Pendiente"
+              compact
+                ? undefined
+                : step.done === undefined
+                  ? "Por verificar"
+                  : step.done
+                    ? "Completo"
+                    : "Pendiente"
             }
             action={() => router.push(step.href)}
           />
@@ -181,7 +199,7 @@ function StoreChecklist({ sellerId, name }: { sellerId: string; name: string }) 
       </Section>
 
       {profile ? (
-        <Section title="Visibilidad de la tienda">
+        <Section icon="eye" title="Visibilidad de la tienda">
           <View style={styles.summary}>
             <Text style={{ color: theme.text }}>
               {profile.status === "open"

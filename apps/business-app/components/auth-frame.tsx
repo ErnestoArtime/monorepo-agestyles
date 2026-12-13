@@ -27,7 +27,7 @@ export function AuthFrame({ children }: { children: ReactNode }) {
         <View style={styles.brand}>
           <BrandLockup />
         </View>
-        {children}
+        <View style={[styles.card, styles.mobileCard]}>{children}</View>
       </ScrollView>
     );
   }
@@ -62,10 +62,11 @@ const createStyles = (theme: ReturnType<typeof useBusinessTheme>) =>
     page: {
       flexGrow: 1,
       backgroundColor: theme.background,
-      padding: 24,
+      padding: 16,
       paddingTop: Platform.OS === "web" ? 28 : 56,
     },
-    brand: { flexDirection: "row", alignItems: "center", gap: 10, marginBottom: 40 },
+    brand: { flexDirection: "row", alignItems: "center", gap: 10, marginBottom: 22 },
+    mobileCard: { padding: 18, width: "100%", maxWidth: 480, alignSelf: "center" },
     widePage: {
       flexGrow: 1,
       minHeight: "100%",
@@ -93,9 +94,10 @@ const createStyles = (theme: ReturnType<typeof useBusinessTheme>) =>
     introText: { color: theme.muted, fontSize: 17, lineHeight: 26, maxWidth: 460 },
     points: { gap: 12, marginTop: 6 },
     point: { flexDirection: "row", alignItems: "center", gap: 10 },
-    pointText: { color: theme.text, fontSize: 15 },
+    pointText: { flex: 1, color: theme.text, fontSize: 15 },
     card: {
-      width: 460,
+      width: "48%",
+      maxWidth: 460,
       padding: 36,
       borderRadius: 20,
       borderWidth: StyleSheet.hairlineWidth,

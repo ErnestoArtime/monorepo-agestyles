@@ -178,15 +178,6 @@ const createStyles = (theme: BusinessTheme) =>
     label: { color: theme.text, fontSize: 15, fontWeight: "600" },
     name: { color: theme.text, fontSize: 20, fontWeight: "700" },
     field: { gap: 6 },
-    input: {
-      minHeight: 44,
-      borderWidth: 1,
-      borderColor: theme.border,
-      borderRadius: 10,
-      paddingHorizontal: 12,
-      color: theme.text,
-      backgroundColor: theme.surface,
-      fontSize: 15,
-    },
+    input: theme.field,
     actions: { alignItems: "flex-start" },
   });

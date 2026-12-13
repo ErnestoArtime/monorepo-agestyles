@@ -182,7 +182,7 @@ export default function DeliveryScreen() {
             <Button title="Guardar" loading={saving} onPress={() => void save()} />
           </View>
 
-          <Section title="Entregas de las tiendas">
+          <Section icon="truck" title="Entregas de las tiendas">
             <View style={styles.form}>
               <Text style={styles.label}>
                 {data.options.total

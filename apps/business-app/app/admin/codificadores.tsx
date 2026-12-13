@@ -887,16 +887,7 @@ const createStyles = (theme: ReturnType<typeof useBusinessTheme>) =>
     form: { padding: 14, gap: 10 },
     field: { gap: 6 },
     label: { color: theme.text, fontSize: 14, fontWeight: "600" },
-    input: {
-      minHeight: 44,
-      borderWidth: 1,
-      borderColor: theme.border,
-      borderRadius: 10,
-      paddingHorizontal: 12,
-      color: theme.text,
-      backgroundColor: theme.surface,
-      fontSize: 15,
-    },
+    input: theme.field,
     check: { flexDirection: "row", alignItems: "center", gap: 8, minHeight: 36 },
     inline: { flexDirection: "row", alignItems: "center", gap: 10, flexWrap: "wrap" },
     row: {

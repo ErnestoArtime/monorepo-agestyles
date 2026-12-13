@@ -73,8 +73,8 @@ export function AuthNotice({ tone, children }: { tone: "error" | "success"; chil
 const createStyles = (theme: ReturnType<typeof useBusinessTheme>) =>
   StyleSheet.create({
     title: {
-      fontSize: 31,
-      lineHeight: 37,
+      fontSize: 25,
+      lineHeight: 30,
       letterSpacing: -0.8,
       fontWeight: "600",
       color: theme.text,
@@ -84,22 +84,13 @@ const createStyles = (theme: ReturnType<typeof useBusinessTheme>) =>
       fontSize: 16,
       lineHeight: 23,
       marginTop: 10,
-      marginBottom: 28,
+      marginBottom: 18,
       maxWidth: 440,
     },
     form: { gap: 14, maxWidth: 440 },
     field: { gap: 8 },
     label: { color: theme.text, fontSize: 14, fontWeight: "500" },
-    input: {
-      height: 52,
-      paddingHorizontal: 15,
-      borderColor: theme.border,
-      borderWidth: 1,
-      borderRadius: 12,
-      backgroundColor: theme.surface,
-      fontSize: 16,
-      color: theme.text,
-    },
+    input: { ...theme.field, height: 52 },
     notice: {
       flexDirection: "row",
       alignItems: "flex-start",

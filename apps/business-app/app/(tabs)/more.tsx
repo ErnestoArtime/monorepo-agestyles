@@ -1,7 +1,9 @@
+import { palette, colors } from "@agestyles/design-tokens";
 import { useEffect, useState } from "react";
 import { useOptionalNotifications } from "@agestyles/features-notifications";
 import { useRouter } from "expo-router";
-import { Alert, Pressable, StyleSheet, Text, View } from "react-native";
+import { useToast } from "@agestyles/ui-native";
+import { Pressable, StyleSheet, Text, View } from "react-native";
 import { Icon } from "@agestyles/icons";
 import { OperationList, Row, Section } from "../../components/operation-list";
 import { Seller, useBusiness } from "../../context/business-context";
@@ -12,6 +14,7 @@ import { usePlan } from "../../hooks/use-plan";
 import type { ModuleKey } from "@agestyles/api-client/plans";
 
 export default function MoreScreen() {
+  const toast = useToast();
   const theme = useBusinessTheme();
   const styles = createStyles(theme);
   const router = useRouter();
@@ -54,7 +57,7 @@ export default function MoreScreen() {
     try {
       await selectSeller(item);
     } catch {
-      Alert.alert("No se pudo cambiar de tienda", "Vuelve a intentarlo.");
+      toast.show("No se pudo cambiar de tienda. Vuelve a intentarlo.", "error");
     }
   }
   async function signOut() {
@@ -69,6 +72,17 @@ export default function MoreScreen() {
       loading={false}
       error=""
     >
+      {seller ? (
+        <View style={styles.identity}>
+          <View style={styles.storeIcon}>
+            <Icon name="store" color={theme.action} size={22} />
+          </View>
+          <View style={{ flex: 1 }}>
+            <Text style={styles.shop}>{seller.name}</Text>
+            <Text style={styles.role}>{role}</Text>
+          </View>
+        </View>
+      ) : null}
       {sellers.length > 1 ? (
         <Section title="Cambiar de tienda">
           {sellers
@@ -97,13 +111,18 @@ export default function MoreScreen() {
       {admin ? (
         <Section title="Administración">
           <Row
+            icon="shieldCheck"
             title="Administrar marketplace"
             detail="Usuarios, tiendas, pedidos y revisión de productos."
             action={() => router.push("/admin/resumen")}
           />
         </Section>
       ) : null}
-      <Section title="Operación" disclosure={disclosure("operation", "Ventas, equipo y análisis")}>
+      <Section
+        icon="chart"
+        title="Operación"
+        disclosure={disclosure("operation", "Ventas, equipo y análisis")}
+      >
         {member?.is_owner || member?.permissions?.members === "manage" ? (
           <Row
             title="Equipo y permisos"
@@ -136,6 +155,7 @@ export default function MoreScreen() {
         />
       </Section>
       <Section
+        icon="settings"
         title="Configurar tienda"
         disclosure={disclosure("store", "Perfil, contacto, entrega y moneda")}
       >
@@ -179,6 +199,7 @@ export default function MoreScreen() {
         />
       </Section>
       <Section
+        icon="shoppingBag"
         title="Escaparate y catálogo"
         disclosure={disclosure("appearance", "Diseño, portada, secciones y enlace público")}
       >
@@ -219,7 +240,11 @@ export default function MoreScreen() {
           action={() => router.push("/category-requests")}
         />
       </Section>
-      <Section title="Avisos" disclosure={disclosure("notices", "Notificaciones y preferencias")}>
+      <Section
+        icon="bell"
+        title="Avisos"
+        disclosure={disclosure("notices", "Notificaciones y preferencias")}
+      >
         <Row
           title="Notificaciones"
           detail="Novedades de los pedidos, pagos e inventario de tu tienda."
@@ -232,7 +257,11 @@ export default function MoreScreen() {
           action={() => router.push("/notification-preferences")}
         />
       </Section>
-      <Section title="Cuenta" disclosure={disclosure("account", "Plan, sesión y modo comprador")}>
+      <Section
+        icon="userCircle"
+        title="Cuenta"
+        disclosure={disclosure("account", "Plan, sesión y modo comprador")}
+      >
         <Row
           title={memberDisplayName(member)}
           detail={[member?.member?.email, role].filter(Boolean).join(" · ")}
@@ -255,6 +284,16 @@ export default function MoreScreen() {
 
 const createStyles = (theme: ReturnType<typeof useBusinessTheme>) =>
   StyleSheet.create({
+    identity: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 12,
+      backgroundColor: palette.nightBlue,
+      borderRadius: 16,
+      padding: 16,
+    },
+    shop: { fontSize: 20, fontWeight: "700", color: palette.white },
+    role: { fontSize: 14, color: colors.dark.action, marginTop: 3 },
     choice: {
       minHeight: 56,
       paddingVertical: 9,

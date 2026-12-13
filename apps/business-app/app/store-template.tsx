@@ -127,7 +127,7 @@ export default function StoreTemplateScreen() {
       ) : null}
       {saved ? (
         <>
-          <Section title="Vista previa">
+          <Section icon="eye" title="Vista previa">
             <View style={styles.form}>
               <Preview template={draft} theme={theme} />
               <Text style={styles.hint}>
@@ -136,7 +136,7 @@ export default function StoreTemplateScreen() {
               </Text>
             </View>
           </Section>
-          <Section title="Elige tu diseño">
+          <Section icon="monitor" title="Elige tu diseño">
             <View style={styles.form}>
               {options("Estructura", "structure", STRUCTURES, STRUCTURE_LABEL)}
               <Text style={styles.hint}>{STRUCTURE_HINT[draft.structure]}</Text>

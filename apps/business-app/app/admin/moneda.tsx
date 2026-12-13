@@ -80,11 +80,13 @@ export default function CurrencyAdminScreen() {
       ) : null}
       {data ? (
         <>
-          <Section title="Tasa de la plataforma">
+          <Section first icon="chart" title="Tasa de la plataforma">
             <View style={styles.form}>
               {data.platform ? (
                 <>
-                  <Text style={styles.label}>{data.platform.rate} CUP por USD</Text>
+                  <Text style={{ color: theme.text, fontSize: 26, fontWeight: "700" }}>
+                    {data.platform.rate} CUP por USD
+                  </Text>
                   <Text style={styles.hint}>
                     Fuente: {data.platform.source}. Actualizada el{" "}
                     {new Date(data.platform.updated_at).toLocaleString("es-ES")}. Se sincroniza sola
@@ -100,7 +102,7 @@ export default function CurrencyAdminScreen() {
             </View>
           </Section>
 
-          <Section title="Tasa propia de cada tienda">
+          <Section icon="store" title="Tasa propia de cada tienda">
             <View style={styles.form}>
               <View style={styles.switchRow}>
                 <View style={styles.switchText}>

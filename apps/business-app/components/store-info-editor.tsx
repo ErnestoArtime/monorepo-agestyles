@@ -281,7 +281,7 @@ export function StoreInfoEditor({ title, subtitle, backLabel, load, save }: Stor
   const common = { editable: canEdit && !saving, styles, theme } as const;
 
   const atencion = (
-    <Section title="Cómo atiende">
+    <Section icon="truck" title="Cómo atiende">
       <View style={styles.block}>
         <ToggleRow
           label="Recogida en tienda"
@@ -313,7 +313,7 @@ export function StoreInfoEditor({ title, subtitle, backLabel, load, save }: Stor
   );
 
   const contacto = (
-    <Section title="Contacto">
+    <Section icon="phone" title="Contacto">
       <View style={styles.block}>
         {draft.phones.map((phone, index) => (
           <View key={index} style={styles.phoneRow}>
@@ -375,7 +375,7 @@ export function StoreInfoEditor({ title, subtitle, backLabel, load, save }: Stor
   );
 
   const direccion = (
-    <Section title="Dirección y ubicación">
+    <Section icon="mapPin" title="Dirección y ubicación">
       <View style={styles.block}>
         <Field
           {...common}
@@ -472,7 +472,7 @@ export function StoreInfoEditor({ title, subtitle, backLabel, load, save }: Stor
   );
 
   const horarios = (
-    <Section title="Horario">
+    <Section icon="list" title="Horario">
       <View style={styles.block}>
         <ToggleRow
           label="Publicar el horario"
@@ -550,7 +550,7 @@ export function StoreInfoEditor({ title, subtitle, backLabel, load, save }: Stor
   );
 
   const redes = (
-    <Section title="Redes sociales y web">
+    <Section icon="share" title="Redes sociales y web">
       <View style={styles.block}>
         {SOCIAL_KEYS.map((key) => (
           <Field
@@ -643,24 +643,22 @@ const createStyles = (theme: BusinessTheme) =>
     chipSelected: { backgroundColor: theme.action, borderColor: theme.action },
     chipText: { color: theme.text, fontSize: 13 },
     chipTextSelected: { color: theme.onAction, fontWeight: "600" },
-    input: {
-      minHeight: 44,
-      borderWidth: 1,
-      borderColor: theme.border,
-      borderRadius: 10,
-      paddingHorizontal: 12,
-      color: theme.text,
-      backgroundColor: theme.surface,
-      fontSize: 15,
-    },
+    input: theme.field,
     multiline: { minHeight: 80, paddingTop: 10, textAlignVertical: "top" },
     disabled: { opacity: 0.6 },
     toggleRow: { flexDirection: "row", alignItems: "center", gap: 12 },
     phoneRow: { flexDirection: "row", alignItems: "flex-end", gap: 10 },
     twoColumns: { flexDirection: "row", gap: 12, flexWrap: "wrap" },
-    dayRow: { flexDirection: "row", alignItems: "center", gap: 12, minHeight: 48 },
+    dayRow: {
+      flexWrap: "wrap",
+      paddingVertical: 6,
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 12,
+      minHeight: 48,
+    },
     dayName: { width: 84, color: theme.text, fontSize: 14, textTransform: "capitalize" },
-    timeRow: { flexDirection: "row", alignItems: "center", gap: 8 },
+    timeRow: { minWidth: 195, flexDirection: "row", alignItems: "center", gap: 8 },
     time: { width: 84, textAlign: "center" },
     preview: { color: theme.successText, fontSize: 13, fontWeight: "600" },
     notice: { color: theme.muted, fontSize: 14, lineHeight: 20, marginBottom: 12 },

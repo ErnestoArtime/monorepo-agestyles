@@ -282,7 +282,7 @@ export default function CatalogImportScreen() {
           {error}
         </Text>
       ) : null}
-      <Section title="Formato de columnas">
+      <Section icon="list" title="Formato de columnas">
         <Text style={styles.body}>
           Obligatorias: sku y titulo para altas. Opcionales: product_id, descripcion y variante. Se
           aceptan comas, punto y coma o tabuladores; los valores entre comillas pueden contener
@@ -292,7 +292,7 @@ export default function CatalogImportScreen() {
           {CSV_TEMPLATE}
         </Text>
       </Section>
-      <Section title="Contenido CSV">
+      <Section icon="code" title="Contenido CSV">
         {Platform.OS === "web" ? (
           <View style={styles.fileRow}>
             <Pressable
@@ -414,17 +414,7 @@ const createStyles = (theme: ReturnType<typeof useBusinessTheme>) =>
       borderRadius: 10,
       fontFamily: "monospace",
     },
-    input: {
-      minHeight: 190,
-      borderColor: theme.border,
-      borderWidth: 1,
-      borderRadius: 12,
-      padding: 12,
-      color: theme.text,
-      backgroundColor: theme.surface,
-      textAlignVertical: "top",
-      fontFamily: "monospace",
-    },
+    input: { ...theme.field, minHeight: 190, textAlignVertical: "top", fontFamily: "monospace" },
     button: {
       minHeight: 48,
       borderRadius: 12,

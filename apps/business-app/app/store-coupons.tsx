@@ -140,7 +140,7 @@ export default function StoreCouponsScreen() {
       ) : null}
       {data ? (
         <>
-          <Section title="Tus cupones">
+          <Section icon="tag" title="Tus cupones">
             <View style={styles.form}>
               {data.coupons.length === 0 ? (
                 <Text style={styles.hint}>
@@ -185,7 +185,7 @@ export default function StoreCouponsScreen() {
           </Section>
 
           {data.can_edit ? (
-            <Section title="Crear un cupón">
+            <Section icon="plus" title="Crear un cupón">
               <View style={styles.form}>
                 {field("Código", "code", { placeholder: "p. ej. BIENVENIDA5" })}
                 <View style={styles.kinds}>
@@ -253,16 +253,7 @@ const createStyles = (theme: ReturnType<typeof useBusinessTheme>) =>
     hint: { color: theme.muted, fontSize: 13, lineHeight: 18 },
     label: { color: theme.text, fontSize: 15, fontWeight: "600" },
     field: { gap: 6 },
-    input: {
-      minHeight: 44,
-      borderWidth: 1,
-      borderColor: theme.border,
-      borderRadius: 10,
-      paddingHorizontal: 12,
-      color: theme.text,
-      backgroundColor: theme.surface,
-      fontSize: 15,
-    },
+    input: theme.field,
     actions: { alignItems: "flex-start" },
     coupon: {
       flexDirection: "row",

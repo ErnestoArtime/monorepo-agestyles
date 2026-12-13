@@ -214,17 +214,7 @@ const createStyles = (theme: ReturnType<typeof useBusinessTheme>) =>
     label: { color: theme.text, fontSize: 14, fontWeight: "600" },
     muted: { color: theme.muted, fontSize: 13, lineHeight: 18 },
     ok: { color: theme.successText, fontSize: 13, lineHeight: 18 },
-    input: {
-      minHeight: 44,
-      borderWidth: 1,
-      borderColor: theme.border,
-      borderRadius: 10,
-      paddingHorizontal: 12,
-      paddingVertical: 10,
-      color: theme.text,
-      backgroundColor: theme.surface,
-      fontSize: 15,
-    },
+    input: { ...theme.field, paddingVertical: 10 },
     multiline: { minHeight: 84, textAlignVertical: "top" },
     row: {
       paddingHorizontal: 14,

@@ -103,7 +103,7 @@ export default function StoreDeliveryScreen() {
       ) : null}
       {data ? (
         <>
-          <Section title="Cómo se calcula en el marketplace">
+          <Section icon="info" title="Cómo se calcula en el marketplace">
             <View style={styles.form}>
               <Text style={styles.label}>La entrega se calcula {MODE_NAME[mode]}.</Text>
               {mode === "fixed" ? (

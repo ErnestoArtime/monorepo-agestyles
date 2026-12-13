@@ -96,7 +96,7 @@ export default function MaintenanceScreen() {
       ) : null}
       {draft ? (
         <>
-          <Section title="Estado">
+          <Section icon="settings" title="Estado">
             <View style={styles.pad}>
               <View style={styles.status}>
                 <View
@@ -124,7 +124,7 @@ export default function MaintenanceScreen() {
               </View>
             </View>
           </Section>
-          <Section title="Lo que ven los clientes">
+          <Section icon="eye" title="Lo que ven los clientes">
             <View style={styles.form}>
               <Field
                 label="Título"
@@ -215,17 +215,7 @@ const createStyles = (theme: ReturnType<typeof useBusinessTheme>) =>
     form: { padding: 14, gap: 12 },
     field: { gap: 6 },
     label: { color: theme.text, fontSize: 14, fontWeight: "600" },
-    input: {
-      minHeight: 44,
-      borderWidth: 1,
-      borderColor: theme.border,
-      borderRadius: 10,
-      paddingHorizontal: 12,
-      paddingVertical: 10,
-      color: theme.text,
-      backgroundColor: theme.surface,
-      fontSize: 15,
-    },
+    input: { ...theme.field, paddingVertical: 10 },
     multiline: { minHeight: 90, textAlignVertical: "top" },
     preview: {
       alignItems: "center",

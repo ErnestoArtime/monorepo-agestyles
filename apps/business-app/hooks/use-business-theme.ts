@@ -9,6 +9,16 @@ export function useBusinessTheme() {
 
   return {
     ...tokens,
+    field: {
+      minHeight: 48,
+      borderWidth: 1,
+      borderColor: tokens.border,
+      backgroundColor: tokens.quietSurface,
+      color: tokens.text,
+      borderRadius: 12,
+      paddingHorizontal: 12,
+      fontSize: 16,
+    },
     scheme,
     isDark,
     ink: tokens.text,

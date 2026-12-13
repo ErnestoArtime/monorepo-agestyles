@@ -460,14 +460,19 @@ export default function AdminUsersScreen() {
           <View style={styles.inline}>
             {view === "people" ? (
               <>
-                <View style={styles.flex}>
+                <View style={wide ? styles.flex : { width: "100%" }}>
                   <SearchField
                     value={query}
                     onChangeText={(value) => {
                       setQuery(value);
                       setPage(0);
                     }}
-                    placeholder="Buscar nombre, correo, tienda o rol"
+                    placeholder={
+                      wide
+                        ? "Buscar nombre, correo, tienda o rol"
+                        : "Buscar personas, tiendas o roles"
+                    }
+                    accessibilityLabel="Buscar nombre, correo, tienda o rol"
                   />
                 </View>
                 <Pressable
@@ -486,6 +491,7 @@ export default function AdminUsersScreen() {
               </>
             ) : null}
             <Button
+              icon="plus"
               title="Invitar"
               onPress={() => {
                 setError("");
@@ -512,14 +518,24 @@ export default function AdminUsersScreen() {
         </View>
 
         {view === "people" ? (
-          <Section title={`Personas (${visible.length})`}>
+          <Section
+            first
+            icon="userCircle"
+            title={query || filter !== "all" ? `Resultados · ${visible.length}` : "Directorio"}
+          >
             {!wide && visible.length ? (
               <View style={[styles.inline, styles.block]}>
-                <Text style={styles.muted}>Ordenar por</Text>
+                <Icon name="sliders" size={17} color={theme.muted} />
                 {(["name", "date"] as const).map((key) => (
                   <Pressable
                     key={key}
-                    style={styles.filterButton}
+                    style={[
+                      styles.filterButton,
+                      sort.key === key && {
+                        backgroundColor: theme.quietSurface,
+                        borderColor: theme.action,
+                      },
+                    ]}
                     accessibilityRole="button"
                     accessibilityState={{ selected: sort.key === key }}
                     onPress={() => changeSort(key)}
@@ -565,6 +581,11 @@ export default function AdminUsersScreen() {
                   ]}
                 >
                   <View style={styles.personMain}>
+                    <View style={styles.avatar}>
+                      <Text style={{ color: theme.action, fontWeight: "700" }}>
+                        {personName(person).trim().slice(0, 1).toUpperCase()}
+                      </Text>
+                    </View>
                     <View style={styles.personIdentity}>
                       <Text style={styles.rowTitle}>{personName(person)}</Text>
                       {personName(person) !== person.email ? (
@@ -612,7 +633,7 @@ export default function AdminUsersScreen() {
             ) : null}
           </Section>
         ) : (
-          <Section title="Invitaciones pendientes">
+          <Section icon="send" title="Invitaciones pendientes">
             {invites.length ? (
               invites.map((item) => (
                 <View key={item.id} style={styles.row}>
@@ -708,7 +729,7 @@ export default function AdminUsersScreen() {
 const createStyles = (theme: ReturnType<typeof useBusinessTheme>) =>
   StyleSheet.create({
     directory: { minWidth: 0 },
-    toolbar: { gap: 12, marginBottom: 8 },
+    toolbar: { gap: 10, marginBottom: 16 },
     filterButton: {
       minHeight: 44,
       alignItems: "center",
@@ -716,7 +737,7 @@ const createStyles = (theme: ReturnType<typeof useBusinessTheme>) =>
       paddingHorizontal: 12,
       borderWidth: 1,
       borderColor: theme.border,
-      borderRadius: 8,
+      borderRadius: 12,
       flexDirection: "row",
       gap: 8,
       backgroundColor: theme.surface,
@@ -736,16 +757,7 @@ const createStyles = (theme: ReturnType<typeof useBusinessTheme>) =>
     block: { padding: 14, gap: 10 },
     inline: { flexDirection: "row", alignItems: "center", gap: 10, flexWrap: "wrap" },
     flex: { flex: 1, minWidth: 160 },
-    input: {
-      minHeight: 44,
-      borderWidth: 1,
-      borderColor: theme.border,
-      borderRadius: 10,
-      paddingHorizontal: 12,
-      color: theme.text,
-      backgroundColor: theme.surface,
-      fontSize: 15,
-    },
+    input: theme.field,
     row: {
       minHeight: 60,
       paddingHorizontal: 14,
@@ -766,6 +778,14 @@ const createStyles = (theme: ReturnType<typeof useBusinessTheme>) =>
       gap: 8,
       borderBottomColor: theme.border,
       borderBottomWidth: StyleSheet.hairlineWidth,
+    },
+    avatar: {
+      width: 36,
+      height: 36,
+      borderRadius: 18,
+      backgroundColor: theme.quietSurface,
+      justifyContent: "center",
+      alignItems: "center",
     },
     personMain: { flexDirection: "row", alignItems: "center", gap: 12 },
     personIdentity: { flex: 1, minWidth: 0, gap: 3 },

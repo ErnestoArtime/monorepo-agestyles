@@ -1,3 +1,4 @@
+import { Icon } from "@agestyles/icons";
 import { ManagementPanel, ResponsiveManagementList } from "../../components/management-list";
 import { useNotice } from "../../hooks/use-notice";
 import { useResponsive } from "../../hooks/use-responsive";
@@ -239,7 +240,20 @@ export default function AdminStoresScreen() {
           wrap
           value={filter}
           onChange={setFilter}
-          options={FILTERS}
+          options={FILTERS.filter(
+            (option) =>
+              option.value === "all" ||
+              option.value === filter ||
+              stores.some((item) => item.status === option.value),
+          ).map((option) => ({
+            ...option,
+            label:
+              option.label +
+              " · " +
+              (option.value === "all"
+                ? stores.length
+                : stores.filter((item) => item.status === option.value).length),
+          }))}
         />
       </View>
       {!loading && !error && !visible.length ? (
@@ -320,7 +334,10 @@ export default function AdminStoresScreen() {
                     accessibilityLabel={`${store.name}, ${status.label}`}
                   >
                     <View style={[styles.cardTop, largeText && styles.cardTopStacked]}>
-                      <Text style={styles.cardTitle}>{store.name}</Text>
+                      <View style={styles.storeName}>
+                        <Icon name="store" size={19} color={theme.action} />
+                        <Text style={styles.cardTitle}>{store.name}</Text>
+                      </View>
                       <StatusBadge label={status.label} tone={status.tone} />
                     </View>
                     <Text style={styles.muted}>
@@ -545,6 +562,7 @@ const createStyles = (theme: ReturnType<typeof useBusinessTheme>) =>
   StyleSheet.create({
     toolbar: { gap: 12, marginBottom: 14 },
     notice: { color: theme.successText, fontSize: 14, lineHeight: 20, marginBottom: 12 },
+    storeName: { flexDirection: "row", alignItems: "center", gap: 9, flexShrink: 1 },
     cardTop: {
       flexDirection: "row",
       alignItems: "center",
@@ -553,21 +571,12 @@ const createStyles = (theme: ReturnType<typeof useBusinessTheme>) =>
       justifyContent: "space-between",
     },
     cardTopStacked: { flexDirection: "column", alignItems: "flex-start" },
-    cardTitle: { color: theme.text, fontSize: 15, fontWeight: "600", flexShrink: 1, flexGrow: 1 },
+    cardTitle: { color: theme.text, fontSize: 16, fontWeight: "700", flexShrink: 1 },
     muted: { color: theme.muted, fontSize: 13, lineHeight: 18, marginTop: 4 },
     sheet: { gap: 10, padding: 16 },
     actions: { flexDirection: "row", gap: 10, flexWrap: "wrap", marginTop: 4 },
     heading: { color: theme.text, fontSize: 16, fontWeight: "700", marginTop: 14 },
     memberRow: { flexDirection: "row", alignItems: "center", gap: 10, paddingVertical: 6 },
     flex: { flex: 1 },
-    input: {
-      minHeight: 44,
-      borderWidth: 1,
-      borderColor: theme.border,
-      borderRadius: 10,
-      paddingHorizontal: 12,
-      color: theme.text,
-      backgroundColor: theme.surface,
-      fontSize: 15,
-    },
+    input: theme.field,
   });
