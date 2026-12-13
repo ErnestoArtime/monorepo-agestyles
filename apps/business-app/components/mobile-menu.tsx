@@ -6,7 +6,6 @@ import {
   useContext,
   useEffect,
   useMemo,
-  useRef,
   useState,
 } from "react";
 import type { ReactNode } from "react";
@@ -48,18 +47,17 @@ function MobileMenuPanel({ visible, onClose }: { visible: boolean; onClose: () =
   const { width } = useWindowDimensions();
   const panelWidth = Math.min(340, Math.round(width * 0.88));
   const reduced = useReducedMotion();
-  const slide = useRef(new Animated.Value(0)).current;
-  const [mounted, setMounted] = useState(false);
+  const [slide] = useState(() => new Animated.Value(0));
+  const [keepForExit, setKeepForExit] = useState(false);
+  const mounted = visible || keepForExit;
 
   useEffect(() => {
-    if (visible && !mounted) {
-      setMounted(true);
-      return;
-    }
+    // Mount the panel immediately, retaining it only through the closing animation.
+    if (visible) setKeepForExit(true);
     if (!mounted) return;
     if (reduced) {
       slide.setValue(visible ? 1 : 0);
-      if (!visible) setMounted(false);
+      if (!visible) setKeepForExit(false);
       return;
     }
     const transition = Animated.timing(slide, {
@@ -69,7 +67,7 @@ function MobileMenuPanel({ visible, onClose }: { visible: boolean; onClose: () =
       useNativeDriver: true,
     });
     transition.start(({ finished }) => {
-      if (finished && !visible) setMounted(false);
+      if (finished && !visible) setKeepForExit(false);
     });
     return () => transition.stop();
   }, [visible, mounted, reduced, slide]);

@@ -81,7 +81,7 @@ export function Reveal({
 }) {
   const reduced = useReducedMotion();
   const skip = useRef(reduced || (id !== undefined && revealed.has(id))).current;
-  const progress = useRef(new Animated.Value(skip ? 1 : 0)).current;
+  const [progress] = useState(() => new Animated.Value(skip ? 1 : 0));
 
   useEffect(() => {
     if (skip || reduced) {
@@ -97,6 +97,7 @@ export function Reveal({
       duration: 240,
       delay: Math.min(index, MAX_STAGGER_STEPS) * STAGGER_MS,
       easing: Easing.out(Easing.cubic),
+      isInteraction: false,
       useNativeDriver: true,
     });
     entrance.start();
@@ -143,7 +144,7 @@ export function PressScale({
   hoverScale?: number;
 }) {
   const reduced = useReducedMotion();
-  const scale = useRef(new Animated.Value(1)).current;
+  const [scale] = useState(() => new Animated.Value(1));
   const [pressed, setPressed] = useState(false);
   useEffect(() => {
     if (reduced) scale.setValue(1);
@@ -154,6 +155,7 @@ export function PressScale({
       toValue: to,
       speed: 42,
       bounciness: 7,
+      isInteraction: false,
       useNativeDriver: true,
     }).start();
   };
@@ -197,7 +199,7 @@ export function PopWhen({
   style?: StyleProp<ViewStyle>;
 }) {
   const reduced = useReducedMotion();
-  const scale = useRef(new Animated.Value(1)).current;
+  const [scale] = useState(() => new Animated.Value(1));
   const first = useRef(true);
   const previous = useRef(count);
   useEffect(() => {
@@ -218,9 +220,16 @@ export function PopWhen({
         toValue: 1.35,
         duration: 110,
         easing: Easing.out(Easing.quad),
+        isInteraction: false,
         useNativeDriver: true,
       }),
-      Animated.spring(scale, { toValue: 1, speed: 20, bounciness: 14, useNativeDriver: true }),
+      Animated.spring(scale, {
+        toValue: 1,
+        speed: 20,
+        bounciness: 14,
+        isInteraction: false,
+        useNativeDriver: true,
+      }),
     ]).start();
   }, [active, count, reduced, scale]);
   return <Animated.View style={[style, { transform: [{ scale }] }]}>{children}</Animated.View>;

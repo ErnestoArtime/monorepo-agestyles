@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useEffect } from "react";
 import {
   Animated,
   StyleSheet,
@@ -7,8 +7,29 @@ import {
   type StyleProp,
   type ViewStyle,
 } from "react-native";
+import { createSharedPulse } from "./shared-pulse";
 import { useReducedMotion } from "./motion";
 import { useUiTheme } from "./theme";
+
+// A single native timing graph per JS runtime, not a JS sequence per rectangle.
+const pulse = new Animated.Value(0.25);
+const opacity = pulse.interpolate({ inputRange: [0, 0.5, 1], outputRange: [0.55, 1, 0.55] });
+const acquirePulse = createSharedPulse(() => {
+  pulse.setValue(0);
+  const loop = Animated.loop(
+    Animated.timing(pulse, {
+      toValue: 1,
+      duration: 1600,
+      isInteraction: false,
+      useNativeDriver: true,
+    }),
+  );
+  loop.start();
+  return () => {
+    loop.stop();
+    pulse.setValue(0.25);
+  };
+});
 
 /**
  * Loading placeholders that keep the shape of the content still to come (AG-48).
@@ -29,38 +50,16 @@ export function SkeletonBlock({
 }) {
   const { color } = useUiTheme();
   const reduced = useReducedMotion();
-  const pulse = useRef(new Animated.Value(0)).current;
-
   useEffect(() => {
-    if (reduced) {
-      pulse.setValue(0.5);
-      return;
-    }
-    const loop = Animated.loop(
-      Animated.sequence([
-        Animated.timing(pulse, {
-          toValue: 1,
-          duration: 800,
-          isInteraction: false,
-          useNativeDriver: true,
-        }),
-        Animated.timing(pulse, {
-          toValue: 0,
-          duration: 800,
-          isInteraction: false,
-          useNativeDriver: true,
-        }),
-      ]),
-    );
-    loop.start();
-    return () => loop.stop();
-  }, [pulse, reduced]);
+    if (!reduced) return acquirePulse();
+    return undefined;
+  }, [reduced]);
 
   return (
     <Animated.View
       style={[
         { width, height, borderRadius: radius, backgroundColor: color.border },
-        { opacity: pulse.interpolate({ inputRange: [0, 1], outputRange: [0.55, 1] }) },
+        { opacity: reduced ? 0.775 : opacity },
         style,
       ]}
     />
