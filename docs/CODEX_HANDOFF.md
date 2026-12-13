@@ -2881,3 +2881,16 @@ Pasaron Prettier, ESLint, `tsc --noEmit` de buyer-experience y features-notifica
 En `3024c88` se unificaron los campos de 29 formularios y componentes, los encabezados de sección, la navegación y los directorios. Se renovaron el acceso, Más, el asistente de tienda y el resumen administrativo. El informe compara ventas por moneda y omite la clasificación de tiendas cuando la API agrega divisas diferentes en el mismo período. No se modificaron la API, las reglas de cobro ni el punto de venta.
 
 [83 capturas de Chromium](./design/AG-111/README.md) con datos ficticios. Comparativas de diez pantallas a 320, 390 y 1120 px, con ambos temas a 390 px. Se corrigió el solapamiento del buscador a 320 px. Se comprobaron los filtros, el formulario de invitación, el panel de permisos y su cierre con Escape, el asistente, el menú y las tendencias de dos monedas. Pasaron Prettier, ESLint, `tsc --noEmit -p apps/business-app`, las nueve pruebas de `node --test test/*.test.mjs` en Negocio, `node packages/design-tokens/test/colors.test.mjs` y `git diff --check`. Quedan pendientes las pruebas de integración y Android. Sin despliegue ni nuevas APK.
+
+## AG-112 · Publicación de AG-110 y AG-111
+
+El primer despliegue web sirvió archivos correctos por HTTPS pero dejó ambas páginas en blanco por React 19.1.0 y React DOM 19.3.1 (error 527). Se restauraron ambas imágenes anteriores y se verificó la recuperación. En de1f940 Metro resuelve React y React DOM desde cada app web. Prettier, ESLint y diff sin errores. Se repitieron las exportaciones de producción, la carga en Chromium antes de publicar y la comprobación en contenedores temporales.
+
+Tras el segundo despliegue ambos servicios están saludables. El JavaScript público coincide byte a byte con los archivos locales, Tienda e164734f41e35691e865221a56e688f0 y Negocio 2c754849ee2b023306254109cbae4e02. [Capturas de producción](design/AG-112/README.md). Chromium sin sesión cargó portada, categorías y fotos, y el formulario de Negocio sin excepciones. No se validaron sesiones existentes ni navegación autenticada. Se conservan las imágenes pre-ag112 para reversión.
+
+Se publicó el JS de 4226bd7 para el piloto Android en una copia aislada con configuración nativa, manifiestos de dependencias y lock de f017588 para conservar el runtime instalado. Se comprobó la huella y se verificaron por HTTPS las firmas, los 30 recursos por app y la respuesta para clientes actualizados.
+
+- Tienda 1.6.3 (14) · 42a0f5c3-7160-47fe-981c-9a1dea1887ff
+- Negocio 1.4.3 (13) · de7c4206-7b9f-45e7-873d-0326c2e42a77
+
+Políticas opcionales intactas. Sin cambios de API, APK o POS. Falta validar en móvil y compilar nuevas APK para los cambios nativos de métricas. Revisión cruzada pendiente.

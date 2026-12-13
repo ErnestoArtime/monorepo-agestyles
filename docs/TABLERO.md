@@ -78,8 +78,8 @@ Estados: `pendiente` · `en curso` · `bloqueada` · `hecha · revisión pendien
 
 | ID | Prioridad | Tarea | Responsable | Depende de | Notas |
 |---|---|---|---|---|---|
-| AG-112 | P1 | Publicar Tienda y Negocio web y OTA compatibles del piloto Android | codex | en curso | Autorizado por Ernesto. Mantener política opcional. |
-| AG-111 | P1 | Negocio y Administración · modernizar navegación, formularios, directorios y estados con galería | codex | verificada en web aislada | 3024c88 · [83 capturas](./design/AG-111/README.md). Pendientes validación nativa y publicación. POS aparcado. |
+| AG-112 | P1 | Publicar Tienda y Negocio web y OTA compatibles del piloto Android | codex | hecha · revisión pendiente | Web y piloto opcional publicados. [Capturas](design/AG-112/README.md). Pendiente Android físico. |
+| AG-111 | P1 | Negocio y Administración · modernizar navegación, formularios, directorios y estados con galería | codex | verificada en web aislada | 3024c88 · [83 capturas](./design/AG-111/README.md). Publicada en AG-112. Pendiente validación nativa. POS aparcado. |
 | AG-110 | P1 | Tienda · completar revisión visual de rutas, navegación y detalle comercial | codex | hecho | e53fe54 · [75 capturas](design/AG-110/README.md), 14 pruebas, tipos y contraste. Pendiente validación nativa en AG-85. |
 | AG-109 | P1 | Tienda · Mi cuenta, Favoritos y perfil comercial con galería | codex | verificada en web aislada | [56 capturas](./design/AG-109/README.md). Pendientes validación nativa y publicación. |
 | AG-108 | P1 | Tienda · catálogo, ficha, carrito, pago y pedidos con comparativas | codex | verificada en web aislada | [Compartir B junto al título en ambas vistas](./design/AG-108/README.md#compartir). Pendientes validación nativa y publicación. |
@@ -143,6 +143,7 @@ Estados: `pendiente` · `en curso` · `bloqueada` · `hecha · revisión pendien
 
 | Qué | Hecho por | Revisa | Referencia |
 |---|---|---|---|
+| AG-112 · Metro web, versiones públicas y compatibilidad del piloto Android | Codex | Claude | de1f940 · [Registro](CODEX_HANDOFF.md) |
 | Seguir tiendas (AG-70): módulo `store-follows`, rutas autenticadas del cliente, subscriber de avisos con dedupe y ventana de 14 días, migraciones y reglas del gateway | claude | codex | `79c120b`…`6a5d72f` · [diseño](./design/AG-70-seguir-tiendas.md) |
 | Runtime de producción: migraciones, tienda oficial, importación de 33 productos, región Cuba/USD, almacén, envíos, 31 ofertas, publicación y corrección de stock (15 con stock, 26 uds) | claude | codex | Registro 17 nov, entradas F6; commits `85d2d17`, `0dd9241`, `9329475` |
 | Gateways de producción (`/` compradores en `19186`, `/negocio` vendedores en `19187`) y cambio de Tienda, Catálogo y Negocio a `agestyles-api.eav-labs.com` | claude | codex | `f768465`, `761ae62`, `e542448`, `60eff7e` |
