@@ -1,4 +1,4 @@
-| AG-118 | Validar flujo multi-vendedor, doble moneda, pedidos y permisos en entorno desechable | codex | CI verde · concurrencia y Android pendientes | `a4c1630`, [47 pasos](https://github.com/ErnestoArtime/monorepo-agestyles/actions/runs/49090812306). Compra multivendedor HTTP y comprobantes CUP/USD, en pruebas separadas. Sin merge ni despliegue. |
+| AG-117 | Validar mínimos y reversión OTA y preparar candidatas Tienda 1.7.0 / Negocio 1.5.0 | codex | HTTP y APK laboratorio verificados · publicación bloqueada | `731d475`: [CI](https://github.com/ErnestoArtime/monorepo-agestyles/actions/runs/49091251776) verde (7 ensayos OTA, dos APK x86_64 efímeras, Android 16 offline). No acredita mínimo en binario ni ARM64. Depende de AG-116. |
 
 Fuente única de tareas y progreso para **todas** las personas y agentes que trabajan en el monorepo: Codex, Claude Code y OpenCode. Si una tarea no está aquí, no existe; si su estado aquí no está al día, es lo primero que se corrige.
 
