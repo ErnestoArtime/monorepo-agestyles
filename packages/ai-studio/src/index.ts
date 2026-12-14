@@ -34,6 +34,8 @@ export {
   searchQuery,
 } from "./research";
 export type { ResearchFact, ResearchResult, ResearchSource } from "./research";
+export { buildSpecificationPrompt, parseSpecificationSuggestions } from "./specifications";
+export type { SpecificationContext, SuggestibleField } from "./specifications";
 
 export default Module(AGESTYLES_AI_STUDIO_MODULE, {
   service: AiStudioService,

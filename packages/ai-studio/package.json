@@ -23,6 +23,6 @@
   "scripts": {
     "build": "tsc -p tsconfig.build.json",
     "typecheck": "tsc --noEmit",
-    "test": "node test/ai-studio.test.ts"
+    "test": "node test/ai-studio.test.ts && node test/specifications.test.ts"
   }
 }

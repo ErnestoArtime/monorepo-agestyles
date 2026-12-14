@@ -106,11 +106,14 @@ export function SpecificationFields({
   values,
   onChange,
   editable = true,
+  suggested = [],
 }: {
   fields: SpecField[];
   values: Record<string, string>;
   onChange: (key: string, value: string) => void;
   editable?: boolean;
+  /** Keys filled by the AI and not yet touched by the seller (AG-127). */
+  suggested?: string[];
 }) {
   const theme = useBusinessTheme();
   const styles = createStyles(theme);
@@ -122,7 +125,12 @@ export function SpecificationFields({
         const value = values[field.key] ?? "";
         return (
           <View key={field.key} style={styles.field}>
-            <Text style={styles.label}>{label}</Text>
+            <Text style={styles.label}>
+              {label}
+              {suggested.includes(field.key) ? (
+                <Text style={styles.suggested}> · sugerido por la IA, revísalo</Text>
+              ) : null}
+            </Text>
             {field.type === "boolean" ? (
               <PillGroup
                 accessibilityLabel={field.key}
@@ -184,5 +192,6 @@ const createStyles = (theme: ReturnType<typeof useBusinessTheme>) =>
     hint: { color: theme.muted, fontSize: 13, lineHeight: 18 },
     field: { gap: 6 },
     label: { color: theme.text, fontSize: 14, fontWeight: "600" },
+    suggested: { color: theme.muted, fontSize: 13, fontWeight: "400" },
     input: theme.field,
   });

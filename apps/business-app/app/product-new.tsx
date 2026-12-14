@@ -135,6 +135,8 @@ export default function NewProductScreen() {
   // Characteristics of the chosen category's family (AG-124), optional at creation.
   const [family, setFamily] = useState<{ name: string; fields: SpecField[] } | null>(null);
   const [specValues, setSpecValues] = useState<Record<string, string>>({});
+  const [suggestedSpecs, setSuggestedSpecs] = useState<string[]>([]);
+  const [specNotice, setSpecNotice] = useState("");
   const brandAttribute = useMemo(() => codifiers.find(isBrandAttribute) ?? null, [codifiers]);
   const brandValues = brandAttribute ? activeValues(brandAttribute) : [];
   const sizeAttributes = useMemo(
@@ -165,6 +167,8 @@ export default function NewProductScreen() {
 
   useEffect(() => {
     setSpecValues({});
+    setSuggestedSpecs([]);
+    setSpecNotice("");
     setFamily(null);
     if (!categoryId) return;
     let active = true;
@@ -253,6 +257,44 @@ export default function NewProductScreen() {
         message.includes("Product search")
           ? "La búsqueda en internet no está disponible ahora. Inténtalo más tarde."
           : aiErrorMessage(cause, "No se pudo buscar en internet. Inténtalo más tarde."),
+      );
+    } finally {
+      setAi((current) => (current ? { ...current, used: current.used + 1 } : current));
+      setAiBusy(null);
+    }
+  }
+
+  /**
+   * «Sugerir características» (AG-127): fills only the empty fields; each one stays marked as a
+   * suggestion until the seller changes it, and nothing is saved until the product is created.
+   */
+  async function suggestSpecifications() {
+    if (!categoryId) return;
+    setAiBusy("specs");
+    setSpecNotice("");
+    try {
+      const result = await request<{ suggestions: Record<string, string> }>(
+        "/vendor/agestyles/ai-studio/specifications",
+        "POST",
+        {
+          category_id: categoryId,
+          title: title.trim(),
+          ...(description.trim() ? { description: description.trim() } : {}),
+          ...(brand.trim() ? { brand: brand.trim() } : {}),
+          ...(category.trim() ? { category: category.trim() } : {}),
+        },
+      );
+      const fresh = Object.entries(result.suggestions).filter(([key]) => !specValues[key]?.trim());
+      setSpecValues((current) => ({ ...current, ...Object.fromEntries(fresh) }));
+      setSuggestedSpecs((current) => [...new Set([...current, ...fresh.map(([key]) => key)])]);
+      setSpecNotice(
+        fresh.length
+          ? `La IA rellenó ${fresh.length === 1 ? "1 característica" : `${fresh.length} características`}. Revísalas antes de crear el producto.`
+          : "La IA no encontró datos seguros en el nombre ni en la descripción.",
+      );
+    } catch (cause) {
+      setSpecNotice(
+        aiErrorMessage(cause, "No se pudieron sugerir características. Inténtalo más tarde."),
       );
     } finally {
       setAi((current) => (current ? { ...current, used: current.used + 1 } : current));
@@ -437,6 +479,8 @@ export default function NewProductScreen() {
     setSizeAttributeId(null);
     setSizeValueIds([]);
     setSpecValues({});
+    setSuggestedSpecs([]);
+    setSpecNotice("");
     setPhotos([]);
     setCreatedStatus(null);
   }
@@ -657,10 +701,28 @@ export default function NewProductScreen() {
           <Text style={styles.optional}>
             Ayudan a encontrar y comparar el producto en la Tienda.
           </Text>
+          {ai?.allowed && ai.describe && aiLeft > 0 && title.trim() ? (
+            <Button
+              title={aiBusy === "specs" ? "La IA está leyendo la ficha…" : "Sugerir con IA"}
+              loading={aiBusy === "specs"}
+              disabled={Boolean(aiBusy)}
+              variant="secondary"
+              onPress={() => void suggestSpecifications()}
+            />
+          ) : null}
+          {specNotice ? (
+            <Text accessibilityRole="alert" style={styles.aiNotice}>
+              {specNotice}
+            </Text>
+          ) : null}
           <SpecificationFields
             fields={family.fields}
             values={specValues}
-            onChange={(key, value) => setSpecValues((current) => ({ ...current, [key]: value }))}
+            suggested={suggestedSpecs}
+            onChange={(key, value) => {
+              setSpecValues((current) => ({ ...current, [key]: value }));
+              setSuggestedSpecs((current) => current.filter((item) => item !== key));
+            }}
           />
         </View>
       ) : null}
