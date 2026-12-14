@@ -20,7 +20,7 @@ import type {
 type Rules = {
   buildSpecificationFacets(
     fields: CatalogField[],
-    products: Array<{ specifications: Record<string, string> | null }>,
+    products: { specifications: Record<string, string> | null }[],
     filters?: CatalogSpecificationFilters,
   ): CatalogSpecificationFacet[];
   matchesSpecificationFilters(

@@ -43,7 +43,8 @@ export async function POST(req: ProductRequest, res: MedusaResponse) {
 
   let familyMetadata: Record<string, unknown> = {};
   if (rawSpecifications !== undefined && rawSpecifications !== null) {
-    const categoryIds = (product.categories ?? []).map((category) => category.id);
+    const categories = (product as { categories?: { id: string }[] | null }).categories ?? [];
+    const categoryIds = categories.map((category) => category.id);
     const version = categoryIds.length
       ? await resolveFamilyVersion(req.scope, null, categoryIds)
       : null;
