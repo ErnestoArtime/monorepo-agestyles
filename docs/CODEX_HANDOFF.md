@@ -3040,3 +3040,7 @@ Ernesto: «Adelante con todo lo que puedas hacer». Codex ya había dado conform
 - `node packages/domain/test/catalog-facets.test.ts`, `node packages/ai-studio/test/ai-studio.test.ts` y `node packages/ai-studio/test/specifications.test.ts` pasan.
 - `prettier@3.10.1 --check` limpio en los archivos cambiados.
 - Typecheck solo en CI: esta copia no tiene dependencias instaladas y el VPS va justo de disco (AG-115).
+
+### Cierre de CI · AG-124 y AG-127
+
+`6aa0d88` y `655bab8` fallaron en el typecheck de la API (`product.categories` sin tipo en el esquema de Mercur). Corregido en `be94be8`. Su [CI](https://github.com/ErnestoArtime/monorepo-agestyles/actions/runs/49188912574) pasó en verde, con typecheck, pruebas, verificaciones HTTP en laboratorio, Lighthouse y exportaciones web. Sin despliegue.
