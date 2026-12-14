@@ -85,3 +85,41 @@ export function buildProductCopyDraft(input: {
   const factText = facts.length ? `${name}. ${facts.join(". ")}.` : `${name}.`;
   return safeNote ? `${factText} ${safeNote}` : factText;
 }
+
+/**
+ * Text to share a product on WhatsApp, Facebook or Instagram (AG-127): name, the first
+ * sentence of the description, up to three specifications, the price and the public link.
+ * Like the drafts above it only uses data the store entered; WhatsApp-friendly plain text.
+ */
+export function buildSocialPost(input: {
+  title: string;
+  description?: string | null;
+  specifications?: ProductSpecifications;
+  /** `from`: the variants have different prices and this is the lowest. */
+  price?: { amount: number; currency_code: string; from?: boolean } | null;
+  store?: string;
+  link: string;
+}): string {
+  const title = input.title.trim().replace(/\s+/g, " ");
+  const lines = [`*${title}*`];
+  const description = input.description?.trim().replace(/\s+/g, " ") ?? "";
+  if (description) {
+    const sentence = description.match(/^.+?[.!?](?=\s|$)/)?.[0] ?? description;
+    lines.push(sentence.length <= 160 ? sentence : `${sentence.slice(0, 159).trimEnd()}…`);
+  }
+  const specs = Object.entries(input.specifications ?? {})
+    .filter(([, value]) => value.trim())
+    .slice(0, 3)
+    .map(([label, value]) => `${label}: ${value.trim()}`);
+  if (specs.length) lines.push(specs.join(" · "));
+  if (input.price && Number.isFinite(input.price.amount)) {
+    const price = new Intl.NumberFormat("es-ES", {
+      style: "currency",
+      currency: input.price.currency_code.toUpperCase(),
+    }).format(input.price.amount);
+    lines.push(input.price.from ? `Desde ${price}` : `Precio: ${price}`);
+  }
+  const store = input.store?.trim();
+  lines.push(store ? `Pídelo en ${store}: ${input.link}` : `Pídelo aquí: ${input.link}`);
+  return lines.join("\n");
+}

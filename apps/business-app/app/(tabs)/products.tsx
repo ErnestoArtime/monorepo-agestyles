@@ -27,12 +27,14 @@ import {
   type VariantAxis,
 } from "../../lib/variant-options";
 import { ProductSpecifications } from "../../components/product-specifications";
-import { loadOfferSkus, withOfferSkus } from "../../lib/offer-skus";
+import { ProductShare } from "../../components/product-share";
+import { loadOfferIndex, withOfferSkus, type OfferPrice } from "../../lib/offer-skus";
 import { usePlan } from "../../hooks/use-plan";
 
 type SellerProduct = {
   id: string;
   title: string;
+  handle?: string | null;
   description?: string | null;
   status?: string;
   thumbnail?: string | null;
@@ -75,6 +77,7 @@ export default function ProductsScreen() {
   // Búsqueda que llega desde el sidebar: ?q=texto (web-sidebar.tsx).
   const { q, edit } = useLocalSearchParams<{ q?: string; edit?: string }>();
   const [items, setItems] = useState<SellerProduct[]>([]);
+  const [prices, setPrices] = useState<Map<string, OfferPrice>>(new Map());
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [notice, setNotice] = useNotice();
@@ -115,12 +118,15 @@ export default function ProductsScreen() {
     setError("");
     try {
       const data = await request<{ products?: SellerProduct[] }>(
-        "/vendor/products?limit=100&fields=id,title,description,status,thumbnail,variants.id,variants.title,variants.sku",
+        "/vendor/products?limit=100&fields=id,title,handle,description,status,thumbnail,variants.id,variants.title,variants.sku",
       );
-      // Variants have no SKU in production; show the offer SKU instead (AG-29).
-      const skus = seller
-        ? await loadOfferSkus(request, seller.id).catch(() => new Map<string, string>())
-        : new Map<string, string>();
+      // Variants have no SKU in production; show the offer SKU instead (AG-29). The same
+      // offers give the price used when sharing a product (AG-127).
+      const { skus, prices: offerPrices } = await loadOfferIndex(request, seller.id).catch(() => ({
+        skus: new Map<string, string>(),
+        prices: new Map<string, OfferPrice>(),
+      }));
+      setPrices(offerPrices);
       setItems(
         (data?.products ?? []).map((product) => ({
           ...product,
@@ -827,6 +833,13 @@ export default function ProductsScreen() {
                           </Pressable>
                         )}
                       </View>
+                    ) : null}
+                    {item.status === "published" ? (
+                      <ProductShare
+                        product={item}
+                        price={prices.get(item.id)}
+                        onNotice={setNotice}
+                      />
                     ) : null}
                     <ProductSpecifications productId={item.id} />
                     {editingId === item.id ? (

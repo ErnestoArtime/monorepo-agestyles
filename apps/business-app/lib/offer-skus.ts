@@ -8,16 +8,33 @@ type Request = <T>(path: string, method?: string, body?: unknown) => Promise<T>;
 type Offer = {
   sku?: string | null;
   variant_id?: string | null;
+  product_id?: string | null;
   product_variant?: { id?: string | null } | null;
+  calculated_price?: { calculated_amount: number; currency_code: string } | null;
 };
+
+/** Lowest price of the product; `from` when its variants have different prices. */
+export type OfferPrice = { amount: number; currency_code: string; from: boolean };
 
 /** Map from variant id to the SKU of that variant's offer in the selected store. */
 export async function loadOfferSkus(
   request: Request,
   sellerId: string,
 ): Promise<Map<string, string>> {
+  return (await loadOfferIndex(request, sellerId)).skus;
+}
+
+/**
+ * The store's offers read once: SKU per variant and the lowest regional price per product
+ * («desde», used when sharing a product, AG-127).
+ */
+export async function loadOfferIndex(
+  request: Request,
+  sellerId: string,
+): Promise<{ skus: Map<string, string>; prices: Map<string, OfferPrice> }> {
   const { regions } = await request<{ regions: { id: string }[] }>("/store/regions");
   const skus = new Map<string, string>();
+  const prices = new Map<string, OfferPrice>();
   const limit = 100;
   for (let offset = 0; offset < 5000; offset += limit) {
     const page = await request<{ offers?: Offer[]; count?: number }>(
@@ -26,10 +43,24 @@ export async function loadOfferSkus(
     for (const offer of page.offers ?? []) {
       const variantId = offer.variant_id ?? offer.product_variant?.id;
       if (variantId && offer.sku && !skus.has(variantId)) skus.set(variantId, offer.sku);
+      const price = offer.calculated_price;
+      const amount = Number(price?.calculated_amount);
+      if (offer.product_id && price && Number.isFinite(amount)) {
+        const current = prices.get(offer.product_id);
+        if (!current) {
+          prices.set(offer.product_id, { amount, currency_code: price.currency_code, from: false });
+        } else if (amount !== current.amount) {
+          prices.set(offer.product_id, {
+            amount: Math.min(amount, current.amount),
+            currency_code: amount < current.amount ? price.currency_code : current.currency_code,
+            from: true,
+          });
+        }
+      }
     }
     if (!page.offers?.length || offset + limit >= (page.count ?? 0)) break;
   }
-  return skus;
+  return { skus, prices };
 }
 
 /** Fills empty variant SKUs from the offers map (does not overwrite real variant SKUs). */
