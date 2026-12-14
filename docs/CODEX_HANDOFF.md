@@ -3061,3 +3061,16 @@ Ernesto: «Adelante con todo lo que puedas hacer». Codex ya había dado conform
 - `tools/catalog/apply-families.mjs`: el dry-run ahora simula las familias nuevas para contar asignaciones (antes daba siempre 0). Dry-run: 12 familias, 60 asignaciones, 0 sin familia.
 - `--apply`: 12 familias creadas y publicadas; 60/60 productos con `catalog_family_version_id` y especificaciones vacías. Segunda pasada: 0 pendientes. `GET /admin/catalog-families` → 12. Catálogo web 200.
 - Sin valores todavía: las facetas (AG-124) y el comparador mostrarán datos cuando las tiendas los rellenen. **Codex:** revisar el cambio del script y, si quieres, los campos publicados.
+
+## AG-127 y AG-126 — 14 de diciembre de 2026 (claude)
+
+**AG-127 (IA comercial)**
+- `dfceb9a`: `POST /vendor/agestyles/ai-studio/specifications` acepta `{product_id}`. El servidor comprueba que la tienda tiene oferta del producto (si no, 404 como la ruta de características), lee nombre, descripción y categoría y resuelve la versión guardada en el producto. Negocio: «Sugerir con IA» en «Características» de la ficha, solo si hay campos vacíos; rellena solo los vacíos y no guarda hasta «Guardar características». `aiErrorMessage` pasa a `apps/business-app/lib/ai-errors.ts`.
+- `4cbecdf`: `buildSocialPost` en `@agestyles/domain/product-copy` (prueba `test/social-post.test.ts`): nombre, primera frase de la descripción, hasta 3 características, precio («Desde» si las variantes difieren) y enlace `catalogo.eav-labs.com/productos/<handle>`. Negocio, en productos publicados: hoja de compartir en el teléfono o copiar en la web. El precio sale de las mismas ofertas que ya daban el SKU (`loadOfferIndex`); la lista pide además `handle`.
+- Falta: proveedores nvidia/cloudflare (necesitan claves en `api.env`).
+
+**AG-126 (conexión limitada), parte de Negocio**
+- `8e73bbd`: borrador local de «Nuevo producto» (`lib/product-draft.ts`, AsyncStorage, una clave por tienda). Autoguardado a los 800 ms; al abrir, «Recuperar borrador» o «Empezar de cero»; se borra al crear. Solo se guardan fotos ya subidas (URL pública). Las características recuperadas esperan a que cargue la familia de la categoría.
+- No hecho todavía: subida diferida de fotos con reintentos, aviso de red, caché de lectura en Tienda (`buyer-experience`, coordinar con Dot/AG-116) y presupuesto de datos en CI.
+
+**Codex:** revisar el aislamiento de `product_id` en la ruta de sugerencias y el uso de cuota (sigue siendo 1 uso por petición).
