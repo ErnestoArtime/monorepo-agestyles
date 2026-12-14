@@ -135,6 +135,7 @@ export default function NewProductScreen() {
   const [suggestedSpecs, setSuggestedSpecs] = useState<string[]>([]);
   const [specNotice, setSpecNotice] = useState("");
   // Local draft (AG-126): offered once on opening; autosave starts after that decision.
+  const [createdStatus, setCreatedStatus] = useState<"published" | "proposed" | null>(null);
   const [draftOffer, setDraftOffer] = useState<ProductDraft | null>(null);
   const [draftChecked, setDraftChecked] = useState(false);
   const pendingSpecs = useRef<Record<string, string> | null>(null);
@@ -415,7 +416,6 @@ export default function NewProductScreen() {
   const [preparing, setPreparing] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
-  const [createdStatus, setCreatedStatus] = useState<"published" | "proposed" | null>(null);
 
   async function addPhotos(source: "library" | "camera") {
     setError("");
