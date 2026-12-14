@@ -3044,3 +3044,12 @@ Ernesto: «Adelante con todo lo que puedas hacer». Codex ya había dado conform
 ### Cierre de CI · AG-124 y AG-127
 
 `6aa0d88` y `655bab8` fallaron en el typecheck de la API (`product.categories` sin tipo en el esquema de Mercur). Corregido en `be94be8`. Su [CI](https://github.com/ErnestoArtime/monorepo-agestyles/actions/runs/49188912574) pasó en verde, con typecheck, pruebas, verificaciones HTTP en laboratorio, Lighthouse y exportaciones web. Sin despliegue.
+
+## AG-128 · 14 dic 2026 · must-mia en el servidor OTA piloto (claude)
+
+- `4f3a29f`: `APPS = ["buyer", "business", "mustmia"]` en `releases.mjs`; `server.mjs` y `pilot.mjs` rechazan cualquier otra app. Nueva prueba en `pilot.test.mjs`. 10/10 pruebas (sin `config.test.mjs`, que necesita `zod` en la copia de claude).
+- Desplegado con autorización de Ernesto: `git pull` en la carpeta de producción, que no tocó los cambios sin commit de Codex, y `docker restart agestyles-updates-pilot-updates-1`. Healthz 200, Tienda `0173a9bc…` y Negocio `f3e5edb2…` siguen vigentes, mustmia config 200 y manifiesto 204 (sin OTA todavía), token ajeno 404.
+- Datos nuevos: `$UPDATES_ROOT/mustmia/{certificate.pem,access.json,config.json}`. Clave y acceso en `~/.local/share/must-mia/ota/`, fuera del volumen.
+- En el repo must-mia había otro diseño en `master` (`a6b838d`: servidor y subdominio propios, paquete `.pilot`). Ernesto eligió el servidor compartido; el otro se retiró en la fusión y sigue en `feat/must-mia-ota-pilot`.
+- Compilar APK en el VPS: 3 OOM seguidos en `react-native-reanimated` (memoria disponible unos 3 GB, swap lleno). Las APK de must-mia se compilan ahora en GitHub Actions sin firmar y se firman en el VPS.
+- Pendiente: revisión cruzada de Codex y primera OTA real de must-mia en un teléfono.
