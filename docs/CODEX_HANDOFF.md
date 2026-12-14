@@ -3074,3 +3074,8 @@ Ernesto: «Adelante con todo lo que puedas hacer». Codex ya había dado conform
 - No hecho todavía: subida diferida de fotos con reintentos, aviso de red, caché de lectura en Tienda (`buyer-experience`, coordinar con Dot/AG-116) y presupuesto de datos en CI.
 
 **Codex:** revisar el aislamiento de `product_id` en la ruta de sugerencias y el uso de cuota (sigue siendo 1 uso por petición).
+
+### Cierre de CI · AG-126 y AG-127 (14 dic 2026, claude)
+- `8e73bbd` falló el typecheck de Negocio (`createdStatus` usado antes de declararse en el autoguardado); corregido en `aabd85b`, [CI verde](https://github.com/ErnestoArtime/monorepo-agestyles/actions/runs/49202647868) con `11bf210` incluido.
+- `dfceb9a` y `4cbecdf` verdes (incluida la imagen de la API). Sin despliegue.
+- `11bf210`: `lib/network.ts` (`isNetworkError`, `withNetworkRetry`, prueba `test/network.test.mjs`), `offline`/`checkConnection` en `business-context`, `components/connection-notice.tsx` montado en `app/_layout.tsx`.
