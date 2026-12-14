@@ -3,8 +3,10 @@ import Link from "next/link";
 import type { Metadata } from "next";
 import { Icon } from "@agestyles/icons";
 import { getCatalog, getSellerDirectory } from "@/lib/catalog";
+import { parseSpecParams } from "@/lib/catalog-specs";
 import { lowestOfferPrices } from "@/lib/catalog-format";
 import { ProductExplorer } from "@/components/product-explorer";
+import { SpecificationFilters } from "@/components/specification-filters";
 
 export const revalidate = 300;
 export const metadata: Metadata = { alternates: { canonical: "/" } };
@@ -12,9 +14,10 @@ export const metadata: Metadata = { alternates: { canonical: "/" } };
 export default async function StorefrontHome({
   searchParams,
 }: {
-  searchParams: Promise<{ q?: string; category?: string; page?: string }>;
+  searchParams: Promise<{ q?: string; category?: string; page?: string; spec?: string | string[] }>;
 }) {
-  const { q = "", category = "", page: requestedPage = "1" } = await searchParams;
+  const { q = "", category = "", page: requestedPage = "1", spec } = await searchParams;
+  const specs = category ? parseSpecParams(spec) : {};
   const page = /^\d+$/.test(requestedPage) ? Math.max(1, Number(requestedPage)) : 1;
   const [
     {
@@ -22,6 +25,7 @@ export default async function StorefrontHome({
       offers,
       categories,
       selectedCategory,
+      specifications = [],
       currency = "eur",
       error,
       page: currentPage,
@@ -30,7 +34,7 @@ export default async function StorefrontHome({
     },
     allSellers,
   ] = await Promise.all([
-    getCatalog(q.trim() || undefined, category || undefined, page),
+    getCatalog(q.trim() || undefined, category || undefined, page, specs),
     getSellerDirectory(),
   ]);
   const featured = products.slice(0, 4);
@@ -121,16 +125,27 @@ export default async function StorefrontHome({
               <p>{error}</p>
             </div>
           ) : (
-            <ProductExplorer
-              products={catalog}
-              categories={categories}
-              selectedCategory={selectedCategory?.handle}
-              searchTerm={q}
-              bestPrices={lowestOfferPrices(offers, currency)}
-              page={currentPage}
-              totalProducts={totalProducts}
-              totalPages={totalPages}
-            />
+            <>
+              {selectedCategory ? (
+                <SpecificationFilters
+                  facets={specifications}
+                  specs={specs}
+                  category={selectedCategory.handle}
+                  searchTerm={q}
+                />
+              ) : null}
+              <ProductExplorer
+                products={catalog}
+                categories={categories}
+                selectedCategory={selectedCategory?.handle}
+                searchTerm={q}
+                bestPrices={lowestOfferPrices(offers, currency)}
+                page={currentPage}
+                totalProducts={totalProducts}
+                totalPages={totalPages}
+                specs={specs}
+              />
+            </>
           )}
         </div>
       </section>

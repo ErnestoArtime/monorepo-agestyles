@@ -341,6 +341,44 @@ select {
   border-color: #171717;
   color: #fff;
 }
+/* AG-124 · filters by characteristic of the selected category */
+.spec-filters {
+  display: grid;
+  gap: 10px;
+  margin: 4px 0 18px;
+}
+.spec-filter {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.spec-filter-label {
+  min-width: 88px;
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.spec-count {
+  opacity: 0.7;
+}
+.spec-clear {
+  justify-self: start;
+  font-size: 12px;
+}
+@media (max-width: 760px) {
+  .spec-filter {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .spec-filter .chip {
+    white-space: nowrap;
+  }
+}
 .catalog-tools {
   display: flex;
   align-items: center;
@@ -1532,6 +1570,42 @@ select:focus-visible {
   font-size: 12px;
   font-weight: 600;
   text-transform: capitalize;
+}
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+/* AG-124 · rows whose values differ */
+.comparison-table tr.is-different th[scope="row"] {
+  box-shadow: inset 3px 0 0 var(--accent);
+  color: var(--ink);
+}
+.comparison-table tr.is-different td {
+  font-weight: 600;
+}
+.comparison-filter {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 0 0 12px;
+}
+.comparison-legend {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--muted);
+  font-size: 12px;
+}
+.comparison-mark {
+  width: 3px;
+  height: 14px;
+  background: var(--accent);
 }
 .comparison-table td {
   max-width: 280px;

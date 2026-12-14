@@ -31,7 +31,15 @@ export type CatalogPage = {
     /** Codificadores (AG-43); absent from older API versions. */
     sizes?: string[];
     brands?: string[];
+    /** Filterable characteristics of the category's family (AG-124); absent from older APIs. */
+    specifications?: SpecificationFacet[];
   };
+};
+export type SpecificationFacet = {
+  key: string;
+  type: "select" | "number" | "boolean";
+  unit_symbol?: string;
+  values: { value: string; count: number }[];
 };
 export type HomeBanner = {
   id: string;
@@ -58,6 +66,8 @@ export type CatalogParams = {
   color?: string | null;
   size?: string | null;
   brand?: string | null;
+  /** Chosen characteristics, e.g. `{ Material: "Cuero" }` (AG-124). */
+  specs?: Record<string, string>;
   sort?: string;
   offset?: number;
   limit?: number;
@@ -76,6 +86,9 @@ export function fetchCatalog(params: CatalogParams) {
       ...(params.color ? { color: params.color } : {}),
       ...(params.size ? { size: params.size } : {}),
       ...(params.brand ? { brand: params.brand } : {}),
+      ...(params.specs && Object.keys(params.specs).length
+        ? { specs: JSON.stringify(params.specs) }
+        : {}),
       sort: params.sort ?? "featured",
       offset: params.offset ?? 0,
       limit: params.limit ?? 24,

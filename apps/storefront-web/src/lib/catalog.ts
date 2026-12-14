@@ -1,6 +1,7 @@
 import Medusa from "@medusajs/js-sdk";
 import type { HttpTypes } from "@medusajs/types";
 import { listStoreOffers, listStoreProducts } from "@agestyles/api-client/store";
+import type { SpecificationFacet } from "./catalog-specs";
 import {
   compareStoreProducts,
   type CatalogComparisonResponse,
@@ -174,7 +175,12 @@ export async function getSellerCatalog(handle: string) {
   }
 }
 
-export async function getCatalog(query?: string, categoryHandle?: string, page = 1) {
+export async function getCatalog(
+  query?: string,
+  categoryHandle?: string,
+  page = 1,
+  specs: Record<string, string> = {},
+) {
   const safePage = Number.isSafeInteger(page) && page > 0 ? page : 1;
   const limit = 48;
   const emptyPagination = { page: safePage, totalProducts: 0, totalPages: 1 };
@@ -184,6 +190,7 @@ export async function getCatalog(query?: string, categoryHandle?: string, page =
       offers: [],
       categories: [],
       selectedCategory: undefined,
+      specifications: [] as SpecificationFacet[],
       ...emptyPagination,
       error: "La tienda se está preparando.",
     };
@@ -205,6 +212,7 @@ export async function getCatalog(query?: string, categoryHandle?: string, page =
         offers: [],
         categories: [],
         selectedCategory: undefined,
+        specifications: [] as SpecificationFacet[],
         ...emptyPagination,
         error: "No hay una región de compra disponible.",
       };
@@ -215,6 +223,63 @@ export async function getCatalog(query?: string, categoryHandle?: string, page =
     const selectedCategory = categoryHandle
       ? categoryPage.product_categories.find((category) => category.handle === categoryHandle)
       : undefined;
+    // Characteristics of the category's family (AG-124). With a filter chosen, the
+    // AgeStyles catalog resolves which products match and this page shows those.
+    const filtering = Boolean(selectedCategory && Object.keys(specs).length);
+    let specifications: SpecificationFacet[] = [];
+    let matching: { ids: string[]; count: number } | null = null;
+    if (selectedCategory) {
+      try {
+        const catalogPage = await sdk.client.fetch<{
+          products: { id: string }[];
+          count: number;
+          facets: { specifications?: SpecificationFacet[] };
+        }>("/store/agestyles/catalog", {
+          query: {
+            region_id: region.id,
+            category_ids: selectedCategory.id,
+            limit,
+            offset: (safePage - 1) * limit,
+            ...(query ? { q: query } : {}),
+            ...(filtering ? { specs: JSON.stringify(specs) } : {}),
+          },
+        });
+        specifications = catalogPage.facets.specifications ?? [];
+        if (filtering)
+          matching = {
+            ids: catalogPage.products.map((product) => product.id),
+            count: catalogPage.count,
+          };
+      } catch {
+        // Without the facets the category still lists its products unfiltered.
+      }
+    }
+    if (matching) {
+      const { offers } = await listStoreOffers(sdk.client, { limit: 100 });
+      const listed = matching.ids.length
+        ? await sdk.store.product.list({
+            region_id: region.id,
+            id: matching.ids,
+            limit,
+            fields: "*variants.calculated_price,+variants.inventory_quantity",
+          })
+        : { products: [] as HttpTypes.StoreProduct[] };
+      const order = new Map(matching.ids.map((id, index) => [id, index]));
+      return {
+        products: [...listed.products].sort(
+          (a, b) => (order.get(a.id) ?? 0) - (order.get(b.id) ?? 0),
+        ),
+        offers,
+        categories,
+        selectedCategory,
+        specifications,
+        currency: region.currency_code,
+        page: safePage,
+        totalProducts: matching.count,
+        totalPages: Math.max(1, Math.ceil(matching.count / limit)),
+        error: undefined,
+      };
+    }
     let result = await sdk.store.product.list({
       region_id: region.id,
       limit,
@@ -242,6 +307,7 @@ export async function getCatalog(query?: string, categoryHandle?: string, page =
       offers,
       categories,
       selectedCategory,
+      specifications,
       currency: region.currency_code,
       page: effectivePage,
       totalProducts,
@@ -254,6 +320,7 @@ export async function getCatalog(query?: string, categoryHandle?: string, page =
       offers: [],
       categories: [],
       selectedCategory: undefined,
+      specifications: [] as SpecificationFacet[],
       ...emptyPagination,
       error: "No pudimos cargar el catálogo. Inténtalo de nuevo en unos minutos.",
     };

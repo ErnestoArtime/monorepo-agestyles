@@ -1,12 +1,23 @@
 import type { MedusaRequest, MedusaResponse } from "@medusajs/framework/http";
 import { MedusaError } from "@medusajs/framework/utils";
-import { catalogIndex, parseCatalogQuery, queryCatalog } from "../../../../lib/storefront-catalog";
+import {
+  loadSpecificationRules,
+  specificationFacets,
+} from "../../../../lib/catalog-specifications";
+import {
+  baseFilter,
+  catalogIndex,
+  parseCatalogQuery,
+  queryCatalog,
+} from "../../../../lib/storefront-catalog";
 import { readHomeContent, readSellerHome } from "../../../../lib/storefront-home";
 import { readSections } from "../../../../lib/store-sections";
 
 /**
  * Tienda's catalog, paginated on the server (AG-34): only products that can be bought now,
  * with search, category, store (and its sections), price and colour filters, sorting and facets.
+ * Inside a category, the filterable characteristics of its family are facets too (AG-124):
+ * `specs` is a JSON object such as `{"Material":"Cuero"}`.
  */
 export async function GET(req: MedusaRequest, res: MedusaResponse) {
   const regionId = typeof req.query.region_id === "string" ? req.query.region_id : "";
@@ -30,6 +41,19 @@ export async function GET(req: MedusaRequest, res: MedusaResponse) {
     const section = sections.find((entry) => entry.id === query.section);
     query.product_ids = new Set(section?.product_ids ?? []);
   }
+  const filters = (await loadSpecificationRules()).parseSpecificationFilters(req.query.specs);
+  const specifications = await specificationFacets(
+    req.scope,
+    baseFilter(cards, query).map((card) => card.id),
+    filters,
+    Boolean(query.category_ids?.length),
+  );
+  if (specifications.matchingIds) query.specification_ids = specifications.matchingIds;
+  const result = queryCatalog(cards, query, home.featured_product_ids);
   res.setHeader("cache-control", "public, max-age=30");
-  res.json(queryCatalog(cards, query, home.featured_product_ids));
+  res.json({
+    ...result,
+    facets: { ...result.facets, specifications: specifications.facets },
+    specification_filters: filters,
+  });
 }

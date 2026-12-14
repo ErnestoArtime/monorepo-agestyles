@@ -6,6 +6,7 @@ import { Icon } from "@agestyles/icons";
 import { useCallback, useMemo, useState, type MouseEvent } from "react";
 import type { HttpTypes } from "@medusajs/types";
 import type { PublicProductCategory } from "@/lib/catalog";
+import { specSearchParams } from "@/lib/catalog-specs";
 import { formatPrice, productPrice } from "@/lib/catalog-format";
 import { trackProductEvent, type ApiConfig } from "@/lib/product-events";
 import { useQuickView, type QuickViewTarget } from "@/components/quick-view";
@@ -22,6 +23,7 @@ export function ProductExplorer({
   /** Only the store page passes these: a click on one of its products is that store's. */
   sellerId,
   apiConfig = null,
+  specs = {},
 }: {
   products: HttpTypes.StoreProduct[];
   categories?: PublicProductCategory[];
@@ -33,6 +35,8 @@ export function ProductExplorer({
   totalPages?: number;
   sellerId?: string;
   apiConfig?: ApiConfig;
+  /** Chosen characteristics, kept when changing page (AG-124). */
+  specs?: Record<string, string>;
 }) {
   const getPrice = useCallback(
     (product: HttpTypes.StoreProduct) => bestPrices[product.id] || productPrice(product),
@@ -53,6 +57,7 @@ export function ProductExplorer({
     const params = new URLSearchParams();
     if (searchTerm) params.set("q", searchTerm);
     if (selectedCategory) params.set("category", selectedCategory);
+    specSearchParams(params, specs);
     params.set("page", String(nextPage));
     return `/?${params.toString()}#catalogo`;
   };

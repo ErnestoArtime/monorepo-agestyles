@@ -29,6 +29,8 @@ export default function CompareProductsScreen() {
   const [selectedIds, setSelectedIds] = useState<string[]>(productId ? [productId] : []);
   const [comparison, setComparison] = useState<CatalogComparisonResponse | null>(null);
   const [query, setQuery] = useState("");
+  // AG-124: rows whose values differ are marked; this hides the equal ones.
+  const [onlyDifferences, setOnlyDifferences] = useState(false);
   const [loadingProducts, setLoadingProducts] = useState(true);
   const [loadingComparison, setLoadingComparison] = useState(false);
   const [error, setError] = useState("");
@@ -215,83 +217,117 @@ export default function CompareProductsScreen() {
               No hay características comparables para esta selección.
             </Text>
           ) : (
-            <ScrollView horizontal showsHorizontalScrollIndicator>
-              <View>
-                <View style={styles.tableRow}>
-                  {!compact && (
-                    <Text
-                      style={[
-                        styles.attributeCell,
-                        styles.headerCell,
-                        {
-                          color: colors.onTint,
-                          backgroundColor: colors.tint,
-                          borderColor: colors.tint,
-                        },
-                      ]}
-                    >
-                      Característica
-                    </Text>
-                  )}
-                  {comparison.products.map((product) => (
-                    <Text
-                      key={product.id}
-                      style={[
-                        styles.productCell,
-                        { width: cellWidth },
-                        styles.headerCell,
-                        {
-                          color: colors.onTint,
-                          backgroundColor: colors.tint,
-                          borderColor: colors.tint,
-                        },
-                      ]}
-                      numberOfLines={2}
-                    >
-                      {product.name}
-                    </Text>
-                  ))}
-                </View>
-                {comparison.comparison.attributes.rows.map((row) => (
-                  <View
-                    key={row.key}
-                    style={[
-                      styles.tableRow,
-                      compact && { flexWrap: "wrap", width: cellWidth * count },
-                    ]}
-                  >
-                    <Text
-                      style={[
-                        styles.attributeCell,
-                        compact && {
-                          width: "100%",
-                          paddingVertical: 6,
-                          backgroundColor: colors.surfaceMuted,
-                        },
-                        { color: colors.icon, borderColor: colors.border },
-                      ]}
-                    >
-                      {row.key.replace(/[_-]+/g, " ")}
-                    </Text>
-                    {comparison.products.map((product) => {
-                      const value = row.values.find((item) => item.productId === product.id)?.value;
-                      return (
-                        <Text
-                          key={product.id}
-                          style={[
-                            styles.productCell,
-                            { width: cellWidth },
-                            { color: colors.text, borderColor: colors.border },
-                          ]}
-                        >
-                          {value || "—"}
-                        </Text>
-                      );
-                    })}
+            <>
+              {comparison.comparison.attributes.rows.length > 1 ? (
+                <TouchableOpacity
+                  onPress={() => setOnlyDifferences((value) => !value)}
+                  accessibilityRole="switch"
+                  accessibilityState={{ checked: onlyDifferences }}
+                  style={[styles.differencesToggle, { borderColor: colors.border }]}
+                >
+                  <Icon
+                    name={onlyDifferences ? "check" : "sliders"}
+                    size={16}
+                    color={colors.tint}
+                  />
+                  <Text style={[styles.differencesText, { color: colors.text }]}>
+                    Solo diferencias
+                  </Text>
+                </TouchableOpacity>
+              ) : null}
+              <ScrollView horizontal showsHorizontalScrollIndicator>
+                <View>
+                  <View style={styles.tableRow}>
+                    {!compact && (
+                      <Text
+                        style={[
+                          styles.attributeCell,
+                          styles.headerCell,
+                          {
+                            color: colors.onTint,
+                            backgroundColor: colors.tint,
+                            borderColor: colors.tint,
+                          },
+                        ]}
+                      >
+                        Característica
+                      </Text>
+                    )}
+                    {comparison.products.map((product) => (
+                      <Text
+                        key={product.id}
+                        style={[
+                          styles.productCell,
+                          { width: cellWidth },
+                          styles.headerCell,
+                          {
+                            color: colors.onTint,
+                            backgroundColor: colors.tint,
+                            borderColor: colors.tint,
+                          },
+                        ]}
+                        numberOfLines={2}
+                      >
+                        {product.name}
+                      </Text>
+                    ))}
                   </View>
-                ))}
-              </View>
-            </ScrollView>
+                  {comparison.comparison.attributes.rows
+                    .filter((row) => !onlyDifferences || row.differs !== false)
+                    .map((row) => (
+                      <View
+                        key={row.key}
+                        style={[
+                          styles.tableRow,
+                          compact && { flexWrap: "wrap", width: cellWidth * count },
+                        ]}
+                      >
+                        <Text
+                          style={[
+                            styles.attributeCell,
+                            compact && {
+                              width: "100%",
+                              paddingVertical: 6,
+                              backgroundColor: colors.surfaceMuted,
+                            },
+                            { color: colors.icon, borderColor: colors.border },
+                            row.differs && {
+                              color: colors.text,
+                              borderLeftWidth: 3,
+                              borderLeftColor: colors.tint,
+                            },
+                          ]}
+                          accessibilityLabel={
+                            row.differs
+                              ? `${row.key.replace(/[_-]+/g, " ")}, valores distintos`
+                              : undefined
+                          }
+                        >
+                          {row.key.replace(/[_-]+/g, " ")}
+                        </Text>
+                        {comparison.products.map((product) => {
+                          const value = row.values.find(
+                            (item) => item.productId === product.id,
+                          )?.value;
+                          return (
+                            <Text
+                              key={product.id}
+                              style={[
+                                styles.productCell,
+                                { width: cellWidth },
+                                { color: colors.text, borderColor: colors.border },
+                                row.differs && styles.differentValue,
+                              ]}
+                            >
+                              {value || "—"}
+                            </Text>
+                          );
+                        })}
+                      </View>
+                    ))}
+                </View>
+              </ScrollView>
+            </>
           )}
         </View>
       ) : null}
@@ -337,6 +373,19 @@ export default function CompareProductsScreen() {
 }
 
 const styles = StyleSheet.create({
+  differencesToggle: {
+    alignSelf: "flex-start",
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    minHeight: 44,
+    paddingHorizontal: 14,
+    borderWidth: 1,
+    borderRadius: 22,
+    marginBottom: 10,
+  },
+  differencesText: { fontSize: 14, fontWeight: "600" },
+  differentValue: { fontWeight: "700" },
   content: {
     width: "100%",
     maxWidth: 880,

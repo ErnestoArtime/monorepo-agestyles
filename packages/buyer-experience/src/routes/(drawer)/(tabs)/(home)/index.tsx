@@ -139,11 +139,11 @@ export default function HomeScreen() {
       ? (categoryList.find((c) => c.id === target.value)?.ids ?? [target.value]).join(",")
       : undefined;
     changingCategory.current = ids ?? "todos";
-    setFilters({ ...next, category: null, color: null, size: null, brand: null });
+    setFilters({ ...next, category: null, color: null, size: null, brand: null, specs: {} });
     router.setParams({ filtro: target ? "categoria" : "todos", nombre: target?.label, ids });
   };
   const setSelectedCategory = (category: string | null) =>
-    changeFilters({ ...filters, category, color: null, size: null, brand: null });
+    changeFilters({ ...filters, category, color: null, size: null, brand: null, specs: {} });
   const isListing = Boolean(menuFilter) || params.filtro === "todos";
   const selectedLabel = categories.find((c) => c.value === filters.category)?.label;
   const listingTitle =
@@ -233,6 +233,7 @@ export default function HomeScreen() {
       color: filters.color ?? undefined,
       size: filters.size ?? undefined,
       brand: filters.brand ?? undefined,
+      specs: filters.specs,
       sort:
         filters.sort === "featured" && menuFilter?.kind === "novedades" ? "newest" : filters.sort,
       limit: PAGE_SIZE,
@@ -758,6 +759,7 @@ export default function HomeScreen() {
         colors={facets.colors}
         sizes={facets.sizes ?? []}
         brands={facets.brands ?? []}
+        specifications={facets.specifications ?? []}
         maxPriceHint={facets.max_price}
         resultCount={count}
       />

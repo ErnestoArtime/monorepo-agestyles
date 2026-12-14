@@ -200,6 +200,8 @@ export type CatalogQuery = {
   /** A store's own section (AG-35), resolved to its product ids by the route. */
   section?: string;
   product_ids?: Set<string>;
+  /** Products matching the chosen characteristics (AG-124), resolved by the route. */
+  specification_ids?: Set<string>;
   sort?: "featured" | "newest" | "price_asc" | "price_desc";
   offset: number;
   limit: number;
@@ -237,15 +239,11 @@ export function parseCatalogQuery(raw: Record<string, unknown>): CatalogQuery {
 
 const normalize = (text: string) => text.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 
-/** Filters, sorts and pages the index; facets describe the filtered set before paging. */
-export function queryCatalog(
-  cards: CatalogCard[],
-  query: CatalogQuery,
-  featuredIds: string[] = [],
-) {
+/** Search, category, store, section and price: the set the facets describe. */
+export function baseFilter(cards: CatalogCard[], query: CatalogQuery) {
   const q = query.q ? normalize(query.q) : null;
   const categories = new Set(query.category_ids ?? []);
-  const filtered = cards.filter(
+  return cards.filter(
     (card) =>
       (!q || normalize(card.title).includes(q)) &&
       (!categories.size || card.categories.some((category) => categories.has(category.id))) &&
@@ -254,6 +252,15 @@ export function queryCatalog(
       (query.min_price === undefined || (card.price ?? 0) >= query.min_price) &&
       (query.max_price === undefined || (card.price ?? 0) <= query.max_price),
   );
+}
+
+/** Filters, sorts and pages the index; facets describe the filtered set before paging. */
+export function queryCatalog(
+  cards: CatalogCard[],
+  query: CatalogQuery,
+  featuredIds: string[] = [],
+) {
+  const filtered = baseFilter(cards, query);
   const facets = {
     categories: [
       ...new Map(filtered.flatMap((card) => card.categories).map((c) => [c.name, c])).values(),
@@ -273,7 +280,8 @@ export function queryCatalog(
     (card) =>
       (!query.color || card.colors.includes(query.color)) &&
       (!query.size || card.sizes.includes(query.size)) &&
-      (!query.brand || card.brand === query.brand),
+      (!query.brand || card.brand === query.brand) &&
+      (!query.specification_ids || query.specification_ids.has(card.id)),
   );
   const rank = new Map(featuredIds.map((id, index) => [id, index]));
   const sorted = [...colored].sort((a, b) => {

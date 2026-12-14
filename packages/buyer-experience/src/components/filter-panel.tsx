@@ -2,6 +2,7 @@ import { Icon } from "@agestyles/icons";
 import { PillGroup, useUiTheme, useReducedMotion } from "@agestyles/ui-native";
 import React from "react";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import type { SpecificationFacet } from "../lib/storefront";
 import {
   Modal,
   Animated,
@@ -26,6 +27,8 @@ export type CatalogFilters = {
   color: string | null;
   size: string | null;
   brand: string | null;
+  /** Chosen characteristics of the category's family (AG-124). */
+  specs: Record<string, string>;
 };
 
 export const EMPTY_FILTERS: CatalogFilters = {
@@ -36,19 +39,22 @@ export const EMPTY_FILTERS: CatalogFilters = {
   color: null,
   size: null,
   brand: null,
+  specs: {},
 };
 
 /** How many criteria differ from the defaults (for the «Filtros» badge). */
 export function activeFilterCount(filters: CatalogFilters): number {
-  return [
-    filters.sort !== "featured",
-    Boolean(filters.category),
-    Boolean(filters.minPrice.trim()),
-    Boolean(filters.maxPrice.trim()),
-    Boolean(filters.color),
-    Boolean(filters.size),
-    Boolean(filters.brand),
-  ].filter(Boolean).length;
+  return (
+    [
+      filters.sort !== "featured",
+      Boolean(filters.category),
+      Boolean(filters.minPrice.trim()),
+      Boolean(filters.maxPrice.trim()),
+      Boolean(filters.color),
+      Boolean(filters.size),
+      Boolean(filters.brand),
+    ].filter(Boolean).length + Object.keys(filters.specs ?? {}).length
+  );
 }
 
 const SORTS: { value: CatalogSort; label: string }[] = [
@@ -134,6 +140,7 @@ export function FilterPanel({
   colors,
   sizes = [],
   brands = [],
+  specifications = [],
   maxPriceHint,
   resultCount,
 }: {
@@ -146,6 +153,8 @@ export function FilterPanel({
   /** Sizes and brands of the products in view (codificadores, AG-42/43). */
   sizes?: string[];
   brands?: string[];
+  /** Characteristics of the category's family, only inside a category. */
+  specifications?: SpecificationFacet[];
   maxPriceHint: number;
   resultCount: number;
 }) {
@@ -251,6 +260,7 @@ export function FilterPanel({
                       color: null,
                       size: null,
                       brand: null,
+                      specs: {},
                     })
                   }
                   options={[{ value: "__all__", label: "Todas" }, ...categories]}
@@ -318,6 +328,33 @@ export function FilterPanel({
                 />
               </View>
             ) : null}
+            {specifications.map((facet) => {
+              const chosen = filters.specs?.[facet.key] ?? null;
+              const label = (value: string) =>
+                facet.unit_symbol ? `${value} ${facet.unit_symbol}` : value;
+              return (
+                <View key={facet.key} style={styles.section}>
+                  <Text style={[styles.heading, { color: color.text }]}>{facet.key}</Text>
+                  <PillGroup
+                    accessibilityLabel={facet.key}
+                    value={chosen ?? "__all__"}
+                    onChange={(value) => {
+                      const specs = { ...(filters.specs ?? {}) };
+                      if (value === "__all__") delete specs[facet.key];
+                      else specs[facet.key] = value;
+                      set({ specs });
+                    }}
+                    options={[
+                      { value: "__all__", label: "Todos" },
+                      ...facet.values.map((entry) => ({
+                        value: entry.value,
+                        label: `${label(entry.value)} (${entry.count})`,
+                      })),
+                    ]}
+                  />
+                </View>
+              );
+            })}
           </ScrollView>
 
           <View

@@ -11,7 +11,7 @@ export const metadata: Metadata = {
   alternates: { canonical: "/comparar" },
 };
 
-type PageProps = { searchParams: Promise<{ ids?: string | string[] }> };
+type PageProps = { searchParams: Promise<{ ids?: string | string[]; diferencias?: string }> };
 
 const incompatibility: Record<string, string> = {
   family_missing: "Algún producto no tiene una familia de características asignada.",
@@ -29,6 +29,9 @@ export default async function ComparePage({ searchParams }: PageProps) {
         .filter(Boolean),
     ),
   ];
+  const onlyDifferences = params.diferencias === "1";
+  const toggleHref = (only: boolean) =>
+    `/comparar?${new URLSearchParams({ ids: ids.join(","), ...(only ? { diferencias: "1" } : {}) })}`;
   let result: CatalogComparisonResponse | undefined;
   let error = "";
 
@@ -67,42 +70,67 @@ export default async function ComparePage({ searchParams }: PageProps) {
                 Aún no hay características comparables para esta selección.
               </p>
             ) : (
-              <div
-                className="comparison-table-wrap"
-                role="region"
-                aria-label="Tabla de comparación"
-                tabIndex={0}
-              >
-                <table className="comparison-table">
-                  <thead>
-                    <tr>
-                      <th scope="col">Característica</th>
-                      {result.products.map((product) => (
-                        <th scope="col" key={product.id}>
-                          {product.name}
-                        </th>
-                      ))}
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {result.comparison.attributes.rows.map((row) => (
-                      <tr key={row.key}>
-                        <th scope="row">{row.key.replace(/[_-]+/g, " ")}</th>
-                        {result.products.map((product) => {
-                          const value = row.values.find(
-                            (entry) => entry.productId === product.id,
-                          )?.value;
-                          return (
-                            <td key={product.id}>
-                              {value || <span aria-label="Sin dato">—</span>}
-                            </td>
-                          );
-                        })}
+              <>
+                {result.comparison.attributes.rows.length > 1 ? (
+                  <p className="comparison-filter">
+                    {onlyDifferences ? (
+                      <Link className="text-link" href={toggleHref(false)} scroll={false}>
+                        Ver todas las características
+                      </Link>
+                    ) : (
+                      <Link className="text-link" href={toggleHref(true)} scroll={false}>
+                        Ver solo las diferencias
+                      </Link>
+                    )}
+                    <span className="comparison-legend">
+                      <span className="comparison-mark" aria-hidden="true" /> Valores distintos
+                    </span>
+                  </p>
+                ) : null}
+                <div
+                  className="comparison-table-wrap"
+                  role="region"
+                  aria-label="Tabla de comparación"
+                  tabIndex={0}
+                >
+                  <table className="comparison-table">
+                    <thead>
+                      <tr>
+                        <th scope="col">Característica</th>
+                        {result.products.map((product) => (
+                          <th scope="col" key={product.id}>
+                            {product.name}
+                          </th>
+                        ))}
                       </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
+                    </thead>
+                    <tbody>
+                      {result.comparison.attributes.rows
+                        .filter((row) => !onlyDifferences || row.differs !== false)
+                        .map((row) => (
+                          <tr key={row.key} className={row.differs ? "is-different" : undefined}>
+                            <th scope="row">
+                              {row.key.replace(/[_-]+/g, " ")}
+                              {row.differs ? (
+                                <span className="sr-only"> (valores distintos)</span>
+                              ) : null}
+                            </th>
+                            {result.products.map((product) => {
+                              const value = row.values.find(
+                                (entry) => entry.productId === product.id,
+                              )?.value;
+                              return (
+                                <td key={product.id}>
+                                  {value || <span aria-label="Sin dato">—</span>}
+                                </td>
+                              );
+                            })}
+                          </tr>
+                        ))}
+                    </tbody>
+                  </table>
+                </div>
+              </>
             )}
             <ProductComparisonBar />
           </>
