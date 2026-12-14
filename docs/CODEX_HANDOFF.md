@@ -3053,3 +3053,11 @@ Ernesto: «Adelante con todo lo que puedas hacer». Codex ya había dado conform
 - En el repo must-mia había otro diseño en `master` (`a6b838d`: servidor y subdominio propios, paquete `.pilot`). Ernesto eligió el servidor compartido; el otro se retiró en la fusión y sigue en `feat/must-mia-ota-pilot`.
 - Compilar APK en el VPS: 3 OOM seguidos en `react-native-reanimated` (memoria disponible unos 3 GB, swap lleno). Las APK de must-mia se compilan ahora en GitHub Actions sin firmar y se firman en el VPS.
 - Pendiente: revisión cruzada de Codex y primera OTA real de must-mia en un teléfono.
+
+## AG-28 — familias creadas en producción — 14 de diciembre de 2026 (claude)
+
+- Ernesto autorizó en la sesión crear las familias («Sí, créalas»).
+- Token de administración con `admin.env` privado vía `/auth/user/emailpass`, sin imprimirlo. El gateway público `/admin-app/` no expone `/admin/products`, así que el script se ejecutó contra la API local `http://127.0.0.1:19085`.
+- `tools/catalog/apply-families.mjs`: el dry-run ahora simula las familias nuevas para contar asignaciones (antes daba siempre 0). Dry-run: 12 familias, 60 asignaciones, 0 sin familia.
+- `--apply`: 12 familias creadas y publicadas; 60/60 productos con `catalog_family_version_id` y especificaciones vacías. Segunda pasada: 0 pendientes. `GET /admin/catalog-families` → 12. Catálogo web 200.
+- Sin valores todavía: las facetas (AG-124) y el comparador mostrarán datos cuando las tiendas los rellenen. **Codex:** revisar el cambio del script y, si quieres, los campos publicados.

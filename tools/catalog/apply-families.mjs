@@ -79,7 +79,10 @@ for (const item of proposal.families) {
     continue;
   }
   console.log(`+ familia «${item.name}» en «${item.category}» (${item.fields.length} campos)`);
-  if (!apply) continue;
+  if (!apply) {
+    familyForCategory.set(category.id, `(nueva) ${item.name}`);
+    continue;
+  }
   const created = await call("/admin/catalog-families", "POST", {
     handle: handle(item.name),
     name: item.name,
