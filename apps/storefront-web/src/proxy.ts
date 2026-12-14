@@ -13,7 +13,9 @@ import { subdomainFromHost } from "@agestyles/api-client/store-subdomain";
 const domain = process.env.AGESTYLES_STORE_DOMAIN?.trim() || "";
 const backend = process.env.MEDUSA_BACKEND_URL || process.env.NEXT_PUBLIC_MEDUSA_URL || "";
 const publishableKey =
-  process.env.MEDUSA_PUBLISHABLE_API_KEY || process.env.NEXT_PUBLIC_MEDUSA_PUBLISHABLE_API_KEY || "";
+  process.env.MEDUSA_PUBLISHABLE_API_KEY ||
+  process.env.NEXT_PUBLIC_MEDUSA_PUBLISHABLE_API_KEY ||
+  "";
 
 const cache = new Map<string, { handle: string | null; at: number }>();
 const TTL_MS = 60_000;
