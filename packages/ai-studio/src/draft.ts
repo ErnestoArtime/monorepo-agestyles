@@ -44,6 +44,18 @@ export class AiStudioError extends Error {
     this.code = code;
     this.attempts = attempts;
   }
+
+  /**
+   * Every provider failed and at least one answered «too many requests» (HTTP 429): the
+   * free tiers limit per minute, so the seller should wait a moment instead of giving up
+   * (AG-127).
+   */
+  get rateLimited(): boolean {
+    return (
+      this.code === "providers_failed" &&
+      this.attempts.some((attempt) => attempt.endsWith(":http_429"))
+    );
+  }
 }
 
 type FetchLike = (

@@ -134,6 +134,25 @@ await assert.rejects(
     e instanceof AiStudioError && e.code === "providers_failed" && e.attempts.length === 3,
 );
 
+// AG-127: a 429 from any provider marks the failure as a per-minute limit.
+await assert.rejects(
+  describeProduct({ title: "x" }, providers, async () => ({
+    ok: false,
+    status: 429,
+    json: async () => ({}),
+  })),
+  (e: unknown) => e instanceof AiStudioError && e.rateLimited,
+);
+await assert.rejects(
+  describeProduct({ title: "x" }, providers, async () => ({
+    ok: false,
+    status: 500,
+    json: async () => ({}),
+  })),
+  (e: unknown) => e instanceof AiStudioError && e.code === "providers_failed" && !e.rateLimited,
+);
+assert.equal(new AiStudioError("x", "invalid_input", ["a:text:http_429"]).rateLimited, false);
+
 assert.equal(
   monthStartUtc(new Date("2026-11-18T23:00:00-05:00")).toISOString(),
   "2026-11-01T00:00:00.000Z",

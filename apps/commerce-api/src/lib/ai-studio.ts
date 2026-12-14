@@ -224,9 +224,11 @@ export function toMedusaError(error: unknown): MedusaError {
         : MedusaError.Types.NOT_ALLOWED,
       error.code === "not_configured"
         ? "AI Studio text provider is not configured."
-        : error.code === "providers_failed"
-          ? "No AI provider could prepare a draft right now."
-          : error.message,
+        : error.rateLimited
+          ? "AI providers are busy right now; try again in a minute."
+          : error.code === "providers_failed"
+            ? "No AI provider could prepare a draft right now."
+            : error.message,
     );
   }
   return new MedusaError(MedusaError.Types.UNEXPECTED_STATE, "AI Studio failed.");
