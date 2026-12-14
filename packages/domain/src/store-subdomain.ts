@@ -126,6 +126,31 @@ export function subdomainHost(name: string, domain: string | null | undefined): 
   return base ? `${name}.${base}` : null;
 }
 
+/**
+ * The other way round (AG-125): «lacasita.tiendas.ejemplo.com» on «tiendas.ejemplo.com» →
+ * «lacasita». Null for the bare domain, deeper levels, reserved or malformed names, so only a
+ * single valid store label is ever looked up.
+ */
+export function subdomainFromHost(
+  host: string | null | undefined,
+  domain: string | null | undefined,
+): string | null {
+  const base = subdomainHost("x", domain)?.slice(2);
+  const name = String(host ?? "")
+    .trim()
+    .toLowerCase()
+    .replace(/:\d+$/, "")
+    .replace(/\.$/, "");
+  if (!base || !name.endsWith(`.${base}`)) return null;
+  const label = name.slice(0, -(base.length + 1));
+  if (!label || label.includes(".")) return null;
+  try {
+    return normalizeSubdomain(label) === label ? label : null;
+  } catch {
+    return null;
+  }
+}
+
 export type SubdomainDecision =
   { decision: "approve"; reason: null } | { decision: "reject"; reason: string };
 

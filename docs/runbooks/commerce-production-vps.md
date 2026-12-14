@@ -85,3 +85,17 @@ Operación:
 - Estado de las entregas: `select status, error_code, count(*) from agestyles_notification_delivery group by 1, 2;`. Códigos: `no_device` (sin móvil registrado), `email_provider_off`, `no_email`, `notification_missing`, `email_failed` y los de Expo (`MessageTooBig`, `InvalidCredentials`…).
 - Retención: la bandeja se conserva 90 días y las entregas 30 (job diario a las 04:30).
 - El bus de eventos reintenta hasta 3 veces un subscriber que falle (`jobOptions` en `medusa-config.ts`); los subscribers de notificaciones son idempotentes.
+
+## Dirección propia de cada tienda (AG-125) — preparada, sin activar
+
+El código ya sabe servir `lacasita.<dominio>` con la página de la tienda, pero **está apagado** mientras `AGESTYLES_STORE_DOMAIN` no exista en el Catálogo. Solo responde a nombres **aprobados** por Administración de tiendas **abiertas**; el resto ve la portada normal.
+
+- API: `GET /store/agestyles/store-address?name=<nombre>` → `{ handle }` o 404 (caché de 60 s). El gateway comprador ya la deja pasar.
+- Catálogo: `apps/storefront-web/src/proxy.ts` reescribe solo la raíz `/` del host de la tienda a `/tiendas/<handle>`; el resto de rutas se sirve como en el sitio principal.
+
+Para activarla (producción e infraestructura: autorización de Ernesto y revisión de Codex):
+1. Elegir el dominio. `*.eav-labs.com` ya cubre un nivel con el certificado universal de Cloudflare; un nivel más (`*.tiendas.eav-labs.com`) necesita certificado avanzado.
+2. Cloudflare: registro DNS comodín (`*` o `*.tiendas`) por el túnel compartido, y en el túnel una regla con ese comodín hacia `http://127.0.0.1:18084` (Catálogo), por debajo de los nombres que ya existen.
+3. Definir `AGESTYLES_STORE_DOMAIN=<dominio>` en `.env.storefront-web` (Catálogo) y en `api.env` (la API lo usa para mostrar la dirección en Negocio y Administración), recrear Catálogo y la API.
+4. Comprobar: una tienda con nombre aprobado abre su página; un nombre inexistente muestra la portada; `catalogo.eav-labs.com`, `tienda`, `negocio` y los demás servicios siguen igual (son nombres reservados).
+5. Vuelta atrás: quitar la variable y recrear Catálogo; la regla del túnel puede quedarse sin efecto.

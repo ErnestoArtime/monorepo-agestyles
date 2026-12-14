@@ -3,6 +3,7 @@ import {
   SubdomainError,
   canRequestSubdomain,
   normalizeSubdomain,
+  subdomainFromHost,
   parseSubdomainDecision,
   readSubdomain,
   subdomainConflicts,
@@ -70,3 +71,14 @@ assert.deepEqual(subdomainConflicts("casa", "sel_a", others), []);
 assert.deepEqual(subdomainConflicts("libre", "sel_z", others), []);
 
 console.log("store-subdomain: ok");
+
+// AG-125: from the Host header back to the store name.
+assert.equal(subdomainFromHost("lacasita.eav-labs.com", "eav-labs.com"), "lacasita");
+assert.equal(subdomainFromHost("LaCasita.eav-labs.com:443", "https://eav-labs.com"), "lacasita");
+assert.equal(subdomainFromHost("eav-labs.com", "eav-labs.com"), null);
+assert.equal(subdomainFromHost("a.b.eav-labs.com", "eav-labs.com"), null);
+assert.equal(subdomainFromHost("tienda.eav-labs.com", "eav-labs.com"), null);
+assert.equal(subdomainFromHost("la_casita.eav-labs.com", "eav-labs.com"), null);
+assert.equal(subdomainFromHost("lacasita.otro.com", "eav-labs.com"), null);
+assert.equal(subdomainFromHost("lacasita.eav-labs.com", ""), null);
+console.log("store-subdomain host: ok");

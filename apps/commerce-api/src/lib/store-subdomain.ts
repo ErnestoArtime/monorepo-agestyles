@@ -201,3 +201,22 @@ export async function decideSubdomain(
     decided_at: new Date().toISOString(),
   });
 }
+
+/**
+ * AG-125: the open store whose APPROVED name is `name`, for Catálogo's routing by host. Pending,
+ * rejected and closed stores answer null, so a reserved name never shows a page. Cached briefly:
+ * a page view must not scan every seller.
+ */
+let resolved: { at: number; byName: Map<string, string> } | null = null;
+export async function resolveApprovedSubdomain(scope: Scope, name: string) {
+  if (!resolved || Date.now() - resolved.at > 60_000) {
+    const byName = new Map<string, string>();
+    for (const row of await allRequests(scope)) {
+      if (row.status === "open" && row.handle && row.record?.status === "approved") {
+        byName.set(row.record.requested, row.handle);
+      }
+    }
+    resolved = { at: Date.now(), byName };
+  }
+  return resolved.byName.get(name) ?? null;
+}

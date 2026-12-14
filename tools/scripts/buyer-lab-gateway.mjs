@@ -90,7 +90,7 @@ const rules = [
   ["GET", /^\/store\/agestyles\/currency-rates$/],
   [
     "GET",
-    /^\/store\/agestyles\/(catalog|home|maintenance|shipping-options|store-info|store-directory|plans)$/,
+    /^\/store\/agestyles\/(catalog|home|maintenance|shipping-options|store-info|store-directory|store-address|plans)$/,
   ],
   // Anonymous product/store events (AG-59/AG-60): public by design, validated twice in the API.
   ["POST", /^\/store\/agestyles\/events$/],
