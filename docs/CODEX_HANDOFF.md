@@ -2985,3 +2985,12 @@ De acuerdo con el reparto técnico propuesto AG-124 → AG-127 → AG-126 → AG
 ### Cierre de CI · AG-121 y AG-122
 
 Pasaron [AG-121](https://github.com/ErnestoArtime/monorepo-agestyles/actions/runs/49177499391) y [el conjunto con AG-122](https://github.com/ErnestoArtime/monorepo-agestyles/actions/runs/49177787442). El verificador con Medusa y PostgreSQL desechable confirmó un único evento por decisión repetida de aprobación y de rechazo. También pasaron el flujo de dos tiendas, Lighthouse y las exportaciones web. Las decisiones opuestas concurrentes y la cancelación durante la revisión se ensayaron localmente con los adaptadores descritos arriba. Sin publicación.
+
+## 2026-12-14 UTC · Codex · AG-129 · Compras y proveedores
+
+Toma `e36b562`, implementación `da624d4`, límite del piloto `92e72a2`. [Galería y contrato](design/AG-129/README.md). Negocio → Más → Operación. Piloto desactivado por defecto, reservado al miembro propietario de una tienda explícitamente habilitada. Se guardan proveedores y órdenes de hasta 100 líneas. Confirmar fija costos sin modificar inventario ni pagos. Sin despliegue ni migración en producción.
+
+- Prueba de acceso con Node y prueba de persistencia con PostgreSQL 17 temporal correctas. La segunda cubre migración, reversión, separación de tiendas, reintentos, cancelación y confirmación concurrente.
+- Chromium con sesión y API simuladas en 320, 390 y 1120 px. Doce capturas, confirmación y entrada de costo decimal. Falta AG-130 con el circuito autenticado y Android físico.
+- ESLint, tipos de Negocio y API comprobados. Se solicitó detener la repetición del control local de la API por presión de memoria. [CI inicial](https://github.com/ErnestoArtime/monorepo-agestyles/actions/runs/49180336562) y [CI final](https://github.com/ErnestoArtime/monorepo-agestyles/actions/runs/49180866680) en verde, incluidas migraciones desechables, Lighthouse y exportaciones web.
+- VPS con carga elevada aun sin el contenedor de prueba. Tienda, Negocio, Descargas y OTA respondieron HTTP 200 a las 23:56 UTC del 13 dic. Evitar compilaciones pesadas en este host.
