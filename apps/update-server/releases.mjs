@@ -3,7 +3,7 @@ import { readFileSync, mkdirSync, writeFileSync, renameSync, realpathSync } from
 import { join, sep } from "node:path";
 
 // Each app has its own certificate, access file and directory under UPDATES_ROOT.
-export const APPS = ["buyer", "business", "mustmia"];
+export const APPS = ["buyer", "business", "mustmia", "cashflow", "utilitaria"];
 
 export function checkScope(app, runtime, channel) {
   if (

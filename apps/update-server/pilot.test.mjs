@@ -105,5 +105,17 @@ test("El piloto admite must-mia con su propio acceso y rechaza apps desconocidas
   assert.equal(response.status, 200);
   assert.equal((await response.json()).appId, "mustmia");
   assert.equal((await config("otra")).status, 404);
+  for (const app of ["cashflow", "utilitaria"]) {
+    mkdirSync(join(root, app));
+    writeFileSync(
+      join(root, app, "access.json"),
+      JSON.stringify({ readHash: hash(token), downloadHash: hash("d".repeat(48)), expiresAt: 0 }),
+    );
+    writeFileSync(
+      join(root, app, "config.json"),
+      JSON.stringify({ revision: 1, notice: null, otaEnabled: false }),
+    );
+    assert.equal((await (await config(app)).json()).appId, app);
+  }
   assert.equal((await request(`/pilot/${"e".repeat(64)}/mustmia/config`)).status, 404);
 });
