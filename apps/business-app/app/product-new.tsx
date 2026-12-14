@@ -31,6 +31,7 @@ import { useBusiness } from "../context/business-context";
 import { useBusinessTheme } from "../hooks/use-business-theme";
 import { useResponsive } from "../hooks/use-responsive";
 import { aiErrorMessage } from "../lib/ai-errors";
+import { isNetworkError } from "../lib/network";
 import {
   clearProductDraft,
   draftAge,
@@ -41,8 +42,12 @@ import {
 
 /** Prepared photo: resized and compressed on the device, then uploaded right away. */
 type Photo = { uri: string; width: number; height: number };
-/** Uploaded photo: `url` is the public address used by the product and by AI Studio. */
-type StoredPhoto = { uri: string; url: string };
+/**
+ * Photo of the form: `url` is the public address used by the product and by AI Studio. Without
+ * connection the photo stays `pending` (empty `url`) and uploads when the connection returns
+ * (AG-126), one request per photo so a photo already uploaded is never sent twice.
+ */
+type StoredPhoto = { uri: string; url: string; pending?: boolean };
 
 /** What the server says AI Studio can do for this member (AG-27). */
 type AiStatus = {
@@ -97,7 +102,7 @@ export default function NewProductScreen() {
   const threeColumns = isWideWeb && width >= 1240;
   const styles = createStyles(theme);
   const router = useRouter();
-  const { request, upload, member, seller } = useBusiness();
+  const { request, upload, member, seller, offline } = useBusiness();
   const canEdit = hasPermission(member, "products", "edit");
   const canPublish = hasPermission(member, "products", "manage");
 
@@ -307,7 +312,7 @@ export default function NewProductScreen() {
         category,
         tone,
         ...(description.trim() ? { notes: description.trim().slice(0, 600) } : {}),
-        ...(photos[0] ? { image_url: photos[0].url } : {}),
+        ...(photos[0]?.url ? { image_url: photos[0].url } : {}),
       });
       setSuggestion(result.draft);
       setReview(result.review ?? []);
@@ -447,19 +452,65 @@ export default function NewProductScreen() {
           .slice(0, MAX_PHOTOS - photos.length)
           .map((asset) => preparePhoto(asset, MAX_EDGE)),
       );
-      const urls = await uploadPhotos(prepared);
-      setPhotos((current) =>
-        [...current, ...prepared.map((photo, i) => ({ uri: photo.uri, url: urls[i]! }))].slice(
-          0,
-          MAX_PHOTOS,
-        ),
-      );
+      try {
+        const urls = await uploadPhotos(prepared);
+        setPhotos((current) =>
+          [...current, ...prepared.map((photo, i) => ({ uri: photo.uri, url: urls[i]! }))].slice(
+            0,
+            MAX_PHOTOS,
+          ),
+        );
+      } catch (cause) {
+        if (!isNetworkError(cause)) throw cause;
+        // No connection: keep the prepared photos and upload them when it returns.
+        setPhotos((current) =>
+          [
+            ...current,
+            ...prepared.map((photo) => ({ uri: photo.uri, url: "", pending: true })),
+          ].slice(0, MAX_PHOTOS),
+        );
+        setError("Sin conexión. Las fotos se subirán solas cuando vuelva la red.");
+      }
     } catch {
       setError("No se pudo preparar o subir la foto. Revisa la conexión y prueba otra vez.");
     } finally {
       setPreparing(false);
     }
   }
+
+  /**
+   * Uploads the photos left pending, one by one, and returns the resulting list; `complete` is
+   * false while some photo is still pending (no connection yet).
+   */
+  async function uploadPending(): Promise<{ list: StoredPhoto[]; complete: boolean }> {
+    let list = photos;
+    let complete = true;
+    for (const photo of photos.filter((item) => item.pending)) {
+      try {
+        const [url] = await uploadPhotos([{ uri: photo.uri, width: 0, height: 0 }]);
+        list = list.map((item) => (item.uri === photo.uri ? { uri: item.uri, url: url! } : item));
+        setPhotos((current) =>
+          current.map((item) => (item.uri === photo.uri ? { uri: item.uri, url: url! } : item)),
+        );
+      } catch {
+        complete = false;
+      }
+    }
+    return { list, complete };
+  }
+
+  const pendingCount = photos.filter((photo) => photo.pending).length;
+  const [uploadingPending, setUploadingPending] = useState(false);
+  useEffect(() => {
+    if (offline || !pendingCount || uploadingPending) return;
+    setUploadingPending(true);
+    void uploadPending().then(({ complete }) => {
+      setUploadingPending(false);
+      if (complete) setError("");
+    });
+    // Runs when the connection returns or new pending photos appear.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [offline, pendingCount]);
 
   function movePhoto(index: number) {
     // The first photo is the cover (thumbnail); tapping «Portada» moves a photo to the front.
@@ -492,7 +543,12 @@ export default function NewProductScreen() {
     setSaving(true);
     setError("");
     try {
-      const urls = photos.map((photo) => photo.url);
+      const uploaded = pendingCount ? await uploadPending() : { list: photos, complete: true };
+      if (!uploaded.complete) {
+        setError("Hay fotos sin subir. Espera a tener conexión o quítalas para crear el producto.");
+        return;
+      }
+      const urls = uploaded.list.map((photo) => photo.url);
       // One variant per chosen size (the size attribute is Mercur's variant axis).
       const sizes = sizeAttribute
         ? activeValues(sizeAttribute).filter((v) => sizeValueIds.includes(v.id))
@@ -629,9 +685,9 @@ export default function NewProductScreen() {
             resizeMode="contain"
             accessibilityLabel="Foto de portada"
           />
-          <Text style={styles.coverBadge}>Portada</Text>
+          <Text style={styles.coverBadge}>{cover.pending ? "Portada · sin subir" : "Portada"}</Text>
           <View style={styles.coverActions}>
-            {canCutout ? (
+            {canCutout && cover.url ? (
               <Pressable
                 onPress={() => void removeBackground(0)}
                 disabled={!!aiBusy}
@@ -686,7 +742,7 @@ export default function NewProductScreen() {
             {photos.slice(1).map((photo, offset) => {
               const index = offset + 1;
               return (
-                <View key={`${photo.url}-${index}`} style={styles.thumb}>
+                <View key={`${photo.uri}-${index}`} style={styles.thumb}>
                   <Pressable
                     onPress={() => movePhoto(index)}
                     accessibilityRole="button"
@@ -698,6 +754,7 @@ export default function NewProductScreen() {
                       style={StyleSheet.absoluteFill}
                       resizeMode="cover"
                     />
+                    {photo.pending ? <Text style={styles.pendingBadge}>Sin subir</Text> : null}
                   </Pressable>
                   <Pressable
                     onPress={() => setPhotos((current) => current.filter((_, i) => i !== index))}
@@ -1497,6 +1554,19 @@ const createStyles = (theme: ReturnType<typeof useBusinessTheme>) =>
       borderColor: theme.border,
     },
     coverImage: { width: "100%", height: "100%" },
+    pendingBadge: {
+      position: "absolute",
+      left: 4,
+      bottom: 4,
+      backgroundColor: theme.surface,
+      color: theme.text,
+      fontSize: 11,
+      fontWeight: "700",
+      paddingHorizontal: 5,
+      paddingVertical: 2,
+      borderRadius: 6,
+      overflow: "hidden",
+    },
     coverBadge: {
       position: "absolute",
       left: 10,

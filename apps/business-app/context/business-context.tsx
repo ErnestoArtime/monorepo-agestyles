@@ -172,13 +172,19 @@ export function BusinessProvider({ children }: { children: React.ReactNode }) {
     async (form: FormData) => {
       if (!seller) throw new Error("Selecciona una tienda para continuar.");
       // A null content-type lets the runtime set the multipart boundary.
-      return unwrap<{ files: { id: string; url: string }[] }>(
-        await sdk.client.fetch("/vendor/uploads", {
+      try {
+        const result = await sdk.client.fetch("/vendor/uploads", {
           method: "POST",
           body: form,
           headers: { "x-seller-id": seller.id, "content-type": null },
-        }),
-      );
+        });
+        setOffline(false);
+        return unwrap<{ files: { id: string; url: string }[] }>(result);
+      } catch (cause) {
+        // Uploads are not retried here: the form keeps the photo pending (AG-126).
+        if (isNetworkError(cause)) setOffline(true);
+        throw cause;
+      }
     },
     [seller],
   );
