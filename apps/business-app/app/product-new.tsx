@@ -19,6 +19,7 @@ import {
 } from "react-native";
 import { CategoryPicker, categoryPath, type CategoryNode } from "../components/category-picker";
 import { hasPermission, OperationList } from "../components/operation-list";
+import { SpecificationFields, type SpecField } from "../components/product-specifications";
 import {
   activeValues,
   ATTRIBUTE_FIELDS,
@@ -129,6 +130,9 @@ export default function NewProductScreen() {
   const [brandQuery, setBrandQuery] = useState("");
   const [sizeAttributeId, setSizeAttributeId] = useState<string | null>(null);
   const [sizeValueIds, setSizeValueIds] = useState<string[]>([]);
+  // Characteristics of the chosen category's family (AG-124), optional at creation.
+  const [family, setFamily] = useState<{ name: string; fields: SpecField[] } | null>(null);
+  const [specValues, setSpecValues] = useState<Record<string, string>>({});
   const brandAttribute = useMemo(() => codifiers.find(isBrandAttribute) ?? null, [codifiers]);
   const brandValues = brandAttribute ? activeValues(brandAttribute) : [];
   const sizeAttributes = useMemo(
@@ -156,6 +160,24 @@ export default function NewProductScreen() {
       .then((data) => setCodifiers(data.product_attributes ?? []))
       .catch(() => setCodifiers([]));
   }, [request, seller]);
+
+  useEffect(() => {
+    setSpecValues({});
+    setFamily(null);
+    if (!categoryId) return;
+    let active = true;
+    request<{ family: { name: string } | null; fields: SpecField[] }>(
+      `/vendor/agestyles/catalog-family?category_id=${encodeURIComponent(categoryId)}`,
+    )
+      .then((data) => {
+        if (active && data.family && data.fields.length)
+          setFamily({ name: data.family.name, fields: data.fields });
+      })
+      .catch(() => undefined);
+    return () => {
+      active = false;
+    };
+  }, [categoryId, request]);
 
   // The AI copy and the checklist read the chosen names.
   useEffect(() => {
@@ -375,12 +397,25 @@ export default function NewProductScreen() {
           ...(urls.length ? { images: urls.map((url) => ({ url })), thumbnail: urls[0] } : {}),
           ...(categoryId ? { categories: [{ id: categoryId }] } : {}),
           ...(attributes.length ? { attributes } : {}),
+          ...(family && Object.values(specValues).some((value) => value.trim())
+            ? {
+                specifications: Object.fromEntries(
+                  Object.entries(specValues).filter(([, value]) => value.trim()),
+                ),
+              }
+            : {}),
           variants,
         },
       );
       setCreatedStatus(product.status);
-    } catch {
-      setError("No se pudo crear el producto. Revisa la conexión e inténtalo de nuevo.");
+    } catch (cause) {
+      // Characteristic errors come in Spanish from the server and say which field to fix.
+      const text = cause instanceof Error ? cause.message : "";
+      setError(
+        /característica/i.test(text)
+          ? text
+          : "No se pudo crear el producto. Revisa la conexión e inténtalo de nuevo.",
+      );
     } finally {
       setSaving(false);
     }
@@ -399,6 +434,7 @@ export default function NewProductScreen() {
     setBrandValueId(null);
     setSizeAttributeId(null);
     setSizeValueIds([]);
+    setSpecValues({});
     setPhotos([]);
     setCreatedStatus(null);
   }
@@ -610,6 +646,22 @@ export default function NewProductScreen() {
           />
         </Field>
       )}
+      {family ? (
+        <View style={styles.field}>
+          <Text style={styles.label}>
+            Características · {family.name}
+            <Text style={styles.optional}> · opcional</Text>
+          </Text>
+          <Text style={styles.optional}>
+            Ayudan a encontrar y comparar el producto en la Tienda.
+          </Text>
+          <SpecificationFields
+            fields={family.fields}
+            values={specValues}
+            onChange={(key, value) => setSpecValues((current) => ({ ...current, [key]: value }))}
+          />
+        </View>
+      ) : null}
       {brandValues.length ? (
         <Field label="Marca" optional styles={styles}>
           <TextInput

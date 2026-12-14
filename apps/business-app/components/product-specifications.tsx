@@ -4,7 +4,7 @@ import { StyleSheet, Text, TextInput, View } from "react-native";
 import { useBusiness } from "../context/business-context";
 import { useBusinessTheme } from "../hooks/use-business-theme";
 
-type SpecField = {
+export type SpecField = {
   key: string;
   type: "text" | "number" | "boolean" | "select" | "multiselect";
   required: boolean;
@@ -77,7 +77,46 @@ export function ProductSpecifications({ productId }: { productId: string }) {
     <View style={styles.box}>
       <Text style={styles.title}>Características · {data.family.name}</Text>
       <Text style={styles.hint}>Sirven para comparar y filtrar tus productos en la Tienda.</Text>
-      {data.fields.map((field) => {
+      <SpecificationFields
+        fields={data.fields}
+        values={values}
+        onChange={set}
+        editable={data.can_edit}
+      />
+      {message ? (
+        <Text accessibilityRole="alert" style={styles.hint}>
+          {message}
+        </Text>
+      ) : null}
+      {data.can_edit ? (
+        <Button title="Guardar características" loading={saving} onPress={() => void save()} />
+      ) : (
+        <Text style={styles.hint}>Solo el propietario o la administración pueden editarlas.</Text>
+      )}
+    </View>
+  );
+}
+
+/**
+ * The inputs for one family's fields; shared by the product detail and «Nuevo producto»
+ * (AG-124). Values use the canonical text the server stores (`Sí`/`No`, «a, b» for lists).
+ */
+export function SpecificationFields({
+  fields,
+  values,
+  onChange,
+  editable = true,
+}: {
+  fields: SpecField[];
+  values: Record<string, string>;
+  onChange: (key: string, value: string) => void;
+  editable?: boolean;
+}) {
+  const theme = useBusinessTheme();
+  const styles = createStyles(theme);
+  return (
+    <>
+      {fields.map((field) => {
         const unit = field.unit_symbol ? ` (${field.unit_symbol})` : "";
         const label = `${field.key}${unit}${field.required ? " *" : ""}`;
         const value = values[field.key] ?? "";
@@ -88,7 +127,7 @@ export function ProductSpecifications({ productId }: { productId: string }) {
               <PillGroup
                 accessibilityLabel={field.key}
                 value={value || null}
-                onChange={(next) => set(field.key, next)}
+                onChange={(next) => onChange(field.key, next)}
                 options={[
                   { value: "Sí", label: "Sí" },
                   { value: "No", label: "No" },
@@ -98,7 +137,7 @@ export function ProductSpecifications({ productId }: { productId: string }) {
               <PillGroup
                 accessibilityLabel={field.key}
                 value={value || null}
-                onChange={(next) => set(field.key, next)}
+                onChange={(next) => onChange(field.key, next)}
                 options={field.options.map((option) => ({ value: option, label: option }))}
               />
             ) : field.type === "multiselect" ? (
@@ -107,7 +146,7 @@ export function ProductSpecifications({ productId }: { productId: string }) {
                 value={null}
                 onChange={(next) => {
                   const chosen = value ? value.split(", ") : [];
-                  set(
+                  onChange(
                     field.key,
                     (chosen.includes(next)
                       ? chosen.filter((item) => item !== next)
@@ -123,8 +162,8 @@ export function ProductSpecifications({ productId }: { productId: string }) {
             ) : (
               <TextInput
                 value={value}
-                onChangeText={(text) => set(field.key, text)}
-                editable={data.can_edit}
+                onChangeText={(text) => onChange(field.key, text)}
+                editable={editable}
                 keyboardType={field.type === "number" ? "decimal-pad" : "default"}
                 accessibilityLabel={field.key}
                 placeholderTextColor={theme.placeholderText}
@@ -134,17 +173,7 @@ export function ProductSpecifications({ productId }: { productId: string }) {
           </View>
         );
       })}
-      {message ? (
-        <Text accessibilityRole="alert" style={styles.hint}>
-          {message}
-        </Text>
-      ) : null}
-      {data.can_edit ? (
-        <Button title="Guardar características" loading={saving} onPress={() => void save()} />
-      ) : (
-        <Text style={styles.hint}>Solo el propietario o la administración pueden editarlas.</Text>
-      )}
-    </View>
+    </>
   );
 }
 
