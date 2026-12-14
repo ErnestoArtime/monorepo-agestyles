@@ -502,6 +502,9 @@ jobs:
             }
           done
           node tools/scripts/check-lighthouse-budgets.mjs /tmp/agestyles-lighthouse
+          # Data budgets for limited connections (AG-126): API home/catalog and page weight.
+          MEDUSA_PUBLISHABLE_API_KEY="${EXPO_PUBLIC_MEDUSA_PUBLISHABLE_API_KEY}" \
+            node tools/scripts/check-data-budgets.mjs /tmp/agestyles-lighthouse
 
       - name: Upload Lighthouse reports
         if: always()
