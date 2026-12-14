@@ -5,7 +5,7 @@ import { manipulateAsync, SaveFormat } from "expo-image-manipulator";
 import * as ImagePicker from "expo-image-picker";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useRouter } from "expo-router";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   Image,
   Linking,
@@ -31,6 +31,13 @@ import { useBusiness } from "../context/business-context";
 import { useBusinessTheme } from "../hooks/use-business-theme";
 import { useResponsive } from "../hooks/use-responsive";
 import { aiErrorMessage } from "../lib/ai-errors";
+import {
+  clearProductDraft,
+  draftAge,
+  loadProductDraft,
+  saveProductDraft,
+  type ProductDraft,
+} from "../lib/product-draft";
 
 /** Prepared photo: resized and compressed on the device, then uploaded right away. */
 type Photo = { uri: string; width: number; height: number };
@@ -127,6 +134,10 @@ export default function NewProductScreen() {
   const [specValues, setSpecValues] = useState<Record<string, string>>({});
   const [suggestedSpecs, setSuggestedSpecs] = useState<string[]>([]);
   const [specNotice, setSpecNotice] = useState("");
+  // Local draft (AG-126): offered once on opening; autosave starts after that decision.
+  const [draftOffer, setDraftOffer] = useState<ProductDraft | null>(null);
+  const [draftChecked, setDraftChecked] = useState(false);
+  const pendingSpecs = useRef<Record<string, string> | null>(null);
   const brandAttribute = useMemo(() => codifiers.find(isBrandAttribute) ?? null, [codifiers]);
   const brandValues = brandAttribute ? activeValues(brandAttribute) : [];
   const sizeAttributes = useMemo(
@@ -166,8 +177,12 @@ export default function NewProductScreen() {
       `/vendor/agestyles/catalog-family?category_id=${encodeURIComponent(categoryId)}`,
     )
       .then((data) => {
-        if (active && data.family && data.fields.length)
+        if (active && data.family && data.fields.length) {
           setFamily({ name: data.family.name, fields: data.fields });
+          // Values recovered from a draft wait for the family of their category.
+          if (pendingSpecs.current) setSpecValues(pendingSpecs.current);
+        }
+        pendingSpecs.current = null;
       })
       .catch(() => undefined);
     return () => {
@@ -184,6 +199,86 @@ export default function NewProductScreen() {
     if (value) setBrand(value.name);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [brandValueId]);
+
+  useEffect(() => {
+    if (!seller) return;
+    let active = true;
+    void loadProductDraft(seller.id).then((draft) => {
+      if (!active) return;
+      setDraftOffer(draft);
+      setDraftChecked(true);
+    });
+    return () => {
+      active = false;
+    };
+  }, [seller]);
+
+  useEffect(() => {
+    if (!seller || !draftChecked || draftOffer || createdStatus) return;
+    const timer = setTimeout(() => {
+      void saveProductDraft(seller.id, {
+        title,
+        brand,
+        brandValueId,
+        categoryId,
+        description,
+        variantTitle,
+        showVariant,
+        sku,
+        tone,
+        photos: photos.map((photo) => photo.url).filter(Boolean),
+        sizeAttributeId,
+        sizeValueIds,
+        specValues,
+      });
+    }, 800);
+    return () => clearTimeout(timer);
+  }, [
+    seller,
+    draftChecked,
+    draftOffer,
+    createdStatus,
+    title,
+    brand,
+    brandValueId,
+    categoryId,
+    description,
+    variantTitle,
+    showVariant,
+    sku,
+    tone,
+    photos,
+    sizeAttributeId,
+    sizeValueIds,
+    specValues,
+  ]);
+
+  function restoreDraft() {
+    if (!draftOffer) return;
+    const draft = draftOffer;
+    setTitle(draft.title);
+    setBrand(draft.brand);
+    setBrandValueId(draft.brandValueId);
+    setDescription(draft.description);
+    setVariantTitle(draft.variantTitle);
+    setShowVariant(draft.showVariant);
+    setSku(draft.sku);
+    if (TONE_OPTIONS.some((option) => option.value === draft.tone)) {
+      setTone(draft.tone as ProductCopyTone);
+    }
+    setPhotos(draft.photos.slice(0, MAX_PHOTOS).map((url) => ({ uri: url, url })));
+    setSizeAttributeId(draft.sizeAttributeId);
+    setSizeValueIds(draft.sizeValueIds);
+    pendingSpecs.current =
+      draft.categoryId && Object.keys(draft.specValues).length ? draft.specValues : null;
+    setCategoryId(draft.categoryId);
+    setDraftOffer(null);
+  }
+
+  function discardDraft() {
+    if (seller) void clearProductDraft(seller.id);
+    setDraftOffer(null);
+  }
 
   useEffect(() => {
     if (!seller) return;
@@ -442,6 +537,7 @@ export default function NewProductScreen() {
         },
       );
       setCreatedStatus(product.status);
+      if (seller) void clearProductDraft(seller.id);
     } catch (cause) {
       // Characteristic errors come in Spanish from the server and say which field to fix.
       const text = cause instanceof Error ? cause.message : "";
@@ -1085,6 +1181,20 @@ export default function NewProductScreen() {
           </View>
         ) : null}
 
+        {draftOffer ? (
+          <Card style={styles.card}>
+            <Text style={styles.draftTitle}>Tienes un borrador sin terminar</Text>
+            <Text style={styles.draftText}>
+              {draftOffer.title.trim() ? `«${draftOffer.title.trim()}» · ` : ""}
+              guardado en este dispositivo {draftAge(draftOffer.saved_at)}.
+            </Text>
+            <View style={styles.draftActions}>
+              <Button title="Recuperar borrador" onPress={restoreDraft} />
+              <Button title="Empezar de cero" variant="secondary" onPress={discardDraft} />
+            </View>
+          </Card>
+        ) : null}
+
         {isWideWeb ? (
           <View style={styles.desktopColumns}>
             {threeColumns ? (
@@ -1323,6 +1433,9 @@ const createStyles = (theme: ReturnType<typeof useBusinessTheme>) =>
     },
     errorText: { flex: 1, color: theme.error, fontSize: 14, lineHeight: 20 },
     card: { gap: 12, padding: 16 },
+    draftTitle: { color: theme.text, fontSize: 16, fontWeight: "700" },
+    draftText: { color: theme.muted, fontSize: 14, lineHeight: 20 },
+    draftActions: { flexDirection: "row", flexWrap: "wrap", gap: 10 },
     sectionHead: { flexDirection: "row", alignItems: "baseline", justifyContent: "space-between" },
     sectionTitle: { color: theme.text, fontSize: 17, fontWeight: "700" },
     sectionHint: { color: theme.muted, fontSize: 13 },
