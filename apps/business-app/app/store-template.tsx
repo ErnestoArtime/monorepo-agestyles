@@ -9,6 +9,7 @@ import {
   STRUCTURES,
   STRUCTURE_HINT,
   STRUCTURE_LABEL,
+  customAccentPairs,
   effectiveCard,
   isDefaultTemplate,
   type StoreTemplate,
@@ -17,7 +18,7 @@ import { storeAccents } from "@agestyles/design-tokens";
 import { Button } from "@agestyles/ui-native";
 import { Stack } from "expo-router";
 import { useCallback, useEffect, useState } from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import { OperationList, Section } from "../components/operation-list";
 import { useBusiness } from "../context/business-context";
 import { useBusinessTheme, type BusinessTheme } from "../hooks/use-business-theme";
@@ -27,6 +28,19 @@ import { serverMessage } from "../lib/admin";
 type Response = { template: StoreTemplate; can_edit: boolean };
 
 const SAMPLE = ["Producto uno", "Producto dos", "Producto tres", "Producto cuatro"];
+/** Where «Color de mi marca» starts: the platform blue, which the store then replaces. */
+const BRAND_START = "#17283D";
+
+/** The brand color's problem in Spanish, or "" when it can be used (AG-125). */
+function brandColorProblem(template: StoreTemplate): string {
+  if (template.accent !== "propio") return "";
+  try {
+    customAccentPairs(template.color ?? "");
+    return "";
+  } catch (cause) {
+    return cause instanceof Error ? cause.message : "Revisa el color.";
+  }
+}
 
 /**
  * «Diseño de mi tienda» (AG-80): the store picks one option on each of four axes and sees a
@@ -79,6 +93,7 @@ export default function StoreTemplateScreen() {
   }
 
   const changed = saved !== null && JSON.stringify(saved) !== JSON.stringify(draft);
+  const colorProblem = brandColorProblem(draft);
   const card = effectiveCard(draft);
 
   function options<T extends string>(
@@ -99,7 +114,15 @@ export default function StoreTemplateScreen() {
                 accessibilityRole="radio"
                 accessibilityState={{ selected, disabled: !canEdit }}
                 disabled={!canEdit}
-                onPress={() => setDraft({ ...draft, [key]: value })}
+                onPress={() => {
+                  const next = { ...draft, [key]: value } as StoreTemplate;
+                  // Only «Color de mi marca» carries a color code.
+                  if (key === "accent") {
+                    if (value === "propio") next.color = draft.color ?? BRAND_START;
+                    else delete next.color;
+                  }
+                  setDraft(next);
+                }}
                 style={[styles.chip, selected && styles.chipSelected]}
               >
                 <Text style={styles.chipText}>{labels[value]}</Text>
@@ -141,6 +164,38 @@ export default function StoreTemplateScreen() {
               {options("Estructura", "structure", STRUCTURES, STRUCTURE_LABEL)}
               <Text style={styles.hint}>{STRUCTURE_HINT[draft.structure]}</Text>
               {options("Color", "accent", ACCENTS, ACCENT_LABEL)}
+              {draft.accent === "propio" ? (
+                <View style={styles.field}>
+                  <Text style={styles.label}>Código del color</Text>
+                  <View style={styles.colorRow}>
+                    <View
+                      style={[
+                        styles.swatch,
+                        { backgroundColor: colorProblem ? theme.quietSurface : draft.color },
+                      ]}
+                    />
+                    <TextInput
+                      value={draft.color ?? ""}
+                      onChangeText={(text) => setDraft({ ...draft, color: text.trim() })}
+                      editable={canEdit}
+                      autoCapitalize="characters"
+                      autoCorrect={false}
+                      maxLength={7}
+                      placeholder="#1F6B45"
+                      placeholderTextColor={theme.placeholderText}
+                      accessibilityLabel="Código del color de tu marca"
+                      style={[theme.field, styles.colorInput]}
+                    />
+                  </View>
+                  <Text
+                    accessibilityLiveRegion="polite"
+                    style={[styles.hint, colorProblem ? { color: theme.error } : null]}
+                  >
+                    {colorProblem ||
+                      "Se comprueba que se lea bien en modo claro y oscuro. En modo oscuro se usa un tono más claro del mismo color."}
+                  </Text>
+                </View>
+              ) : null}
               {options("Tarjeta de producto", "card", CARDS, CARD_LABEL)}
               {card !== draft.card ? (
                 <Text style={styles.hint}>
@@ -152,7 +207,7 @@ export default function StoreTemplateScreen() {
                 <View style={styles.actions}>
                   <Button
                     title={saving ? "Guardando…" : "Guardar diseño"}
-                    disabled={saving || !changed}
+                    disabled={saving || !changed || !!colorProblem}
                     onPress={() => void save(draft)}
                   />
                   {!isDefaultTemplate(draft) ? (
@@ -180,7 +235,17 @@ export default function StoreTemplateScreen() {
 
 /** A small stand-in of the public page, drawn with the same four choices. */
 function Preview({ template, theme }: { template: StoreTemplate; theme: BusinessTheme }) {
-  const accent = storeAccents[template.accent][theme.scheme];
+  // A brand color that does not pass yet previews as the default blue until it is fixed.
+  const accent =
+    template.accent === "propio"
+      ? (() => {
+          try {
+            return customAccentPairs(template.color ?? "")[theme.scheme];
+          } catch {
+            return storeAccents.azul[theme.scheme];
+          }
+        })()
+      : storeAccents[template.accent][theme.scheme];
   const card = effectiveCard(template);
   const list = card === "horizontal";
   const bannerHeight =
@@ -292,4 +357,13 @@ const createStyles = (theme: BusinessTheme) =>
     actions: { alignItems: "flex-start", gap: 4 },
     toggle: { paddingVertical: 10, paddingHorizontal: 4 },
     toggleText: { color: theme.action, fontWeight: "600", fontSize: 14 },
+    colorRow: { flexDirection: "row", alignItems: "center", gap: 10 },
+    swatch: {
+      width: 44,
+      height: 44,
+      borderRadius: 12,
+      borderWidth: 1,
+      borderColor: theme.border,
+    },
+    colorInput: { flex: 1, maxWidth: 200 },
   });

@@ -443,6 +443,17 @@
     --on-cta: #2a1015;
   }
 }
+/* AG-125: the store's own color, with pairs computed and checked by the domain rules. */
+.seller-store-page[data-accent="propio"] {
+  --cta: var(--brand-cta-light);
+  --on-cta: var(--brand-on-cta-light);
+}
+@media (prefers-color-scheme: dark) {
+  .seller-store-page[data-accent="propio"] {
+    --cta: var(--brand-cta-dark);
+    --on-cta: var(--brand-on-cta-dark);
+  }
+}
 .seller-store-page:not([data-accent="azul"]) .seller-store-stats strong,
 .seller-store-page:not([data-accent="azul"]) .seller-store-copy .eyebrow {
   color: var(--cta);

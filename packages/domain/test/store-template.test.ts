@@ -6,6 +6,10 @@ import {
   HEADERS,
   STRUCTURES,
   StoreTemplateError,
+  contrastRatio,
+  customAccentPairs,
+  normalizeHexColor,
+  templateAccentPairs,
   effectiveCard,
   fitTemplate,
   isDefaultTemplate,
@@ -15,7 +19,8 @@ import {
 
 /** Run with `node test/store-template.test.ts` (Node 24 strips the types). */
 
-assert.equal(STRUCTURES.length * ACCENTS.length * CARDS.length * HEADERS.length, 108);
+// Three fixed accents plus the store's own color (AG-125).
+assert.equal(STRUCTURES.length * ACCENTS.length * CARDS.length * HEADERS.length, 144);
 
 const chosen = { structure: "menu", accent: "verde", card: "cuadrada", header: "texto" };
 assert.deepEqual(parseStoreTemplate(chosen), chosen);
@@ -57,5 +62,36 @@ assert.equal(
   fitTemplate({ ...wanted, header: "texto" }, { hasLogo: false, hasBanner: true }).header,
   "texto",
 );
+
+// AG-125: the store's own brand color.
+assert.equal(normalizeHexColor("#1F6B45"), "#1f6b45");
+assert.equal(normalizeHexColor("abc"), "#aabbcc");
+assert.equal(normalizeHexColor("verde"), null);
+
+const brand = parseStoreTemplate({ ...chosen, accent: "propio", color: "#0A5C8E" });
+assert.deepEqual(brand, { ...chosen, accent: "propio", color: "#0a5c8e" });
+assert.throws(() => parseStoreTemplate({ ...chosen, accent: "propio" }), StoreTemplateError);
+assert.throws(
+  () => parseStoreTemplate({ ...chosen, accent: "propio", color: "#ffd60a" }),
+  /demasiado claro/,
+);
+// A fixed accent ignores any color sent along.
+assert.equal(parseStoreTemplate({ ...chosen, color: "#0a5c8e" }).color, undefined);
+
+// Every accepted color meets AA in both themes, as text on the page and as a button.
+for (const color of ["#0a5c8e", "#000000", "#8f2a3a", "#5b21b6", "#1f6b45", "#b42318", "#6b4e00"]) {
+  const pairs = customAccentPairs(color);
+  assert.ok(contrastRatio(pairs.light.action, "#f7f7f4") >= 4.5, color);
+  assert.ok(contrastRatio(pairs.light.onAction, pairs.light.action) >= 4.5, color);
+  assert.ok(contrastRatio(pairs.dark.action, "#1e2021") >= 4.5, color);
+  assert.ok(contrastRatio(pairs.dark.onAction, pairs.dark.action) >= 4.5, color);
+}
+assert.equal(templateAccentPairs(DEFAULT_TEMPLATE), null);
+assert.ok(templateAccentPairs(brand));
+
+// Stored data with a brand color that no longer passes falls back to the default accent.
+assert.equal(readStoreTemplate({ ...chosen, accent: "propio", color: "#ffff00" }).accent, "azul");
+assert.equal(readStoreTemplate({ ...chosen, accent: "propio", color: "#0a5c8e" }).color, "#0a5c8e");
+assert.ok(!isDefaultTemplate({ ...DEFAULT_TEMPLATE, accent: "propio", color: "#0a5c8e" }));
 
 console.log("store-template: ok");

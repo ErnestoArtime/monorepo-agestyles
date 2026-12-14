@@ -2,6 +2,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
+import type { CSSProperties } from "react";
 import { ProductExplorer } from "@/components/product-explorer";
 import { StoreViewTracker } from "@/components/product-events-tracker";
 import { SaveOffline } from "@/components/save-offline";
@@ -10,6 +11,7 @@ import {
   effectiveCard,
   fitTemplate,
   readStoreTemplate,
+  templateAccentPairs,
 } from "@agestyles/api-client/store-template";
 import { getPublicStoreConfig, getSellerCatalog, getStorePage } from "@/lib/catalog";
 import { lowestOfferPrices } from "@/lib/catalog-format";
@@ -48,6 +50,16 @@ export default async function StorePage({ params }: PageProps) {
     hasLogo: Boolean(seller.logo),
     hasBanner: Boolean(seller.banner),
   });
+  // The store's own brand color (AG-125): pairs already checked for AA in both themes.
+  const brand = templateAccentPairs(look);
+  const brandStyle = brand
+    ? ({
+        "--brand-cta-light": brand.light.action,
+        "--brand-on-cta-light": brand.light.onAction,
+        "--brand-cta-dark": brand.dark.action,
+        "--brand-on-cta-dark": brand.dark.onAction,
+      } as CSSProperties)
+    : undefined;
   const storeConfig = await getPublicStoreConfig();
   const apiConfig = storeConfig
     ? { apiUrl: storeConfig.apiUrl, publishableKey: storeConfig.publishableKey }
@@ -58,7 +70,8 @@ export default async function StorePage({ params }: PageProps) {
     <main
       className="seller-store-page"
       data-structure={look.structure}
-      data-accent={look.accent}
+      data-accent={brand ? "propio" : look.accent === "propio" ? "azul" : look.accent}
+      style={brandStyle}
       data-card={effectiveCard(look)}
       data-header={look.header}
     >
