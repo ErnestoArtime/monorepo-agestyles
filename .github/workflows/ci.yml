@@ -342,6 +342,21 @@ jobs:
             echo "Expected direct product publication preflight 204; got ${publish_product_status}." >&2
             exit 1
           fi
+          # AI Studio and family routes used by «Nuevo producto» and the product sheet (AG-38/124/127).
+          for route in \
+            "/vendor/agestyles/ai-studio/research POST" \
+            "/vendor/agestyles/ai-studio/specifications POST" \
+            "/vendor/agestyles/catalog-family GET"; do
+            set -- ${route}
+            route_status="$(curl --silent --output /dev/null --write-out '%{http_code}' \
+              --request OPTIONS "http://127.0.0.1:19183/agestyles-seller$1" \
+              --header 'Origin: https://negocio.eav-labs.com' \
+              --header "Access-Control-Request-Method: $2")"
+            if [[ "${route_status}" != "204" ]]; then
+              echo "Expected $2 $1 preflight 204 on the seller gateway; got ${route_status}." >&2
+              exit 1
+            fi
+          done
           variant_collection_get_status="$(curl --silent --output /dev/null --write-out '%{http_code}' \
             --request OPTIONS http://127.0.0.1:19183/agestyles-seller/vendor/products/prod_ci_1/variants \
             --header 'Origin: https://negocio.eav-labs.com' \

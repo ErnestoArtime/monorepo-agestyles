@@ -93,7 +93,13 @@ const rules = [
   ["POST", /^\/vendor\/uploads$/],
   // AI Studio (AG-27): status, copy drafts and background removal; owner-only on the server.
   ["GET", /^\/vendor\/agestyles\/ai-studio$/],
-  ["POST", /^\/vendor\/agestyles\/ai-studio\/(describe|remove-background)$/],
+  // Web research with sources (AG-38) and characteristic suggestions (AG-127).
+  [
+    "POST",
+    /^\/vendor\/agestyles\/ai-studio\/(describe|remove-background|research|specifications)$/,
+  ],
+  // Family fields of a category for «Nuevo producto» (AG-124).
+  ["GET", /^\/vendor\/agestyles\/catalog-family$/],
   ["GET", /^\/vendor\/(orders|inventory-items)$/],
   ["GET", /^\/vendor\/orders\/order_[a-z0-9_-]+$/i],
   ["GET", /^\/vendor\/stock-locations$/],
