@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState } from "react";
 import { StyleSheet, Text, TextInput, View } from "react-native";
 import { useBusiness } from "../context/business-context";
 import { useBusinessTheme } from "../hooks/use-business-theme";
+import { aiErrorMessage } from "../lib/ai-errors";
 
 export type SpecField = {
   key: string;
@@ -31,6 +32,8 @@ export function ProductSpecifications({ productId }: { productId: string }) {
   const [values, setValues] = useState<Record<string, string>>({});
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState("");
+  const [suggesting, setSuggesting] = useState(false);
+  const [suggested, setSuggested] = useState<string[]>([]);
 
   const load = useCallback(async () => {
     try {
@@ -39,6 +42,7 @@ export function ProductSpecifications({ productId }: { productId: string }) {
       );
       setData(result);
       setValues(result.specifications ?? {});
+      setSuggested([]);
     } catch {
       setData(null);
     }
@@ -57,6 +61,7 @@ export function ProductSpecifications({ productId }: { productId: string }) {
       await request(`/vendor/agestyles/products/${productId}/specifications`, "POST", {
         specifications: values,
       });
+      setSuggested([]);
       setMessage("Características guardadas.");
     } catch (cause) {
       const text = cause instanceof Error ? cause.message : "";
@@ -70,8 +75,42 @@ export function ProductSpecifications({ productId }: { productId: string }) {
     }
   }
 
-  const set = (key: string, value: string) =>
+  /**
+   * «Sugerir con IA» (AG-127) on an existing product: the server reads its name, description
+   * and category. Only empty fields are filled, marked until edited; nothing is saved until
+   * «Guardar características». Uses one AI request of the month.
+   */
+  async function suggest() {
+    setSuggesting(true);
+    setMessage("");
+    try {
+      const result = await request<{ suggestions: Record<string, string> }>(
+        "/vendor/agestyles/ai-studio/specifications",
+        "POST",
+        { product_id: productId },
+      );
+      const fresh = Object.entries(result.suggestions).filter(([key]) => !values[key]?.trim());
+      setValues((current) => ({ ...current, ...Object.fromEntries(fresh) }));
+      setSuggested((current) => [...new Set([...current, ...fresh.map(([key]) => key)])]);
+      setMessage(
+        fresh.length
+          ? `La IA rellenó ${fresh.length === 1 ? "1 característica" : `${fresh.length} características`}. Revísalas y guarda.`
+          : "La IA no encontró datos seguros en el nombre ni en la descripción.",
+      );
+    } catch (cause) {
+      setMessage(
+        aiErrorMessage(cause, "No se pudieron sugerir características. Inténtalo más tarde."),
+      );
+    } finally {
+      setSuggesting(false);
+    }
+  }
+
+  const set = (key: string, value: string) => {
     setValues((current) => ({ ...current, [key]: value }));
+    setSuggested((current) => current.filter((item) => item !== key));
+  };
+  const hasEmpty = data.fields.some((field) => !values[field.key]?.trim());
 
   return (
     <View style={styles.box}>
@@ -82,6 +121,7 @@ export function ProductSpecifications({ productId }: { productId: string }) {
         values={values}
         onChange={set}
         editable={data.can_edit}
+        suggested={suggested}
       />
       {message ? (
         <Text accessibilityRole="alert" style={styles.hint}>
@@ -89,7 +129,23 @@ export function ProductSpecifications({ productId }: { productId: string }) {
         </Text>
       ) : null}
       {data.can_edit ? (
-        <Button title="Guardar características" loading={saving} onPress={() => void save()} />
+        <>
+          {hasEmpty ? (
+            <Button
+              title="Sugerir con IA"
+              variant="secondary"
+              loading={suggesting}
+              disabled={saving}
+              onPress={() => void suggest()}
+            />
+          ) : null}
+          <Button
+            title="Guardar características"
+            loading={saving}
+            disabled={suggesting}
+            onPress={() => void save()}
+          />
+        </>
       ) : (
         <Text style={styles.hint}>Solo el propietario o la administración pueden editarlas.</Text>
       )}

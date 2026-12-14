@@ -30,6 +30,7 @@ import {
 import { useBusiness } from "../context/business-context";
 import { useBusinessTheme } from "../hooks/use-business-theme";
 import { useResponsive } from "../hooks/use-responsive";
+import { aiErrorMessage } from "../lib/ai-errors";
 
 /** Prepared photo: resized and compressed on the device, then uploaded right away. */
 type Photo = { uri: string; width: number; height: number };
@@ -55,17 +56,6 @@ type WebResearch = {
   facts: { text: string; source: number }[];
   sources: { title: string; url: string }[];
 };
-
-function aiErrorMessage(cause: unknown, fallback: string) {
-  const message = String((cause as { message?: string })?.message ?? "");
-  if (message.includes("quota")) return "Se alcanzó el límite mensual de la IA para esta tienda.";
-  if (message.includes("busy"))
-    return "La IA está muy solicitada en este momento. Espera un minuto y vuelve a intentarlo.";
-  if (message.includes("not configured")) return "La IA todavía no está activada en el servidor.";
-  if (message.includes("owner"))
-    return "La IA está disponible para el titular y la administración.";
-  return fallback;
-}
 
 /** Longest side after on-device resizing: sharp on phones and catalog pages, light to upload. */
 const MAX_EDGE = 1600;
