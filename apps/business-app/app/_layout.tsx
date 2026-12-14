@@ -1,4 +1,5 @@
 import { BusinessHeader } from "../components/business-header";
+import { ConnectionNotice } from "../components/connection-notice";
 import { UpdateNotice } from "@agestyles/app-updates";
 import { Stack, usePathname } from "expo-router";
 import { View } from "react-native";
@@ -101,7 +102,10 @@ function Shell() {
   return (
     <View style={{ flex: 1, flexDirection: "row", backgroundColor: theme.background }}>
       {sidebar ? <WebSidebar /> : null}
-      <View style={{ flex: 1 }}>{stack}</View>
+      <View style={{ flex: 1 }}>
+        {stack}
+        <ConnectionNotice />
+      </View>
     </View>
   );
 }

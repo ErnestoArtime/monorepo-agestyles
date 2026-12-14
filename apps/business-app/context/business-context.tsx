@@ -3,6 +3,7 @@ import Medusa from "@medusajs/js-sdk";
 import * as SecureStore from "expo-secure-store";
 import { Platform } from "react-native";
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
+import { isNetworkError, withNetworkRetry } from "../lib/network";
 import {
   loginBusinessActor,
   pairBuyerActor,
@@ -38,6 +39,10 @@ type BusinessContextValue = {
   /** Multipart upload of product photos to Mercur's `/vendor/uploads` (AG-26). */
   upload: (form: FormData) => Promise<{ files: { id: string; url: string }[] }>;
   reloadSellers: () => Promise<void>;
+  /** The last request could not reach the server (AG-126); cleared by the next answer. */
+  offline: boolean;
+  /** Asks the server again; true when it answers. */
+  checkConnection: () => Promise<boolean>;
 };
 
 const baseUrl = process.env.EXPO_PUBLIC_MEDUSA_URL || "http://127.0.0.1:19081";
@@ -111,22 +116,45 @@ export function BusinessProvider({ children }: { children: React.ReactNode }) {
   const [sellers, setSellers] = useState<Seller[]>([]);
   const [seller, setSeller] = useState<Seller | null>(null);
   const [member, setMember] = useState<Member | null>(null);
+  const [offline, setOffline] = useState(false);
   const { loginAdmin, logoutAdmin } = useAdmin();
 
   const request = useCallback(
     async <T,>(path: string, method = "GET", body?: unknown) => {
       if (!seller && path !== "/vendor/sellers")
         throw new Error("Selecciona una tienda para continuar.");
-      return unwrap<T>(
-        await sdk.client.fetch(path, {
+      const send = () =>
+        sdk.client.fetch(path, {
           method,
           ...(body === undefined ? {} : { body }),
           headers: seller ? { "x-seller-id": seller.id } : {},
-        }),
-      );
+        });
+      try {
+        // Reads are retried when the connection drops; writes are never repeated.
+        const result = await (method.toUpperCase() === "GET" ? withNetworkRetry(send) : send());
+        setOffline(false);
+        return unwrap<T>(result);
+      } catch (cause) {
+        if (isNetworkError(cause)) setOffline(true);
+        else setOffline(false);
+        throw cause;
+      }
     },
     [seller],
   );
+
+  const checkConnection = useCallback(async () => {
+    try {
+      await sdk.client.fetch("/vendor/sellers?limit=1");
+      setOffline(false);
+      return true;
+    } catch (cause) {
+      // Any answer from the server (even 401) means the connection is back.
+      const back = !isNetworkError(cause);
+      setOffline(!back);
+      return back;
+    }
+  }, []);
 
   const requestText = useCallback(
     async (path: string, accept = "text/csv") => {
@@ -319,6 +347,8 @@ export function BusinessProvider({ children }: { children: React.ReactNode }) {
       requestText,
       upload,
       reloadSellers,
+      offline,
+      checkConnection,
     }),
     [
       ready,
@@ -334,6 +364,8 @@ export function BusinessProvider({ children }: { children: React.ReactNode }) {
       requestText,
       upload,
       reloadSellers,
+      offline,
+      checkConnection,
     ],
   );
 
