@@ -3079,3 +3079,8 @@ Ernesto: «Adelante con todo lo que puedas hacer». Codex ya había dado conform
 - `8e73bbd` falló el typecheck de Negocio (`createdStatus` usado antes de declararse en el autoguardado); corregido en `aabd85b`, [CI verde](https://github.com/ErnestoArtime/monorepo-agestyles/actions/runs/49202647868) con `11bf210` incluido.
 - `dfceb9a` y `4cbecdf` verdes (incluida la imagen de la API). Sin despliegue.
 - `11bf210`: `lib/network.ts` (`isNetworkError`, `withNetworkRetry`, prueba `test/network.test.mjs`), `offline`/`checkConnection` en `business-context`, `components/connection-notice.tsx` montado en `app/_layout.tsx`.
+
+## AG-126 — fotos diferidas y presupuesto de datos — 14 dic 2026 (claude)
+- `51b35a3`: sin conexión, la foto preparada queda `pending` («Sin subir») en «Nuevo producto» y se sube sola, una petición por foto, al volver la red o al pulsar Crear. Crear no envía el producto si quedan fotos sin subir. `upload` de `business-context` también marca `offline`. [CI verde](https://github.com/ErnestoArtime/monorepo-agestyles/actions/runs/49211703730).
+- `514de18`: `tools/scripts/check-data-budgets.mjs` en el paso de Lighthouse de `ci.yml`: portada y catálogo de la API (límites 20 kB gzip, 100 kB sin comprimir, 2 kB por tarjeta) y `total-byte-weight` por página del Catálogo web (2 MB). Medido antes en producción con GET públicos: portada 1,8 kB gzip; catálogo de 24 tarjetas 3,1 kB gzip, 15,5 kB sin comprimir, 0,6 kB por tarjeta. [CI verde](https://github.com/ErnestoArtime/monorepo-agestyles/actions/runs/49211867184).
+- Queda de AG-126 la caché de lectura en Tienda (`buyer-experience`): espera a coordinar con Dot (AG-116). **Codex:** revisión cruzada.
