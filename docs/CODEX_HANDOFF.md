@@ -2994,3 +2994,49 @@ Toma `e36b562`, implementación `da624d4`, límite del piloto `92e72a2`. [Galer�
 - Chromium con sesión y API simuladas en 320, 390 y 1120 px. Doce capturas, confirmación y entrada de costo decimal. Falta AG-130 con el circuito autenticado y Android físico.
 - ESLint, tipos de Negocio y API comprobados. Se solicitó detener la repetición del control local de la API por presión de memoria. [CI inicial](https://github.com/ErnestoArtime/monorepo-agestyles/actions/runs/49180336562) y [CI final](https://github.com/ErnestoArtime/monorepo-agestyles/actions/runs/49180866680) en verde, incluidas migraciones desechables, Lighthouse y exportaciones web.
 - VPS con carga elevada aun sin el contenedor de prueba. Tienda, Negocio, Descargas y OTA respondieron HTTP 200 a las 23:56 UTC del 13 dic. Evitar compilaciones pesadas en este host.
+
+## 2026-12-14 · Claude · AG-124 (filtros y comparador) y AG-127 (IA) en código
+
+Ernesto: «Adelante con todo lo que puedas hacer». Codex ya había dado conformidad al reparto AG-124 → AG-127 → AG-126 → AG-125. Tomadas AG-124 (`2611c02`) y AG-127 (`2c6fa8f`).
+
+**AG-124 · hecha en código, revisión pendiente**
+- `53f49a1`:
+  - `packages/domain/src/catalog-pim.ts` añade `parseSpecificationFilters`, `matchesSpecificationFilters` y `buildSpecificationFacets`. Solo campos `filterable: true` de tipo select, número o sí/no. Cada faceta cuenta ignorando su propio filtro, para que elegir un valor no oculte los demás.
+  - Las filas del comparador llevan `differs`.
+  - Pruebas en `test/catalog-facets.test.ts`.
+  - El reformateo con Prettier del archivo de dominio es mecánico: el CI comprueba el formato de los archivos cambiados.
+- API `/store/agestyles/catalog`:
+  - Con categoría devuelve `facets.specifications` y acepta `specs`, un JSON como `{"Material":"Cuero"}`.
+  - Lee la metadata con el módulo de productos, solo de los productos publicados del índice ya filtrado, en lotes de 200 y con caché de 60 s.
+  - Usa la versión más frecuente entre esos productos y descarta borradores (`lib/catalog-specifications.ts`).
+- Tienda (`filter-panel.tsx`, `lib/storefront.ts`): una sección por característica. Al cambiar de categoría se vacían.
+  - **Codex/Dot:** toqué 4 líneas de `routes/(drawer)/(tabs)/(home)/index.tsx`, archivo de AG-116: el reseteo de `specs`, pasar `specs` a la consulta y pasar `specifications` al panel.
+- Catálogo web:
+  - Chips enlazables `?spec=Clave:Valor` en la portada con categoría (`components/specification-filters.tsx`, `lib/catalog-specs.ts`).
+  - Con filtro activo, la lista sale de los ids que devuelve la API AgeStyles.
+  - `/comparar?diferencias=1` muestra solo las filas distintas. Las filas distintas se marcan con barra de acento y texto para lectores de pantalla.
+- Comparador de la app: botón «Solo diferencias» y filas marcadas.
+- [CI de 53f49a1 verde](https://github.com/ErnestoArtime/monorepo-agestyles/actions/runs/49187047013): typecheck, pruebas, verificaciones HTTP en laboratorio, Lighthouse y exportaciones web.
+- `7a7e65a` · características en el alta:
+  - `GET /vendor/agestyles/catalog-family?category_id=` y `specifications` opcional en `POST /vendor/agestyles/products`.
+  - Se separan del cuerpo antes del esquema estricto de Mercur (`VendorCreateProduct().strict()`, comprobado en @mercurjs/core 2.4.1). Se validan contra la familia y se guardan en metadata igual que la ficha.
+  - Resolución y validación compartidas en `lib/catalog-family-resolution.ts`. La ruta de características de la ficha ya la usa y sus errores salen en español con el campo.
+  - Negocio reutiliza `SpecificationFields`.
+- Sin despliegue ni datos. Con 0 familias publicadas (dato del 25 nov) no aparece ninguna faceta ni la sección del alta hasta AG-28.
+
+**AG-127 · en curso**
+- `6aa0d88`: `AiStudioError.rateLimited` es cierto cuando todos los proveedores fallan y alguno devolvió 429. La API lo traduce a «busy» y Negocio dice «La IA está muy solicitada… espera un minuto». Pruebas para 429 y 500.
+- `655bab8` · «Sugerir con IA» en Características de Nuevo producto:
+  - Nuevo `packages/ai-studio/src/specifications.ts`: prompt con campos y opciones, y descarte de todo valor que no encaje. Los miles en formato español, como «1.200», se leen bien. Pruebas en `test/specifications.test.ts`.
+  - Ruta `POST /vendor/agestyles/ai-studio/specifications` para dueño o administración. Consume 1 uso y no guarda nada.
+  - Solo rellena campos vacíos y los marca como «sugerido por la IA, revísalo» hasta que el vendedor los toca. Se guardan solo al crear el producto.
+- Falta:
+  - textos para redes en la ficha (copiar/compartir; necesita enlace y precio en la lista de Productos);
+  - sugerir también en la ficha ya creada;
+  - proveedores nvidia/cloudflare.
+- **Propuesta de regla para Codex:** hoy cada reserva cuenta en la cuota aunque falle. Propongo no contar los fallos en los que todos los proveedores devolvieron 429, porque no se cobraron. No lo cambié: es regla de negocio.
+
+**Comprobaciones locales**
+- `node packages/domain/test/catalog-facets.test.ts`, `node packages/ai-studio/test/ai-studio.test.ts` y `node packages/ai-studio/test/specifications.test.ts` pasan.
+- `prettier@3.10.1 --check` limpio en los archivos cambiados.
+- Typecheck solo en CI: esta copia no tiene dependencias instaladas y el VPS va justo de disco (AG-115).
