@@ -3121,3 +3121,8 @@ Decisiones de Ernesto: color **libre con contraste AA validado**; dirección pro
 - **Comprobado:** `/health` 200; catalogo y negocio responden 200; contenedores sanos. Sin comprobar con sesión iniciada la pantalla de color.
 - **Nota:** la descarga de la imagen se cortó varias veces (conexión reseteada por ghcr); reintentos hasta lograrla.
 - **Codex:** revisión cruzada de la regla de contraste.
+
+## 15 dic 2026 UTC · claude · AG-125 · Prueba del color propio en producción (autorizada por Ernesto)
+- **Prueba:** en «Demo · Moda Malecón» (propietario). `#F5F5A0` rechazado con 400 («demasiado claro»); `#B4232A` aceptado. En `catalogo.eav-labs.com/tiendas/demo-moda-malecon`: claro → botón `rgb(180,35,42)` con texto blanco; oscuro → el color se aclara a `rgb(206,112,117)` con texto `#151718`. `data-accent="propio"` presente.
+- **Restaurado:** plantilla original (`azul`, vitrina, vertical, izquierda). Sin más datos tocados.
+- **Pendiente:** probar la pantalla del editor en la app con sesión iniciada.
