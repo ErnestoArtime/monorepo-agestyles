@@ -1,6 +1,20 @@
 # AG-115 · Recuperar espacio sin afectar datos del VPS
 
-## Estado del incidente
+## 15 dic 2026 UTC · Segunda limpieza
+
+El disco pasó de 5,44 GiB disponibles (98 %) a 10,09 GiB (95 %). El cambio neto incluye escrituras concurrentes del VPS. Durante el diagnóstico otro proceso ejecutó una migración y recreó la API y los gateways. La API estaba sana a las 21:49 UTC. Se verificaron Tienda, Negocio, Catálogo, Descargas y OTA con HTTP 200 tras cada grupo.
+
+| Hora UTC | Caché regenerable retirada | Bytes libres antes | Después |
+| --- | --- | ---: | ---: |
+| 21:44:49–21:45:10 | Gradle sin daemon activo, solo `9.4.1/transforms` y `build-cache-1` con `ionice -c3 nice -n 19 rm -rf --one-file-system` | 5820510208 | 7626121216 |
+| 21:45:32–21:45:35 | Misma operación para metadatos de pnpm v1.3 y HTTP v2 de pip sin escrituras recientes | 7614705664 | 8470859776 |
+| 21:46:28–21:46:32 | `npm cache clean --force` sin instalación activa | 8442859520 | 9450643456 |
+| 21:47:19–21:47:37 | `npm cache npx rm` de ocho entradas inactivas de Mercur CLI, Lighthouse, EAS, skills, Puppeteer Browsers, ESLint, tsc y Prettier 3 | 9437900800 | 10508042240 |
+| 21:48:24–21:48:30 | Solo archivos del operador con `find -xdev -type f -user ernesto -mtime +0 -delete` en la caché de compilación de Node 24.18.0, Metro y la subcarpeta _cacache de npm temporal de AG-68 | 10472062976 | 10842812416 |
+
+No se eliminaron imágenes, volúmenes, bases, copias, sesiones, claves ni archivos de proyecto. Se interrumpió el inventario recursivo por su coste de E/S. Dejar las compilaciones pesadas fuera del VPS. Revisar la frecuencia de comprobación del laboratorio antes de hacer cambios. Ampliar el disco sigue siendo recomendable.
+
+## 13 dic 2026 UTC · Primera limpieza
 El 13 dic 2026 UTC se pasó de 99 % a 94 % en la raíz. El espacio disponible aumentó en 9 187 471 360 bytes (8,56 GiB), hasta 11,83 GiB. Por debajo de 15 GiB, mantener las compilaciones pesadas fuera del VPS. Para conservar al menos 20 GiB de margen se recomienda ampliar la partición o mover compilaciones a otro equipo. No se modificaron volúmenes, imágenes de ejecución o reversión, bases, copias, descargas, proyectos ni dependencias de Gradle.
 
 | Inicio y fin UTC | Acción local con las compilaciones inactivas | Bytes disponibles antes | Después | Ocupación final |
