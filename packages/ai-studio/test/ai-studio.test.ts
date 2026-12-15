@@ -167,8 +167,8 @@ assert.equal(new AiStudioError("x", "invalid_input", ["a:text:http_429"]).rateLi
     all.map((p) => p.name),
     ["gemini", "gemini", "nvidia", "nvidia", "cloudflare"],
   );
-  assert.equal(all.at(-1)?.model, "@cf/meta/llama-3.3-70b-instruct-fp8-fast");
-  assert.equal(all.at(-1)?.accountId, account);
+  assert.equal(all[all.length - 1]?.model, "@cf/meta/llama-3.3-70b-instruct-fp8-fast");
+  assert.equal(all[all.length - 1]?.accountId, account);
   // Cloudflare needs both the token and a well-formed account id.
   assert.equal(providerChain({ CLOUDFLARE_AI_TOKEN: "c" }).length, 0);
   assert.equal(
@@ -216,11 +216,11 @@ assert.equal(new AiStudioError("x", "invalid_input", ["a:text:http_429"]).rateLi
     ],
   );
   assert.equal(
-    urls.at(-1),
+    urls[urls.length - 1],
     `https://api.cloudflare.com/client/v4/accounts/${account}/ai/run/@cf/meta/llama-3.3-70b-instruct-fp8-fast`,
   );
   assert.match(bodies[4], /"enable_thinking":false/);
-  assert.doesNotMatch(bodies.at(-1)!, /image_url|inline_data/);
+  assert.doesNotMatch(bodies[bodies.length - 1]!, /image_url|inline_data/);
 }
 
 // The backups also answer plain-text requests (specifications, research).
