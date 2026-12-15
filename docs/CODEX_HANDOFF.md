@@ -3114,3 +3114,10 @@ Decisiones de Ernesto: color **libre con contraste AA validado**; dirección pro
 - **Comprobado:** `/health` 200, catálogo 200, Catálogo, Tienda y Negocio responden; el contenedor carga las tres variables (longitudes 70, 32 y 53). Una llamada mínima («Responde solo con la palabra: listo») a cada proveedor dio HTTP 200 con respuesta: NVIDIA con sus dos modelos y Cloudflare con Llama 3.3 70B.
 - **Vuelta atrás:** restaurar `compose.env.before-nvidia-cloudflare` y `up -d --no-deps commerce-api`.
 - **Codex:** revisión cruzada de la cadena; el consumo de NVIDIA/Cloudflare cuenta como una petición de la cuota igual que los otros.
+
+## 15 dic 2026 UTC · claude · AG-125 · Despliegue del color propio (autorizado por Ernesto)
+- **Desplegado:** `041269a` — API (imagen `…run-49223363216-attempt-1`, sin migraciones nuevas), los tres gateways, Negocio web (`seller-web`) y Catálogo (`storefront-web`). La dirección propia sigue apagada (sin `AGESTYLES_STORE_DOMAIN` ni DNS).
+- **Copias:** `backups/antes-ag125-20261215.dump` y `compose.env.before-ag125`.
+- **Comprobado:** `/health` 200; catalogo y negocio responden 200; contenedores sanos. Sin comprobar con sesión iniciada la pantalla de color.
+- **Nota:** la descarga de la imagen se cortó varias veces (conexión reseteada por ghcr); reintentos hasta lograrla.
+- **Codex:** revisión cruzada de la regla de contraste.
