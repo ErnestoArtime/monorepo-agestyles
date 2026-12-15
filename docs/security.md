@@ -16,7 +16,7 @@ en `apps/commerce-api/.env.example`.
 | `COOKIE_SECRET` | `api.env` / `.env` / CI efímero | Firma las cookies de sesión de Medusa. |
 | `SENDGRID_API_KEY` | `api.env` | Correo transaccional (invitaciones, reset de contraseña, avisos). |
 | `S3_ACCESS_KEY_ID` / `S3_SECRET_ACCESS_KEY` | `api.env` | Cuenta de servicio del bucket de medios (`agestyles-product-media` en MinIO local o Supabase Storage S3). |
-| `GEMINI_API_KEY` / `OPENROUTER_API_KEY` / `GROQ_API_KEY` | `api.env` | Cadena de proveedores de AI Studio (Gemini → OpenRouter → Groq). |
+| `GEMINI_API_KEY` / `OPENROUTER_API_KEY` / `GROQ_API_KEY` / `NVIDIA_API_KEY` / `CLOUDFLARE_AI_TOKEN` (+ `CLOUDFLARE_ACCOUNT_ID`, no secreto) | `api.env` | Cadena de proveedores de AI Studio (Gemini → OpenRouter → Groq → NVIDIA → Cloudflare; los dos últimos, solo texto, de respaldo). |
 | `ELTOQUE_API_TOKEN` | `api.env` | Tipo de cambio (job `sync-eltoque-rate`). |
 | `EXPO_ACCESS_TOKEN` | `api.env` | Seguridad ampliada del push de Expo. |
 | `AGESTYLES_LEGACY_SUPABASE_ANON_KEY` | `api.env` | Clave **pública** del catálogo antiguo (logins legacy). No es secreta por diseño, pero no se publica en el repo. |
@@ -48,7 +48,7 @@ ruta autenticada, y solo entonces revoca el valor viejo. Nunca edites
 | `DATABASE_URL` / `AGESTYLES_PRODUCTION_POSTGRES_PASSWORD` | Acceso total a Postgres de producción (pedidos, clientes, pagos, inventario) si el atacante llega al loopback del VPS. Sin acceso al VPS no es explotable: el puerto no se publica. | Cambia la contraseña (`ALTER USER … PASSWORD`), actualiza `DATABASE_URL` en `api.env` y `AGESTYLES_PRODUCTION_POSTGRES_PASSWORD` en `compose.env`, reinicia. | La contraseña vieja deja de funcionar al cambiarla; no hay nada más que revocar. |
 | `SENDGRID_API_KEY` | Envío de correo como AgeStyles (phishing con el remitente verificado). | Crea una clave nueva en el panel de SendGrid, actualiza `api.env`, reinicia, borra la vieja en el panel. | Borrar la clave en el panel de SendGrid. |
 | `S3_ACCESS_KEY_ID` / `S3_SECRET_ACCESS_KEY` | Lectura/escritura del bucket de medios según la política de la cuenta de servicio (fotos de producto; los comprobantes de pago van por almacenamiento privado separado). | Crea una cuenta de servicio nueva, actualiza `api.env`, reinicia, borra la vieja. | Borrar la cuenta de servicio en MinIO / Supabase. |
-| `GEMINI_API_KEY` / `OPENROUTER_API_KEY` / `GROQ_API_KEY` | Consumo de IA a cargo de AgeStyles (gasto) y drafts con la identidad del proyecto. | Crea una clave nueva en el panel del proveedor, actualiza `api.env`, reinicia, borra la vieja. | Borrar la clave en el panel del proveedor. |
+| `GEMINI_API_KEY` / `OPENROUTER_API_KEY` / `GROQ_API_KEY` / `NVIDIA_API_KEY` / `CLOUDFLARE_AI_TOKEN` | Consumo de IA a cargo de AgeStyles (gasto) y drafts con la identidad del proyecto. | Crea una clave nueva en el panel del proveedor, actualiza `api.env`, reinicia, borra la vieja. | Borrar la clave en el panel del proveedor. |
 | `ELTOQUE_API_TOKEN` | Solo lectura del tipo de cambio; impacto bajo. | Nueva clave en ElToque, actualiza `api.env`, reinicia. | Borrar la clave en ElToque. |
 | `EXPO_ACCESS_TOKEN` | Envío de push como el proyecto Expo. | Nuevo token en el panel de Expo, actualiza `api.env`, reinicia. | Revocar el token en el panel de Expo. |
 | `LEGACY_SUPABASE_SERVICE_KEY` | Acceso total al proyecto Supabase legacy (auth.users, perfiles, pedidos antiguos, bucket `product-images`). Ver §3: debe revocarse tras AG-32. | No se rota: se revoca. | En el panel de Supabase: Settings → API → revocar/regenerar la `service_role`. |

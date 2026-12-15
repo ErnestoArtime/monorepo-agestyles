@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import {
   AiStudioError,
   buildPrompt,
+  completeText,
   describeProduct,
   monthStartUtc,
   parseDraft,
@@ -152,6 +153,85 @@ await assert.rejects(
   (e: unknown) => e instanceof AiStudioError && e.code === "providers_failed" && !e.rateLimited,
 );
 assert.equal(new AiStudioError("x", "invalid_input", ["a:text:http_429"]).rateLimited, false);
+
+// AG-127: NVIDIA and Cloudflare close the chain as text-only backups.
+{
+  const account = "0123456789abcdef0123456789abcdef";
+  const all = providerChain({
+    GEMINI_API_KEY: "g",
+    NVIDIA_API_KEY: "n",
+    CLOUDFLARE_ACCOUNT_ID: account,
+    CLOUDFLARE_AI_TOKEN: "c",
+  });
+  assert.deepEqual(
+    all.map((p) => p.name),
+    ["gemini", "gemini", "nvidia", "nvidia", "cloudflare"],
+  );
+  assert.equal(all.at(-1)?.model, "@cf/meta/llama-3.3-70b-instruct-fp8-fast");
+  assert.equal(all.at(-1)?.accountId, account);
+  // Cloudflare needs both the token and a well-formed account id.
+  assert.equal(providerChain({ CLOUDFLARE_AI_TOKEN: "c" }).length, 0);
+  assert.equal(
+    providerChain({ CLOUDFLARE_ACCOUNT_ID: "../evil", CLOUDFLARE_AI_TOKEN: "c" }).length,
+    0,
+  );
+
+  // With a photo only providers that read images are called; the text pass reaches the backups.
+  const urls: string[] = [];
+  const bodies: string[] = [];
+  const result = await describeProduct(
+    { title: "Camiseta", image },
+    providerChain({
+      GEMINI_API_KEY: "g",
+      NVIDIA_API_KEY: "n",
+      CLOUDFLARE_ACCOUNT_ID: account,
+      CLOUDFLARE_AI_TOKEN: "c",
+    }),
+    async (url, init) => {
+      urls.push(url);
+      bodies.push(init.body);
+      if (url.includes("cloudflare")) {
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({ result: { response: '{"title":"T","description":"D"}' } }),
+        };
+      }
+      return { ok: false, status: 503, json: async () => ({}) };
+    },
+  );
+  assert.equal(result.provider, "cloudflare");
+  assert.equal(result.usedImage, false);
+  // Photo pass: the two Gemini models only. Text pass: Gemini x2, NVIDIA x2, then Cloudflare.
+  assert.deepEqual(
+    urls.map((u) => new URL(u).hostname),
+    [
+      "generativelanguage.googleapis.com",
+      "generativelanguage.googleapis.com",
+      "generativelanguage.googleapis.com",
+      "generativelanguage.googleapis.com",
+      "integrate.api.nvidia.com",
+      "integrate.api.nvidia.com",
+      "api.cloudflare.com",
+    ],
+  );
+  assert.equal(
+    urls.at(-1),
+    `https://api.cloudflare.com/client/v4/accounts/${account}/ai/run/@cf/meta/llama-3.3-70b-instruct-fp8-fast`,
+  );
+  assert.match(bodies[4], /"enable_thinking":false/);
+  assert.doesNotMatch(bodies.at(-1)!, /image_url|inline_data/);
+}
+
+// The backups also answer plain-text requests (specifications, research).
+{
+  const reply = await completeText(providerChain({ NVIDIA_API_KEY: "n" }), "hola", async () => ({
+    ok: true,
+    status: 200,
+    json: async () => ({ choices: [{ message: { content: "ok" } }] }),
+  }));
+  assert.equal(reply, "ok");
+}
 
 assert.equal(
   monthStartUtc(new Date("2026-11-18T23:00:00-05:00")).toISOString(),

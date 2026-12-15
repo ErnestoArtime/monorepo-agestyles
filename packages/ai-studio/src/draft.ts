@@ -18,12 +18,26 @@ export type DescribeInput = {
 
 export type CopyDraft = { title: string; description: string };
 
-export type ProviderName = "gemini" | "openrouter" | "groq";
+export type ProviderName = "gemini" | "openrouter" | "groq" | "nvidia" | "cloudflare";
 
 export type ProviderConfig = {
   name: ProviderName;
   apiKey: string;
   model: string;
+  /** Cloudflare Workers AI addresses the model through the account (AG-127). */
+  accountId?: string;
+};
+
+/**
+ * Providers that read the product photo. NVIDIA and Cloudflare are backups for text only: with a
+ * photo they are skipped, so no call is wasted (and nothing is charged) on a request they refuse.
+ */
+const READS_IMAGES: Record<ProviderName, boolean> = {
+  gemini: true,
+  openrouter: true,
+  groq: true,
+  nvidia: false,
+  cloudflare: false,
 };
 
 export type DescribeResult = CopyDraft & {
@@ -77,14 +91,26 @@ export const DEFAULT_MODELS: Record<ProviderName, string> = {
   gemini: "gemini-flash-latest,gemini-flash-lite-latest",
   openrouter: "openrouter/free",
   groq: "meta-llama/llama-4-scout-17b-16e-instruct",
+  nvidia: "nvidia/nemotron-3.5-lightning-30b-a3b,nvidia/nemotron-3-ultra-550b-a55b",
+  cloudflare: "@cf/meta/llama-3.3-70b-instruct-fp8-fast",
 };
 
-/** Providers with a key, in chain order. Unknown or empty keys are skipped. */
+/**
+ * Providers with a key, in chain order. Unknown or empty keys are skipped. NVIDIA and Cloudflare
+ * close the chain as text backups; Cloudflare also needs its account id.
+ */
 export function providerChain(env: Record<string, string | undefined>): ProviderConfig[] {
+  const accountId = env.CLOUDFLARE_ACCOUNT_ID?.trim();
   const entries: [ProviderName, string | undefined, string | undefined][] = [
     ["gemini", env.GEMINI_API_KEY, env.AGESTYLES_AI_GEMINI_MODEL],
     ["openrouter", env.OPENROUTER_API_KEY, env.AGESTYLES_AI_OPENROUTER_MODEL],
     ["groq", env.GROQ_API_KEY, env.AGESTYLES_AI_GROQ_MODEL],
+    ["nvidia", env.NVIDIA_API_KEY, env.AGESTYLES_AI_NVIDIA_MODEL],
+    [
+      "cloudflare",
+      accountId && /^[a-f0-9]{32}$/i.test(accountId) ? env.CLOUDFLARE_AI_TOKEN : undefined,
+      env.AGESTYLES_AI_CLOUDFLARE_MODEL,
+    ],
   ];
   return entries
     .filter(([, key]) => !!key?.trim())
@@ -92,8 +118,13 @@ export function providerChain(env: Record<string, string | undefined>): Provider
       (model?.trim() || DEFAULT_MODELS[name])
         .split(",")
         .map((item) => item.trim())
-        .filter((item) => /^[a-zA-Z0-9_./:-]{1,120}$/.test(item))
-        .map((item) => ({ name, apiKey: key!.trim(), model: item })),
+        .filter((item) => /^@?[a-zA-Z0-9_./:-]{1,120}$/.test(item))
+        .map((item) => ({
+          name,
+          apiKey: key!.trim(),
+          model: item,
+          ...(name === "cloudflare" ? { accountId } : {}),
+        })),
     );
 }
 
@@ -189,15 +220,28 @@ function requestFor(
       },
     };
   }
+  if (provider.name === "cloudflare") {
+    return {
+      url: `https://api.cloudflare.com/client/v4/accounts/${provider.accountId}/ai/run/${provider.model}`,
+      headers: { "content-type": "application/json", authorization: `Bearer ${provider.apiKey}` },
+      body: { messages: [{ role: "user", content: prompt }], temperature: 0.4, max_tokens: 1500 },
+    };
+  }
   const url =
     provider.name === "openrouter"
       ? "https://openrouter.ai/api/v1/chat/completions"
-      : "https://api.groq.com/openai/v1/chat/completions";
+      : provider.name === "nvidia"
+        ? "https://integrate.api.nvidia.com/v1/chat/completions"
+        : "https://api.groq.com/openai/v1/chat/completions";
   return {
     url,
     headers: { "content-type": "application/json", authorization: `Bearer ${provider.apiKey}` },
     body: {
       model: provider.model,
+      // Nemotron «thinks» by default and runs out of time before answering (as in the Publicador).
+      ...(provider.name === "nvidia" && provider.model.startsWith("nvidia/nemotron")
+        ? { chat_template_kwargs: { enable_thinking: false }, max_tokens: 1500 }
+        : {}),
       temperature: 0.4,
       messages: [
         {
@@ -224,6 +268,13 @@ function replyText(provider: ProviderName, json: unknown): string {
       .map((part: { text?: string }) => part.text ?? "")
       .join("");
   }
+  if (provider === "cloudflare") {
+    // Workers AI answers `result.response`; some models use the OpenAI shape inside `result`.
+    const result = data?.result;
+    if (typeof result?.response === "string") return result.response;
+    const inner = result?.choices?.[0]?.message?.content;
+    return typeof inner === "string" ? inner : "";
+  }
   const content = data?.choices?.[0]?.message?.content;
   return typeof content === "string" ? content : "";
 }
@@ -248,6 +299,7 @@ export async function describeProduct(
   for (const withImage of passes) {
     const prompt = buildPrompt(input, withImage);
     for (const provider of providers) {
+      if (withImage && !READS_IMAGES[provider.name]) continue;
       const request = requestFor(provider, prompt, withImage ? input.image : undefined);
       const controller = new AbortController();
       const timer = setTimeout(() => controller.abort(), timeoutMs);
