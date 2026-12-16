@@ -5,8 +5,14 @@ import { Pressable, Text, View } from "react-native";
 import { sdk } from "../../config";
 import { Colors } from "../../constants/theme";
 import { useColorScheme } from "../../hooks/use-color-scheme";
+import { deliveryPinDecision, isCurrentDeliveryDraft } from "../../lib/delivery-pin";
 
 type Place = MapPoint & { label: string; area: string; street?: string };
+type Candidate = {
+  point: MapPoint;
+  before: { address: string; city: string };
+  mismatch?: { area: string; label: string };
+};
 
 async function lookup(
   body: { query: string; area?: string } | { point: MapPoint },
@@ -50,8 +56,9 @@ export function DeliveryLocation({
   const [places, setPlaces] = useState<Place[]>([]);
   const [search, setSearch] = useState("");
   const [hint, setHint] = useState("");
+  const [candidate, setCandidate] = useState<Candidate | null>(null);
   const [skip, setSkip] = useState("");
-  const auto = useRef({ street: "", city: "" });
+  const autoStreet = useRef("");
   const current = useRef({ address, city, location });
   const revision = useRef(0);
   const reverse = useRef<AbortController | null>(null);
@@ -69,7 +76,7 @@ export function DeliveryLocation({
     const query = address.trim();
     setPlaces([]);
     setSearch("");
-    if (query.length < 3 || query === skip || query === auto.current.street) return;
+    if (query.length < 3 || query === skip || query === autoStreet.current) return;
     const request = new AbortController();
     const timer = setTimeout(async () => {
       setSearch("Buscando direcciones…");
@@ -91,6 +98,9 @@ export function DeliveryLocation({
     };
   }, [address, city, skip]);
 
+  const visibleCandidate =
+    candidate && isCurrentDeliveryDraft(candidate.before, { address, city }) ? candidate : null;
+
   async function choose(point: MapPoint, selected?: Place) {
     const ticket = ++revision.current;
     reverse.current?.abort();
@@ -101,62 +111,71 @@ export function DeliveryLocation({
     setOpen(true);
     setPlaces([]);
     setSearch("");
+    // Remove any previously quoted point immediately. A preview pin is not a delivery point.
+    onLocationChange(null);
     if (point.lat < 22.9 || point.lat > 23.25 || point.lng < -82.65 || point.lng > -82.0) {
-      onLocationChange(null);
+      setCandidate(null);
       setHint("El punto está fuera del área de entrega de La Habana.");
       return;
     }
-    onLocationChange(point);
-    setHint(selected ? "Ubicación sugerida: " + selected.label : "Identificando la dirección…");
+    setCandidate({ point, before });
+    setHint(selected ? "Verificando: " + selected.label : "Identificando la dirección…");
     const found = await lookup({ point }, request.signal)
-      .then((rows) => rows[0] ?? null)
+      .then((rows) => rows[0])
       .catch(() => undefined);
     if (
       request.signal.aborted ||
       ticket !== revision.current ||
-      current.current.location?.lat !== point.lat ||
-      current.current.location?.lng !== point.lng
+      !isCurrentDeliveryDraft(before, current.current)
     )
       return;
-    if (found === null && !selected) {
-      onLocationChange(null);
-      setHint("No hay dirección comprobada para ese punto. Revisa que esté dentro de La Habana.");
+
+    const match = found && municipality(found.area);
+    const decision = deliveryPinDecision(match, municipality(before.city));
+    if (!found || !match || decision === "unverified") {
+      setHint("No pude comprobar este pin. Muévelo o quítalo para usar la dirección escrita.");
       return;
     }
-    if (!found && !selected) {
+    if (decision === "mismatch") {
+      setCandidate({ point, before, mismatch: { area: match, label: found.label } });
       setHint(
-        "No se pudo identificar la dirección del punto. Revisa el pin y completa los datos manualmente.",
+        `El pin está en ${match}, pero la dirección dice ${before.city}. No se usará el pin hasta que lo confirmes.`,
       );
       return;
     }
-    const place = found ?? selected!;
-    const match = municipality(place.area);
-    if (!match) return;
-    // Never replace manually typed number, apartment, between-streets or recipient instructions.
-    if (
-      place.street &&
-      before.address === current.current.address &&
-      (!before.address.trim() || before.address === auto.current.street)
-    ) {
-      auto.current.street = place.label;
-      setSkip(place.label.trim());
-      onAddressChange(place.label);
+
+    if (found.street && (!before.address.trim() || before.address === autoStreet.current)) {
+      autoStreet.current = found.label;
+      setSkip(found.label.trim());
+      onAddressChange(found.label);
     }
+    if (!municipality(before.city)) onCityChange(match);
+    setCandidate(null);
+    onLocationChange(point);
+    setHint(`Dirección aproximada: ${found.label} · ${match}. Revisa el número y las entrecalles.`);
+  }
+
+  function clearPin() {
+    revision.current++;
+    reverse.current?.abort();
+    setCandidate(null);
+    setHint("Pin quitado. Se conserva la dirección escrita.");
+    onLocationChange(null);
+  }
+
+  function useMapMunicipality() {
     if (
-      before.city === current.current.city &&
-      (!municipality(before.city) || before.city === auto.current.city)
-    ) {
-      auto.current.city = match;
-      onCityChange(match);
-    }
-    const mismatch =
-      current.current.city !== before.city ||
-      (!selected &&
-        municipality(before.city) &&
-        municipality(before.city) !== match &&
-        before.city !== auto.current.city);
+      !visibleCandidate?.mismatch ||
+      !isCurrentDeliveryDraft(visibleCandidate.before, current.current)
+    )
+      return;
+    const { point, mismatch } = visibleCandidate;
+    // Explicit confirmation changes only municipality, never the typed street or apartment.
+    onCityChange(mismatch.area);
+    onLocationChange(point);
+    setCandidate(null);
     setHint(
-      `Dirección aproximada: ${place.label} · ${match}. ${mismatch ? "Revisa que el municipio y el pin coincidan." : "Confirma el pin, número y entrecalles."}`,
+      `Dirección aproximada: ${mismatch.label} · ${mismatch.area}. Se conserva la calle escrita.`,
     );
   }
 
@@ -212,15 +231,21 @@ export function DeliveryLocation({
       </View>
       {open || wide ? (
         <MapPicker
-          value={location ?? null}
+          value={visibleCandidate?.point ?? location ?? null}
           onChange={(point) => void choose(point)}
           height={wide ? 280 : 320}
           showSearch={false}
         />
       ) : null}
+      {visibleCandidate?.mismatch ? (
+        <Button title={`Usar ${visibleCandidate.mismatch.area}`} onPress={useMapMunicipality} />
+      ) : null}
+      {visibleCandidate || location ? (
+        <Button title="Quitar pin" variant="secondary" onPress={clearPin} />
+      ) : null}
       {hint ? (
         <Text accessibilityLiveRegion="polite" style={{ color: colors.icon }}>
-          {location || /fuera|comprobada/.test(hint)
+          {visibleCandidate || location || /fuera|quitado/.test(hint)
             ? hint
             : "Confirma la dirección colocando el punto en el mapa."}
         </Text>
