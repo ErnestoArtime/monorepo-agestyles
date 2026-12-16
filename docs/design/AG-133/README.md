@@ -1,5 +1,13 @@
 # AG-133 · Tienda web
 
+## Producción · 16 de diciembre
+
+En [Tienda](https://tienda.eav-labs.com/?filtro=todos) se agregó un sombrero, se aumentó a dos y se recargó la página. Después se redujo a uno y se retiró. La cantidad coincidió con la API en cada paso.
+
+![Dos sombreros tras recargar el carrito real de invitado](produccion.jpg)
+
+## Entorno de revisión
+
 Capturas de la compilación local en Chromium con catálogo público, carrito simulado y cuenta ficticia. El panel de Administración conserva su navegación.
 
 ## Compra sin iniciar sesión
