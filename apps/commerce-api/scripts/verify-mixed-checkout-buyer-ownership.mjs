@@ -248,6 +248,10 @@ assert.deepEqual(
   [orders[0].id],
   "The authenticated buyer chat returns the requested owned order",
 );
+const shownReference = ownerChat.orders[0].label.match(/#(\d+)$/)?.[1];
+assert(shownReference, "The owned order has a display reference");
+const byReference = await askChat(`Estado de mi pedido #${shownReference}`, ownerToken);
+assert.deepEqual(byReference.orders, ownerChat.orders);
 const otherChat = await askChat("Estado de mis pedidos", otherToken);
 assert.equal(otherChat.orders, undefined, "A separate synthetic buyer sees no orders");
 

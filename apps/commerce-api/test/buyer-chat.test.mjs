@@ -17,7 +17,7 @@ const deps = {
     assert.deepEqual(orderFilters(buyerId, lookup), {
       customer_id: buyerId,
       is_draft_order: false,
-      ...(lookup.id ? { id: lookup.id } : { display_id: 17 }),
+      ...(lookup.id ? { id: lookup.id } : { display_id: "17" }),
     });
     return buyerId === "cus_owner" && lookup.reference === 17
       ? [

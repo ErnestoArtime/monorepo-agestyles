@@ -54,7 +54,7 @@ export function orderFilters(buyerId: string, lookup: OrderLookup) {
     customer_id: buyerId,
     is_draft_order: false,
     ...(lookup.id ? { id: lookup.id } : {}),
-    ...(lookup.reference ? { display_id: lookup.reference } : {}),
+    ...(lookup.reference ? { display_id: String(lookup.reference) } : {}),
   };
 }
 
