@@ -10,6 +10,7 @@ import {
   customAccentPairs,
   normalizeHexColor,
   templateAccentPairs,
+  accentPairsFor,
   effectiveCard,
   fitTemplate,
   isDefaultTemplate,
@@ -93,5 +94,15 @@ assert.ok(templateAccentPairs(brand));
 assert.equal(readStoreTemplate({ ...chosen, accent: "propio", color: "#ffff00" }).accent, "azul");
 assert.equal(readStoreTemplate({ ...chosen, accent: "propio", color: "#0a5c8e" }).color, "#0a5c8e");
 assert.ok(!isDefaultTemplate({ ...DEFAULT_TEMPLATE, accent: "propio", color: "#0a5c8e" }));
+
+// AG-125: the Tienda app tints its store page with the same pairs as the Catálogo.
+assert.equal(accentPairsFor(DEFAULT_TEMPLATE), null);
+for (const accent of ["verde", "granate"] as const) {
+  const pairs = accentPairsFor({ ...DEFAULT_TEMPLATE, accent });
+  assert.ok(pairs);
+  assert.ok(contrastRatio(pairs.light.action, pairs.light.onAction) >= 4.5);
+  assert.ok(contrastRatio(pairs.dark.action, pairs.dark.onAction) >= 4.5);
+}
+assert.deepEqual(accentPairsFor(brand), templateAccentPairs(brand));
 
 console.log("store-template: ok");

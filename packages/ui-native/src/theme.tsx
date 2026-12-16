@@ -52,9 +52,30 @@ function useWebScrollbars(scheme: ColorScheme) {
   }, [scheme]);
 }
 
+/** A store's own action colors (AG-125), one pair per scheme; absent means the app's own. */
+export type UiAccentPairs = Record<ColorScheme, { action: string; onAction: string }>;
+const AccentContext = createContext<UiAccentPairs | null>(null);
+
+/** Tints the primary action (buttons, links) of everything inside with a store's accent. */
+export function UiAccent({
+  pairs,
+  children,
+}: {
+  pairs: UiAccentPairs | null;
+  children: React.ReactNode;
+}) {
+  return <AccentContext.Provider value={pairs}>{children}</AccentContext.Provider>;
+}
+
 export function useUiTheme() {
   const scheme = useContext(SchemeContext);
-  return { scheme, color: colors[scheme], spacing, radius };
+  const accent = useContext(AccentContext)?.[scheme];
+  const base = colors[scheme];
+  // `actionHover` follows the accent too, so a pressed button does not flash the app's blue.
+  const color = accent
+    ? { ...base, action: accent.action, actionHover: accent.action, onAction: accent.onAction }
+    : base;
+  return { scheme, color, spacing, radius };
 }
 
 export type UiTheme = ReturnType<typeof useUiTheme>;

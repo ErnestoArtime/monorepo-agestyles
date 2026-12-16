@@ -198,6 +198,23 @@ export function templateAccentPairs(template: StoreTemplate): AccentPairs | null
   }
 }
 
+/** The fixed accents' pairs, the same ones the Catálogo draws in `seller-pages.css`. Azul is the app's own. */
+const FIXED_ACCENT_PAIRS: Partial<Record<Accent, AccentPairs>> = {
+  verde: {
+    light: { action: "#1f6b45", onAction: "#ffffff" },
+    dark: { action: "#7fd1a1", onAction: "#10251a" },
+  },
+  granate: {
+    light: { action: "#8f2a3a", onAction: "#ffffff" },
+    dark: { action: "#f0a3ae", onAction: "#2a1015" },
+  },
+};
+
+/** Pairs to tint the Tienda app with: fixed accent or brand color; null keeps the app's blue. */
+export function accentPairsFor(template: StoreTemplate): AccentPairs | null {
+  return templateAccentPairs(template) ?? FIXED_ACCENT_PAIRS[template.accent] ?? null;
+}
+
 /** What is stored, tolerating anything: unknown or missing values fall back to the default. */
 export function readStoreTemplate(stored: unknown): StoreTemplate {
   const raw = (stored && typeof stored === "object" ? stored : {}) as Record<string, unknown>;

@@ -15,9 +15,10 @@ import { ProductDetail } from "../../../../components/product-detail";
 import { FollowStoreButton, StoreAlertSwitch } from "../../../../components/follow-store-button";
 import { StoreInfoPanel } from "../../../../components/store-info-panel";
 import { useFollows } from "../../../../context/follows-context";
+import { useStoreTemplate } from "../../../../hooks/use-store-template";
 import { HomeCarousel, openBannerLink } from "../../../../components/home-carousel";
 import { FeaturedRow } from "../../../../components/featured-row";
-import { PillGroup, SearchField, useAndroidTracking } from "@agestyles/ui-native";
+import { PillGroup, SearchField, UiAccent, useAndroidTracking } from "@agestyles/ui-native";
 import { AndroidAppLink } from "../../../../components/android-app-link";
 import { WebFooter } from "../../../../components/web-footer";
 import { CONTENT_MAX, useResponsive } from "../../../../hooks/use-responsive";
@@ -58,7 +59,7 @@ export default function HomeScreen() {
   const colors = Colors[colorScheme ?? "light"];
   const { selectedRegion, loading: regionLoading, error: regionError, reloadRegions } = useRegion();
   const router = useRouter();
-  const { isWideWeb, columns } = useResponsive();
+  const { isWideWeb, columns: gridColumns } = useResponsive();
   const follows = useFollows();
   // Quick view: a bottom sheet on phones, a centred dialog in a wide browser; both link to the page.
   const openProduct = (product: HttpTypes.StoreProduct) => setSheetProductId(product.id);
@@ -296,6 +297,9 @@ export default function HomeScreen() {
 
   // The marketplace home, or the store's own banners and featured products on its page.
   const homeSellerId = menuFilter?.kind === "tienda" ? menuFilter.seller : null;
+  // The look the store chose for its page (AG-125): accent, header and card shape.
+  const look = useStoreTemplate(homeSellerId);
+  const columns = look.horizontal ? Math.max(1, Math.floor(gridColumns / 2)) : gridColumns;
   const regionId = selectedRegion?.id;
   // Only clear content when changing storefront. A refresh keeps the current slide mounted.
   useEffect(() => {
@@ -415,360 +419,385 @@ export default function HomeScreen() {
   // without the home hero.
 
   return (
-    <View style={[styles.container, { backgroundColor: colors.background }]}>
-      <FlatList
-        data={products}
-        key={`grid-${columns}`}
-        keyExtractor={(item) => item.id}
-        numColumns={columns}
-        columnWrapperStyle={[styles.row, isWideWeb && styles.wide]}
-        initialNumToRender={6}
-        maxToRenderPerBatch={6}
-        windowSize={5}
-        removeClippedSubviews={true}
-        ListHeaderComponent={
-          <View
-            style={[
-              styles.header,
-              isListing && !isWideWeb && !storeProfile && { paddingTop: 16 },
-              isWideWeb && [styles.wide, styles.wideHeader],
-            ]}
-          >
-            {isListing && (isWideWeb || storeProfile) ? (
-              <View style={styles.listingHeader}>
-                {isWideWeb && (
-                  <TouchableOpacity
-                    accessibilityRole="link"
-                    onPress={backHome}
-                    style={styles.listingBack}
-                  >
-                    <Icon name="arrowLeft" size={16} color={colors.tint} />
-                    <Text style={[styles.listingBackText, { color: colors.tint }]}>Inicio</Text>
-                  </TouchableOpacity>
-                )}
-                {storeProfile ? (
-                  <>
-                    <View
-                      style={[
-                        styles.storeHero,
-                        { backgroundColor: colors.cardBackground, borderColor: colors.border },
-                      ]}
+    <UiAccent pairs={look.accent}>
+      <View style={[styles.container, { backgroundColor: colors.background }]}>
+        <FlatList
+          data={products}
+          key={`grid-${columns}`}
+          keyExtractor={(item) => item.id}
+          numColumns={columns}
+          columnWrapperStyle={[styles.row, isWideWeb && styles.wide]}
+          initialNumToRender={6}
+          maxToRenderPerBatch={6}
+          windowSize={5}
+          removeClippedSubviews={true}
+          ListHeaderComponent={
+            <View
+              style={[
+                styles.header,
+                isListing && !isWideWeb && !storeProfile && { paddingTop: 16 },
+                isWideWeb && [styles.wide, styles.wideHeader],
+              ]}
+            >
+              {isListing && (isWideWeb || storeProfile) ? (
+                <View style={styles.listingHeader}>
+                  {isWideWeb && (
+                    <TouchableOpacity
+                      accessibilityRole="link"
+                      onPress={backHome}
+                      style={styles.listingBack}
                     >
-                      {storeProfile.banner ? (
-                        <View
-                          style={[
-                            styles.storeCover,
-                            isWideWeb && styles.storeCoverWide,
-                            { backgroundColor: colors.surfaceMuted },
-                          ]}
-                        >
-                          <Image
-                            source={{
-                              uri: mediaVariant(storeProfile.banner, isWideWeb ? 1600 : 800),
-                            }}
-                            style={styles.fill}
-                            contentFit="cover"
-                            accessibilityIgnoresInvertColors
-                          />
-                        </View>
-                      ) : null}
-                      <View style={styles.storeIdentity}>
-                        <View style={styles.storeActions}>
+                      <Icon name="arrowLeft" size={16} color={colors.tint} />
+                      <Text style={[styles.listingBackText, { color: colors.tint }]}>Inicio</Text>
+                    </TouchableOpacity>
+                  )}
+                  {storeProfile ? (
+                    <>
+                      <View
+                        style={[
+                          styles.storeHero,
+                          { backgroundColor: colors.cardBackground, borderColor: colors.border },
+                        ]}
+                      >
+                        {storeProfile.banner ? (
                           <View
                             style={[
-                              styles.storeLogo,
-                              storeProfile.banner ? styles.overlap : null,
-                              {
-                                backgroundColor: colors.surfaceMuted,
-                                borderColor: colors.cardBackground,
-                              },
+                              styles.storeCover,
+                              isWideWeb && styles.storeCoverWide,
+                              { backgroundColor: colors.surfaceMuted },
                             ]}
                           >
-                            {storeProfile.logo ? (
-                              <Image
-                                source={{ uri: mediaVariant(storeProfile.logo, 400) }}
-                                style={styles.fill}
-                                contentFit="cover"
-                                accessibilityLabel={`Logo de ${storeProfile.name}`}
-                              />
-                            ) : (
-                              <Icon name="store" size={30} color={colors.tint} />
-                            )}
+                            <Image
+                              source={{
+                                uri: mediaVariant(storeProfile.banner, isWideWeb ? 1600 : 800),
+                              }}
+                              style={styles.fill}
+                              contentFit="cover"
+                              accessibilityIgnoresInvertColors
+                            />
                           </View>
-                          <FollowStoreButton
-                            store={{
-                              id: storeProfile.id,
-                              name: storeProfile.name,
-                              logo: storeProfile.logo,
-                            }}
-                          />
-                        </View>
-                        <Text
-                          accessibilityRole="header"
-                          style={[styles.storeName, { color: colors.text }]}
+                        ) : null}
+                        <View
+                          style={[
+                            styles.storeIdentity,
+                            look.header === "centrado" && styles.storeIdentityCentered,
+                          ]}
                         >
-                          {storeProfile.name}
-                        </Text>
-                        {storeProfile.description ? (
-                          <Text style={[styles.storeDescription, { color: colors.icon }]}>
-                            {storeProfile.description}
+                          <View
+                            style={[
+                              styles.storeActions,
+                              look.header === "centrado" && styles.storeActionsCentered,
+                            ]}
+                          >
+                            {look.header === "texto" ? null : (
+                              <View
+                                style={[
+                                  styles.storeLogo,
+                                  storeProfile.banner ? styles.overlap : null,
+                                  {
+                                    backgroundColor: colors.surfaceMuted,
+                                    borderColor: colors.cardBackground,
+                                  },
+                                ]}
+                              >
+                                {storeProfile.logo ? (
+                                  <Image
+                                    source={{ uri: mediaVariant(storeProfile.logo, 400) }}
+                                    style={styles.fill}
+                                    contentFit="cover"
+                                    accessibilityLabel={`Logo de ${storeProfile.name}`}
+                                  />
+                                ) : (
+                                  <Icon name="store" size={30} color={colors.tint} />
+                                )}
+                              </View>
+                            )}
+                            <FollowStoreButton
+                              store={{
+                                id: storeProfile.id,
+                                name: storeProfile.name,
+                                logo: storeProfile.logo,
+                              }}
+                            />
+                          </View>
+                          <Text
+                            accessibilityRole="header"
+                            style={[
+                              styles.storeName,
+                              { color: colors.text },
+                              look.header === "centrado" && styles.textCentered,
+                            ]}
+                          >
+                            {storeProfile.name}
                           </Text>
+                          {storeProfile.description ? (
+                            <Text
+                              style={[
+                                styles.storeDescription,
+                                { color: colors.icon },
+                                look.header === "centrado" && styles.textCentered,
+                              ]}
+                            >
+                              {storeProfile.description}
+                            </Text>
+                          ) : null}
+                        </View>
+                        {follows.isFollowing(storeProfile.id) ? (
+                          <View style={[styles.storeAlert, { borderColor: colors.border }]}>
+                            <StoreAlertSwitch
+                              store={{ id: storeProfile.id, name: storeProfile.name }}
+                            />
+                          </View>
                         ) : null}
                       </View>
-                      {follows.isFollowing(storeProfile.id) ? (
-                        <View style={[styles.storeAlert, { borderColor: colors.border }]}>
-                          <StoreAlertSwitch
-                            store={{ id: storeProfile.id, name: storeProfile.name }}
-                          />
-                        </View>
-                      ) : null}
-                    </View>
-                    <StoreInfoPanel sellerId={storeProfile.id} />
-                  </>
-                ) : (
-                  <Text
-                    accessibilityRole="header"
-                    style={[styles.listingTitle, { color: colors.text }]}
-                  >
-                    {listingTitle}
-                  </Text>
-                )}
-              </View>
-            ) : null}
-            {homeSellerId && banners.length ? (
-              <View style={[styles.carousel, styles.storeCarousel]}>
-                <HomeCarousel
-                  refreshing={refreshing}
-                  banners={banners}
-                  height={isWideWeb ? 320 : 200}
-                  onOpen={openBanner}
-                />
-              </View>
-            ) : null}
-            {isWideWeb || isListing ? null : (
-              <View style={[styles.betaNotice, { backgroundColor: colors.surfaceMuted }]}>
-                <Icon name="help" size={16} color={colors.tint} />
-                <Text style={[styles.betaCopy, { color: colors.text }]}>
-                  AgeStyles está en fase piloto. Los pedidos son reales; si algo falla, avísanos.
-                </Text>
-              </View>
-            )}
-            {isListing ? null : banners.length ? (
-              <>
-                <View style={styles.carousel}>
+                      <StoreInfoPanel sellerId={storeProfile.id} />
+                    </>
+                  ) : (
+                    <Text
+                      accessibilityRole="header"
+                      style={[styles.listingTitle, { color: colors.text }]}
+                    >
+                      {listingTitle}
+                    </Text>
+                  )}
+                </View>
+              ) : null}
+              {homeSellerId && banners.length ? (
+                <View style={[styles.carousel, styles.storeCarousel]}>
                   <HomeCarousel
                     refreshing={refreshing}
                     banners={banners}
-                    height={isWideWeb ? 380 : 220}
+                    height={isWideWeb ? 320 : 200}
                     onOpen={openBanner}
                   />
                 </View>
-                {isWideWeb ? null : <AndroidAppLink />}
-              </>
-            ) : (
-              <>
-                <View
-                  style={[
-                    styles.hero,
-                    isWideWeb && styles.heroWide,
-                    { backgroundColor: palette.nightBlue },
-                  ]}
-                >
-                  <View style={styles.heroCopy}>
-                    <Text
-                      style={[
-                        styles.heroTitle,
-                        isWideWeb && styles.heroTitleWide,
-                        { color: palette.white },
-                      ]}
-                    >
-                      Explora las tiendas
-                    </Text>
-                    <Text
-                      style={[
-                        styles.heroDescription,
-                        isWideWeb && styles.heroDescriptionWide,
-                        { color: palette.white },
-                      ]}
-                    >
-                      Compara precios y encuentra tu próxima compra.
-                    </Text>
-                    <TouchableOpacity
-                      accessibilityRole="button"
-                      onPress={() => router.setParams({ filtro: "todos" })}
-                      style={styles.heroButton}
-                    >
-                      <Text style={styles.heroLink}>
-                        Ver catálogo <Icon name="arrowRight" size={14} color={palette.nightBlue} />
-                      </Text>
-                    </TouchableOpacity>
+              ) : null}
+              {isWideWeb || isListing ? null : (
+                <View style={[styles.betaNotice, { backgroundColor: colors.surfaceMuted }]}>
+                  <Icon name="help" size={16} color={colors.tint} />
+                  <Text style={[styles.betaCopy, { color: colors.text }]}>
+                    AgeStyles está en fase piloto. Los pedidos son reales; si algo falla, avísanos.
+                  </Text>
+                </View>
+              )}
+              {isListing ? null : banners.length ? (
+                <>
+                  <View style={styles.carousel}>
+                    <HomeCarousel
+                      refreshing={refreshing}
+                      banners={banners}
+                      height={isWideWeb ? 380 : 220}
+                      onOpen={openBanner}
+                    />
                   </View>
-                  {products[0]?.thumbnail ? (
-                    <TouchableOpacity
-                      accessibilityRole="button"
-                      accessibilityLabel={"Ver " + products[0].title}
-                      onPress={() => openProduct(products[0])}
-                      style={[styles.heroImageFrame, isWideWeb && styles.heroImageFrameWide]}
-                    >
-                      <Image
-                        source={{ uri: mediaVariant(products[0].thumbnail, 800) }}
-                        style={[styles.heroImage, { backgroundColor: colors.imagePlaceholder }]}
-                        contentFit="cover"
-                        contentPosition="top"
-                      />
-                    </TouchableOpacity>
-                  ) : null}
-                </View>
-                {isWideWeb ? null : <AndroidAppLink />}
-              </>
-            )}
-            {(isListing && !homeSellerId) ||
-            debouncedSearch ||
-            activeFilterCount(panelFilters) ? null : (
-              <FeaturedRow
-                cards={featured}
-                tileWidth={isWideWeb ? 250 : 172}
-                onOpen={openProduct}
-              />
-            )}
-            <View style={[styles.searchArea, isWideWeb && styles.searchAreaWide]}>
-              <View style={styles.searchRow}>
-                <View style={styles.searchInput}>
-                  <SearchField
-                    value={searchTerm}
-                    onChangeText={setSearchTerm}
-                    placeholder="Buscar productos"
-                  />
-                </View>
-                <TouchableOpacity
-                  accessibilityRole="button"
-                  accessibilityLabel={
-                    activeFilterCount(panelFilters)
-                      ? `Filtros, ${activeFilterCount(panelFilters)} activos`
-                      : "Filtros"
-                  }
-                  onPress={() => setFiltersOpen(true)}
-                  style={[
-                    styles.filterButton,
-                    { borderColor: colors.border, backgroundColor: colors.cardBackground },
-                  ]}
-                >
-                  <Icon name="sliders" size={18} color={colors.text} />
-                  <Text style={[styles.filterText, { color: colors.text }]}>Filtros</Text>
-                  {activeFilterCount(panelFilters) ? (
-                    <View style={[styles.filterBadge, { backgroundColor: colors.tint }]}>
-                      <Text style={[styles.filterBadgeText, { color: colors.onTint }]}>
-                        {activeFilterCount(panelFilters)}
+                  {isWideWeb ? null : <AndroidAppLink />}
+                </>
+              ) : (
+                <>
+                  <View
+                    style={[
+                      styles.hero,
+                      isWideWeb && styles.heroWide,
+                      { backgroundColor: palette.nightBlue },
+                    ]}
+                  >
+                    <View style={styles.heroCopy}>
+                      <Text
+                        style={[
+                          styles.heroTitle,
+                          isWideWeb && styles.heroTitleWide,
+                          { color: palette.white },
+                        ]}
+                      >
+                        Explora las tiendas
                       </Text>
+                      <Text
+                        style={[
+                          styles.heroDescription,
+                          isWideWeb && styles.heroDescriptionWide,
+                          { color: palette.white },
+                        ]}
+                      >
+                        Compara precios y encuentra tu próxima compra.
+                      </Text>
+                      <TouchableOpacity
+                        accessibilityRole="button"
+                        onPress={() => router.setParams({ filtro: "todos" })}
+                        style={styles.heroButton}
+                      >
+                        <Text style={styles.heroLink}>
+                          Ver catálogo{" "}
+                          <Icon name="arrowRight" size={14} color={palette.nightBlue} />
+                        </Text>
+                      </TouchableOpacity>
                     </View>
-                  ) : null}
-                </TouchableOpacity>
+                    {products[0]?.thumbnail ? (
+                      <TouchableOpacity
+                        accessibilityRole="button"
+                        accessibilityLabel={"Ver " + products[0].title}
+                        onPress={() => openProduct(products[0])}
+                        style={[styles.heroImageFrame, isWideWeb && styles.heroImageFrameWide]}
+                      >
+                        <Image
+                          source={{ uri: mediaVariant(products[0].thumbnail, 800) }}
+                          style={[styles.heroImage, { backgroundColor: colors.imagePlaceholder }]}
+                          contentFit="cover"
+                          contentPosition="top"
+                        />
+                      </TouchableOpacity>
+                    ) : null}
+                  </View>
+                  {isWideWeb ? null : <AndroidAppLink />}
+                </>
+              )}
+              {(isListing && !homeSellerId) ||
+              debouncedSearch ||
+              activeFilterCount(panelFilters) ? null : (
+                <FeaturedRow
+                  cards={featured}
+                  tileWidth={isWideWeb ? 250 : 172}
+                  onOpen={openProduct}
+                />
+              )}
+              <View style={[styles.searchArea, isWideWeb && styles.searchAreaWide]}>
+                <View style={styles.searchRow}>
+                  <View style={styles.searchInput}>
+                    <SearchField
+                      value={searchTerm}
+                      onChangeText={setSearchTerm}
+                      placeholder="Buscar productos"
+                    />
+                  </View>
+                  <TouchableOpacity
+                    accessibilityRole="button"
+                    accessibilityLabel={
+                      activeFilterCount(panelFilters)
+                        ? `Filtros, ${activeFilterCount(panelFilters)} activos`
+                        : "Filtros"
+                    }
+                    onPress={() => setFiltersOpen(true)}
+                    style={[
+                      styles.filterButton,
+                      { borderColor: colors.border, backgroundColor: colors.cardBackground },
+                    ]}
+                  >
+                    <Icon name="sliders" size={18} color={colors.text} />
+                    <Text style={[styles.filterText, { color: colors.text }]}>Filtros</Text>
+                    {activeFilterCount(panelFilters) ? (
+                      <View style={[styles.filterBadge, { backgroundColor: colors.tint }]}>
+                        <Text style={[styles.filterBadgeText, { color: colors.onTint }]}>
+                          {activeFilterCount(panelFilters)}
+                        </Text>
+                      </View>
+                    ) : null}
+                  </TouchableOpacity>
+                </View>
+              </View>
+              {homeSellerId && storeSections.length ? (
+                // A store's page groups its products by its own sections.
+                <ScrollView
+                  horizontal
+                  showsHorizontalScrollIndicator={false}
+                  contentContainerStyle={styles.categoryList}
+                >
+                  <PillGroup
+                    accessibilityLabel="Secciones de la tienda"
+                    value={section ?? "__all__"}
+                    onChange={(value) => setSection(value === "__all__" ? null : value)}
+                    options={[
+                      { value: "__all__", label: "Todos los productos" },
+                      ...storeSections.map((entry) => ({ value: entry.id, label: entry.name })),
+                    ]}
+                  />
+                </ScrollView>
+              ) : categories.length > 0 && menuFilter?.kind !== "categoria" ? (
+                <ScrollView
+                  horizontal
+                  showsHorizontalScrollIndicator={false}
+                  contentContainerStyle={styles.categoryList}
+                >
+                  <PillGroup
+                    accessibilityLabel="Categorías"
+                    value={selectedCategory ?? "__all__"}
+                    onChange={(value) => setSelectedCategory(value === "__all__" ? null : value)}
+                    options={[{ value: "__all__", label: "Todos los productos" }, ...categories]}
+                  />
+                </ScrollView>
+              ) : null}
+              <View style={styles.sectionHeading}>
+                <Text style={[styles.sectionTitle, { color: colors.text }]}>
+                  {isListing
+                    ? "Productos"
+                    : searchTerm || selectedCategory
+                      ? "Resultados del catálogo"
+                      : "Descubre algo especial"}
+                </Text>
+                <Text style={[styles.resultCount, { color: colors.icon }]}>
+                  {loading ? "Buscando…" : `${count} ${count === 1 ? "producto" : "productos"}`}
+                </Text>
               </View>
             </View>
-            {homeSellerId && storeSections.length ? (
-              // A store's page groups its products by its own sections.
-              <ScrollView
-                horizontal
-                showsHorizontalScrollIndicator={false}
-                contentContainerStyle={styles.categoryList}
-              >
-                <PillGroup
-                  accessibilityLabel="Secciones de la tienda"
-                  value={section ?? "__all__"}
-                  onChange={(value) => setSection(value === "__all__" ? null : value)}
-                  options={[
-                    { value: "__all__", label: "Todos los productos" },
-                    ...storeSections.map((entry) => ({ value: entry.id, label: entry.name })),
-                  ]}
-                />
-              </ScrollView>
-            ) : categories.length > 0 && menuFilter?.kind !== "categoria" ? (
-              <ScrollView
-                horizontal
-                showsHorizontalScrollIndicator={false}
-                contentContainerStyle={styles.categoryList}
-              >
-                <PillGroup
-                  accessibilityLabel="Categorías"
-                  value={selectedCategory ?? "__all__"}
-                  onChange={(value) => setSelectedCategory(value === "__all__" ? null : value)}
-                  options={[{ value: "__all__", label: "Todos los productos" }, ...categories]}
-                />
-              </ScrollView>
-            ) : null}
-            <View style={styles.sectionHeading}>
-              <Text style={[styles.sectionTitle, { color: colors.text }]}>
-                {isListing
-                  ? "Productos"
-                  : searchTerm || selectedCategory
-                    ? "Resultados del catálogo"
-                    : "Descubre algo especial"}
-              </Text>
-              <Text style={[styles.resultCount, { color: colors.icon }]}>
-                {loading ? "Buscando…" : `${count} ${count === 1 ? "producto" : "productos"}`}
+          }
+          renderItem={({ item, index }) => (
+            <ProductCard
+              index={index}
+              product={item}
+              hideStore={!!homeSellerId}
+              onOpen={openProduct}
+              columns={columns}
+              directOfferId={directOffers.get(item.id)}
+            />
+          )}
+          contentContainerStyle={styles.listContent}
+          onEndReached={() => void loadMore()}
+          onEndReachedThreshold={0.6}
+          ListFooterComponent={
+            <>
+              {loadingMore ? (
+                <View style={styles.moreLoading}>
+                  <ActivityIndicator color={colors.tint} />
+                  <Text style={[styles.resultCount, { color: colors.icon }]}>Cargando más…</Text>
+                </View>
+              ) : null}
+              {isWideWeb ? <WebFooter /> : null}
+            </>
+          }
+          refreshControl={
+            <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.tint} />
+          }
+          ListEmptyComponent={
+            <View style={styles.emptyContainer}>
+              <Icon name="search" size={24} color={colors.icon} />
+              <Text style={[styles.emptyText, { color: colors.text }]}>
+                {isListing && !searchTerm && !activeFilterCount(panelFilters)
+                  ? "Ahora mismo no hay productos disponibles aquí. Vuelve pronto."
+                  : !debouncedSearch && !activeFilterCount(panelFilters)
+                    ? "Aún no hay productos disponibles"
+                    : "Ningún producto coincide con estos filtros"}
               </Text>
             </View>
-          </View>
-        }
-        renderItem={({ item, index }) => (
-          <ProductCard
-            index={index}
-            product={item}
-            hideStore={!!homeSellerId}
-            onOpen={openProduct}
-            columns={columns}
-            directOfferId={directOffers.get(item.id)}
-          />
-        )}
-        contentContainerStyle={styles.listContent}
-        onEndReached={() => void loadMore()}
-        onEndReachedThreshold={0.6}
-        ListFooterComponent={
-          <>
-            {loadingMore ? (
-              <View style={styles.moreLoading}>
-                <ActivityIndicator color={colors.tint} />
-                <Text style={[styles.resultCount, { color: colors.icon }]}>Cargando más…</Text>
-              </View>
-            ) : null}
-            {isWideWeb ? <WebFooter /> : null}
-          </>
-        }
-        refreshControl={
-          <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.tint} />
-        }
-        ListEmptyComponent={
-          <View style={styles.emptyContainer}>
-            <Icon name="search" size={24} color={colors.icon} />
-            <Text style={[styles.emptyText, { color: colors.text }]}>
-              {isListing && !searchTerm && !activeFilterCount(panelFilters)
-                ? "Ahora mismo no hay productos disponibles aquí. Vuelve pronto."
-                : !debouncedSearch && !activeFilterCount(panelFilters)
-                  ? "Aún no hay productos disponibles"
-                  : "Ningún producto coincide con estos filtros"}
-            </Text>
-          </View>
-        }
-      />
-      <FilterPanel
-        visible={filtersOpen}
-        filters={panelFilters}
-        onChange={changeFilters}
-        onClose={() => setFiltersOpen(false)}
-        categories={categories}
-        colors={facets.colors}
-        sizes={facets.sizes ?? []}
-        brands={facets.brands ?? []}
-        specifications={facets.specifications ?? []}
-        maxPriceHint={facets.max_price}
-        resultCount={count}
-      />
-      <ProductDetail
-        layout="sheet"
-        productId={sheetProductId}
-        onClose={() => setSheetProductId(null)}
-      />
-    </View>
+          }
+        />
+        <FilterPanel
+          visible={filtersOpen}
+          filters={panelFilters}
+          onChange={changeFilters}
+          onClose={() => setFiltersOpen(false)}
+          categories={categories}
+          colors={facets.colors}
+          sizes={facets.sizes ?? []}
+          brands={facets.brands ?? []}
+          specifications={facets.specifications ?? []}
+          maxPriceHint={facets.max_price}
+          resultCount={count}
+        />
+        <ProductDetail
+          layout="sheet"
+          productId={sheetProductId}
+          onClose={() => setSheetProductId(null)}
+        />
+      </View>
+    </UiAccent>
   );
 }
 
@@ -866,6 +895,9 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   overlap: { marginTop: -38 },
+  storeIdentityCentered: { alignItems: "center" },
+  storeActionsCentered: { flexDirection: "column", justifyContent: "center" },
+  textCentered: { textAlign: "center" },
   storeName: { fontSize: 22, fontWeight: "700", letterSpacing: -0.5 },
   storeLogo: {
     width: 60,

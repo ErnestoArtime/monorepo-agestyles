@@ -1,4 +1,4 @@
-export { UiThemeProvider, useUiTheme, type UiTheme } from "./theme";
+export { UiAccent, UiThemeProvider, useUiTheme, type UiAccentPairs, type UiTheme } from "./theme";
 export {
   AppSwitch,
   Button,
