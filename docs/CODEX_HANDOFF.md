@@ -3146,3 +3146,10 @@ Decisiones de Ernesto: color **libre con contraste AA validado**; dirección pro
 - **Desplegado:** `tienda.eav-labs.com` (`buyer-web`, contenedor `agestyles-buyer-web`) con `cfe4db0`. API y demás webs sin cambios. Comprobado: 200, sano, la página de «Demo · Moda Malecón» carga sin errores de página. Sin imagen anterior para vuelta atrás (no había etiqueta `latest`): reconstruir desde el commit previo.
 - **No hecho — OTA de Android:** AG-117 sigue «publicación bloqueada» (no acredita mínimo en binario ni ARM64; depende de AG-116). No publiqué OTA a teléfonos reales sin esa validación.
 - **Sin probar visualmente:** una tienda con color propio en la app de Tienda (la demo vuelve a azul); ni el aviso sin conexión.
+
+## 16 dic 2026 UTC · Codex · AG-132 · Memoria y compilaciones del VPS
+
+- Intervención autorizada. Segundo archivo de swap de 2 GiB activo y persistente, sin desactivar el anterior. Se verificaron ambos con swapon y systemctl. El disco quedó al 92 %.
+- Instalado el lanzador de `ff4f14a` en la cuenta del VPS y limitados los trabajadores de Gradle. Con flock ocupado esperaron Nx build --help, Expo export --help y gradlew --version. Las tres órdenes finalizaron con éxito tras liberarlo. Los ejecutables absolutos requieren invocación por vps-build. No se generaron APK.
+- Se copió isnet-general-use a su volumen, se probó sin red y se recreó solo background-remover con docker compose up -d --no-deps --pull never --no-build. En producción, entrada inválida 422, PNG con transparencia en 5,0 y 4,1 s, proceso de inferencia liberado y 15 MiB en reposo según docker stats. Tienda, Negocio, Catálogo, Descargas, actualizaciones y salud de la API con HTTP 200.
+- [Operación y reversión](runbooks/AG-132-memoria-vps.md). Falta confirmar CI y revisión de Claude.
