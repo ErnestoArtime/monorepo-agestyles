@@ -3153,3 +3153,9 @@ Decisiones de Ernesto: color **libre con contraste AA validado**; dirección pro
 - Instalado el lanzador de `ff4f14a` en la cuenta del VPS y limitados los trabajadores de Gradle. Con flock ocupado esperaron Nx build --help, Expo export --help y gradlew --version. Las tres órdenes finalizaron con éxito tras liberarlo. Los ejecutables absolutos requieren invocación por vps-build. No se generaron APK.
 - Se copió isnet-general-use a su volumen, se probó sin red y se recreó solo background-remover con docker compose up -d --no-deps --pull never --no-build. En producción, entrada inválida 422, PNG con transparencia en 5,0 y 4,1 s, proceso de inferencia liberado y 15 MiB en reposo según docker stats. Tienda, Negocio, Catálogo, Descargas, actualizaciones y salud de la API con HTTP 200.
 - [Operación y reversión](runbooks/AG-132-memoria-vps.md). Falta confirmar CI y revisión de Claude.
+
+## Turno 2026-12-16 — Codex · AG-133 Tienda web
+
+- En `a041256` se retiró la barra lateral permanente de compra y se agrupó la navegación en la cabecera. Mi cuenta usa navegación horizontal en escritorio. El selector de moneda queda centrado y las categorías sin submenú no llevan flecha.
+- Las tarjetas web reflejan la cantidad del carrito. Si hay varias líneas coincidentes se abre el carrito para elegir cuál cambiar.
+- Pasaron tipos, lint, seis pruebas del paquete y exportación web. En Chromium se verificó agregar, incrementar, decrementar y quitar con catálogo público y carrito simulado. La sesión de ejemplo no valida autenticación, pedidos ni direcciones. [Galería](design/AG-133/README.md). Sin despliegue. Pendientes CI y comprobación con carrito real.
