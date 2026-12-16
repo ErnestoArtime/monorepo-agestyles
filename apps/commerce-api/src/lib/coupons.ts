@@ -233,14 +233,18 @@ async function syncScope(scope: Scope, sellerId: string, promotionId: string) {
 
 type CartLine = { quantity: number; unit_price: number; offer_id: string | null };
 
-async function readCart(scope: Scope, cartId: string) {
+async function readCart(scope: Scope, cartId: string, actorId: string | null) {
   const { data } = await graphOf(scope).graph({
     entity: "cart",
-    fields: ["id", "customer_id", "email", "items.quantity", "items.unit_price", "items.metadata"],
+    fields: ["id", "customer_id", "customer.has_account", "email", "items.quantity", "items.unit_price", "items.metadata"],
     filters: { id: cartId },
   });
   const cart = data[0];
-  if (!cart) throw new MedusaError(MedusaError.Types.NOT_FOUND, "Cart not found.");
+  // Preserve Medusa’s capability-by-cart-ID model for guest carts, including guest email profiles.
+  // A missing customer relation is not proof that an attached account is a guest.
+  if (!cart || (cart.customer_id && cart.customer_id !== actorId && cart.customer?.has_account !== false)) {
+    throw new MedusaError(MedusaError.Types.NOT_FOUND, "Cart not found.");
+  }
   const lines: CartLine[] = ((cart.items as Row[]) ?? []).map((item) => ({
     quantity: Number(item.quantity ?? 0),
     unit_price: Number(item.unit_price ?? 0),
@@ -275,11 +279,11 @@ async function buyerUses(scope: Scope, cart: Row, stored: string): Promise<numbe
  * Applies the code the buyer typed to the cart: finds which store of the cart owns it, checks
  * its rules and lets Medusa discount that store's products.
  */
-export async function applyCoupon(scope: Scope, input: { cart_id: unknown; code: unknown }) {
+export async function applyCoupon(scope: Scope, input: { cart_id: unknown; code: unknown }, actorId: string | null) {
   const { normalizeCouponCode, storedCouponCode, checkCoupon, couponLabel } = await loadRules();
   if (typeof input.cart_id !== "string" || !input.cart_id) throw invalid("Falta el carrito.");
+  const { cart, lines } = await readCart(scope, input.cart_id, actorId);
   const code = await guard(() => normalizeCouponCode(input.code));
-  const { cart, lines } = await readCart(scope, input.cart_id);
 
   const offerIds = [...new Set(lines.map((line) => line.offer_id).filter(Boolean))] as string[];
   const { data: offers } = offerIds.length
@@ -330,8 +334,9 @@ export async function applyCoupon(scope: Scope, input: { cart_id: unknown; code:
 }
 
 /** Takes every coupon off the cart. */
-export async function removeCoupons(scope: Scope, cartId: unknown) {
+export async function removeCoupons(scope: Scope, cartId: unknown, actorId: string | null) {
   if (typeof cartId !== "string" || !cartId) throw invalid("Falta el carrito.");
+  await readCart(scope, cartId, actorId);
   await updateCartSellerPromotionsWorkflow(scope as MedusaContainer).run({
     input: {
       cart_id: cartId,
