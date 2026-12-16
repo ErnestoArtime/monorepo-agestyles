@@ -14,6 +14,7 @@ import { useRouter } from "expo-router";
 import React from "react";
 import { FlatList, StyleSheet, Text, View } from "react-native";
 import { buyerHref } from "../../../../config";
+import { Colors } from "../../../../constants/theme";
 import { useResponsive } from "../../../../hooks/use-responsive";
 
 /**
@@ -26,7 +27,8 @@ export default function CartScreen() {
     variant?: string;
     offer?: string;
   } | null>(null);
-  const { color } = useUiTheme();
+  const { color, scheme } = useUiTheme();
+  const canvas = Colors[scheme].background;
   const { isWideWeb } = useResponsive();
   const router = useRouter();
   const { cart, updateItemQuantity, removeItem, loading } = useCart();
@@ -36,7 +38,7 @@ export default function CartScreen() {
 
   if (!cart?.items?.length) {
     return (
-      <View style={[styles.empty, { backgroundColor: color.background }]}>
+      <View style={[styles.empty, { backgroundColor: canvas }]}>
         <View style={[styles.emptyMark, { backgroundColor: color.surface }]}>
           <Icon name="shoppingBag" size={32} color={color.action} />
         </View>
@@ -68,9 +70,7 @@ export default function CartScreen() {
   const units = cart.items.reduce((sum, item) => sum + item.quantity, 0);
 
   return (
-    <View
-      style={[styles.screen, isWideWeb && styles.screenWide, { backgroundColor: color.background }]}
-    >
+    <View style={[styles.screen, isWideWeb && styles.screenWide, { backgroundColor: canvas }]}>
       <FlatList
         style={isWideWeb ? styles.listWide : undefined}
         data={cart.items}

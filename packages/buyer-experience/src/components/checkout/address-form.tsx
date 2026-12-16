@@ -8,6 +8,7 @@ import {
   useToast,
   type MapPoint,
 } from "@agestyles/ui-native";
+import type { AddressErrors, AddressField } from "../../lib/delivery-validation";
 import { Colors } from "../../constants/theme";
 import { useColorScheme } from "../../hooks/use-color-scheme";
 import React, { useRef, useState } from "react";
@@ -31,6 +32,9 @@ interface AddressFormProps {
   onPhoneChange: (value: string) => void;
   /** Wide screen: fields and map side by side. */
   wide?: boolean;
+  validationGroup?: "shipping" | "billing";
+  errors?: AddressErrors;
+  onInputRef?: (field: AddressField, node: TextInput | null) => void;
 }
 
 /** Delivery address inside La Habana: who receives it, street, municipality and phone. */
@@ -48,6 +52,9 @@ export function AddressForm({
   onCityChange,
   onPhoneChange,
   wide = false,
+  validationGroup,
+  errors,
+  onInputRef,
 }: AddressFormProps) {
   const colorScheme = useColorScheme();
   const colors = Colors[colorScheme ?? "light"];
@@ -107,41 +114,67 @@ export function AddressForm({
     { color: colors.text, borderColor: colors.border, backgroundColor: colors.surfaceMuted },
   ];
 
+  const issueId = (name: AddressField) => `checkout-${validationGroup}-${name}-error`;
+  const feedback = (name: AddressField) =>
+    errors?.[name] ? (
+      <DeliveryFieldError id={issueId(name)} message={errors[name]} color={colors.error} />
+    ) : null;
+  const inputFeedback = (name: AddressField) =>
+    errors?.[name] ? { "aria-invalid": true, "aria-describedby": issueId(name) } : {};
+  const border = (name: AddressField) => errors?.[name] && { borderColor: colors.error };
+
   const fields = (
     <>
       <View style={styles.row}>
-        <TextInput
-          style={[field, styles.halfInput]}
-          placeholder="Nombre"
-          accessibilityLabel="Nombre"
-          placeholderTextColor={colors.icon}
-          value={firstName}
-          onChangeText={onFirstNameChange}
-          returnKeyType="next"
-          onSubmitEditing={() => lastNameRef.current?.focus()}
-        />
-        <TextInput
-          ref={lastNameRef}
-          style={[field, styles.halfInput]}
-          placeholder="Apellido"
-          accessibilityLabel="Apellido"
-          placeholderTextColor={colors.icon}
-          value={lastName}
-          onChangeText={onLastNameChange}
-          returnKeyType="next"
-          onSubmitEditing={() => addressRef.current?.focus()}
-        />
+        <View style={styles.halfInput}>
+          <TextInput
+            ref={(node) => onInputRef?.("firstName", node)}
+            {...inputFeedback("firstName")}
+            style={[field, border("firstName")]}
+            placeholder="Nombre"
+            accessibilityLabel="Nombre"
+            placeholderTextColor={colors.icon}
+            value={firstName}
+            onChangeText={onFirstNameChange}
+            returnKeyType="next"
+            onSubmitEditing={() => lastNameRef.current?.focus()}
+          />
+          {feedback("firstName")}
+        </View>
+        <View style={styles.halfInput}>
+          <TextInput
+            ref={(node) => {
+              lastNameRef.current = node;
+              onInputRef?.("lastName", node);
+            }}
+            {...inputFeedback("lastName")}
+            style={[field, border("lastName")]}
+            placeholder="Apellido"
+            accessibilityLabel="Apellido"
+            placeholderTextColor={colors.icon}
+            value={lastName}
+            onChangeText={onLastNameChange}
+            returnKeyType="next"
+            onSubmitEditing={() => addressRef.current?.focus()}
+          />
+          {feedback("lastName")}
+        </View>
       </View>
 
       <TextInput
-        ref={addressRef}
-        style={field}
+        ref={(node) => {
+          addressRef.current = node;
+          onInputRef?.("address", node);
+        }}
+        {...inputFeedback("address")}
+        style={[field, border("address")]}
         placeholder="Calle, número y entrecalles"
         accessibilityLabel="Dirección"
         placeholderTextColor={colors.icon}
         value={address}
         onChangeText={onAddressChange}
       />
+      {feedback("address")}
       {filledHint ? (
         <Text style={[styles.label, { color: colors.icon }]}>
           Dirección completada desde el mapa: revisa el número y añade las entrecalles.
@@ -156,9 +189,12 @@ export function AddressForm({
         strict
         placeholder="Escribe y elige el municipio"
         accessibilityLabel="Municipio de La Habana"
-        inputStyle={field}
+        inputStyle={[field, border("city")]}
+        inputRef={(node) => onInputRef?.("city", node)}
+        errorId={errors?.city ? issueId("city") : undefined}
         style={styles.comboSpace}
       />
+      {feedback("city")}
     </>
   );
   const map = (
@@ -197,7 +233,9 @@ export function AddressForm({
   const phoneField = (
     <>
       <TextInput
-        style={field}
+        ref={(node) => onInputRef?.("phone", node)}
+        {...inputFeedback("phone")}
+        style={[field, border("phone")]}
         placeholder="Número de teléfono"
         accessibilityLabel="Número de teléfono"
         placeholderTextColor={colors.icon}
@@ -206,6 +244,7 @@ export function AddressForm({
         keyboardType="phone-pad"
         returnKeyType="done"
       />
+      {feedback("phone")}
     </>
   );
 
@@ -231,7 +270,24 @@ export function AddressForm({
   );
 }
 
+export function DeliveryFieldError({
+  id,
+  message,
+  color,
+}: {
+  id: string;
+  message: string;
+  color: string;
+}) {
+  return (
+    <Text nativeID={id} style={[styles.error, { color }]}>
+      {message}
+    </Text>
+  );
+}
+
 const styles = StyleSheet.create({
+  error: { fontSize: 13, fontWeight: "600", marginTop: -7, marginBottom: 9 },
   comboSpace: { marginBottom: 0 },
   wideRow: { flexDirection: "row", gap: 20, alignItems: "flex-start" },
   wideFields: { flex: 1, minWidth: 0 },

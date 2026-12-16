@@ -40,6 +40,8 @@ export function ComboBox({
   inputStyle,
   style,
   placeholderTextColor,
+  inputRef,
+  errorId,
 }: {
   value: string;
   onChange: (value: string) => void;
@@ -51,6 +53,8 @@ export function ComboBox({
   inputStyle?: StyleProp<TextStyle>;
   style?: StyleProp<ViewStyle>;
   placeholderTextColor?: string;
+  inputRef?: (node: TextInput | null) => void;
+  errorId?: string;
 }) {
   const { color } = useUiTheme();
   const [open, setOpen] = useState(false);
@@ -157,7 +161,11 @@ export function ComboBox({
   return (
     <View style={[styles.wrap, open && styles.raised, style]}>
       <TextInput
-        ref={input}
+        ref={(node) => {
+          input.current = node;
+          inputRef?.(node);
+        }}
+        {...(errorId ? { "aria-invalid": true, "aria-describedby": errorId } : {})}
         value={value}
         onChangeText={(text) => {
           justChose.current = false;

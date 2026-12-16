@@ -21,6 +21,7 @@ import { useCustomer } from "../context/customer-context";
 import { useColorScheme } from "../hooks/use-color-scheme";
 import { useResponsive } from "../hooks/use-responsive";
 import { buyerPath, sdk } from "../config";
+import { deliveryErrors } from "../lib/delivery-validation";
 import { forgetAgentCode } from "../lib/agent-code";
 import { fieldsFromSaved, isSaved, useSavedAddresses, type AddressFields } from "../lib/addresses";
 import { rememberPurchase } from "../lib/purchase-confirmation";
@@ -54,6 +55,7 @@ export default function CheckoutScreen() {
 
   // Contact & Address state
   const [email, setEmail] = useState("");
+  const [deliveryValidationAttempt, setDeliveryValidationAttempt] = useState(0);
   const [shippingAddress, setShippingAddress] = useState<AddressFields>({
     firstName: "",
     lastName: "",
@@ -206,32 +208,18 @@ export default function CheckoutScreen() {
     setEmail((current) => current || customer?.email || "");
   }, [addressBook.addresses, customer?.email, cart]);
 
-  const handleDeliveryNext = async () => {
-    // Validate shipping address
-    if (
-      !email ||
-      !shippingAddress.firstName ||
-      !shippingAddress.lastName ||
-      !shippingAddress.address ||
-      !findMunicipality(shippingAddress.city) ||
-      !shippingAddress.phone
-    ) {
-      toast.show("Completa nombre, dirección, municipio y teléfono.", "error");
-      return;
-    }
+  const validation = deliveryErrors(
+    email,
+    shippingAddress,
+    billingAddress,
+    useSameForBilling,
+    findMunicipality,
+  );
 
-    // Validate billing address if different
-    if (!useSameForBilling) {
-      if (
-        !billingAddress.firstName ||
-        !billingAddress.lastName ||
-        !billingAddress.address ||
-        !findMunicipality(billingAddress.city) ||
-        !billingAddress.phone
-      ) {
-        toast.show("Completa la dirección de facturación y su municipio.", "error");
-        return;
-      }
+  const handleDeliveryNext = async () => {
+    if (validation.first) {
+      setDeliveryValidationAttempt((attempt) => attempt + 1);
+      return;
     }
 
     if (!cart) return;
@@ -265,7 +253,7 @@ export default function CheckoutScreen() {
           };
 
       await sdk.store.cart.update(cart.id, {
-        email,
+        email: email.trim(),
         shipping_address: shippingAddressData,
         billing_address: billingAddressData,
       });
@@ -416,6 +404,8 @@ export default function CheckoutScreen() {
         <View style={styles.content}>
           {currentStep === "delivery" && (
             <DeliveryStep
+              validation={validation}
+              validationAttempt={deliveryValidationAttempt}
               email={email}
               shippingAddress={shippingAddress}
               billingAddress={billingAddress}

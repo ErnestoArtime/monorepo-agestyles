@@ -1,7 +1,8 @@
-import { AddressForm } from "./address-form";
+import { AddressForm, DeliveryFieldError } from "./address-form";
 import type { GeoPoint } from "@agestyles/api-client/delivery";
 import { findMunicipality } from "@agestyles/api-client/havana";
 import { AppSwitch } from "@agestyles/ui-native";
+import type { deliveryErrors, DeliveryField } from "../../lib/delivery-validation";
 import { addressSummary, type SavedAddress } from "../../lib/addresses";
 import { Button } from "../ui/button";
 import { Colors } from "../../constants/theme";
@@ -33,6 +34,8 @@ interface Address {
 
 interface DeliveryStepProps {
   email: string;
+  validation: ReturnType<typeof deliveryErrors>;
+  validationAttempt: number;
   shippingAddress: Address;
   billingAddress: Address;
   useSameForBilling: boolean;
@@ -54,6 +57,8 @@ interface DeliveryStepProps {
 
 export function DeliveryStep({
   email,
+  validation,
+  validationAttempt,
   shippingAddress,
   billingAddress,
   useSameForBilling,
@@ -73,6 +78,32 @@ export function DeliveryStep({
   const colorScheme = useColorScheme();
   const colors = Colors[colorScheme ?? "light"];
   const scrollViewRef = useRef<ScrollView>(null);
+  const inputs = useRef<Partial<Record<DeliveryField, TextInput | null>>>({});
+  const first = useRef(validation.first);
+  first.current = validation.first;
+  const shown = validationAttempt > 0;
+  useEffect(() => {
+    if (!validationAttempt) return;
+    const frame = requestAnimationFrame(() => {
+      const name = first.current;
+      if (!name) return;
+      const field = inputs.current[name];
+      field?.focus();
+      if (Platform.OS === "web") {
+        (field as unknown as HTMLElement | null)?.scrollIntoView?.({ block: "nearest" });
+      } else {
+        const content = scrollViewRef.current?.getInnerViewRef();
+        if (!field || !content) return;
+        field.measureLayout(
+          content,
+          (_x, y) => scrollViewRef.current?.scrollTo({ y: Math.max(0, y - 16), animated: false }),
+          () => undefined,
+        );
+      }
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [validationAttempt]);
+
   const insets = useSafeAreaInsets();
   const [isKeyboardVisible, setKeyboardVisible] = useState(false);
 
@@ -88,7 +119,11 @@ export function DeliveryStep({
       (saved.first_name ?? "") === shippingAddress.firstName,
   );
   const showForm =
-    writingNew || !chosen || !findMunicipality(chosen.city) || !shippingAddress.phone;
+    writingNew ||
+    !chosen ||
+    !findMunicipality(chosen.city) ||
+    !shippingAddress.phone ||
+    (shown && Object.keys(validation.shippingErrors).length > 0);
 
   useEffect(() => {
     const keyboardWillShowListener = Keyboard.addListener(
@@ -133,11 +168,18 @@ export function DeliveryStep({
           </Text>
 
           <TextInput
+            ref={(node) => {
+              inputs.current.email = node;
+            }}
+            accessibilityLabel="Correo electrónico"
+            {...(shown && validation.emailError
+              ? { "aria-invalid": true, "aria-describedby": "checkout-email-error" }
+              : {})}
             style={[
               styles.input,
               {
                 color: colors.text,
-                borderColor: colors.border,
+                borderColor: shown && validation.emailError ? colors.error : colors.border,
                 backgroundColor: colors.cardBackground,
               },
             ]}
@@ -149,6 +191,13 @@ export function DeliveryStep({
             autoCapitalize="none"
             returnKeyType="next"
           />
+          {shown && validation.emailError ? (
+            <DeliveryFieldError
+              id="checkout-email-error"
+              message={validation.emailError}
+              color={colors.error}
+            />
+          ) : null}
 
           <Text
             style={[
@@ -213,6 +262,11 @@ export function DeliveryStep({
 
           {showForm ? (
             <AddressForm
+              validationGroup="shipping"
+              errors={shown ? validation.shippingErrors : undefined}
+              onInputRef={(field, node) => {
+                inputs.current[`shipping-${field}`] = node;
+              }}
               firstName={shippingAddress.firstName}
               lastName={shippingAddress.lastName}
               address={shippingAddress.address}
@@ -252,6 +306,11 @@ export function DeliveryStep({
               </Text>
 
               <AddressForm
+                validationGroup="billing"
+                errors={shown ? validation.billingErrors : undefined}
+                onInputRef={(field, node) => {
+                  inputs.current[`billing-${field}`] = node;
+                }}
                 firstName={billingAddress.firstName}
                 lastName={billingAddress.lastName}
                 address={billingAddress.address}
