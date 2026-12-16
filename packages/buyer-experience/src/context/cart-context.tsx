@@ -1,3 +1,4 @@
+import { addErrorMessage, quantityErrorMessage } from "../lib/cart-error";
 import { router } from "expo-router";
 import { createBuyerCartFeature } from "@agestyles/features-buyer/cart";
 import { useToast } from "@agestyles/ui-native";
@@ -182,8 +183,9 @@ export function CartProvider({ children }: { children: ReactNode }) {
         },
       );
     } catch (err) {
-      setError("No se pudo añadir el producto al carrito. Inténtalo de nuevo.");
-      toast.show("No se pudo añadir al carrito", "error");
+      const message = addErrorMessage(err, quantity);
+      setError(message);
+      toast.show(message, "error");
       throw err;
     } finally {
       setLoading(false);
@@ -200,7 +202,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
       const updatedCart = await cartFeature().updateItemQuantity(cart.id, itemId, quantity);
       setCart(updatedCart);
     } catch (err) {
-      toast.show("No se pudo actualizar la cantidad. Inténtalo de nuevo.", "error");
+      toast.show(quantityErrorMessage(err), "error");
       throw err;
     } finally {
       setLoading(false);

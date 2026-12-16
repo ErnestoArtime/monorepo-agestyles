@@ -98,9 +98,29 @@ export async function answerBuyerChat(
 ) {
   const plain = normalize(message);
   const id = message.match(/\border_[a-z0-9]{1,64}\b/i)?.[0];
-  const reference =
-    plain.match(/#\s*(\d{1,9})\b/)?.[1] ??
-    plain.match(/\b(?:pedido|orden)\s*(?:numero|nro\.?|no\.?)?\s+(\d{1,9})\b/)?.[1];
+  const orderContext = /\b(?:pedido|pedidos|orden|ordenes)\b/.test(plain);
+  const reference = orderContext
+    ? (plain.match(/#\s*(\d{1,9})\b/)?.[1] ??
+      plain.match(/\b(?:pedido|orden)\s*(?:numero|nro\.?|no\.?)?\s+(\d{1,9})\b/)?.[1])
+    : undefined;
+  if (/^\s*#?\s*\d{1,9}\s*[?.!]*\s*$/.test(plain)) {
+    return {
+      answer:
+        "¿Es la referencia de un producto o el número de un pedido? Escribe el nombre del producto o «mi pedido» seguido del número.",
+    };
+  }
+  if (
+    !id &&
+    !reference &&
+    !/\b(?:mi|mis)\b/.test(plain) &&
+    /\bcomo\b.*\b(?:seguimiento|rastre\w*|ver el estado)\b/.test(plain) &&
+    orderContext
+  ) {
+    return {
+      answer:
+        "Para hacer seguimiento, entra en Mi cuenta, abre Mis pedidos y selecciona la compra para ver su estado y los envíos.",
+    };
+  }
   const orderIntent =
     Boolean(id || reference) ||
     /\b(?:mis pedidos|mi pedido|mi orden|pedidos|seguimiento|rastrear|comprobante|estado del pedido)\b/.test(
@@ -162,7 +182,15 @@ export async function answerBuyerChat(
   }
 
   const words = queryWords(message);
+  const productNumber = plain.match(/#\s*(\d{1,5})\b/)?.[1];
+  if (words.length && productNumber) words.push(productNumber);
   if (!words.length) {
+    if (/\b(?:cuesta|precio|cuanto|disponible|disponibilidad)\b/.test(plain)) {
+      return {
+        answer:
+          "¿De qué producto quieres saber el precio o la disponibilidad? Escribe su nombre o abre una de las fichas sugeridas para ver sus ofertas actuales.",
+      };
+    }
     return {
       answer:
         "Puedo ayudarte a buscar productos o consultar tus pedidos. Dime el nombre del producto o pregunta «¿Dónde está mi pedido?»",

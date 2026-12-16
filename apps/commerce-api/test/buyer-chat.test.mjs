@@ -94,3 +94,20 @@ const brief = await answerBuyerChat("Hola, ¿qué productos tienen?", null, deps
 assert.match(brief.answer, /nombre del producto/);
 assert.equal(orderCalls, 3);
 assert.equal(catalogCalls, 2);
+
+const describedModel = await answerBuyerChat("¿Tienen fusible #48?", null, {
+  ...deps,
+  async findProducts(queries) {
+    assert.equal(queries[0], "fusible 48");
+    return [];
+  },
+});
+assert.equal(describedModel.requiresLogin, undefined);
+const trackingHelp = await answerBuyerChat("¿Cómo hago seguimiento de pedidos?", null, deps);
+assert.match(trackingHelp.answer, /Mis pedidos/);
+assert.equal(trackingHelp.requiresLogin, undefined);
+const bareNumber = await answerBuyerChat("#48", "cus_owner", deps);
+assert.match(bareNumber.answer, /referencia de un producto o el número de un pedido/);
+const priceFollowUp = await answerBuyerChat("¿Y cuánto cuesta?", null, deps);
+assert.match(priceFollowUp.answer, /Escribe su nombre/);
+assert.equal(orderCalls, 3);
