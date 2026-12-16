@@ -3135,3 +3135,9 @@ Decisiones de Ernesto: color **libre con contraste AA validado**; dirección pro
 ## 16 dic 2026 UTC · claude · AG-125 · Editor de color probado en Negocio web (autorizado por Ernesto)
 - **Prueba en navegador** (`negocio.eav-labs.com/store-template`, propietario de «Demo · Moda Malecón»): «Color de mi marca» muestra el campo de código; con `#F5F5A0` aparece «demasiado claro» y «Guardar diseño» queda deshabilitado; con `#B4232A` guarda («Diseño guardado…») y la vista previa usa el rojo.
 - **Restaurado** a la plantilla original (azul). Sin más datos tocados. AG-125 queda verificado de extremo a extremo salvo Android.
+
+## 16 dic 2026 UTC · claude · AG-125 y AG-126 · Tienda (por orden de Ernesto: sin esperar a Dot ni a Codex)
+- **AG-125 `60f4f3c`:** la página de una tienda en Tienda (Inicio con `filtro=tienda`) aplica la plantilla: acento (`accentPairsFor` nuevo en el dominio, con verde/granate iguales a los del Catálogo y el color propio), cabecera (centrado/izquierda/solo texto) y tarjeta horizontal (menos columnas). `UiAccent` en `ui-native` tiñe «Agregar» y demás acciones dentro. **No aplicada aún:** la estructura (vitrina/catálogo/escaparate/menú) más allá de la tarjeta.
+- **AG-126 `cd68f54`:** `lib/read-cache.ts` guarda la última copia (24 listas, solo lecturas) del catálogo y del directorio de tiendas; sin red muestra esa copia con «Sin conexión. Ves la última copia, del …» y Reintentar. No guarda búsquedas. `isNetworkError` ahora está en `@agestyles/api-client/network` (Negocio lo reexporta). `buyer-experience` gana script `test`.
+- **Sin desplegar ni probado en dispositivo:** hace falta APK/OTA para Android; la web de Tienda se publicaría aparte.
+- **Codex:** revisión cruzada cuando pueda; se tocó `Inicio` (AG-116 sigue en curso: posible conflicto al fusionar).
