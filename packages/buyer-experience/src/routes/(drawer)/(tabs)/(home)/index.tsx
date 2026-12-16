@@ -15,6 +15,9 @@ import { ProductDetail } from "../../../../components/product-detail";
 import { FollowStoreButton, StoreAlertSwitch } from "../../../../components/follow-store-button";
 import { StoreInfoPanel } from "../../../../components/store-info-panel";
 import { useFollows } from "../../../../context/follows-context";
+import { OfflineCopyNotice } from "../../../../components/offline-copy-notice";
+import { isNetworkError } from "@agestyles/api-client/network";
+import { loadReadCopy, saveReadCopy } from "../../../../lib/read-cache";
 import { useStoreTemplate } from "../../../../hooks/use-store-template";
 import { HomeCarousel, openBannerLink } from "../../../../components/home-carousel";
 import { FeaturedRow } from "../../../../components/featured-row";
@@ -78,6 +81,8 @@ export default function HomeScreen() {
   const [loadingMore, setLoadingMore] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // Set while the list on screen is the last saved copy, not a fresh answer (AG-126).
+  const [copyAt, setCopyAt] = useState<number | null>(null);
   const [reloadKey, setReloadKey] = useState(0);
   const [searchTerm, setSearchTerm] = useState("");
   const [debouncedSearch, setDebouncedSearch] = useState("");
@@ -252,9 +257,14 @@ export default function HomeScreen() {
     const id = ++requestId.current;
     setLoading(true);
     setError(null);
+    // Searches are not kept: only the lists a buyer comes back to (home, categories, stores).
+    const { q: _search, ...listing } = query;
+    const copyKey = _search ? null : `catalog:${JSON.stringify(listing)}`;
     try {
       const page = await fetchCatalog({ ...query, offset: 0 });
       if (id !== requestId.current) return;
+      setCopyAt(null);
+      if (copyKey) void saveReadCopy(copyKey, page);
       setItems(page.products);
       setCount(page.count);
       setFacets(page.facets);
@@ -262,6 +272,20 @@ export default function HomeScreen() {
       setLoadedOnce(true);
     } catch (err) {
       if (id !== requestId.current) return;
+      const copy =
+        copyKey && isNetworkError(err)
+          ? await loadReadCopy<Awaited<ReturnType<typeof fetchCatalog>>>(copyKey)
+          : null;
+      if (id !== requestId.current) return;
+      if (copy) {
+        setItems(copy.data.products);
+        setCount(copy.data.count);
+        setFacets(copy.data.facets);
+        if (!query.categoryIds) setCategoryOptions(copy.data.facets.categories);
+        setCopyAt(copy.at);
+        setLoadedOnce(true);
+        return;
+      }
       console.error("Failed to fetch products:", err);
       setError("No se pudieron cargar los productos. Inténtalo de nuevo.");
     } finally {
@@ -439,6 +463,9 @@ export default function HomeScreen() {
                 isWideWeb && [styles.wide, styles.wideHeader],
               ]}
             >
+              {copyAt ? (
+                <OfflineCopyNotice at={copyAt} onRetry={() => void loadFirstPage()} />
+              ) : null}
               {isListing && (isWideWeb || storeProfile) ? (
                 <View style={styles.listingHeader}>
                   {isWideWeb && (

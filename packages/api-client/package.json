@@ -5,6 +5,7 @@
   "type": "module",
   "exports": {
     "./store": "./src/store.ts",
+    "./network": "./src/network.ts",
     "./offers": "./src/offers.ts",
     "./order-quotes": "./src/order-quotes.ts",
     "./manual-payments": "./src/manual-payments.ts",

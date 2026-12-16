@@ -8,6 +8,7 @@ import {
   type DirectoryStore,
 } from "@agestyles/api-client/store-directory";
 import type { HavanaMunicipality } from "@agestyles/api-client/havana";
+import { isNetworkError } from "@agestyles/api-client/network";
 import { Icon } from "@agestyles/icons";
 import { currentPosition, PressScale, Reveal, useToast, type MapPoint } from "@agestyles/ui-native";
 import { Colors } from "../../../constants/theme";
@@ -29,6 +30,8 @@ import {
   View,
 } from "react-native";
 import { CONTENT_MAX, useResponsive } from "../../../hooks/use-responsive";
+import { OfflineCopyNotice } from "../../../components/offline-copy-notice";
+import { loadReadCopy, saveReadCopy } from "../../../lib/read-cache";
 
 /**
  * Store directory, as in the legacy catalog's «Tiendas», which opens the store's products in the
@@ -45,6 +48,8 @@ export default function StoresScreen() {
   const [stores, setStores] = useState<DirectoryStore[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  // Set while the directory on screen is the last saved copy (AG-126).
+  const [copyAt, setCopyAt] = useState<number | null>(null);
   const [municipality, setMunicipality] = useState<HavanaMunicipality | null>(null);
   const [delivery, setDelivery] = useState(false);
   const [pickup, setPickup] = useState(false);
@@ -56,9 +61,18 @@ export default function StoresScreen() {
     setLoading(true);
     setError("");
     try {
-      setStores(await listStoreDirectory(sdk.client));
-    } catch {
-      setError("No se pudieron cargar las tiendas. Inténtalo de nuevo.");
+      const fresh = await listStoreDirectory(sdk.client);
+      setStores(fresh);
+      setCopyAt(null);
+      void saveReadCopy("store-directory", fresh);
+    } catch (cause) {
+      const copy = isNetworkError(cause)
+        ? await loadReadCopy<DirectoryStore[]>("store-directory")
+        : null;
+      if (copy) {
+        setStores(copy.data);
+        setCopyAt(copy.at);
+      } else setError("No se pudieron cargar las tiendas. Inténtalo de nuevo.");
     } finally {
       setLoading(false);
     }
@@ -118,6 +132,7 @@ export default function StoresScreen() {
       }
       ListHeaderComponent={
         <View style={styles.filters}>
+          {copyAt ? <OfflineCopyNotice at={copyAt} onRetry={() => void load()} /> : null}
           {error ? (
             <Pressable onPress={load} accessibilityRole="button" style={styles.message}>
               <Text style={styles.error}>{error}</Text>

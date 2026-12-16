@@ -14,7 +14,8 @@
     "./constants/*": "./src/constants/*.ts"
   },
   "scripts": {
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "test": "node --test test/*.test.ts"
   },
   "dependencies": {
     "@agestyles/api-client": "workspace:*",
