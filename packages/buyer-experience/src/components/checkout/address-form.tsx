@@ -1,18 +1,11 @@
-import { findMunicipality, HAVANA_MUNICIPALITIES } from "@agestyles/api-client/havana";
-import {
-  Button,
-  ComboBox,
-  MapPicker,
-  currentPosition,
-  reverseGeocode,
-  useToast,
-  type MapPoint,
-} from "@agestyles/ui-native";
+import { HAVANA_MUNICIPALITIES } from "@agestyles/api-client/havana";
+import { ComboBox, type MapPoint } from "@agestyles/ui-native";
+import { DeliveryLocation } from "./delivery-location";
 import { Colors } from "../../constants/theme";
 import { useColorScheme } from "../../hooks/use-color-scheme";
-import React, { useRef, useState } from "react";
+import React, { useRef } from "react";
 
-import { Linking, Platform, StyleSheet, Text, TextInput, View } from "react-native";
+import { Platform, StyleSheet, Text, TextInput, View } from "react-native";
 
 interface AddressFormProps {
   firstName: string;
@@ -53,55 +46,6 @@ export function AddressForm({
   const colors = Colors[colorScheme ?? "light"];
   const lastNameRef = useRef<TextInput>(null);
   const addressRef = useRef<TextInput>(null);
-  const municipality = findMunicipality(city) ?? "";
-  const toast = useToast();
-  const [mapOpen, setMapOpen] = useState(Boolean(location));
-  // What the map filled in last, so a later point can replace it without touching what the
-  // buyer typed by hand.
-  const autoStreet = useRef("");
-  const autoCity = useRef("");
-  const [filledHint, setFilledHint] = useState(false);
-  const lookup = useRef(0);
-
-  /** A point was chosen (map, search or own location): fill the street and the municipality. */
-  async function pointChosen(point: MapPoint) {
-    onLocationChange?.(point);
-    const ticket = ++lookup.current;
-    const found = await reverseGeocode(point);
-    if (!found || ticket !== lookup.current) return;
-    if (found.street && (!address.trim() || address === autoStreet.current)) {
-      autoStreet.current = found.street;
-      onAddressChange(found.street);
-      setFilledHint(true);
-    }
-    const match = findMunicipality(found.municipality);
-    if (match && (!municipality || city === autoCity.current)) {
-      autoCity.current = match;
-      onCityChange(match);
-      setFilledHint(true);
-    }
-  }
-
-  async function locateMe() {
-    const result = await currentPosition();
-    if (result.ok) {
-      setMapOpen(true);
-      toast.show("Ubicación colocada en el mapa.", "success");
-      await pointChosen({ lat: result.lat, lng: result.lng });
-      return;
-    }
-    toast.show(
-      result.reason === "unavailable"
-        ? "No se pudo obtener tu ubicación. Márcala en el mapa."
-        : result.reason === "blocked"
-          ? "El permiso de ubicación está bloqueado. Actívalo en los ajustes."
-          : "Necesitamos el permiso de ubicación para usar tu posición.",
-      "error",
-      result.reason === "blocked"
-        ? { label: "Ajustes", onPress: () => void Linking.openSettings().catch(() => undefined) }
-        : { label: "Reintentar", onPress: () => void locateMe() },
-    );
-  }
   const field = [
     styles.input,
     { color: colors.text, borderColor: colors.border, backgroundColor: colors.surfaceMuted },
@@ -140,18 +84,19 @@ export function AddressForm({
         accessibilityLabel="Dirección"
         placeholderTextColor={colors.icon}
         value={address}
-        onChangeText={onAddressChange}
+        onChangeText={(value) => {
+          if (location && value !== address) onLocationChange?.(null);
+          onAddressChange(value);
+        }}
       />
-      {filledHint ? (
-        <Text style={[styles.label, { color: colors.icon }]}>
-          Dirección completada desde el mapa: revisa el número y añade las entrecalles.
-        </Text>
-      ) : null}
 
       <Text style={[styles.label, { color: colors.icon }]}>Municipio de La Habana</Text>
       <ComboBox
         value={city}
-        onChange={onCityChange}
+        onChange={(value) => {
+          if (location && value !== city) onLocationChange?.(null);
+          onCityChange(value);
+        }}
         options={HAVANA_MUNICIPALITIES}
         strict
         placeholder="Escribe y elige el municipio"
@@ -161,39 +106,17 @@ export function AddressForm({
       />
     </>
   );
-  const map = (
-    <>
-      {onLocationChange ? (
-        <View style={styles.mapBox}>
-          <Text style={[styles.label, { color: colors.icon }]}>
-            Ubicación en el mapa (opcional). Algunas tiendas calculan la entrega por distancia.
-          </Text>
-          <View style={styles.mapActions}>
-            {wide ? null : (
-              <Button
-                title={mapOpen ? "Ocultar mapa" : "Marcar en el mapa"}
-                variant="secondary"
-                onPress={() => setMapOpen((value) => !value)}
-              />
-            )}
-            <Button title="Usar mi ubicación" variant="secondary" onPress={() => void locateMe()} />
-          </View>
-          {mapOpen || wide ? (
-            <MapPicker
-              value={location ?? null}
-              onChange={(point) => void pointChosen(point)}
-              height={wide ? 280 : 320}
-            />
-          ) : null}
-          {location ? (
-            <Text style={[styles.label, { color: colors.icon }]}>
-              Punto marcado. Puedes moverlo en el mapa.
-            </Text>
-          ) : null}
-        </View>
-      ) : null}
-    </>
-  );
+  const map = onLocationChange ? (
+    <DeliveryLocation
+      address={address}
+      city={city}
+      location={location}
+      wide={wide}
+      onLocationChange={onLocationChange}
+      onAddressChange={onAddressChange}
+      onCityChange={onCityChange}
+    />
+  ) : null;
   const phoneField = (
     <>
       <TextInput

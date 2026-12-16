@@ -80,7 +80,9 @@ function logFailedLogin(client, path, status) {
   );
 }
 
+const deliveryLocationPath = "/store/agestyles/delivery-location";
 const rules = [
+  ["POST", /^\/store\/agestyles\/delivery-location$/],
   ["GET", /^\/store\/(regions|offers|shipping-options|payment-providers)$/],
   ["GET", /^\/store\/(product-categories|sellers)$/],
   ["GET", /^\/store\/sellers\/sel_[a-z0-9]+$/i],
@@ -145,6 +147,96 @@ function reply(response, status, message, headers = {}) {
     ...headers,
   });
   response.end(JSON.stringify({ message }));
+}
+
+async function deliveryLocation(incoming, outgoing, corsHeaders) {
+  let body;
+  try {
+    if (!String(incoming.headers["content-type"] ?? "").startsWith("application/json")) {
+      return reply(outgoing, 415, "Se esperaba JSON.", corsHeaders);
+    }
+    let bytes = 0;
+    const chunks = [];
+    for await (const part of incoming) {
+      bytes += part.length;
+      if (bytes > 2048) return reply(outgoing, 413, "Consulta demasiado larga.", corsHeaders);
+      chunks.push(part);
+    }
+    body = JSON.parse(Buffer.concat(chunks).toString("utf8"));
+    if (!body || typeof body !== "object" || Array.isArray(body)) throw new Error();
+  } catch {
+    return reply(outgoing, 400, "Consulta de ubicación no válida.", corsHeaders);
+  }
+  const inBounds = (lat, lon) =>
+    Number.isFinite(lat) &&
+    Number.isFinite(lon) &&
+    lat >= 22.9 &&
+    lat <= 23.25 &&
+    lon >= -82.65 &&
+    lon <= -82.0;
+  const text = (value, max) => (typeof value === "string" ? value.trim().slice(0, max) : "");
+  const url = new URL("http://127.0.0.1:3108/api/v1/search/");
+  let point;
+  if (typeof body.query === "string" && !body.point) {
+    const query = body.query.trim();
+    // Contact info, links and delivery notes are not part of a street search.
+    if (query.length < 3 || query.length > 120 || /@|https?:|\d{7}|[\r\n]/i.test(query)) {
+      return reply(outgoing, 400, "Escribe solo la dirección que quieres buscar.", corsHeaders);
+    }
+    url.pathname += "suggest";
+    url.searchParams.set("q", query);
+    if (body.area !== undefined) {
+      const area = text(body.area, 80);
+      if (!/^[\p{L}0-9 ]+$/u.test(area))
+        return reply(outgoing, 400, "Municipio no válido.", corsHeaders);
+      url.searchParams.set("area", area);
+    }
+  } else if (!("query" in body) && inBounds(body.point?.lat, body.point?.lng)) {
+    point = body.point;
+    url.pathname += "reverse";
+    url.searchParams.set("lat", String(point.lat));
+    url.searchParams.set("lon", String(point.lng));
+  } else {
+    return reply(outgoing, 400, "Elige una ubicación de La Habana.", corsHeaders);
+  }
+
+  try {
+    // Fixed local URL, no forwarded cookies, headers, tokens, or user identifiers.
+    const response = await fetch(url, { signal: AbortSignal.timeout(3500), redirect: "error" });
+    if (!response.ok) {
+      return reply(
+        outgoing,
+        response.status === 429 ? 429 : 502,
+        "Ruta Habana no está disponible ahora.",
+        corsHeaders,
+      );
+    }
+    const result = await response.json();
+    const rows = point ? (result.place ? [result.place] : []) : result.places;
+    if (!Array.isArray(rows)) throw new Error();
+    const places = rows
+      .slice(0, 8)
+      .flatMap((row) => {
+        const lat = point?.lat ?? row?.lat;
+        const lng = point?.lng ?? row?.lon;
+        const label = text(row?.label ?? row?.name, 220);
+        const area = text(row?.area, 80);
+        const street = text(row?.street, 180);
+        if (!label || !area || !inBounds(lat, lng)) return [];
+        return [{ lat, lng, label, area, ...(street ? { street } : {}) }];
+      })
+      .slice(0, 5);
+    outgoing.writeHead(200, {
+      "content-type": "application/json",
+      "cache-control": "no-store",
+      ...securityHeaders,
+      ...corsHeaders,
+    });
+    outgoing.end(JSON.stringify({ places }));
+  } catch {
+    if (!outgoing.destroyed)
+      reply(outgoing, 502, "Ruta Habana no está disponible ahora.", corsHeaders);
+  }
 }
 
 createServer({ requestTimeout: 30_000, headersTimeout: 10_000 }, (incoming, outgoing) => {
@@ -242,12 +334,18 @@ createServer({ requestTimeout: 30_000, headersTimeout: 10_000 }, (incoming, outg
     if (attempts >= 10) return reply(outgoing, 429, "Retry in a minute", corsHeaders);
     receiptAttempts.set(client, attempts + 1);
   }
-  const maxBodyBytes = receiptUpload ? 6 * 1024 * 1024 : 65_536;
+  const maxBodyBytes =
+    path === deliveryLocationPath ? 2048 : receiptUpload ? 6 * 1024 * 1024 : 65_536;
   if (
     incoming.headers["transfer-encoding"] ||
     Number(incoming.headers["content-length"]) > maxBodyBytes
   ) {
     return reply(outgoing, 413, "Request body too large", corsHeaders);
+  }
+
+  if (path === deliveryLocationPath) {
+    void deliveryLocation(incoming, outgoing, corsHeaders);
+    return;
   }
 
   const headers = Object.fromEntries(
