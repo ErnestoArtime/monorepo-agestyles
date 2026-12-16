@@ -6,7 +6,7 @@ const acknowledgment = "No es factura ni comprobante de pago.";
 function printable(value: unknown) {
   return String(value ?? "")
     .normalize("NFC")
-    .replace(/[\u0000-\u001F\u007F-\u009F]/g, " ")
+    .replace(/\p{Cc}/gu, " ")
     .replace(/\s+/g, " ")
     .trim();
 }
