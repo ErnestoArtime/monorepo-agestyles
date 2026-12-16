@@ -14,7 +14,8 @@ jobs:
     runs-on: ubuntu-latest
     services:
       postgres:
-        image: postgres:17-alpine
+        # Same official image digests used by the last successful main run.
+        image: public.ecr.aws/docker/library/postgres@sha256:af0fdbc877fc571fd90e131fc083cd84b6ab35e2123a34192592c016cffb8428
         env:
           POSTGRES_USER: agestyles_lab
           POSTGRES_PASSWORD: 0123456789abcdef
@@ -27,7 +28,7 @@ jobs:
           --health-timeout 2s
           --health-retries 20
       redis:
-        image: redis:7-alpine
+        image: public.ecr.aws/docker/library/redis@sha256:7f7d30b7fdd09467bac58198a1f166dd69789d348d4fe859cccb20e0cf287fbe
         ports:
           - 16392:6379
         options: >-
@@ -95,14 +96,15 @@ jobs:
           } > "${env_file}"
           echo "path=${env_file}" >> "${GITHUB_OUTPUT}"
 
-      - name: Set up Docker Buildx
-        uses: docker/setup-buildx-action@v3
+      - name: Verify the runner's built-in Docker builder
+        run: docker buildx inspect default --bootstrap
 
       - name: Build Commerce API runtime image without publishing
         uses: docker/build-push-action@v6
         with:
           context: .
           file: ./apps/commerce-api/Dockerfile.public
+          builder: default
           push: false
           load: true
           tags: agestyles/commerce-api:ci
@@ -138,7 +140,7 @@ jobs:
       - name: Export disposable publishable key for HTTP role checks
         run: |
           set -euo pipefail
-          key="$(docker run --rm --network host postgres:17-alpine \
+          key="$(docker run --rm --network host public.ecr.aws/docker/library/postgres@sha256:af0fdbc877fc571fd90e131fc083cd84b6ab35e2123a34192592c016cffb8428 \
             psql 'postgres://agestyles_lab:0123456789abcdef@127.0.0.1:15472/agestyles_mercur_lab' \
             --no-psqlrc --tuples-only --no-align \
             --command "SELECT token FROM api_key WHERE type = 'publishable' AND revoked_at IS NULL ORDER BY created_at LIMIT 1")"
