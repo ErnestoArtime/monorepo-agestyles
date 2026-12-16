@@ -1,0 +1,57 @@
+#!/bin/bash
+# Install as vps-build with optional node/java symlinks in the VPS user's PATH.
+# Resolve the next executable without changing PATH for descendants.
+set -eu
+name=${0##*/}
+kind=manual
+case "$name" in
+  node|java)
+    real=
+    IFS=: read -r -a dirs <<< "$PATH"
+    for dir in "${dirs[@]}"; do
+      file=${dir:-.}/$name
+      if [[ -f $file && -x $file && ! $file -ef $0 ]]; then
+        real=$file
+        break
+      fi
+    done
+    [[ -n $real ]] || { echo "No se encontró $name en PATH" >&2; exit 127; }
+    kind=pass
+    if [[ $name == node ]]; then
+      case "${1:-}" in
+        */nx/bin/nx.js|*/.bin/nx|*/bin/nx|nx)
+          case "${2:-}" in
+            build|run-many|affected|*:build|*:build:*) kind=nx ;;
+            run) [[ ${3:-} == *:build* ]] && kind=nx ;;
+          esac ;;
+        */expo/bin/cli|*/@expo/cli/build/bin/cli|*/.bin/expo|*/bin/expo)
+          case "${2:-}" in
+            export|export:embed) kind=expo ;;
+            run:android) kind=android ;;
+          esac ;;
+      esac
+    elif [[ " $* " == *" org.gradle.wrapper.GradleWrapperMain "* ||
+            " $* " == *" org.gradle.launcher.GradleMain "* ||
+            " $* " == *" -jar "*"/gradle-wrapper.jar "* ]]; then
+      kind=android
+    fi
+    [[ $kind != pass ]] || exec "$real" "$@"
+    case $kind in
+      expo)
+        if [[ " $* " != *" --max-workers "* && " $* " != *" --max-workers="* ]]; then
+          set -- "$@" --max-workers 1
+        fi ;;
+    esac
+    set -- "$real" "$@" ;;
+  vps-build)
+    (( $# )) || { echo 'Uso: vps-build comando [argumentos...]' >&2; exit 2; } ;;
+  *) exit 2 ;;
+esac
+export NX_DAEMON=false NX_PARALLEL=1 NG_BUILD_MAX_WORKERS=2
+# Nested tools (e.g. Expo invoked by Gradle) already hold the same slot.
+if [[ ${VPS_BUILD_SLOT:-} == "$UID" ]]; then exec "$@"; fi
+lock="$HOME/.local/state/vps-build"
+mkdir -p -m 700 "$lock"
+export VPS_BUILD_SLOT=$UID
+echo "Compilación $kind en cola del VPS (una a la vez)." >&2
+exec /usr/bin/flock --close "$lock/slot" "$@"

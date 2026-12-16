@@ -95,18 +95,21 @@ services:
     restart: unless-stopped
 
   background-remover:
-    # Self-hosted background removal for AI Studio (AG-27): one model kept in memory, one
-    # photo at a time, loopback only. Pinned to the image digest measured on 18 nov 2026.
+    # AG-132: only the listener stays resident. Keep the model on disk across jobs.
     image: danielgatis/rembg@sha256:e2777d3b3f9ebcdaf32f2b167f6db8e3a4a07a4b49a3ac2e93f0c89a55e29644
     entrypoint: ["python", "/app/background-remover.py"]
     environment:
       MODEL: isnet-general-use
+      # Alpha matting is unused. Skip its Numba compilation on a cold start.
+      NUMBA_DISABLE_JIT: "1"
+      OMP_NUM_THREADS: "2"
+      OPENBLAS_NUM_THREADS: "1"
       PORT: "19089"
     network_mode: host
     mem_limit: 2500m
     volumes:
       - ../../tools/scripts/background-remover.py:/app/background-remover.py:ro
-      - background-models:/root/.u2net
+      - background-models:/root/.rembg/models
     restart: unless-stopped
 
   media-public:

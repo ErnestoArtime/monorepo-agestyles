@@ -1,23 +1,25 @@
-"""Background removal for AgeStyles AI Studio (AG-27).
-
-Loads one rembg model once and serves POST /remove (image bytes in, PNG with transparency
-out) and GET /health on 127.0.0.1 only. Requests are handled one at a time so memory stays
-bounded on the shared VPS.
-"""
+"""Loopback HTTP listener. One short-lived inference process per valid photo."""
 
 import io
 import os
-import time
+import subprocess
+import sys
 from http.server import BaseHTTPRequestHandler, HTTPServer
 
 from PIL import Image
-from rembg import new_session, remove
 
 MAX_BYTES = 8 * 1024 * 1024
 MAX_EDGE = 2048
-started = time.time()
-session = new_session(os.environ.get("MODEL", "isnet-general-use"))
-print(f"model ready in {time.time() - started:.1f}s", flush=True)
+
+
+def infer():
+    image = Image.open(io.BytesIO(sys.stdin.buffer.read(MAX_BYTES)))
+    image.thumbnail((MAX_EDGE, MAX_EDGE))
+    # Keep native libraries and ONNX allocations out of the resident listener.
+    from rembg import new_session, remove
+
+    session = new_session(os.environ.get("MODEL", "isnet-general-use"))
+    remove(image, session=session).save(sys.stdout.buffer, "PNG", optimize=True)
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -29,17 +31,25 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
 
     def do_POST(self):
-        length = int(self.headers.get("content-length") or 0)
+        try:
+            length = int(self.headers.get("content-length") or 0)
+        except ValueError:
+            length = 0
         if self.path != "/remove" or length <= 0 or length > MAX_BYTES:
             self.send_response(400)
             self.end_headers()
             return
         try:
-            image = Image.open(io.BytesIO(self.rfile.read(length)))
-            image.thumbnail((MAX_EDGE, MAX_EDGE))
-            output = io.BytesIO()
-            remove(image, session=session).save(output, "PNG", optimize=True)
-            body = output.getvalue()
+            payload = self.rfile.read(length)
+            if len(payload) != length:
+                raise ValueError("incomplete body")
+            body = subprocess.run(
+                [sys.executable, __file__, "--infer"],
+                input=payload, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+                timeout=105, check=True,
+            ).stdout
+            if not body.startswith(b"\x89PNG\r\n\x1a\n"):
+                raise ValueError("invalid output")
         except Exception as error:  # invalid image or model failure
             print(f"remove failed: {type(error).__name__}", flush=True)
             self.send_response(422)
@@ -52,4 +62,8 @@ class Handler(BaseHTTPRequestHandler):
         self.wfile.write(body)
 
 
-HTTPServer(("127.0.0.1", int(os.environ.get("PORT", "19089"))), Handler).serve_forever()
+if __name__ == "__main__":
+    if sys.argv[1:] == ["--infer"]:
+        infer()
+    else:
+        HTTPServer(("127.0.0.1", int(os.environ.get("PORT", "19089"))), Handler).serve_forever()
