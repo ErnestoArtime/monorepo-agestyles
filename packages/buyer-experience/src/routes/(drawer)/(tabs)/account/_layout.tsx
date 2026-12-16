@@ -55,6 +55,7 @@ export default function AccountLayout() {
         name="register"
         options={{
           title: "Crear cuenta",
+          headerShown: !isWideWeb,
           ...(isWideWeb ? { contentStyle: webFormStyle(colors.background) } : {}),
         }}
       />
@@ -62,6 +63,7 @@ export default function AccountLayout() {
         name="forgot-password"
         options={{
           title: "Recuperar contraseña",
+          headerShown: !isWideWeb,
           ...(isWideWeb ? { contentStyle: webFormStyle(colors.background) } : {}),
         }}
       />

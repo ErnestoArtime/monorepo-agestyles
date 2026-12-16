@@ -81,8 +81,8 @@ function RootNavigation() {
                         <Stack
                           screenOptions={{
                             ...(reduced ? { animation: "none" as const } : {}),
-                            // Wide browsers: a page heading under the website top bar, not a second app bar.
-                            ...webPageHeaderOption(isWideWeb),
+                            // These standalone routes do not render the website's navigation.
+                            ...webPageHeaderOption(isWideWeb, { showBack: true }),
                             // In a browser the bar above the page belongs to the browser; Android Chrome still
                             // reports a top safe-area inset, which doubled the header height (AG-24).
                             ...(Platform.OS === "web" ? { headerStatusBarHeight: 0 } : {}),
