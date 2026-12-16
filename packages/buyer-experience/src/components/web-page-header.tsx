@@ -6,7 +6,7 @@ import { useColorScheme } from "../hooks/use-color-scheme";
 import { CONTENT_MAX } from "../hooks/use-responsive";
 
 type HeaderProps = {
-  options: { title?: string };
+  options: { title?: string; headerBackVisible?: boolean };
   route: { name: string };
   back?: unknown;
   navigation: { goBack(): void; canGoBack(): boolean };
@@ -14,13 +14,20 @@ type HeaderProps = {
 
 /**
  * In a wide browser a screen's header is a page heading, not a second app bar under the
- * website top bar: title aligned with the content, no background or border, and «Volver»
- * when there is somewhere to go back to.
+ * website top bar: title aligned with the content, no background or border.
+ * Only standalone flows without that navigation opt into a «Volver» control.
  */
-export function WebPageHeader({ options, route, back, navigation }: HeaderProps) {
+export function WebPageHeader({
+  options,
+  route,
+  back,
+  navigation,
+  showBack = false,
+}: HeaderProps & { showBack?: boolean }) {
   const colors = Colors[useColorScheme() ?? "light"];
   const title = options.title ?? route.name;
-  const canGoBack = Boolean(back) && navigation.canGoBack();
+  const canGoBack =
+    showBack && options.headerBackVisible !== false && Boolean(back) && navigation.canGoBack();
   return (
     <View style={[styles.host, { backgroundColor: colors.background }]}>
       <View style={styles.inner}>
@@ -55,12 +62,14 @@ export function webFormStyle(backgroundColor: string): ViewStyle {
 }
 
 /** Screen option: use the page heading in wide browsers, the app header elsewhere. */
-export function webPageHeaderOption(isWideWeb: boolean) {
-  return isWideWeb ? { header: (props: HeaderProps) => <WebPageHeader {...props} /> } : {};
+export function webPageHeaderOption(isWideWeb: boolean, { showBack = false } = {}) {
+  return isWideWeb
+    ? { header: (props: HeaderProps) => <WebPageHeader {...props} showBack={showBack} /> }
+    : {};
 }
 
 const styles = StyleSheet.create({
-  host: { paddingTop: 24, paddingBottom: 4 },
+  host: { paddingTop: 12, paddingBottom: 4 },
   inner: {
     width: "100%",
     maxWidth: CONTENT_MAX,

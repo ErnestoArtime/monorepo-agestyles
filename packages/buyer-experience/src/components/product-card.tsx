@@ -14,6 +14,8 @@ import { Platform, StyleSheet, Text, useWindowDimensions, View } from "react-nat
 import { cardQuantity } from "../lib/card-quantity";
 import { buyerHref, buyerPath } from "../config";
 
+const CARD_RADIUS = 16;
+
 interface ProductCardProps {
   product: HttpTypes.StoreProduct;
   /** Opens the product in the catalog's bottom sheet; without it, opens the product page. */
@@ -38,6 +40,7 @@ export const ProductCard = React.memo(function ProductCard({
 }: ProductCardProps) {
   const { cart, addToCart, updateItemQuantity, removeItem, loading } = useCart();
   const web = Platform.OS === "web";
+  const contentPadding = web ? 9 : 7;
   const { quantity, lineId } = cardQuantity(
     web ? cart?.items : undefined,
     product.id,
@@ -140,6 +143,10 @@ export const ProductCard = React.memo(function ProductCard({
               : null
           }
           imageUrl={imageUrl}
+          edgeToEdge={{
+            cornerRadius: CARD_RADIUS - (web ? 1 : StyleSheet.hairlineWidth),
+            contentPadding,
+          }}
           onPress={open}
           accessory={
             <PressScale
@@ -171,7 +178,12 @@ export const ProductCard = React.memo(function ProductCard({
             </PressScale>
           }
         />
-        <View style={styles.actions}>
+        <View
+          style={[
+            styles.actions,
+            { paddingHorizontal: contentPadding, paddingBottom: contentPadding },
+          ]}
+        >
           {quantity > 0 ? (
             lineId ? (
               <View
@@ -262,8 +274,8 @@ export const ProductCard = React.memo(function ProductCard({
 
 const styles = StyleSheet.create({
   cell: { flex: 1, padding: 6 },
-  panel: { flex: 1, borderRadius: 16, borderWidth: StyleSheet.hairlineWidth, padding: 7 },
-  webPanel: { borderWidth: 1, boxShadow: "0 3px 9px rgba(20,46,74,0.08)", padding: 9 },
+  panel: { flex: 1, borderRadius: CARD_RADIUS, borderWidth: StyleSheet.hairlineWidth },
+  webPanel: { borderWidth: 1, boxShadow: "0 3px 9px rgba(20,46,74,0.08)" },
   counter: {
     flex: 1,
     minHeight: 44,

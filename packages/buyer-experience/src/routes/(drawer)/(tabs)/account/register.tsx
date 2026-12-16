@@ -5,6 +5,7 @@ import { Button } from "../../../../components/ui/button";
 import { Colors } from "../../../../constants/theme";
 import { useCustomer } from "../../../../context/customer-context";
 import { useColorScheme } from "../../../../hooks/use-color-scheme";
+import { useResponsive } from "../../../../hooks/use-responsive";
 import { Link, Redirect, router, useLocalSearchParams } from "expo-router";
 import { useState } from "react";
 import { KeyboardAvoidingView, Platform, ScrollView, Text, View } from "react-native";
@@ -22,6 +23,7 @@ export default function RegisterScreen() {
   const { intent } = useLocalSearchParams<{ intent?: string }>();
   const onboarding = merchantOnboardingHref(intent);
   const { register } = useCustomer();
+  const { isWideWeb } = useResponsive();
   const colorScheme = useColorScheme();
   const colors = Colors[colorScheme ?? "light"];
   const [firstName, setFirstName] = useState("");
@@ -67,36 +69,43 @@ export default function RegisterScreen() {
       style={[styles.flex, { backgroundColor: colors.background }]}
       behavior={Platform.OS === "ios" ? "padding" : undefined}
     >
-      <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-        <AccessPanel icon="user">
+      <ScrollView
+        contentContainerStyle={[styles.content, isWideWeb && styles.compactContent]}
+        keyboardShouldPersistTaps="handled"
+      >
+        <AccessPanel icon="user" compact={isWideWeb}>
           <View style={styles.intro}>
             <Text accessibilityRole="header" style={[styles.title, { color: colors.text }]}>
               Crea tu cuenta
             </Text>
             <Text style={[styles.description, { color: colors.icon }]}>
-              {onboarding
-                ? "Usarás esta cuenta para guardar el borrador y consultar el estado de tu tienda."
-                : "Tus compras se guardarán aquí cuando hagas compras mientras estás conectado."}
+              Guarda y consulta tus pedidos desde tu cuenta.
             </Text>
           </View>
 
-          <View style={styles.form}>
-            <FormField
-              label="Nombre"
-              value={firstName}
-              onChangeText={setFirstName}
-              autoComplete="given-name"
-              textContentType="givenName"
-              returnKeyType="next"
-            />
-            <FormField
-              label="Apellido"
-              value={lastName}
-              onChangeText={setLastName}
-              autoComplete="family-name"
-              textContentType="familyName"
-              returnKeyType="next"
-            />
+          <View style={[styles.form, isWideWeb && styles.compactForm]}>
+            <View style={isWideWeb ? styles.nameColumns : styles.form}>
+              <View style={isWideWeb && styles.nameColumn}>
+                <FormField
+                  label="Nombre"
+                  value={firstName}
+                  onChangeText={setFirstName}
+                  autoComplete="given-name"
+                  textContentType="givenName"
+                  returnKeyType="next"
+                />
+              </View>
+              <View style={isWideWeb && styles.nameColumn}>
+                <FormField
+                  label="Apellido"
+                  value={lastName}
+                  onChangeText={setLastName}
+                  autoComplete="family-name"
+                  textContentType="familyName"
+                  returnKeyType="next"
+                />
+              </View>
+            </View>
             <FormField
               label="Correo electrónico"
               value={email}
