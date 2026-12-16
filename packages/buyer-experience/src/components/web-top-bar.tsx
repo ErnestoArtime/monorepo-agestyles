@@ -392,7 +392,7 @@ const createStyles = (colors: (typeof Colors)[keyof typeof Colors]) =>
     bar: {
       position: "relative",
       zIndex: 10,
-      backgroundColor: colors === Colors.light ? "#172D47" : colors.cardBackground,
+      backgroundColor: colors === Colors.light ? colors.tint : colors.cardBackground,
       borderBottomColor: colors.border,
       borderBottomWidth: StyleSheet.hairlineWidth,
     },
