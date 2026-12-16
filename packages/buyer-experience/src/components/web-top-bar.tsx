@@ -1,7 +1,16 @@
 import { Icon, type IconName } from "@agestyles/icons";
-import { usePathname, useRouter, type Href } from "expo-router";
+import { SearchField } from "@agestyles/ui-native";
+import { useGlobalSearchParams, usePathname, useRouter, type Href } from "expo-router";
 import React, { useEffect, useMemo, useState } from "react";
-import { Platform, Pressable, StyleSheet, Text, View } from "react-native";
+import {
+  Platform,
+  Pressable,
+  ScrollView,
+  useWindowDimensions,
+  StyleSheet,
+  Text,
+  View,
+} from "react-native";
 import { BrandLockup } from "./brand-lockup";
 import { CurrencySwitch } from "./currency-switch";
 import { NotificationHeaderBell } from "./notification-header-bell";
@@ -10,7 +19,7 @@ import { useCart } from "../context/cart-context";
 import { useCustomer } from "../context/customer-context";
 import { useThemePreference, type ThemePreference } from "../context/theme-preference";
 import { useColorScheme } from "../hooks/use-color-scheme";
-import { CONTENT_MAX } from "../hooks/use-responsive";
+import { CONTENT_MAX, useResponsive } from "../hooks/use-responsive";
 import { useTopCategories } from "../hooks/use-top-categories";
 import { buyerExit, buyerHref, buyerPath, buyerPathname } from "../config";
 
@@ -40,21 +49,32 @@ export function WebTopBar() {
   const { customer, logout } = useCustomer();
   const { preference, setPreference } = useThemePreference();
   const categories = useTopCategories();
-  const [categoriesOpen, setCategoriesOpen] = useState(false);
-  const [accountOpen, setAccountOpen] = useState(false);
-
-  // Escape closes the categories menu, as in any website dropdown.
+  const { width } = useResponsive();
+  const { height } = useWindowDimensions();
+  const compact = width < (exit ? 1240 : 1170);
+  const { filtro, ids } = useGlobalSearchParams<{ filtro?: string; ids?: string }>();
+  const [menu, setMenu] = useState<"search" | "categories" | "account" | null>(null);
+  const categoriesOpen = menu === "categories";
+  const [query, setQuery] = useState("");
+  const accountOpen = menu === "account";
   useEffect(() => {
-    if (!(categoriesOpen || accountOpen) || Platform.OS !== "web" || typeof window === "undefined")
-      return;
+    if (Platform.OS !== "web" || typeof window === "undefined") return;
     const onKey = (event: KeyboardEvent) => {
-      if (event.key !== "Escape") return;
-      setCategoriesOpen(false);
-      setAccountOpen(false);
+      const field = event.target as HTMLElement | null;
+      if (event.key === "Escape") {
+        setMenu(null);
+      } else if (
+        ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") ||
+        (event.key === "/" && !field?.matches("input,textarea,[contenteditable=true]"))
+      ) {
+        event.preventDefault();
+        setMenu("search");
+      }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [accountOpen, categoriesOpen]);
+  }, []);
+  useEffect(() => setMenu(null), [pathname, filtro, ids]);
 
   const customerName = [customer?.first_name, customer?.last_name].filter(Boolean).join(" ");
   const customerInitials = (
@@ -67,12 +87,12 @@ export function WebTopBar() {
       : (customer?.email?.[0] ?? "?")
   ).toUpperCase();
   const openAccount = (target: Href) => {
-    setAccountOpen(false);
+    setMenu(null);
     router.push(target);
   };
 
   const openCategory = (category: (typeof categories)[number]) => {
-    setCategoriesOpen(false);
+    setMenu(null);
     router.push({
       pathname: buyerPath(HOME),
       params: { filtro: "categoria", nombre: category.name, ids: category.ids.join(",") },
@@ -84,11 +104,16 @@ export function WebTopBar() {
   const link = (label: string, href: Href, active: boolean) => (
     <Pressable
       key={label}
-      onPress={() => router.push(href)}
+      onPress={() => {
+        setMenu(null);
+        router.push(href);
+      }}
       accessibilityRole="link"
       style={({ hovered, pressed }: { hovered?: boolean; pressed: boolean }) => [
         styles.link,
-        (hovered || pressed) && { backgroundColor: colors.surfaceMuted },
+        compact && { paddingHorizontal: 5 },
+        active && styles.activeLink,
+        (hovered || pressed) && { backgroundColor: "#FFFFFF1C" },
       ]}
     >
       <Text style={[styles.linkText, active && styles.linkActive]}>{label}</Text>
@@ -103,23 +128,27 @@ export function WebTopBar() {
   ) => (
     <Pressable
       key={label}
-      onPress={onPress}
+      onPress={() => {
+        setMenu(null);
+        onPress();
+      }}
       accessibilityRole="button"
       accessibilityLabel={label}
       style={({ hovered, pressed }: { hovered?: boolean; pressed: boolean }) => [
         styles.action,
-        (hovered || pressed) && { backgroundColor: colors.surfaceMuted },
+        compact && { minWidth: 34, paddingHorizontal: 4 },
+        (hovered || pressed) && { backgroundColor: "#FFFFFF1C" },
       ]}
     >
       <View>
-        <Icon name={icon} size={20} color={colors.text} />
+        <Icon name={icon} size={20} color="#FFFFFF" />
         {options.badge ? (
           <View style={styles.badge}>
             <Text style={styles.badgeText}>{options.badge > 99 ? "99+" : options.badge}</Text>
           </View>
         ) : null}
       </View>
-      {options.text ? <Text style={styles.actionText}>{options.text}</Text> : null}
+      {options.text && !compact ? <Text style={styles.actionText}>{options.text}</Text> : null}
     </Pressable>
   );
 
@@ -127,56 +156,66 @@ export function WebTopBar() {
 
   return (
     <View style={styles.bar} accessibilityRole="header">
-      {categoriesOpen || accountOpen ? (
+      {menu ? (
         // Click anywhere outside the menu to close it.
         <Pressable
           accessibilityLabel="Cerrar menú"
           onPress={() => {
-            setCategoriesOpen(false);
-            setAccountOpen(false);
+            setMenu(null);
           }}
           style={styles.backdrop}
         />
       ) : null}
       <View style={styles.inner}>
-        <View style={styles.row}>
+        <View style={[styles.row, compact && { gap: 6 }]}>
           <Pressable
-            onPress={() => router.push(buyerHref(HOME))}
+            onPress={() => {
+              setMenu(null);
+              router.push(buyerHref(HOME));
+            }}
             accessibilityRole="link"
             accessibilityLabel="AgeStyles, ir al inicio"
             style={styles.brand}
           >
-            <BrandLockup />
+            <BrandLockup ink="#FFFFFF" symbolOnly={width < 980 && (!!exit || !!customer)} />
           </Pressable>
           <View style={styles.nav} role="navigation">
-            {link("Inicio", buyerHref(HOME), atHome)}
+            {link("Inicio", buyerHref(HOME), atHome && !filtro)}
             {link(
-              "Todos los productos",
+              width < 1040 ? "Productos" : "Todos los productos",
               { pathname: buyerPath(HOME), params: { filtro: "todos" } } as Href,
-              false,
+              atHome && filtro === "todos",
             )}
             {categories.length ? (
               <View style={styles.dropdownHost}>
                 <Pressable
-                  onPress={() => setCategoriesOpen((open) => !open)}
+                  onPress={() => setMenu(categoriesOpen ? null : "categories")}
                   accessibilityRole="button"
                   accessibilityLabel="Categorías"
                   accessibilityState={{ expanded: categoriesOpen }}
                   style={({ hovered, pressed }: { hovered?: boolean; pressed: boolean }) => [
                     styles.link,
                     styles.dropdownTrigger,
+                    compact && { paddingHorizontal: 5 },
+                    atHome && filtro === "categoria" && styles.activeLink,
                     (hovered || pressed || categoriesOpen) && {
-                      backgroundColor: colors.surfaceMuted,
+                      backgroundColor: "#FFFFFF1C",
                     },
                   ]}
                 >
                   <Text style={[styles.linkText, categoriesOpen && styles.linkActive]}>
                     Categorías
                   </Text>
-                  <Icon name="chevronDown" size={16} color={colors.icon} />
+                  <Icon name="chevronDown" size={16} color="#CEE0F0" />
                 </Pressable>
                 {categoriesOpen ? (
-                  <View style={styles.dropdown} accessibilityLabel="Categorías de productos">
+                  <ScrollView
+                    style={[
+                      styles.dropdown,
+                      { maxHeight: Math.min(540, Math.max(140, height - 100)) },
+                    ]}
+                    accessibilityLabel="Categorías de productos"
+                  >
                     {categories.map((category) => (
                       <Pressable
                         key={category.id}
@@ -188,17 +227,19 @@ export function WebTopBar() {
                         ]}
                       >
                         <Text style={styles.dropdownText}>{category.name}</Text>
-                        <Icon name="chevronRight" size={16} color={colors.icon} />
+                        {atHome && filtro === "categoria" && ids?.split(",")[0] === category.id ? (
+                          <Icon name="check" size={16} color={colors.tint} />
+                        ) : null}
                       </Pressable>
                     ))}
-                  </View>
+                  </ScrollView>
                 ) : null}
               </View>
             ) : null}
             {link(
               "Novedades",
               { pathname: buyerPath(HOME), params: { filtro: "novedades" } } as Href,
-              false,
+              atHome && filtro === "novedades",
             )}
             {link("Tiendas", buyerHref("/stores"), pathname.startsWith("/stores"))}
           </View>
@@ -207,9 +248,35 @@ export function WebTopBar() {
               ? // Inside Negocio (AG-31): back to the managed store, keeping both sessions.
                 action(exit.label, "store", () => router.replace(exit.href), { text: exit.label })
               : null}
+            <View style={styles.dropdownHost}>
+              {action("Buscar productos", "search", () =>
+                setMenu(menu === "search" ? null : "search"),
+              )}
+              {menu === "search" ? (
+                <View
+                  style={[
+                    styles.dropdown,
+                    { right: -60, left: undefined, width: 340, padding: 10 },
+                  ]}
+                >
+                  <SearchField
+                    autoFocus
+                    placeholder="Buscar productos"
+                    value={query}
+                    onChangeText={setQuery}
+                    onSubmitEditing={() => {
+                      setMenu(null);
+                      router.push(
+                        buyerHref({ pathname: HOME, params: { filtro: "todos", q: query.trim() } }),
+                      );
+                    }}
+                  />
+                </View>
+              ) : null}
+            </View>
             <CurrencySwitch compact />
             {action(theme.label, theme.icon, () => setPreference(theme.next))}
-            <NotificationHeaderBell />
+            <NotificationHeaderBell ink="#FFFFFF" />
             {action("Favoritos", "heart", () =>
               router.push(buyerHref("/(drawer)/(tabs)/favorites") as Href),
             )}
@@ -218,8 +285,7 @@ export function WebTopBar() {
               <View style={styles.dropdownHost}>
                 <Pressable
                   onPress={() => {
-                    setCategoriesOpen(false);
-                    setAccountOpen((open) => !open);
+                    setMenu(accountOpen ? null : "account");
                   }}
                   accessibilityRole="button"
                   accessibilityLabel={`Tu cuenta: ${customerName || customer.email}`}
@@ -227,17 +293,19 @@ export function WebTopBar() {
                   style={({ hovered, pressed }: { hovered?: boolean; pressed: boolean }) => [
                     styles.action,
                     (hovered || pressed || accountOpen) && {
-                      backgroundColor: colors.surfaceMuted,
+                      backgroundColor: "#FFFFFF1C",
                     },
                   ]}
                 >
                   <View style={styles.avatar}>
                     <Text style={styles.avatarText}>{customerInitials}</Text>
                   </View>
-                  <Text style={styles.actionText} numberOfLines={1}>
-                    {customer.first_name || "Mi cuenta"}
-                  </Text>
-                  <Icon name="chevronDown" size={16} color={colors.icon} />
+                  {!compact && (
+                    <Text style={[styles.actionText, { maxWidth: 88 }]} numberOfLines={1}>
+                      {customer.first_name || "Mi cuenta"}
+                    </Text>
+                  )}
+                  {!compact && <Icon name="chevronDown" size={16} color="#CEE0F0" />}
                 </Pressable>
                 {accountOpen ? (
                   <View style={[styles.dropdown, styles.accountMenu]}>
@@ -282,7 +350,7 @@ export function WebTopBar() {
                     <View style={styles.menuSeparator} />
                     <Pressable
                       onPress={() => {
-                        setAccountOpen(false);
+                        setMenu(null);
                         void logout().catch(() => undefined);
                       }}
                       accessibilityRole="button"
@@ -324,7 +392,7 @@ const createStyles = (colors: (typeof Colors)[keyof typeof Colors]) =>
     bar: {
       position: "relative",
       zIndex: 10,
-      backgroundColor: colors.cardBackground,
+      backgroundColor: colors === Colors.light ? "#172D47" : colors.cardBackground,
       borderBottomColor: colors.border,
       borderBottomWidth: StyleSheet.hairlineWidth,
     },
@@ -335,24 +403,25 @@ const createStyles = (colors: (typeof Colors)[keyof typeof Colors]) =>
       paddingHorizontal: 16,
       zIndex: 30,
     },
-    row: { minHeight: 64, flexDirection: "row", alignItems: "center", gap: 24 },
+    row: { minHeight: 68, flexDirection: "row", alignItems: "center", gap: 14 },
     brand: { paddingVertical: 8 },
     nav: { flexDirection: "row", alignItems: "center", gap: 4, flex: 1 },
-    link: { minHeight: 40, paddingHorizontal: 12, borderRadius: 8, justifyContent: "center" },
-    linkText: { color: colors.icon, fontSize: 15, fontWeight: "500" },
-    linkActive: { color: colors.text, fontWeight: "700" },
+    link: { minHeight: 40, paddingHorizontal: 9, borderRadius: 8, justifyContent: "center" },
+    activeLink: { backgroundColor: "#FFFFFF20" },
+    linkText: { color: "#D4E1EF", fontSize: 14, fontWeight: "500" },
+    linkActive: { color: "#FFFFFF", fontWeight: "700" },
     actions: { flexDirection: "row", alignItems: "center", gap: 4 },
     action: {
       minHeight: 40,
       minWidth: 40,
-      paddingHorizontal: 10,
+      paddingHorizontal: 7,
       borderRadius: 8,
       flexDirection: "row",
       alignItems: "center",
       justifyContent: "center",
       gap: 8,
     },
-    actionText: { color: colors.text, fontSize: 14, fontWeight: "500" },
+    actionText: { color: "#FFFFFF", fontSize: 14, fontWeight: "500" },
     badge: {
       position: "absolute",
       top: -6,
@@ -361,11 +430,11 @@ const createStyles = (colors: (typeof Colors)[keyof typeof Colors]) =>
       height: 18,
       paddingHorizontal: 4,
       borderRadius: 9,
-      backgroundColor: colors.tint,
+      backgroundColor: "#D5E6F7",
       alignItems: "center",
       justifyContent: "center",
     },
-    badgeText: { color: colors.onTint, fontSize: 11, fontWeight: "700" },
+    badgeText: { color: "#17283D", fontSize: 11, fontWeight: "700" },
     dropdownHost: { position: "relative", zIndex: 30 },
     dropdownTrigger: { flexDirection: "row", alignItems: "center", gap: 6 },
     dropdown: {
@@ -400,9 +469,9 @@ const createStyles = (colors: (typeof Colors)[keyof typeof Colors]) =>
       borderRadius: 14,
       alignItems: "center",
       justifyContent: "center",
-      backgroundColor: colors.tint,
+      backgroundColor: "#D5E6F7",
     },
-    avatarText: { color: colors.onTint, fontSize: 12, fontWeight: "700" },
+    avatarText: { color: "#17283D", fontSize: 12, fontWeight: "700" },
     accountMenu: { left: undefined, right: 0, minWidth: 260 },
     accountHead: {
       paddingHorizontal: 16,

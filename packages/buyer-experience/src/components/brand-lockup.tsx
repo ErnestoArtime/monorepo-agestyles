@@ -4,10 +4,10 @@ import { StyleSheet, Text, View } from "react-native";
 import { Colors } from "../constants/theme";
 import { useColorScheme } from "../hooks/use-color-scheme";
 
-export function BrandLockup() {
+export function BrandLockup({ ink, symbolOnly }: { ink?: string; symbolOnly?: boolean } = {}) {
   const tracking = useAndroidTracking();
   const colorScheme = useColorScheme();
-  const color = Colors[colorScheme ?? "light"].text;
+  const color = ink ?? Colors[colorScheme ?? "light"].text;
 
   return (
     <View accessible accessibilityLabel="AgeStyles" style={styles.lockup}>
@@ -15,7 +15,9 @@ export function BrandLockup() {
         <View style={[styles.leftHalf, { borderLeftColor: color }]} />
         <View style={[styles.rightHalf, { borderRightColor: color }]} />
       </View>
-      <Text style={[styles.wordmark, { color, letterSpacing: -0.7 + tracking }]}>AgeStyles</Text>
+      {!symbolOnly && (
+        <Text style={[styles.wordmark, { color, letterSpacing: -0.7 + tracking }]}>AgeStyles</Text>
+      )}
     </View>
   );
 }

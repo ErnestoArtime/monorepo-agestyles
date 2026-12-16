@@ -6,7 +6,7 @@ import { Pressable, StyleSheet, Text, View } from "react-native";
 import { useOptionalNotifications } from "./provider";
 
 /** Header bell with the unread counter; 44 px touch target and a spoken count. */
-export function NotificationBell({ onPress }: { onPress: () => void }) {
+export function NotificationBell({ onPress, ink }: { onPress: () => void; ink?: string }) {
   const { color } = useUiTheme();
   const count = useOptionalNotifications()?.unreadCount ?? 0;
   return (
@@ -17,7 +17,7 @@ export function NotificationBell({ onPress }: { onPress: () => void }) {
       hitSlop={6}
       style={({ pressed }) => [styles.button, pressed && { opacity: 0.6 }]}
     >
-      <Icon name="bell" size={22} color={color.text} />
+      <Icon name="bell" size={22} color={ink ?? color.text} />
       {count > 0 ? (
         <View style={[styles.badge, { backgroundColor: color.error }]}>
           <Text style={[styles.badgeText, { color: color.onError }]}>{badgeText(count)}</Text>

@@ -51,7 +51,7 @@ function initials(name: string, email: string) {
 }
 
 /**
- * «Mi cuenta»: account sidebar on wide browsers and summary first on phones.
+ * «Mi cuenta»: horizontal account links on wide browsers and summary first on phones.
  */
 export default function AccountScreen() {
   const toast = useToast();
@@ -176,7 +176,10 @@ export default function AccountScreen() {
   );
   const nav = (
     <View style={[styles.card, styles.aside]}>
-      {identity}
+      <View style={styles.identityRow}>
+        <View style={styles.flex}>{identity}</View>
+        {signOut}
+      </View>
       <View style={styles.navList} role="navigation" accessibilityLabel="Secciones de tu cuenta">
         {SECTIONS.map((item) => (
           <NavItem
@@ -199,8 +202,6 @@ export default function AccountScreen() {
         {notifications}
         {preferences}
       </View>
-      <View style={styles.separator} />
-      {signOut}
     </View>
   );
 
@@ -274,6 +275,7 @@ function NavItem({
   accessibilityLabel?: string;
   onPress: () => void;
 }) {
+  const { isWideWeb } = useResponsive();
   return (
     <Pressable
       onPress={onPress}
@@ -287,12 +289,14 @@ function NavItem({
       ]}
     >
       <Icon name={icon} size={18} color={active ? colors.tint : colors.icon} />
-      <Text style={[styles.navText, active && styles.navTextActive]}>{label}</Text>
+      <Text style={[styles.navText, isWideWeb && { flex: 0 }, active && styles.navTextActive]}>
+        {label}
+      </Text>
       {badge ? (
         <View style={styles.badge}>
           <Text style={styles.badgeText}>{badge > 99 ? "99+" : badge}</Text>
         </View>
-      ) : (
+      ) : isWideWeb ? null : (
         <Icon name="chevronRight" size={16} color={colors.icon} />
       )}
     </Pressable>
@@ -725,8 +729,9 @@ const createStyles = (colors: Palette) =>
     page: { flexGrow: 1, padding: 16, paddingBottom: 40 },
     signedOutPage: { justifyContent: "center", alignItems: "center" },
     center: { flex: 1, justifyContent: "center", alignItems: "center", gap: 12 },
-    columns: { flexDirection: "row", alignItems: "flex-start", gap: 28 },
-    aside: { width: 300, flexShrink: 0, padding: 12 },
+    columns: { gap: 20, width: "100%", maxWidth: 1000, alignSelf: "center" },
+    identityRow: { flexDirection: "row", alignItems: "center", gap: 14 },
+    aside: { padding: 12 },
     main: { flex: 1, minWidth: 0 },
     stack: { gap: 12 },
     stackSmall: { gap: 10 },
@@ -779,7 +784,7 @@ const createStyles = (colors: Palette) =>
     },
     avatarText: { color: palette.white, fontSize: 16, fontWeight: "700" },
     identityName: { color: palette.white, fontSize: 19, fontWeight: "700" },
-    navList: { gap: 2 },
+    navList: { flexDirection: "row", flexWrap: "wrap", gap: 3 },
     navItem: {
       minHeight: 48,
       paddingHorizontal: 10,

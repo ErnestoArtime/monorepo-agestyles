@@ -4,7 +4,6 @@ import { useEffect } from "react";
 import { View } from "react-native";
 
 import { DrawerContent } from "../../components/drawer-content";
-import { WebSidebar } from "../../components/web-sidebar";
 import { WebTopBar } from "../../components/web-top-bar";
 import { Colors } from "../../constants/theme";
 import { takeHandoffArrival } from "../../context/cart-context";
@@ -78,10 +77,7 @@ export default function DrawerLayout() {
   return (
     <View style={{ flex: 1, backgroundColor: colors.background }}>
       <WebTopBar />
-      <View style={{ flex: 1, flexDirection: "row", minHeight: 0 }}>
-        <WebSidebar />
-        <View style={{ flex: 1, minWidth: 0, overflow: "hidden" }}>{drawer}</View>
-      </View>
+      <View style={{ flex: 1, minHeight: 0, overflow: "hidden" }}>{drawer}</View>
     </View>
   );
 }

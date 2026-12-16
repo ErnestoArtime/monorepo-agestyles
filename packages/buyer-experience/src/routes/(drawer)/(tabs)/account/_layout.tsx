@@ -39,7 +39,7 @@ export default function AccountLayout() {
         options={{
           title: "Mi cuenta",
           headerRight: () => <NotificationHeaderBell />,
-          // Wide browsers: the account area has its own heading and side menu, like a website.
+          // Wide browsers: the account area has its own heading and navigation, like a website.
           ...(isWideWeb ? { headerShown: false } : { headerLeft: () => <MenuButton /> }),
         }}
       />
@@ -47,6 +47,7 @@ export default function AccountLayout() {
         name="login"
         options={{
           title: "Iniciar sesión",
+          headerShown: !isWideWeb,
           ...(isWideWeb ? { contentStyle: webFormStyle(colors.background) } : {}),
         }}
       />

@@ -12,7 +12,11 @@ export function CurrencySwitch({ compact = false }: { compact?: boolean }) {
     <View
       accessibilityRole="radiogroup"
       accessibilityLabel="Moneda de los precios"
-      style={[styles.group, { borderColor: color.border, backgroundColor: color.surface }]}
+      style={[
+        styles.group,
+        compact && styles.centered,
+        { borderColor: color.border, backgroundColor: color.surface },
+      ]}
     >
       {(["usd", "cup"] as const).map((code) => {
         const active = display === code;
@@ -49,6 +53,7 @@ const styles = StyleSheet.create({
     padding: 2,
     alignSelf: "flex-start",
   },
+  centered: { alignSelf: "center" },
   option: {
     paddingHorizontal: 12,
     paddingVertical: 6,
@@ -56,6 +61,6 @@ const styles = StyleSheet.create({
     minWidth: 48,
     alignItems: "center",
   },
-  compact: { paddingHorizontal: 9, paddingVertical: 4, minWidth: 40 },
+  compact: { paddingHorizontal: 9, paddingVertical: 5, minWidth: 42, justifyContent: "center" },
   label: { fontSize: 12, fontWeight: "700", letterSpacing: 0.4 },
 });

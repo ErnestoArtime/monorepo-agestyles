@@ -10,8 +10,9 @@ import { PopWhen, PressScale, ProductTile, Reveal, useUiTheme } from "@agestyles
 import type { HttpTypes } from "@medusajs/types";
 import { useRouter, type Href } from "expo-router";
 import React from "react";
-import { StyleSheet, Text, useWindowDimensions, View } from "react-native";
-import { buyerPath } from "../config";
+import { Platform, StyleSheet, Text, useWindowDimensions, View } from "react-native";
+import { cardQuantity } from "../lib/card-quantity";
+import { buyerHref, buyerPath } from "../config";
 
 interface ProductCardProps {
   product: HttpTypes.StoreProduct;
@@ -35,10 +36,16 @@ export const ProductCard = React.memo(function ProductCard({
   hideStore,
   index = 0,
 }: ProductCardProps) {
-  const { addToCart } = useCart();
+  const { cart, addToCart, updateItemQuantity, removeItem, loading } = useCart();
+  const web = Platform.OS === "web";
+  const { quantity, lineId } = cardQuantity(
+    web ? cart?.items : undefined,
+    product.id,
+    directOfferId,
+  );
   const [adding, setAdding] = React.useState<"idle" | "busy" | "done" | "error">("idle");
   const router = useRouter();
-  const { color } = useUiTheme();
+  const { color, scheme } = useUiTheme();
   const { width, fontScale } = useWindowDimensions();
   const compact = width / columns < 176 * fontScale;
   const addInk =
@@ -59,11 +66,11 @@ export const ProductCard = React.memo(function ProductCard({
     setAdding("busy");
     try {
       await addToCart(offerId, 1);
-      setAdding("done");
+      setAdding(web ? "idle" : "done");
     } catch {
       setAdding("error");
     } finally {
-      setTimeout(() => setAdding("idle"), 2000);
+      setTimeout(() => setAdding((state) => (state === "busy" ? state : "idle")), 2000);
     }
   }
   const open = () =>
@@ -74,13 +81,51 @@ export const ProductCard = React.memo(function ProductCard({
           params: { title: product.title },
         } as unknown as Href);
 
+  const busy = loading || adding === "busy";
+  const step = (delta: -1 | 1) => {
+    const label =
+      delta === 1
+        ? "Aumentar cantidad"
+        : quantity === 1
+          ? "Quitar del carrito"
+          : "Reducir cantidad";
+    return (
+      <PressScale
+        accessibilityRole="button"
+        accessibilityLabel={`${label}: ${product.title}`}
+        disabled={busy}
+        onPress={() => {
+          if (!lineId || busy) return;
+          const next = quantity + delta;
+          const change = next ? updateItemQuantity(lineId, next) : removeItem(lineId);
+          void change.catch(() => undefined); // CartProvider reports errors and keeps the last confirmed quantity.
+        }}
+        style={({ pressed }: { pressed: boolean }) => [
+          styles.step,
+          pressed && { backgroundColor: color.selectedSurface },
+        ]}
+      >
+        <Icon name={delta === 1 ? "plus" : "minus"} size={17} color={color.action} />
+      </PressScale>
+    );
+  };
+
   return (
     <Reveal
       id={product.id}
       index={index % (columns * 3)}
       style={[styles.cell, { maxWidth: `${100 / columns}%` }]}
     >
-      <View style={[styles.panel, { backgroundColor: color.surface, borderColor: color.border }]}>
+      <View
+        style={[
+          styles.panel,
+          web && styles.webPanel,
+          {
+            backgroundColor: color.surface,
+            borderColor: web && scheme === "light" ? "#CCD8E4" : color.border,
+          },
+        ]}
+      >
         <ProductTile
           title={product.title ?? "Producto"}
           price={
@@ -127,44 +172,82 @@ export const ProductCard = React.memo(function ProductCard({
           }
         />
         <View style={styles.actions}>
-          {/* With one variant and one available offer «Agregar» adds it at once; otherwise it
-            opens the quick view to choose store, variant and quantity (as in the Catálogo). */}
-          <PressScale
-            scaleTo={0.95}
-            onPress={directOfferId ? () => void addDirect(directOfferId) : open}
-            disabled={adding === "busy"}
-            accessibilityRole="button"
-            accessibilityLabel={`Agregar ${product.title ?? "producto"} al carrito`}
-            style={({ pressed }: { pressed: boolean }) => [
-              styles.add,
-              {
-                borderColor: adding === "error" ? color.error : "transparent",
-                backgroundColor:
-                  adding === "done"
-                    ? color.successSoft
+          {quantity > 0 ? (
+            lineId ? (
+              <View
+                style={[
+                  styles.counter,
+                  {
+                    backgroundColor: color.selectedSurface,
+                    borderColor: color.action,
+                    opacity: busy ? 0.68 : 1,
+                  },
+                ]}
+              >
+                {step(-1)}
+                <Text
+                  accessibilityLiveRegion="polite"
+                  style={[styles.count, { color: color.action }]}
+                >
+                  {quantity}
+                </Text>
+                {step(1)}
+              </View>
+            ) : (
+              <PressScale
+                accessibilityRole="button"
+                accessibilityLabel={`Editar ${quantity} unidades de ${product.title} en el carrito`}
+                onPress={() => router.push(buyerHref("/(drawer)/(tabs)/(cart)"))}
+                style={[
+                  styles.add,
+                  { backgroundColor: color.selectedSurface, borderColor: color.action },
+                ]}
+              >
+                <Text style={[styles.addText, { color: color.action }]}>{quantity} en carrito</Text>
+              </PressScale>
+            )
+          ) : (
+            <PressScale
+              scaleTo={0.95}
+              onPress={directOfferId ? () => void addDirect(directOfferId) : open}
+              disabled={busy}
+              accessibilityRole="button"
+              accessibilityLabel={`Agregar ${product.title ?? "producto"} al carrito`}
+              style={({ pressed }: { pressed: boolean }) => [
+                styles.add,
+                {
+                  borderColor: adding === "error" ? color.error : "transparent",
+                  backgroundColor:
+                    adding === "done"
+                      ? color.successSoft
+                      : adding === "error"
+                        ? color.errorSoft
+                        : pressed
+                          ? color.actionHover
+                          : color.action,
+                },
+              ]}
+            >
+              {compact ? null : (
+                <PopWhen active={adding === "done"}>
+                  <Icon
+                    name={adding === "done" ? "check" : "shoppingBag"}
+                    size={16}
+                    color={addInk}
+                  />
+                </PopWhen>
+              )}
+              <Text style={[styles.addText, { color: addInk }]}>
+                {adding === "busy"
+                  ? "Agregando…"
+                  : adding === "done"
+                    ? "Añadido"
                     : adding === "error"
-                      ? color.errorSoft
-                      : pressed
-                        ? color.actionHover
-                        : color.action,
-              },
-            ]}
-          >
-            {compact ? null : (
-              <PopWhen active={adding === "done"}>
-                <Icon name={adding === "done" ? "check" : "shoppingBag"} size={16} color={addInk} />
-              </PopWhen>
-            )}
-            <Text style={[styles.addText, { color: addInk }]}>
-              {adding === "busy"
-                ? "Agregando…"
-                : adding === "done"
-                  ? "Añadido"
-                  : adding === "error"
-                    ? "No se pudo"
-                    : "Agregar"}
-            </Text>
-          </PressScale>
+                      ? "No se pudo"
+                      : "Agregar"}
+              </Text>
+            </PressScale>
+          )}
           {/* Next to «Agregar», not on the photo, so the image keeps all its detail. */}
           <ShareButton
             product={product}
@@ -180,6 +263,25 @@ export const ProductCard = React.memo(function ProductCard({
 const styles = StyleSheet.create({
   cell: { flex: 1, padding: 6 },
   panel: { flex: 1, borderRadius: 16, borderWidth: StyleSheet.hairlineWidth, padding: 7 },
+  webPanel: { borderWidth: 1, boxShadow: "0 3px 9px rgba(20,46,74,0.08)", padding: 9 },
+  counter: {
+    flex: 1,
+    minHeight: 44,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    borderRadius: 10,
+    borderWidth: 1,
+    overflow: "hidden",
+  },
+  step: { flex: 1, minHeight: 42, alignItems: "center", justifyContent: "center" },
+  count: {
+    fontSize: 16,
+    fontWeight: "700",
+    textAlign: "center",
+    fontVariant: ["tabular-nums"],
+    paddingHorizontal: 2,
+  },
   actions: { flexDirection: "row", gap: 5, marginTop: 9 },
   add: {
     flex: 1,

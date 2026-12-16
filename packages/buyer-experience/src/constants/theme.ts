@@ -9,14 +9,14 @@ import { colors } from "@agestyles/design-tokens";
 export const Colors = {
   light: {
     text: colors.light.text,
-    background: colors.light.background,
+    background: Platform.OS === "web" ? "#EDF2F7" : colors.light.background,
     tint: colors.light.action,
     icon: colors.light.muted,
     tabIconDefault: colors.light.muted,
     tabIconSelected: colors.light.action,
-    border: colors.light.border,
+    border: Platform.OS === "web" ? "#CCD7E3" : colors.light.border,
     cardBackground: colors.light.surface,
-    surfaceMuted: colors.light.placeholder,
+    surfaceMuted: Platform.OS === "web" ? "#DCE7F2" : colors.light.placeholder,
     accent: colors.light.accent,
     onTint: colors.light.onAction,
     error: colors.light.error,
