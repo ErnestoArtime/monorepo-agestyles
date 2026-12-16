@@ -7,7 +7,7 @@ import { createBuyerCartFeature } from "@agestyles/features-buyer/cart";
 import { logoutBusinessBuyerActor } from "@agestyles/features-buyer/business-buyer-session";
 import { listProductOffers } from "../../../../packages/api-client/src/offers";
 import {
-  acceptOrderQuote,
+  confirmOrderQuoteForReview,
   createOrderQuote,
 } from "../../../../packages/api-client/src/order-quotes";
 import { listStoreProducts } from "../../../../packages/api-client/src/store";
@@ -38,7 +38,7 @@ const buyerQuotes = {
   create: (cartId: string, idempotencyKey: string) =>
     createOrderQuote(buyerSdk.client, { cartId, idempotencyKey }),
   accept: (quoteId: string, revision: number) =>
-    acceptOrderQuote(buyerSdk.client, quoteId, revision),
+    confirmOrderQuoteForReview(buyerSdk.client, quoteId, revision),
 };
 type BuyerCart = Awaited<ReturnType<typeof buyerCart.loadOrCreate>>;
 type BuyerCustomer = NonNullable<Awaited<ReturnType<typeof buyer.getCustomer>>>;
@@ -57,6 +57,8 @@ export default function BuyerModeScreen() {
   const [offers, setOffers] = useState<Record<string, Offer[]>>({});
   const [cart, setCart] = useState<BuyerCart | null>(null);
   const [quote, setQuote] = useState<BuyerQuote | null>(null);
+  const [reviewRequired, setReviewRequired] = useState(false);
+  const confirming = useRef(false);
   const [orders, setOrders] = useState<string[]>([]);
   const [query, setQuery] = useState("");
   const [loading, setLoading] = useState(true);
@@ -65,6 +67,7 @@ export default function BuyerModeScreen() {
 
   const generation = useRef(0);
   const load = useCallback(async (search = "") => {
+    if (confirming.current) return;
     const run = ++generation.current;
     setLoading(true);
     setError("");
@@ -87,6 +90,7 @@ export default function BuyerModeScreen() {
       setProducts(catalog.products);
       setCart(currentCart);
       setQuote(null);
+      setReviewRequired(false);
       setLoading(false);
       for (let i = 0; i < catalog.products.length; i += 8) {
         if (run !== generation.current) return;
@@ -149,6 +153,7 @@ export default function BuyerModeScreen() {
       await logoutBusinessBuyerActor(buyer, () => {
         setCustomer(null);
         setQuote(null);
+        setReviewRequired(false);
       });
     } catch {
       setError("No se pudo cerrar la sesión de cliente.");
@@ -165,6 +170,7 @@ export default function BuyerModeScreen() {
       const updated = await buyerCart.addOffer(cart.id, offerId, 1);
       setCart(updated);
       setQuote(null);
+      setReviewRequired(false);
     } catch {
       setError("No se pudo añadir la oferta.");
     } finally {
@@ -177,7 +183,8 @@ export default function BuyerModeScreen() {
       setError("Inicia sesión como cliente para solicitar una cotización.");
       return;
     }
-    if (!cart?.items?.length) return;
+    if (busy || loading || confirming.current || !cart?.items?.length) return;
+    const run = generation.current;
     setBusy(true);
     setError("");
     try {
@@ -186,29 +193,60 @@ export default function BuyerModeScreen() {
         .sort()
         .join("|");
       const result = await buyerQuotes.create(cart.id, `business-buyer-${cart.id}-${intentKey}`);
+      if (run !== generation.current) return;
+      if (
+        result.quote.status !== "quoted" ||
+        !result.quote.available ||
+        result.quote.cart_id !== cart.id
+      ) {
+        setQuote(null);
+        setError("Aún no hay una cotización disponible para confirmar.");
+        return;
+      }
       setQuote(result.quote);
+      setReviewRequired(false);
     } catch {
-      setError("No se pudo solicitar la cotización.");
+      if (run === generation.current) setError("No se pudo solicitar la cotización.");
     } finally {
       setBusy(false);
     }
   }
 
   async function acceptQuote() {
-    if (!quote) return;
+    if (busy || loading || confirming.current || !customer || !quote?.available) return;
+    confirming.current = true;
     setBusy(true);
     setError("");
     try {
       const result = await buyerQuotes.accept(quote.id, quote.revision);
       if (result.status === "accepted") {
-        setOrders(result.orders.map((order) => order.id));
-        setCart((await buyerCart.clear(region?.id)) as BuyerCart);
         setQuote(null);
-      } else if ("quote" in result) setQuote(result.quote);
-      else setError("La cotización todavía no se puede aceptar.");
+        setReviewRequired(false);
+        setOrders(result.orders.map((order) => order.id));
+        try {
+          setCart((await buyerCart.clear(region?.id)) as BuyerCart);
+        } catch {
+          setCart(null);
+          setError("La compra quedó confirmada, pero no se pudo recargar el carrito.");
+        }
+      } else if (
+        result.status === "requoted" &&
+        result.quote.id === quote.id &&
+        result.quote.cart_id === quote.cart_id &&
+        result.quote.revision > quote.revision &&
+        result.quote.status === "quoted" &&
+        result.quote.available
+      ) {
+        setQuote(result.quote);
+        setError("El precio cambió. Revisa la nueva cotización antes de confirmar.");
+      } else {
+        setQuote(null);
+        setReviewRequired(true);
+      }
     } catch {
-      setError("No se pudo confirmar la compra.");
+      setError("No se pudo comprobar el resultado de la compra. No se reintentó automáticamente.");
     } finally {
+      confirming.current = false;
       setBusy(false);
     }
   }
@@ -330,11 +368,17 @@ export default function BuyerModeScreen() {
           </Text>
         ) : (
           <Action
-            title="Solicitar cotización"
+            title={reviewRequired ? "Consultar cotización actual" : "Solicitar cotización"}
             onPress={() => void requestQuote()}
-            disabled={busy}
+            disabled={busy || loading}
           />
         )}
+        {reviewRequired ? (
+          <Text style={styles.hint} accessibilityLiveRegion="polite">
+            La cotización anterior ya no se puede confirmar. Consulta el importe actual y revísalo
+            antes de continuar.
+          </Text>
+        ) : null}
         {quote ? (
           <View style={styles.quote}>
             <Text style={styles.productTitle}>Cotización · {quote.revision}</Text>
@@ -344,7 +388,7 @@ export default function BuyerModeScreen() {
             <Action
               title="Confirmar compra"
               onPress={() => void acceptQuote()}
-              disabled={busy || !quote.available}
+              disabled={busy || loading || !quote.available}
             />
           </View>
         ) : null}

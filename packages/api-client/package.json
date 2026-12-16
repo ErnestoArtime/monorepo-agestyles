@@ -34,7 +34,7 @@
   },
   "scripts": {
     "typecheck": "tsc --noEmit",
-    "test": "node test/notifications.test.ts && node test/store-follows.test.ts"
+    "test": "node test/notifications.test.ts && node test/store-follows.test.ts && node test/order-quote-review.test.ts"
   },
   "dependencies": {
     "@agestyles/domain": "workspace:*",
