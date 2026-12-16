@@ -34,6 +34,11 @@ export default defineMiddlewares({
       middlewares: [authenticate("customer", ["bearer"])],
     },
     {
+      matcher: "/store/agestyles/cart-coupon",
+      methods: ["POST", "DELETE"],
+      middlewares: [authenticate("customer", ["bearer"], { allowUnauthenticated: true })],
+    },
+    {
       matcher: "/store/carts/:id/line-items",
       method: "POST",
       middlewares: [catalogOnlyGate],

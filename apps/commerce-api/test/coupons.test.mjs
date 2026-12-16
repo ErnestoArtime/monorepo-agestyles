@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { applyCoupon, storeKey } from "../src/lib/coupons.ts";
+import { applyCoupon, removeCoupons, storeKey } from "../src/lib/coupons.ts";
 
 /** Only the rejections run here: they happen before Medusa's workflows, which need a real API. */
 const record = (extra = {}) => ({
@@ -18,7 +18,14 @@ const record = (extra = {}) => ({
 });
 const stored = `${storeKey("sel_shop")}~HOLA5`;
 
-function scopeWith({ coupons = [record()], lines, orders = [], used = 0 }) {
+function scopeWith({
+  coupons = [record()],
+  lines,
+  orders = [],
+  used = 0,
+  customer_id = "cus_1",
+  customer = { has_account: true },
+}) {
   const sellers = {
     sel_shop: { id: "sel_shop", metadata: { agestyles_coupons: coupons } },
     sel_other: { id: "sel_other", metadata: null },
@@ -27,7 +34,7 @@ function scopeWith({ coupons = [record()], lines, orders = [], used = 0 }) {
     resolve: () => ({
       graph: async ({ entity, filters }) => {
         if (entity === "cart") {
-          return { data: [{ id: "cart_1", customer_id: "cus_1", email: null, items: lines }] };
+          return { data: [{ id: "cart_1", customer_id, customer, email: null, items: lines }] };
         }
         if (entity === "offer") {
           const owner = { offer_a: "sel_shop", offer_b: "sel_other" };
@@ -46,14 +53,14 @@ const line = (offer_id, unit_price, quantity = 1) => ({
   unit_price,
   metadata: { offer_id },
 });
-const apply = (scope, code = "hola5") => applyCoupon(scope, { cart_id: "cart_1", code });
+const apply = (scope, code = "hola5") => applyCoupon(scope, { cart_id: "cart_1", code }, "cus_1");
 const rejects = (promise, pattern) =>
   assert.rejects(promise, (error) => error.type === "invalid_data" && pattern.test(error.message));
 
-test("a code that is not valid is rejected before looking anything up", async () => {
+test("an authorized cart rejects an invalid coupon code or missing cart ID", async () => {
   await rejects(apply(scopeWith({ lines: [line("offer_a", 30)] }), "x"), /código/);
   await rejects(
-    applyCoupon(scopeWith({ lines: [] }), { cart_id: undefined, code: "HOLA5" }),
+    applyCoupon(scopeWith({ lines: [] }), { cart_id: undefined, code: "HOLA5" }, "cus_1"),
     /carrito/,
   );
 });
@@ -93,4 +100,35 @@ test("a canceled order does not count as a use", async () => {
     () => apply(scopeWith({ lines: [line("offer_a", 30)], orders: canceled })),
     (error) => error.type !== "invalid_data",
   );
+});
+
+const hiddenCart = (error) => error.type === "not_found" && error.message === "Cart not found.";
+
+test("coupon operations require the owner for an account cart", async () => {
+  const scope = scopeWith({ lines: [] });
+  for (const actorId of [null, "cus_other"]) {
+    await assert.rejects(
+      applyCoupon(scope, { cart_id: "cart_1", code: "HOLA5" }, actorId),
+      hiddenCart,
+    );
+    await assert.rejects(removeCoupons(scope, "cart_1", actorId), hiddenCart);
+  }
+});
+
+test("an unresolved customer relation does not grant guest access", async () => {
+  const scope = scopeWith({ lines: [], customer: null });
+  await assert.rejects(removeCoupons(scope, "cart_1", null), hiddenCart);
+});
+
+test("guest carts with or without an email profile reach the coupon rules", async () => {
+  for (const profile of [
+    { customer_id: null, customer: null },
+    { customer_id: "cus_guest", customer: { has_account: false } },
+  ]) {
+    const scope = scopeWith({ ...profile, lines: [] });
+    await rejects(
+      applyCoupon(scope, { cart_id: "cart_1", code: "HOLA5" }, null),
+      /no es de ninguna tienda/,
+    );
+  }
 });
