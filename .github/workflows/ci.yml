@@ -69,6 +69,9 @@ jobs:
       - name: Run unit tests
         run: pnpm test
 
+      - name: Verify buyer chat gateway with a local synthetic upstream
+        run: node --test tools/scripts/buyer-chat-gateway.test.mjs
+
       - name: Type-check the API, application, and shared client
         run: pnpm typecheck
 
