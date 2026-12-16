@@ -3164,3 +3164,8 @@ Decisiones de Ernesto: color **libre con contraste AA validado**; dirección pro
 
 - Con autorización de Ernesto y [CI correcto](https://github.com/ErnestoArtime/monorepo-agestyles/actions/runs/49856378154) para `900610a`, se publicó solo Tienda con `vps-build node tools/scripts/build-buyer-web.mjs`, Dockerfile.web-runtime y `docker compose -f infra/compose/buyer-web.yaml up -d --no-deps --no-build --wait buyer-web` desde agestyles-deploy. Imagen `agestyles/buyer-web:ag133-900610a` etiquetada local. Reversión con `agestyles/buyer-web:rollback-before-ag133-bb3ba875` como local y el mismo comando Compose.
 - Contenedor sano y bundle público `entry-2b9d975a35a806b5e5a583e5728783a8.js`. [Captura real](design/AG-133/produccion.jpg). Chromium invitado y lecturas GET del carrito confirmaron 1 → 2 → recarga con 2 → 1 → vacío para el sombrero. Miel con una unidad disponible rechazó la segunda por inventario y se retiró la línea. La mochila abre selección de color. Sin pedidos ni pagos. Quedan carritos de prueba vacíos. Pendiente revisión cruzada.
+
+## Turno 2026-12-16 — Codex · AG-134 Avisos de inventario
+
+- El contador y la ficha distinguen falta de existencias y errores técnicos. Se admite el código de inventario y el mensaje HTTP 400 que conserva el SDK de Medusa.
+- Reproducida en un servidor local la respuesta de la miel de AG-133 con el cliente Medusa instalado. Pasaron las nueve pruebas de buyer-experience, ESLint y tsc. Pendientes CI, revisión y publicación. Sin cambios en producción.

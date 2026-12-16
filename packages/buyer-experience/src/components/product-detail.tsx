@@ -1,3 +1,4 @@
+import { addErrorMessage } from "../lib/cart-error";
 import { ProductImageSlider } from "./product-image-slider";
 import { ProductSkeleton } from "./product-skeleton";
 import { ShareButton } from "./share-button";
@@ -86,7 +87,7 @@ export function ProductDetail(
   const [offerId, setOfferId] = useState<string>();
   const [quantity, setQuantity] = useState(1);
   const [loading, setLoading] = useState(true);
-  const [purchaseError, setPurchaseError] = useState(false);
+  const [purchaseError, setPurchaseError] = useState("");
   const [adding, setAdding] = useState(false);
   const [error, setError] = useState<string | null>(null);
   // The shared toast (bottom of the screen, above the tab bar), like every other action.
@@ -272,8 +273,8 @@ export function ProductDetail(
       setAdding(true);
       await addToCart(selectedOffer.id, quantity);
       if (props.layout === "sheet") props.onClose();
-    } catch {
-      if (props.layout === "sheet") setPurchaseError(true);
+    } catch (err) {
+      if (props.layout === "sheet") setPurchaseError(addErrorMessage(err, quantity));
     } finally {
       setAdding(false);
     }
@@ -525,12 +526,12 @@ export function ProductDetail(
     return (
       <BottomSheet compactHeader visible={!!props.productId} onClose={onClose} footer={purchaseBar}>
         <ConfirmDialog
-          visible={purchaseError}
-          title="No se pudo añadir al carrito"
-          message="Comprueba tu conexión e inténtalo de nuevo."
+          visible={!!purchaseError}
+          title="Revisa tu selección"
+          message={purchaseError}
           tone="error"
-          primary={{ label: "Entendido", onPress: () => setPurchaseError(false) }}
-          onClose={() => setPurchaseError(false)}
+          primary={{ label: "Entendido", onPress: () => setPurchaseError("") }}
+          onClose={() => setPurchaseError("")}
         />
         {content}
         {fullPage}
