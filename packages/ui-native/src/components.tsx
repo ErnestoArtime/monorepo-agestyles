@@ -384,6 +384,7 @@ export function ProductTile({
   onPress,
   badge,
   accessory,
+  edgeToEdge,
 }: {
   /** Name of the store that sells it (or «N tiendas»), shown under the title. */
   store?: string | null;
@@ -394,26 +395,12 @@ export function ProductTile({
   onPress: () => void;
   badge?: React.ReactNode;
   accessory?: React.ReactNode;
+  /** In a bordered card, the image reaches the top corners while text stays inset. */
+  edgeToEdge?: { cornerRadius: number; contentPadding: number };
 }) {
   const { color } = useUiTheme();
-  return (
-    <PressScale
-      onPress={onPress}
-      scaleTo={0.96}
-      hoverScale={1.015}
-      accessibilityRole="button"
-      accessibilityLabel={`${title}, ${price}`}
-      style={({ pressed }) => [styles.tile, pressed && { opacity: 0.8 }]}
-    >
-      <View style={[styles.tileImage, { backgroundColor: color.placeholder }]}>
-        {imageUrl ? (
-          <Image source={{ uri: imageUrl }} style={StyleSheet.absoluteFill} resizeMode="cover" />
-        ) : (
-          <Icon name="package" size={28} color={color.muted} />
-        )}
-        {badge ? <View style={styles.tileBadge}>{badge}</View> : null}
-        {accessory ? <View style={styles.tileAccessory}>{accessory}</View> : null}
-      </View>
+  const details = (
+    <>
       <Text numberOfLines={2} style={[styles.tileTitle, { color: color.text }]}>
         {title}
       </Text>
@@ -429,6 +416,43 @@ export function ProductTile({
       {secondaryPrice ? (
         <Text style={[styles.tileSecondary, { color: color.muted }]}>{secondaryPrice}</Text>
       ) : null}
+    </>
+  );
+  return (
+    <PressScale
+      onPress={onPress}
+      scaleTo={0.96}
+      hoverScale={1.015}
+      accessibilityRole="button"
+      accessibilityLabel={`${title}, ${price}`}
+      style={({ pressed }) => [styles.tile, pressed && { opacity: 0.8 }]}
+    >
+      <View
+        style={[
+          styles.tileImage,
+          { backgroundColor: color.placeholder },
+          edgeToEdge && {
+            borderRadius: 0,
+            borderTopLeftRadius: edgeToEdge.cornerRadius,
+            borderTopRightRadius: edgeToEdge.cornerRadius,
+          },
+        ]}
+      >
+        {imageUrl ? (
+          <Image source={{ uri: imageUrl }} style={StyleSheet.absoluteFill} resizeMode="cover" />
+        ) : (
+          <Icon name="package" size={28} color={color.muted} />
+        )}
+        {badge ? <View style={styles.tileBadge}>{badge}</View> : null}
+        {accessory ? <View style={styles.tileAccessory}>{accessory}</View> : null}
+      </View>
+      {edgeToEdge ? (
+        <View style={[styles.tileDetails, { paddingHorizontal: edgeToEdge.contentPadding }]}>
+          {details}
+        </View>
+      ) : (
+        details
+      )}
     </PressScale>
   );
 }
@@ -500,6 +524,7 @@ const styles = StyleSheet.create({
   totalLabel: { fontSize: 17, fontWeight: "600" },
   totalValue: { fontSize: 17, fontWeight: "700" },
   tile: { flex: 1, gap: 6 },
+  tileDetails: { gap: 6 },
   tileImage: {
     aspectRatio: 1,
     borderRadius: 12,
