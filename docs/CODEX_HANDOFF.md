@@ -3126,3 +3126,8 @@ Decisiones de Ernesto: color **libre con contraste AA validado**; dirección pro
 - **Prueba:** en «Demo · Moda Malecón» (propietario). `#F5F5A0` rechazado con 400 («demasiado claro»); `#B4232A` aceptado. En `catalogo.eav-labs.com/tiendas/demo-moda-malecon`: claro → botón `rgb(180,35,42)` con texto blanco; oscuro → el color se aclara a `rgb(206,112,117)` con texto `#151718`. `data-accent="propio"` presente.
 - **Restaurado:** plantilla original (`azul`, vitrina, vertical, izquierda). Sin más datos tocados.
 - **Pendiente:** probar la pantalla del editor en la app con sesión iniciada.
+
+## 16 dic 2026 UTC · Codex · AG-131 · Servicios del VPS
+
+- Detenidos los cinco contenedores del laboratorio Mercur y la vista previa OTA local. Las dos rutas antiguas de laboratorio en Descargas quedan inactivas. [Evidencias y reactivación](runbooks/AG-131-servicios-vps.md).
+- Producción comprobada con HTTP 200 a las 01:28 UTC. Quedan 9,5 GiB libres (96 % ocupado). Se conservaron datos, copias e imágenes de reversión. Pendiente revisión de Claude.
