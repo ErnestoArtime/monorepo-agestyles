@@ -18,7 +18,14 @@ const record = (extra = {}) => ({
 });
 const stored = `${storeKey("sel_shop")}~HOLA5`;
 
-function scopeWith({ coupons = [record()], lines, orders = [], used = 0, customer_id = "cus_1", customer = { has_account: true } }) {
+function scopeWith({
+  coupons = [record()],
+  lines,
+  orders = [],
+  used = 0,
+  customer_id = "cus_1",
+  customer = { has_account: true },
+}) {
   const sellers = {
     sel_shop: { id: "sel_shop", metadata: { agestyles_coupons: coupons } },
     sel_other: { id: "sel_other", metadata: null },
@@ -100,7 +107,10 @@ const hiddenCart = (error) => error.type === "not_found" && error.message === "C
 test("coupon operations require the owner for an account cart", async () => {
   const scope = scopeWith({ lines: [] });
   for (const actorId of [null, "cus_other"]) {
-    await assert.rejects(applyCoupon(scope, { cart_id: "cart_1", code: "HOLA5" }, actorId), hiddenCart);
+    await assert.rejects(
+      applyCoupon(scope, { cart_id: "cart_1", code: "HOLA5" }, actorId),
+      hiddenCart,
+    );
     await assert.rejects(removeCoupons(scope, "cart_1", actorId), hiddenCart);
   }
 });
@@ -116,6 +126,9 @@ test("guest carts with or without an email profile reach the coupon rules", asyn
     { customer_id: "cus_guest", customer: { has_account: false } },
   ]) {
     const scope = scopeWith({ ...profile, lines: [] });
-    await rejects(applyCoupon(scope, { cart_id: "cart_1", code: "HOLA5" }, null), /no es de ninguna tienda/);
+    await rejects(
+      applyCoupon(scope, { cart_id: "cart_1", code: "HOLA5" }, null),
+      /no es de ninguna tienda/,
+    );
   }
 });
