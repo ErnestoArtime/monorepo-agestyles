@@ -13,6 +13,8 @@ export const AUTHENTICATE = false;
 
 // The buyer gateway supplies the per-client limit. These process-wide caps also bound
 // direct/internal traffic and optional model cost; no client IP or prompt is retained.
+// Match the pinned lab and production Compose commands; never use request data here.
+const catalogPort = process.env.AGESTYLES_COMMERCE_ENV === "production" ? 19085 : 19081;
 let minute = 0;
 let requests = 0;
 let aiCalls = 0;
@@ -70,7 +72,7 @@ export async function POST(req: AuthenticatedMedusaRequest, res: MedusaResponse)
         // used by the catalog. Fixed loopback destination; only the publishable key
         // crosses this boundary, not the buyer's bearer, cookies or inbound host.
         for (const term of queries) {
-          const url = new URL("http://127.0.0.1:19081/store/products");
+          const url = new URL(`http://127.0.0.1:${catalogPort}/store/products`);
           url.search = new URLSearchParams({
             q: term,
             limit: "7",
