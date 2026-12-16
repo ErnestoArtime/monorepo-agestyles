@@ -1,12 +1,14 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import React, { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import {
   Platform,
   Pressable,
+  ScrollView,
   StyleSheet,
   Text,
   TextInput,
   View,
   type StyleProp,
+  type TextInputProps,
   type TextStyle,
   type ViewStyle,
 } from "react-native";
@@ -42,6 +44,8 @@ export function ComboBox({
   placeholderTextColor,
   inputRef,
   errorId,
+  autoComplete = "off",
+  scrollable = false,
 }: {
   value: string;
   onChange: (value: string) => void;
@@ -55,6 +59,8 @@ export function ComboBox({
   placeholderTextColor?: string;
   inputRef?: (node: TextInput | null) => void;
   errorId?: string;
+  autoComplete?: TextInputProps["autoComplete"];
+  scrollable?: boolean;
 }) {
   const { color } = useUiTheme();
   const [open, setOpen] = useState(false);
@@ -63,6 +69,9 @@ export function ComboBox({
   // A click on an option also blurs the field; that blur must not undo the choice.
   const justChose = useRef(false);
   const input = useRef<TextInput>(null);
+  const listId = useId();
+  const holdingScrollbar = useRef(false);
+  const releaseScrollbar = useRef<(() => void) | null>(null);
   // Web: where the field is on the page. The list is drawn in the page's top layer, because
   // React Native Web gives every view its own stacking context and the next fields would
   // cover a list drawn in place.
@@ -128,17 +137,47 @@ export function ComboBox({
     const element = node as HTMLElement | null;
     if (listNode.current === element) return;
     listNode.current?.removeEventListener("mousedown", onListMouseDown);
+    holdingScrollbar.current = false;
+    if (releaseScrollbar.current) window.removeEventListener("mouseup", releaseScrollbar.current);
+    releaseScrollbar.current = null;
     listNode.current = element;
     element?.addEventListener?.("mousedown", onListMouseDown);
     function onListMouseDown(event: MouseEvent) {
-      event.preventDefault();
       const option = (event.target as HTMLElement).closest?.('[role="option"]');
       const label = option?.getAttribute("aria-label");
-      if (label) chooseLatest.current(label);
+      if (label) {
+        event.preventDefault();
+        chooseLatest.current(label);
+        return;
+      }
+      // Let Chrome drag the scrollbar without dismissing the list on input blur.
+      holdingScrollbar.current = true;
+      const release = () => {
+        holdingScrollbar.current = false;
+        releaseScrollbar.current = null;
+        if (listNode.current === element) input.current?.focus();
+      };
+      releaseScrollbar.current = release;
+      window.addEventListener("mouseup", release, { once: true });
     }
   }, []);
 
+  useEffect(() => {
+    if (!web || !open || active < 0) return;
+    const option = document.getElementById(`${listId}-${active}`);
+    if (option && listNode.current?.contains(option)) {
+      option.scrollIntoView?.({ block: "nearest", inline: "nearest" });
+    }
+  }, [active, listId, open, web]);
+
+  useEffect(() => {
+    return () => {
+      if (closing.current) clearTimeout(closing.current);
+    };
+  }, []);
+
   function leave() {
+    if (holdingScrollbar.current) return;
     closing.current = setTimeout(() => {
       setOpen(false);
       setActive(-1);
@@ -157,6 +196,28 @@ export function ComboBox({
       }
     }, 150);
   }
+
+  const items = suggestions.map((option, index) => {
+    const selected = plain(option) === plain(value);
+    return (
+      <Pressable
+        key={option}
+        nativeID={`${listId}-${index}`}
+        role={"option" as never}
+        aria-selected={selected}
+        accessibilityLabel={option}
+        onPress={web ? undefined : () => choose(option)}
+        style={({ pressed }) => [
+          styles.option,
+          (index === active || pressed) && { backgroundColor: color.placeholder },
+        ]}
+      >
+        <Text style={[styles.optionText, { color: color.text }, selected && styles.bold]}>
+          {option}
+        </Text>
+      </Pressable>
+    );
+  });
 
   return (
     <View style={[styles.wrap, open && styles.raised, style]}>
@@ -184,10 +245,13 @@ export function ComboBox({
           if (key === "ArrowDown" || key === "ArrowUp") {
             event.preventDefault?.();
             setOpen(true);
-            setActive(
-              (current) =>
-                (current + (key === "ArrowDown" ? 1 : -1) + suggestions.length) %
-                suggestions.length,
+            setActive((current) =>
+              current < 0
+                ? key === "ArrowDown"
+                  ? 0
+                  : suggestions.length - 1
+                : (current + (key === "ArrowDown" ? 1 : -1) + suggestions.length) %
+                  suggestions.length,
             );
           } else if (key === "Enter" && open && active >= 0) {
             event.preventDefault?.();
@@ -200,7 +264,13 @@ export function ComboBox({
         placeholderTextColor={placeholderTextColor ?? color.muted}
         accessibilityLabel={accessibilityLabel}
         autoCorrect={false}
-        autoComplete="off"
+        autoComplete={autoComplete}
+        {...(web
+          ? {
+              "aria-controls": open && suggestions.length ? listId : undefined,
+              "aria-activedescendant": open && active >= 0 ? `${listId}-${active}` : undefined,
+            }
+          : {})}
         role="combobox"
         aria-expanded={open && suggestions.length > 0}
         style={inputStyle}
@@ -209,6 +279,7 @@ export function ComboBox({
         <Layer web={web}>
           <View
             ref={web ? (listRef as never) : undefined}
+            nativeID={listId}
             role={"listbox" as never}
             accessibilityLabel="Sugerencias"
             style={[
@@ -224,33 +295,24 @@ export function ComboBox({
                     width: anchor.width,
                     maxHeight: anchor.maxHeight,
                     overflowY: "auto",
+                    overscrollBehavior: "contain",
                     right: undefined,
                     pointerEvents: "auto",
                   } as unknown as ViewStyle)
                 : null,
             ]}
           >
-            {suggestions.map((option, index) => {
-              const selected = plain(option) === plain(value);
-              return (
-                <Pressable
-                  key={option}
-                  role={"option" as never}
-                  aria-selected={selected}
-                  accessibilityLabel={option}
-                  // Web: chosen by the list's mousedown handler.
-                  onPress={web ? undefined : () => choose(option)}
-                  style={({ pressed }) => [
-                    styles.option,
-                    (index === active || pressed) && { backgroundColor: color.placeholder },
-                  ]}
-                >
-                  <Text style={[styles.optionText, { color: color.text }, selected && styles.bold]}>
-                    {option}
-                  </Text>
-                </Pressable>
-              );
-            })}
+            {!web && scrollable ? (
+              <ScrollView
+                nestedScrollEnabled
+                keyboardShouldPersistTaps="always"
+                style={{ maxHeight: 245 }}
+              >
+                {items}
+              </ScrollView>
+            ) : (
+              items
+            )}
           </View>
         </Layer>
       ) : null}
