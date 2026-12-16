@@ -6,7 +6,7 @@ import { Colors } from "../../constants/theme";
 import { useColorScheme } from "../../hooks/use-color-scheme";
 import React, { useRef } from "react";
 
-import { Platform, StyleSheet, Text, TextInput, View } from "react-native";
+import { Platform, StyleSheet, Text, TextInput, View, type TextInputProps } from "react-native";
 
 interface AddressFormProps {
   firstName: string;
@@ -67,6 +67,16 @@ export function AddressForm({
     errors?.[name] ? { "aria-invalid": true, "aria-describedby": issueId(name) } : {};
   const border = (name: AddressField) => errors?.[name] && { borderColor: colors.error };
 
+  // Chrome uses semantic tokens rather than guessing from nearby address fields.
+  const group = validationGroup ?? "shipping";
+  const autofill = (
+    field: "given-name" | "family-name" | "street-address" | "address-level2" | "tel",
+  ) => ({
+    autoComplete: (Platform.OS === "web"
+      ? `section-checkout-${group} ${group} ${field}`
+      : field) as TextInputProps["autoComplete"],
+  });
+
   const fields = (
     <>
       <View style={styles.row}>
@@ -75,6 +85,7 @@ export function AddressForm({
             ref={(node) => onInputRef?.("firstName", node)}
             {...inputFeedback("firstName")}
             style={[field, border("firstName")]}
+            {...autofill("given-name")}
             placeholder="Nombre"
             accessibilityLabel="Nombre"
             placeholderTextColor={colors.icon}
@@ -93,6 +104,7 @@ export function AddressForm({
             }}
             {...inputFeedback("lastName")}
             style={[field, border("lastName")]}
+            {...autofill("family-name")}
             placeholder="Apellido"
             accessibilityLabel="Apellido"
             placeholderTextColor={colors.icon}
@@ -112,6 +124,7 @@ export function AddressForm({
         }}
         {...inputFeedback("address")}
         style={[field, border("address")]}
+        {...autofill("street-address")}
         placeholder="Calle, número y entrecalles"
         accessibilityLabel="Dirección"
         placeholderTextColor={colors.icon}
@@ -131,6 +144,9 @@ export function AddressForm({
           onCityChange(value);
         }}
         options={HAVANA_MUNICIPALITIES}
+        maxSuggestions={HAVANA_MUNICIPALITIES.length}
+        scrollable
+        {...(Platform.OS === "web" ? autofill("address-level2") : {})}
         strict
         placeholder="Escribe y elige el municipio"
         accessibilityLabel="Municipio de La Habana"
@@ -159,6 +175,7 @@ export function AddressForm({
         ref={(node) => onInputRef?.("phone", node)}
         {...inputFeedback("phone")}
         style={[field, border("phone")]}
+        {...autofill("tel")}
         placeholder="Número de teléfono"
         accessibilityLabel="Número de teléfono"
         placeholderTextColor={colors.icon}

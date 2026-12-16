@@ -1,126 +1,248 @@
-import { confirmedStoreCount } from "../lib/purchase-confirmation";
-import { useCustomer } from "../context/customer-context";
-import { orderWhatsAppLinks } from "../lib/order-whatsapp";
+import { getBuyerOrderGroup, type BuyerOrderGroupDetail } from "@agestyles/api-client/buyer-orders";
 import { Icon } from "@agestyles/icons";
-import { Button, Card, KeyValueRow, useUiTheme } from "@agestyles/ui-native";
-import { Stack, useLocalSearchParams, useRouter, type Href } from "expo-router";
-import { Linking, ScrollView, StyleSheet, Text, View } from "react-native";
-import { buyerHref } from "../config";
+import { Button, Card, useReducedMotion, useUiTheme } from "@agestyles/ui-native";
+import { Stack, useLocalSearchParams, useRouter } from "expo-router";
+import { useEffect, useState } from "react";
+import {
+  Animated,
+  Easing,
+  Linking,
+  Platform,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+} from "react-native";
+import { BrandLockup } from "../components/brand-lockup";
+import { OrderReceiptButton } from "../components/order-receipt-button";
+import { useCustomer } from "../context/customer-context";
+import { buyerHref, sdk } from "../config";
+import { orderSellerNames, orderWhatsAppLinks } from "../lib/order-whatsapp";
+import { confirmedStoreCount } from "../lib/purchase-confirmation";
+import { PAYMENT_STATUS_LABELS } from "../lib/status-labels";
 
-/** Purchase confirmation (reference POS style): success notice, reference and next actions. */
-export default function MarketplaceConfirmation() {
-  const { groupId } = useLocalSearchParams<{ groupId?: string }>();
+const ordersPath = "/(drawer)/(tabs)/account/orders";
+const homePath = "/(drawer)/(tabs)/(home)";
+const seen = new Set<string>();
+const confetti = [-78, -55, -32, -12, 14, 33, 57, 78];
+
+function Celebration({ receiptId }: { receiptId: string }) {
+  const reduced = useReducedMotion();
+  const [progress] = useState(() => new Animated.Value(1));
   const { color } = useUiTheme();
+  useEffect(() => {
+    if (reduced || seen.has(receiptId)) {
+      progress.setValue(1);
+      return;
+    }
+    if (seen.size >= 100) seen.delete(seen.values().next().value ?? "");
+    seen.add(receiptId);
+    progress.setValue(0);
+    const animation = Animated.timing(progress, {
+      toValue: 1,
+      duration: 680,
+      easing: Easing.out(Easing.cubic),
+      useNativeDriver: Platform.OS !== "web",
+      isInteraction: false,
+    });
+    animation.start();
+    return () => animation.stop();
+  }, [progress, receiptId, reduced]);
+
+  if (reduced) return null;
+  return (
+    <View
+      pointerEvents="none"
+      accessibilityElementsHidden
+      importantForAccessibility="no-hide-descendants"
+      style={styles.confettiLayer}
+    >
+      {confetti.map((x, i) => (
+        <Animated.View
+          key={x}
+          style={[
+            styles.confetti,
+            {
+              backgroundColor: i % 2 ? color.success : color.text,
+              opacity: progress.interpolate({ inputRange: [0, 0.2, 1], outputRange: [0, 0.8, 0] }),
+              transform: [
+                { translateX: progress.interpolate({ inputRange: [0, 1], outputRange: [0, x] }) },
+                {
+                  translateY: progress.interpolate({
+                    inputRange: [0, 1],
+                    outputRange: [0, -18 - (i % 3) * 9],
+                  }),
+                },
+                { rotate: `${i * 19}deg` },
+              ],
+            },
+          ]}
+        />
+      ))}
+    </View>
+  );
+}
+
+type OwnedGroup = {
+  groupId: string;
+  customerId: string;
+  detail: BuyerOrderGroupDetail | null;
+};
+
+export default function MarketplaceConfirmation() {
+  const params = useLocalSearchParams<{ groupId?: string }>();
+  const groupId =
+    typeof params.groupId === "string" && /^og_[a-z0-9]+$/i.test(params.groupId)
+      ? params.groupId
+      : undefined;
+  const { color } = useUiTheme();
+  const { customer, loading } = useCustomer();
+  const customerId = customer?.id ?? null;
   const router = useRouter();
-  const { customer } = useCustomer();
-  const stores = confirmedStoreCount(groupId);
-  if (!stores) {
-    return (
-      <ScrollView
-        style={{ backgroundColor: color.background }}
-        contentContainerStyle={styles.content}
-      >
-        <Stack.Screen options={{ title: "Estado del pedido" }} />
-        <Card style={styles.card}>
-          <Text accessibilityRole="header" style={[styles.heading, { color: color.text }]}>
-            No podemos confirmar este pedido
-          </Text>
-          <Text style={[styles.help, { color: color.text }]}>
-            {customer
-              ? "Revisa Mis pedidos antes de volver a comprar."
-              : "Si ya realizaste la compra, consulta tu correo antes de repetirla."}
-          </Text>
-          {customer ? (
-            <Button
-              title="Ver mis pedidos"
-              onPress={() => router.replace(buyerHref("/(drawer)/(tabs)/account/orders") as Href)}
-            />
-          ) : null}
-          <Button
-            title="Volver al catálogo"
-            variant="secondary"
-            onPress={() => router.replace(buyerHref("/(drawer)/(tabs)/(home)") as Href)}
-          />
-        </Card>
-      </ScrollView>
-    );
-  }
-  const whatsappLinks = orderWhatsAppLinks(groupId);
+  const [lookup, setLookup] = useState<OwnedGroup | null>(null);
+  useEffect(() => {
+    if (loading || !customerId || !groupId) return;
+    let current = true;
+    void getBuyerOrderGroup(sdk.client, groupId)
+      .then(({ order_group }) => {
+        if (current)
+          setLookup({
+            groupId,
+            customerId,
+            detail: order_group?.id === groupId ? order_group : null,
+          });
+      })
+      .catch(() => {
+        if (current) setLookup({ groupId, customerId, detail: null });
+      });
+    return () => {
+      current = false;
+    };
+  }, [customerId, groupId, loading]);
+
+  const matchingLookup =
+    !loading && lookup?.customerId === customerId && lookup?.groupId === groupId ? lookup : null;
+  const detail = matchingLookup?.detail;
+  const pending = loading || Boolean(customerId && groupId && !matchingLookup);
+  const localStores = loading ? undefined : confirmedStoreCount(groupId, customerId);
+  const confirmed = Boolean(localStores || detail);
+  const links = localStores ? orderWhatsAppLinks(groupId) : [];
+  const storeCount = detail?.seller_count || localStores;
+  const sellerOrders = detail?.orders ?? [];
+  const knownSellers = sellerOrders.filter((order) => order.seller?.name?.trim());
+  // Guest and temporarily offline receipts may include verified contacts in memory, but
+  // a missing contact never means the store was absent from the order.
+  const knownSellerIds = new Set(knownSellers.map((order) => order.seller?.id));
+  const localSellers = localStores
+    ? orderSellerNames(groupId).filter((seller) => !knownSellerIds.has(seller.id))
+    : [];
 
   return (
     <ScrollView
       style={{ backgroundColor: color.background }}
       contentContainerStyle={styles.content}
     >
-      <Stack.Screen options={{ title: "Compra confirmada" }} />
+      <Stack.Screen options={{ title: "Confirmación del pedido" }} />
       <Card style={styles.card}>
-        <View
-          style={{
-            alignSelf: "center",
-            padding: 13,
-            borderRadius: 28,
-            backgroundColor: color.successSoft,
-          }}
-        >
-          <Icon name="check" size={28} color={color.success} />
+        <View style={styles.brand}>
+          <BrandLockup ink={color.text} />
         </View>
-        <Text accessibilityRole="header" style={[styles.heading, { color: color.text }]}>
-          ¡Pedido confirmado!
-        </Text>
-        <View
-          accessibilityRole="alert"
-          style={[styles.notice, { backgroundColor: color.quietSurface }]}
-        >
-          <Text style={[styles.noticeText, { color: color.text }]}>
-            {stores > 1
-              ? `Dividimos tu compra en ${stores} pedidos, uno por tienda, para que cada una prepare su parte.`
-              : "La tienda lo preparará en breve."}
-          </Text>
-        </View>
-        <KeyValueRow label="Referencia">
-          <Text selectable style={[styles.reference, { color: color.text }]}>
-            {groupId}
-          </Text>
-        </KeyValueRow>
-        <KeyValueRow label="Tiendas" value={String(stores)} />
-
-        {customer ? (
-          <Text style={[styles.help, { color: color.muted }]}>
-            Consulta cómo pagar con cada tienda y adjunta el comprobante en Mis pedidos.
-          </Text>
-        ) : null}
-        {whatsappLinks.length > 0 ? (
-          <View style={styles.block}>
-            {whatsappLinks.map((link) => (
+        {confirmed ? (
+          <>
+            <View style={styles.hero}>
+              <View style={[styles.successMark, { backgroundColor: color.successSoft }]}>
+                <Icon name="check" size={29} color={color.success} />
+              </View>
+              {localStores && groupId ? <Celebration receiptId={groupId} /> : null}
+              <Text accessibilityRole="header" style={[styles.heading, { color: color.text }]}>
+                ¡Pedido confirmado!
+              </Text>
+              <Text style={[styles.intro, { color: color.muted }]}>
+                {storeCount && storeCount > 1
+                  ? "Cada tienda gestiona su parte de la compra."
+                  : "Tu pedido quedó registrado."}
+              </Text>
+            </View>
+            <View style={[styles.section, { backgroundColor: color.quietSurface }]}>
+              <Text style={[styles.meta, { color: color.muted }]}>REFERENCIA DEL PEDIDO</Text>
+              <Text selectable style={[styles.reference, { color: color.text }]}>
+                {detail?.display_id ? `#${detail.display_id} · ${groupId}` : groupId}
+              </Text>
+            </View>
+            <View style={styles.stores}>
+              <Text accessibilityRole="header" style={[styles.sectionTitle, { color: color.text }]}>
+                {storeCount ? `Tiendas · ${storeCount}` : "Tiendas"}
+              </Text>
+              {knownSellers.map(({ id, seller, payment_status }) => (
+                <View key={id} style={[styles.storeRow, { borderColor: color.border }]}>
+                  <Icon name="store" size={18} color={color.muted} />
+                  <View style={styles.storeText}>
+                    <Text style={[styles.reference, { color: color.text }]}>
+                      {seller?.name?.trim()}
+                    </Text>
+                    {payment_status && PAYMENT_STATUS_LABELS[payment_status] ? (
+                      <Text style={[styles.help, { color: color.muted }]}>
+                        {PAYMENT_STATUS_LABELS[payment_status]}
+                      </Text>
+                    ) : null}
+                  </View>
+                </View>
+              ))}
+              {localSellers.map(({ id, name }) => (
+                <View key={id} style={[styles.storeRow, { borderColor: color.border }]}>
+                  <Icon name="store" size={18} color={color.muted} />
+                  <Text style={[styles.reference, styles.storeText, { color: color.text }]}>
+                    {name}
+                  </Text>
+                </View>
+              ))}
+              {knownSellerIds.size + localSellers.length < (storeCount || 1) ? (
+                <Text
+                  accessibilityLiveRegion="polite"
+                  style={[styles.help, { color: color.muted }]}
+                >
+                  {pending
+                    ? "Cargando los nombres de las tiendas…"
+                    : "No se pudieron mostrar todos los nombres de las tiendas."}
+                </Text>
+              ) : null}
+            </View>
+            <Text style={[styles.help, { color: color.muted }]}>
+              El registro del pedido no acredita el pago.
+              {customer ? " Consulta los detalles y el estado en Mis pedidos." : ""}
+            </Text>
+            {links.map((link) => (
               <Button
                 key={link.sellerId}
                 icon="send"
-                title={
-                  whatsappLinks.length > 1
-                    ? `Consultar a ${link.sellerName} por WhatsApp`
-                    : "Consultar por WhatsApp"
-                }
-                accessibilityLabel={`Consultar a ${link.sellerName} por WhatsApp`}
-                onPress={() => {
-                  Linking.openURL(link.url).catch(() => undefined);
-                }}
+                title={`Consultar a ${link.sellerName} por WhatsApp`}
+                onPress={() => void Linking.openURL(link.url).catch(() => undefined)}
               />
             ))}
-          </View>
-        ) : null}
-
-        <View style={styles.block}>
+          </>
+        ) : (
+          <>
+            <Text accessibilityRole="header" style={[styles.heading, { color: color.text }]}>
+              {pending ? "Consultando el pedido…" : "No podemos confirmar este pedido"}
+            </Text>
+            {!pending ? (
+              <Text style={[styles.help, { color: color.text }]}>
+                {customer
+                  ? "Revisa Mis pedidos antes de volver a comprar."
+                  : "Si ya realizaste la compra, consulta tu correo antes de repetirla."}
+              </Text>
+            ) : null}
+          </>
+        )}
+        <View style={styles.actions}>
+          {customer && detail && groupId ? <OrderReceiptButton groupId={groupId} /> : null}
           {customer ? (
-            <Button
-              title="Ver mis pedidos"
-              variant={whatsappLinks.length ? "secondary" : "primary"}
-              onPress={() => router.replace(buyerHref("/(drawer)/(tabs)/account/orders") as Href)}
-            />
+            <Button title="Ver mis pedidos" onPress={() => router.replace(buyerHref(ordersPath))} />
           ) : null}
           <Button
-            title="Seguir comprando"
+            title={confirmed ? "Seguir comprando" : "Volver al catálogo"}
             variant="secondary"
-            onPress={() => router.replace(buyerHref("/(drawer)/(tabs)/(home)") as Href)}
+            onPress={() => router.replace(buyerHref(homePath))}
           />
         </View>
       </Card>
@@ -130,11 +252,29 @@ export default function MarketplaceConfirmation() {
 
 const styles = StyleSheet.create({
   content: { flexGrow: 1, justifyContent: "center", padding: 16 },
-  card: { width: "100%", maxWidth: 480, alignSelf: "center", padding: 18, gap: 14 },
-  heading: { textAlign: "center", fontSize: 24, fontWeight: "700" },
-  notice: { flexDirection: "row", gap: 10, borderRadius: 12, padding: 14 },
-  noticeText: { textAlign: "center", flex: 1, fontSize: 14, lineHeight: 20 },
-  reference: { fontSize: 13, fontWeight: "600", flexShrink: 1, textAlign: "right" },
-  block: { gap: 10, marginTop: 4 },
-  help: { fontSize: 14, lineHeight: 20 },
+  card: { width: "100%", maxWidth: 620, alignSelf: "center", padding: 20, gap: 16 },
+  brand: { alignSelf: "center" },
+  hero: { alignItems: "center", gap: 8 },
+  successMark: { padding: 14, borderRadius: 32 },
+  heading: { textAlign: "center", fontSize: 26, fontWeight: "700" },
+  intro: { textAlign: "center", fontSize: 14, lineHeight: 20 },
+  section: { borderRadius: 12, padding: 12, gap: 4 },
+  meta: { fontSize: 11, fontWeight: "700", letterSpacing: 0.6 },
+  reference: { fontSize: 14, fontWeight: "600" },
+  stores: { gap: 8 },
+  sectionTitle: { fontSize: 17, fontWeight: "700" },
+  storeRow: {
+    minHeight: 44,
+    gap: 10,
+    flexDirection: "row",
+    alignItems: "center",
+    borderWidth: 1,
+    padding: 10,
+    borderRadius: 10,
+  },
+  storeText: { flex: 1, minWidth: 0, gap: 3 },
+  help: { fontSize: 13, lineHeight: 19 },
+  actions: { gap: 8 },
+  confettiLayer: { position: "absolute", top: 28, left: "50%" },
+  confetti: { position: "absolute", width: 6, height: 9, borderRadius: 2 },
 });

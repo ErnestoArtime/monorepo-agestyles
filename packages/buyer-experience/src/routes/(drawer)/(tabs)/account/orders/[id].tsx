@@ -1,3 +1,4 @@
+import { OrderReceiptButton } from "../../../../../components/order-receipt-button";
 import { PurchaseTotal } from "../../../../../components/purchase-total";
 import { OrderPayment } from "../../../../../components/order-payment";
 import { Colors } from "../../../../../constants/theme";
@@ -128,6 +129,7 @@ export default function PurchaseDetailsScreen() {
           )}
         </Text>
         <PurchaseTotal value={formatPrice(group.total, currency)} />
+        <OrderReceiptButton groupId={group.id} />
       </View>
 
       {group.orders.map((order) => (

@@ -21,3 +21,13 @@ test("incomplete results never default to a successful single-store order", () =
   rememberPurchase(" ", 1);
   assert.equal(confirmedStoreCount(" "), undefined);
 });
+
+test("no muestra la compra en otra cuenta ni tras cerrar la sesión", () => {
+  rememberPurchase("og_owner", 2, "cus_a");
+  assert.equal(confirmedStoreCount("og_owner", "cus_a"), 2);
+  assert.equal(confirmedStoreCount("og_owner", "cus_b"), undefined);
+  assert.equal(confirmedStoreCount("og_owner"), undefined);
+  rememberPurchase("og_guest", 1);
+  assert.equal(confirmedStoreCount("og_guest"), 1);
+  assert.equal(confirmedStoreCount("og_guest", "cus_b"), undefined);
+});
