@@ -1,7 +1,8 @@
-import { AddressForm } from "./address-form";
+import { AddressForm, DeliveryFieldError } from "./address-form";
 import type { GeoPoint } from "@agestyles/api-client/delivery";
 import { findMunicipality } from "@agestyles/api-client/havana";
 import { AppSwitch } from "@agestyles/ui-native";
+import type { deliveryErrors, DeliveryField } from "../../lib/delivery-validation";
 import { addressSummary, type SavedAddress } from "../../lib/addresses";
 import { Button } from "../ui/button";
 import { Colors } from "../../constants/theme";
@@ -33,6 +34,8 @@ interface Address {
 
 interface DeliveryStepProps {
   email: string;
+  validation: ReturnType<typeof deliveryErrors>;
+  validationAttempt: number;
   shippingAddress: Address;
   billingAddress: Address;
   useSameForBilling: boolean;
@@ -54,6 +57,8 @@ interface DeliveryStepProps {
 
 export function DeliveryStep({
   email,
+  validation,
+  validationAttempt,
   shippingAddress,
   billingAddress,
   useSameForBilling,
@@ -73,6 +78,38 @@ export function DeliveryStep({
   const colorScheme = useColorScheme();
   const colors = Colors[colorScheme ?? "light"];
   const scrollViewRef = useRef<ScrollView>(null);
+  const scrollContentRef = useRef<View>(null);
+  const inputs = useRef<Partial<Record<DeliveryField, TextInput | null>>>({});
+  const first = useRef(validation.first);
+  first.current = validation.first;
+  const shown = validationAttempt > 0;
+  const problems = [
+    ...(validation.emailError ? [validation.emailError] : []),
+    ...Object.values(validation.shippingErrors).map((message) => `Entrega: ${message}`),
+    ...Object.values(validation.billingErrors).map((message) => `Facturación: ${message}`),
+  ];
+  useEffect(() => {
+    if (!validationAttempt) return;
+    const frame = requestAnimationFrame(() => {
+      const name = first.current;
+      if (!name) return;
+      const field = inputs.current[name];
+      field?.focus();
+      if (Platform.OS === "web") {
+        (field as unknown as HTMLElement | null)?.scrollIntoView?.({ block: "nearest" });
+      } else {
+        const content = scrollContentRef.current;
+        if (!field || !content) return;
+        field.measureLayout(
+          content,
+          (_x, y) => scrollViewRef.current?.scrollTo({ y: Math.max(0, y - 16), animated: false }),
+          () => undefined,
+        );
+      }
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [validationAttempt]);
+
   const insets = useSafeAreaInsets();
   const [isKeyboardVisible, setKeyboardVisible] = useState(false);
 
@@ -88,7 +125,11 @@ export function DeliveryStep({
       (saved.first_name ?? "") === shippingAddress.firstName,
   );
   const showForm =
-    writingNew || !chosen || !findMunicipality(chosen.city) || !shippingAddress.phone;
+    writingNew ||
+    !chosen ||
+    !findMunicipality(chosen.city) ||
+    !shippingAddress.phone ||
+    (shown && Object.keys(validation.shippingErrors).length > 0);
 
   useEffect(() => {
     const keyboardWillShowListener = Keyboard.addListener(
@@ -124,147 +165,178 @@ export function DeliveryStep({
         showsVerticalScrollIndicator={true}
         automaticallyAdjustKeyboardInsets={true}
       >
-        <View
-          style={[styles.section, wide && styles.sectionWide]}
-          onLayout={(event) => setWidth(event.nativeEvent.layout.width)}
-        >
-          <Text style={[styles.sectionTitle, wide && styles.titleWide, { color: colors.text }]}>
-            Información de contacto
-          </Text>
-
-          <TextInput
-            style={[
-              styles.input,
-              {
-                color: colors.text,
-                borderColor: colors.border,
-                backgroundColor: colors.cardBackground,
-              },
-            ]}
-            placeholder="Correo electrónico"
-            placeholderTextColor={colors.icon}
-            value={email}
-            onChangeText={onEmailChange}
-            keyboardType="email-address"
-            autoCapitalize="none"
-            returnKeyType="next"
-          />
-
-          <Text
-            style={[
-              styles.sectionTitle,
-              wide && styles.titleWide,
-              { color: colors.text, marginTop: wide ? 8 : 20 },
-            ]}
+        <View ref={scrollContentRef} collapsable={false} style={styles.measuredContent}>
+          <View
+            style={[styles.section, wide && styles.sectionWide]}
+            onLayout={(event) => setWidth(event.nativeEvent.layout.width)}
           >
-            Dirección de envío
-          </Text>
+            <Text style={[styles.sectionTitle, wide && styles.titleWide, { color: colors.text }]}>
+              Información de contacto
+            </Text>
 
-          {savedAddresses.length ? (
-            <View style={styles.saved} accessibilityLabel="Tus direcciones guardadas">
-              {savedAddresses.map((saved) => {
-                const selected = !writingNew && chosen?.id === saved.id;
-                return (
-                  <Pressable
-                    key={saved.id}
-                    onPress={() => {
-                      setWritingNew(false);
-                      onUseSavedAddress?.(saved);
-                    }}
-                    accessibilityRole="radio"
-                    accessibilityState={{ checked: selected }}
-                    style={[
-                      styles.savedItem,
-                      {
-                        borderColor: selected ? colors.tint : colors.border,
-                        backgroundColor: selected ? colors.surfaceMuted : colors.cardBackground,
-                      },
-                    ]}
-                  >
-                    <Text style={[styles.savedName, { color: colors.text }]}>
-                      {selected ? "● " : "○ "}
-                      {saved.address_name || (saved.is_default_shipping ? "Principal" : "Guardada")}
-                    </Text>
-                    <Text style={{ color: colors.icon }} numberOfLines={2}>
-                      {addressSummary(saved)}
-                    </Text>
-                  </Pressable>
-                );
-              })}
-              <Pressable
-                onPress={() => {
-                  setWritingNew(true);
-                  onShippingAddressChange("address", "");
-                  onShippingAddressChange("city", "");
-                }}
-                accessibilityRole="radio"
-                accessibilityState={{ checked: writingNew }}
-                style={[
-                  styles.savedItem,
-                  { borderColor: writingNew ? colors.tint : colors.border, borderStyle: "dashed" },
-                ]}
-              >
-                <Text style={[styles.savedName, { color: colors.text }]}>
-                  {writingNew ? "● " : "+ "}Usar otra dirección
-                </Text>
-              </Pressable>
-            </View>
-          ) : null}
-
-          {showForm ? (
-            <AddressForm
-              firstName={shippingAddress.firstName}
-              lastName={shippingAddress.lastName}
-              address={shippingAddress.address}
-              city={shippingAddress.city}
-              phone={shippingAddress.phone}
-              location={shippingAddress.location}
-              onLocationChange={onShippingLocationChange}
-              onFirstNameChange={(value) => onShippingAddressChange("firstName", value)}
-              onLastNameChange={(value) => onShippingAddressChange("lastName", value)}
-              onAddressChange={(value) => onShippingAddressChange("address", value)}
-              onCityChange={(value) => onShippingAddressChange("city", value)}
-              onPhoneChange={(value) => onShippingAddressChange("phone", value)}
-              wide={wide}
+            <TextInput
+              ref={(node) => {
+                inputs.current.email = node;
+              }}
+              accessibilityLabel="Correo electrónico"
+              autoComplete="email"
+              {...(shown && validation.emailError
+                ? { "aria-invalid": true, "aria-describedby": "checkout-email-error" }
+                : {})}
+              style={[
+                styles.input,
+                {
+                  color: colors.text,
+                  borderColor: shown && validation.emailError ? colors.error : colors.border,
+                  backgroundColor: colors.cardBackground,
+                },
+              ]}
+              placeholder="Correo electrónico"
+              placeholderTextColor={colors.icon}
+              value={email}
+              onChangeText={onEmailChange}
+              keyboardType="email-address"
+              autoCapitalize="none"
+              returnKeyType="next"
             />
-          ) : null}
+            {shown && validation.emailError ? (
+              <DeliveryFieldError
+                id="checkout-email-error"
+                message={validation.emailError}
+                color={colors.error}
+              />
+            ) : null}
 
-          {canSaveAddress ? (
+            <Text
+              style={[
+                styles.sectionTitle,
+                wide && styles.titleWide,
+                { color: colors.text, marginTop: wide ? 8 : 20 },
+              ]}
+            >
+              Dirección de envío
+            </Text>
+
+            {savedAddresses.length ? (
+              <View style={styles.saved} accessibilityLabel="Tus direcciones guardadas">
+                {savedAddresses.map((saved) => {
+                  const selected = !writingNew && chosen?.id === saved.id;
+                  return (
+                    <Pressable
+                      key={saved.id}
+                      onPress={() => {
+                        setWritingNew(false);
+                        onUseSavedAddress?.(saved);
+                      }}
+                      accessibilityRole="radio"
+                      accessibilityState={{ checked: selected }}
+                      style={[
+                        styles.savedItem,
+                        {
+                          borderColor: selected ? colors.tint : colors.border,
+                          backgroundColor: selected ? colors.surfaceMuted : colors.cardBackground,
+                        },
+                      ]}
+                    >
+                      <Text style={[styles.savedName, { color: colors.text }]}>
+                        {selected ? "● " : "○ "}
+                        {saved.address_name ||
+                          (saved.is_default_shipping ? "Principal" : "Guardada")}
+                      </Text>
+                      <Text style={{ color: colors.icon }} numberOfLines={2}>
+                        {addressSummary(saved)}
+                      </Text>
+                    </Pressable>
+                  );
+                })}
+                <Pressable
+                  onPress={() => {
+                    setWritingNew(true);
+                    onShippingAddressChange("address", "");
+                    onShippingAddressChange("city", "");
+                  }}
+                  accessibilityRole="radio"
+                  accessibilityState={{ checked: writingNew }}
+                  style={[
+                    styles.savedItem,
+                    {
+                      borderColor: writingNew ? colors.tint : colors.border,
+                      borderStyle: "dashed",
+                    },
+                  ]}
+                >
+                  <Text style={[styles.savedName, { color: colors.text }]}>
+                    {writingNew ? "● " : "+ "}Usar otra dirección
+                  </Text>
+                </Pressable>
+              </View>
+            ) : null}
+
+            {showForm ? (
+              <AddressForm
+                validationGroup="shipping"
+                errors={shown ? validation.shippingErrors : undefined}
+                onInputRef={(field, node) => {
+                  inputs.current[`shipping-${field}`] = node;
+                }}
+                firstName={shippingAddress.firstName}
+                lastName={shippingAddress.lastName}
+                address={shippingAddress.address}
+                city={shippingAddress.city}
+                phone={shippingAddress.phone}
+                location={shippingAddress.location}
+                onLocationChange={onShippingLocationChange}
+                onFirstNameChange={(value) => onShippingAddressChange("firstName", value)}
+                onLastNameChange={(value) => onShippingAddressChange("lastName", value)}
+                onAddressChange={(value) => onShippingAddressChange("address", value)}
+                onCityChange={(value) => onShippingAddressChange("city", value)}
+                onPhoneChange={(value) => onShippingAddressChange("phone", value)}
+                wide={wide}
+              />
+            ) : null}
+
+            {canSaveAddress ? (
+              <View style={[styles.switchContainer, wide && styles.switchWide]}>
+                <Text style={[styles.switchLabel, { color: colors.text }]}>
+                  Guardar esta dirección en mi cuenta
+                </Text>
+                <AppSwitch value={Boolean(saveAddress)} onValueChange={onSaveAddressChange} />
+              </View>
+            ) : null}
+
             <View style={[styles.switchContainer, wide && styles.switchWide]}>
               <Text style={[styles.switchLabel, { color: colors.text }]}>
-                Guardar esta dirección en mi cuenta
+                Usar misma dirección para facturación
               </Text>
-              <AppSwitch value={Boolean(saveAddress)} onValueChange={onSaveAddressChange} />
+              <AppSwitch value={useSameForBilling} onValueChange={onUseSameForBillingChange} />
             </View>
-          ) : null}
 
-          <View style={[styles.switchContainer, wide && styles.switchWide]}>
-            <Text style={[styles.switchLabel, { color: colors.text }]}>
-              Usar misma dirección para facturación
-            </Text>
-            <AppSwitch value={useSameForBilling} onValueChange={onUseSameForBillingChange} />
+            {!useSameForBilling && (
+              <>
+                <Text style={[styles.sectionTitle, { color: colors.text, marginTop: 20 }]}>
+                  Dirección de facturación
+                </Text>
+
+                <AddressForm
+                  validationGroup="billing"
+                  errors={shown ? validation.billingErrors : undefined}
+                  onInputRef={(field, node) => {
+                    inputs.current[`billing-${field}`] = node;
+                  }}
+                  firstName={billingAddress.firstName}
+                  lastName={billingAddress.lastName}
+                  address={billingAddress.address}
+                  city={billingAddress.city}
+                  phone={billingAddress.phone}
+                  onFirstNameChange={(value) => onBillingAddressChange("firstName", value)}
+                  onLastNameChange={(value) => onBillingAddressChange("lastName", value)}
+                  onAddressChange={(value) => onBillingAddressChange("address", value)}
+                  onCityChange={(value) => onBillingAddressChange("city", value)}
+                  onPhoneChange={(value) => onBillingAddressChange("phone", value)}
+                />
+              </>
+            )}
           </View>
-
-          {!useSameForBilling && (
-            <>
-              <Text style={[styles.sectionTitle, { color: colors.text, marginTop: 20 }]}>
-                Dirección de facturación
-              </Text>
-
-              <AddressForm
-                firstName={billingAddress.firstName}
-                lastName={billingAddress.lastName}
-                address={billingAddress.address}
-                city={billingAddress.city}
-                phone={billingAddress.phone}
-                onFirstNameChange={(value) => onBillingAddressChange("firstName", value)}
-                onLastNameChange={(value) => onBillingAddressChange("lastName", value)}
-                onAddressChange={(value) => onBillingAddressChange("address", value)}
-                onCityChange={(value) => onBillingAddressChange("city", value)}
-                onPhoneChange={(value) => onBillingAddressChange("phone", value)}
-              />
-            </>
-          )}
         </View>
       </ScrollView>
 
@@ -277,6 +349,15 @@ export function DeliveryStep({
           !wide && { paddingBottom: insets.bottom + 12 },
         ]}
       >
+        {shown && problems.length > 0 ? (
+          <Text
+            style={[styles.validationSummary, { color: colors.error }]}
+            accessibilityLiveRegion="polite"
+          >
+            {problems.length > 1 ? `Revisa ${problems.length} campos. ` : ""}
+            {problems[0]}
+          </Text>
+        ) : null}
         <Button title="Continuar" onPress={onNext} loading={loading} />
       </View>
     </KeyboardAvoidingView>
@@ -308,6 +389,8 @@ const styles = StyleSheet.create({
   titleWide: { fontSize: 17, marginBottom: 10 },
   switchWide: { marginVertical: 6 },
   buttonWide: { paddingVertical: 12, paddingHorizontal: 24 },
+  measuredContent: { flexGrow: 1 },
+  validationSummary: { marginBottom: 10 },
   buttonContainer: {
     paddingHorizontal: 20,
     paddingTop: 12,

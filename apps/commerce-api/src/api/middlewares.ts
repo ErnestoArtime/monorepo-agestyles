@@ -34,6 +34,12 @@ export default defineMiddlewares({
       middlewares: [authenticate("customer", ["bearer"])],
     },
     {
+      matcher: "/store/agestyles/buyer-chat",
+      method: "POST",
+      bodyParser: { sizeLimit: "3kb" },
+      middlewares: [authenticate("customer", ["bearer"], { allowUnauthenticated: true })],
+    },
+    {
       matcher: "/store/agestyles/cart-coupon",
       methods: ["POST", "DELETE"],
       middlewares: [authenticate("customer", ["bearer"], { allowUnauthenticated: true })],

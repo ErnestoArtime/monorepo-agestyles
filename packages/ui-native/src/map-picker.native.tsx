@@ -5,19 +5,23 @@ import { mapHtml, parseMapMessage } from "./map-html";
 import type { MapPickerProps } from "./map-picker";
 
 /** Phone version of `MapPicker`: the same Leaflet page inside a WebView. */
-export function MapPicker({ value, onChange, height = 320 }: MapPickerProps) {
+export function MapPicker({ value, onChange, height = 320, showSearch = true }: MapPickerProps) {
   const dark = useColorScheme() === "dark";
   const webview = useRef<WebView | null>(null);
-  const html = useMemo(() => mapHtml(value, dark), [dark]);
+  const html = useMemo(() => mapHtml(value, dark, showSearch), [dark, showSearch]);
 
-  useEffect(() => {
-    if (!value) return;
+  function syncPoint() {
     webview.current?.injectJavaScript(
       `window.postMessage(${JSON.stringify(
-        JSON.stringify({ type: "agestyles-map-set", lat: value.lat, lng: value.lng }),
+        JSON.stringify({
+          type: "agestyles-map-set",
+          lat: value?.lat ?? null,
+          lng: value?.lng ?? null,
+        }),
       )},"*");true;`,
     );
-  }, [value?.lat, value?.lng]);
+  }
+  useEffect(syncPoint, [value?.lat, value?.lng]);
 
   return (
     <View style={{ height, borderRadius: 12, overflow: "hidden" }}>
@@ -25,6 +29,7 @@ export function MapPicker({ value, onChange, height = 320 }: MapPickerProps) {
         ref={webview}
         originWhitelist={["*"]}
         source={{ html }}
+        onLoadEnd={syncPoint}
         javaScriptEnabled
         geolocationEnabled
         nestedScrollEnabled

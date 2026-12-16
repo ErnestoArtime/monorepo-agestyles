@@ -16,6 +16,7 @@ export type SellerOrderSnapshot = {
 export type SellerWhatsAppLink = { sellerId: string; sellerName: string; url: string };
 
 const linksByGroup = new Map<string, SellerWhatsAppLink[]>();
+const namesByGroup = new Map<string, { id: string; name: string }[]>();
 
 type CartWithOffers = {
   email?: string | null;
@@ -75,6 +76,14 @@ export async function rememberOrderWhatsAppLinks(
       client,
       snapshots.map((snapshot) => snapshot.sellerId),
     );
+    if (namesByGroup.size >= 20) namesByGroup.delete(namesByGroup.keys().next().value ?? "");
+    namesByGroup.set(
+      groupId,
+      [...new Set(snapshots.map(({ sellerId }) => sellerId))].flatMap((id) => {
+        const name = contacts[id]?.name?.trim();
+        return name ? [{ id, name }] : [];
+      }),
+    );
     const links: SellerWhatsAppLink[] = [];
     for (const snapshot of snapshots) {
       const contact = contacts[snapshot.sellerId];
@@ -102,4 +111,8 @@ export async function rememberOrderWhatsAppLinks(
 
 export function orderWhatsAppLinks(groupId: string | undefined): SellerWhatsAppLink[] {
   return groupId ? (linksByGroup.get(groupId) ?? []) : [];
+}
+
+export function orderSellerNames(groupId: string | undefined) {
+  return groupId ? (namesByGroup.get(groupId) ?? []) : [];
 }
