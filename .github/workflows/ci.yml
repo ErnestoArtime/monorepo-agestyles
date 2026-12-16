@@ -69,6 +69,9 @@ jobs:
       - name: Run unit tests
         run: pnpm test
 
+      - name: Verify buyer chat gateway with a local synthetic upstream
+        run: node --test tools/scripts/buyer-chat-gateway.test.mjs
+
       - name: Type-check the API, application, and shared client
         run: pnpm typecheck
 
@@ -554,6 +557,7 @@ jobs:
 
       - name: Export buyer app for web
         env:
+          EXPO_PUBLIC_BUYER_CHAT_ENABLED: "true"
           EXPO_PUBLIC_MEDUSA_URL: https://ci.invalid
           EXPO_PUBLIC_MEDUSA_PUBLISHABLE_API_KEY: pk_ci_placeholder
         run: pnpm --filter @agestyles/buyer-app exec expo export --platform web --output-dir /tmp/agestyles-ci-buyer-web

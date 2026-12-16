@@ -55,6 +55,7 @@ const result = spawnSync(
       EXPO_NO_TELEMETRY: "1",
       EXPO_PUBLIC_MEDUSA_URL: buyerEnv.BUYER_WEB_MEDUSA_URL,
       EXPO_PUBLIC_MEDUSA_PUBLISHABLE_API_KEY: buyerEnv.BUYER_WEB_MEDUSA_PUBLISHABLE_API_KEY,
+      EXPO_PUBLIC_BUYER_CHAT_ENABLED: buyerEnv.EXPO_PUBLIC_BUYER_CHAT_ENABLED || "false",
       EXPO_PUBLIC_ANDROID_APK_URL: buyerEnv.BUYER_WEB_ANDROID_APK_URL || "",
       // Public key of the server's VAPID pair: enables push in the installed web app.
       EXPO_PUBLIC_VAPID_PUBLIC_KEY: buyerEnv.WEB_PUSH_PUBLIC_KEY || "",

@@ -232,6 +232,25 @@ assert(
 );
 assert.deepEqual(orders.map(({ seller_id }) => seller_id).sort(), [sellerA.id, sellerB.id].sort());
 
+const chatPath = "/store/agestyles/buyer-chat";
+const askChat = (message, token) =>
+  expectStatus(chatPath, { method: "POST", token, body: { message } }, 200);
+
+const guestChat = await askChat("¿Dónde está mi pedido?");
+assert.equal(guestChat.requiresLogin, true);
+assert.equal(guestChat.orders, undefined);
+const faqChat = await askChat("¿Cuáles son las formas de pago?");
+assert.match(faqChat.answer, /opciones para tu compra/);
+const orderQuestion = `Estado de mi pedido ${orders[0].id}`;
+const ownerChat = await askChat(orderQuestion, ownerToken);
+assert.deepEqual(
+  ownerChat.orders?.map(({ id }) => id),
+  [orders[0].id],
+  "The authenticated buyer chat returns the requested owned order",
+);
+const otherChat = await askChat("Estado de mis pedidos", otherToken);
+assert.equal(otherChat.orders, undefined, "A separate synthetic buyer sees no orders");
+
 const ownedTracking = await expectStatus(
   `/store/orders/${orders[0].id}/tracking`,
   { token: ownerToken },

@@ -48,6 +48,8 @@ setInterval(pollMaintenance, 15_000).unref();
 const clientRequests = new Map();
 const authAttempts = new Map();
 const receiptAttempts = new Map();
+const chatAttempts = new Map();
+const buyerChatPath = "/store/agestyles/buyer-chat";
 // Password-reset requests (AG-19): a tighter per-IP bucket than sign-in, so the emailed
 // link cannot be used to spam an inbox or to guess reset tokens.
 const resetAttempts = new Map();
@@ -56,6 +58,7 @@ const reset = setInterval(() => {
   authAttempts.clear();
   resetAttempts.clear();
   receiptAttempts.clear();
+  chatAttempts.clear();
 }, 60_000);
 reset.unref();
 
@@ -94,6 +97,7 @@ const rules = [
   ],
   // Anonymous product/store events (AG-59/AG-60): public by design, validated twice in the API.
   ["POST", /^\/store\/agestyles\/events$/],
+  ["POST", /^\/store\/agestyles\/buyer-chat$/],
   // Coupon code typed in the cart (AG-80); the API finds the store and checks the rules.
   ["POST DELETE", /^\/store\/agestyles\/cart-coupon$/],
   ["GET", /^\/store\/agestyles\/sales-agents\/[a-z0-9]{4,12}$/i],
@@ -242,12 +246,24 @@ createServer({ requestTimeout: 30_000, headersTimeout: 10_000 }, (incoming, outg
     if (attempts >= 10) return reply(outgoing, 429, "Retry in a minute", corsHeaders);
     receiptAttempts.set(client, attempts + 1);
   }
-  const maxBodyBytes = receiptUpload ? 6 * 1024 * 1024 : 65_536;
+  const isBuyerChat = path === buyerChatPath;
+  const maxBodyBytes = isBuyerChat ? 4096 : receiptUpload ? 6 * 1024 * 1024 : 65_536;
   if (
     incoming.headers["transfer-encoding"] ||
     Number(incoming.headers["content-length"]) > maxBodyBytes
   ) {
     return reply(outgoing, 413, "Request body too large", corsHeaders);
+  }
+
+  if (isBuyerChat) {
+    const attempts = chatAttempts.get(client) ?? 0;
+    if (attempts >= 30 || (!chatAttempts.has(client) && chatAttempts.size >= 8192)) {
+      return reply(outgoing, 429, "Demasiadas consultas. Inténtalo en un minuto.", {
+        ...corsHeaders,
+        "retry-after": "60",
+      });
+    }
+    chatAttempts.set(client, attempts + 1);
   }
 
   const headers = Object.fromEntries(

@@ -80,6 +80,7 @@ jobs:
         env:
           EXPO_PUBLIC_MEDUSA_URL: ${{ vars.AGESTYLES_BUYER_MEDUSA_URL }}
           EXPO_PUBLIC_MEDUSA_PUBLISHABLE_API_KEY: ${{ vars.AGESTYLES_MEDUSA_PUBLISHABLE_KEY }}
+          EXPO_PUBLIC_BUYER_CHAT_ENABLED: ${{ vars.AGESTYLES_BUYER_CHAT_ENABLED }}
           EXPO_PUBLIC_ANDROID_APK_URL: ${{ vars.AGESTYLES_BUYER_ANDROID_APK_URL }}
           EXPO_NO_TELEMETRY: "1"
         run: pnpm --filter @agestyles/buyer-app exec expo export --platform web
