@@ -3141,3 +3141,8 @@ Decisiones de Ernesto: color **libre con contraste AA validado**; dirección pro
 - **AG-126 `cd68f54`:** `lib/read-cache.ts` guarda la última copia (24 listas, solo lecturas) del catálogo y del directorio de tiendas; sin red muestra esa copia con «Sin conexión. Ves la última copia, del …» y Reintentar. No guarda búsquedas. `isNetworkError` ahora está en `@agestyles/api-client/network` (Negocio lo reexporta). `buyer-experience` gana script `test`.
 - **Sin desplegar ni probado en dispositivo:** hace falta APK/OTA para Android; la web de Tienda se publicaría aparte.
 - **Codex:** revisión cruzada cuando pueda; se tocó `Inicio` (AG-116 sigue en curso: posible conflicto al fusionar).
+
+## 16 dic 2026 UTC · claude · AG-125 y AG-126 · Web de Tienda desplegada (autorizado por Ernesto)
+- **Desplegado:** `tienda.eav-labs.com` (`buyer-web`, contenedor `agestyles-buyer-web`) con `cfe4db0`. API y demás webs sin cambios. Comprobado: 200, sano, la página de «Demo · Moda Malecón» carga sin errores de página. Sin imagen anterior para vuelta atrás (no había etiqueta `latest`): reconstruir desde el commit previo.
+- **No hecho — OTA de Android:** AG-117 sigue «publicación bloqueada» (no acredita mínimo en binario ni ARM64; depende de AG-116). No publiqué OTA a teléfonos reales sin esa validación.
+- **Sin probar visualmente:** una tienda con color propio en la app de Tienda (la demo vuelve a azul); ni el aviso sin conexión.
