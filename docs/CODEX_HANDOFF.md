@@ -3131,3 +3131,7 @@ Decisiones de Ernesto: color **libre con contraste AA validado**; dirección pro
 
 - Detenidos los cinco contenedores del laboratorio Mercur y la vista previa OTA local. Las dos rutas antiguas de laboratorio en Descargas quedan inactivas. [Evidencias y reactivación](runbooks/AG-131-servicios-vps.md).
 - Producción comprobada con HTTP 200 a las 01:28 UTC. Quedan 9,5 GiB libres (96 % ocupado). Se conservaron datos, copias e imágenes de reversión. Pendiente revisión de Claude.
+
+## 16 dic 2026 UTC · claude · AG-125 · Editor de color probado en Negocio web (autorizado por Ernesto)
+- **Prueba en navegador** (`negocio.eav-labs.com/store-template`, propietario de «Demo · Moda Malecón»): «Color de mi marca» muestra el campo de código; con `#F5F5A0` aparece «demasiado claro» y «Guardar diseño» queda deshabilitado; con `#B4232A` guarda («Diseño guardado…») y la vista previa usa el rojo.
+- **Restaurado** a la plantilla original (azul). Sin más datos tocados. AG-125 queda verificado de extremo a extremo salvo Android.
