@@ -4,15 +4,29 @@ import { Colors } from "../../constants/theme";
 import { useColorScheme } from "../../hooks/use-color-scheme";
 import type { ReactNode } from "react";
 
-export function AccessPanel({ children, icon }: { children: ReactNode; icon: IconName }) {
+export function AccessPanel({
+  children,
+  icon,
+  compact = false,
+}: {
+  children: ReactNode;
+  icon: IconName;
+  compact?: boolean;
+}) {
   const colors = Colors[useColorScheme() ?? "light"];
   return (
     <View
-      style={[styles.panel, { backgroundColor: colors.cardBackground, borderColor: colors.border }]}
+      style={[
+        styles.panel,
+        compact && styles.compactPanel,
+        { backgroundColor: colors.cardBackground, borderColor: colors.border },
+      ]}
     >
-      <View style={[styles.symbol, { backgroundColor: colors.tint }]}>
-        <Icon name={icon} size={24} color={colors.onTint} />
-      </View>
+      {compact ? null : (
+        <View style={[styles.symbol, { backgroundColor: colors.tint }]}>
+          <Icon name={icon} size={24} color={colors.onTint} />
+        </View>
+      )}
       {children}
     </View>
   );
@@ -29,6 +43,11 @@ export const styles = StyleSheet.create({
     padding: 18,
     gap: 16,
   },
+  compactContent: { paddingVertical: 12 },
+  compactPanel: { gap: 12 },
+  compactForm: { gap: 12 },
+  nameColumns: { flexDirection: "row", gap: 12 },
+  nameColumn: { flex: 1, minWidth: 0 },
   symbol: {
     width: 46,
     height: 46,
