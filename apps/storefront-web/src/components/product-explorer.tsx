@@ -5,7 +5,7 @@ import Link from "next/link";
 import { Icon } from "@agestyles/icons";
 import { useCallback, useMemo, useRef, useState, type MouseEvent } from "react";
 import type { HttpTypes } from "@medusajs/types";
-import type { PublicProductCategory } from "@/lib/catalog";
+import type { PublicProductCategory, SearchHelp } from "@/lib/catalog";
 import { specSearchParams } from "@/lib/catalog-specs";
 import { formatPrice, productPrice } from "@/lib/catalog-format";
 import { trackProductEvent, type ApiConfig } from "@/lib/product-events";
@@ -16,6 +16,8 @@ export function ProductExplorer({
   categories = [],
   selectedCategory,
   searchTerm = "",
+  search,
+  literal = false,
   bestPrices = {},
   page = 1,
   totalProducts = products.length,
@@ -29,6 +31,8 @@ export function ProductExplorer({
   categories?: PublicProductCategory[];
   selectedCategory?: string;
   searchTerm?: string;
+  search?: SearchHelp;
+  literal?: boolean;
   bestPrices?: Record<string, { amount: number; currency: string }>;
   page?: number;
   totalProducts?: number;
@@ -53,9 +57,10 @@ export function ProductExplorer({
       items.sort((a, b) => (getPrice(b)?.amount ?? 0) - (getPrice(a)?.amount ?? 0));
     return items;
   }, [getPrice, products, sort]);
-  const pageHref = (nextPage: number) => {
+  const pageHref = (nextPage: number, exact = literal, term = searchTerm) => {
     const params = new URLSearchParams();
-    if (searchTerm) params.set("q", searchTerm);
+    if (term) params.set("q", term);
+    if (exact) params.set("literal", "1");
     if (selectedCategory) params.set("category", selectedCategory);
     specSearchParams(params, specs);
     params.set("page", String(nextPage));
@@ -119,11 +124,21 @@ export function ProductExplorer({
           </select>
         </label>
       </div>
-      <p className="results-count">
-        Mostrando {firstResult}–{lastResult} de {totalProducts}{" "}
-        {totalProducts === 1 ? "producto" : "productos"}
-        {searchTerm ? ` para “${searchTerm}”` : " disponibles actualmente"}
-      </p>
+      {search?.corrected && (
+        <p className="results-count" role="status">
+          Resultados para <strong>«{search.corrected}»</strong>.{" "}
+          <Link className="text-link" href={pageHref(1, true)}>
+            Buscar «{search.original}» sin corregir
+          </Link>
+        </p>
+      )}
+      {totalProducts > 0 && (
+        <p className="results-count">
+          Mostrando {firstResult}–{lastResult} de {totalProducts}{" "}
+          {totalProducts === 1 ? "producto" : "productos"}
+          {searchTerm && !search?.corrected ? ` para “${searchTerm}”` : " disponibles actualmente"}
+        </p>
+      )}
       {visible.length ? (
         <div className="product-grid">
           {visible.map((product, index) => {
@@ -185,8 +200,37 @@ export function ProductExplorer({
           <span aria-hidden="true">
             <Icon name="search" size={24} />
           </span>
-          <h3>No encontramos productos</h3>
-          <p>Prueba con otra búsqueda o selecciona una categoría distinta.</p>
+          <h3>
+            {searchTerm
+              ? `No encontramos resultados para «${searchTerm}»`
+              : "No encontramos productos"}
+          </h3>
+          {search?.alternatives.length ? (
+            <>
+              <p>Explora otras categorías</p>
+              <nav className="category-chips" aria-label="Categorías con productos">
+                {search.alternatives.map(({ id, name }) => {
+                  const category = categories.find((c) => c.id === id);
+                  return category ? (
+                    <Link
+                      className="chip"
+                      key={id}
+                      href={`/?category=${encodeURIComponent(category.handle)}#catalogo`}
+                    >
+                      {name}
+                    </Link>
+                  ) : null;
+                })}
+              </nav>
+            </>
+          ) : (
+            <p>Prueba con otra búsqueda o selecciona una categoría distinta.</p>
+          )}
+          {searchTerm && (
+            <Link className="text-link" href={pageHref(1, false, "")}>
+              Quitar la búsqueda
+            </Link>
+          )}
         </div>
       )}
       {totalPages > 1 && (

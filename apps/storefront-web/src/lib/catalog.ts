@@ -175,15 +175,26 @@ export async function getSellerCatalog(handle: string) {
   }
 }
 
+export type SearchHelp = {
+  original: string;
+  corrected?: string;
+  alternatives: { id: string; name: string }[];
+};
 export async function getCatalog(
   query?: string,
   categoryHandle?: string,
   page = 1,
   specs: Record<string, string> = {},
+  literal = false,
 ) {
   const safePage = Number.isSafeInteger(page) && page > 0 ? page : 1;
   const limit = 48;
-  const emptyPagination = { page: safePage, totalProducts: 0, totalPages: 1 };
+  const emptyPagination = {
+    search: undefined as SearchHelp | undefined,
+    page: safePage,
+    totalProducts: 0,
+    totalPages: 1,
+  };
   if (!sdk)
     return {
       products: [] as HttpTypes.StoreProduct[],
@@ -228,16 +239,31 @@ export async function getCatalog(
     const filtering = Boolean(selectedCategory && Object.keys(specs).length);
     let specifications: SpecificationFacet[] = [];
     let matching: { ids: string[]; count: number } | null = null;
-    if (selectedCategory) {
+    // Keep Medusa's native matches (including descriptions). Only recover an empty search.
+    const initial = !filtering
+      ? await sdk.store.product.list({
+          region_id: region.id,
+          limit,
+          offset: (safePage - 1) * limit,
+          ...(query ? { q: query } : {}),
+          ...(selectedCategory ? { category_id: selectedCategory.id } : {}),
+          fields: "*variants.calculated_price,+variants.inventory_quantity,+images.url",
+        })
+      : null;
+    const recover = Boolean(query && !initial?.count);
+    let search: SearchHelp | undefined;
+    if (selectedCategory || recover) {
       try {
         const catalogPage = await sdk.client.fetch<{
           products: { id: string }[];
           count: number;
           facets: { specifications?: SpecificationFacet[] };
+          search?: SearchHelp;
         }>("/store/agestyles/catalog", {
           query: {
             region_id: region.id,
-            category_ids: selectedCategory.id,
+            ...(selectedCategory ? { category_ids: selectedCategory.id } : {}),
+            ...(literal ? { literal: "1" } : {}),
             limit,
             offset: (safePage - 1) * limit,
             ...(query ? { q: query } : {}),
@@ -245,13 +271,14 @@ export async function getCatalog(
           },
         });
         specifications = catalogPage.facets.specifications ?? [];
-        if (filtering)
+        if (recover) search = catalogPage.search;
+        if (filtering || (recover && catalogPage.search))
           matching = {
             ids: catalogPage.products.map((product) => product.id),
             count: catalogPage.count,
           };
       } catch {
-        // Without the facets the category still lists its products unfiltered.
+        if (filtering) throw new Error("No se pudieron aplicar los filtros del catálogo");
       }
     }
     if (matching) {
@@ -275,19 +302,14 @@ export async function getCatalog(
         specifications,
         currency: region.currency_code,
         page: safePage,
+        search,
         totalProducts: matching.count,
         totalPages: Math.max(1, Math.ceil(matching.count / limit)),
         error: undefined,
       };
     }
-    let result = await sdk.store.product.list({
-      region_id: region.id,
-      limit,
-      offset: (safePage - 1) * limit,
-      ...(query ? { q: query } : {}),
-      ...(selectedCategory ? { category_id: selectedCategory.id } : {}),
-      fields: "*variants.calculated_price,+variants.inventory_quantity,+images.url",
-    });
+    if (!initial) throw new Error("No se pudieron aplicar los filtros del catálogo");
+    let result = initial;
     const totalProducts = result.count ?? result.products.length;
     const totalPages = Math.max(1, Math.ceil(totalProducts / limit));
     const effectivePage = Math.min(safePage, totalPages);
@@ -303,6 +325,7 @@ export async function getCatalog(
     }
     const { offers } = await listStoreOffers(sdk.client, { limit: 100 });
     return {
+      search,
       products: result.products,
       offers,
       categories,

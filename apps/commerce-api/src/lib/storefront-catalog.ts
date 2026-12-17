@@ -207,6 +207,7 @@ export function catalogIndex(regionId: string, publishableKey: string): Promise<
 }
 
 export type CatalogQuery = {
+  literal?: boolean;
   q?: string;
   category_ids?: string[];
   seller_id?: string;
@@ -237,6 +238,7 @@ export function parseCatalogQuery(raw: Record<string, unknown>): CatalogQuery {
     ? (raw.sort as CatalogQuery["sort"])
     : "featured";
   return {
+    ...(raw.literal === "1" ? { literal: true } : {}),
     q: typeof raw.q === "string" && raw.q.trim() ? raw.q.trim().slice(0, 100) : undefined,
     category_ids: ids.slice(0, 50),
     seller_id: typeof raw.seller_id === "string" && raw.seller_id ? raw.seller_id : undefined,
@@ -272,13 +274,88 @@ export function baseFilter(cards: CatalogCard[], query: CatalogQuery) {
   );
 }
 
+// One insertion, deletion, substitution or adjacent transposition, in linear time.
+function nearWord(a: string, b: string) {
+  if (a.length > b.length) return nearWord(b, a);
+  if (a.length < 4 || b.length - a.length > 1 || !/^[a-z]+$/.test(a + b)) return false;
+  let i = 0;
+  while (i < a.length && a[i] === b[i]) i++;
+  if (a.length !== b.length) return a.slice(i) === b.slice(i + 1);
+  return (
+    a.slice(i + 1) === b.slice(i + 1) ||
+    (a[i] === b[i + 1] && a[i + 1] === b[i] && a.slice(i + 2) === b.slice(i + 2))
+  );
+}
+
+function matchesOptions(card: CatalogCard, query: CatalogQuery) {
+  return (
+    (!query.color || card.colors.includes(query.color)) &&
+    (!query.size || card.sizes.includes(query.size)) &&
+    (!query.brand || card.brand === query.brand) &&
+    (!query.specification_ids || query.specification_ids.has(card.id))
+  );
+}
+
+// Choose a single spelling grounded in available titles, never a mix of unrelated matches.
+export function resolveCatalogSearch(cards: CatalogCard[], query: CatalogQuery) {
+  const direct = baseFilter(cards, query);
+  if (!query.q || direct.some((card) => matchesOptions(card, query))) return { filtered: direct };
+  const pool = baseFilter(cards, { ...query, q: undefined }).filter((card) =>
+    matchesOptions(card, query),
+  );
+  const terms = normalize(query.q).split(/\s+/);
+  const candidates = new Map<string, number>();
+  if (
+    !direct.length &&
+    !query.literal &&
+    terms.length <= 8 &&
+    terms.some((word) => word.length >= 4)
+  ) {
+    for (const card of pool) {
+      const words = card.title.split(/\s+/);
+      const tokens = words.map(normalize);
+      for (let start = 0; start <= words.length - terms.length; start++) {
+        let edits = 0;
+        const match = terms.every((term, i) => {
+          const token = tokens[start + i];
+          return token === term || (++edits === 1 && nearWord(term, token));
+        });
+        if (!match) continue;
+        const phrase = words.slice(start, start + terms.length).join(" ");
+        candidates.set(phrase, (candidates.get(phrase) ?? 0) + 1);
+        break;
+      }
+    }
+  }
+  const corrected = [...candidates].sort(
+    (a, b) => b[1] - a[1] || a[0].localeCompare(b[0], "es"),
+  )[0]?.[0];
+  if (corrected) return { filtered: baseFilter(cards, { ...query, q: corrected }), corrected };
+  const groups = new Map<string, { id: string; name: string; count: number }>();
+  if (!query.category_ids?.length)
+    for (const card of pool) {
+      for (const category of card.categories) {
+        const group = groups.get(category.id) ?? { ...category, count: 0 };
+        group.count++;
+        groups.set(category.id, group);
+      }
+    }
+  return {
+    filtered: direct,
+    alternatives: [...groups.values()]
+      .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name, "es"))
+      .slice(0, 5),
+  };
+}
+
 /** Filters, sorts and pages the index; facets describe the filtered set before paging. */
 export function queryCatalog(
   cards: CatalogCard[],
   query: CatalogQuery,
   featuredIds: string[] = [],
+  search = resolveCatalogSearch(cards, query),
 ) {
-  const filtered = baseFilter(cards, query);
+  const { filtered } = search;
   const facets = {
     categories: [
       ...new Map(filtered.flatMap((card) => card.categories).map((c) => [c.name, c])).values(),
@@ -294,13 +371,7 @@ export function queryCatalog(
       ...new Set(filtered.map((card) => card.brand).filter((brand): brand is string => !!brand)),
     ].sort((a, b) => a.localeCompare(b, "es")),
   };
-  const colored = filtered.filter(
-    (card) =>
-      (!query.color || card.colors.includes(query.color)) &&
-      (!query.size || card.sizes.includes(query.size)) &&
-      (!query.brand || card.brand === query.brand) &&
-      (!query.specification_ids || query.specification_ids.has(card.id)),
-  );
+  const colored = filtered.filter((card) => matchesOptions(card, query));
   const rank = new Map(featuredIds.map((id, index) => [id, index]));
   const sorted = [...colored].sort((a, b) => {
     if (query.sort === "price_asc") return (a.price ?? Infinity) - (b.price ?? Infinity);
@@ -314,6 +385,15 @@ export function queryCatalog(
     return new Date(b.created_at ?? 0).getTime() - new Date(a.created_at ?? 0).getTime();
   });
   return {
+    ...(query.q
+      ? {
+          search: {
+            original: query.q,
+            corrected: colored.length ? search.corrected : undefined,
+            alternatives: search.alternatives ?? [],
+          },
+        }
+      : {}),
     products: sorted.slice(query.offset, query.offset + query.limit),
     count: sorted.length,
     offset: query.offset,

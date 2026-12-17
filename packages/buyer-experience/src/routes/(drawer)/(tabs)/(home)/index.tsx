@@ -84,6 +84,8 @@ export default function HomeScreen() {
   // Set while the list on screen is the last saved copy, not a fresh answer (AG-126).
   const [copyAt, setCopyAt] = useState<number | null>(null);
   const [reloadKey, setReloadKey] = useState(0);
+  const [literal, setLiteral] = useState(false);
+  const [searchInfo, setSearchInfo] = useState<CatalogPage["search"]>();
   const [searchTerm, setSearchTerm] = useState("");
   const [debouncedSearch, setDebouncedSearch] = useState("");
   // Order, category, price and colour (the right-hand «Filtros» panel and the category pills).
@@ -182,6 +184,7 @@ export default function HomeScreen() {
   // Búsqueda que llega desde el sidebar o el drawer: ?q=texto.
   // Va después del efecto de limpieza para que q no se borre.
   useEffect(() => {
+    setLiteral(false);
     setSearchTerm(params.q ?? "");
     setDebouncedSearch((params.q ?? "").trim());
   }, [params.q]);
@@ -227,6 +230,7 @@ export default function HomeScreen() {
     return {
       regionId: selectedRegion.id,
       q: debouncedSearch || undefined,
+      ...(literal && debouncedSearch ? { literal: true } : {}),
       categoryIds: filters.category
         ? [filters.category]
         : menuFilter?.kind === "categoria"
@@ -244,7 +248,7 @@ export default function HomeScreen() {
         filters.sort === "featured" && menuFilter?.kind === "novedades" ? "newest" : filters.sort,
       limit: PAGE_SIZE,
     } as const;
-  }, [debouncedSearch, filters, menuFilter, section, selectedRegion]);
+  }, [debouncedSearch, filters, menuFilter, section, selectedRegion, literal]);
 
   // Only the latest request may write the list (fast typing, quick filter changes).
   const requestId = useRef(0);
@@ -256,6 +260,7 @@ export default function HomeScreen() {
     }
     const id = ++requestId.current;
     setLoading(true);
+    setSearchInfo(undefined);
     setError(null);
     // Searches are not kept: only the lists a buyer comes back to (home, categories, stores).
     const { q: _search, ...listing } = query;
@@ -268,7 +273,8 @@ export default function HomeScreen() {
       setItems(page.products);
       setCount(page.count);
       setFacets(page.facets);
-      if (!query.categoryIds) setCategoryOptions(page.facets.categories);
+      setSearchInfo(page.search);
+      if (!query.categoryIds && !query.q) setCategoryOptions(page.facets.categories);
       setLoadedOnce(true);
     } catch (err) {
       if (id !== requestId.current) return;
@@ -691,7 +697,10 @@ export default function HomeScreen() {
                   <View style={styles.searchInput}>
                     <SearchField
                       value={searchTerm}
-                      onChangeText={setSearchTerm}
+                      onChangeText={(text) => {
+                        setLiteral(false);
+                        setSearchTerm(text);
+                      }}
                       placeholder="Buscar productos"
                     />
                   </View>
@@ -751,6 +760,23 @@ export default function HomeScreen() {
                   />
                 </ScrollView>
               ) : null}
+              {searchInfo?.corrected && searchInfo.original === searchTerm.trim() && !loading ? (
+                <View style={styles.correction}>
+                  <Text accessibilityLiveRegion="polite" style={{ color: colors.text }}>
+                    Resultados para{" "}
+                    <Text style={{ fontWeight: "700" }}>«{searchInfo.corrected}»</Text>
+                  </Text>
+                  <TouchableOpacity
+                    accessibilityRole="button"
+                    onPress={() => setLiteral(true)}
+                    style={styles.searchAction}
+                  >
+                    <Text style={{ color: colors.tint, fontWeight: "600" }}>
+                      Buscar «{searchInfo.original}» sin corregir
+                    </Text>
+                  </TouchableOpacity>
+                </View>
+              ) : null}
               <View style={styles.sectionHeading}>
                 <Text style={[styles.sectionTitle, { color: colors.text }]}>
                   {isListing
@@ -796,12 +822,63 @@ export default function HomeScreen() {
             <View style={styles.emptyContainer}>
               <Icon name="search" size={24} color={colors.icon} />
               <Text style={[styles.emptyText, { color: colors.text }]}>
-                {isListing && !searchTerm && !activeFilterCount(panelFilters)
-                  ? "Ahora mismo no hay productos disponibles aquí. Vuelve pronto."
-                  : !debouncedSearch && !activeFilterCount(panelFilters)
-                    ? "Aún no hay productos disponibles"
-                    : "Ningún producto coincide con estos filtros"}
+                {debouncedSearch
+                  ? `No encontramos resultados para «${debouncedSearch}»`
+                  : isListing && !searchTerm && !activeFilterCount(panelFilters)
+                    ? "Ahora mismo no hay productos disponibles aquí. Vuelve pronto."
+                    : !debouncedSearch && !activeFilterCount(panelFilters)
+                      ? "Aún no hay productos disponibles"
+                      : "Ningún producto coincide con estos filtros"}
               </Text>
+              {debouncedSearch && searchTerm.trim() === debouncedSearch && !loading ? (
+                <>
+                  {searchInfo?.alternatives.length ? (
+                    <>
+                      <Text style={{ color: colors.icon }}>Explora otras categorías</Text>
+                      <View style={styles.alternatives}>
+                        {searchInfo.alternatives.map((category) => (
+                          <TouchableOpacity
+                            accessibilityRole="button"
+                            key={category.id}
+                            style={[
+                              styles.searchAction,
+                              {
+                                borderWidth: 1,
+                                borderRadius: 22,
+                                borderColor: colors.tint,
+                                paddingHorizontal: 16,
+                              },
+                            ]}
+                            onPress={() => {
+                              setLiteral(false);
+                              setSearchTerm("");
+                              setDebouncedSearch("");
+                              setFilters((current) => ({ ...current, category: category.id }));
+                            }}
+                          >
+                            <Text style={{ color: colors.tint, fontWeight: "600" }}>
+                              {category.name}
+                            </Text>
+                          </TouchableOpacity>
+                        ))}
+                      </View>
+                    </>
+                  ) : null}
+                  <TouchableOpacity
+                    accessibilityRole="button"
+                    style={styles.searchAction}
+                    onPress={() => {
+                      setSearchTerm("");
+                      setDebouncedSearch("");
+                      setLiteral(false);
+                    }}
+                  >
+                    <Text style={{ color: colors.tint, fontWeight: "600" }}>
+                      Quitar la búsqueda
+                    </Text>
+                  </TouchableOpacity>
+                </>
+              ) : null}
             </View>
           }
         />
@@ -1038,6 +1115,15 @@ const styles = StyleSheet.create({
   errorText: {
     fontSize: 16,
     textAlign: "center",
+  },
+  correction: { alignItems: "flex-start", paddingTop: 8 },
+  searchAction: { minHeight: 44, justifyContent: "center" },
+  alternatives: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    justifyContent: "center",
+    gap: 8,
+    marginTop: 8,
   },
   emptyContainer: {
     padding: 40,

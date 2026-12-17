@@ -21,6 +21,7 @@ export type CatalogCard = {
   direct_offer_id: string | null;
 };
 export type CatalogPage = {
+  search?: { original: string; corrected?: string; alternatives: { id: string; name: string }[] };
   products: CatalogCard[];
   count: number;
   offset: number;
@@ -58,6 +59,7 @@ export type HomeBanner = {
 export type CatalogParams = {
   regionId: string;
   q?: string;
+  literal?: boolean;
   categoryIds?: string[];
   sellerId?: string;
   /** A store's own section (only with `sellerId`). */
@@ -79,6 +81,7 @@ export function fetchCatalog(params: CatalogParams) {
     query: {
       region_id: params.regionId,
       ...(params.q ? { q: params.q } : {}),
+      ...(params.literal ? { literal: "1" } : {}),
       ...(params.categoryIds?.length ? { category_ids: params.categoryIds.join(",") } : {}),
       ...(params.sellerId ? { seller_id: params.sellerId } : {}),
       ...(params.sellerId && params.section ? { section: params.section } : {}),

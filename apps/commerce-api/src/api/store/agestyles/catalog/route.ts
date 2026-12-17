@@ -5,7 +5,7 @@ import {
   specificationFacets,
 } from "../../../../lib/catalog-specifications";
 import {
-  baseFilter,
+  resolveCatalogSearch,
   catalogIndex,
   parseCatalogQuery,
   queryCatalog,
@@ -42,14 +42,15 @@ export async function GET(req: MedusaRequest, res: MedusaResponse) {
     query.product_ids = new Set(section?.product_ids ?? []);
   }
   const filters = (await loadSpecificationRules()).parseSpecificationFilters(req.query.specs);
+  const search = resolveCatalogSearch(cards, query);
   const specifications = await specificationFacets(
     req.scope,
-    baseFilter(cards, query).map((card) => card.id),
+    search.filtered.map((card) => card.id),
     filters,
     Boolean(query.category_ids?.length),
   );
   if (specifications.matchingIds) query.specification_ids = specifications.matchingIds;
-  const result = queryCatalog(cards, query, home.featured_product_ids);
+  const result = queryCatalog(cards, query, home.featured_product_ids, search);
   res.setHeader("cache-control", "public, max-age=30");
   res.json({
     ...result,

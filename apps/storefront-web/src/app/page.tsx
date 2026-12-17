@@ -14,14 +14,21 @@ export const metadata: Metadata = { alternates: { canonical: "/" } };
 export default async function StorefrontHome({
   searchParams,
 }: {
-  searchParams: Promise<{ q?: string; category?: string; page?: string; spec?: string | string[] }>;
+  searchParams: Promise<{
+    q?: string;
+    literal?: string;
+    category?: string;
+    page?: string;
+    spec?: string | string[];
+  }>;
 }) {
-  const { q = "", category = "", page: requestedPage = "1", spec } = await searchParams;
+  const { q = "", category = "", page: requestedPage = "1", literal, spec } = await searchParams;
   const specs = category ? parseSpecParams(spec) : {};
   const page = /^\d+$/.test(requestedPage) ? Math.max(1, Number(requestedPage)) : 1;
   const [
     {
       products,
+      search,
       offers,
       categories,
       selectedCategory,
@@ -34,7 +41,7 @@ export default async function StorefrontHome({
     },
     allSellers,
   ] = await Promise.all([
-    getCatalog(q.trim() || undefined, category || undefined, page, specs),
+    getCatalog(q.trim() || undefined, category || undefined, page, specs, literal === "1"),
     getSellerDirectory(),
   ]);
   const featured = products.slice(0, 4);
@@ -136,6 +143,8 @@ export default async function StorefrontHome({
               ) : null}
               <ProductExplorer
                 products={catalog}
+                search={search}
+                literal={literal === "1"}
                 categories={categories}
                 selectedCategory={selectedCategory?.handle}
                 searchTerm={q}

@@ -109,3 +109,38 @@ test("public catalog indexes photos but does not add products without a buyable 
     [{ id: "buyable", images: [cover, side] }],
   );
 });
+
+test("corrige erratas sin reemplazar coincidencias ni cambiar modelos", () => {
+  const cards = [card("Zapatillas urbanas"), card("Mochila escolar"), card("Altavoz 1200")];
+  for (const q of ["sapatillas", "zaptillas", "zapatilllas", "zapatillas urbnas", "MOCHLIA"]) {
+    const r = queryCatalog(cards, parseCatalogQuery({ q }));
+    assert.equal(r.count, 1);
+    assert.ok(r.search.corrected);
+  }
+  for (const q of ["moc", "ZAPÁTILLAS", "altavoz 1201", "mocasines"])
+    assert.equal(queryCatalog(cards, parseCatalogQuery({ q })).search.corrected, undefined);
+  assert.equal(queryCatalog(cards, parseCatalogQuery({ q: "sapatillas", literal: "1" })).count, 0);
+  assert.equal(
+    queryCatalog([...cards, card("Sapatillas")], parseCatalogQuery({ q: "sapatillas" })).count,
+    1,
+  );
+});
+test("las alternativas respetan la tienda, precio, color y paginación", () => {
+  const cards = [
+    card("Zapatos", { categories: [{ id: "a", name: "Calzado" }], colors: ["Rojo"] }),
+    card("Mochila", { sellers: [], categories: [{ id: "b", name: "Otros" }] }),
+    card("Mochila", { price: 50, colors: ["Rojo"] }),
+    card("Mochila", { colors: ["Azul"] }),
+  ];
+  const scope = { q: "mochlia", seller_id: "sel_1", max_price: "20", color: "Rojo" };
+  const result = queryCatalog(cards, parseCatalogQuery(scope));
+  assert.equal(result.count, 0);
+  assert.deepEqual(
+    result.search.alternatives.map((c) => c.id),
+    ["a"],
+  );
+  const page = queryCatalog(cards, parseCatalogQuery({ ...scope, q: "zaptaos", offset: "1" }));
+  assert.equal(page.count, 1);
+  assert.equal(page.products.length, 0);
+  assert.equal(page.search.corrected, "Zapatos");
+});
