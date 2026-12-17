@@ -108,6 +108,7 @@ export function HomeCarousel({
               ]}
             >
               <Image
+                transition={Platform.OS === "web" && !reduced ? 260 : 0}
                 source={{ uri: mediaVariant(banner.image_url, width <= 520 ? 800 : 1600) }}
                 style={StyleSheet.absoluteFill}
                 contentFit="cover"

@@ -45,6 +45,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import {
   ActivityIndicator,
   FlatList,
+  Platform,
   RefreshControl,
   ScrollView,
   StyleSheet,
@@ -57,6 +58,7 @@ import {
 const PAGE_SIZE = 24;
 
 export default function HomeScreen() {
+  const intro = useCatalogIntro();
   const tracking = useAndroidTracking();
   const colorScheme = useColorScheme();
   const colors = Colors[colorScheme ?? "light"];
@@ -473,7 +475,7 @@ export default function HomeScreen() {
                 <OfflineCopyNotice at={copyAt} onRetry={() => void loadFirstPage()} />
               ) : null}
               {isListing && (isWideWeb || storeProfile) ? (
-                <View style={styles.listingHeader}>
+                <View ref={intro.title} style={styles.listingHeader}>
                   {isWideWeb && (
                     <TouchableOpacity
                       accessibilityRole="link"
@@ -596,7 +598,7 @@ export default function HomeScreen() {
                 </View>
               ) : null}
               {homeSellerId && banners.length ? (
-                <View style={[styles.carousel, styles.storeCarousel]}>
+                <View ref={intro.cover} style={[styles.carousel, styles.storeCarousel]}>
                   <HomeCarousel
                     refreshing={refreshing}
                     banners={banners}
@@ -615,7 +617,7 @@ export default function HomeScreen() {
               )}
               {isListing ? null : banners.length ? (
                 <>
-                  <View style={styles.carousel}>
+                  <View ref={intro.cover} style={styles.carousel}>
                     <HomeCarousel
                       refreshing={refreshing}
                       banners={banners}
@@ -628,6 +630,7 @@ export default function HomeScreen() {
               ) : (
                 <>
                   <View
+                    ref={intro.fallback}
                     style={[
                       styles.hero,
                       isWideWeb && styles.heroWide,
@@ -692,7 +695,10 @@ export default function HomeScreen() {
                   onOpen={openProduct}
                 />
               )}
-              <View style={[styles.searchArea, isWideWeb && styles.searchAreaWide]}>
+              <View
+                ref={intro.search}
+                style={[styles.searchArea, isWideWeb && styles.searchAreaWide]}
+              >
                 <View style={styles.searchRow}>
                   <View style={styles.searchInput}>
                     <SearchField
@@ -778,7 +784,7 @@ export default function HomeScreen() {
                   </TouchableOpacity>
                 </View>
               ) : null}
-              <View style={styles.sectionHeading}>
+              <View ref={intro.heading} style={styles.sectionHeading}>
                 <Text style={[styles.sectionTitle, { color: colors.text }]}>
                   {isListing
                     ? "Productos"
@@ -1177,3 +1183,36 @@ const styles = StyleSheet.create({
     fontWeight: "600",
   },
 });
+
+// Stable refs keep the virtualized header from replaying on filter changes or refresh.
+function useCatalogIntro() {
+  return useMemo(() => {
+    function entrance(delay: number, rise: number) {
+      let shown = false;
+      return (node: View | null) => {
+        if (Platform.OS !== "web" || !node || shown) return;
+        shown = true;
+        if (
+          !(node instanceof HTMLElement) ||
+          !node.animate ||
+          window.matchMedia("(prefers-reduced-motion: reduce)").matches
+        )
+          return;
+        node.animate(
+          [
+            { opacity: 0.3, transform: `translateY(${rise}px)` },
+            { opacity: 1, transform: "translateY(0)" },
+          ],
+          { duration: 420, delay, easing: "cubic-bezier(.2,.8,.2,1)", fill: "backwards" },
+        );
+      };
+    }
+    return {
+      cover: entrance(0, 12),
+      fallback: entrance(0, 8),
+      title: entrance(0, 8),
+      search: entrance(55, 8),
+      heading: entrance(95, 6),
+    };
+  }, []);
+}

@@ -5,6 +5,7 @@ import { useColorScheme } from "../../../hooks/use-color-scheme";
 import { Tabs } from "expo-router";
 import React from "react";
 
+import { WebScrollFrame } from "../../../components/web-scroll-frame";
 import { HapticTab } from "../../../components/haptic-tab";
 import { MenuButton } from "../../../components/menu-button";
 import { Icon } from "@agestyles/icons";
@@ -23,7 +24,7 @@ export default function TabLayout() {
   const { fontScale } = useWindowDimensions();
   const itemCount = cart?.items?.length || 0;
 
-  return (
+  const tabs = (
     <Tabs
       screenOptions={{
         // Wide browsers: a page heading under the website top bar, not a second app bar.
@@ -120,4 +121,5 @@ export default function TabLayout() {
       />
     </Tabs>
   );
+  return <WebScrollFrame>{tabs}</WebScrollFrame>;
 }
