@@ -381,6 +381,7 @@ export function ProductTile({
   secondaryPrice,
   store,
   imageUrl,
+  media,
   onPress,
   badge,
   accessory,
@@ -392,6 +393,8 @@ export function ProductTile({
   price: string;
   secondaryPrice?: string | null;
   imageUrl?: string | null;
+  /** Interactive media is kept outside the details button (no nested controls). */
+  media?: React.ReactNode;
   onPress: () => void;
   badge?: React.ReactNode;
   accessory?: React.ReactNode;
@@ -418,42 +421,58 @@ export function ProductTile({
       ) : null}
     </>
   );
-  return (
-    <PressScale
-      onPress={onPress}
-      scaleTo={0.96}
-      hoverScale={1.015}
-      accessibilityRole="button"
-      accessibilityLabel={`${title}, ${price}`}
-      style={({ pressed }) => [styles.tile, pressed && { opacity: 0.8 }]}
+  const image = (
+    <View
+      style={[
+        styles.tileImage,
+        { backgroundColor: color.placeholder },
+        edgeToEdge && {
+          borderRadius: 0,
+          borderTopLeftRadius: edgeToEdge.cornerRadius,
+          borderTopRightRadius: edgeToEdge.cornerRadius,
+        },
+      ]}
     >
-      <View
-        style={[
-          styles.tileImage,
-          { backgroundColor: color.placeholder },
-          edgeToEdge && {
-            borderRadius: 0,
-            borderTopLeftRadius: edgeToEdge.cornerRadius,
-            borderTopRightRadius: edgeToEdge.cornerRadius,
-          },
-        ]}
-      >
-        {imageUrl ? (
+      {media ?? (
+        imageUrl ? (
           <Image source={{ uri: imageUrl }} style={StyleSheet.absoluteFill} resizeMode="cover" />
         ) : (
           <Icon name="package" size={28} color={color.muted} />
-        )}
-        {badge ? <View style={styles.tileBadge}>{badge}</View> : null}
-        {accessory ? <View style={styles.tileAccessory}>{accessory}</View> : null}
-      </View>
-      {edgeToEdge ? (
-        <View style={[styles.tileDetails, { paddingHorizontal: edgeToEdge.contentPadding }]}>
-          {details}
-        </View>
-      ) : (
-        details
+        )
       )}
+      {badge ? <View style={styles.tileBadge}>{badge}</View> : null}
+      {accessory ? <View style={styles.tileAccessory}>{accessory}</View> : null}
+    </View>
+  );
+  const detailContent = edgeToEdge ? (
+    <View style={[styles.tileDetails, { paddingHorizontal: edgeToEdge.contentPadding }]}>
+      {details}
+    </View>
+  ) : (
+    details
+  );
+  const action = (contents: React.ReactNode, wholeTile: boolean) => (
+    <PressScale
+      onPress={onPress}
+      scaleTo={0.96}
+      hoverScale={wholeTile ? 1.015 : 1}
+      accessibilityRole="button"
+      accessibilityLabel={`${title}, ${price}`}
+      style={({ pressed }) => [
+        wholeTile && styles.tile,
+        pressed && { opacity: 0.8 },
+      ]}
+    >
+      {contents}
     </PressScale>
+  );
+  return media ? (
+    <View style={styles.tile}>
+      {image}
+      {action(detailContent, false)}
+    </View>
+  ) : (
+    action(<>{image}{detailContent}</>, true)
   );
 }
 

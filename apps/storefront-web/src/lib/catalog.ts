@@ -163,7 +163,7 @@ export async function getSellerCatalog(handle: string) {
             id: ids,
             region_id: region.id,
             limit: ids.length,
-            fields: "*variants.calculated_price,+variants.inventory_quantity",
+            fields: "*variants.calculated_price,+variants.inventory_quantity,+images.url",
           },
         },
       );
@@ -261,7 +261,7 @@ export async function getCatalog(
             region_id: region.id,
             id: matching.ids,
             limit,
-            fields: "*variants.calculated_price,+variants.inventory_quantity",
+            fields: "*variants.calculated_price,+variants.inventory_quantity,+images.url",
           })
         : { products: [] as HttpTypes.StoreProduct[] };
       const order = new Map(matching.ids.map((id, index) => [id, index]));
@@ -286,7 +286,7 @@ export async function getCatalog(
       offset: (safePage - 1) * limit,
       ...(query ? { q: query } : {}),
       ...(selectedCategory ? { category_id: selectedCategory.id } : {}),
-      fields: "*variants.calculated_price,+variants.inventory_quantity",
+      fields: "*variants.calculated_price,+variants.inventory_quantity,+images.url",
     });
     const totalProducts = result.count ?? result.products.length;
     const totalPages = Math.max(1, Math.ceil(totalProducts / limit));
@@ -298,7 +298,7 @@ export async function getCatalog(
         offset: (effectivePage - 1) * limit,
         ...(query ? { q: query } : {}),
         ...(selectedCategory ? { category_id: selectedCategory.id } : {}),
-        fields: "*variants.calculated_price,+variants.inventory_quantity",
+        fields: "*variants.calculated_price,+variants.inventory_quantity,+images.url",
       });
     }
     const { offers } = await listStoreOffers(sdk.client, { limit: 100 });

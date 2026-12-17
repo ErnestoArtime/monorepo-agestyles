@@ -1,0 +1,36 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { productMediaUpdate, productPhotos } from "../lib/product-media.ts";
+
+const a = { url: "https://media.test/frente.jpg" };
+const b = { url: "https://media.test/lado.jpg" };
+const c = { url: "https://media.test/atrás.jpg" };
+
+test("opens the cover first without duplicating existing photos or recording an edit", () => {
+  assert.deepEqual(productPhotos([a, b, b], b.url), [b, a]);
+  assert.deepEqual(productMediaUpdate([a, b, b], b.url, [b, a]), {});
+});
+
+test("adding and removing multiple photos sends the complete deduplicated image set", () => {
+  assert.deepEqual(productMediaUpdate([a, b], a.url, [a, c, c]), { images: [a, c] });
+});
+
+test("changing an existing cover sends only the thumbnail field", () => {
+  assert.deepEqual(productMediaUpdate([a, b], a.url, [b, a]), { thumbnail: b.url });
+});
+
+test("keeps a legacy thumbnail as a photo when selecting another cover", () => {
+  assert.deepEqual(productMediaUpdate([b], a.url, [b, a]), { images: [b, a], thumbnail: b.url });
+});
+
+test("removing the last photo clears the image set and cover explicitly", () => {
+  assert.deepEqual(productMediaUpdate([a], a.url, []), { images: [], thumbnail: null });
+});
+
+test("membership edits retain product-image IDs, including an existing cover", () => {
+  const saved = { ...a, id: "img_1" };
+  assert.deepEqual(productPhotos([saved], a.url), [saved]);
+  assert.deepEqual(productMediaUpdate([saved, b], a.url, [saved, c]), {
+    images: [saved, c],
+  });
+});

@@ -28,6 +28,8 @@ import {
 } from "../../lib/variant-options";
 import { ProductSpecifications } from "../../components/product-specifications";
 import { ProductShare } from "../../components/product-share";
+import { ProductPhotoEditor } from "../../components/product-photo-editor";
+import type { ProductMediaUpdate } from "../../lib/product-media";
 import { loadOfferIndex, withOfferSkus, type OfferPrice } from "../../lib/offer-skus";
 import { usePlan } from "../../hooks/use-plan";
 
@@ -83,6 +85,9 @@ export default function ProductsScreen() {
   const [notice, setNotice] = useNotice();
   const [saving, setSaving] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
+  const [editingSeller, setEditingSeller] = useState<string | null>(null);
+  const [mediaUpdate, setMediaUpdate] = useState<ProductMediaUpdate>({});
+  const [mediaBusy, setMediaBusy] = useState(false);
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
   const [editingVariantId, setEditingVariantId] = useState<string | null>(null);
@@ -162,28 +167,37 @@ export default function ProductsScreen() {
   }, [q]);
 
   function beginEdit(item: SellerProduct) {
-    if (!canEdit) return;
+    if (!canEdit || !seller || mediaBusy || saving) return;
     setNotice("");
     setError("");
     setEditingId(item.id);
+    setEditingSeller(seller.id);
+    setMediaUpdate({});
+    setMediaBusy(false);
     setTitle(item.title ?? "");
     setDescription(item.description ?? "");
   }
 
   function cancelEdit() {
     setEditingId(null);
+    setEditingSeller(null);
+    setMediaUpdate({});
+    setMediaBusy(false);
     setTitle("");
     setDescription("");
   }
 
   async function submitChange(item: SellerProduct) {
+    if (mediaBusy || saving || !canEdit || !seller || editingSeller !== seller.id) return;
     const nextTitle = title.trim();
     if (!nextTitle) {
       setError("El nombre del producto no puede quedar vacío.");
       return;
     }
 
-    const update: { title?: string; description?: string } = {};
+    const update: ProductMediaUpdate & { title?: string; description?: string } = {
+      ...mediaUpdate,
+    };
     if (nextTitle !== item.title) update.title = nextTitle;
     if (description !== (item.description ?? "")) update.description = description;
     if (Object.keys(update).length === 0) {
@@ -583,7 +597,7 @@ export default function ProductsScreen() {
                       {error}
                     </Text>
                   ) : null}
-                  {editingId === item.id ? null : (
+                  {editingSeller === seller?.id && editingId === item.id ? null : (
                     <>
                       <Text style={item.description ? styles.descriptionText : styles.readOnlyNote}>
                         {item.description || "Sin descripción."}
@@ -592,7 +606,7 @@ export default function ProductsScreen() {
                         <Button
                           icon="sliders"
                           variant="secondary"
-                          title="Editar nombre y descripción"
+                          title="Editar datos y fotos"
                           onPress={() => beginEdit(item)}
                         />
                       ) : null}
@@ -842,7 +856,7 @@ export default function ProductsScreen() {
                       />
                     ) : null}
                     <ProductSpecifications productId={item.id} />
-                    {editingId === item.id ? (
+                    {editingSeller === seller?.id && editingId === item.id ? (
                       <View style={styles.editor}>
                         <Text style={styles.label}>Nombre del producto</Text>
                         <TextInput
@@ -868,6 +882,14 @@ export default function ProductsScreen() {
                           placeholderTextColor={theme.placeholderText}
                           style={[styles.input, styles.description]}
                         />
+                        <ProductPhotoEditor
+                          key={item.id}
+                          id={item.id}
+                          limit={plan.access?.limits.images_per_product}
+                          disabled={saving}
+                          onChange={setMediaUpdate}
+                          onBusy={setMediaBusy}
+                        />
                         <View style={styles.actions}>
                           <Pressable
                             onPress={cancelEdit}
@@ -883,12 +905,12 @@ export default function ProductsScreen() {
                           </Pressable>
                           <Pressable
                             onPress={() => void submitChange(item)}
-                            disabled={saving || !title.trim()}
+                            disabled={saving || mediaBusy || !title.trim()}
                             accessibilityRole="button"
                             style={({ pressed }) => [
                               styles.primaryButton,
                               pressed && styles.pressed,
-                              (saving || !title.trim()) && styles.disabled,
+                              (saving || mediaBusy || !title.trim()) && styles.disabled,
                             ]}
                           >
                             <Text style={styles.primaryText}>

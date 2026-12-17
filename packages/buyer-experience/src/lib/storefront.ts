@@ -7,6 +7,7 @@ export type CatalogCard = {
   title: string;
   handle: string | null;
   thumbnail: string | null;
+  images?: string[];
   created_at: string | null;
   price: number | null;
   currency_code: string | null;
@@ -122,6 +123,7 @@ export function cardAsProduct(card: CatalogCard, showStore = true): HttpTypes.St
     title: card.title,
     handle: card.handle,
     thumbnail: card.thumbnail,
+    images: card.images?.map((url) => ({ url })),
     created_at: card.created_at,
     categories: card.categories,
     // Shown under the title in the grids, so a product always says whose it is.
