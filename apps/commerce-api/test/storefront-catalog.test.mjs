@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { compareSizes, parseCatalogQuery, queryCatalog } from "../src/lib/storefront-catalog.ts";
+import { catalogCardImages, compareSizes, parseCatalogQuery, queryCatalog } from "../src/lib/storefront-catalog.ts";
 
 const card = (id, extra) => ({
   id,
@@ -44,4 +44,24 @@ test("size and brand filter the catalog; facets list what can be chosen", () => 
     ["b"],
   );
   assert.equal(queryCatalog(cards, parseCatalogQuery({ size: "M", brand: "Arcoíris" })).count, 0);
+});
+
+test("catalog card galleries preserve the cover, remove duplicates and cap list payloads", () => {
+  const cover = "https://example.test/front.webp";
+  const second = "https://example.test/side.webp";
+  const images = catalogCardImages({
+    thumbnail: cover,
+    images: [
+      { url: second },
+      { url: ` ${cover} ` },
+      { url: "" },
+      { url: null },
+      ...Array.from({ length: 20 }, (_, i) => ({ url: `https://example.test/${i}.webp` })),
+    ],
+  });
+  assert.equal(images.length, 12);
+  assert.deepEqual(images.slice(0, 3), [cover, second, "https://example.test/0.webp"]);
+  assert.deepEqual(catalogCardImages({ thumbnail: cover }), [cover]);
+  assert.deepEqual(catalogCardImages({ images: null }), []);
+  assert.deepEqual(queryCatalog([card("gallery", { images })], parseCatalogQuery({})).products[0].images, images);
 });

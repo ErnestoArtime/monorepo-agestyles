@@ -11,6 +11,8 @@ export type CatalogCard = {
   title: string;
   handle: string | null;
   thumbnail: string | null;
+  /** Public listing photos, with the cover first when present. */
+  images?: string[];
   created_at: string | null;
   /** Lowest price among the available offers, in the region's currency. */
   price: number | null;
@@ -32,6 +34,7 @@ type StoreProduct = {
   title: string;
   handle?: string | null;
   thumbnail?: string | null;
+  images?: { url?: string | null }[] | null;
   created_at?: string | null;
   categories?: { id: string; name: string }[] | null;
   options?: { title?: string | null; values?: { value?: string | null }[] | null }[] | null;
@@ -106,12 +109,23 @@ export function compareSizes(a: string, b: string) {
   return a.localeCompare(b, "es");
 }
 
+export function catalogCardImages(product: Pick<StoreProduct, "thumbnail" | "images">): string[] {
+  const images = new Set<string>();
+  for (const candidate of [product.thumbnail, ...(product.images ?? []).map((image) => image.url)]) {
+    const url = candidate?.trim();
+    if (!url) continue;
+    images.add(url);
+    if (images.size === 12) break;
+  }
+  return [...images];
+}
+
 async function buildIndex(regionId: string, publishableKey: string): Promise<CatalogCard[]> {
   const [products, offers] = await Promise.all([
     fetchAll<StoreProduct>("/store/products", "products", publishableKey, {
       region_id: regionId,
       fields:
-        "id,title,handle,thumbnail,created_at,*categories,*options,*options.values,variants.id,*product_attribute_values,product_attribute_values.attribute.name",
+        "id,title,handle,thumbnail,images.url,created_at,*categories,*options,*options.values,variants.id,*product_attribute_values,product_attribute_values.attribute.name",
     }),
     fetchAll<StoreOffer>("/store/offers", "offers", publishableKey, {
       region_id: regionId,
@@ -148,6 +162,7 @@ async function buildIndex(regionId: string, publishableKey: string): Promise<Cat
       title: product.title,
       handle: product.handle ?? null,
       thumbnail: product.thumbnail ?? null,
+      images: catalogCardImages(product),
       created_at: product.created_at ?? null,
       price: cheapest?.amount ?? null,
       currency_code: cheapest?.currency ?? null,

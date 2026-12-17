@@ -4,6 +4,7 @@ import { useFavorites } from "../context/favorites-context";
 import { useRegion } from "../context/region-context";
 import { useCurrency } from "../hooks/use-currency";
 import { ShareButton } from "./share-button";
+import { ProductCardGallery } from "./product-card-gallery";
 import { formatPrice } from "../lib/format-price";
 import { Icon } from "@agestyles/icons";
 import { PopWhen, PressScale, ProductTile, Reveal, useUiTheme } from "@agestyles/ui-native";
@@ -59,7 +60,13 @@ export const ProductCard = React.memo(function ProductCard({
   const favorite = isFavorite(product.id);
 
   // Cards are small: the 400 px variant is enough even on dense screens (AG-36).
-  const imageUrl = mediaVariant(product.thumbnail || product.images?.[0]?.url, 400);
+  const imageUrls = [
+    ...new Set(
+      [product.thumbnail, ...(product.images ?? []).map((image) => image.url)]
+        .map((url) => mediaVariant(url?.trim(), 400))
+        .filter((url): url is string => Boolean(url)),
+    ),
+  ].slice(0, 12);
   const amount = product.variants?.[0]?.calculated_price?.calculated_amount ?? undefined;
   const currency = selectedRegion?.currency_code;
   // Cards use the platform's rate: a product can be sold by several stores (the exact one by store
@@ -142,7 +149,17 @@ export const ProductCard = React.memo(function ProductCard({
               ? product.metadata.store_label
               : null
           }
-          imageUrl={imageUrl}
+          imageUrl={imageUrls[0]}
+          media={
+            imageUrls.length > 1 ? (
+              <ProductCardGallery
+                key={JSON.stringify(imageUrls)}
+                title={product.title ?? "Producto"}
+                images={imageUrls}
+                onOpen={open}
+              />
+            ) : undefined
+          }
           edgeToEdge={{
             cornerRadius: CARD_RADIUS - (web ? 1 : StyleSheet.hairlineWidth),
             contentPadding,
