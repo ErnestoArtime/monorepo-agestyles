@@ -36,7 +36,11 @@ export function FormField({ label, style, secureTextEntry, ...props }: FormField
             {
               backgroundColor: focused ? colors.cardBackground : colors.background,
               ...(Platform.OS === "web"
-                ? { outlineWidth: 0, boxShadow: focused ? `0 0 0 3px ${colors.tint}20` : "none" }
+                ? {
+                    outlineWidth: 0,
+                    outlineStyle: "solid",
+                    boxShadow: focused ? `0 0 0 3px ${colors.tint}20` : "none",
+                  }
                 : {}),
               borderColor: focused ? colors.tint : colors.border,
               color: colors.text,

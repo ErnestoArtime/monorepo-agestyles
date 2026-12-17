@@ -79,6 +79,7 @@ export function SearchField({
           { color: color.text },
           Platform.OS === "web" && {
             outlineWidth: 0,
+            outlineStyle: "solid",
             minWidth: 0,
             paddingVertical: 7,
             fontSize: 14,
