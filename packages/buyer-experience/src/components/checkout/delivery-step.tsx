@@ -40,6 +40,7 @@ interface DeliveryStepProps {
   billingAddress: Address;
   useSameForBilling: boolean;
   loading: boolean;
+  summary?: React.ReactNode;
   onEmailChange: (value: string) => void;
   onShippingAddressChange: (field: keyof Address, value: string) => void;
   onShippingLocationChange: (point: GeoPoint | null) => void;
@@ -63,6 +64,7 @@ export function DeliveryStep({
   billingAddress,
   useSameForBilling,
   loading,
+  summary,
   onEmailChange,
   onShippingAddressChange,
   onShippingLocationChange,
@@ -166,6 +168,7 @@ export function DeliveryStep({
         automaticallyAdjustKeyboardInsets={true}
       >
         <View ref={scrollContentRef} collapsable={false} style={styles.measuredContent}>
+          {summary}
           <View
             style={[styles.section, wide && styles.sectionWide]}
             onLayout={(event) => setWidth(event.nativeEvent.layout.width)}

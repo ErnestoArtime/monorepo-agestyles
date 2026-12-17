@@ -3196,3 +3196,9 @@ Decisiones de Ernesto: color **libre con contraste AA validado**; dirección pro
 - 39f4512 añade corrección de una errata en palabras alfabéticas de cuatro letras o más, consulta literal y categorías alternativas. Catálogo conserva los aciertos propios de Medusa.
 - Seis pruebas de storefront-catalog, tipos de Tienda y Catálogo, formato y exportación web correctos. ESLint sin errores y dos advertencias previas. La API completa tiene dependencias locales incompletas, incluida @medusajs/medusa/core-flows. Ruta y módulo pasan tsc aislado con Medusa de la copia de despliegue y declaraciones locales de catalog-pim. [CI](https://github.com/ErnestoArtime/monorepo-agestyles/actions/runs/49989127213) en curso.
 - [Chromium](design/AG-137/README.md) con productos públicos y búsqueda local. Probados corrección, texto literal y salto a categoría. Pendientes revisión cruzada, despliegue y prueba integrada de Catálogo y Android. Sin cambios en producción.
+
+## 17 de diciembre de 2026 · AG-138 · Checkout: ver compra y envío antes del pago
+
+Referencia: [reel de Oscar Rgb](https://www.instagram.com/oscar_rgb/reel/DgsVU8RIGJG/). Aplicación: resumen móvil con primera línea visible y las demás bajo demanda. La portada, cantidad, variante y precio no dependen de entrar al pago. El envío no calculado aparece pendiente y el total final solo se muestra con el envío confirmado por la API. Se conservan opciones y detalles por tienda, recogida y pagos; no se inventan fechas. La columna ancha se mantiene.
+
+Buyer Experience: typecheck y 22 pruebas aprobados; export Expo web local aprobado. Sin pedidos reales, cambios API/BD, despliegue ni OTA. Prueba combinada y verificación visual pendientes.
