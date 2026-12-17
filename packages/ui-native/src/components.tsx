@@ -39,11 +39,25 @@ export function SearchField({
   value,
   onChangeText,
   placeholder = "Buscar",
+  onFocus,
+  onBlur,
+  style,
   ...props
 }: TextInputProps & { value: string; onChangeText: (text: string) => void }) {
   const { color } = useUiTheme();
+  const [focused, setFocused] = React.useState(false);
   return (
-    <View style={[styles.search, { borderColor: color.border, backgroundColor: color.surface }]}>
+    <View
+      style={[
+        styles.search,
+        { borderColor: focused ? color.action : color.border, backgroundColor: color.surface },
+        Platform.OS === "web" && {
+          minHeight: 40,
+          borderRadius: 12,
+          boxShadow: focused ? `0 0 0 3px ${color.action}24` : "none",
+        },
+      ]}
+    >
       <Icon name="search" size={18} color={color.muted} />
       <TextInput
         value={value}
@@ -52,7 +66,25 @@ export function SearchField({
         placeholderTextColor={color.muted}
         accessibilityLabel={placeholder}
         returnKeyType="search"
-        style={[styles.searchInput, { color: color.text }]}
+        onFocus={(event) => {
+          setFocused(true);
+          onFocus?.(event);
+        }}
+        onBlur={(event) => {
+          setFocused(false);
+          onBlur?.(event);
+        }}
+        style={[
+          styles.searchInput,
+          { color: color.text },
+          Platform.OS === "web" && {
+            outlineWidth: 0,
+            minWidth: 0,
+            paddingVertical: 7,
+            fontSize: 14,
+          },
+          style,
+        ]}
         {...props}
       />
       {value ? (

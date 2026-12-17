@@ -102,7 +102,10 @@ export default function LoginScreen() {
               onPress={handleLogin}
             />
             <Link
-              href={buyerHref("/(drawer)/(tabs)/account/forgot-password")}
+              href={buyerHref({
+                pathname: "/(drawer)/(tabs)/account/forgot-password",
+                params: onboarding ? { intent: "merchant" } : undefined,
+              })}
               accessibilityRole="link"
               style={[styles.forgot, { color: colors.tint }]}
             >

@@ -113,7 +113,7 @@ export function WebTopBar() {
         styles.link,
         compact && { paddingHorizontal: 5 },
         active && styles.activeLink,
-        (hovered || pressed) && { backgroundColor: "#FFFFFF1C" },
+        (hovered || pressed) && { backgroundColor: `${colors.onTint}1C` },
       ]}
     >
       <Text style={[styles.linkText, active && styles.linkActive]}>{label}</Text>
@@ -137,11 +137,11 @@ export function WebTopBar() {
       style={({ hovered, pressed }: { hovered?: boolean; pressed: boolean }) => [
         styles.action,
         compact && { minWidth: 34, paddingHorizontal: 4 },
-        (hovered || pressed) && { backgroundColor: "#FFFFFF1C" },
+        (hovered || pressed) && { backgroundColor: `${colors.onTint}1C` },
       ]}
     >
       <View>
-        <Icon name={icon} size={20} color="#FFFFFF" />
+        <Icon name={icon} size={20} color={colors.onTint} />
         {options.badge ? (
           <View style={styles.badge}>
             <Text style={styles.badgeText}>{options.badge > 99 ? "99+" : options.badge}</Text>
@@ -177,7 +177,7 @@ export function WebTopBar() {
             accessibilityLabel="AgeStyles, ir al inicio"
             style={styles.brand}
           >
-            <BrandLockup ink="#FFFFFF" symbolOnly={width < 980 && (!!exit || !!customer)} />
+            <BrandLockup ink={colors.onTint} symbolOnly={width < 980 && (!!exit || !!customer)} />
           </Pressable>
           <View style={styles.nav} role="navigation">
             {link("Inicio", buyerHref(HOME), atHome && !filtro)}
@@ -199,14 +199,14 @@ export function WebTopBar() {
                     compact && { paddingHorizontal: 5 },
                     atHome && filtro === "categoria" && styles.activeLink,
                     (hovered || pressed || categoriesOpen) && {
-                      backgroundColor: "#FFFFFF1C",
+                      backgroundColor: `${colors.onTint}1C`,
                     },
                   ]}
                 >
                   <Text style={[styles.linkText, categoriesOpen && styles.linkActive]}>
                     Categorías
                   </Text>
-                  <Icon name="chevronDown" size={16} color="#CEE0F0" />
+                  <Icon name="chevronDown" size={16} color={colors.onTint} />
                 </Pressable>
                 {categoriesOpen ? (
                   <ScrollView
@@ -276,7 +276,7 @@ export function WebTopBar() {
             </View>
             <CurrencySwitch compact />
             {action(theme.label, theme.icon, () => setPreference(theme.next))}
-            <NotificationHeaderBell ink="#FFFFFF" />
+            <NotificationHeaderBell ink={colors.onTint} />
             {action("Favoritos", "heart", () =>
               router.push(buyerHref("/(drawer)/(tabs)/favorites") as Href),
             )}
@@ -293,7 +293,7 @@ export function WebTopBar() {
                   style={({ hovered, pressed }: { hovered?: boolean; pressed: boolean }) => [
                     styles.action,
                     (hovered || pressed || accountOpen) && {
-                      backgroundColor: "#FFFFFF1C",
+                      backgroundColor: `${colors.onTint}1C`,
                     },
                   ]}
                 >
@@ -305,7 +305,7 @@ export function WebTopBar() {
                       {customer.first_name || "Mi cuenta"}
                     </Text>
                   )}
-                  {!compact && <Icon name="chevronDown" size={16} color="#CEE0F0" />}
+                  {!compact && <Icon name="chevronDown" size={16} color={colors.onTint} />}
                 </Pressable>
                 {accountOpen ? (
                   <View style={[styles.dropdown, styles.accountMenu]}>
@@ -392,7 +392,7 @@ const createStyles = (colors: (typeof Colors)[keyof typeof Colors]) =>
     bar: {
       position: "relative",
       zIndex: 10,
-      backgroundColor: colors === Colors.light ? colors.tint : colors.cardBackground,
+      backgroundColor: colors.tint,
       borderBottomColor: colors.border,
       borderBottomWidth: StyleSheet.hairlineWidth,
     },
@@ -407,9 +407,9 @@ const createStyles = (colors: (typeof Colors)[keyof typeof Colors]) =>
     brand: { paddingVertical: 8 },
     nav: { flexDirection: "row", alignItems: "center", gap: 4, flex: 1 },
     link: { minHeight: 40, paddingHorizontal: 9, borderRadius: 8, justifyContent: "center" },
-    activeLink: { backgroundColor: "#FFFFFF20" },
-    linkText: { color: "#D4E1EF", fontSize: 14, fontWeight: "500" },
-    linkActive: { color: "#FFFFFF", fontWeight: "700" },
+    activeLink: { backgroundColor: `${colors.onTint}20` },
+    linkText: { color: colors.onTint, fontSize: 14, fontWeight: "500" },
+    linkActive: { color: colors.onTint, fontWeight: "700" },
     actions: { flexDirection: "row", alignItems: "center", gap: 4 },
     action: {
       minHeight: 40,
@@ -421,7 +421,7 @@ const createStyles = (colors: (typeof Colors)[keyof typeof Colors]) =>
       justifyContent: "center",
       gap: 8,
     },
-    actionText: { color: "#FFFFFF", fontSize: 14, fontWeight: "500" },
+    actionText: { color: colors.onTint, fontSize: 14, fontWeight: "500" },
     badge: {
       position: "absolute",
       top: -6,
@@ -430,11 +430,11 @@ const createStyles = (colors: (typeof Colors)[keyof typeof Colors]) =>
       height: 18,
       paddingHorizontal: 4,
       borderRadius: 9,
-      backgroundColor: "#D5E6F7",
+      backgroundColor: colors.onTint,
       alignItems: "center",
       justifyContent: "center",
     },
-    badgeText: { color: "#17283D", fontSize: 11, fontWeight: "700" },
+    badgeText: { color: colors.tint, fontSize: 11, fontWeight: "700" },
     dropdownHost: { position: "relative", zIndex: 30 },
     dropdownTrigger: { flexDirection: "row", alignItems: "center", gap: 6 },
     dropdown: {
@@ -469,9 +469,9 @@ const createStyles = (colors: (typeof Colors)[keyof typeof Colors]) =>
       borderRadius: 14,
       alignItems: "center",
       justifyContent: "center",
-      backgroundColor: "#D5E6F7",
+      backgroundColor: colors.onTint,
     },
-    avatarText: { color: "#17283D", fontSize: 12, fontWeight: "700" },
+    avatarText: { color: colors.tint, fontSize: 12, fontWeight: "700" },
     accountMenu: { left: undefined, right: 0, minWidth: 260 },
     accountHead: {
       paddingHorizontal: 16,

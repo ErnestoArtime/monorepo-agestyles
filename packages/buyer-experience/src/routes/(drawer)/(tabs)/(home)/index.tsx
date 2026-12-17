@@ -714,6 +714,7 @@ export default function HomeScreen() {
                     onPress={() => setFiltersOpen(true)}
                     style={[
                       styles.filterButton,
+                      isWideWeb && { minHeight: 40, borderRadius: 12 },
                       { borderColor: colors.border, backgroundColor: colors.cardBackground },
                     ]}
                   >
@@ -1087,7 +1088,7 @@ const styles = StyleSheet.create({
   },
   wide: { width: "100%", maxWidth: CONTENT_MAX, alignSelf: "center" },
   wideHeader: { paddingTop: 20 },
-  searchAreaWide: { marginTop: 20 },
+  searchAreaWide: { marginTop: 16, maxWidth: 660 },
   listingHeader: { marginHorizontal: 16, marginTop: 18, marginBottom: 14, gap: 6 },
   listingBack: {
     flexDirection: "row",

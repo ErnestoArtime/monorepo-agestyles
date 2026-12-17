@@ -5,7 +5,7 @@ import { Button } from "../../../../components/ui/button";
 import { Colors } from "../../../../constants/theme";
 import { useColorScheme } from "../../../../hooks/use-color-scheme";
 import { sdk, buyerHref } from "../../../../config";
-import { Link } from "expo-router";
+import { Link, useLocalSearchParams } from "expo-router";
 import { useState } from "react";
 import { KeyboardAvoidingView, Platform, ScrollView, Text, View } from "react-native";
 
@@ -15,6 +15,7 @@ const SENT =
 export default function ForgotPasswordScreen() {
   const colorScheme = useColorScheme();
   const colors = Colors[colorScheme ?? "light"];
+  const { intent } = useLocalSearchParams<{ intent?: string }>();
   const [email, setEmail] = useState("");
   const [loading, setLoading] = useState(false);
   const [sent, setSent] = useState(false);
@@ -52,8 +53,9 @@ export default function ForgotPasswordScreen() {
               Recupera tu contraseña
             </Text>
             <Text style={[styles.description, { color: colors.icon }]}>
-              Escribe el correo de tu cuenta y te enviaremos un enlace para elegir una contraseña
-              nueva.
+              {sent
+                ? "Revisa tu correo para continuar."
+                : "Te enviaremos un enlace para elegir una contraseña nueva."}
             </Text>
           </View>
 
@@ -69,12 +71,6 @@ export default function ForgotPasswordScreen() {
               <Text style={[styles.description, { color: colors.icon }]}>
                 Revisa también la carpeta de correo no deseado. El enlace caduca pronto.
               </Text>
-              <Link
-                href={buyerHref("/(drawer)/(tabs)/account/login")}
-                style={{ color: colors.tint, fontSize: 15 }}
-              >
-                Volver a iniciar sesión
-              </Link>
             </View>
           ) : (
             <View style={styles.form}>
@@ -99,6 +95,16 @@ export default function ForgotPasswordScreen() {
               />
             </View>
           )}
+          <Link
+            replace
+            href={buyerHref({
+              pathname: "/(drawer)/(tabs)/account/login",
+              params: intent === "merchant" ? { intent } : undefined,
+            })}
+            style={[styles.forgot, { color: colors.tint }]}
+          >
+            Volver a iniciar sesión
+          </Link>
         </AccessPanel>
       </ScrollView>
     </KeyboardAvoidingView>

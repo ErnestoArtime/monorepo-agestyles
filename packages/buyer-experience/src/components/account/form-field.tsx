@@ -2,7 +2,15 @@ import { Icon } from "@agestyles/icons";
 import { Colors } from "../../constants/theme";
 import { useColorScheme } from "../../hooks/use-color-scheme";
 import { useState } from "react";
-import { Pressable, StyleSheet, Text, TextInput, TextInputProps, View } from "react-native";
+import {
+  Platform,
+  Pressable,
+  StyleSheet,
+  Text,
+  TextInput,
+  TextInputProps,
+  View,
+} from "react-native";
 
 type FormFieldProps = TextInputProps & { label: string };
 
@@ -26,7 +34,10 @@ export function FormField({ label, style, secureTextEntry, ...props }: FormField
             styles.input,
             secureTextEntry && styles.withEye,
             {
-              backgroundColor: focused ? colors.cardBackground : colors.surfaceMuted,
+              backgroundColor: focused ? colors.cardBackground : colors.background,
+              ...(Platform.OS === "web"
+                ? { outlineWidth: 0, boxShadow: focused ? `0 0 0 3px ${colors.tint}20` : "none" }
+                : {}),
               borderColor: focused ? colors.tint : colors.border,
               color: colors.text,
             },
@@ -62,7 +73,7 @@ const styles = StyleSheet.create({
   container: { gap: 7 },
   label: { fontSize: 14, fontWeight: "600" },
   input: {
-    minHeight: 48,
+    minHeight: Platform.OS === "web" ? 44 : 48,
     borderWidth: 1,
     borderRadius: 12,
     paddingHorizontal: 14,

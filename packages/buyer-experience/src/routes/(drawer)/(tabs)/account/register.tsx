@@ -69,11 +69,8 @@ export default function RegisterScreen() {
       style={[styles.flex, { backgroundColor: colors.background }]}
       behavior={Platform.OS === "ios" ? "padding" : undefined}
     >
-      <ScrollView
-        contentContainerStyle={[styles.content, isWideWeb && styles.compactContent]}
-        keyboardShouldPersistTaps="handled"
-      >
-        <AccessPanel icon="user" compact={isWideWeb}>
+      <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+        <AccessPanel icon="user">
           <View style={styles.intro}>
             <Text accessibilityRole="header" style={[styles.title, { color: colors.text }]}>
               Crea tu cuenta
@@ -83,7 +80,7 @@ export default function RegisterScreen() {
             </Text>
           </View>
 
-          <View style={[styles.form, isWideWeb && styles.compactForm]}>
+          <View style={styles.form}>
             <View style={isWideWeb ? styles.nameColumns : styles.form}>
               <View style={isWideWeb && styles.nameColumn}>
                 <FormField
