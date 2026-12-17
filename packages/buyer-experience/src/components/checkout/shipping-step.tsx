@@ -16,6 +16,7 @@ interface ShippingStepProps {
   shippingComplete: boolean;
   currencyCode?: string;
   loading: boolean;
+  summary?: React.ReactNode;
   onSelectOption: (sellerId: string, optionId: string) => void;
   onBack: () => void;
   onNext: () => void;
@@ -30,6 +31,7 @@ export function ShippingStep({
   shippingComplete,
   currencyCode,
   loading,
+  summary,
   onSelectOption,
   onBack,
   onNext,
@@ -44,7 +46,9 @@ export function ShippingStep({
     <View style={styles.container}>
       <ScrollView style={styles.contentWrapper}>
         <View style={styles.section}>
+          {summary}
           <Text style={[styles.sectionTitle, { color: colors.text }]}>Entrega por tienda</Text>
+          <Text style={{ color: colors.text }}>Fecha de entrega por confirmar.</Text>
           {loading ? (
             <Loading />
           ) : failed ? (
@@ -103,7 +107,9 @@ export function ShippingStep({
                           </Text>
                         ) : (
                           <Text style={[styles.optionPrice, { color: colors.text }]}>
-                            {formatPrice(option.amount, currencyCode)}
+                            {option.amount == null
+                              ? "Precio por confirmar"
+                              : formatPrice(option.amount, currencyCode)}
                             {option.delivery_detail ? ` · ${option.delivery_detail}` : ""}
                           </Text>
                         )}
@@ -128,7 +134,7 @@ export function ShippingStep({
         <View style={styles.buttonRow}>
           <Button title="Atrás" variant="secondary" onPress={onBack} style={styles.halfButton} />
           <Button
-            title="Continuar"
+            title="Ir al pago"
             onPress={onNext}
             loading={loading}
             disabled={!shippingComplete}
