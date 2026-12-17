@@ -113,7 +113,8 @@ export function ProductPhotoEditor({ id, disabled, limit, onChange, onBusy }: Pr
       if (files.length !== resized.length || files.some((file) => !file.url)) {
         throw new Error("missing uploaded photos");
       }
-      apply(uniqueProductPhotos([...photos, ...files]));
+      // Upload IDs identify files, not Medusa product-image rows.
+      apply(uniqueProductPhotos([...photos, ...files.map(({ url }) => ({ url }))]));
     } catch {
       if (version === generation.current) {
         setFailure("No se pudieron subir las fotos. Comprueba la conexión e inténtalo de nuevo.");
