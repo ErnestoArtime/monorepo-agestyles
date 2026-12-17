@@ -42,7 +42,9 @@ export default async function seedLabProductGallery({ container }: ExecArgs) {
     !["postgres:", "postgresql:"].includes(database.protocol) ||
     database.hostname !== "127.0.0.1" ||
     database.port !== "15472" ||
-    database.pathname !== "/agestyles_mercur_lab"
+    database.pathname !== "/agestyles_mercur_lab" ||
+    database.search ||
+    database.hash
   ) {
     throw new Error("Refusing to seed a gallery outside the opted-in Mercur lab");
   }
