@@ -21,7 +21,12 @@ export type CatalogCard = {
   direct_offer_id: string | null;
 };
 export type CatalogPage = {
-  search?: { original: string; corrected?: string; alternatives: { id: string; name: string }[] };
+  search?: {
+    featured?: CatalogCard[];
+    original: string;
+    corrected?: string;
+    alternatives: { id: string; name: string }[];
+  };
   products: CatalogCard[];
   count: number;
   offset: number;

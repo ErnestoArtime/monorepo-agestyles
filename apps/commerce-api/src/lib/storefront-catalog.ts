@@ -384,6 +384,17 @@ export function queryCatalog(
     if (ra !== rb) return ra - rb;
     return new Date(b.created_at ?? 0).getTime() - new Date(a.created_at ?? 0).getTime();
   });
+  // Only ignore the missing text. Scope, availability, options and editorial order still apply.
+  const featured =
+    query.q && !colored.length && rank.size
+      ? baseFilter(
+          cards.filter((card) => rank.has(card.id)),
+          { ...query, q: undefined },
+        )
+          .filter((card) => matchesOptions(card, query))
+          .sort((a, b) => rank.get(a.id)! - rank.get(b.id)!)
+          .slice(0, 8)
+      : [];
   return {
     ...(query.q
       ? {
@@ -391,6 +402,7 @@ export function queryCatalog(
             original: query.q,
             corrected: colored.length ? search.corrected : undefined,
             alternatives: search.alternatives ?? [],
+            ...(featured.length ? { featured } : {}),
           },
         }
       : {}),

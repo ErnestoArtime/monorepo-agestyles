@@ -144,3 +144,40 @@ test("las alternativas respetan la tienda, precio, color y paginación", () => {
   assert.equal(page.products.length, 0);
   assert.equal(page.search.corrected, "Zapatos");
 });
+
+test("una búsqueda vacía de resultados muestra destacados disponibles en su orden sin contarlos como aciertos", () => {
+  const cards = [
+    card("Mochila"),
+    card("Sombrero"),
+    card("Batidora", { price: 80 }),
+    card("Camiseta", { sellers: [] }),
+    card("Reloj"),
+  ];
+  const featured = ["Sombrero", "Mochila", "Camiseta", "Batidora", "agotado"];
+  const query = parseCatalogQuery({
+    q: "mocasines",
+    seller_id: "sel_1",
+    max_price: "30",
+    sort: "price_asc",
+  });
+  const result = queryCatalog(cards, query, featured);
+  assert.equal(result.count, 0);
+  assert.deepEqual(result.products, []);
+  assert.deepEqual(
+    result.search.featured.map((p) => p.id),
+    ["Sombrero", "Mochila"],
+  );
+  assert.equal(
+    queryCatalog(cards, { ...query, q: "mochlia" }, featured).search.featured,
+    undefined,
+  );
+  assert.equal(queryCatalog(cards, query, []).search.featured, undefined);
+  assert.deepEqual(
+    queryCatalog(
+      cards,
+      { ...query, specification_ids: new Set(["Mochila"]) },
+      featured,
+    ).search.featured.map((p) => p.id),
+    ["Mochila"],
+  );
+});

@@ -86,6 +86,8 @@ export function ProductExplorer({
     quickView.open(target);
   };
   const firstResult = totalProducts === 0 ? 0 : (page - 1) * 48 + 1;
+  const recommendations = totalProducts === 0 ? (search?.featured ?? []) : [];
+  const cards = visible.length ? visible : recommendations;
   const lastResult = Math.min(page * 48, totalProducts);
 
   return (
@@ -139,9 +141,48 @@ export function ProductExplorer({
           {searchTerm && !search?.corrected ? ` para “${searchTerm}”` : " disponibles actualmente"}
         </p>
       )}
-      {visible.length ? (
+      {!visible.length && (
+        <div className="empty-state">
+          <span aria-hidden="true">
+            <Icon name="search" size={24} />
+          </span>
+          <h3>
+            {searchTerm
+              ? `No encontramos resultados para «${searchTerm}»`
+              : "No encontramos productos"}
+          </h3>
+          {search?.alternatives.length ? (
+            <>
+              <p>Explora otras categorías</p>
+              <nav className="category-chips" aria-label="Categorías con productos">
+                {search.alternatives.map(({ id, name }) => {
+                  const category = categories.find((c) => c.id === id);
+                  return category ? (
+                    <Link
+                      className="chip"
+                      key={id}
+                      href={`/?category=${encodeURIComponent(category.handle)}#catalogo`}
+                    >
+                      {name}
+                    </Link>
+                  ) : null;
+                })}
+              </nav>
+            </>
+          ) : (
+            <p>Prueba con otra búsqueda o selecciona una categoría distinta.</p>
+          )}
+          {searchTerm && (
+            <Link className="text-link" href={pageHref(1, false, "")}>
+              Quitar la búsqueda
+            </Link>
+          )}
+        </div>
+      )}
+      {recommendations.length > 0 && <h3 className="section-heading">Productos destacados</h3>}
+      {cards.length > 0 && (
         <div className="product-grid">
-          {visible.map((product, index) => {
+          {cards.map((product, index) => {
             const price = getPrice(product);
             const handle = product.handle || product.id;
             const target: QuickViewTarget = {
@@ -194,43 +235,6 @@ export function ProductExplorer({
               </article>
             );
           })}
-        </div>
-      ) : (
-        <div className="empty-state">
-          <span aria-hidden="true">
-            <Icon name="search" size={24} />
-          </span>
-          <h3>
-            {searchTerm
-              ? `No encontramos resultados para «${searchTerm}»`
-              : "No encontramos productos"}
-          </h3>
-          {search?.alternatives.length ? (
-            <>
-              <p>Explora otras categorías</p>
-              <nav className="category-chips" aria-label="Categorías con productos">
-                {search.alternatives.map(({ id, name }) => {
-                  const category = categories.find((c) => c.id === id);
-                  return category ? (
-                    <Link
-                      className="chip"
-                      key={id}
-                      href={`/?category=${encodeURIComponent(category.handle)}#catalogo`}
-                    >
-                      {name}
-                    </Link>
-                  ) : null;
-                })}
-              </nav>
-            </>
-          ) : (
-            <p>Prueba con otra búsqueda o selecciona una categoría distinta.</p>
-          )}
-          {searchTerm && (
-            <Link className="text-link" href={pageHref(1, false, "")}>
-              Quitar la búsqueda
-            </Link>
-          )}
         </div>
       )}
       {totalPages > 1 && (

@@ -175,7 +175,8 @@ export async function getSellerCatalog(handle: string) {
   }
 }
 
-export type SearchHelp = {
+export type SearchHelp<Product = HttpTypes.StoreProduct> = {
+  featured?: Product[];
   original: string;
   corrected?: string;
   alternatives: { id: string; name: string }[];
@@ -251,14 +252,14 @@ export async function getCatalog(
         })
       : null;
     const recover = Boolean(query && !initial?.count);
-    let search: SearchHelp | undefined;
+    let search: SearchHelp<{ id: string }> | undefined;
     if (selectedCategory || recover) {
       try {
         const catalogPage = await sdk.client.fetch<{
           products: { id: string }[];
           count: number;
           facets: { specifications?: SpecificationFacet[] };
-          search?: SearchHelp;
+          search?: SearchHelp<{ id: string }>;
         }>("/store/agestyles/catalog", {
           query: {
             region_id: region.id,
@@ -283,26 +284,29 @@ export async function getCatalog(
     }
     if (matching) {
       const { offers } = await listStoreOffers(sdk.client, { limit: 100 });
-      const listed = matching.ids.length
+      const recommendations = matching.count === 0 ? (search?.featured ?? []) : [];
+      const ids = recommendations.length ? recommendations.map((item) => item.id) : matching.ids;
+      const listed = ids.length
         ? await sdk.store.product.list({
             region_id: region.id,
-            id: matching.ids,
+            id: ids,
             limit,
             fields: "*variants.calculated_price,+variants.inventory_quantity,+images.url",
           })
         : { products: [] as HttpTypes.StoreProduct[] };
-      const order = new Map(matching.ids.map((id, index) => [id, index]));
+      const order = new Map(ids.map((id, index) => [id, index]));
+      const ordered = [...listed.products].sort(
+        (a, b) => (order.get(a.id) ?? 0) - (order.get(b.id) ?? 0),
+      );
       return {
-        products: [...listed.products].sort(
-          (a, b) => (order.get(a.id) ?? 0) - (order.get(b.id) ?? 0),
-        ),
+        products: recommendations.length ? [] : ordered,
         offers,
         categories,
         selectedCategory,
         specifications,
         currency: region.currency_code,
         page: safePage,
-        search,
+        search: search && { ...search, featured: recommendations.length ? ordered : undefined },
         totalProducts: matching.count,
         totalPages: Math.max(1, Math.ceil(matching.count / limit)),
         error: undefined,
@@ -325,7 +329,7 @@ export async function getCatalog(
     }
     const { offers } = await listStoreOffers(sdk.client, { limit: 100 });
     return {
-      search,
+      search: undefined,
       products: result.products,
       offers,
       categories,

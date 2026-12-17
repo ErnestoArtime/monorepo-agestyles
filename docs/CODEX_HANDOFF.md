@@ -3196,3 +3196,9 @@ Decisiones de Ernesto: color **libre con contraste AA validado**; dirección pro
 - 39f4512 añade corrección de una errata en palabras alfabéticas de cuatro letras o más, consulta literal y categorías alternativas. Catálogo conserva los aciertos propios de Medusa.
 - Seis pruebas de storefront-catalog, tipos de Tienda y Catálogo, formato y exportación web correctos. ESLint sin errores y dos advertencias previas. La API completa tiene dependencias locales incompletas, incluida @medusajs/medusa/core-flows. Ruta y módulo pasan tsc aislado con Medusa de la copia de despliegue y declaraciones locales de catalog-pim. [CI](https://github.com/ErnestoArtime/monorepo-agestyles/actions/runs/49989127213) en curso.
 - [Chromium](design/AG-137/README.md) con productos públicos y búsqueda local. Probados corrección, texto literal y salto a categoría. Pendientes revisión cruzada, despliegue y prueba integrada de Catálogo y Android. Sin cambios en producción.
+
+## AG-139 · Destacados bajo las categorías sugeridas
+
+- Tienda y Catálogo muestran hasta ocho destacados por orden editorial al buscar sin coincidencias. Se conservan los filtros y el contador de resultados. La fila se oculta cuando no hay destacados válidos.
+- Siete pruebas de catálogo, tipos de Tienda, Catálogo y ruta API aislada, formato y exportación web correctos. ESLint sin errores y dos avisos previos. Chromium en 1366 y 390 px con Tienda local, búsqueda local y catálogo público. «mocasines» sin coincidencias mostró seis destacados y al elegir la primera categoría se mostraron 13 resultados. Capturas en docs/design/AG-139.
+- Pendientes CI, revisión, comprobación visual de Catálogo y despliegue. Sin cambios en producción.

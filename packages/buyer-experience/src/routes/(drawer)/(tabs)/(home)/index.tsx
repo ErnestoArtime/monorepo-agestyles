@@ -62,7 +62,7 @@ export default function HomeScreen() {
   const colors = Colors[colorScheme ?? "light"];
   const { selectedRegion, loading: regionLoading, error: regionError, reloadRegions } = useRegion();
   const router = useRouter();
-  const { isWideWeb, columns: gridColumns } = useResponsive();
+  const { isWideWeb, contentWidth, columns: gridColumns } = useResponsive();
   const follows = useFollows();
   // Quick view: a bottom sheet on phones, a centred dialog in a wide browser; both link to the page.
   const openProduct = (product: HttpTypes.StoreProduct) => setSheetProductId(product.id);
@@ -819,67 +819,82 @@ export default function HomeScreen() {
             <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.tint} />
           }
           ListEmptyComponent={
-            <View style={styles.emptyContainer}>
-              <Icon name="search" size={24} color={colors.icon} />
-              <Text style={[styles.emptyText, { color: colors.text }]}>
-                {debouncedSearch
-                  ? `No encontramos resultados para «${debouncedSearch}»`
-                  : isListing && !searchTerm && !activeFilterCount(panelFilters)
-                    ? "Ahora mismo no hay productos disponibles aquí. Vuelve pronto."
-                    : !debouncedSearch && !activeFilterCount(panelFilters)
-                      ? "Aún no hay productos disponibles"
-                      : "Ningún producto coincide con estos filtros"}
-              </Text>
-              {debouncedSearch && searchTerm.trim() === debouncedSearch && !loading ? (
-                <>
-                  {searchInfo?.alternatives.length ? (
-                    <>
-                      <Text style={{ color: colors.icon }}>Explora otras categorías</Text>
-                      <View style={styles.alternatives}>
-                        {searchInfo.alternatives.map((category) => (
-                          <TouchableOpacity
-                            accessibilityRole="button"
-                            key={category.id}
-                            style={[
-                              styles.searchAction,
-                              {
-                                borderWidth: 1,
-                                borderRadius: 22,
-                                borderColor: colors.tint,
-                                paddingHorizontal: 16,
-                              },
-                            ]}
-                            onPress={() => {
-                              setLiteral(false);
-                              setSearchTerm("");
-                              setDebouncedSearch("");
-                              setFilters((current) => ({ ...current, category: category.id }));
-                            }}
-                          >
-                            <Text style={{ color: colors.tint, fontWeight: "600" }}>
-                              {category.name}
-                            </Text>
-                          </TouchableOpacity>
-                        ))}
-                      </View>
-                    </>
-                  ) : null}
-                  <TouchableOpacity
-                    accessibilityRole="button"
-                    style={styles.searchAction}
-                    onPress={() => {
-                      setSearchTerm("");
-                      setDebouncedSearch("");
-                      setLiteral(false);
-                    }}
-                  >
-                    <Text style={{ color: colors.tint, fontWeight: "600" }}>
-                      Quitar la búsqueda
-                    </Text>
-                  </TouchableOpacity>
-                </>
+            <>
+              <View style={styles.emptyContainer}>
+                <Icon name="search" size={24} color={colors.icon} />
+                <Text style={[styles.emptyText, { color: colors.text }]}>
+                  {debouncedSearch
+                    ? `No encontramos resultados para «${debouncedSearch}»`
+                    : isListing && !searchTerm && !activeFilterCount(panelFilters)
+                      ? "Ahora mismo no hay productos disponibles aquí. Vuelve pronto."
+                      : !debouncedSearch && !activeFilterCount(panelFilters)
+                        ? "Aún no hay productos disponibles"
+                        : "Ningún producto coincide con estos filtros"}
+                </Text>
+                {debouncedSearch && searchTerm.trim() === debouncedSearch && !loading ? (
+                  <>
+                    {searchInfo?.alternatives.length ? (
+                      <>
+                        <Text style={{ color: colors.icon }}>Explora otras categorías</Text>
+                        <View style={styles.alternatives}>
+                          {searchInfo.alternatives.map((category) => (
+                            <TouchableOpacity
+                              accessibilityRole="button"
+                              key={category.id}
+                              style={[
+                                styles.searchAction,
+                                {
+                                  borderWidth: 1,
+                                  borderRadius: 22,
+                                  borderColor: colors.tint,
+                                  paddingHorizontal: 16,
+                                },
+                              ]}
+                              onPress={() => {
+                                setLiteral(false);
+                                setSearchTerm("");
+                                setDebouncedSearch("");
+                                setFilters((current) => ({ ...current, category: category.id }));
+                              }}
+                            >
+                              <Text style={{ color: colors.tint, fontWeight: "600" }}>
+                                {category.name}
+                              </Text>
+                            </TouchableOpacity>
+                          ))}
+                        </View>
+                      </>
+                    ) : null}
+                    <TouchableOpacity
+                      accessibilityRole="button"
+                      style={styles.searchAction}
+                      onPress={() => {
+                        setSearchTerm("");
+                        setDebouncedSearch("");
+                        setLiteral(false);
+                      }}
+                    >
+                      <Text style={{ color: colors.tint, fontWeight: "600" }}>
+                        Quitar la búsqueda
+                      </Text>
+                    </TouchableOpacity>
+                  </>
+                ) : null}
+              </View>
+              {!loading &&
+              searchInfo?.featured?.length &&
+              searchInfo.original === searchTerm.trim() ? (
+                <View style={isWideWeb && styles.wide}>
+                  <FeaturedRow
+                    title="Productos destacados"
+                    cards={searchInfo.featured}
+                    tileWidth={isWideWeb ? (contentWidth - 20) / gridColumns : 172}
+                    onOpen={openProduct}
+                    hideStore={!!homeSellerId}
+                  />
+                </View>
               ) : null}
-            </View>
+            </>
           }
         />
         <FilterPanel
@@ -1126,7 +1141,8 @@ const styles = StyleSheet.create({
     marginTop: 8,
   },
   emptyContainer: {
-    padding: 40,
+    paddingHorizontal: 16,
+    paddingTop: 16,
     alignItems: "center",
     gap: 12,
   },
