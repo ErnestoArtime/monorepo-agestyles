@@ -3190,3 +3190,10 @@ Decisiones de Ernesto: color **libre con contraste AA validado**; dirección pro
 - Tienda, Negocio y Catálogo compilados con vps-build desde el mismo commit y la clave publicable activa. Etiquetas locales agestyles/{buyer,business,storefront}-web:vps-de8cbc0. Verificados config --images, estado sano, enlaces de APK, soporte push sin cambios y páginas públicas. Sin cambios en DNS, secretos ni OTA. Actions sigue pendiente por falta de acceso a Variables. No reutilizar las imágenes web de 49919753262.
 - [Capturas](design/AG-136/README.md). API de Tienda con 37 productos visibles. Las flechas se comprobaron simulando las fotos solo en Chromium. No se sembraron datos. Pendientes Android y revisión cruzada.
 - Reversión con referencias de ~/.local/share/agestyles-deploy/carousel-49958972677/ (old-api, old-refs, old-head y backup), imágenes locales rollback-ag136 y archivos Compose adicionales buyer.yaml, seller.yaml y storefront.yaml en esa carpeta. Espacio libre final de 18 GB.
+
+### AG-138 · Resumen visible en el checkout (2026-12-17 UTC)
+
+- Referencia: [reel de Oscar Rgb](https://www.instagram.com/oscar_rgb/reel/DgsVU8RIGJG/). Se verificaron la descripción y fotogramas del resumen al principio del formulario y el envío antes de elegir el pago. No se hizo una transcripción literal.
+- Tienda y el modo comprador de Negocio comparten el cambio: resumen al principio del contenido de cada paso en móvil, con miniatura, cantidad, variante e importe, y el resto de productos bajo un botón accesible. Se conserva la barra lateral en escritorio y las acciones existentes en todos los pasos.
+- El resumen muestra el subtotal sin inventar un envío de cero o un total definitivo mientras falte confirmar el envío; cuando está confirmado usa los importes del carrito del servidor en su moneda. El paso por tienda distingue precio pendiente de cero y no inventa fecha. No toca las reglas del pago, la dirección, ni la confirmación.
+- Verificado: `node --test packages/buyer-experience/test/*.test.ts` (22/22), `tsc --noEmit` en buyer-experience, Prettier y `git diff --check`. La publicación y las pruebas con pedidos reales quedan fuera de esta rama.
