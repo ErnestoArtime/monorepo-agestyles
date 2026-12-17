@@ -138,11 +138,18 @@ export function ProductExplorer({
             return (
               <article className="product-card" key={product.id}>
                 <ListingProductMedia
-                  key={JSON.stringify([product.thumbnail, product.images?.map((image) => image.url)])}
-                  images={[...new Set(
-                    [product.thumbnail, ...(product.images ?? []).map((image) => image.url)]
-                      .filter((url): url is string => Boolean(url)),
-                  )].slice(0, 12)}
+                  key={JSON.stringify([
+                    product.thumbnail,
+                    product.images?.map((image) => image.url),
+                  ])}
+                  images={[
+                    ...new Set(
+                      [
+                        product.thumbnail,
+                        ...(product.images ?? []).map((image) => image.url),
+                      ].filter((url): url is string => Boolean(url)),
+                    ),
+                  ].slice(0, 12)}
                   title={product.title}
                   href={`/productos/${handle}`}
                   featured={index < 2}
@@ -252,7 +259,9 @@ function ListingProductMedia({
     if (!el || next < 0 || next >= images.length) return;
     el.scrollTo({
       left: el.clientWidth * next,
-      behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth",
+      behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches
+        ? "instant"
+        : "smooth",
     });
   }
 
@@ -265,7 +274,9 @@ function ListingProductMedia({
           const el = event.currentTarget;
           if (!el.clientWidth) return;
           lastScroll.current = Date.now();
-          setActive(Math.max(0, Math.min(images.length - 1, Math.round(el.scrollLeft / el.clientWidth))));
+          setActive(
+            Math.max(0, Math.min(images.length - 1, Math.round(el.scrollLeft / el.clientWidth))),
+          );
         }}
       >
         {images.map((src, index) => (
@@ -301,7 +312,11 @@ function ListingProductMedia({
           <Icon name="chevronRight" size={17} />
         </button>
       ))}
-      <span className="product-media-count" aria-live="polite" aria-label={`Foto ${active + 1} de ${images.length}`}>
+      <span
+        className="product-media-count"
+        aria-live="polite"
+        aria-label={`Foto ${active + 1} de ${images.length}`}
+      >
         {active + 1}/{images.length}
       </span>
     </div>

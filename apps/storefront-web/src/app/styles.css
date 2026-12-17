@@ -471,7 +471,9 @@ select {
   scroll-snap-type: x mandatory;
   overscroll-behavior-x: contain;
 }
-.product-media-rail::-webkit-scrollbar { display: none; }
+.product-media-rail::-webkit-scrollbar {
+  display: none;
+}
 .product-media-slide {
   position: relative;
   display: block;
@@ -484,9 +486,14 @@ select {
   outline: 2px solid var(--navy);
   outline-offset: -3px;
 }
-.product-media-gallery:hover img { transform: none; }
-.product-media-gallery .product-tag { pointer-events: none; }
-.product-media-arrow, .product-media-count {
+.product-media-gallery:hover img {
+  transform: none;
+}
+.product-media-gallery .product-tag {
+  pointer-events: none;
+}
+.product-media-arrow,
+.product-media-count {
   position: absolute;
   display: grid;
   place-items: center;
@@ -503,11 +510,23 @@ select {
   padding: 0;
   cursor: pointer;
 }
-.product-media-arrow[aria-disabled="true"] { opacity: 0.55; cursor: default; }
-.product-media-arrow:focus-visible { outline: 2px solid var(--navy); outline-offset: 1px; }
-.product-media-previous { left: 4px; }
-.product-media-previous svg { transform: rotate(180deg); }
-.product-media-next { right: 4px; }
+.product-media-arrow[aria-disabled="true"] {
+  opacity: 0.55;
+  cursor: default;
+}
+.product-media-arrow:focus-visible {
+  outline: 2px solid var(--navy);
+  outline-offset: 1px;
+}
+.product-media-previous {
+  left: 4px;
+}
+.product-media-previous svg {
+  transform: rotate(180deg);
+}
+.product-media-next {
+  right: 4px;
+}
 .product-media-count {
   left: 50%;
   bottom: 7px;
@@ -519,11 +538,17 @@ select {
   pointer-events: none;
 }
 @media (hover: hover) {
-  .product-media-arrow { opacity: 0; }
+  .product-media-arrow {
+    opacity: 0;
+  }
   .product-media-gallery:hover .product-media-arrow,
-  .product-media-gallery:focus-within .product-media-arrow { opacity: 1; }
+  .product-media-gallery:focus-within .product-media-arrow {
+    opacity: 1;
+  }
   .product-media-gallery:hover .product-media-arrow[aria-disabled="true"],
-  .product-media-gallery:focus-within .product-media-arrow[aria-disabled="true"] { opacity: 0.55; }
+  .product-media-gallery:focus-within .product-media-arrow[aria-disabled="true"] {
+    opacity: 0.55;
+  }
 }
 .image-placeholder {
   position: absolute;

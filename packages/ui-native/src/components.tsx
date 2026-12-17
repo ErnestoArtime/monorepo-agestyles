@@ -433,13 +433,12 @@ export function ProductTile({
         },
       ]}
     >
-      {media ?? (
-        imageUrl ? (
+      {media ??
+        (imageUrl ? (
           <Image source={{ uri: imageUrl }} style={StyleSheet.absoluteFill} resizeMode="cover" />
         ) : (
           <Icon name="package" size={28} color={color.muted} />
-        )
-      )}
+        ))}
       {badge ? <View style={styles.tileBadge}>{badge}</View> : null}
       {accessory ? <View style={styles.tileAccessory}>{accessory}</View> : null}
     </View>
@@ -458,10 +457,7 @@ export function ProductTile({
       hoverScale={wholeTile ? 1.015 : 1}
       accessibilityRole="button"
       accessibilityLabel={`${title}, ${price}`}
-      style={({ pressed }) => [
-        wholeTile && styles.tile,
-        pressed && { opacity: 0.8 },
-      ]}
+      style={({ pressed }) => [wholeTile && styles.tile, pressed && { opacity: 0.8 }]}
     >
       {contents}
     </PressScale>
@@ -472,7 +468,13 @@ export function ProductTile({
       {action(detailContent, false)}
     </View>
   ) : (
-    action(<>{image}{detailContent}</>, true)
+    action(
+      <>
+        {image}
+        {detailContent}
+      </>,
+      true,
+    )
   );
 }
 

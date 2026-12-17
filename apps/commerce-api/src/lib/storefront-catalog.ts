@@ -111,7 +111,10 @@ export function compareSizes(a: string, b: string) {
 
 export function catalogCardImages(product: Pick<StoreProduct, "thumbnail" | "images">): string[] {
   const images = new Set<string>();
-  for (const candidate of [product.thumbnail, ...(product.images ?? []).map((image) => image.url)]) {
+  for (const candidate of [
+    product.thumbnail,
+    ...(product.images ?? []).map((image) => image.url),
+  ]) {
     const url = candidate?.trim();
     if (!url) continue;
     images.add(url);

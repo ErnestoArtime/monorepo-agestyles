@@ -69,7 +69,10 @@ test("catalog card galleries preserve the cover, remove duplicates and cap list 
   assert.deepEqual(images.slice(0, 3), [cover, second, "https://example.test/0.webp"]);
   assert.deepEqual(catalogCardImages({ thumbnail: cover }), [cover]);
   assert.deepEqual(catalogCardImages({ images: null }), []);
-  assert.deepEqual(queryCatalog([card("gallery", { images })], parseCatalogQuery({})).products[0].images, images);
+  assert.deepEqual(
+    queryCatalog([card("gallery", { images })], parseCatalogQuery({})).products[0].images,
+    images,
+  );
 });
 
 test("public catalog indexes photos but does not add products without a buyable offer", async (t) => {
@@ -101,7 +104,8 @@ test("public catalog indexes photos but does not add products without a buyable 
   });
   const rows = await catalogIndex("region_test_gallery", "pk_test_gallery");
   assert.equal(mock.mock.callCount(), 2);
-  assert.deepEqual(rows.map(({ id, images }) => ({ id, images })), [
-    { id: "buyable", images: [cover, side] },
-  ]);
+  assert.deepEqual(
+    rows.map(({ id, images }) => ({ id, images })),
+    [{ id: "buyable", images: [cover, side] }],
+  );
 });
