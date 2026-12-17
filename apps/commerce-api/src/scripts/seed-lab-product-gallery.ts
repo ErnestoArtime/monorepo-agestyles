@@ -12,6 +12,9 @@ const fixtures = [
   { handle: "cloudpeak-golden-slide", views: 1, color: "#8a7231" },
 ] as const;
 
+type LabProduct = { id: string; thumbnail?: string | null; images?: { url: string }[] | null };
+type GalleryTarget = (typeof fixtures)[number] & { product: LabProduct };
+
 const labels = ["Lateral", "Superior", "Detalle"];
 const shapes = [
   '<path d="M76 231c78-5 135-27 187-70 41-34 83-9 115 8l61 37c19 12 12 45-18 48l-296 12c-29 1-49-10-49-35Z"/><path d="M248 178l38 48m30-69 39 49" fill="none" stroke="#fff" stroke-width="13"/>',
@@ -64,7 +67,7 @@ export default async function seedLabProductGallery({ container }: ExecArgs) {
   }
 
   const query = container.resolve(ContainerRegistrationKeys.QUERY);
-  const targets = [];
+  const targets: GalleryTarget[] = [];
   for (const fixture of fixtures) {
     const { data } = await query.graph({
       entity: "product",
@@ -76,28 +79,30 @@ export default async function seedLabProductGallery({ container }: ExecArgs) {
     }
     targets.push({
       ...fixture,
-      product: data[0] as { id: string; thumbnail?: string; images?: { url: string }[] },
+      product: data[0] as LabProduct,
     });
   }
 
   const directory = join(tmpdir(), "agestyles-gallery-fixture-v1");
   await mkdir(directory, { recursive: true });
   for (const { product, ...fixture } of targets) {
-    const images = [];
+    const images: { url: string }[] = [];
     for (let index = 0; index < fixture.views; index += 1) {
       const filename = `${fixture.handle}-${index + 1}.png`;
       await writeFile(join(directory, filename), await render(fixture.color, index));
       images.push({ url: new URL(filename, origin).href });
     }
+    const thumbnail = images[0]?.url;
+    if (!thumbnail) throw new Error(`Fixture ${fixture.handle} has no cover`);
     if (
-      product.thumbnail !== images[0]?.url ||
+      product.thumbnail !== thumbnail ||
       product.images?.length !== images.length ||
       images.some(({ url }) => !product.images?.some((image) => image.url === url))
     ) {
       await updateProductsWorkflow(container).run({
         input: {
           selector: { id: product.id },
-          update: { thumbnail: images[0]?.url, images },
+          update: { thumbnail, images },
         },
       });
     }
