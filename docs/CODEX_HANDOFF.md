@@ -3183,3 +3183,10 @@ Decisiones de Ernesto: color **libre con contraste AA validado**; dirección pro
 - Tienda y Catálogo muestran varias fotos en las tarjetas, con deslizamiento, flechas e indicador. El endpoint de catálogo entrega URLs de fotos de productos públicos, con portada primero y sin duplicados. Pruebas del índice: 4/4; verificación de navegador y móvil pendiente.
 - Fixture explícito y solo para el laboratorio: dos galerías (3 y 2 fotos) y un control de una foto. Ejecutado contra el laboratorio Medusa/PostgreSQL en GitHub (`49954021332`): productos con 3, 2 y 1 fotos, PNG disponibles y catálogo comprador con portada primero. No se probó aún el gesto en el navegador ni Android físico. Ver [guía](lab/galeria-productos.md).
 - No se modificaron catálogo público, despliegues, OTA, secretos ni reglas de acceso.
+
+## 17 de diciembre de 2026 · AG-136 · Despliegue Codex
+
+- CI 49958972677 aprobado para de8cbc0. API de 49960597910, digest sha256:07b14c30970e860bf698e0e2bda7af141cf75fbac65b181f09feeb8071eccfab. Copia PostgreSQL comprobada por índice. Sin migraciones. Gateway sin cambios, script cotejado y catálogo verificado localmente y por HTTPS con campo images.
+- Tienda, Negocio y Catálogo compilados con vps-build desde el mismo commit y la clave publicable activa. Etiquetas locales agestyles/{buyer,business,storefront}-web:vps-de8cbc0. Verificados config --images, estado sano, enlaces de APK, soporte push sin cambios y páginas públicas. Sin cambios en DNS, secretos ni OTA. Actions sigue pendiente por falta de acceso a Variables. No reutilizar las imágenes web de 49919753262.
+- [Capturas](design/AG-136/README.md). API de Tienda con 37 productos visibles. Las flechas se comprobaron simulando las fotos solo en Chromium. No se sembraron datos. Pendientes Android y revisión cruzada.
+- Reversión con referencias de ~/.local/share/agestyles-deploy/carousel-49958972677/ (old-api, old-refs, old-head y backup), imágenes locales rollback-ag136 y archivos Compose adicionales buyer.yaml, seller.yaml y storefront.yaml en esa carpeta. Espacio libre final de 18 GB.
