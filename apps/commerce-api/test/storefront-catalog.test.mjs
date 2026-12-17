@@ -1,6 +1,12 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { catalogCardImages, compareSizes, parseCatalogQuery, queryCatalog } from "../src/lib/storefront-catalog.ts";
+import {
+  catalogCardImages,
+  catalogIndex,
+  compareSizes,
+  parseCatalogQuery,
+  queryCatalog,
+} from "../src/lib/storefront-catalog.ts";
 
 const card = (id, extra) => ({
   id,
@@ -64,4 +70,38 @@ test("catalog card galleries preserve the cover, remove duplicates and cap list 
   assert.deepEqual(catalogCardImages({ thumbnail: cover }), [cover]);
   assert.deepEqual(catalogCardImages({ images: null }), []);
   assert.deepEqual(queryCatalog([card("gallery", { images })], parseCatalogQuery({})).products[0].images, images);
+});
+
+test("public catalog indexes photos but does not add products without a buyable offer", async (t) => {
+  const cover = "https://example.test/front.webp";
+  const side = "https://example.test/side.webp";
+  const mock = t.mock.method(globalThis, "fetch", async (url, options) => {
+    assert.equal(options.headers["x-publishable-api-key"], "pk_test_gallery");
+    if (url.pathname === "/store/products") {
+      assert.ok(url.searchParams.get("fields").split(",").includes("images.url"));
+      return Response.json({
+        products: [
+          { id: "buyable", title: "Disponible", thumbnail: cover, images: [{ url: side }] },
+          { id: "ineligible", title: "Sin oferta", images: [{ url: side }] },
+        ],
+      });
+    }
+    assert.equal(url.pathname, "/store/offers");
+    return Response.json({
+      offers: [
+        {
+          id: "offer",
+          seller_id: "shop",
+          product_id: "buyable",
+          in_stock: true,
+          calculated_price: { calculated_amount: 10, currency_code: "usd" },
+        },
+      ],
+    });
+  });
+  const rows = await catalogIndex("region_test_gallery", "pk_test_gallery");
+  assert.equal(mock.mock.callCount(), 2);
+  assert.deepEqual(rows.map(({ id, images }) => ({ id, images })), [
+    { id: "buyable", images: [cover, side] },
+  ]);
 });

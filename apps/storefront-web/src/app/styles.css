@@ -461,6 +461,70 @@ select {
 .product-image:hover img {
   transform: scale(1.035);
 }
+.product-media-rail {
+  display: flex;
+  width: 100%;
+  height: 100%;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: none;
+  scroll-snap-type: x mandatory;
+  overscroll-behavior-x: contain;
+}
+.product-media-rail::-webkit-scrollbar { display: none; }
+.product-media-slide {
+  position: relative;
+  display: block;
+  flex: 0 0 100%;
+  height: 100%;
+  scroll-snap-align: start;
+  scroll-snap-stop: always;
+}
+.product-media-slide:focus-visible {
+  outline: 2px solid var(--navy);
+  outline-offset: -3px;
+}
+.product-media-gallery:hover img { transform: none; }
+.product-media-gallery .product-tag { pointer-events: none; }
+.product-media-arrow, .product-media-count {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--paper);
+  color: var(--ink);
+}
+.product-media-arrow {
+  top: 50%;
+  transform: translateY(-50%);
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  cursor: pointer;
+}
+.product-media-arrow[aria-disabled="true"] { opacity: 0.55; cursor: default; }
+.product-media-arrow:focus-visible { outline: 2px solid var(--navy); outline-offset: 1px; }
+.product-media-previous { left: 4px; }
+.product-media-previous svg { transform: rotate(180deg); }
+.product-media-next { right: 4px; }
+.product-media-count {
+  left: 50%;
+  bottom: 7px;
+  transform: translateX(-50%);
+  padding: 3px 8px;
+  font-size: 11px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+}
+@media (hover: hover) {
+  .product-media-arrow { opacity: 0; }
+  .product-media-gallery:hover .product-media-arrow,
+  .product-media-gallery:focus-within .product-media-arrow { opacity: 1; }
+  .product-media-gallery:hover .product-media-arrow[aria-disabled="true"],
+  .product-media-gallery:focus-within .product-media-arrow[aria-disabled="true"] { opacity: 0.55; }
+}
 .image-placeholder {
   position: absolute;
   inset: 0;

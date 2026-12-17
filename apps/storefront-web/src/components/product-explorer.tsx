@@ -3,7 +3,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { Icon } from "@agestyles/icons";
-import { useCallback, useMemo, useState, type MouseEvent } from "react";
+import { useCallback, useMemo, useRef, useState, type MouseEvent } from "react";
 import type { HttpTypes } from "@medusajs/types";
 import type { PublicProductCategory } from "@/lib/catalog";
 import { specSearchParams } from "@/lib/catalog-specs";
@@ -137,25 +137,17 @@ export function ProductExplorer({
             };
             return (
               <article className="product-card" key={product.id}>
-                <Link
-                  className="product-image"
+                <ListingProductMedia
+                  key={JSON.stringify([product.thumbnail, product.images?.map((image) => image.url)])}
+                  images={[...new Set(
+                    [product.thumbnail, ...(product.images ?? []).map((image) => image.url)]
+                      .filter((url): url is string => Boolean(url)),
+                  )].slice(0, 12)}
+                  title={product.title}
                   href={`/productos/${handle}`}
-                  onClick={preview(target, product.id)}
-                  aria-label={`Vista rápida de ${product.title}`}
-                >
-                  {product.thumbnail ? (
-                    <Image
-                      src={product.thumbnail}
-                      alt=""
-                      fill
-                      unoptimized
-                      sizes="(max-width: 650px) 50vw, (max-width: 1000px) 33vw, 25vw"
-                    />
-                  ) : (
-                    <div className="image-placeholder">AGESTYLES</div>
-                  )}
-                  {index < 2 && <span className="product-tag">DESTACADO</span>}
-                </Link>
+                  featured={index < 2}
+                  onPreview={preview(target, product.id)}
+                />
                 <div className="product-meta">
                   <span>{product.categories?.[0]?.name || "SELECCIÓN AGESTYLES"}</span>
                 </div>
@@ -208,5 +200,110 @@ export function ProductExplorer({
         </nav>
       )}
     </>
+  );
+}
+
+function ListingProductMedia({
+  images,
+  title,
+  href,
+  featured,
+  onPreview,
+}: {
+  images: string[];
+  title: string;
+  href: string;
+  featured: boolean;
+  onPreview: (event: MouseEvent) => void;
+}) {
+  const rail = useRef<HTMLDivElement>(null);
+  const lastScroll = useRef(0);
+  const [active, setActive] = useState(0);
+  const multi = images.length > 1;
+  const tag = featured ? <span className="product-tag">DESTACADO</span> : null;
+  const photo = (src: string) => (
+    <Image
+      src={src}
+      alt=""
+      fill
+      unoptimized
+      draggable={false}
+      sizes="(max-width: 650px) 50vw, (max-width: 1000px) 33vw, 25vw"
+    />
+  );
+
+  if (!multi) {
+    return (
+      <Link
+        className="product-image"
+        href={href}
+        onClick={onPreview}
+        aria-label={`Vista rápida de ${title}`}
+      >
+        {images[0] ? photo(images[0]) : <div className="image-placeholder">AGESTYLES</div>}
+        {tag}
+      </Link>
+    );
+  }
+
+  function step(delta: -1 | 1) {
+    const el = rail.current;
+    const next = active + delta;
+    if (!el || next < 0 || next >= images.length) return;
+    el.scrollTo({
+      left: el.clientWidth * next,
+      behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth",
+    });
+  }
+
+  return (
+    <div className="product-image product-media-gallery">
+      <div
+        ref={rail}
+        className="product-media-rail"
+        onScroll={(event) => {
+          const el = event.currentTarget;
+          if (!el.clientWidth) return;
+          lastScroll.current = Date.now();
+          setActive(Math.max(0, Math.min(images.length - 1, Math.round(el.scrollLeft / el.clientWidth))));
+        }}
+      >
+        {images.map((src, index) => (
+          <Link
+            className="product-media-slide"
+            href={href}
+            key={src}
+            aria-hidden={index !== active}
+            tabIndex={index === active ? 0 : -1}
+            aria-label={`Vista rápida de ${title}. Foto ${index + 1} de ${images.length}`}
+            onClick={(event) => {
+              if (event.detail && Date.now() - lastScroll.current <= 180) {
+                event.preventDefault();
+                return;
+              }
+              onPreview(event);
+            }}
+          >
+            {Math.abs(active - index) <= 1 ? photo(src) : null}
+          </Link>
+        ))}
+      </div>
+      {tag}
+      {([-1, 1] as const).map((delta) => (
+        <button
+          key={delta}
+          type="button"
+          className={`product-media-arrow ${delta === -1 ? "product-media-previous" : "product-media-next"}`}
+          onClick={() => step(delta)}
+          aria-disabled={active + delta < 0 || active + delta >= images.length}
+          aria-label={`${delta === -1 ? "Foto anterior" : "Foto siguiente"}: ${title}`}
+        >
+          <Icon name="chevronRight" size={17} />
+        </button>
+      ))}
+      <span className="product-media-count" aria-live="polite" aria-label={`Foto ${active + 1} de ${images.length}`}>
+        {active + 1}/{images.length}
+      </span>
+    </div>
   );
 }

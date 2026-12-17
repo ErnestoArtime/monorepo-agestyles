@@ -3,7 +3,6 @@ import { useReducedMotion, useUiTheme } from "@agestyles/ui-native";
 import React, { useRef, useState } from "react";
 import {
   Image,
-  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -11,10 +10,7 @@ import {
   View,
   type NativeScrollEvent,
   type NativeSyntheticEvent,
-  type ViewStyle,
 } from "react-native";
-
-const webSnap = { scrollSnapAlign: "start" } as ViewStyle;
 
 /** Only mounted for a card with several photos. Vertical scroll and card actions stay separate. */
 export function ProductCardGallery({
@@ -39,6 +35,7 @@ export function ProductCardGallery({
   }
 
   function onScroll(event: NativeSyntheticEvent<NativeScrollEvent>) {
+    if (!width) return;
     lastScrollAt.current = Date.now();
     const index = Math.round(event.nativeEvent.contentOffset.x / width);
     setActive(Math.max(0, Math.min(images.length - 1, index)));
@@ -48,8 +45,9 @@ export function ProductCardGallery({
     const disabled = !width || (delta === -1 ? active === 0 : active >= images.length - 1);
     return (
       <Pressable
-        onPress={() => select(delta)}
-        disabled={disabled}
+        onPress={() => {
+          if (!disabled) select(delta);
+        }}
         accessibilityRole="button"
         accessibilityLabel={`${delta === -1 ? "Foto anterior" : "Foto siguiente"}: ${title}`}
         accessibilityState={{ disabled }}
@@ -106,7 +104,7 @@ export function ProductCardGallery({
                 // Some browsers synthesize a click at the end of a horizontal touch scroll.
                 if (Date.now() - lastScrollAt.current > 180) onOpen();
               }}
-              style={[{ width, height: width }, Platform.OS === "web" && webSnap]}
+              style={{ width, height: width }}
             >
               {Math.abs(active - index) <= 1 ? (
                 <Image source={{ uri }} resizeMode="cover" style={StyleSheet.absoluteFill} />
@@ -117,8 +115,8 @@ export function ProductCardGallery({
       ) : (
         <Image source={{ uri: images[0] }} resizeMode="cover" style={StyleSheet.absoluteFill} />
       )}
-      {active > 0 ? control(-1) : null}
-      {active < images.length - 1 ? control(1) : null}
+      {control(-1)}
+      {control(1)}
       <View
         pointerEvents="none"
         style={[styles.status, { backgroundColor: color.surface, borderColor: color.border }]}
