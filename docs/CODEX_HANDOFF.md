@@ -3207,3 +3207,9 @@ Decisiones de Ernesto: color **libre con contraste AA validado**; dirección pro
 
 - Inspirado en el [reel de Oscar Rgb](https://www.instagram.com/oscar_rgb/reel/DgsVU8RIGJG/): resumen móvil con foto, variante, cantidad y precio, resto desplegable e importe del envío antes de pagar. Sin coste confirmado, no se muestra un total definitivo. Cero confirmado sigue siendo válido; se conservan los detalles por tienda, la recogida y el autocompletado existente. No se inventan fechas de entrega.
 - Typecheck, 22 pruebas de Buyer Experience, exportación web de Tienda y comprobación sintética del resumen pasaron. [CI aislado](https://github.com/ErnestoArtime/monorepo-agestyles/actions/runs/49989772716) verde. AG-139 no modifica los archivos de checkout. Pendiente CI de main y verificación en navegador/dispositivo. Sin pedidos reales, cambios API/BD, despliegue ni OTA.
+
+## 2026-12-17 · AG-140 · Tienda web
+
+- Publicada con autorización del usuario la web de Tienda desde `9e0c343` con Compose e imagen local `agestyles/buyer-web:vps-ag140b`. Anterior `agestyles/buyer-web:vps-de8cbc0`, conservada como `agestyles/buyer-web:rollback-ag140`. Sin cambios de API, DNS, secretos ni OTA.
+- Configuración de push y clave pública comparadas con la imagen anterior. Contenedor sano y bundle público coincidente. TypeScript, lint, formato y 22 pruebas de Buyer Experience correctos.
+- [Capturas públicas](design/AG-140/README.md). Chromium confirmó catálogo HTTP 200, búsqueda con foco exterior, navegación entre formularios y regreso desde recuperación. Cabecera y botón habilitado coinciden en ambos temas. Sin envío de formularios.

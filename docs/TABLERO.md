@@ -38,7 +38,7 @@ Estados: `pendiente` · `en curso` · `bloqueada` · `hecha · revisión pendien
 
 | ID | Tarea | Responsable | Estado | Siguiente paso |
 |---|---|---|---|---|
-| AG-140 | Tienda web · acceso, cabecera y buscador | codex | en curso | Unificar tres formularios y desplegar. |
+| AG-140 | Tienda web · acceso, cabecera y buscador | codex | desplegada | Tienda web `9e0c343` verificada. [Capturas](design/AG-140/README.md). Pendiente revisión cruzada. |
 | AG-138 | Resumen móvil y costes claros en checkout | dot | CI aislado aprobado · CI de main pendiente | [Validación](https://github.com/ErnestoArtime/monorepo-agestyles/actions/runs/49989772716). Pendiente prueba en dispositivo y despliegue. |
 | AG-139 | Destacados bajo las categorías sugeridas de AG-137 | codex | implementado · CI y revisión pendientes | [Escritorio](design/AG-139/alternativas.jpg) · [Móvil](design/AG-139/movil.jpg). Pendiente despliegue. |
 | AG-137 | Búsqueda tolerante a errores y alternativas en Tienda y Catálogo | codex | implementado · CI y revisión pendientes | 39f4512 · [Capturas](design/AG-137/README.md). Pendiente despliegue. |
