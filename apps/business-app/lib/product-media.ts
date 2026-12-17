@@ -17,13 +17,16 @@ export function productMediaUpdate(
   next: readonly ProductPhoto[],
 ): ProductMediaUpdate {
   const previous = productPhotos(original, originalCover);
+  const saved = uniqueProductPhotos(original);
   const images = uniqueProductPhotos(next);
   const nextUrls = new Set(images.map(({ url }) => url));
   const update: ProductMediaUpdate = {};
-  if (previous.length !== images.length || previous.some(({ url }) => !nextUrls.has(url))) {
+  const nextCover = images[0]?.url ?? null;
+  const coverChanged = nextCover !== (originalCover || previous[0]?.url || null);
+  if (coverChanged) update.thumbnail = nextCover;
+  const comparison = coverChanged ? saved : previous;
+  if (comparison.length !== images.length || comparison.some(({ url }) => !nextUrls.has(url))) {
     update.images = images;
   }
-  const nextCover = images[0]?.url ?? null;
-  if (nextCover !== (originalCover || previous[0]?.url || null)) update.thumbnail = nextCover;
   return update;
 }
