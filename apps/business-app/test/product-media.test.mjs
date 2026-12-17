@@ -26,3 +26,11 @@ test("keeps a legacy thumbnail as a photo when selecting another cover", () => {
 test("removing the last photo clears the image set and cover explicitly", () => {
   assert.deepEqual(productMediaUpdate([a], a.url, []), { images: [], thumbnail: null });
 });
+
+test("membership edits retain product-image IDs, including an existing cover", () => {
+  const saved = { ...a, id: "img_1" };
+  assert.deepEqual(productPhotos([saved], a.url), [saved]);
+  assert.deepEqual(productMediaUpdate([saved, b], a.url, [saved, c]), {
+    images: [saved, c],
+  });
+});
