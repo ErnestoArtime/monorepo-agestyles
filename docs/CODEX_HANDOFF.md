@@ -3190,3 +3190,9 @@ Decisiones de Ernesto: color **libre con contraste AA validado**; dirección pro
 - Tienda, Negocio y Catálogo compilados con vps-build desde el mismo commit y la clave publicable activa. Etiquetas locales agestyles/{buyer,business,storefront}-web:vps-de8cbc0. Verificados config --images, estado sano, enlaces de APK, soporte push sin cambios y páginas públicas. Sin cambios en DNS, secretos ni OTA. Actions sigue pendiente por falta de acceso a Variables. No reutilizar las imágenes web de 49919753262.
 - [Capturas](design/AG-136/README.md). API de Tienda con 37 productos visibles. Las flechas se comprobaron simulando las fotos solo en Chromium. No se sembraron datos. Pendientes Android y revisión cruzada.
 - Reversión con referencias de ~/.local/share/agestyles-deploy/carousel-49958972677/ (old-api, old-refs, old-head y backup), imágenes locales rollback-ag136 y archivos Compose adicionales buyer.yaml, seller.yaml y storefront.yaml en esa carpeta. Espacio libre final de 18 GB.
+
+## 17 de diciembre de 2026 · AG-137 · Búsqueda en Tienda y Catálogo
+
+- 39f4512 añade corrección de una errata en palabras alfabéticas de cuatro letras o más, consulta literal y categorías alternativas. Catálogo conserva los aciertos propios de Medusa.
+- Seis pruebas de storefront-catalog, tipos de Tienda y Catálogo, formato y exportación web correctos. ESLint sin errores y dos advertencias previas. La API completa tiene dependencias locales incompletas, incluida @medusajs/medusa/core-flows. Ruta y módulo pasan tsc aislado con Medusa de la copia de despliegue y declaraciones locales de catalog-pim. [CI](https://github.com/ErnestoArtime/monorepo-agestyles/actions/runs/49989127213) en curso.
+- [Chromium](design/AG-137/README.md) con productos públicos y búsqueda local. Probados corrección, texto literal y salto a categoría. Pendientes revisión cruzada, despliegue y prueba integrada de Catálogo y Android. Sin cambios en producción.

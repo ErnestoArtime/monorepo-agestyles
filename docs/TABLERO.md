@@ -38,7 +38,7 @@ Estados: `pendiente` · `en curso` · `bloqueada` · `hecha · revisión pendien
 
 | ID | Tarea | Responsable | Estado | Siguiente paso |
 |---|---|---|---|---|
-| AG-137 | Búsqueda tolerante a errores y alternativas en Tienda y Catálogo | codex | en curso | Corrección opcional y categorías con resultados. |
+| AG-137 | Búsqueda tolerante a errores y alternativas en Tienda y Catálogo | codex | implementado · CI y revisión pendientes | 39f4512 · [Capturas](design/AG-137/README.md). Pendiente despliegue. |
 | AG-136 | Galería múltiple en Negocio y tarjetas de Tienda | dot | implementado · CI aislado aprobado | [CI 49954021332](https://github.com/ErnestoArtime/monorepo-agestyles/actions/runs/49954021332): catálogo sintético 3/2/1 y listado API. Desplegado de8cbc0. [Navegador real y simulación](design/AG-136/README.md). Pendientes producto real con varias fotos, Android y revisión cruzada. |
 | AG-135 | Despliegue VPS 167b25b | codex | sustituido por AG-136 · 17 dic | Webs compiladas en el VPS. Corregir AGESTYLES_MEDUSA_PUBLISHABLE_KEY y revisar AGESTYLES_BUYER_ANDROID_APK_URL antes de publicar imágenes nuevas. |
 | AG-134 | Tienda · avisar cuando no quedan más unidades | codex | implementado | Publicado con de8cbc0. Pendiente revisión cruzada. |
