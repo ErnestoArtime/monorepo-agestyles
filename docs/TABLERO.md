@@ -2,6 +2,10 @@
 
 Fuente única de tareas y progreso para **todas** las personas y agentes que trabajan en el monorepo: Codex, Claude Code y OpenCode. Si una tarea no está aquí, no existe; si su estado aquí no está al día, es lo primero que se corrige.
 
+## Galería de producto (17 dic 2026 UTC)
+
+- **Dot · Negocio · en curso (rama `feat/negocio-editar-fotos-producto`)**: editar fotos de productos existentes con solicitud de cambio a Mercur, sin tocar el alta vigente, las tarjetas de comprador ni los datos de producción. Archivos: `apps/business-app/app/(tabs)/products.tsx`, componentes y pruebas de galería de Negocio.
+
 ## Objetivo único
 
 **Operar AgeStyles 2.0 en producción con la tienda oficial y alcanzar la paridad funcional con el catálogo legado para poder retirarlo**, cumpliendo los criterios de piloto del [plan maestro §14](./AGESTYLES_2_0_PLAN_MAESTRO.md#14-criterios-de-aceptación-del-piloto-agestyles-20).
