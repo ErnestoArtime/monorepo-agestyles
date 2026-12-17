@@ -3213,3 +3213,8 @@ Decisiones de Ernesto: color **libre con contraste AA validado**; dirección pro
 - Publicada con autorización del usuario la web de Tienda desde `9e0c343` con Compose e imagen local `agestyles/buyer-web:vps-ag140b`. Anterior `agestyles/buyer-web:vps-de8cbc0`, conservada como `agestyles/buyer-web:rollback-ag140`. Sin cambios de API, DNS, secretos ni OTA.
 - Configuración de push y clave pública comparadas con la imagen anterior. Contenedor sano y bundle público coincidente. TypeScript, lint, formato y 22 pruebas de Buyer Experience correctos.
 - [Capturas públicas](design/AG-140/README.md). Chromium confirmó catálogo HTTP 200, búsqueda con foco exterior, navegación entre formularios y regreso desde recuperación. Cabecera y botón habilitado coinciden en ambos temas. Sin envío de formularios.
+
+## 2026-12-17 · AG-141 · Movimiento en Tienda web
+
+-  añade el botón Volver arriba al navegador de pestañas y entradas escalonadas de portada, buscador y títulos. Sin despliegue.
+- TypeScript, ESLint, Prettier, 22 pruebas y exportación web correctos. Chromium verificó regreso de 1150 a 0 px, sin repetir entradas, en 1440 y 390 px. A 1200 px con movimiento reducido corroboró el salto inmediato. [Vídeo y capturas](design/AG-141/README.md).
