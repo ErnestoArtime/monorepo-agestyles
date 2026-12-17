@@ -3181,5 +3181,5 @@ Decisiones de Ernesto: color **libre con contraste AA validado**; dirección pro
 
 - Negocio permite añadir o quitar fotos y elegir portada en productos existentes mediante el flujo de edición de Mercur v2.4.1. Conserva los identificadores de las fotos existentes. El alta no cambia. Pruebas unitarias de medios: 6/6.
 - Tienda y Catálogo muestran varias fotos en las tarjetas, con deslizamiento, flechas e indicador. El endpoint de catálogo entrega URLs de fotos de productos públicos, con portada primero y sin duplicados. Pruebas del índice: 4/4; verificación de navegador y móvil pendiente.
-- Fixture explícito y solo para el laboratorio: dos galerías (3 y 2 fotos) y un control de una foto. Reproducción Node 24 con Medusa simulado; falta ejecutarlo con el laboratorio real. Ver [guía](lab/galeria-productos.md).
+- Fixture explícito y solo para el laboratorio: dos galerías (3 y 2 fotos) y un control de una foto. Ejecutado contra el laboratorio Medusa/PostgreSQL en GitHub (`49954021332`): productos con 3, 2 y 1 fotos, PNG disponibles y catálogo comprador con portada primero. No se probó aún el gesto en el navegador ni Android físico. Ver [guía](lab/galeria-productos.md).
 - No se modificaron catálogo público, despliegues, OTA, secretos ni reglas de acceso.

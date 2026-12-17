@@ -38,7 +38,7 @@ Estados: `pendiente` · `en curso` · `bloqueada` · `hecha · revisión pendien
 
 | ID | Tarea | Responsable | Estado | Siguiente paso |
 |---|---|---|---|---|
-| AG-136 | Galería múltiple en Negocio y tarjetas de Tienda | dot | en curso | Edición, carrusel accesible y catálogo sintético de prueba. Sin datos de producción. |
+| AG-136 | Galería múltiple en Negocio y tarjetas de Tienda | dot | implementado · CI aislado aprobado | [CI 49954021332](https://github.com/ErnestoArtime/monorepo-agestyles/actions/runs/49954021332): catálogo sintético 3/2/1 y listado API. Pendiente validar navegador, Android y despliegue. |
 | AG-135 | Despliegue VPS 167b25b | codex | parcial · 17 dic · revisión cruzada pendiente | API, buyer-gateway y Catálogo verificados. Tienda y Negocio conservan sus versiones. Corregir AGESTYLES_MEDUSA_PUBLISHABLE_KEY y revisar AGESTYLES_BUYER_ANDROID_APK_URL antes de publicar imágenes nuevas. |
 | AG-134 | Tienda · avisar cuando no quedan más unidades | codex | implementado | SDK y pruebas locales OK. Pendiente CI, revisión y publicación. |
 | AG-133 | Tienda web · navegación, contraste y contador en tarjetas | codex | desplegado · 16 dic UTC | 900610a · CI verde y carrito real verificado. [Galería](design/AG-133/README.md). Pendiente revisión cruzada. |
