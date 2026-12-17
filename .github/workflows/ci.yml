@@ -5,6 +5,7 @@ on:
   push:
     branches:
       - main
+      - qa/ag-136-galeria-productos
 
 permissions:
   contents: read
@@ -212,6 +213,47 @@ jobs:
             --env DATABASE_URL --env REDIS_URL --env JWT_SECRET --env COOKIE_SECRET \
             agestyles/commerce-api:ci \
             pnpm exec medusa exec ./src/scripts/seed-lab-multistore-offers.ts
+
+      - name: Verify AG-136 galleries against an isolated catalogue
+        env:
+          DATABASE_URL: postgres://agestyles_lab:0123456789abcdef@127.0.0.1:15472/agestyles_mercur_lab
+          REDIS_URL: redis://127.0.0.1:16392
+          JWT_SECRET: ci_jwt_0123456789abcdef0123456789abcdef
+          COOKIE_SECRET: ci_cookie_0123456789abcdef0123456789abcdef
+          AGESTYLES_GALLERY_FIXTURE: isolated
+        run: |
+          set -euo pipefail
+          media_dir="$(mktemp -d)"
+          docker run --rm --network host \
+            --env DATABASE_URL --env REDIS_URL --env JWT_SECRET --env COOKIE_SECRET --env AGESTYLES_GALLERY_FIXTURE \
+            --volume "${media_dir}:/tmp/agestyles-gallery-fixture-v1" \
+            agestyles/commerce-api:ci pnpm exec medusa exec ./src/scripts/seed-lab-product-gallery.ts
+          python3 -m http.server 19482 --bind 127.0.0.1 --directory "${media_dir}" > /tmp/ag136-assets.log 2>&1 &
+          media_pid=$!; trap 'kill "${media_pid}" 2>/dev/null || true' EXIT
+          for attempt in $(seq 1 20); do curl -fsS http://127.0.0.1:19482/ >/dev/null && break; sleep 1; done
+          AGESTYLES_GALLERY_QA_KEY="${EXPO_PUBLIC_MEDUSA_PUBLISHABLE_API_KEY}" node apps/commerce-api/scripts/verify-lab-product-gallery.mjs
+          node --input-type=module <<'JS'
+          import assert from 'node:assert/strict';
+          const headers = {'x-publishable-api-key': process.env.EXPO_PUBLIC_MEDUSA_PUBLISHABLE_API_KEY};
+          const get = async (path) => {
+            const r = await fetch('http://127.0.0.1:19081' + path, {headers});
+            assert.equal(r.status, 200, path);
+            return r.json();
+          };
+          const {regions} = await get('/store/regions');
+          assert.ok(regions.length);
+          let card;
+          for (const {id} of regions) {
+            const {products} = await get('/store/agestyles/catalog?' + new URLSearchParams({region_id:id,q:'Meridian Twin-Strap Buckle Sandal',limit:'10'}));
+            card = products.find((p) => p.handle === 'meridian-twin-strap-buckle-sandal');
+            if (card) break;
+          }
+          assert.ok(card, 'Synthetic product from offer seed must appear in the buyer listing');
+          assert.equal(card.images.length, 3);
+          assert.equal(card.images[0], card.thumbnail);
+          assert.equal(new Set(card.images).size, 3);
+          console.log('Buyer listing exposes three unique images with cover first.');
+          JS
 
       - name: Verify seller roles and cross-store denials over HTTP
         env:
