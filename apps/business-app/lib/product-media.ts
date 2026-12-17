@@ -1,8 +1,15 @@
-export type ProductPhoto = { url: string };
+export type ProductPhoto = { id?: string; url: string };
 export type ProductMediaUpdate = { images?: ProductPhoto[]; thumbnail?: string | null };
 
 export function uniqueProductPhotos(photos: readonly ProductPhoto[]): ProductPhoto[] {
-  return [...new Set(photos.map(({ url }) => url).filter(Boolean))].map((url) => ({ url }));
+  const byUrl = new Map<string, ProductPhoto>();
+  for (const photo of photos) {
+    const { id, url } = photo;
+    if (!url) continue;
+    const existing = byUrl.get(url);
+    if (!existing || (!existing.id && id)) byUrl.set(url, id ? { id, url } : { url });
+  }
+  return [...byUrl.values()];
 }
 
 /** The cover is a separate Medusa field and may not exist in images on older products. */
