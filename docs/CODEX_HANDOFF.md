@@ -3202,3 +3202,8 @@ Decisiones de Ernesto: color **libre con contraste AA validado**; dirección pro
 - Tienda y Catálogo muestran hasta ocho destacados por orden editorial al buscar sin coincidencias. Se conservan los filtros y el contador de resultados. La fila se oculta cuando no hay destacados válidos.
 - Siete pruebas de catálogo, tipos de Tienda, Catálogo y ruta API aislada, formato y exportación web correctos. ESLint sin errores y dos avisos previos. Chromium en 1366 y 390 px con Tienda local, búsqueda local y catálogo público. «mocasines» sin coincidencias mostró seis destacados y al elegir la primera categoría se mostraron 13 resultados. Capturas en docs/design/AG-139.
 - Pendientes CI, revisión, comprobación visual de Catálogo y despliegue. Sin cambios en producción.
+
+## 17 de diciembre de 2026 · AG-138 · Checkout: ver compra y envío antes del pago
+
+- Inspirado en el [reel de Oscar Rgb](https://www.instagram.com/oscar_rgb/reel/DgsVU8RIGJG/): resumen móvil con foto, variante, cantidad y precio, resto desplegable e importe del envío antes de pagar. Sin coste confirmado, no se muestra un total definitivo. Cero confirmado sigue siendo válido; se conservan los detalles por tienda, la recogida y el autocompletado existente. No se inventan fechas de entrega.
+- Typecheck, 22 pruebas de Buyer Experience, exportación web de Tienda y comprobación sintética del resumen pasaron. [CI aislado](https://github.com/ErnestoArtime/monorepo-agestyles/actions/runs/49989772716) verde. AG-139 no modifica los archivos de checkout. Pendiente CI de main y verificación en navegador/dispositivo. Sin pedidos reales, cambios API/BD, despliegue ni OTA.

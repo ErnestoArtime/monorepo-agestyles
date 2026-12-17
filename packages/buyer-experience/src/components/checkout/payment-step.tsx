@@ -3,20 +3,19 @@ import { Loading } from "../loading";
 import { Button } from "../ui/button";
 import { Colors } from "../../constants/theme";
 import { useColorScheme } from "../../hooks/use-color-scheme";
-import { CheckoutSummary } from "./checkout-summary";
 import { getPaymentProviderInfo } from "../../lib/payment-providers";
 import { Icon } from "@agestyles/icons";
 import type { HttpTypes } from "@medusajs/types";
 import React from "react";
 import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { useResponsive } from "../../hooks/use-responsive";
 
 interface PaymentStepProps {
   cart: HttpTypes.StoreCart;
   paymentProviders: HttpTypes.StorePaymentProvider[];
   selectedPaymentProvider: string | null;
   loading: boolean;
+  summary?: React.ReactNode;
   onSelectProvider: (providerId: string) => void;
   onBack: () => void;
   onPlaceOrder: () => void;
@@ -31,6 +30,7 @@ export function PaymentStep({
   paymentProviders,
   selectedPaymentProvider,
   loading,
+  summary,
   onSelectProvider,
   onBack,
   onPlaceOrder,
@@ -39,7 +39,6 @@ export function PaymentStep({
   onRetry,
 }: PaymentStepProps) {
   const insets = useSafeAreaInsets();
-  const { isWideWeb } = useResponsive();
   const colorScheme = useColorScheme();
   const colors = Colors[colorScheme ?? "light"];
 
@@ -48,6 +47,7 @@ export function PaymentStep({
       {/* Scrolls: the agent code can open below and the order summary must stay reachable. */}
       <ScrollView style={styles.contentWrapper} keyboardShouldPersistTaps="handled">
         <View style={styles.section}>
+          {summary}
           <Text style={[styles.sectionTitle, { color: colors.text }]}>Método de pago</Text>
 
           {loading ? (
@@ -108,9 +108,6 @@ export function PaymentStep({
           )}
 
           <AgentCodeField cart={cart} onChanged={onCartChanged} />
-
-          {/* Wide browsers already show «Tu pedido» beside the steps. */}
-          {isWideWeb ? null : <CheckoutSummary cart={cart} compact />}
         </View>
       </ScrollView>
 

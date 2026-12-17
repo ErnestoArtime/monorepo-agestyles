@@ -38,6 +38,7 @@ Estados: `pendiente` · `en curso` · `bloqueada` · `hecha · revisión pendien
 
 | ID | Tarea | Responsable | Estado | Siguiente paso |
 |---|---|---|---|---|
+| AG-138 | Resumen móvil y costes claros en checkout | dot | CI aislado aprobado · CI de main pendiente | [Validación](https://github.com/ErnestoArtime/monorepo-agestyles/actions/runs/49989772716). Pendiente prueba en dispositivo y despliegue. |
 | AG-139 | Destacados bajo las categorías sugeridas de AG-137 | codex | implementado · CI y revisión pendientes | [Escritorio](design/AG-139/alternativas.jpg) · [Móvil](design/AG-139/movil.jpg). Pendiente despliegue. |
 | AG-137 | Búsqueda tolerante a errores y alternativas en Tienda y Catálogo | codex | implementado · CI y revisión pendientes | 39f4512 · [Capturas](design/AG-137/README.md). Pendiente despliegue. |
 | AG-136 | Galería múltiple en Negocio y tarjetas de Tienda | dot | implementado · CI aislado aprobado | [CI 49954021332](https://github.com/ErnestoArtime/monorepo-agestyles/actions/runs/49954021332): catálogo sintético 3/2/1 y listado API. Desplegado de8cbc0. [Navegador real y simulación](design/AG-136/README.md). Pendientes producto real con varias fotos, Android y revisión cruzada. |

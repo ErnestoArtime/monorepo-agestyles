@@ -1,0 +1,31 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { checkoutAmounts } from "../src/lib/checkout-summary.ts";
+
+const cart = { item_subtotal: 100, shipping_total: 20, total: 120 };
+
+test("checkout does not present stale shipping and total before committing shipment", () => {
+  assert.deepEqual(checkoutAmounts(cart, false, [20]), {
+    subtotal: 100,
+    shipping: undefined,
+    total: undefined,
+  });
+});
+
+test("one pending seller or a missing server amount prevents a definitive total", () => {
+  assert.deepEqual(checkoutAmounts(cart, true, [20, null]), {
+    subtotal: 100,
+    shipping: undefined,
+    total: undefined,
+  });
+  assert.equal(checkoutAmounts({ ...cart, total: null }, true, [20]).total, undefined);
+  assert.equal(checkoutAmounts(cart, true, []).total, undefined);
+});
+
+test("uses server totals after shipping, including free pickup", () => {
+  assert.deepEqual(checkoutAmounts({ ...cart, shipping_total: 0, total: 92 }, true, [0]), {
+    subtotal: 100,
+    shipping: 0,
+    total: 92,
+  });
+});

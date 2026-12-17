@@ -1,49 +1,91 @@
 import { PurchaseTotal } from "../purchase-total";
 import type { HttpTypes } from "@medusajs/types";
 import { Card, KeyValueRow } from "@agestyles/ui-native";
-import { StyleSheet, Text, View } from "react-native";
+import { mediaVariant } from "@agestyles/api-client/media";
+import { Image } from "expo-image";
+import { useState } from "react";
+import { Pressable, StyleSheet, Text, View } from "react-native";
 import { Colors } from "../../constants/theme";
 import { useColorScheme } from "../../hooks/use-color-scheme";
 import { formatPrice, lineAmount } from "../../lib/format-price";
 
-/** One breakdown for the payment step and the wide checkout sidebar. */
+import type { checkoutAmounts } from "../../lib/checkout-summary";
+
+/** One breakdown for all checkout steps; compact on narrow screens. */
 export function CheckoutSummary({
   cart,
+  amounts,
   compact = false,
 }: {
   cart: HttpTypes.StoreCart;
+  amounts: ReturnType<typeof checkoutAmounts>;
   compact?: boolean;
 }) {
   const colors = Colors[useColorScheme() ?? "light"];
   const currency = cart.currency_code;
+  const [expanded, setExpanded] = useState(false);
+  const items = cart.items ?? [];
+  const visible = compact && !expanded ? items.slice(0, 1) : items;
   return (
     <Card style={[styles.card, compact ? styles.compact : styles.wide]}>
       <Text accessibilityRole="header" style={[styles.title, { color: colors.text }]}>
         Tu pedido
       </Text>
-      {(cart.items ?? []).map((item) => (
-        <View key={item.id} style={styles.line}>
-          <Text style={[styles.name, { color: colors.text }]} numberOfLines={2}>
-            {item.quantity} × {item.product_title || item.title}
+      {visible.map((item) => {
+        const thumbnail = item.thumbnail || item.variant?.product?.thumbnail;
+        const variant =
+          item.variant_title && item.variant_title !== "Default" ? item.variant_title : null;
+        return (
+          <View key={item.id} style={styles.line}>
+            {thumbnail ? (
+              <Image
+                source={{ uri: mediaVariant(thumbnail, 400) }}
+                accessible={false}
+                contentFit="cover"
+                style={[styles.thumbnail, { backgroundColor: colors.surfaceMuted }]}
+              />
+            ) : null}
+            <View style={styles.name}>
+              <Text style={{ color: colors.text }}>
+                {item.quantity} × {item.product_title || item.title}
+              </Text>
+              {variant ? <Text style={{ color: colors.text }}>{variant}</Text> : null}
+            </View>
+            <Text style={[styles.amount, { color: colors.text }]}>
+              {formatPrice(lineAmount(item, "total"), currency)}
+            </Text>
+          </View>
+        );
+      })}
+      {compact && items.length > 1 ? (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityState={{ expanded }}
+          onPress={() => setExpanded((value) => !value)}
+          style={styles.more}
+        >
+          <Text style={{ color: colors.tint, fontWeight: "600" }}>
+            {expanded ? "Ver menos productos" : `Ver los ${items.length} productos`}
           </Text>
-          <Text style={{ color: colors.text, fontWeight: "600", fontVariant: ["tabular-nums"] }}>
-            {formatPrice(lineAmount(item, "total"), currency)}
-          </Text>
-        </View>
-      ))}
+        </Pressable>
+      ) : null}
       <View style={[styles.divider, { backgroundColor: colors.border }]} />
-      <KeyValueRow
-        label="Subtotal"
-        value={formatPrice(cart.item_subtotal ?? cart.item_total ?? 0, currency)}
-      />
+      <KeyValueRow label="Subtotal" value={formatPrice(amounts.subtotal, currency)} />
       {(cart.discount_total ?? 0) > 0 ? (
         <KeyValueRow
           label="Descuento"
           value={`-${formatPrice(cart.discount_total ?? 0, currency)}`}
         />
       ) : null}
-      <KeyValueRow label="Envío" value={formatPrice(cart.shipping_total ?? 0, currency)} />
-      <PurchaseTotal value={formatPrice(cart.total ?? 0, currency)} />
+      <KeyValueRow
+        label="Envío"
+        value={
+          amounts.shipping === undefined ? "Por confirmar" : formatPrice(amounts.shipping, currency)
+        }
+      />
+      {amounts.total === undefined ? null : (
+        <PurchaseTotal value={formatPrice(amounts.total, currency)} />
+      )}
     </Card>
   );
 }
@@ -51,9 +93,12 @@ export function CheckoutSummary({
 const styles = StyleSheet.create({
   card: { padding: 16, gap: 8 },
   wide: { width: 340 },
-  compact: { marginVertical: 12 },
+  compact: { marginBottom: 12, padding: 12 },
   title: { fontSize: 18, fontWeight: "700" },
   line: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 12 },
-  name: { flex: 1, fontSize: 14 },
+  name: { flex: 1, minWidth: 0 },
+  thumbnail: { width: 36, height: 36, borderRadius: 6 },
+  amount: { maxWidth: "35%", textAlign: "right", fontWeight: "600", fontVariant: ["tabular-nums"] },
+  more: { minHeight: 44, justifyContent: "center", alignSelf: "flex-start" },
   divider: { height: StyleSheet.hairlineWidth },
 });

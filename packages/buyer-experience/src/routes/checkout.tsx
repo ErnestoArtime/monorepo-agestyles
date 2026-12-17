@@ -11,6 +11,7 @@ import {
   HAVANA_PROVINCE,
 } from "@agestyles/api-client/havana";
 import { Button, useToast } from "@agestyles/ui-native";
+import { checkoutAmounts } from "../lib/checkout-summary";
 import { CheckoutSummary } from "../components/checkout/checkout-summary";
 import { DeliveryStep } from "../components/checkout/delivery-step";
 import { PaymentStep } from "../components/checkout/payment-step";
@@ -367,6 +368,19 @@ export default function CheckoutScreen() {
   }
 
   const stepIndex = STEP_ORDER.indexOf(currentStep);
+  const amounts = checkoutAmounts(
+    cart,
+    currentStep === "payment" && shippingComplete,
+    sellerOptions.map(
+      ([sellerId, options]) =>
+        options.find(
+          (option) => !option.delivery_unavailable && option.id === selectedShipping[sellerId],
+        )?.amount,
+    ),
+  );
+  const mobileSummary = isWideWeb ? null : (
+    <CheckoutSummary cart={cart} amounts={amounts} compact />
+  );
 
   return (
     <View
@@ -418,6 +432,7 @@ export default function CheckoutScreen() {
         <View style={styles.content}>
           {currentStep === "delivery" && (
             <DeliveryStep
+              summary={mobileSummary}
               validation={validation}
               validationAttempt={deliveryValidationAttempt}
               email={email}
@@ -452,6 +467,7 @@ export default function CheckoutScreen() {
 
           {currentStep === "shipping" && (
             <ShippingStep
+              summary={mobileSummary}
               shippingOptions={shippingOptions}
               selectedShipping={selectedShipping}
               shippingComplete={shippingComplete}
@@ -469,6 +485,7 @@ export default function CheckoutScreen() {
 
           {currentStep === "payment" && (
             <PaymentStep
+              summary={mobileSummary}
               cart={cart}
               paymentProviders={paymentProviders}
               selectedPaymentProvider={selectedPaymentProvider}
@@ -483,7 +500,7 @@ export default function CheckoutScreen() {
           )}
         </View>
       </View>
-      {isWideWeb ? <CheckoutSummary cart={cart} /> : null}
+      {isWideWeb ? <CheckoutSummary cart={cart} amounts={amounts} /> : null}
     </View>
   );
 }
