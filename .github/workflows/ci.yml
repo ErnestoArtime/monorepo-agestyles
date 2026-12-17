@@ -5,6 +5,7 @@ on:
   push:
     branches:
       - main
+      - qa/ag-138-resumen-checkout
 
 permissions:
   contents: read
@@ -64,7 +65,7 @@ jobs:
 
       - name: Check formatting of changed files
         env:
-          FORMAT_BASE_REF: ${{ github.event.pull_request.base.sha || github.event.before }}
+          FORMAT_BASE_REF: e7b389b1c53605ac14f7b861985ec204415b6563
         run: pnpm format:check
 
       - name: Run unit tests
