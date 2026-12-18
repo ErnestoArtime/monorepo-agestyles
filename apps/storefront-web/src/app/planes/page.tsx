@@ -24,6 +24,27 @@ export const metadata: Metadata = {
 /** Where a business signs up (Negocio web). */
 const SIGNUP_URL = `${(process.env.NEXT_PUBLIC_BUSINESS_WEB_URL || "https://negocio.eav-labs.com").replace(/\/+$/, "")}/alta-negocio`;
 const GROUPS = Object.keys(MODULE_GROUP_LABEL) as ModuleGroup[];
+// A plan entitlement does not grant access to the seller-restricted AG-74 pilot.
+const PUBLIC_MODULES = MODULES.filter((module) => module.key !== "pos");
+const LEGACY_BUSINESS_DESCRIPTION =
+  "Para crecer: dirección propia, punto de venta, agentes de venta e IA.";
+
+function PublicPlanDescription({ plan }: { plan: PublicPlan }) {
+  const description =
+    plan.description === LEGACY_BUSINESS_DESCRIPTION
+      ? "Para crecer: dirección propia, agentes de venta e IA."
+      : plan.description;
+  const showPosNotice =
+    plan.modules.includes("pos") || /\bpunto de venta\b/i.test(description ?? "");
+  return (
+    <>
+      {description ? <p className="plan-description">{description}</p> : null}
+      {showPosNotice ? (
+        <p className="plan-description">Punto de venta: solo en piloto, sin acceso general.</p>
+      ) : null}
+    </>
+  );
+}
 
 /** What every plan includes: the base of the platform, never switched off. */
 const BASE = [
@@ -114,7 +135,7 @@ export default async function PlansPage() {
             {plan.id === featured ? <span className="plan-badge">El más elegido</span> : null}
             <h2 id={`plan-${plan.id}`}>{plan.name}</h2>
             <Price plan={plan} />
-            {plan.description ? <p className="plan-description">{plan.description}</p> : null}
+            <PublicPlanDescription plan={plan} />
             <ul className="plan-limits">
               {LIMIT_KEYS.map((key) => (
                 <li key={key}>
@@ -124,7 +145,7 @@ export default async function PlansPage() {
               ))}
             </ul>
             <ul className="plan-features">
-              {MODULES.filter((module) => plan.modules.includes(module.key)).map((module) => (
+              {PUBLIC_MODULES.filter((module) => plan.modules.includes(module.key)).map((module) => (
                 <li key={module.key}>
                   <Icon name="check" size={14} /> {module.label}
                 </li>
@@ -229,7 +250,7 @@ export default async function PlansPage() {
             <summary>¿Qué incluye la prueba?</summary>
             <p>
               {trial.days} días con{" "}
-              {MODULES.filter((module) => trial.modules.includes(module.key))
+              {PUBLIC_MODULES.filter((module) => trial.modules.includes(module.key))
                 .map((module) => module.label.toLocaleLowerCase("es"))
                 .join(", ")}
               . Al terminar pasas al plan Gratis si no eliges otro.
@@ -257,6 +278,8 @@ export default async function PlansPage() {
 }
 
 function FeatureGroup({ group, plans }: { group: ModuleGroup; plans: PublicPlan[] }) {
+  const modules = PUBLIC_MODULES.filter((module) => module.group === group);
+  if (!modules.length) return null;
   return (
     <>
       <tr className="plans-table-group">
@@ -264,7 +287,7 @@ function FeatureGroup({ group, plans }: { group: ModuleGroup; plans: PublicPlan[
           {MODULE_GROUP_LABEL[group]}
         </th>
       </tr>
-      {MODULES.filter((module) => module.group === group).map((module) => (
+      {modules.map((module) => (
         <tr key={module.key}>
           <th scope="row">
             {module.label}
