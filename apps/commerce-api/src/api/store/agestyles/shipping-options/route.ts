@@ -124,5 +124,10 @@ export async function GET(req: StoreRequest, res: MedusaResponse) {
     );
   }
   res.setHeader("cache-control", "private, no-store");
-  res.json({ shipping_options: shippingOptions });
+  // Derive the required sellers independently of the shipping workflow output.
+  // An unmapped line must not be treated as if it did not need a shipping choice.
+  const requiredSellerIds = cartLines.every(({ offer }) => Boolean(offer?.seller_id))
+    ? [...new Set(cartLines.flatMap(({ offer }) => (offer?.seller_id ? [offer.seller_id] : [])))]
+    : null;
+  res.json({ shipping_options: shippingOptions, required_seller_ids: requiredSellerIds });
 }

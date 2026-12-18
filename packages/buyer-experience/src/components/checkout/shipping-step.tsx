@@ -6,6 +6,7 @@ import { formatPrice } from "../../lib/format-price";
 import { Icon } from "@agestyles/icons";
 import { DELIVERY_UNAVAILABLE_LABEL } from "@agestyles/api-client/delivery";
 import type { ShippingOptions } from "@agestyles/api-client/store";
+import { shippingOptionAvailable } from "../../lib/shipping-plan";
 import React from "react";
 import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -74,13 +75,14 @@ export function ShippingStep({
                 </View>
                 {options.map((option) => {
                   const unavailable = option.delivery_unavailable;
-                  const selected = !unavailable && selectedShipping[sellerId] === option.id;
+                  const available = shippingOptionAvailable(option);
+                  const selected = available && selectedShipping[sellerId] === option.id;
                   return (
                     <TouchableOpacity
                       key={option.id}
                       accessibilityRole="radio"
-                      accessibilityState={{ checked: selected, disabled: Boolean(unavailable) }}
-                      disabled={Boolean(unavailable)}
+                      accessibilityState={{ checked: selected, disabled: !available }}
+                      disabled={!available}
                       style={[
                         styles.optionCard,
                         {
