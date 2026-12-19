@@ -74,7 +74,12 @@ export function ShippingStep({
                   </Text>
                 </View>
                 {options.map((option) => {
-                  const unavailable = option.delivery_unavailable;
+                  const deliveryIssue = option.delivery_unavailable;
+                  const unavailableReason = deliveryIssue
+                    ? DELIVERY_UNAVAILABLE_LABEL[deliveryIssue]
+                    : option.insufficient_inventory === true
+                      ? "No hay existencias para esta opción"
+                      : null;
                   const available = shippingOptionAvailable(option);
                   const selected = available && selectedShipping[sellerId] === option.id;
                   return (
@@ -88,7 +93,7 @@ export function ShippingStep({
                         {
                           backgroundColor: selected ? colors.surfaceMuted : colors.cardBackground,
                           borderColor: selected ? colors.tint : colors.border,
-                          opacity: unavailable ? 0.6 : 1,
+                          opacity: available ? 1 : 0.6,
                         },
                       ]}
                       onPress={() => onSelectOption(sellerId, option.id)}
@@ -102,9 +107,9 @@ export function ShippingStep({
                         >
                           {option.name}
                         </Text>
-                        {unavailable ? (
+                        {!available ? (
                           <Text style={[styles.optionPrice, { color: colors.icon }]}>
-                            {DELIVERY_UNAVAILABLE_LABEL[unavailable]}
+                            {unavailableReason}
                           </Text>
                         ) : (
                           <Text style={[styles.optionPrice, { color: colors.text }]}>

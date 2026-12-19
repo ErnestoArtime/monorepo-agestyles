@@ -2,10 +2,11 @@ export type QuoteOption = {
   id: string;
   amount?: number | null;
   delivery_unavailable?: string | null;
+  insufficient_inventory?: boolean;
 };
 
 export function shippingOptionAvailable(option: QuoteOption) {
-  return !option.delivery_unavailable;
+  return !option.delivery_unavailable && option.insufficient_inventory !== true;
 }
 
 export function shippingPlan(

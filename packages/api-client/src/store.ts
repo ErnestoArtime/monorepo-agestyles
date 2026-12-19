@@ -20,6 +20,8 @@ export type SellerShippingOption = HttpTypes.StoreCartShippingOption & {
   delivery_detail?: string | null;
   /** Why this store cannot deliver to the address, when it cannot. */
   delivery_unavailable?: DeliveryUnavailable;
+  /** The seller cannot fulfill this cart from the option's stock location. */
+  insufficient_inventory?: boolean;
 };
 
 export type ShippingOptions = Record<string, SellerShippingOption[]>;

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { shippingPlan } from "../src/lib/shipping-plan.ts";
+import { shippingOptionAvailable, shippingPlan } from "../src/lib/shipping-plan.ts";
 
 const selected = { a: "a-pickup", b: "b-delivery" };
 const quote = {
@@ -39,4 +39,22 @@ test("supports free pickup and validates all sellers before supplying a plan", (
     { id: "a-pickup", amount: 0 },
     { id: "b-delivery", amount: 20 },
   ]);
+});
+
+test("a current priced option with insufficient inventory blocks every seller before writes", () => {
+  const shortage = { id: "b-delivery", amount: 20, insufficient_inventory: true };
+  const fresh = {
+    ...quote,
+    options: {
+      a: [{ id: "a-pickup", amount: 0 }],
+      b: [shortage, { id: "b-pickup", amount: 0, insufficient_inventory: false }],
+    },
+  };
+  assert.equal(shippingOptionAvailable(shortage), false);
+  assert.equal(shippingOptionAvailable(fresh.options.a[0]), true);
+  assert.equal(shippingPlan(fresh, fresh.key, fresh.revision, selected), null);
+  assert.deepEqual(
+    shippingPlan(fresh, fresh.key, fresh.revision, { ...selected, b: "b-pickup" })?.map((option) => option.id),
+    ["a-pickup", "b-pickup"],
+  );
 });
