@@ -1,7 +1,7 @@
 name: AG-116 · Tienda · formulario Cuba con HTTP sintético
 on:
   push:
-    branches: [qa/ag116-android-cuba-form-20261213]
+    branches: [main, qa/ag116-android-cuba-form-20261213]
     paths: [.github/workflows/qa-android-form-116.yml, tools/qa/ag116/**]
 
 permissions:
@@ -64,7 +64,7 @@ jobs:
           for app in buyer; do
             (
               cd "apps/$app-app"
-              if [[ "$app" == buyer ]]; then version=1.7.0-lab; code=15; else version=1.5.0-lab; code=14; fi
+              if [[ "$app" == buyer ]]; then version=1.7.0-lab; code=16; else version=1.5.0-lab; code=15; fi
               node -e 'const fs=require("fs"), j=require("./app.json"); j.expo.version=process.argv[1]; j.expo.android.versionCode=Number(process.argv[2]); fs.writeFileSync("app.json", JSON.stringify(j))' "$version" "$code"
               node --require ../../tools/scripts/qa-expo54-tar8.cjs ./node_modules/expo/bin/cli prebuild --platform android --no-install
               cd android
@@ -119,7 +119,7 @@ jobs:
             local settings routes4 routes6
             ready || return 1
             [[ "$(avd settings get global airplane_mode_on)" == 1 ]] || return 1
-            avd cmd wifi status | grep -Ei '^Wi-?Fi is disabled' >/dev/null || return 1
+            avd cmd wifi status | grep -Ei '^[[:space:]]*Wi-?Fi is disabled' >/dev/null || return 1
             settings=$(avd settings list global | grep -E '^mobile_data[0-9]*=') || return 1
             grep -Fxq 'mobile_data=0' <<< "$settings" || return 1
             if grep -Evq '=0$' <<< "$settings"; then return 1; fi
@@ -145,6 +145,10 @@ jobs:
             avd svc wifi disable || continue
             avd svc data disable || continue
             avd settings put global mobile_data 0 || continue
+            # Android puede guardar el estado por SIM además del valor global.
+            for key in $(avd settings list global | sed -n 's/^\(mobile_data[0-9][0-9]*\)=.*/\1/p'); do
+              avd settings put global "$key" 0
+            done
             avd cmd connectivity airplane-mode enable || continue
             sleep 5
             if isolated && sleep 2 && isolated; then
@@ -154,6 +158,11 @@ jobs:
               test -s evidencia/control.png
               exit 0
             fi
+            avd settings get global airplane_mode_on
+            avd cmd wifi status | head -n 1
+            avd settings list global | grep '^mobile_data[0-9]*=' || true
+            avd ip route show table all | grep '^default' || true
+            avd ip -6 route show table all | grep '^default' || true
             echo "Esperando estabilidad de servicios y aislamiento del AVD…"
             sleep 5
           done
