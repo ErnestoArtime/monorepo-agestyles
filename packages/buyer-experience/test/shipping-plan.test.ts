@@ -29,7 +29,10 @@ test("a new request invalidates the previous success even if the refresh fails",
 });
 
 test("a seller missing from the response or from the selections blocks the whole batch", () => {
-  assert.equal(shippingPlan({ ...quote, options: { a: quote.options.a } }, quote.key, 1, selected), null);
+  assert.equal(
+    shippingPlan({ ...quote, options: { a: quote.options.a } }, quote.key, 1, selected),
+    null,
+  );
   assert.equal(shippingPlan(quote, quote.key, 1, { a: selected.a }), null);
   assert.equal(shippingPlan({ ...quote, sellerIds: null }, quote.key, 1, selected), null);
 });
@@ -54,7 +57,9 @@ test("a current priced option with insufficient inventory blocks every seller be
   assert.equal(shippingOptionAvailable(fresh.options.a[0]), true);
   assert.equal(shippingPlan(fresh, fresh.key, fresh.revision, selected), null);
   assert.deepEqual(
-    shippingPlan(fresh, fresh.key, fresh.revision, { ...selected, b: "b-pickup" })?.map((option) => option.id),
+    shippingPlan(fresh, fresh.key, fresh.revision, { ...selected, b: "b-pickup" })?.map(
+      (option) => option.id,
+    ),
     ["a-pickup", "b-pickup"],
   );
 });

@@ -180,15 +180,22 @@ export default function CheckoutScreen() {
       setLoading(true);
       setShippingFailed(false);
       const { shipping_options, required_seller_ids } = await listShippingOptions(
-        sdk.client, cartId,
+        sdk.client,
+        cartId,
       );
       if (revision !== quoteRevision.current) return;
-      if (!Array.isArray(required_seller_ids) || !required_seller_ids.length ||
-          required_seller_ids.some((id) => !Object.hasOwn(shipping_options, id))) {
+      if (
+        !Array.isArray(required_seller_ids) ||
+        !required_seller_ids.length ||
+        required_seller_ids.some((id) => !Object.hasOwn(shipping_options, id))
+      ) {
         throw new Error("La cotización no incluye todas las tiendas del carrito");
       }
       setShippingQuote({
-        key: shippingKey, revision, sellerIds: required_seller_ids, options: shipping_options,
+        key: shippingKey,
+        revision,
+        sellerIds: required_seller_ids,
+        options: shipping_options,
       });
     } catch (err) {
       if (revision !== quoteRevision.current) return;
