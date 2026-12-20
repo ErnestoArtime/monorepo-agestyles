@@ -40,14 +40,16 @@ def tap(n):
 def enter(pattern,value):
     if pattern=='municipio':
         # Locate the actual combobox even when the checkout header changes height.
-        field=locate('municipio', attempts=3)
-        if field.get('class')=='android.widget.TextView':
+        for _ in range(3):
             candidates=[n for n in tree() if 'municipio' in label(n)
-                        and n.get('class') in ('android.view.View','android.widget.EditText')
-                        and bounds(n)[1]>=bounds(field)[3]]
-            assert candidates, 'Falta el selector de municipio bajo su etiqueta'
-            field=min(candidates,key=lambda n: bounds(n)[1])
-        tap(field)
+                        and n.get('class') in ('android.view.View','android.widget.EditText')]
+            assert candidates, 'Falta el selector de municipio'
+            field=max(candidates,key=lambda n: bounds(n)[1])
+            tap(field)
+            if any('sugerencias' in label(n) or ('municipio' in label(n) and n.get('focused')=='true') for n in tree()):
+                break
+        else:
+            raise AssertionError('No se abrió el selector de municipios')
     else:
         tap(locate(pattern,True))
     sh('input','text',value.replace(' ','%s'))

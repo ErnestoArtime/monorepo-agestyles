@@ -52,6 +52,15 @@ class Handler(BaseHTTPRequestHandler):
         self.reply(405,dict(message='Read only'))
     do_DELETE=do_PATCH=do_PUT=deny
     def do_POST(self):
+        # Geocoding is a read via POST. Never forward the address to a real map provider.
+        if urlsplit(self.path).path.rstrip('/')=='/store/agestyles/delivery-location':
+            n=int(self.headers.get('Content-Length','0'))
+            if 0<n<256:
+                body=json.loads(self.rfile.read(n))
+                if (set(body)<={'query','area'} and body.get('area') in (None,'Playa')
+                        and body.get('query') and 'Calle QA 116'.startswith(body['query'])):
+                    return self.reply(200,dict(places=[]))
+            return self.deny()
         if urlsplit(self.path).path.rstrip('/')=='/store/carts':
             n=int(self.headers.get('Content-Length','0'))
             if 0<n<256 and json.loads(self.rfile.read(n))=={'region_id':REGION['id']}:
