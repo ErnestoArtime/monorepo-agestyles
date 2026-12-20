@@ -8,7 +8,7 @@ Fuente única de tareas y progreso para **todas** las personas y agentes que tra
 
 Este objetivo abarca el ecosistema completo: API y módulos propios, Catálogo público, Tienda web y app Buyer, panel web y app Negocio, infraestructura de publicación y preparación de las apps Android/iOS. Claude y Codex avanzan mediante las tareas de este tablero; cada integración que afecte producción, datos o reglas comerciales requiere revisión cruzada y autorización del usuario para desplegar.
 
-Hoy (14 dic 2026) la API (`514de18`), las tres webs y los gateways (`bfcb421`) están en producción con la tienda oficial y cinco tiendas de demostración. La tasa CUP se actualiza sola desde elTOQUE (AG-54) y la doble moneda está publicada (AG-78). APK publicadas: Tienda 1.6.1 y Negocio 1.4.1 (ARM64 para teléfono y x86_64 para emulador). **Lo que falta para cerrar el objetivo:** copia de producción fuera del VPS con restauración probada (AG-02), compra completa en Android con un pago conciliado (AG-11), publicar AG-88, rellenar los valores de las familias ya asignadas (AG-28, 12 familias y 60 productos desde el 14 dic) y decidir el retiro del catálogo antiguo (AG-08).
+A 20 dic 2026, la API (`0a74103`), Tienda y Catálogo (`e75e853`) y Negocio (`c7b1950`) están en producción. La tasa CUP se actualiza sola desde elTOQUE (AG-54) y la doble moneda está publicada (AG-78). APK publicadas: Tienda 1.6.1 y Negocio 1.4.1 (ARM64 para teléfono y x86_64 para emulador). **Lo que falta para cerrar el objetivo:** copia de producción fuera del VPS con restauración probada (AG-02), compra completa en Android con un pago conciliado (AG-11), publicar AG-88, rellenar los valores de las familias ya asignadas (AG-28, 12 familias y 60 productos desde el 14 dic) y decidir el retiro del catálogo antiguo (AG-08).
 
 ## Documentos y para qué sirve cada uno
 
@@ -38,17 +38,17 @@ Estados: `pendiente` · `en curso` · `bloqueada` · `hecha · revisión pendien
 
 | ID | Tarea | Responsable | Estado | Siguiente paso |
 |---|---|---|---|---|
-| AG-147 | Publicación y revisión de flujos Tienda y Negocio | codex | en curso 20 dic UTC | API primero, tres webs y recorridos de prueba. |
-| AG-146 | P1 · Selección simultánea de tiendas en Negocio | codex | en curso 20 dic UTC | [Reproducción](AG-142-revision-flujos.md). |
-| AG-145 | P1 · Vigencia de envíos antes del pago | codex | en curso 20 dic UTC | Revisar rama de Dot y validar fallo de refreshCart. API primero. |
-| AG-144 | P1 · Conservar el carrito ante errores temporales | codex | en curso 20 dic UTC | Tienda y Catálogo. [Reproducción](AG-142-revision-flujos.md). |
-| AG-143 | P1 · Separar compra confirmada y limpieza del carrito | codex | en curso 20 dic UTC | [Reproducción](AG-142-revision-flujos.md). |
+| AG-147 | Publicación y revisión de flujos Tienda y Negocio | codex | desplegada · revisión pendiente | 20 dic UTC · [Pruebas](design/AG-147/README.md). |
+| AG-146 | P1 · Selección simultánea de tiendas en Negocio | codex | desplegada · revisión pendiente | c7b1950 · [Pruebas](design/AG-147/README.md). |
+| AG-145 | P1 · Vigencia de envíos antes del pago | codex | desplegada · revisión pendiente | 0a74103 + e75e853 · [Pruebas](design/AG-147/README.md). |
+| AG-144 | P1 · Conservar el carrito ante errores temporales | codex | desplegada · revisión pendiente | e75e853 · [Pruebas](design/AG-147/README.md). |
+| AG-143 | P1 · Separar compra confirmada y limpieza del carrito | codex | desplegada · revisión pendiente | e75e853 · [Pruebas](design/AG-147/README.md). |
 | AG-142 | Revisión general de flujos y diferencias de producción | codex | hecha | 20 dic UTC · [Informe](AG-142-revision-flujos.md). 58 pruebas de main y 5 aisladas de Dot. |
-| AG-141 | Tienda web · volver arriba y entradas de portada | codex | implementada | f60d04a · [Vídeo y capturas](design/AG-141/README.md). Pendiente publicación web. |
+| AG-141 | Tienda web · volver arriba y entradas de portada | codex | desplegada · revisión pendiente | f60d04a · [Vídeo y capturas](design/AG-141/README.md). Verificada en web 20 dic. |
 | AG-140 | Tienda web · acceso, cabecera y buscador | codex | desplegada | Tienda web `9e0c343` verificada. [Capturas](design/AG-140/README.md). Pendiente revisión cruzada. |
-| AG-138 | Resumen móvil y costes claros en checkout | dot | CI aislado aprobado · CI de main pendiente | [Validación](https://github.com/ErnestoArtime/monorepo-agestyles/actions/runs/49989772716). Pendiente prueba en dispositivo y despliegue. |
-| AG-139 | Destacados bajo las categorías sugeridas de AG-137 | codex | implementado · CI y revisión pendientes | [Escritorio](design/AG-139/alternativas.jpg) · [Móvil](design/AG-139/movil.jpg). Pendiente despliegue. |
-| AG-137 | Búsqueda tolerante a errores y alternativas en Tienda y Catálogo | codex | implementado · CI y revisión pendientes | 39f4512 · [Capturas](design/AG-137/README.md). Pendiente despliegue. |
+| AG-138 | Resumen móvil y costes claros en checkout | dot | desplegado en web · revisión pendiente | [Validación](https://github.com/ErnestoArtime/monorepo-agestyles/actions/runs/49989772716). Pendiente prueba en dispositivo. |
+| AG-139 | Destacados bajo las categorías sugeridas de AG-137 | codex | desplegado · revisión pendiente | [Escritorio](design/AG-139/alternativas.jpg) · [Móvil](design/AG-139/movil.jpg). Verificado en web 20 dic. |
+| AG-137 | Búsqueda tolerante a errores y alternativas en Tienda y Catálogo | codex | desplegado · revisión pendiente | 39f4512 · [Capturas](design/AG-137/README.md). Verificado en web 20 dic. |
 | AG-136 | Galería múltiple en Negocio y tarjetas de Tienda | dot | implementado · CI aislado aprobado | [CI 49954021332](https://github.com/ErnestoArtime/monorepo-agestyles/actions/runs/49954021332): catálogo sintético 3/2/1 y listado API. Desplegado de8cbc0. [Navegador real y simulación](design/AG-136/README.md). Pendientes producto real con varias fotos, Android y revisión cruzada. |
 | AG-135 | Despliegue VPS 167b25b | codex | sustituido por AG-136 · 17 dic | Webs compiladas en el VPS. Corregir AGESTYLES_MEDUSA_PUBLISHABLE_KEY y revisar AGESTYLES_BUYER_ANDROID_APK_URL antes de publicar imágenes nuevas. |
 | AG-134 | Tienda · avisar cuando no quedan más unidades | codex | implementado | Publicado con de8cbc0. Pendiente revisión cruzada. |

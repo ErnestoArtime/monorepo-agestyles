@@ -3223,3 +3223,10 @@ Decisiones de Ernesto: color **libre con contraste AA validado**; dirección pro
 
 - [Hallazgos y pasos de reproducción](AG-142-revision-flujos.md) en AG-143 a AG-146. Chromium con carritos interceptados, consultas públicas de búsqueda, simulaciones de manejadores y lectura de versiones con Docker.
 - Node test pasó 58 casos en main y 5 aislados de Dot. Git merge-tree sin conflicto con 71b44f3. Sin fusionar ramas ni modificar producción.
+
+## 2026-12-20 · AG-143 a AG-147 · Publicación autorizada y verificada
+
+- Integración de Dot `71b44f3` mediante `fe00efe`. [CI API](https://github.com/ErnestoArtime/monorepo-agestyles/actions/runs/50583729179) e [imagen](https://github.com/ErnestoArtime/monorepo-agestyles/actions/runs/50584607697) correctos. API `0a74103` por digest `sha256:4f972fdfb8a16a5dbb6c0a85d46c25516b3722f0c8999af1161997a15e9f336d`, regiones y catálogo verificados antes de las webs.
+- [CI Tienda y Catálogo](https://github.com/ErnestoArtime/monorepo-agestyles/actions/runs/50584175477) en verde, `e75e853` con imágenes locales `vps-ag146`. [CI Negocio](https://github.com/ErnestoArtime/monorepo-agestyles/actions/runs/50584631636) en verde, `c7b1950` con imagen `vps-ag146b`. Compose config --images y comparación de push correctos. Cuatro contenedores sanos y webs HTTP 200.
+- Reversión con las etiquetas locales `rollback-ag146` y referencias previas en el directorio privado de despliegue ag146. Revertir Tienda antes que API. Copia PostgreSQL pre-ag147 con índice legible, sin ensayo de restauración. Sin cambios DNS, claves ni OTA.
+- [Pruebas y captura](design/AG-147/README.md). ESLint, TypeScript y formato de los cambios correctos. Se repitió la suite de API en el checkout de despliegue tras compilar notifications y store-follows porque en el checkout de desarrollo faltaba Medusa. Pasaron 99 pruebas de API, 13 de carrito y funciones de comprador, 27 de experiencia de compra, 21 de Negocio, 12 de inventario y 13 de Catálogo, más el verificador de pagos manuales. Revisión cruzada pendiente.
