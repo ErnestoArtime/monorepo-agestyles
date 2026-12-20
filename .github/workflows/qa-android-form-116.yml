@@ -171,7 +171,7 @@ jobs:
           done
           echo "No se alcanzó un arranque aislado y estable. No se instala la APK." >&2
           exit 1
-      - name: Cesta precargada y borrador sin enviar en Tienda (sin Medusa ni red exterior)
+      - name: Compra simulada y borrador de entrega en Tienda (sin Medusa ni red exterior)
         timeout-minutes: 12
         run: |
           set -euo pipefail
@@ -194,6 +194,24 @@ jobs:
           else
             echo "Netcat no confirmó el cuerpo: se exige catálogo y cesta desde la APK"
           fi
+          # A fresh app data directory and a separate in-memory API for checkout.
+          kill "$local_pid"
+          wait "$local_pid" || true
+          python3 tools/qa/ag116/checkout.py &
+          local_pid=$!
+          sleep 1
+          kill -0 "$local_pid"
+          isolated
+          purchase=0
+          python3 -u tools/qa/ag116/verify.py checkout || purchase=$?
+          adb shell pm clear com.eavlabs.agestyles.buyerlab | grep -q Success
+          kill "$local_pid"
+          wait "$local_pid" || true
+          python3 tools/qa/ag116/fixture.py &
+          local_pid=$!
+          sleep 1
+          kill -0 "$local_pid"
+          isolated
           control=0
           python3 -u tools/qa/ag116/verify.py control || control=$?
           echo "Estado control: $control"
@@ -209,6 +227,7 @@ jobs:
           kill -0 "$local_pid"
           python3 -u tools/qa/ag116/verify.py treatment
           test "$control" = 0
+          test "$purchase" = 0
       - name: Solo PNG de la sesión ficticia
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02

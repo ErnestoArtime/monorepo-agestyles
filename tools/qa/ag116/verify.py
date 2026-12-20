@@ -2,7 +2,7 @@
 import sys, json, re, subprocess, time, unicodedata, urllib.request, xml.etree.ElementTree as ET
 from pathlib import Path
 mode=sys.argv[1]
-assert mode in ['control','treatment']
+assert mode in ['control','treatment','checkout']
 SERIAL='emulator-5554'
 PKG='com.eavlabs.agestyles.buyerlab'
 def adb(*args, raw=False):
@@ -118,6 +118,36 @@ try:
     tap(locate('ir a pagar'))
     time.sleep(3)
     capture('04-entrega')
+    if mode=='checkout':
+        def press(pattern):
+            for _ in range(6):
+                try:
+                    node=locate(pattern,attempts=1)
+                except AssertionError:
+                    sh('input','swipe','510','1660','510','750','480')
+                    continue
+                tap(node)
+                return
+            raise AssertionError('No se encontró '+pattern)
+        locate('calle qa 116')
+        press('continuar')
+        time.sleep(2)
+        press('envio a2')
+        press('envio b2')
+        capture('05-dos-envios')
+        press('ir al pago')
+        time.sleep(2)
+        press('pago manual')
+        capture('06-pago-manual')
+        press('realizar pedido')
+        locate('pedido confirmado',attempts=6)
+        capture('07-confirmacion')
+        with urllib.request.urlopen('http://127.0.0.1:19081/__sequence',timeout=3) as r:
+            steps=json.load(r)
+        assert steps[:1]==['address'] and set(steps[1:3])=={'so_A2','so_B2'}
+        assert steps[3:]==['collection','manual','complete'] and counts()['rejected_writes']==0
+        print('PASS: Android 3+1, dos envíos, pago manual y confirmación simulados, 212 USD')
+        sys.exit(0)
     enter('direccion|calle, numero','Calle QA 116')
     enter('municipio','Playa')
     capture('municipio-entrada')
