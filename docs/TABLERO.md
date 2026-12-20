@@ -38,6 +38,7 @@ Estados: `pendiente` · `en curso` · `bloqueada` · `hecha · revisión pendien
 
 | ID | Tarea | Responsable | Estado | Siguiente paso |
 |---|---|---|---|---|
+| AG-148 | VPS, revisión comercial, publicación APK y recorrido Android | codex | en curso 20 dic UTC | Rendimiento, cancelaciones, devoluciones, conciliación, alta y producto, APK y Android. |
 | AG-147 | Publicación y revisión de flujos Tienda y Negocio | codex | desplegada · revisión pendiente | 20 dic UTC · [Pruebas](design/AG-147/README.md). |
 | AG-146 | P1 · Selección simultánea de tiendas en Negocio | codex | desplegada · revisión pendiente | c7b1950 · [Pruebas](design/AG-147/README.md). |
 | AG-145 | P1 · Vigencia de envíos antes del pago | codex | desplegada · revisión pendiente | 0a74103 + e75e853 · [Pruebas](design/AG-147/README.md). |
