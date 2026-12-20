@@ -95,6 +95,7 @@ class ManualPaymentsService extends MedusaService({ ManualPayment }) {
     // Serialize submissions, including orders with no seller (NULL in the partial index).
     // The order lock also keeps cancellation from racing the route's initial check.
     const manager = context.transactionManager as {
+      flush(): Promise<void>;
       execute(sql: string, values: string[]): Promise<{ status: string }[]>;
     };
     const [order] = await manager.execute(
@@ -119,12 +120,16 @@ class ManualPaymentsService extends MedusaService({ ManualPayment }) {
     const created = await this.createManualPayments(
       {
         ...input,
+        status: "pending",
         receipt_image: receiptImage ?? null,
         has_receipt_image: Boolean(receiptImage),
       } as unknown as Record<string, unknown>,
       context,
     );
-    return paymentSummary(created);
+    // Database-generated timestamps are available only after flushing the transaction.
+    await manager.flush();
+    const saved = await this.retrieveManualPayment(created.id, { select: PAYMENT_FIELDS }, context);
+    return paymentSummary(saved);
   }
 
   // The transaction spans the status read and the Medusa write, even across API replicas.
