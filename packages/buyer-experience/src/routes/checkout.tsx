@@ -12,6 +12,7 @@ import {
 } from "@agestyles/api-client/havana";
 import { Button, useToast } from "@agestyles/ui-native";
 import { checkoutAmounts } from "../lib/checkout-summary";
+import { shippingPlan } from "../lib/shipping-plan";
 import { CheckoutSummary } from "../components/checkout/checkout-summary";
 import { DeliveryStep } from "../components/checkout/delivery-step";
 import { PaymentStep } from "../components/checkout/payment-step";
@@ -29,7 +30,7 @@ import { rememberPurchase } from "../lib/purchase-confirmation";
 import { rememberOrderWhatsAppLinks, snapshotCartBySeller } from "../lib/order-whatsapp";
 import type { HttpTypes } from "@medusajs/types";
 import { useRouter } from "expo-router";
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
 
 type CheckoutStep = "delivery" | "shipping" | "payment";
@@ -89,7 +90,25 @@ export default function CheckoutScreen() {
     !isSaved(shippingAddress, addressBook.addresses);
 
   // Shipping step
-  const [shippingOptions, setShippingOptions] = useState<ShippingOptions>({});
+  const [shippingQuote, setShippingQuote] = useState<{
+    key: string;
+    revision: number;
+    sellerIds: unknown;
+    options: ShippingOptions;
+  } | null>(null);
+  const quoteRevision = useRef(0);
+  const submittingShipping = useRef(false);
+  const cartId = cart?.id;
+  const shippingKey = JSON.stringify([
+    cartId,
+    cart?.shipping_address?.address_1,
+    cart?.shipping_address?.city,
+    cart?.shipping_address?.postal_code,
+    cart?.shipping_address?.country_code,
+    validPoint((cart?.shipping_address?.metadata as { location?: unknown } | null)?.location),
+    (cart?.items ?? []).map((item) => [item.id, item.quantity]),
+  ]);
+  const shippingOptions = shippingQuote?.key === shippingKey ? shippingQuote.options : {};
   const [selectedShipping, setSelectedShipping] = useState<Record<string, string>>({});
 
   const [shippingFailed, setShippingFailed] = useState(false);
@@ -153,21 +172,33 @@ export default function CheckoutScreen() {
   }, [customer, cart]);
 
   const fetchShippingOptions = useCallback(async () => {
-    if (!cart) return;
+    if (!cartId || submittingShipping.current) return;
 
+    const revision = ++quoteRevision.current;
+    setShippingQuote(null);
     try {
       setLoading(true);
       setShippingFailed(false);
-      const { shipping_options } = await listShippingOptions(sdk.client, cart.id);
-      setShippingOptions(shipping_options);
+      const { shipping_options, required_seller_ids } = await listShippingOptions(
+        sdk.client, cartId,
+      );
+      if (revision !== quoteRevision.current) return;
+      if (!Array.isArray(required_seller_ids) || !required_seller_ids.length ||
+          required_seller_ids.some((id) => !Object.hasOwn(shipping_options, id))) {
+        throw new Error("La cotización no incluye todas las tiendas del carrito");
+      }
+      setShippingQuote({
+        key: shippingKey, revision, sellerIds: required_seller_ids, options: shipping_options,
+      });
     } catch (err) {
+      if (revision !== quoteRevision.current) return;
       console.error("Failed to fetch shipping options:", err);
       setShippingFailed(true);
       toast.show("No se pudieron cargar las opciones de envío", "error");
     } finally {
-      setLoading(false);
+      if (revision === quoteRevision.current) setLoading(false);
     }
-  }, [cart, toast]);
+  }, [cartId, shippingKey, toast]);
 
   const fetchPaymentProviders = useCallback(async () => {
     if (!cart) return;
@@ -266,6 +297,8 @@ export default function CheckoutScreen() {
           .catch(() => undefined);
       }
       await refreshCart();
+      ++quoteRevision.current;
+      setShippingQuote(null);
       setCurrentStep("shipping");
     } catch (err) {
       console.error("Failed to update cart:", err);
@@ -275,24 +308,28 @@ export default function CheckoutScreen() {
     }
   };
 
-  const sellerOptions = Object.entries(shippingOptions);
-  const shippingComplete =
-    sellerOptions.length > 0 &&
-    sellerOptions.every(([sellerId, options]) =>
-      options.some((option) => option.id === selectedShipping[sellerId]),
-    );
+  const selectedPlan = shippingPlan(
+    shippingQuote,
+    shippingKey,
+    shippingQuote?.revision ?? 0,
+    selectedShipping,
+  );
+  const shippingComplete = selectedPlan !== null;
 
   const handleShippingNext = async () => {
-    if (!shippingComplete || !cart) {
-      toast.show("Selecciona un envío para cada vendedor", "error");
+    if (loading || submittingShipping.current) return;
+    const plan = shippingPlan(shippingQuote, shippingKey, quoteRevision.current, selectedShipping);
+    if (!cart || !plan) {
+      toast.show("Selecciona una opción disponible para cada tienda", "error");
       return;
     }
 
+    submittingShipping.current = true;
     try {
       setLoading(true);
 
-      for (const [sellerId] of sellerOptions) {
-        await sdk.store.cart.addShippingMethod(cart.id, { option_id: selectedShipping[sellerId] });
+      for (const option of plan) {
+        await sdk.store.cart.addShippingMethod(cart.id, { option_id: option.id });
       }
 
       await refreshCart();
@@ -301,6 +338,7 @@ export default function CheckoutScreen() {
       console.error("Failed to add shipping method:", err);
       toast.show("No se pudo guardar el método de envío", "error");
     } finally {
+      submittingShipping.current = false;
       setLoading(false);
     }
   };
@@ -371,12 +409,7 @@ export default function CheckoutScreen() {
   const amounts = checkoutAmounts(
     cart,
     currentStep === "payment" && shippingComplete,
-    sellerOptions.map(
-      ([sellerId, options]) =>
-        options.find(
-          (option) => !option.delivery_unavailable && option.id === selectedShipping[sellerId],
-        )?.amount,
-    ),
+    selectedPlan?.map((option) => option.amount ?? undefined) ?? [],
   );
   const mobileSummary = isWideWeb ? null : (
     <CheckoutSummary cart={cart} amounts={amounts} compact />
