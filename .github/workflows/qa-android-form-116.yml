@@ -125,8 +125,11 @@ jobs:
             if grep -Evq '=0$' <<< "$settings"; then return 1; fi
             routes4=$(avd ip -4 route show table all) || return 1
             routes6=$(avd ip -6 route show table all) || return 1
-            if grep -Eq '^default([[:space:]]|$)' <<< "$routes4" ; then return 1; fi
-            if grep -Eq '^default([[:space:]]|$)' <<< "$routes6"; then return 1; fi
+            # Android 16 leaves a local sink in table 1002 even in airplane mode.
+            # Only that exact device/table pair is exempt, including on IPv6.
+            awk '
+              $1 == "default" && !($2 == "dev" && $3 == "dummy0" && $4 == "table" && $5 == "1002" && $6 == "proto" && $7 == "static") { exit 1 }
+            ' <<< "$routes4"$'\n'"$routes6" || return 1
             echo "AVD: modo avión confirmado, Wi-Fi y datos desactivados, sin ruta exterior por defecto."
           }
           GATE
