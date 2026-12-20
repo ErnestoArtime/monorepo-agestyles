@@ -15,7 +15,7 @@ DATA['/store/agestyles/shipping-options'] = dict(shipping_options=options,
 provider = 'pp_system_default'
 DATA['/store/payment-providers'] = dict(payment_providers=[dict(id=provider)])
 collection = dict(id='pay_col_qa', currency_code='usd', amount=212, payment_sessions=[])
-group = dict(id='ordgrp_qa', orders=[dict(id='order_A2'), dict(id='order_B2')])
+group = dict(id='og_qa148', orders=[dict(id='order_A2'), dict(id='order_B2')])
 sequence = []
 DATA['/__sequence'] = sequence
 
@@ -50,6 +50,11 @@ class Checkout(Handler):
             return self.reply(200,dict(payment_collection=collection))
         if path == cart_path+'/complete' and sequence[-1:]==['manual']:
             sequence.append('complete')
+            # The next cart created by the app must be empty and have its own id.
+            CART.update(id='cart_qa_empty',items=[],shipping_methods=[],total=0,subtotal=0,
+                        item_subtotal=0,shipping_total=0,email=None,shipping_address=None,billing_address=None)
+            del DATA[cart_path]
+            DATA['/store/carts/cart_qa_empty']=dict(cart=CART)
             print('QA synthetic only:',sequence,flush=True)
             return self.reply(200,dict(type='order_group',order_group=group))
         return self.deny()

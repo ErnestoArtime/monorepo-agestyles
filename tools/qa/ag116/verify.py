@@ -27,7 +27,7 @@ def locate(pattern,edit=False,attempts=4):
     for _ in range(attempts):
         nodes=tree()
         ns=[n for n in nodes if re.search(pattern,label(n)) and
-            (not edit or n.get('class')=='android.widget.EditText')]
+            bounds(n)[3]>bounds(n)[1] and (not edit or n.get('class')=='android.widget.EditText')]
         if ns:
             return max(ns,key=lambda n: (n.get('clickable')=='true',bounds(n)[1]))
         time.sleep(1)
@@ -45,6 +45,12 @@ def enter(pattern,value):
                         and n.get('class') in ('android.view.View','android.widget.EditText')]
             assert candidates, 'Falta el selector de municipio'
             field=max(candidates,key=lambda n: bounds(n)[1])
+            # The keyboard and pinned footer can clip the accessibility bounds.
+            # Scroll the form first instead of touching a different field underneath.
+            if bounds(field)[1]>1350 or bounds(field)[3]<=bounds(field)[1]:
+                sh('input','swipe','480','1380','480','762','550')
+                time.sleep(1)
+                continue
             tap(field)
             if any('sugerencias' in label(n) or ('municipio' in label(n) and n.get('focused')=='true') for n in tree()):
                 break
