@@ -38,7 +38,11 @@ Estados: `pendiente` · `en curso` · `bloqueada` · `hecha · revisión pendien
 
 | ID | Tarea | Responsable | Estado | Siguiente paso |
 |---|---|---|---|---|
-| AG-142 | Revisión general de flujos y diferencias de producción | codex | en curso | 20 dic UTC · auditoría sin escrituras comerciales. |
+| AG-146 | P1 · Selección simultánea de tiendas en Negocio | sin asignar | pendiente | [Reproducción](AG-142-revision-flujos.md). |
+| AG-145 | P1 · Vigencia de envíos antes del pago | sin asignar | pendiente | Revisar rama de Dot y validar fallo de refreshCart. API primero. |
+| AG-144 | P1 · Conservar el carrito ante errores temporales | sin asignar | pendiente | Tienda y Catálogo. [Reproducción](AG-142-revision-flujos.md). |
+| AG-143 | P1 · Separar compra confirmada y limpieza del carrito | sin asignar | pendiente | [Reproducción](AG-142-revision-flujos.md). |
+| AG-142 | Revisión general de flujos y diferencias de producción | codex | hecha | 20 dic UTC · [Informe](AG-142-revision-flujos.md). 58 pruebas de main y 5 aisladas de Dot. |
 | AG-141 | Tienda web · volver arriba y entradas de portada | codex | implementada | f60d04a · [Vídeo y capturas](design/AG-141/README.md). Pendiente publicación web. |
 | AG-140 | Tienda web · acceso, cabecera y buscador | codex | desplegada | Tienda web `9e0c343` verificada. [Capturas](design/AG-140/README.md). Pendiente revisión cruzada. |
 | AG-138 | Resumen móvil y costes claros en checkout | dot | CI aislado aprobado · CI de main pendiente | [Validación](https://github.com/ErnestoArtime/monorepo-agestyles/actions/runs/49989772716). Pendiente prueba en dispositivo y despliegue. |

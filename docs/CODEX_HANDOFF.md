@@ -3218,3 +3218,8 @@ Decisiones de Ernesto: color **libre con contraste AA validado**; dirección pro
 
 - `f60d04a` añade el botón Volver arriba al navegador de pestañas y entradas escalonadas de portada, buscador y títulos. Sin despliegue.
 - TypeScript, ESLint, Prettier, 22 pruebas y exportación web correctos. Chromium verificó regreso de 1150 a 0 px, sin repetir entradas, en 1440 y 390 px. A 1200 px con movimiento reducido corroboró el salto inmediato. [Vídeo y capturas](design/AG-141/README.md).
+
+## 2026-12-20 · AG-142 · Revisión de flujos
+
+- [Hallazgos y pasos de reproducción](AG-142-revision-flujos.md) en AG-143 a AG-146. Chromium con carritos interceptados, consultas públicas de búsqueda, simulaciones de manejadores y lectura de versiones con Docker.
+- Node test pasó 58 casos en main y 5 aislados de Dot. Git merge-tree sin conflicto con 71b44f3. Sin fusionar ramas ni modificar producción.
