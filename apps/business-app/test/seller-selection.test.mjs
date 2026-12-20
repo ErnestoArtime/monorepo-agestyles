@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { sellerSelectionQueue } from "../lib/seller-selection.ts";
+import { sellerSelectionQueue, selectedMembership } from "../lib/seller-selection.ts";
 
 test("the last selection wins even when the previous request is still in flight", async () => {
   const queue = sellerSelectionQueue();
@@ -40,4 +40,29 @@ test("logout invalidates pending writes and a failure never blocks the queue", a
   await queue.cancel();
   await task;
   assert.equal(saved, false);
+});
+test("an early membership failure cannot let an old server write overtake the new store", async () => {
+  const queue = sellerSelectionQueue();
+  let finish;
+  const gate = new Promise((resolve) => {
+    finish = resolve;
+  });
+  const events = [];
+  const a = queue.run(() =>
+    selectedMembership(
+      gate.then(() => {
+        events.push("A");
+      }),
+      Promise.reject(new Error("offline")),
+    ),
+  );
+  const rejected = assert.rejects(a, /offline/);
+  await Promise.resolve();
+  const b = queue.run(async () => {
+    events.push("B");
+  });
+  await new Promise((resolve) => setImmediate(resolve));
+  finish();
+  await Promise.all([rejected, b]);
+  assert.deepEqual(events, ["A", "B"]);
 });

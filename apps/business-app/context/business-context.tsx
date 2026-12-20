@@ -3,7 +3,7 @@ import Medusa from "@medusajs/js-sdk";
 import * as SecureStore from "expo-secure-store";
 import { Platform } from "react-native";
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
-import { sellerSelectionQueue } from "../lib/seller-selection";
+import { sellerSelectionQueue, selectedMembership } from "../lib/seller-selection";
 import { isNetworkError, withNetworkRetry } from "../lib/network";
 import {
   loginBusinessActor,
@@ -214,7 +214,7 @@ export function BusinessProvider({ children }: { children: React.ReactNode }) {
       return selection.run(async (current) => {
         try {
           // Both only need the store id, so they go together instead of one after the other.
-          const [, result]: [unknown, any] = await Promise.all([
+          const result = await selectedMembership<any>(
             sdk.client.fetch("/vendor/sellers/select", {
               method: "POST",
               body: { seller_id: choice.id },
@@ -223,7 +223,7 @@ export function BusinessProvider({ children }: { children: React.ReactNode }) {
               "/vendor/members/me?fields=id,is_owner,role_id,permissions,member.email,member.first_name,member.last_name",
               { headers: { "x-seller-id": choice.id } },
             ),
-          ]);
+          );
           if (!current()) return;
           await AsyncStorage.setItem(SELECTED_SELLER_KEY, choice.id).catch(() => undefined);
           if (!current()) return;

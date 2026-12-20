@@ -19,3 +19,15 @@ export function sellerSelectionQueue() {
     },
   };
 }
+
+// A failed membership read must not release the queue while the server is
+// still applying the selection. Wait for both requests even on failure.
+export async function selectedMembership<T>(
+  selection: Promise<unknown>,
+  membership: Promise<T>,
+): Promise<T> {
+  const [selected, member] = await Promise.allSettled([selection, membership]);
+  if (selected.status === "rejected") throw selected.reason;
+  if (member.status === "rejected") throw member.reason;
+  return member.value;
+}
