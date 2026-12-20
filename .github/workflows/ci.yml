@@ -238,6 +238,10 @@ jobs:
             --env DATABASE_URL --env REDIS_URL --env JWT_SECRET --env COOKIE_SECRET \
             agestyles/commerce-api:ci \
             pnpm exec medusa exec ./src/scripts/verify-manual-payments.ts
+          docker run --rm --network host \
+            --env DATABASE_URL --env REDIS_URL --env JWT_SECRET --env COOKIE_SECRET \
+            agestyles/commerce-api:ci \
+            pnpm exec medusa exec ./src/scripts/verify-admin-return.ts
         # NOTE: apps/commerce-api/scripts/verify-price-revision.mjs is NOT wired
         # into CI by design: its own header says it is a manual laboratory probe
         # that needs DUAL_AUTH_LAB_* credentials and must never run against a

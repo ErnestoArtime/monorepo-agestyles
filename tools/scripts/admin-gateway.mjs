@@ -96,6 +96,8 @@ const rules = [
   ["POST", /^\/admin\/agestyles\/delivery\/options$/],
   // Llevar un pedido a su siguiente etapa de entrega en nombre de la tienda (pruebas o correcciones).
   ["POST", /^\/admin\/agestyles\/orders\/order_[A-Za-z0-9_-]+\/advance$/],
+  ["GET", /^\/admin\/agestyles\/orders\/order_[A-Za-z0-9_-]+\/returns$/],
+  ["POST", /^\/admin\/agestyles\/orders\/order_[A-Za-z0-9_-]+\/returns$/],
   ["GET", /^\/admin\/agestyles\/category-requests$/],
   ["GET", /^\/admin\/agestyles\/notifications$/],
   ["GET POST", /^\/admin\/agestyles\/maintenance$/],
