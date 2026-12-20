@@ -17,6 +17,10 @@ function validateAddress(
   };
 }
 
+export function validContactEmail(contact: string) {
+  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(contact);
+}
+
 export function deliveryErrors(
   email: string,
   shipping: Record<AddressField, string>,
@@ -27,7 +31,7 @@ export function deliveryErrors(
   const contact = email.trim();
   const emailError = !contact
     ? "Escribe tu correo electrónico."
-    : !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(contact)
+    : !validContactEmail(contact)
       ? "Escribe un correo válido, por ejemplo nombre@ejemplo.com."
       : undefined;
   const shippingErrors = validateAddress(shipping, isMunicipality);

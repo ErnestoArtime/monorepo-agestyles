@@ -81,6 +81,7 @@ export default function EntryScreen() {
         sellers.map((item) => (
           <Pressable
             key={item.id}
+            disabled={loading}
             onPress={() => void onSelect(item)}
             style={({ pressed }) => [styles.seller, pressed && styles.pressed]}
             accessibilityRole="button"

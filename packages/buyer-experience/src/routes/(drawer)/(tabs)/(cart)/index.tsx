@@ -31,10 +31,20 @@ export default function CartScreen() {
   const canvas = Colors[scheme].background;
   const { isWideWeb } = useResponsive();
   const router = useRouter();
-  const { cart, updateItemQuantity, removeItem, loading } = useCart();
+  const { cart, updateItemQuantity, removeItem, loading, error, retryCart } = useCart();
   const money = useCurrency();
 
   if (loading && !cart) return <Loading message="Cargando carrito…" />;
+
+  if (!cart && error)
+    return (
+      <View style={[styles.empty, { backgroundColor: canvas }]}>
+        <Text accessibilityRole="alert" style={[styles.emptyText, { color: color.text }]}>
+          {error}
+        </Text>
+        <Button title="Reintentar" onPress={retryCart} />
+      </View>
+    );
 
   if (!cart?.items?.length) {
     return (

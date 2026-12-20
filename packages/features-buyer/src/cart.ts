@@ -21,16 +21,26 @@ export function createBuyerCartFeature(
   storage: BuyerCartStorage,
   storageKey = "cart_id",
 ) {
-  async function loadOrCreate(regionId: string): Promise<HttpTypes.StoreCart> {
-    const savedCartId = await storage.getItem(storageKey);
-    if (savedCartId) {
-      try {
-        const { cart } = await retrieveCart(client, savedCartId);
-        return cart;
-      } catch {
-        await storage.removeItem(storageKey);
-      }
+  async function restore(): Promise<HttpTypes.StoreCart | null> {
+    const saved = await storage.getItem(storageKey);
+    if (!saved) return null;
+    try {
+      const { cart } = await retrieveCart(client, saved);
+      if (!cart.completed_at) return cart;
+    } catch (error) {
+      const status = (error as { status?: number } | null)?.status;
+      if (status !== 404 && status !== 410) throw error;
     }
+    // A delayed response must not erase a newer cart.
+    if ((await storage.getItem(storageKey)) !== saved)
+      throw new Error("El carrito ha cambiado. Vuelve a intentarlo.");
+    await storage.removeItem(storageKey);
+    return null;
+  }
+
+  async function loadOrCreate(regionId: string): Promise<HttpTypes.StoreCart> {
+    const current = await restore();
+    if (current) return current;
 
     const { cart } = await createCart(client, regionId);
     await storage.setItem(storageKey, cart.id);
@@ -46,6 +56,7 @@ export function createBuyerCartFeature(
   }
 
   return {
+    restore,
     loadOrCreate,
     updateRegion: async (cartId: string, regionId: string) =>
       (await updateCartRegion(client, cartId, regionId)).cart,

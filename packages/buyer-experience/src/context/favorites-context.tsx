@@ -71,9 +71,9 @@ export function FavoritesProvider({ children }: { children: ReactNode }) {
         : [...current, productId];
       favoriteIdsRef.current = next;
       setFavoriteIds(next);
-      toast.show(current.includes(productId) ? "Quitado de favoritos" : "Añadido a favoritos");
       try {
         await AsyncStorage.setItem(FAVORITES_STORAGE_KEY, JSON.stringify(next));
+        toast.show(current.includes(productId) ? "Quitado de favoritos" : "Añadido a favoritos");
       } catch (error) {
         toast.show("No se pudo guardar el cambio en favoritos", "error");
         if (favoriteIdsRef.current === next) {

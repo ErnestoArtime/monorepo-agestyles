@@ -350,12 +350,21 @@ export default function CheckoutScreen() {
     }
   };
 
+  const placing = useRef(false);
   const handlePlaceOrder = async () => {
+    if (placing.current || loading) return;
+    if (!shippingPlan(shippingQuote, shippingKey, quoteRevision.current, selectedShipping)) {
+      setCurrentStep("shipping");
+      toast.show("Revisa las opciones de entrega antes de pagar.", "error");
+      return;
+    }
     if (!selectedPaymentProvider || !cart) {
       toast.show("Selecciona un método de pago", "error");
       return;
     }
 
+    placing.current = true;
+    let confirmed = false;
     try {
       setLoading(true);
 
@@ -374,6 +383,7 @@ export default function CheckoutScreen() {
         return;
       }
 
+      confirmed = true;
       rememberPurchase(
         result.order_group.id,
         result.order_group.orders.length,
@@ -386,12 +396,20 @@ export default function CheckoutScreen() {
           groupId: result.order_group.id,
         },
       });
-      await clearCart();
-      await forgetAgentCode();
     } catch (err: any) {
+      if (confirmed) {
+        toast.show("Pedido confirmado. Puedes consultar los detalles en Mis pedidos.", "success");
+        return;
+      }
       console.error("Failed to complete order:", err);
       toast.show("No se pudo completar el pedido. Revisa los datos e inténtalo de nuevo.", "error");
     } finally {
+      if (confirmed) {
+        // Cleanup is independent of the order result. Never suggest repeating a successful purchase.
+        await Promise.allSettled([clearCart(), forgetAgentCode()]);
+      } else {
+        placing.current = false;
+      }
       setLoading(false);
     }
   };

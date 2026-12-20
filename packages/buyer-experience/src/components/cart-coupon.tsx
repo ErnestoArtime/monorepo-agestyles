@@ -1,4 +1,4 @@
-import { Button, useUiTheme } from "@agestyles/ui-native";
+import { Button, useToast, useUiTheme } from "@agestyles/ui-native";
 import React, { useState } from "react";
 import { StyleSheet, Text, TextInput, View } from "react-native";
 import { sdk } from "../config";
@@ -16,12 +16,12 @@ export function CartCoupon({ appliedCode }: { appliedCode: string | null }) {
   const { cart, refreshCart } = useCart();
   const [code, setCode] = useState("");
   const [busy, setBusy] = useState(false);
-  const [message, setMessage] = useState<{ text: string; ok: boolean } | null>(null);
+  const toast = useToast();
 
   async function run(method: "POST" | "DELETE") {
     if (!cart) return;
     setBusy(true);
-    setMessage(null);
+
     try {
       await sdk.client.fetch("/store/agestyles/cart-coupon", {
         method,
@@ -29,10 +29,10 @@ export function CartCoupon({ appliedCode }: { appliedCode: string | null }) {
       });
       await refreshCart();
       setCode("");
-      setMessage(method === "POST" ? { text: "Cupón aplicado.", ok: true } : null);
+      toast.show(method === "POST" ? "Cupón aplicado." : "Cupón eliminado.", "success");
     } catch (cause) {
       const text = cause instanceof Error && cause.message ? cause.message : "";
-      setMessage({ text: text || "No se pudo aplicar el cupón. Inténtalo de nuevo.", ok: false });
+      toast.show(text || "No se pudo actualizar el cupón. Inténtalo de nuevo.", "error");
     } finally {
       setBusy(false);
     }
@@ -75,14 +75,6 @@ export function CartCoupon({ appliedCode }: { appliedCode: string | null }) {
           onPress={() => void run("POST")}
         />
       </View>
-      {message ? (
-        <Text
-          accessibilityRole="alert"
-          style={[styles.message, { color: message.ok ? color.success : color.error }]}
-        >
-          {message.text}
-        </Text>
-      ) : null}
     </View>
   );
 }
@@ -101,5 +93,4 @@ const styles = StyleSheet.create({
     fontSize: 15,
   },
   applied: { flex: 1, fontSize: 14, fontWeight: "600" },
-  message: { fontSize: 13 },
 });

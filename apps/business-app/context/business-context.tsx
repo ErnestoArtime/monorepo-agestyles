@@ -3,6 +3,7 @@ import Medusa from "@medusajs/js-sdk";
 import * as SecureStore from "expo-secure-store";
 import { Platform } from "react-native";
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
+import { sellerSelectionQueue } from "../lib/seller-selection";
 import { isNetworkError, withNetworkRetry } from "../lib/network";
 import {
   loginBusinessActor,
@@ -205,37 +206,47 @@ export function BusinessProvider({ children }: { children: React.ReactNode }) {
     return choices;
   }, []);
 
-  const selectSeller = useCallback(async (choice: Seller) => {
-    setLoading(true);
-    setError("");
-    try {
-      // Both only need the store id, so they go together instead of one after the other.
-      const [, result]: [unknown, any] = await Promise.all([
-        sdk.client.fetch("/vendor/sellers/select", {
-          method: "POST",
-          body: { seller_id: choice.id },
-        }),
-        sdk.client.fetch(
-          "/vendor/members/me?fields=id,is_owner,role_id,permissions,member.email,member.first_name,member.last_name",
-          { headers: { "x-seller-id": choice.id } },
-        ),
-      ]);
-      setSeller(choice);
-      void AsyncStorage.setItem(SELECTED_SELLER_KEY, choice.id).catch(() => undefined);
-      const data = result?.data ?? result;
-      // Mercur returns { seller_member: {...} }; older shapes are still accepted.
-      setMember(data?.seller_member ?? data?.member ?? data);
-    } catch (cause) {
-      setSeller(null);
-      setMember(null);
-      setError("No se pudo abrir esta tienda.");
-      throw cause;
-    } finally {
-      setLoading(false);
-    }
-  }, []);
+  const [selection] = useState(sellerSelectionQueue);
+  const selectSeller = useCallback(
+    async (choice: Seller) => {
+      setLoading(true);
+      setError("");
+      return selection.run(async (current) => {
+        try {
+          // Both only need the store id, so they go together instead of one after the other.
+          const [, result]: [unknown, any] = await Promise.all([
+            sdk.client.fetch("/vendor/sellers/select", {
+              method: "POST",
+              body: { seller_id: choice.id },
+            }),
+            sdk.client.fetch(
+              "/vendor/members/me?fields=id,is_owner,role_id,permissions,member.email,member.first_name,member.last_name",
+              { headers: { "x-seller-id": choice.id } },
+            ),
+          ]);
+          if (!current()) return;
+          await AsyncStorage.setItem(SELECTED_SELLER_KEY, choice.id).catch(() => undefined);
+          if (!current()) return;
+          setSeller(choice);
+          const data = result?.data ?? result;
+          // Mercur returns { seller_member: {...} }; older shapes are still accepted.
+          setMember(data?.seller_member ?? data?.member ?? data);
+        } catch (cause) {
+          if (!current()) return;
+          setSeller(null);
+          setMember(null);
+          setError("No se pudo abrir esta tienda.");
+          throw cause;
+        } finally {
+          if (current()) setLoading(false);
+        }
+      });
+    },
+    [selection],
+  );
 
   const logout = useCallback(async () => {
+    await selection.cancel();
     // Before the session is dropped: the device removal needs the selected store.
     if (seller) {
       try {
@@ -251,7 +262,7 @@ export function BusinessProvider({ children }: { children: React.ReactNode }) {
     setMember(null);
     setSellers([]);
     setReady(false);
-  }, [logoutAdmin, request, seller]);
+  }, [logoutAdmin, request, seller, selection]);
 
   const login = useCallback(
     async (email: string, password: string) => {

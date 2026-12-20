@@ -26,6 +26,7 @@ interface CartContextType {
   addToCart: (offerId: string, quantity: number) => Promise<void>;
   updateItemQuantity: (itemId: string, quantity: number) => Promise<void>;
   removeItem: (itemId: string) => Promise<void>;
+  retryCart: () => void;
   refreshCart: () => Promise<void>;
   transferCart: () => Promise<string>;
   clearCart: () => Promise<void>;
@@ -229,13 +230,15 @@ export function CartProvider({ children }: { children: ReactNode }) {
   };
 
   const refreshCart = async () => {
-    if (!cart) return;
+    if (!cart) throw new Error("No hay carrito activo.");
 
     try {
       const updatedCart = await cartFeature().refresh(cart.id);
       setCart(updatedCart);
     } catch {
-      setError("No se pudo actualizar el carrito. Inténtalo de nuevo.");
+      const message = "No se pudo actualizar el carrito. Inténtalo de nuevo.";
+      setError(message);
+      throw new Error(message);
     }
   };
 
@@ -262,6 +265,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
         addToCart,
         updateItemQuantity,
         removeItem,
+        retryCart: () => void loadCart(),
         refreshCart,
         transferCart,
         clearCart,

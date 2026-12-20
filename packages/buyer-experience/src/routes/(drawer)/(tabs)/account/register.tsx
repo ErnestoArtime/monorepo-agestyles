@@ -1,3 +1,4 @@
+import { validContactEmail } from "../../../../lib/delivery-validation";
 import { AccessPanel, styles } from "../../../../components/account/access";
 import { useToast } from "@agestyles/ui-native";
 import { FormField } from "../../../../components/account/form-field";
@@ -36,7 +37,12 @@ export default function RegisterScreen() {
 
   const handleRegister = async () => {
     const normalizedEmail = email.trim().toLowerCase();
-    if (!firstName.trim() || !lastName.trim() || !normalizedEmail || password.length < 8) {
+    if (
+      !firstName.trim() ||
+      !lastName.trim() ||
+      !validContactEmail(normalizedEmail) ||
+      password.length < 8
+    ) {
       setError(
         "Ingresa tu nombre, un correo electrónico válido y una contraseña de al menos 8 caracteres.",
       );

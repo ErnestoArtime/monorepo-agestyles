@@ -1,3 +1,4 @@
+import { validContactEmail } from "../../../../lib/delivery-validation";
 import { AccessPanel, styles } from "../../../../components/account/access";
 import { useToast } from "@agestyles/ui-native";
 import { FormField } from "../../../../components/account/form-field";
@@ -31,7 +32,7 @@ export default function LoginScreen() {
 
   const handleLogin = async () => {
     const normalizedEmail = email.trim().toLowerCase();
-    if (!normalizedEmail || !password) {
+    if (!validContactEmail(normalizedEmail) || !password) {
       setError("Introduce tu correo electrónico y tu contraseña.");
       return;
     }

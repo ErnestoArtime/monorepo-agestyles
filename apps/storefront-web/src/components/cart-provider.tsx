@@ -107,22 +107,17 @@ export function CartProvider({
   useEffect(() => {
     if (!feature) return;
     let active = true;
-    void (async () => {
-      const saved = await browserStorage.getItem(STORAGE_KEY);
-      if (!saved) return;
-      try {
-        const current = await feature.refresh(saved);
-        if (!active) return;
-        // A cart already paid in Tienda must not come back as a full cart.
-        if ((current as { completed_at?: string | null }).completed_at) {
-          await browserStorage.removeItem(STORAGE_KEY);
-          return;
-        }
-        setCart(current);
-      } catch {
-        await browserStorage.removeItem(STORAGE_KEY);
-      }
-    })();
+    void feature
+      .restore()
+      .then((current) => {
+        if (active && !cartRef.current && current) setCart(current);
+      })
+      .catch(() => {
+        if (active)
+          toast.error(
+            "No se pudo recuperar el carrito. Recarga la página para volver a intentarlo.",
+          );
+      });
     return () => {
       active = false;
     };

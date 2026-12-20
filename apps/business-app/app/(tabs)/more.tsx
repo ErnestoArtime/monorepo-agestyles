@@ -18,7 +18,7 @@ export default function MoreScreen() {
   const theme = useBusinessTheme();
   const styles = createStyles(theme);
   const router = useRouter();
-  const { seller, sellers, member, request, selectSeller, logout } = useBusiness();
+  const { seller, sellers, member, request, selectSeller, logout, loading } = useBusiness();
   const unread = useOptionalNotifications()?.unreadCount ?? 0;
   const { admin } = useAdmin();
   const [purchasesSeller, setPurchasesSeller] = useState<string | null>(null);
@@ -106,6 +106,8 @@ export default function MoreScreen() {
             .map((item) => (
               <Pressable
                 key={item.id}
+                disabled={loading}
+                accessibilityState={{ busy: loading, disabled: loading }}
                 onPress={() => void switchTo(item)}
                 style={({ pressed }) => [styles.choice, pressed && { opacity: 0.65 }]}
                 accessibilityRole="button"

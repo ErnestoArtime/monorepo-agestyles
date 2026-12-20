@@ -1,3 +1,4 @@
+import { validContactEmail } from "../../../../lib/delivery-validation";
 import { AccessPanel, styles } from "../../../../components/account/access";
 import { useToast } from "@agestyles/ui-native";
 import { FormField } from "../../../../components/account/form-field";
@@ -24,7 +25,7 @@ export default function ForgotPasswordScreen() {
 
   const handleSubmit = async () => {
     const identifier = email.trim().toLowerCase();
-    if (!identifier.includes("@")) {
+    if (!validContactEmail(identifier)) {
       setError("Introduce el correo electrónico de tu cuenta.");
       return;
     }

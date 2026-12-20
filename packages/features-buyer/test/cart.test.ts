@@ -48,9 +48,12 @@ test("loadOrCreate reuses the saved cart and preserves its storage key", async (
 
 test("loadOrCreate drops an invalid saved cart before creating a regional cart", async () => {
   const cart = { id: "cart_new", region_id: "reg_us" };
-  const { feature, calls, values } = createFixture([new Error("stale cart"), { cart }], {
-    "buyer.cart": "cart_expired",
-  });
+  const { feature, calls, values } = createFixture(
+    [Object.assign(new Error("stale cart"), { status: 404 }), { cart }],
+    {
+      "buyer.cart": "cart_expired",
+    },
+  );
 
   assert.deepEqual(await feature.loadOrCreate("reg_us"), cart);
   assert.deepEqual(calls, [
@@ -130,4 +133,30 @@ test("transfer persists the cart and addOffer appends offers from two sellers", 
       body: { offer_id: "offer_seller_b", quantity: 2 },
     },
   });
+});
+
+test("a failed restore keeps the saved cart and retries without creating another", async () => {
+  for (const status of [undefined, 401, 429, 503]) {
+    const cart = { id: "cart_saved", items: [{ quantity: 3 }] };
+    const { feature, values, calls } = createFixture(
+      [Object.assign(new Error("retry"), { status }), { cart }],
+      { "buyer.cart": cart.id },
+    );
+    await assert.rejects(feature.loadOrCreate("region"));
+    assert.equal(values.get("buyer.cart"), cart.id);
+    assert.deepEqual(await feature.loadOrCreate("region"), cart);
+    assert.deepEqual(
+      calls.map((c) => c.path),
+      ["/store/carts/cart_saved", "/store/carts/cart_saved"],
+    );
+  }
+});
+test("completed carts never return as active and restoring the catalog does not create one", async () => {
+  const { feature, values, calls } = createFixture(
+    [{ cart: { id: "old", completed_at: "2026-12-20" } }],
+    { "buyer.cart": "old" },
+  );
+  assert.equal(await feature.restore(), null);
+  assert.equal(values.has("buyer.cart"), false);
+  assert.equal(calls.length, 1);
 });
