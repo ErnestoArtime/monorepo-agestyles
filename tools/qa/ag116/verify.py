@@ -2,7 +2,7 @@
 import sys, json, re, subprocess, time, unicodedata, urllib.request, xml.etree.ElementTree as ET
 from pathlib import Path
 mode=sys.argv[1]
-assert mode in ['control','treatment','checkout']
+assert mode in ['control','treatment','checkout','backend']
 SERIAL='emulator-5554'
 PKG='com.eavlabs.agestyles.buyerlab'
 def adb(*args, raw=False):
@@ -111,21 +111,24 @@ try:
     assert pid.isnumeric()
     capture('01-catalogo')
     print('Tráfico de Tienda a la API de prueba:',counts(),flush=True)
-    assert counts()['catalog']>=1 and counts()['cart']==1, 'Sin conexión real de la app al fixture'
-    for attempt in range(4):
-        if any('meridian' in label(n) for n in tree()): break
-        sh('input','swipe','505','1540','505','850','500')
-    locate('meridian')
-    capture('02-meridian')
-    tap(locate(r'\bcarrito\b'))
-    locate('meridian a2')
-    locate('meridian b2')
+    if mode=='backend':
+        tap(locate(r'\bcarrito\b'))
+    else:
+        assert counts()['catalog']>=1 and counts()['cart']==1, 'Sin conexión real de la app al fixture'
+        for attempt in range(4):
+            if any('meridian' in label(n) for n in tree()): break
+            sh('input','swipe','505','1540','505','850','500')
+        locate('meridian')
+        capture('02-meridian')
+        tap(locate(r'\bcarrito\b'))
+        locate('meridian a2')
+        locate('meridian b2')
     locate('4 articulos')
     capture('03-carrito')
     tap(locate('ir a pagar'))
     time.sleep(3)
     capture('04-entrega')
-    if mode=='checkout':
+    if mode in ('checkout','backend'):
         def press(pattern):
             for _ in range(6):
                 try:
@@ -139,8 +142,8 @@ try:
         locate('calle qa 116')
         press('continuar')
         time.sleep(2)
-        press('envio a2')
-        press('envio b2')
+        press('a2 standard shipping' if mode=='backend' else 'envio a2')
+        press('b2 standard shipping' if mode=='backend' else 'envio b2')
         capture('05-dos-envios')
         press('ir al pago')
         time.sleep(2)
@@ -151,6 +154,10 @@ try:
         capture('07-confirmacion')
         with urllib.request.urlopen('http://127.0.0.1:19081/__sequence',timeout=3) as r:
             steps=json.load(r)
+        if mode=='backend':
+            assert steps==['two-orders']
+            print('PASS: Android confirmed two actual Medusa seller orders in the isolated lab')
+            sys.exit(0)
         assert steps[:1]==['address'] and set(steps[1:3])=={'so_A2','so_B2'}
         assert steps[3:]==['collection','manual','complete'] and counts()['rejected_writes']==0
         print('PASS: Android 3+1, dos envíos, pago manual y confirmación simulados, 212 USD')

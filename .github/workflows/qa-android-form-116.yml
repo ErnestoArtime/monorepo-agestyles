@@ -10,7 +10,7 @@ permissions:
 jobs:
   lab:
     runs-on: ubuntu-24.04
-    timeout-minutes: 45
+    timeout-minutes: 60
     env:
       CI: "1"
       EXPO_NO_DOTENV: "1"
@@ -53,6 +53,9 @@ jobs:
           export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/emulator:$ANDROID_HOME/platform-tools:$PATH"
           sdkmanager --licenses < <(yes) > /dev/null
           sdkmanager --install 'emulator' 'platform-tools' 'system-images;android-36;google_apis;x86_64' 'build-tools;36.0.0' 'platforms;android-36' 'build-tools;35.0.0' 'ndk;27.1.12297006' 'cmake;3.22.1'
+      - name: Build disposable Commerce API for Android
+        if: github.ref == 'refs/heads/main'
+        run: bash tools/qa/ag116/backend.sh build
       - name: Dependencias
         run: pnpm install --frozen-lockfile --prod=false --filter @agestyles/buyer-app... --filter @agestyles/business-app... --filter monorepo-agestyles
       - name: Compilar exclusivamente para emulador y comprobar firma efímera
@@ -171,6 +174,12 @@ jobs:
           done
           echo "No se alcanzó un arranque aislado y estable. No se instala la APK." >&2
           exit 1
+      - name: Android connected to Medusa, Mercur, PostgreSQL and Redis
+        if: github.ref == 'refs/heads/main'
+        timeout-minutes: 12
+        run: |
+          export PATH="$ANDROID_HOME/platform-tools:$PATH"
+          bash tools/qa/ag116/backend.sh test
       - name: Compra simulada y borrador de entrega en Tienda (sin Medusa ni red exterior)
         timeout-minutes: 12
         run: |
