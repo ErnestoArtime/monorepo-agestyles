@@ -3236,3 +3236,9 @@ Decisiones de Ernesto: color **libre con contraste AA validado**; dirección pro
 - [Informe, hashes y capturas](AG-148-revision.md). [CI general verde](https://github.com/ErnestoArtime/monorepo-agestyles/actions/runs/50594151333). Revisar bd80f8b, 560dc55 y 2e85131 antes de publicar la API y Negocio web. Sin migración, cambio de DNS, secretos ni publicación OTA.
 - ARM64 Tienda 1.7.0 y Negocio 1.5.0 firmadas, tarjetas y alias verificados. Descargas c05fe4f. Las versiones anteriores de distribución 1.6.1 y 1.4.1 siguen disponibles. Las carpetas nativas originales se restauraron.
 - [Android 16](https://github.com/ErnestoArtime/monorepo-agestyles/actions/runs/50594151335) completó el checkout simulado. AG-149 mantiene el ensayo conjunto en rojo en el caso separado de edición manual. Pendientes prueba física y compra conectada con backend desechable.
+
+## 20 dic 2026 · AG-150, AG-149, AG-123 y AG-20
+
+- Producción b0f18a1. Antes de aplicar se guardaron referencias y volcado PostgreSQL con listado comprobado. No se ensayó la restauración. Imágenes resueltas en Compose. API por digest 90ee744c353b, salud y catálogo local/público correctos. Negocio vps-ag150 con configuración push equivalente, HTTP 200 y entrada JS coincidente. Alta web simulada interceptando escrituras. Reversión en el directorio privado ag150 y etiquetas rollback-ag150.
+- [Evidencias y alcance](design/AG-150/README.md). Selector 66eb206 y ad794b3, backend de pruebas 240edc5. La recreación de la actividad al cambiar la escala sigue pendiente en la variante normal. Sin publicación APK ni OTA.
+- Devoluciones f97e4da y e33bcc5 en main. Revisar y desplegar API, admin-gateway y Negocio juntos tras autorización. Sin movimientos monetarios automáticos.
