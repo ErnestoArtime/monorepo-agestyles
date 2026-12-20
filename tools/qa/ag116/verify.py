@@ -55,7 +55,15 @@ def enter(pattern,value):
             if any('sugerencias' in label(n) or ('municipio' in label(n) and n.get('focused')=='true') for n in tree()):
                 break
         else:
-            raise AssertionError('No se abrió el selector de municipios')
+            capture('municipio-foco-tactil')
+            print("Foco táctil no confirmado. Probando Tab desde la calle.",flush=True)
+            tap(locate('calle qa 116',True))
+            sh('input','keyevent','KEYCODE_TAB')
+            time.sleep(1)
+            capture('municipio-foco-tab')
+            focused=[(n.get('class'),bounds(n)) for n in tree() if n.get('focused')=='true']
+            print("Foco tras Tab:",focused,flush=True)
+            assert any('sugerencias' in label(n) or ('municipio' in label(n) and n.get('focused')=='true') for n in tree()), 'No se abrió el selector de municipios con Tab'
     else:
         tap(locate(pattern,True))
     sh('input','text',value.replace(' ','%s'))
