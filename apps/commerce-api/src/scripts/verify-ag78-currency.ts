@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import sharp from "sharp";
 import type { ExecArgs } from "@medusajs/framework/types";
 import type { AuthenticatedMedusaRequest, MedusaResponse } from "@medusajs/framework/http";
-import { ContainerRegistrationKeys, Modules } from "@medusajs/framework/utils";
+import { ContainerRegistrationKeys, MedusaError, Modules } from "@medusajs/framework/utils";
 import { writeExchangeRate } from "../lib/exchange-rate";
 import {
   listOfferCupPrices,
@@ -287,7 +287,13 @@ export default async function verifyAg78({ container }: ExecArgs) {
   const makeUsd = () => make(b.id, [{ title: "USD test", quantity: 1, unit_price: 12 }]);
   const usd = await makeUsd();
   await choose(usd, "usd");
-  const valid = await proof(usd, 12, "usd");
+  const attempts = await Promise.allSettled([proof(usd, 12, "usd"), proof(usd, 12, "usd")]);
+  const accepted = attempts.filter((attempt) => attempt.status === "fulfilled");
+  const duplicate = attempts.find((attempt) => attempt.status === "rejected");
+  assert.equal(accepted.length, 1, "only one concurrent submission succeeds");
+  assert.equal(duplicate?.reason?.type, MedusaError.Types.DUPLICATE_ERROR);
+  assert.equal((await payments.listForOrder(usd)).length, 1);
+  const valid = accepted[0].value;
   assert.equal(await verify(valid.id), "verified");
 
   await orders.updateOrders(usd, { status: "canceled" });
