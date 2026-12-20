@@ -84,29 +84,46 @@ function notAllowed(message: string): never {
  * or a double click can never create two open proofs for the same order.
  */
 class ManualPaymentsService extends MedusaService({ ManualPayment }) {
-  async submitPayment(raw: unknown, receiptImage?: string): Promise<ManualPaymentRecord> {
+  @InjectTransactionManager()
+  async submitPayment(
+    raw: unknown,
+    receiptImage?: string,
+    @MedusaContext() context: Context = {},
+  ): Promise<ManualPaymentRecord> {
     const input = this.runValidation(() => validateManualPaymentInput(raw));
 
-    const pending = await this.listManualPayments(
-      {
-        order_id: input.order_id,
-        seller_id: input.seller_id,
-        status: receiptImage ? ["pending", "verified"] : "pending",
-      },
-      { select: ["id"], take: 1 },
+    // Serialize submissions, including orders with no seller (NULL in the partial index).
+    // The order lock also keeps cancellation from racing the route's initial check.
+    const manager = context.transactionManager as {
+      execute(sql: string, values: string[]): Promise<{ status: string }[]>;
+    };
+    const [order] = await manager.execute(
+      'select status from "order" where id = ? and deleted_at is null for update',
+      [input.order_id],
     );
-    if (pending.length) {
+    if (!order) notFound("No se encontró el pedido.");
+    if (order.status === "canceled") notAllowed("Este pedido está cancelado.");
+
+    const existing = await this.listManualPayments(
+      { order_id: input.order_id, status: ["pending", "verified"] },
+      { select: ["id"], take: 1 },
+      context,
+    );
+    if (existing.length) {
       throw new MedusaError(
         MedusaError.Types.DUPLICATE_ERROR,
         `Order ${input.order_id} already has a pending or verified payment proof.`,
       );
     }
 
-    const created = await this.createManualPayments({
-      ...input,
-      receipt_image: receiptImage ?? null,
-      has_receipt_image: Boolean(receiptImage),
-    } as unknown as Record<string, unknown>);
+    const created = await this.createManualPayments(
+      {
+        ...input,
+        receipt_image: receiptImage ?? null,
+        has_receipt_image: Boolean(receiptImage),
+      } as unknown as Record<string, unknown>,
+      context,
+    );
     return paymentSummary(created);
   }
 

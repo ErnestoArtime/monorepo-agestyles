@@ -348,6 +348,15 @@ export default async function verifyManualPayments({ container }: ExecArgs) {
     assert.equal(verified.status, "verified");
     assert.ok(verified.reviewed_at);
 
+    // A verified payment closes the order for every proof format.
+    for (const receipt_image_base64 of [undefined, receiptBody.receipt_image_base64]) {
+      await assert.rejects(
+        () =>
+          submitProof(buyerRequest({ ...receiptBody, receipt_image_base64 }), createResponse().res),
+        { type: MedusaError.Types.DUPLICATE_ERROR },
+      );
+    }
+
     // Verifying again is idempotent; rejecting a verified proof is not allowed.
     const alreadyVerified = createResponse();
     await adminVerify(
