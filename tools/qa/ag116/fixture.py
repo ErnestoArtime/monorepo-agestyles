@@ -47,6 +47,7 @@ class Handler(BaseHTTPRequestHandler):
         if path=='/store/agestyles/catalog': calls['catalog']+=1
         self.reply(200 if path in DATA else 404, DATA.get(path,dict(message='Not in fixture')))
     def deny(self):
+        print('Solicitud bloqueada por el simulador:', self.command, urlsplit(self.path).path, flush=True)
         calls['rejected_writes']+=1
         self.reply(405,dict(message='Read only'))
     do_DELETE=do_PATCH=do_PUT=deny

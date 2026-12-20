@@ -39,12 +39,15 @@ def tap(n):
     time.sleep(1)
 def enter(pattern,value):
     if pattern=='municipio':
-        # Baseline Pixel 6 at fontScale=1: tap the field below the actual visible label.
-        labels=[n for n in tree() if n.get('class')=='android.widget.TextView' and norm(n.get('text','')).strip()=='municipio de la habana']
-        y=bounds(labels[0])[3]+70 if len(labels)==1 else 1380
-        assert 1190<y<1570
-        sh('input','tap','470',y)
-        time.sleep(1)
+        # Locate the actual combobox even when the checkout header changes height.
+        field=locate('municipio', attempts=3)
+        if field.get('class')=='android.widget.TextView':
+            candidates=[n for n in tree() if 'municipio' in label(n)
+                        and n.get('class') in ('android.view.View','android.widget.EditText')
+                        and bounds(n)[1]>=bounds(field)[3]]
+            assert candidates, 'Falta el selector de municipio bajo su etiqueta'
+            field=min(candidates,key=lambda n: bounds(n)[1])
+        tap(field)
     else:
         tap(locate(pattern,True))
     sh('input','text',value.replace(' ','%s'))
