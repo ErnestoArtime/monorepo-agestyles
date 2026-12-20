@@ -165,8 +165,7 @@ try:
     enter('direccion|calle, numero','Calle QA 116')
     enter('municipio','Playa')
     capture('municipio-entrada')
-    # The strict picker accepts an exact municipality on blur.
-    tap(locate('direccion|calle qa 116',True))
+    locate("playa")
     if 'mInputShown=true' in sh('dumpsys','input_method'): sh('input','keyevent','KEYCODE_BACK')
     time.sleep(2)
     before=counts()

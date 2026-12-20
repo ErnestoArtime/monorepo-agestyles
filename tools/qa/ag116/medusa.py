@@ -16,7 +16,7 @@ const headers={'x-publishable-api-key':process.env.EXPO_PUBLIC_MEDUSA_PUBLISHABL
 const seeded=url==='FIRST';
 fetch('http://127.0.0.1:19081'+(seeded?'/store/carts/'+cartId+'?fields=%2Bitems.*':url),
  {method:seeded?'GET':method,headers,redirect:'error',body:seeded||!body?undefined:body})
- .then(async r=>process.stdout.write(JSON.stringify([r.status,await r.json()])));
+ .then(async r=>process.stdout.write(JSON.stringify([r.status,r.headers.get("content-type")?.includes("json") ? await r.json() : {message:r.statusText}])));
 """
 class Relay(BaseHTTPRequestHandler):
     def log_message(self,*args): pass

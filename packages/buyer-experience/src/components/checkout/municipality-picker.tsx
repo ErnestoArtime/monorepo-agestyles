@@ -105,7 +105,7 @@ export function MunicipalityPicker({
               placeholderTextColor={colors.icon}
               style={[styles.input, { backgroundColor: colors.surfaceMuted, color: colors.text }]}
             />
-            <ScrollView keyboardShouldPersistTaps="handled">
+            <ScrollView style={{ flex: 1 }} keyboardShouldPersistTaps="handled">
               {options.map((city) => (
                 <Pressable
                   key={city}
@@ -148,11 +148,16 @@ const styles = StyleSheet.create({
     borderRadius: 12,
     marginBottom: 12,
   },
-  shade: { flex: 1, justifyContent: "flex-end", backgroundColor: "rgba(0,0,0,0.42)" },
+  shade: {
+    flex: 1,
+    justifyContent: "flex-start",
+    paddingHorizontal: 12,
+    backgroundColor: "rgba(0,0,0,0.42)",
+  },
   sheet: {
-    maxHeight: "90%",
-    borderTopLeftRadius: 22,
-    borderTopRightRadius: 22,
+    height: "58%",
+    maxHeight: 420,
+    borderRadius: 22,
     paddingHorizontal: 16,
     paddingTop: 8,
   },
