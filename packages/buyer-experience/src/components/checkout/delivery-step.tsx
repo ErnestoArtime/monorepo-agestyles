@@ -81,7 +81,7 @@ export function DeliveryStep({
   const colors = Colors[colorScheme ?? "light"];
   const scrollViewRef = useRef<ScrollView>(null);
   const scrollContentRef = useRef<View>(null);
-  const inputs = useRef<Partial<Record<DeliveryField, TextInput | null>>>({});
+  const inputs = useRef<Partial<Record<DeliveryField, TextInput | View | null>>>({});
   const first = useRef(validation.first);
   first.current = validation.first;
   const shown = validationAttempt > 0;

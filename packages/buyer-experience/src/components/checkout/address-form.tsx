@@ -1,3 +1,4 @@
+import { MunicipalityPicker } from "./municipality-picker";
 import { HAVANA_MUNICIPALITIES } from "@agestyles/api-client/havana";
 import { ComboBox, type MapPoint } from "@agestyles/ui-native";
 import { DeliveryLocation } from "./delivery-location";
@@ -27,7 +28,7 @@ interface AddressFormProps {
   wide?: boolean;
   validationGroup?: "shipping" | "billing";
   errors?: AddressErrors;
-  onInputRef?: (field: AddressField, node: TextInput | null) => void;
+  onInputRef?: (field: AddressField, node: TextInput | View | null) => void;
 }
 
 /** Delivery address inside La Habana: who receives it, street, municipality and phone. */
@@ -58,6 +59,10 @@ export function AddressForm({
     { color: colors.text, borderColor: colors.border, backgroundColor: colors.surfaceMuted },
   ];
 
+  const chooseCity = (value: string) => {
+    if (location && value !== city) onLocationChange?.(null);
+    onCityChange(value);
+  };
   const issueId = (name: AddressField) => `checkout-${validationGroup}-${name}-error`;
   const feedback = (name: AddressField) =>
     errors?.[name] ? (
@@ -137,24 +142,30 @@ export function AddressForm({
       {feedback("address")}
 
       <Text style={[styles.label, { color: colors.icon }]}>Municipio de La Habana</Text>
-      <ComboBox
-        value={city}
-        onChange={(value) => {
-          if (location && value !== city) onLocationChange?.(null);
-          onCityChange(value);
-        }}
-        options={HAVANA_MUNICIPALITIES}
-        maxSuggestions={HAVANA_MUNICIPALITIES.length}
-        scrollable
-        {...(Platform.OS === "web" ? autofill("address-level2") : {})}
-        strict
-        placeholder="Escribe y elige el municipio"
-        accessibilityLabel="Municipio de La Habana"
-        inputStyle={[field, border("city")]}
-        inputRef={(node) => onInputRef?.("city", node)}
-        errorId={errors?.city ? issueId("city") : undefined}
-        style={styles.comboSpace}
-      />
+      {Platform.OS === "android" ? (
+        <MunicipalityPicker
+          value={city}
+          onChange={chooseCity}
+          invalid={!!errors?.city}
+          triggerRef={(node) => onInputRef?.("city", node)}
+        />
+      ) : (
+        <ComboBox
+          value={city}
+          onChange={chooseCity}
+          options={HAVANA_MUNICIPALITIES}
+          maxSuggestions={HAVANA_MUNICIPALITIES.length}
+          scrollable
+          {...(Platform.OS === "web" ? autofill("address-level2") : {})}
+          strict
+          placeholder="Escribe y elige el municipio"
+          accessibilityLabel="Municipio de La Habana"
+          inputStyle={[field, border("city")]}
+          inputRef={(node) => onInputRef?.("city", node)}
+          errorId={errors?.city ? issueId("city") : undefined}
+          style={styles.comboSpace}
+        />
+      )}
       {feedback("city")}
     </>
   );

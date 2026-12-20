@@ -39,31 +39,24 @@ def tap(n):
     time.sleep(1)
 def enter(pattern,value):
     if pattern=='municipio':
-        # Locate the actual combobox even when the checkout header changes height.
-        for _ in range(3):
-            candidates=[n for n in tree() if 'municipio' in label(n)
-                        and n.get('class') in ('android.view.View','android.widget.EditText')]
-            assert candidates, 'Falta el selector de municipio'
-            field=max(candidates,key=lambda n: bounds(n)[1])
-            # The keyboard and pinned footer can clip the accessibility bounds.
-            # Scroll the form first instead of touching a different field underneath.
-            if bounds(field)[1]>1350 or bounds(field)[3]<=bounds(field)[1]:
-                sh('input','swipe','480','1380','480','762','550')
-                time.sleep(1)
-                continue
-            tap(field)
-            if any('sugerencias' in label(n) or ('municipio' in label(n) and n.get('focused')=='true') for n in tree()):
+        # Android opens a separate picker. Do not send keys to the address form.
+        for _ in range(4):
+            options=[n for n in tree() if 'municipio de la habana' in label(n)
+                     and n.get('clickable')=='true' and bounds(n)[3]>bounds(n)[1]]
+            if options and bounds(options[0])[3]<1440:
+                tap(options[0])
                 break
-        else:
-            capture('municipio-foco-tactil')
-            print("Foco táctil no confirmado. Probando Tab desde la calle.",flush=True)
-            tap(locate('calle qa 116',True))
-            sh('input','keyevent','KEYCODE_TAB')
+            sh('input','swipe','480','1380','480','762','550')
             time.sleep(1)
-            capture('municipio-foco-tab')
-            focused=[(n.get('class'),bounds(n)) for n in tree() if n.get('focused')=='true']
-            print("Foco tras Tab:",focused,flush=True)
-            assert any('sugerencias' in label(n) or ('municipio' in label(n) and n.get('focused')=='true') for n in tree()), 'No se abrió el selector de municipios con Tab'
+        tap(locate('buscar municipio',True))
+        sh('input','text',value)
+        time.sleep(1)
+        capture('selector')
+        matches=[n for n in tree() if norm(n.get('content-desc',''))==norm(value)
+                 and n.get('clickable')=='true' and n.get('class')!='android.widget.EditText']
+        assert len(matches)==1, 'No hay una coincidencia única en el selector'
+        tap(matches[0])
+        return
     else:
         tap(locate(pattern,True))
     sh('input','text',value.replace(' ','%s'))
