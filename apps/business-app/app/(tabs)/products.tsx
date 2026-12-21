@@ -992,7 +992,7 @@ const createStyles = (theme: ReturnType<typeof useBusinessTheme>) =>
     variantTitle: { color: theme.text, fontSize: 14, fontWeight: "600" },
     variantSku: { color: theme.muted, fontSize: 12 },
     variantAction: {
-      minHeight: 40,
+      minHeight: 44,
       minWidth: 60,
       flexDirection: "row",
       justifyContent: "center",

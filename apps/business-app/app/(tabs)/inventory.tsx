@@ -505,9 +505,9 @@ const createStyles = (theme: ReturnType<typeof useBusinessTheme>) =>
     form: { paddingHorizontal: 14, paddingBottom: 16, gap: 8 },
     chips: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
     chip: {
-      minHeight: 40,
+      minHeight: 44,
       paddingHorizontal: 14,
-      borderRadius: 20,
+      borderRadius: 22,
       borderWidth: 1,
       borderColor: theme.border,
       backgroundColor: theme.surface,

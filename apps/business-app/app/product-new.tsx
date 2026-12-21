@@ -1,3 +1,4 @@
+import { palette } from "@agestyles/design-tokens";
 import { Icon } from "@agestyles/icons";
 import { buildProductCopyDraft, type ProductCopyTone } from "@agestyles/domain/product-copy";
 import { BottomSheet, Button, Card, LargeTitle, PillGroup } from "@agestyles/ui-native";
@@ -706,7 +707,7 @@ export default function NewProductScreen() {
               accessibilityLabel="Quitar la portada"
               style={styles.chipAction}
             >
-              <Icon name="trash" size={14} color="#ffffff" />
+              <Icon name="trash" size={14} color={palette.white} />
             </Pressable>
           </View>
         </View>
@@ -760,10 +761,10 @@ export default function NewProductScreen() {
                     onPress={() => setPhotos((current) => current.filter((_, i) => i !== index))}
                     accessibilityRole="button"
                     accessibilityLabel={`Quitar la foto ${index + 1}`}
-                    hitSlop={6}
+                    hitSlop={12}
                     style={styles.thumbRemove}
                   >
-                    <Icon name="close" size={12} color="#ffffff" />
+                    <Icon name="close" size={12} color={palette.white} />
                   </Pressable>
                 </View>
               );
@@ -1549,7 +1550,7 @@ const createStyles = (theme: ReturnType<typeof useBusinessTheme>) =>
       aspectRatio: 1,
       borderRadius: 14,
       overflow: "hidden",
-      backgroundColor: "#ffffff",
+      backgroundColor: palette.white,
       borderWidth: 1,
       borderColor: theme.border,
     },
@@ -1582,15 +1583,15 @@ const createStyles = (theme: ReturnType<typeof useBusinessTheme>) =>
     },
     coverActions: { position: "absolute", right: 10, bottom: 10, flexDirection: "row", gap: 8 },
     chipAction: {
-      minHeight: 34,
-      minWidth: 34,
+      minHeight: 44,
+      minWidth: 44,
       paddingHorizontal: 12,
-      borderRadius: 17,
+      borderRadius: 22,
       alignItems: "center",
       justifyContent: "center",
       backgroundColor: "rgba(0,0,0,0.6)",
     },
-    chipActionText: { color: "#ffffff", fontSize: 13, fontWeight: "600" },
+    chipActionText: { color: palette.white, fontSize: 13, fontWeight: "600" },
     strip: { flexDirection: "row", gap: 10 },
     thumb: {
       width: 72,
@@ -1671,7 +1672,7 @@ const createStyles = (theme: ReturnType<typeof useBusinessTheme>) =>
       borderColor: theme.border,
       marginTop: 6,
     },
-    compareCutout: { backgroundColor: "#ffffff" },
+    compareCutout: { backgroundColor: palette.white },
     doneCard: { gap: 14, alignItems: "stretch" },
     doneIcon: {
       width: 48,

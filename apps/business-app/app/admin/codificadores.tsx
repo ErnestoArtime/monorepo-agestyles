@@ -888,7 +888,7 @@ const createStyles = (theme: ReturnType<typeof useBusinessTheme>) =>
     field: { gap: 6 },
     label: { color: theme.text, fontSize: 14, fontWeight: "600" },
     input: theme.field,
-    check: { flexDirection: "row", alignItems: "center", gap: 8, minHeight: 36 },
+    check: { flexDirection: "row", alignItems: "center", gap: 8, minHeight: 44 },
     inline: { flexDirection: "row", alignItems: "center", gap: 10, flexWrap: "wrap" },
     row: {
       minHeight: 60,
@@ -924,9 +924,9 @@ const createStyles = (theme: ReturnType<typeof useBusinessTheme>) =>
     pad: { padding: 14 },
     chips: { flexDirection: "row", flexWrap: "wrap", gap: 8, padding: 14 },
     chip: {
-      minHeight: 34,
+      minHeight: 44,
       paddingHorizontal: 12,
-      borderRadius: 17,
+      borderRadius: 22,
       borderWidth: 1,
       borderColor: theme.action,
       justifyContent: "center",

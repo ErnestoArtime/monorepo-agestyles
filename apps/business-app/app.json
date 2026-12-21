@@ -29,6 +29,15 @@
         {
           "locationWhenInUsePermission": "AgeStyles Negocio usa tu ubicación solo cuando pulsas «Usar mi ubicación actual» para marcar dónde está tu tienda."
         }
+      ],
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/images/splash-icon.png",
+          "imageWidth": 200,
+          "resizeMode": "contain",
+          "backgroundColor": "#000000"
+        }
       ]
     ],
     "experiments": {

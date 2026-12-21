@@ -14,7 +14,7 @@ import {
   isDefaultTemplate,
   type StoreTemplate,
 } from "@agestyles/api-client/store-template";
-import { storeAccents } from "@agestyles/design-tokens";
+import { palette, storeAccents } from "@agestyles/design-tokens";
 import { Button } from "@agestyles/ui-native";
 import { Stack } from "expo-router";
 import { useCallback, useEffect, useState } from "react";
@@ -29,7 +29,7 @@ type Response = { template: StoreTemplate; can_edit: boolean };
 
 const SAMPLE = ["Producto uno", "Producto dos", "Producto tres", "Producto cuatro"];
 /** Where «Color de mi marca» starts: the platform blue, which the store then replaces. */
-const BRAND_START = "#17283D";
+const BRAND_START = palette.nightBlue;
 
 /** The brand color's problem in Spanish, or "" when it can be used (AG-125). */
 function brandColorProblem(template: StoreTemplate): string {
