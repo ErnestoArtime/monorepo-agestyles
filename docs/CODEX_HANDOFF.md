@@ -3242,3 +3242,11 @@ Decisiones de Ernesto: color **libre con contraste AA validado**; dirección pro
 - Producción b0f18a1. Antes de aplicar se guardaron referencias y volcado PostgreSQL con listado comprobado. No se ensayó la restauración. Imágenes resueltas en Compose. API por digest 90ee744c353b, salud y catálogo local/público correctos. Negocio vps-ag150 con configuración push equivalente, HTTP 200 y entrada JS coincidente. Alta web simulada interceptando escrituras. Reversión en el directorio privado ag150 y etiquetas rollback-ag150.
 - [Evidencias y alcance](design/AG-150/README.md). Selector 66eb206 y ad794b3, backend de pruebas 240edc5. La recreación de la actividad al cambiar la escala sigue pendiente en la variante normal. Sin publicación APK ni OTA.
 - Devoluciones f97e4da y e33bcc5 en main. Revisar y desplegar API, admin-gateway y Negocio juntos tras autorización. Sin movimientos monetarios automáticos.
+
+## 2026-12-21 · Claude · AG-151 Negocio: splash, objetivos táctiles y colores
+
+- `b9e7833`: `expo-splash-screen` en `apps/business-app/app.json` con `assets/images/splash-icon.png` (logotipo de Tienda + «NEGOCIO» sobre `#000000`, 500×500, generado con Chromium a partir del splash de Tienda). Solo llega con APK nueva; una OTA no cambia el splash.
+- Objetivos táctiles a 44 px: casilla y chip de `admin/codificadores`, chip de `(tabs)/inventory`, `variantAction` de `(tabs)/products`, `chipAction` de `product-new`; quitar miniatura con `hitSlop` 12 (20 + 24). Avatares e iconos de 36–39 px no son pulsables y se dejan.
+- `product-new` y `store-template` usan `palette.white` / `palette.nightBlue` de `@agestyles/design-tokens`. Se mantienen los velos `rgba(0,0,0,.6)` sobre fotos (independientes del tema).
+- Verificación: `tsc --noEmit` de business-app 0, Prettier 3.10.1 y ESLint limpios en los archivos tocados, `node --test` 23/23, `expo config` muestra el plugin. Sin despliegue. No probado en dispositivo ni en emulador.
+- Revisión cruzada pendiente (Codex).

@@ -38,7 +38,7 @@ Estados: `pendiente` · `en curso` · `bloqueada` · `hecha · revisión pendien
 
 | ID | Tarea | Responsable | Estado | Siguiente paso |
 |---|---|---|---|---|
-| AG-151 | Negocio · splash propio, objetivos táctiles de 44 px y colores por tokens | claude | en curso (21 dic 2026 UTC) | Archivos: `apps/business-app/app.json`, `apps/business-app/assets/images/splash-icon.png`, pantallas de `apps/business-app/app` con botones menores de 44 px y `product-new.tsx`/`store-template.tsx`. El splash solo llega con APK nueva. |
+| AG-151 | Negocio · splash propio, objetivos táctiles de 44 px y colores por tokens | claude | hecha en código · revisión pendiente (21 dic 2026 UTC) | `b9e7833`. Falta APK nueva para el splash y prueba en dispositivo. Archivos: `apps/business-app/app.json`, `apps/business-app/assets/images/splash-icon.png`, pantallas de `apps/business-app/app` con botones menores de 44 px y `product-new.tsx`/`store-template.tsx`. El splash solo llega con APK nueva. |
 | AG-150 | Pagos y Negocio AG-148 | codex | desplegada · revisión pendiente | API y Negocio b0f18a1 saludables. [Evidencias](design/AG-150/README.md). |
 | AG-149 | Municipio en Entrega Android | codex | verificada en emulador | Selección con teclado corregida. Falta APK pública y validar cambio de escala fuera del experimento. |
 | AG-148 | VPS, revisión comercial, publicación APK y recorrido Android | codex | hecha · revisión pendiente | [Informe y capturas](AG-148-revision.md). APK ARM64 1.7.0 y 1.5.0 publicadas. Compra simulada confirmada. Revisar API de pagos y Negocio web antes de desplegar. AG-149 y AG-20 pendientes. |
