@@ -3296,3 +3296,13 @@ Decisiones de Ernesto: color **libre con contraste AA validado**; dirección pro
 
 - Autorizado por Ernesto. Borradas cinco imágenes antiguas de la API (`de8cbc00`, `167b25b3`, `4f5b5759`, `041269a9` y `514de184`), sin contenedores asociados, con sus etiquetas `rollback-ag146`, `rollback-ag136` y `rollback-49919295573`. Disco: de 8,3 a 20 GB libres.
 - Cron diario a las 5:25 (hora del VPS) con `tools/scripts/prune-api-images.mjs`: conserva la actual y las dos anteriores. [Reglas y cómo proteger una versión](runbooks/AG-157-imagenes-api.md). Tres pruebas, simulación sobre las imágenes reales y ejecución con el entorno de cron; todavía no ha tenido nada que borrar.
+
+## 2026-12-22 · Claude · AG-158 mensajes de error y unidades disponibles
+
+- Hallazgo de Ernesto: al pedir 2 unidades de un producto con 1, la app mostraba un error genérico. `c102856` explica la causa (stock, conexión, sesión) en Tienda, Catálogo y Negocio y limita la cantidad a las unidades de la oferta. `f3fa567` lleva el aviso a la barra de compra, porque en móvil quedaba medio tapado.
+- [CI de `c102856`](https://github.com/ErnestoArtime/monorepo-agestyles/actions/runs/50989537540) y [CI de `f3fa567`](https://github.com/ErnestoArtime/monorepo-agestyles/actions/runs/50991939244) en verde.
+- Ensayo en Chromium a 412 px con carrito simulado, solo en Tienda: límite, falta de stock, corte de red y producto añadido. Sin escrituras en producción.
+- Publicado con autorización de Ernesto: Tienda y Negocio desde `f3fa567` y Catálogo desde `c102856`, imágenes `vps-ag158`. Contenedores sanos, HTTP 200 y apertura en Chromium sin errores.
+- OTA para las huellas de 1.7.1 y 1.5.1, servidas por HTTPS: Tienda `228b29be-d387-4a6c-8350-9eb882e6b718` y Negocio `3cd53df5-6329-428e-aab7-07ac61c5ee1c`. Anteriores: `7457cfec-2dff-4976-8bf0-8b20c1b04b78` y `b6cd477a-7437-44ad-a7dc-e39836ae6725`.
+- Reversión: etiquetas `rollback-ag158` de `buyer-web`, `seller-web` y `storefront-web`, y `updates-channel.mjs rollback`. Sin cambios de API, base de datos, DNS, secretos ni APK.
+- Pendiente: recepción de la OTA en un teléfono y revisión de Codex.
