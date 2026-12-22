@@ -71,7 +71,7 @@ jobs:
         run: pnpm test
 
       - name: Verify buyer chat, delivery location and administration gateways with local synthetic upstreams
-        run: node --test tools/scripts/buyer-chat-gateway.test.mjs tools/scripts/buyer-delivery-location.test.mjs tools/scripts/admin-gateway.test.mjs
+        run: node --test tools/scripts/buyer-chat-gateway.test.mjs tools/scripts/buyer-delivery-location.test.mjs tools/scripts/admin-gateway.test.mjs tools/scripts/prune-api-images.test.mjs
 
       - name: Type-check the API, application, and shared client
         run: pnpm typecheck

@@ -3291,3 +3291,8 @@ Decisiones de Ernesto: color **libre con contraste AA validado**; dirección pro
 - **Negocio vuelve a publicarse desde `main`.** Las ramas `release/ag153-negocio`, `release/ag154-negocio` y `release/ag155-negocio` ya no hacen falta.
 - Copia PostgreSQL `pre-ag156` legible, sin ensayo de restauración. Reversión: `agestyles/commerce-api:rollback-ag156`, `agestyles/seller-web:rollback-ag156` y referencia anterior en el directorio privado ag156. Revertir antes la web y retirar la OTA que la API.
 - No se registró ninguna devolución en producción ni se abrió la pantalla con sesión de administrador.
+
+## 2026-12-22 · Claude · AG-157 limpieza de imágenes de la API
+
+- Autorizado por Ernesto. Borradas cinco imágenes antiguas de la API (`de8cbc00`, `167b25b3`, `4f5b5759`, `041269a9` y `514de184`), sin contenedores asociados, con sus etiquetas `rollback-ag146`, `rollback-ag136` y `rollback-49919295573`. Disco: de 8,3 a 20 GB libres.
+- Cron diario a las 5:25 (hora del VPS) con `tools/scripts/prune-api-images.mjs`: conserva la actual y las dos anteriores. [Reglas y cómo proteger una versión](runbooks/AG-157-imagenes-api.md). Tres pruebas, simulación sobre las imágenes reales y ejecución con el entorno de cron; todavía no ha tenido nada que borrar.
