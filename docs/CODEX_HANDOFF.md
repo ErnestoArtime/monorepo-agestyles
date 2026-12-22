@@ -3261,3 +3261,11 @@ Decisiones de Ernesto: color **libre con contraste AA validado**; dirección pro
 - Límite conocido: si el cliente cierra o recarga la app antes de reintentar, el carrito completado se descarta sin avisarle de que el pedido existe.
 - Sin desplegar. Pendiente revisión de Codex y autorización de Ernesto para la web de Tienda, Negocio y Android.
 - Operación: el enlace privado de APK del piloto OTA (Tienda y Negocio) caducó el 19 dic a las 02:39 UTC; las OTA no dependen de él. No se encontró copia automática de PostgreSQL; el último volcado previo a despliegue es del 20 dic y está en el mismo VPS (AG-02).
+
+## 2026-12-22 · Claude · AG-153 despliegue de las webs de Tienda y Negocio
+
+- Autorizado por Ernesto tras el [CI verde](https://github.com/ErnestoArtime/monorepo-agestyles/actions/runs/50951216670) de `5b34491`. Ese commit fija `plist` 5.0.1 (GHSA-rwwr-mcmf-whxp), que detenía la auditoría de CI.
+- Tienda `5b34491`, imagen `agestyles/buyer-web:vps-ag153`. Incluye AG-149. Negocio `811762f`, imagen `agestyles/business-web:vps-ag153`. Incluye AG-151.
+- **Negocio no sale de `main`:** `811762f` (rama `release/ag153-negocio`) es `5b34491` sin la interfaz de devoluciones de `e33bcc5`, porque su ruta de API no está desplegada. No publicar Negocio desde `main` antes que la API y admin-gateway de AG-20. Esa combinación pasó TypeScript y la validación de imagen, no el CI completo.
+- Antes de publicar: configuración de push, claves y API iguales a las de producción, y apertura en Chromium sin errores. Después: contenedores sanos, HTTP 200, entrada JS coincidente y nueva apertura en Chromium. No se completó ningún pedido ni se simuló un corte en la web publicada.
+- Reversión: `agestyles/buyer-web:rollback-ag153` y `agestyles/seller-web:rollback-ag153`, con los archivos del directorio privado de despliegue ag153. Sin cambios de API, base de datos, DNS, secretos, APK ni OTA.
