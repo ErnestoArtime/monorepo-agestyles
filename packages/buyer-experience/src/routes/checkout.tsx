@@ -2,7 +2,6 @@ import { Icon } from "@agestyles/icons";
 import {
   completeCart,
   listShippingOptions,
-  retrieveCart,
   type ShippingOptions,
 } from "@agestyles/api-client/store";
 import { validPoint } from "@agestyles/api-client/delivery";
@@ -28,6 +27,7 @@ import { deliveryErrors } from "../lib/delivery-validation";
 import { forgetAgentCode } from "../lib/agent-code";
 import { fieldsFromSaved, isSaved, useSavedAddresses, type AddressFields } from "../lib/addresses";
 import { placeOrder, UnconfirmedOrderError } from "../lib/place-order";
+import { isCartCompleted, pendingOrders } from "../lib/pending-order-store";
 import { rememberPurchase } from "../lib/purchase-confirmation";
 import { rememberOrderWhatsAppLinks, snapshotCartBySeller } from "../lib/order-whatsapp";
 import type { HttpTypes } from "@medusajs/types";
@@ -44,10 +44,6 @@ const STEP_LABELS: Record<CheckoutStep, string> = {
   shipping: "Envío",
   payment: "Pago",
 };
-
-// Cart whose order may exist although its confirmation never arrived. Kept outside the screen so
-// that leaving the checkout and coming back still asks for that order instead of paying again.
-let unconfirmedCartId: string | null = null;
 
 export default function CheckoutScreen() {
   const router = useRouter();
@@ -370,30 +366,28 @@ export default function CheckoutScreen() {
     }
 
     placing.current = true;
+    pendingOrders.setPlacing(true);
     let confirmed = false;
+    let unconfirmed = false;
     try {
       setLoading(true);
+      // An earlier attempt for this cart may have created the order without telling this device.
+      unconfirmed = (await pendingOrders.read())?.cartId === cart.id;
 
       const sellerSnapshots = await snapshotCartBySeller(sdk.client, cart.id);
+      await pendingOrders.save({ cartId: cart.id, customerId: customer?.id ?? null });
       const result = await placeOrder(
         {
-          isCompleted: async () =>
-            Boolean(
-              (
-                (await retrieveCart(sdk.client, cart.id)).cart as {
-                  completed_at?: string | Date | null;
-                }
-              ).completed_at,
-            ),
+          isCompleted: () => isCartCompleted(cart.id),
           pay: () =>
             sdk.store.payment.initiatePaymentSession(cart, {
               provider_id: selectedPaymentProvider,
             }),
           complete: () => completeCart(sdk.client, cart.id),
         },
-        unconfirmedCartId === cart.id,
+        unconfirmed,
       );
-      unconfirmedCartId = null;
+      if (!unconfirmed || result.type === "order_group") await pendingOrders.forget(cart.id);
       if (result.type !== "order_group") {
         toast.show(
           "No se pudo completar el pedido. Revisa los datos e inténtalo de nuevo.",
@@ -422,15 +416,17 @@ export default function CheckoutScreen() {
       }
       console.error("Failed to complete order:", err);
       if (err instanceof UnconfirmedOrderError) {
-        unconfirmedCartId = cart.id;
         toast.show(
           "Se perdió la conexión y no sabemos si el pedido quedó registrado. Pulsa «Realizar pedido» de nuevo para comprobarlo: no se duplicará.",
           "error",
         );
         return;
       }
+      // A first attempt that the server refused left no order behind.
+      if (!unconfirmed) await pendingOrders.forget(cart.id);
       toast.show("No se pudo completar el pedido. Revisa los datos e inténtalo de nuevo.", "error");
     } finally {
+      pendingOrders.setPlacing(false);
       if (confirmed) {
         // Cleanup is independent of the order result. Never suggest repeating a successful purchase.
         await Promise.allSettled([clearCart(), forgetAgentCode()]);

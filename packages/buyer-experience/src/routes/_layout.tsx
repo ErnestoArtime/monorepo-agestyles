@@ -29,6 +29,7 @@ import { useResponsive } from "../hooks/use-responsive";
 import { webContentStyle, webPageHeaderOption } from "../components/web-page-header";
 import { rememberAgentCode } from "../lib/agent-code";
 import { MaintenanceGate } from "../components/maintenance-gate";
+import { PendingOrderNotice } from "../components/pending-order-notice";
 
 export default function RootLayout() {
   // Web: hover captions from each control's accessible label (icon buttons, collapsed menu…).
@@ -180,6 +181,7 @@ function RootNavigation() {
                           />
                         </Stack>
                         <StatusBar style={colorScheme === "dark" ? "light" : "dark"} />
+                        <PendingOrderNotice />
                         <GoogleAnalytics />
                         <CookieBanner />
                       </NotificationsLayer>
