@@ -423,11 +423,6 @@ export function ProductDetail(
       ) : (
         storeRow
       )}
-      {units.note && !offersLoading ? (
-        <Text accessibilityLiveRegion="polite" style={[styles.units, { color: color.warning }]}>
-          {units.note}
-        </Text>
-      ) : null}
     </>
   ) : null;
 
@@ -440,38 +435,46 @@ export function ProductDetail(
 
   const purchaseBar =
     product && !loading && !error ? (
-      <>
-        <Stepper
-          value={quantity}
-          onChange={setQuantity}
-          min={1}
-          max={units.max === undefined ? undefined : Math.max(1, units.max)}
-        />
-        {byWhatsapp ? (
-          <Button
-            title={whatsappUrl ? "Pedir por WhatsApp" : "Esta tienda no tiene WhatsApp"}
-            onPress={() => whatsappUrl && void Linking.openURL(whatsappUrl)}
-            disabled={offersLoading || !inStock || !whatsappUrl}
-            style={styles.addButton}
+      // The note sits next to the quantity it limits: in the page it could stay hidden below the bar.
+      <View style={styles.purchase}>
+        {units.note && !offersLoading ? (
+          <Text accessibilityLiveRegion="polite" style={[styles.units, { color: color.warning }]}>
+            {units.note}
+          </Text>
+        ) : null}
+        <View style={styles.purchaseRow}>
+          <Stepper
+            value={quantity}
+            onChange={setQuantity}
+            min={1}
+            max={units.max === undefined ? undefined : Math.max(1, units.max)}
           />
-        ) : (
-          <Button
-            title={
-              offersLoading
-                ? "Comprobando…"
-                : !inStock
-                  ? "Agotado"
-                  : allInCart
-                    ? "Ya en tu carrito"
-                    : "Añadir al carrito"
-            }
-            onPress={() => void add()}
-            loading={adding}
-            disabled={offersLoading || !inStock || allInCart}
-            style={styles.addButton}
-          />
-        )}
-      </>
+          {byWhatsapp ? (
+            <Button
+              title={whatsappUrl ? "Pedir por WhatsApp" : "Esta tienda no tiene WhatsApp"}
+              onPress={() => whatsappUrl && void Linking.openURL(whatsappUrl)}
+              disabled={offersLoading || !inStock || !whatsappUrl}
+              style={styles.addButton}
+            />
+          ) : (
+            <Button
+              title={
+                offersLoading
+                  ? "Comprobando…"
+                  : !inStock
+                    ? "Agotado"
+                    : allInCart
+                      ? "Ya en tu carrito"
+                      : "Añadir al carrito"
+              }
+              onPress={() => void add()}
+              loading={adding}
+              disabled={offersLoading || !inStock || allInCart}
+              style={styles.addButton}
+            />
+          )}
+        </View>
+      </View>
     ) : null;
 
   const storeSeller = selectedOffer?.seller ?? offers[0]?.seller ?? null;
@@ -631,6 +634,8 @@ export function ProductDetail(
 
 const styles = StyleSheet.create({
   units: { fontSize: 14, fontWeight: "600" },
+  purchase: { flex: 1, minWidth: 0, gap: 8 },
+  purchaseRow: { flexDirection: "row", alignItems: "center", gap: 12 },
   screen: { flex: 1 },
   screenContent: { padding: 16, paddingBottom: 32 },
   // The sections below bring their own 16 px margins.
