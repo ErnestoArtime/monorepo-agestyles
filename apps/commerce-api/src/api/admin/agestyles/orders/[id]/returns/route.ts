@@ -10,8 +10,8 @@ import {
   confirmReturnRequestWorkflow,
   beginReceiveReturnWorkflow,
   receiveItemReturnRequestWorkflow,
-  confirmReturnReceiveWorkflow,
 } from "@medusajs/medusa/core-flows";
+import { confirmReturnReceiveWorkflow } from "@mercurjs/core/workflows";
 import { z } from "zod";
 
 const schema = z
@@ -42,6 +42,8 @@ const receive = createWorkflow("agestyles-admin-receive", function (input: Input
   });
   beginReceiveReturnWorkflow.runAsStep({ input: { return_id: ref, created_by: input.created_by } });
   receiveItemReturnRequestWorkflow.runAsStep({ input: { return_id: ref, items } });
+  // Mercur's version restocks the inventory of the store's offer; Medusa's only knows the variant's
+  // and would leave most offers without their unit back, without any error.
   confirmReturnReceiveWorkflow.runAsStep({
     input: { return_id: ref, confirmed_by: input.created_by },
   });

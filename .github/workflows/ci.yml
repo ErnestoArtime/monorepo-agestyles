@@ -70,8 +70,8 @@ jobs:
       - name: Run unit tests
         run: pnpm test
 
-      - name: Verify buyer chat and delivery location gateways with local synthetic upstreams
-        run: node --test tools/scripts/buyer-chat-gateway.test.mjs tools/scripts/buyer-delivery-location.test.mjs
+      - name: Verify buyer chat, delivery location and administration gateways with local synthetic upstreams
+        run: node --test tools/scripts/buyer-chat-gateway.test.mjs tools/scripts/buyer-delivery-location.test.mjs tools/scripts/admin-gateway.test.mjs
 
       - name: Type-check the API, application, and shared client
         run: pnpm typecheck
