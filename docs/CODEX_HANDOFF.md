@@ -3250,3 +3250,14 @@ Decisiones de Ernesto: color **libre con contraste AA validado**; dirección pro
 - `product-new` y `store-template` usan `palette.white` / `palette.nightBlue` de `@agestyles/design-tokens`. Se mantienen los velos `rgba(0,0,0,.6)` sobre fotos (independientes del tema).
 - Verificación: `tsc --noEmit` de business-app 0, Prettier 3.10.1 y ESLint limpios en los archivos tocados, `node --test` 23/23, `expo config` muestra el plugin. Sin despliegue. No probado en dispositivo ni en emulador.
 - Revisión cruzada pendiente (Codex).
+
+## 2026-12-22 · Claude · AG-152 revisión cruzada y AG-153 correcciones
+
+- Alcance: código de `e75e853`, `fe00efe`, `c7b1950`, `bd80f8b` y `2e85131`, más la finalización de carritos de Mercur y las sesiones de pago de Medusa. Lectura y pruebas locales; sin dispositivo, pedidos ni escrituras en producción.
+- Conformes: AG-144 (solo 404, 410 o carrito completado descartan la referencia), AG-145 (cotización ligada a carrito, dirección y tiendas requeridas) y AG-146 (cola en servidor y cliente). El envío de comprobantes bloquea la fila del pedido y rechaza cancelados y duplicados.
+- Hallazgo P1 en AG-143: si el pedido se crea pero se pierde la respuesta, reintentar pide otra sesión de pago y Medusa la rechaza por estar autorizada. La compra falla siempre y al recargar el carrito aparece vacío, lo que invita a repetirla. Deducido del código y reproducido con un servidor simulado, no en producción.
+- Hallazgo en AG-146: cerrar sesión durante un cambio de tienda dejaba `loading` activo y «Entrar» desactivado hasta reiniciar la app.
+- `dded05b` corrige ambos. `placeOrder` repite solo la finalización, que devuelve el mismo pedido, y tras un corte largo consulta el carrito antes de pagar. Pruebas: 32 de experiencia de compra (5 nuevas), 13 de funciones de comprador y 23 de Negocio; TypeScript, ESLint y Prettier limpios. La corrección de Negocio no tiene prueba automática.
+- Límite conocido: si el cliente cierra o recarga la app antes de reintentar, el carrito completado se descarta sin avisarle de que el pedido existe.
+- Sin desplegar. Pendiente revisión de Codex y autorización de Ernesto para la web de Tienda, Negocio y Android.
+- Operación: el enlace privado de APK del piloto OTA (Tienda y Negocio) caducó el 19 dic a las 02:39 UTC; las OTA no dependen de él. No se encontró copia automática de PostgreSQL; el último volcado previo a despliegue es del 20 dic y está en el mismo VPS (AG-02).
