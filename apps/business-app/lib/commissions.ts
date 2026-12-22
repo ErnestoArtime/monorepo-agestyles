@@ -1,3 +1,4 @@
+import { explainError } from "@agestyles/api-client/error-cause";
 export const COMMISSIONS = {
   agents: "/vendor/agestyles/sales-agents",
   rules: "/vendor/agestyles/commission-rules",
@@ -127,5 +128,5 @@ export function commissionError(cause: unknown, fallback: string) {
   }
   if (status === 403) return "Tu rol no permite hacer esta operación.";
   if (status === 404) return "No se encontró el elemento en esta tienda.";
-  return fallback;
+  return explainError(cause, fallback);
 }

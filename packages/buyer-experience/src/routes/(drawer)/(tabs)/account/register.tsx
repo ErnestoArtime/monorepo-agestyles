@@ -1,3 +1,4 @@
+import { explainError } from "@agestyles/api-client/error-cause";
 import { validContactEmail } from "../../../../lib/delivery-validation";
 import { AccessPanel, styles } from "../../../../components/account/access";
 import { useToast } from "@agestyles/ui-native";
@@ -17,7 +18,7 @@ function registrationError(error: unknown) {
   if (/identity.*already exists|already.*registered|email.*already/i.test(message)) {
     return "Ya existe una cuenta con este correo electrónico. Inicia sesión en su lugar.";
   }
-  return "No se pudo crear la cuenta. Revisa los datos e inténtalo de nuevo.";
+  return explainError(error, "No se pudo crear la cuenta. Revisa los datos e inténtalo de nuevo.");
 }
 
 export default function RegisterScreen() {

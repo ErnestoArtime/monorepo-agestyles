@@ -1,3 +1,4 @@
+import { explainError } from "@agestyles/api-client/error-cause";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import { Icon } from "@agestyles/icons";
@@ -117,8 +118,8 @@ export default function BuyerModeScreen() {
           ...Object.fromEntries(batch.map(([id, list]) => [id, list ?? []])),
         }));
       }
-    } catch {
-      if (run === generation.current) setError("No se pudo cargar la tienda.");
+    } catch (cause) {
+      if (run === generation.current) setError(explainError(cause, "No se pudo cargar la tienda."));
     } finally {
       if (run === generation.current) setLoading(false);
     }
@@ -171,8 +172,8 @@ export default function BuyerModeScreen() {
       setCart(updated);
       setQuote(null);
       setReviewRequired(false);
-    } catch {
-      setError("No se pudo añadir la oferta.");
+    } catch (cause) {
+      setError(explainError(cause, "No se pudo añadir la oferta."));
     } finally {
       setBusy(false);
     }
@@ -205,8 +206,9 @@ export default function BuyerModeScreen() {
       }
       setQuote(result.quote);
       setReviewRequired(false);
-    } catch {
-      if (run === generation.current) setError("No se pudo solicitar la cotización.");
+    } catch (cause) {
+      if (run === generation.current)
+        setError(explainError(cause, "No se pudo solicitar la cotización."));
     } finally {
       setBusy(false);
     }

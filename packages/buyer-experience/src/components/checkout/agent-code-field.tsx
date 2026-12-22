@@ -1,3 +1,4 @@
+import { explainError } from "@agestyles/api-client/error-cause";
 import { Button } from "../ui/button";
 import { Colors } from "../../constants/theme";
 import { useColorScheme } from "../../hooks/use-color-scheme";
@@ -53,8 +54,9 @@ export function AgentCodeField({ cart, onChanged }: AgentCodeFieldProps) {
         setValue(info.code);
         setOpen(true);
         await onChanged();
-      } catch {
-        if (!quiet) setError("No se pudo comprobar el código. Inténtalo de nuevo.");
+      } catch (cause) {
+        if (!quiet)
+          setError(explainError(cause, "No se pudo comprobar el código. Inténtalo de nuevo."));
       } finally {
         setBusy(false);
       }
@@ -83,8 +85,8 @@ export function AgentCodeField({ cart, onChanged }: AgentCodeFieldProps) {
       setApplied(null);
       setValue("");
       await onChanged();
-    } catch {
-      setError("No se pudo quitar el código. Inténtalo de nuevo.");
+    } catch (cause) {
+      setError(explainError(cause, "No se pudo quitar el código. Inténtalo de nuevo."));
     } finally {
       setBusy(false);
     }

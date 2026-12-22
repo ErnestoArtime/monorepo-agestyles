@@ -1,3 +1,4 @@
+import { errorCause, explainError } from "@agestyles/api-client/error-cause";
 import { validContactEmail } from "../../../../lib/delivery-validation";
 import { AccessPanel, styles } from "../../../../components/account/access";
 import { useToast } from "@agestyles/ui-native";
@@ -13,9 +14,10 @@ import { buyerHref, merchantOnboardingHref } from "../../../../config";
 
 function signInError(error: unknown) {
   const message = error instanceof Error ? error.message : "";
-  return /unauthorized|invalid.*(email|password|credential)/i.test(message)
+  return errorCause(error) === "session" ||
+    /unauthorized|invalid.*(email|password|credential)/i.test(message)
     ? "El correo y la contraseña no coinciden. Inténtalo de nuevo."
-    : "No se pudo iniciar sesión. Revisa tus datos e inténtalo de nuevo.";
+    : explainError(error, "No se pudo iniciar sesión. Revisa tus datos e inténtalo de nuevo.");
 }
 
 export default function LoginScreen() {

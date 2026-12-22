@@ -1,3 +1,4 @@
+import { apiMessage, explainError } from "@agestyles/api-client/error-cause";
 import { Button, useToast, useUiTheme } from "@agestyles/ui-native";
 import React, { useState } from "react";
 import { StyleSheet, Text, TextInput, View } from "react-native";
@@ -31,8 +32,16 @@ export function CartCoupon({ appliedCode }: { appliedCode: string | null }) {
       setCode("");
       toast.show(method === "POST" ? "Cupón aplicado." : "Cupón eliminado.", "success");
     } catch (cause) {
-      const text = cause instanceof Error && cause.message ? cause.message : "";
-      toast.show(text || "No se pudo actualizar el cupón. Inténtalo de nuevo.", "error");
+      toast.show(
+        apiMessage(cause) ??
+          explainError(
+            cause,
+            method === "POST"
+              ? "No se pudo aplicar el cupón. Comprueba que esté bien escrito y siga vigente."
+              : "No se pudo quitar el cupón. Inténtalo de nuevo.",
+          ),
+        "error",
+      );
     } finally {
       setBusy(false);
     }

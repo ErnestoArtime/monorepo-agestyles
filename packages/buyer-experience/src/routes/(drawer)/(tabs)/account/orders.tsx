@@ -1,3 +1,4 @@
+import { explainError } from "@agestyles/api-client/error-cause";
 import { Button } from "../../../../components/ui/button";
 import { Colors } from "../../../../constants/theme";
 import { useCustomer } from "../../../../context/customer-context";
@@ -27,8 +28,13 @@ export default function OrdersScreen() {
     try {
       const result = await listBuyerOrderGroups(sdk.client);
       setOrders(result.order_groups);
-    } catch {
-      setError("No se pudieron cargar tus compras. Verifica tu conexión e inténtalo de nuevo.");
+    } catch (cause) {
+      setError(
+        explainError(
+          cause,
+          "No se pudieron cargar tus compras. Verifica tu conexión e inténtalo de nuevo.",
+        ),
+      );
     } finally {
       setLoading(false);
       setRefreshing(false);

@@ -1,3 +1,4 @@
+import { explainError } from "@agestyles/api-client/error-cause";
 import { palette, colors as tokens } from "@agestyles/design-tokens";
 import { useSectionHeader } from "../../../../components/use-section-header";
 import { HAVANA_COUNTRY_CODE } from "@agestyles/api-client/havana";
@@ -430,8 +431,11 @@ function ProfileSection({ styles }: { styles: ReturnType<typeof createStyles> })
     try {
       await updateProfile({ firstName, lastName, phone });
       toast.show("Datos personales guardados");
-    } catch {
-      toast.show("No se pudieron guardar tus datos. Inténtalo de nuevo.", "error");
+    } catch (cause) {
+      toast.show(
+        explainError(cause, "No se pudieron guardar tus datos. Inténtalo de nuevo."),
+        "error",
+      );
     } finally {
       setSaving(false);
     }
@@ -548,8 +552,11 @@ function AddressesSection({
       });
       setEditing(null);
       toast.show("Dirección guardada");
-    } catch {
-      toast.show("No se pudo guardar la dirección. Inténtalo de nuevo.", "error");
+    } catch (cause) {
+      toast.show(
+        explainError(cause, "No se pudo guardar la dirección. Inténtalo de nuevo."),
+        "error",
+      );
     } finally {
       setSaving(false);
     }
@@ -560,8 +567,11 @@ function AddressesSection({
     try {
       await book.remove(item.id);
       toast.show("Dirección eliminada");
-    } catch {
-      toast.show("No se pudo eliminar la dirección. Vuelve a intentarlo.", "error");
+    } catch (cause) {
+      toast.show(
+        explainError(cause, "No se pudo eliminar la dirección. Vuelve a intentarlo."),
+        "error",
+      );
     }
   };
 

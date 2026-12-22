@@ -16,6 +16,7 @@ export type RawOffer = {
   prices?: { currency_code: string; amount: number }[];
   calculated_price?: { calculated_amount: number; currency_code: string };
   in_stock?: boolean;
+  inventory_quantity?: number;
 };
 
 export type QuickViewOffer = {
@@ -29,6 +30,8 @@ export type QuickViewOffer = {
   amount: number;
   currency: string;
   inStock: boolean;
+  /** Units on sale; null when the store does not say. */
+  available: number | null;
 };
 
 export type VariantChoice = { variantId: string; title: string; offer: QuickViewOffer };
@@ -95,6 +98,7 @@ export function toQuickViewOffers(offers: RawOffer[], currency: string): QuickVi
       // The API only reports the stock projection when asked; absent means "not exposed",
       // never "sold out".
       inStock: offer.in_stock !== false,
+      available: offer.inventory_quantity ?? null,
     });
   }
   return result;
@@ -185,7 +189,13 @@ export function priceRange(offers: QuickViewOffer[]): { min: number; max: number
 
 export const MAX_QUANTITY = 10;
 
-export function clampQuantity(value: number): number {
+/** Units of an offer that can still be added, counting the ones already in the cart. */
+export function unitsToAdd(offer: QuickViewOffer | null, inCart = 0): number {
+  const left = offer?.available == null ? MAX_QUANTITY : offer.available - inCart;
+  return Math.min(Math.max(left, 0), MAX_QUANTITY);
+}
+
+export function clampQuantity(value: number, max = MAX_QUANTITY): number {
   if (!Number.isFinite(value)) return 1;
-  return Math.min(Math.max(Math.trunc(value), 1), MAX_QUANTITY);
+  return Math.max(1, Math.min(Math.trunc(value), max));
 }

@@ -1,3 +1,4 @@
+import { explainError } from "@agestyles/api-client/error-cause";
 import { useState } from "react";
 import { Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { router } from "expo-router";
@@ -182,8 +183,8 @@ export default function CatalogImportScreen() {
           .filter((entry) => entry.error)
           .map((entry) => `Fila ${entry.row.rowNumber}: ${entry.error}`),
       );
-    } catch {
-      setError("No se pudo consultar el catálogo de esta tienda.");
+    } catch (cause) {
+      setError(explainError(cause, "No se pudo consultar el catálogo de esta tienda."));
     } finally {
       setPreviewing(false);
     }

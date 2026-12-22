@@ -1,3 +1,4 @@
+import { explainError } from "@agestyles/api-client/error-cause";
 import { Platform, Share } from "react-native";
 
 export type MovementType = "alta" | "baja" | "venta" | "ajuste";
@@ -105,5 +106,5 @@ export function movementErrorMessage(cause: unknown, fallback: string) {
   }
   if (status === 403) return "Tu rol no permite registrar movimientos de inventario.";
   if (status === 404) return "No se encontró ese artículo o ubicación en tu tienda.";
-  return fallback;
+  return explainError(cause, fallback);
 }

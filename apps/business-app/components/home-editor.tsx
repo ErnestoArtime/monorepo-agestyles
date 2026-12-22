@@ -1,3 +1,4 @@
+import { explainError } from "@agestyles/api-client/error-cause";
 import { mediaVariant } from "@agestyles/api-client/media";
 import { useNotice } from "../hooks/use-notice";
 import { BottomSheet, Button, ConfirmDialog, PillGroup } from "@agestyles/ui-native";
@@ -210,8 +211,10 @@ export function HomeEditor({
       const { files } = await adminUpload(form);
       if (!files[0]?.url) throw new Error("upload");
       setEditing({ ...editing, image_url: files[0].url });
-    } catch {
-      setError("No se pudo subir la imagen. Revisa la conexión y prueba otra vez.");
+    } catch (cause) {
+      setError(
+        explainError(cause, "No se pudo subir la imagen. Revisa la conexión y prueba otra vez."),
+      );
     } finally {
       setUploading(false);
     }

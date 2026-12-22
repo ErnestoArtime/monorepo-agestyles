@@ -1,3 +1,4 @@
+import { explainError } from "@agestyles/api-client/error-cause";
 import { palette } from "@agestyles/design-tokens";
 import { Icon } from "@agestyles/icons";
 import { buildProductCopyDraft, type ProductCopyTone } from "@agestyles/domain/product-copy";
@@ -472,8 +473,13 @@ export default function NewProductScreen() {
         );
         setError("Sin conexión. Las fotos se subirán solas cuando vuelva la red.");
       }
-    } catch {
-      setError("No se pudo preparar o subir la foto. Revisa la conexión y prueba otra vez.");
+    } catch (cause) {
+      setError(
+        explainError(
+          cause,
+          "No se pudo preparar o subir la foto. Revisa la conexión y prueba otra vez.",
+        ),
+      );
     } finally {
       setPreparing(false);
     }

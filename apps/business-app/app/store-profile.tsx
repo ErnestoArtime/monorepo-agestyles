@@ -1,3 +1,4 @@
+import { explainError } from "@agestyles/api-client/error-cause";
 import { mediaVariant } from "@agestyles/api-client/media";
 import { useNotice } from "../hooks/use-notice";
 import { Button } from "@agestyles/ui-native";
@@ -52,8 +53,8 @@ export default function StoreProfileScreen() {
       setDescription(data.seller.description ?? "");
       setLogo(data.seller.logo);
       setBanner(data.seller.banner);
-    } catch {
-      setError("No se pudo cargar el perfil de la tienda.");
+    } catch (cause) {
+      setError(explainError(cause, "No se pudo cargar el perfil de la tienda."));
     } finally {
       setLoading(false);
     }
@@ -92,8 +93,10 @@ export default function StoreProfileScreen() {
       if (!files[0]?.url) throw new Error("upload");
       if (kind === "logo") setLogo(files[0].url);
       else setBanner(files[0].url);
-    } catch {
-      setError("No se pudo subir la imagen. Revisa la conexión y prueba otra vez.");
+    } catch (cause) {
+      setError(
+        explainError(cause, "No se pudo subir la imagen. Revisa la conexión y prueba otra vez."),
+      );
     } finally {
       setBusy("");
     }
@@ -111,8 +114,8 @@ export default function StoreProfileScreen() {
       );
       setProfile(data.seller);
       setNotice("Perfil guardado.");
-    } catch {
-      setError("No se pudo guardar el perfil. Prueba otra vez.");
+    } catch (cause) {
+      setError(explainError(cause, "No se pudo guardar el perfil. Prueba otra vez."));
     } finally {
       setBusy("");
     }

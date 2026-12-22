@@ -1,3 +1,4 @@
+import { explainError } from "@agestyles/api-client/error-cause";
 import { validContactEmail } from "../../../../lib/delivery-validation";
 import { AccessPanel, styles } from "../../../../components/account/access";
 import { useToast } from "@agestyles/ui-native";
@@ -35,8 +36,13 @@ export default function ForgotPasswordScreen() {
       // The server answers the same way whether or not the account exists.
       await sdk.auth.resetPassword("customer", "emailpass", { identifier });
       setSent(true);
-    } catch {
-      setError("No se pudo enviar la solicitud. Revisa tu conexión e inténtalo de nuevo.");
+    } catch (cause) {
+      setError(
+        explainError(
+          cause,
+          "No se pudo enviar la solicitud. Revisa tu conexión e inténtalo de nuevo.",
+        ),
+      );
     } finally {
       setLoading(false);
     }

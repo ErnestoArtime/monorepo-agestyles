@@ -1,3 +1,4 @@
+import { explainError } from "@agestyles/api-client/error-cause";
 import { OperationSummary } from "../../components/operation-summary";
 import { ManagementPager, ManagementPanel } from "../../components/management-list";
 import { useNotice } from "../../hooks/use-notice";
@@ -133,8 +134,9 @@ export default function OrdersScreen() {
       setLocations(choices);
       setLocationId(choices.length === 1 ? choices[0].id : "");
       setSelectedOrder(detail);
-    } catch {
-      if (storeScope.current === sellerId) setError("No se pudo abrir el pedido.");
+    } catch (cause) {
+      if (storeScope.current === sellerId)
+        setError(explainError(cause, "No se pudo abrir el pedido."));
     } finally {
       if (storeScope.current === sellerId) setDetailLoading(false);
     }
@@ -171,8 +173,9 @@ export default function OrdersScreen() {
         `Pedido ${selectedOrder.display_id ?? selectedOrder.id.slice(-6)}: preparación iniciada.`,
       );
       await refreshAfterChange(selectedOrder);
-    } catch {
-      if (storeScope.current === sellerId) setError("No se pudo preparar el pedido.");
+    } catch (cause) {
+      if (storeScope.current === sellerId)
+        setError(explainError(cause, "No se pudo preparar el pedido."));
     } finally {
       if (storeScope.current === sellerId) setFulfilling(false);
     }
@@ -207,8 +210,9 @@ export default function OrdersScreen() {
       };
       setNotice(labels[action]);
       await refreshAfterChange(selectedOrder);
-    } catch {
-      if (storeScope.current === sellerId) setError("No se pudo actualizar la etapa del pedido.");
+    } catch (cause) {
+      if (storeScope.current === sellerId)
+        setError(explainError(cause, "No se pudo actualizar la etapa del pedido."));
     } finally {
       if (storeScope.current === sellerId) setFulfilling(false);
     }

@@ -7,12 +7,12 @@ import { formatPrice } from "@/lib/catalog-format";
 import { gaEvent } from "@/lib/google-analytics";
 import { trackProductEvent } from "@/lib/product-events";
 import {
-  MAX_QUANTITY,
   clampQuantity,
   defaultSelection,
   groupBySeller,
   offerFor,
   selectSeller,
+  unitsToAdd,
   type QuickViewData,
   type Selection,
 } from "@/lib/quick-view-model";
@@ -35,9 +35,16 @@ export function PurchasePanel({
   const cart = useCart();
   const sellers = useMemo(() => groupBySeller(data.offers), [data.offers]);
   const [selection, setSelection] = useState<Selection | null>(() => defaultSelection(sellers));
-  const [quantity, setQuantity] = useState(1);
+  const [wanted, setQuantity] = useState(1);
 
   const offer = offerFor(sellers, selection);
+  const inCart = (cart.cart?.items ?? []).reduce(
+    (sum, item) => sum + (offer && item.metadata?.offer_id === offer.id ? item.quantity : 0),
+    0,
+  );
+  const max = unitsToAdd(offer, inCart);
+  const allInCart = Boolean(offer?.inStock && inCart && !max);
+  const quantity = clampQuantity(wanted, max);
   const seller = sellers.find((item) => item.id === selection?.sellerId);
   const cup = offer ? formatCupEquivalent(offer.amount, offer.currency, data.cupRate) : null;
   const cupSource = cup ? rateSourceLine(data.cupRate) : null;
@@ -161,7 +168,7 @@ export function PurchasePanel({
           <button
             type="button"
             disabled={quantity <= 1}
-            onClick={() => setQuantity((value) => clampQuantity(value - 1))}
+            onClick={() => setQuantity(clampQuantity(quantity - 1, max))}
             aria-label="Quitar una unidad"
           >
             <Icon name="minus" size={14} />
@@ -169,8 +176,8 @@ export function PurchasePanel({
           <span aria-live="polite">{quantity}</span>
           <button
             type="button"
-            disabled={quantity >= MAX_QUANTITY}
-            onClick={() => setQuantity((value) => clampQuantity(value + 1))}
+            disabled={quantity >= max}
+            onClick={() => setQuantity(clampQuantity(quantity + 1, max))}
             aria-label="Añadir una unidad"
           >
             <Icon name="plus" size={14} />
@@ -180,10 +187,16 @@ export function PurchasePanel({
           <button
             type="button"
             className="btn btn-primary grow"
-            disabled={!offer || !offer.inStock || cart.busy}
+            disabled={!offer || !offer.inStock || allInCart || cart.busy}
             onClick={() => void add()}
           >
-            {!offer?.inStock ? "Agotado" : cart.busy ? "Agregando…" : "Agregar al carrito"}
+            {!offer?.inStock
+              ? "Agotado"
+              : allInCart
+                ? "Ya en tu carrito"
+                : cart.busy
+                  ? "Agregando…"
+                  : "Agregar al carrito"}
           </button>
         ) : (
           <a className="btn btn-primary grow" href={buyerAppUrl}>
@@ -195,6 +208,17 @@ export function PurchasePanel({
       {offer && !offer.inStock ? (
         <p className="purchase-note">
           Esta tienda no tiene unidades ahora. Prueba con otra tienda o variante.
+        </p>
+      ) : allInCart ? (
+        <p className="purchase-note" aria-live="polite">
+          {inCart === 1
+            ? "Ya tienes en el carrito la única unidad disponible."
+            : "Ya tienes en el carrito todas las unidades disponibles."}
+        </p>
+      ) : offer?.available != null && max <= 5 ? (
+        <p className="purchase-note" aria-live="polite">
+          {max === 1 ? "Solo queda 1 unidad" : `Solo quedan ${max} unidades`}
+          {inCart ? " más." : "."}
         </p>
       ) : null}
     </div>

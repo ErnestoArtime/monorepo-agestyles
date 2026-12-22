@@ -1,5 +1,11 @@
 "use client";
 
+import {
+  apiMessage,
+  errorCause,
+  explainError,
+  isStockError,
+} from "@agestyles/api-client/error-cause";
 import { Toaster, toast } from "sonner";
 import Medusa from "@medusajs/js-sdk";
 import type { HttpTypes } from "@medusajs/types";
@@ -66,13 +72,16 @@ const browserStorage = {
   },
 };
 
-/** Spanish text for a failed cart call; never the raw backend message. */
+/** What happened with a failed cart call; library errors in English are never shown. */
 function cartErrorMessage(error: unknown): string {
-  const status = (error as { status?: number } | null)?.status;
-  if (status && status >= 400 && status < 500) {
-    return "Esta opción ya no está disponible o no quedan suficientes unidades.";
+  if (isStockError(error)) {
+    return "La tienda no tiene tantas unidades de este producto. Tu carrito sigue igual.";
   }
-  return "No se pudo actualizar el carrito. Revisa tu conexión e inténtalo de nuevo.";
+  const text = apiMessage(error);
+  if (text) return text;
+  return errorCause(error) === "refused"
+    ? "Esta opción ya no está disponible. Actualiza la página para ver las actuales."
+    : explainError(error, "No se pudo actualizar el carrito. Inténtalo de nuevo.");
 }
 
 export function CartProvider({

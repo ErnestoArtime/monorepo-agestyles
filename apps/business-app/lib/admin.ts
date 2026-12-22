@@ -1,3 +1,4 @@
+import { apiMessage, explainError } from "@agestyles/api-client/error-cause";
 import type { BadgeTone } from "@agestyles/ui-native";
 
 /** Spanish labels and formatting for the marketplace administration (AG-32). */
@@ -70,7 +71,7 @@ export function adminError(cause: unknown, fallback: string) {
   if (status === 403 && message && /plan de tu tienda|^Tu plan /.test(message)) return message;
   if (status === 403) return "Tu cuenta no tiene permiso para esta operación.";
   if (status === 404) return "No se encontró el elemento.";
-  return fallback;
+  return explainError(cause, fallback);
 }
 
 /**
@@ -78,11 +79,7 @@ export function adminError(cause: unknown, fallback: string) {
  * fix. Anything else gets the generic message.
  */
 export function serverMessage(cause: unknown, fallback: string) {
-  const status = (cause as { status?: number })?.status;
-  const message = (cause as { message?: string })?.message;
-  if ((status === 400 || status === 409) && message && /[áéíóúñ¿]|^[A-Z]/.test(message))
-    return message;
-  return adminError(cause, fallback);
+  return apiMessage(cause) ?? adminError(cause, fallback);
 }
 
 /** Address of Negocio where an invited administrator accepts the invitation. */

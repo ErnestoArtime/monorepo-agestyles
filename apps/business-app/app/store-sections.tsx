@@ -1,3 +1,4 @@
+import { explainError } from "@agestyles/api-client/error-cause";
 import { mediaVariant } from "@agestyles/api-client/media";
 import { useNotice } from "../hooks/use-notice";
 import { Button } from "@agestyles/ui-native";
@@ -58,8 +59,8 @@ export default function StoreSectionsScreen() {
       setProducts(data.products ?? []);
       setCanEdit(data.can_edit);
       setDirty(false);
-    } catch {
-      setError("No se pudieron cargar las secciones.");
+    } catch (cause) {
+      setError(explainError(cause, "No se pudieron cargar las secciones."));
     } finally {
       setLoading(false);
     }

@@ -1,3 +1,4 @@
+import { errorCause, explainError } from "@agestyles/api-client/error-cause";
 import { Button } from "@agestyles/ui-native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { Link, useLocalSearchParams } from "expo-router";
@@ -33,13 +34,13 @@ async function signIn(email: string, password: string) {
 function accountError(cause: unknown, mode: AccountMode) {
   const message = cause instanceof Error ? cause.message : "";
   if (mode === "login") {
-    return /unauthorized|invalid/i.test(message)
+    return errorCause(cause) === "session" || /unauthorized|invalid/i.test(message)
       ? "El correo y la contraseña no coinciden. Inténtalo de nuevo."
-      : "No se pudo iniciar sesión. Revisa tus datos e inténtalo de nuevo.";
+      : explainError(cause, "No se pudo iniciar sesión. Revisa tus datos e inténtalo de nuevo.");
   }
   return /exist/i.test(message)
     ? "Ya hay una cuenta con ese correo. Entra con «Ya tengo cuenta»."
-    : "No se pudo crear la cuenta. Revisa tus datos e inténtalo de nuevo.";
+    : explainError(cause, "No se pudo crear la cuenta. Revisa tus datos e inténtalo de nuevo.");
 }
 
 const endpoint = "/store/agestyles/store-application";

@@ -1,4 +1,6 @@
-import { addErrorMessage } from "../lib/cart-error";
+import { explainError, isStockError } from "@agestyles/api-client/error-cause";
+import { addErrorMessage, unitsLeft } from "../lib/cart-error";
+import { cardQuantity } from "../lib/card-quantity";
 import { ProductImageSlider } from "./product-image-slider";
 import { ProductSkeleton } from "./product-skeleton";
 import { ShareButton } from "./share-button";
@@ -65,7 +67,7 @@ export function ProductDetail(
   const { color } = useUiTheme();
   const reduced = useReducedMotion();
   const router = useRouter();
-  const { addToCart } = useCart();
+  const { cart, addToCart } = useCart();
   const { selectedRegion } = useRegion();
   const money = useCurrency();
   const productId = props.productId;
@@ -85,7 +87,9 @@ export function ProductDetail(
   // Until the stores' offers arrive the availability is unknown, not «Agotado».
   const [offersLoading, setOffersLoading] = useState(true);
   const [offerId, setOfferId] = useState<string>();
-  const [quantity, setQuantity] = useState(1);
+  const [wanted, setQuantity] = useState(1);
+  /** Reads the offers again after the store turned out to have fewer units than shown. */
+  const [offersRevision, refreshOffers] = useState(0);
   const [loading, setLoading] = useState(true);
   const [purchaseError, setPurchaseError] = useState("");
   const [adding, setAdding] = useState(false);
@@ -115,8 +119,8 @@ export function ProductDetail(
         }
       });
       setSelectedOptions(initial);
-    } catch {
-      setError("No se pudo cargar el producto. Inténtalo de nuevo.");
+    } catch (cause) {
+      setError(explainError(cause, "No se pudo cargar el producto. Inténtalo de nuevo."));
     } finally {
       setLoading(false);
     }
@@ -161,8 +165,12 @@ export function ProductDetail(
         if (active)
           setOffers(list.filter((offer) => offer.available_quantity !== 0 && offer.price));
       })
-      .catch(() => {
-        if (active) globalToast.show("No se pudieron cargar las ofertas de las tiendas", "error");
+      .catch((cause) => {
+        if (active)
+          globalToast.show(
+            explainError(cause, "No se pudo comprobar qué tiendas lo venden. Inténtalo de nuevo."),
+            "error",
+          );
       })
       .finally(() => {
         if (active) setOffersLoading(false);
@@ -170,7 +178,7 @@ export function ProductDetail(
     return () => {
       active = false;
     };
-  }, [product, regionId, variantId, initialVariantId, initialOfferId, globalToast]);
+  }, [product, regionId, variantId, initialVariantId, initialOfferId, globalToast, offersRevision]);
 
   // Anonymous view, once per seller that offers this product (AG-59): each
   // store's traffic is its own. Fires when the offers arrive, not on every
@@ -227,6 +235,14 @@ export function ProductDetail(
   // A store that only shows its catalog takes orders by WhatsApp instead of the cart (AG-80).
   const orderStore = useStoreDirectory().get(selectedOffer?.seller.id ?? "");
   const byWhatsapp = orderStore?.sales_mode === "catalog_whatsapp";
+  const units = unitsLeft(
+    selectedOffer?.available_quantity,
+    byWhatsapp || !selectedOffer
+      ? 0
+      : cardQuantity(cart?.items, productId ?? "", selectedOffer.id).quantity,
+  );
+  const allInCart = units.max === 0;
+  const quantity = Math.max(1, Math.min(wanted, units.max ?? wanted));
   const whatsappUrl =
     byWhatsapp && product && selectedOffer
       ? buildCatalogOrderUrl({
@@ -246,7 +262,9 @@ export function ProductDetail(
   async function add() {
     if (!selectedOffer) {
       globalToast.show(
-        showOptions ? "Selecciona todas las opciones" : "Variante no disponible",
+        showOptions
+          ? "Elige una opción disponible antes de añadirlo al carrito."
+          : "Ninguna tienda tiene unidades de este producto ahora mismo.",
         "error",
       );
       return;
@@ -274,6 +292,7 @@ export function ProductDetail(
       await addToCart(selectedOffer.id, quantity);
       if (props.layout === "sheet") props.onClose();
     } catch (err) {
+      if (isStockError(err)) refreshOffers((revision) => revision + 1);
       if (props.layout === "sheet") setPurchaseError(addErrorMessage(err, quantity));
     } finally {
       setAdding(false);
@@ -404,6 +423,11 @@ export function ProductDetail(
       ) : (
         storeRow
       )}
+      {units.note && !offersLoading ? (
+        <Text accessibilityLiveRegion="polite" style={[styles.units, { color: color.warning }]}>
+          {units.note}
+        </Text>
+      ) : null}
     </>
   ) : null;
 
@@ -417,7 +441,12 @@ export function ProductDetail(
   const purchaseBar =
     product && !loading && !error ? (
       <>
-        <Stepper value={quantity} onChange={setQuantity} min={1} />
+        <Stepper
+          value={quantity}
+          onChange={setQuantity}
+          min={1}
+          max={units.max === undefined ? undefined : Math.max(1, units.max)}
+        />
         {byWhatsapp ? (
           <Button
             title={whatsappUrl ? "Pedir por WhatsApp" : "Esta tienda no tiene WhatsApp"}
@@ -427,10 +456,18 @@ export function ProductDetail(
           />
         ) : (
           <Button
-            title={offersLoading ? "Comprobando…" : inStock ? "Añadir al carrito" : "Agotado"}
+            title={
+              offersLoading
+                ? "Comprobando…"
+                : !inStock
+                  ? "Agotado"
+                  : allInCart
+                    ? "Ya en tu carrito"
+                    : "Añadir al carrito"
+            }
             onPress={() => void add()}
             loading={adding}
-            disabled={offersLoading || !inStock}
+            disabled={offersLoading || !inStock || allInCart}
             style={styles.addButton}
           />
         )}
@@ -527,7 +564,7 @@ export function ProductDetail(
       <BottomSheet compactHeader visible={!!props.productId} onClose={onClose} footer={purchaseBar}>
         <ConfirmDialog
           visible={!!purchaseError}
-          title="Revisa tu selección"
+          title="No se añadió al carrito"
           message={purchaseError}
           tone="error"
           primary={{ label: "Entendido", onPress: () => setPurchaseError("") }}
@@ -593,6 +630,7 @@ export function ProductDetail(
 }
 
 const styles = StyleSheet.create({
+  units: { fontSize: 14, fontWeight: "600" },
   screen: { flex: 1 },
   screenContent: { padding: 16, paddingBottom: 32 },
   // The sections below bring their own 16 px margins.

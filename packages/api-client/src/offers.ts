@@ -1,6 +1,6 @@
-import type { Money, ProductOffer } from "@agestyles/domain/catalog"
-import { listStoreOffers, type StoreOffer } from "./store"
-import type { StoreClient } from "./transport"
+import type { Money, ProductOffer } from "@agestyles/domain/catalog";
+import { listStoreOffers, type StoreOffer } from "./store";
+import type { StoreClient } from "./transport";
 
 /**
  * Store API offer projection for buyers.
@@ -13,56 +13,52 @@ import type { StoreClient } from "./transport"
  */
 
 export type ProductOfferPage = {
-  offers: ProductOffer[]
-  count: number
-  limit: number
-  offset: number
-}
+  offers: ProductOffer[];
+  count: number;
+  limit: number;
+  offset: number;
+};
 
 export type ProductOfferOptions = {
-  productId?: string
-  variantId?: string
-  regionId?: string
-  currencyCode?: string
-  availableQuantity?: number | null
-}
+  productId?: string;
+  variantId?: string;
+  regionId?: string;
+  currencyCode?: string;
+  availableQuantity?: number | null;
+};
 
-function selectPrice(
-  offer: StoreOffer,
-  currencyCode?: string,
-): Money | null {
-  if (offer.calculated_price && (!currencyCode || offer.calculated_price.currency_code === currencyCode)) {
+function selectPrice(offer: StoreOffer, currencyCode?: string): Money | null {
+  if (
+    offer.calculated_price &&
+    (!currencyCode || offer.calculated_price.currency_code === currencyCode)
+  ) {
     return {
       amount: Number(offer.calculated_price.calculated_amount),
       currency_code: offer.calculated_price.currency_code,
-    }
+    };
   }
-  if (!offer.prices?.length) return null
+  if (!offer.prices?.length) return null;
   const match = currencyCode
     ? offer.prices.find((price) => price.currency_code === currencyCode)
-    : offer.prices[0]
-  if (!match) return null
+    : offer.prices[0];
+  if (!match) return null;
   return {
     amount: Number(match.amount),
     currency_code: match.currency_code,
-  }
+  };
 }
 
 export function toProductOffer(
   offer: StoreOffer,
-  {
-    productId,
-    currencyCode,
-    availableQuantity,
-  }: ProductOfferOptions = {},
+  { productId, currencyCode, availableQuantity }: ProductOfferOptions = {},
 ): ProductOffer {
-  const sellerId = offer.seller?.id ?? offer.seller_id
+  const sellerId = offer.seller?.id ?? offer.seller_id;
   const stock =
     availableQuantity !== undefined
       ? availableQuantity
       : offer.in_stock === false
         ? 0
-        : null
+        : (offer.inventory_quantity ?? null);
   return {
     id: offer.id,
     product_id: productId ?? offer.product_id,
@@ -83,20 +79,24 @@ export function toProductOffer(
     compare_at_price: null,
     available_quantity: stock,
     is_active: true,
-  }
+  };
 }
 
 export async function listProductOffers(
   client: StoreClient,
-  { productId, variantId, regionId, currencyCode, limit = 100 }: ProductOfferOptions & { limit?: number } = {},
+  {
+    productId,
+    variantId,
+    regionId,
+    currencyCode,
+    limit = 100,
+  }: ProductOfferOptions & { limit?: number } = {},
 ): Promise<ProductOfferPage> {
-  const page = await listStoreOffers(client, { productId, variantId, regionId, limit })
+  const page = await listStoreOffers(client, { productId, variantId, regionId, limit });
   return {
-    offers: page.offers.map((offer) =>
-      toProductOffer(offer, { productId, currencyCode }),
-    ),
+    offers: page.offers.map((offer) => toProductOffer(offer, { productId, currencyCode })),
     count: page.count,
     limit: page.limit,
     offset: 0,
-  }
+  };
 }

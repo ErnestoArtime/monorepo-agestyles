@@ -29,7 +29,7 @@ export function useAvailableOffers(regionId: string | undefined, reloadKey = 0):
           {
             query: {
               region_id: regionId,
-              fields: "+in_stock,+calculated_price",
+              fields: "+in_stock,+inventory_quantity,+calculated_price",
               limit: PAGE,
               offset,
             },

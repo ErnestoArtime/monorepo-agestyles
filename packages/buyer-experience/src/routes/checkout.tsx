@@ -4,6 +4,7 @@ import {
   listShippingOptions,
   type ShippingOptions,
 } from "@agestyles/api-client/store";
+import { explainError } from "@agestyles/api-client/error-cause";
 import { validPoint } from "@agestyles/api-client/delivery";
 import {
   findMunicipality,
@@ -26,6 +27,7 @@ import { buyerPath, sdk } from "../config";
 import { deliveryErrors } from "../lib/delivery-validation";
 import { forgetAgentCode } from "../lib/agent-code";
 import { fieldsFromSaved, isSaved, useSavedAddresses, type AddressFields } from "../lib/addresses";
+import { orderErrorMessage } from "../lib/cart-error";
 import { placeOrder, UnconfirmedOrderError } from "../lib/place-order";
 import { isCartCompleted, pendingOrders } from "../lib/pending-order-store";
 import { rememberPurchase } from "../lib/purchase-confirmation";
@@ -203,7 +205,10 @@ export default function CheckoutScreen() {
       if (revision !== quoteRevision.current) return;
       console.error("Failed to fetch shipping options:", err);
       setShippingFailed(true);
-      toast.show("No se pudieron cargar las opciones de envío", "error");
+      toast.show(
+        explainError(err, "No se pudieron cargar las opciones de envío. Pulsa «Reintentar»."),
+        "error",
+      );
     } finally {
       if (revision === quoteRevision.current) setLoading(false);
     }
@@ -222,7 +227,10 @@ export default function CheckoutScreen() {
     } catch (err) {
       console.error("Failed to fetch payment providers:", err);
       setPaymentFailed(true);
-      toast.show("No se pudieron cargar los métodos de pago", "error");
+      toast.show(
+        explainError(err, "No se pudieron cargar los métodos de pago. Pulsa «Reintentar»."),
+        "error",
+      );
     } finally {
       setLoading(false);
     }
@@ -311,7 +319,13 @@ export default function CheckoutScreen() {
       setCurrentStep("shipping");
     } catch (err) {
       console.error("Failed to update cart:", err);
-      toast.show("No se pudo guardar la información de entrega", "error");
+      toast.show(
+        explainError(
+          err,
+          "No se pudieron guardar los datos de entrega. Revisa la dirección e inténtalo de nuevo.",
+        ),
+        "error",
+      );
     } finally {
       setLoading(false);
     }
@@ -345,7 +359,13 @@ export default function CheckoutScreen() {
       setCurrentStep("payment");
     } catch (err) {
       console.error("Failed to add shipping method:", err);
-      toast.show("No se pudo guardar el método de envío", "error");
+      toast.show(
+        explainError(
+          err,
+          "No se pudo guardar el envío. Vuelve a elegir una opción para cada tienda.",
+        ),
+        "error",
+      );
     } finally {
       submittingShipping.current = false;
       setLoading(false);
@@ -390,7 +410,7 @@ export default function CheckoutScreen() {
       if (!unconfirmed || result.type === "order_group") await pendingOrders.forget(cart.id);
       if (result.type !== "order_group") {
         toast.show(
-          "No se pudo completar el pedido. Revisa los datos e inténtalo de nuevo.",
+          "No se hizo el pedido: el pago no se pudo autorizar. Elige otro método de pago o inténtalo de nuevo.",
           "error",
         );
         return;
@@ -424,7 +444,7 @@ export default function CheckoutScreen() {
       }
       // A first attempt that the server refused left no order behind.
       if (!unconfirmed) await pendingOrders.forget(cart.id);
-      toast.show("No se pudo completar el pedido. Revisa los datos e inténtalo de nuevo.", "error");
+      toast.show(orderErrorMessage(err), "error");
     } finally {
       pendingOrders.setPlacing(false);
       if (confirmed) {

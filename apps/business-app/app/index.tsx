@@ -1,3 +1,4 @@
+import { errorCause, explainError } from "@agestyles/api-client/error-cause";
 import { useAndroidTracking } from "@agestyles/ui-native";
 import { AndroidAppLink } from "@agestyles/buyer-experience/components/android-app-link";
 import { Link, useRouter } from "expo-router";
@@ -36,7 +37,9 @@ export default function EntryScreen() {
       setLocalError(
         cause instanceof Error && cause.message === "NO_STAFF_ACCESS"
           ? ""
-          : "Revisa tus datos e inténtalo de nuevo.",
+          : errorCause(cause) === "session"
+            ? "El correo y la contraseña no coinciden."
+            : explainError(cause, "No se pudo entrar. Revisa tus datos e inténtalo de nuevo."),
       );
     }
   }
@@ -44,8 +47,8 @@ export default function EntryScreen() {
     setLocalError("");
     try {
       await selectSeller(choice);
-    } catch {
-      setLocalError("No se pudo abrir esta tienda.");
+    } catch (cause) {
+      setLocalError(explainError(cause, "No se pudo abrir esta tienda."));
     }
   }
 

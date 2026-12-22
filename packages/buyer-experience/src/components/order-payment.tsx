@@ -1,3 +1,4 @@
+import { apiMessage, errorCause, explainError } from "@agestyles/api-client/error-cause";
 import {
   getOrderSettlement,
   listOrderPayments,
@@ -115,9 +116,8 @@ export function OrderPayment({ order }: { order: Order }) {
       setSettlement(result.settlement);
     } catch (caught) {
       setError(
-        caught instanceof Error && caught.message
-          ? caught.message
-          : "No se pudo cambiar la moneda de pago.",
+        apiMessage(caught) ??
+          explainError(caught, "No se pudo cambiar la moneda de pago. Inténtalo de nuevo."),
       );
     } finally {
       setChoosing(false);
@@ -141,8 +141,8 @@ export function OrderPayment({ order }: { order: Order }) {
         return;
       }
       setAttachment({ image: asset.base64, name: asset.fileName || "Imagen seleccionada" });
-    } catch {
-      setError("No se pudo abrir la imagen. Inténtalo de nuevo.");
+    } catch (cause) {
+      setError(explainError(cause, "No se pudo abrir la imagen. Inténtalo de nuevo."));
     }
   }
 
@@ -175,8 +175,13 @@ export function OrderPayment({ order }: { order: Order }) {
       setReference("");
       setAttachment(null);
       setEditing(false);
-    } catch {
-      setError("No se pudo confirmar el envío. Actualizamos el estado del comprobante.");
+    } catch (caught) {
+      setError(
+        errorCause(caught) === "refused"
+          ? (apiMessage(caught) ??
+              "No se aceptó el comprobante: puede que ya haya uno en revisión para este pedido.")
+          : "No se pudo confirmar el envío. Comprueba abajo si tu comprobante aparece antes de enviarlo otra vez.",
+      );
       await loadProofs();
     } finally {
       submitting.current = false;

@@ -1,6 +1,7 @@
 import { addErrorMessage, quantityErrorMessage } from "../lib/cart-error";
 import { router } from "expo-router";
 import { createBuyerCartFeature } from "@agestyles/features-buyer/cart";
+import { explainError } from "@agestyles/api-client/error-cause";
 import { useToast } from "@agestyles/ui-native";
 import {
   handoffLines,
@@ -126,8 +127,8 @@ export function CartProvider({ children }: { children: ReactNode }) {
       }
       setCart(currentCart);
       return currentCart;
-    } catch {
-      setError("No se pudo cargar el carrito. Inténtalo de nuevo.");
+    } catch (cause) {
+      setError(explainError(cause, "No se pudo cargar el carrito. Inténtalo de nuevo."));
       return null;
     } finally {
       setLoading(false);
@@ -150,8 +151,10 @@ export function CartProvider({ children }: { children: ReactNode }) {
         setLoading(true);
         const updatedCart = await cartFeature().updateRegion(cart.id, selectedRegion.id);
         setCart(updatedCart);
-      } catch {
-        setError("No se pudo actualizar la región de entrega. Inténtalo de nuevo.");
+      } catch (cause) {
+        setError(
+          explainError(cause, "No se pudo actualizar la región de entrega. Inténtalo de nuevo."),
+        );
       } finally {
         setLoading(false);
       }
@@ -221,8 +224,12 @@ export function CartProvider({ children }: { children: ReactNode }) {
       setCart(updatedCart);
       toast.show("Quitado del carrito");
     } catch (err) {
-      setError("No se pudo quitar el producto del carrito. Inténtalo de nuevo.");
-      toast.show("No se pudo quitar del carrito", "error");
+      const message = explainError(
+        err,
+        "No se pudo quitar el producto del carrito. Inténtalo de nuevo.",
+      );
+      setError(message);
+      toast.show(message, "error");
       throw err;
     } finally {
       setLoading(false);
@@ -235,8 +242,8 @@ export function CartProvider({ children }: { children: ReactNode }) {
     try {
       const updatedCart = await cartFeature().refresh(cart.id);
       setCart(updatedCart);
-    } catch {
-      const message = "No se pudo actualizar el carrito. Inténtalo de nuevo.";
+    } catch (cause) {
+      const message = explainError(cause, "No se pudo actualizar el carrito. Inténtalo de nuevo.");
       setError(message);
       throw new Error(message);
     }

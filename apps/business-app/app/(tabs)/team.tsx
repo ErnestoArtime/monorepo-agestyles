@@ -1,3 +1,4 @@
+import { explainError } from "@agestyles/api-client/error-cause";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useNotice } from "../../hooks/use-notice";
 import { Pressable, StyleSheet, Text, TextInput, View, useWindowDimensions } from "react-native";
@@ -94,8 +95,8 @@ export default function TeamScreen() {
         `${membersPath}?limit=50&fields=id,is_owner,role_id,member.id,member.email,member.first_name,member.last_name`,
       );
       setMembers(result.seller_members ?? []);
-    } catch {
-      setError("No se pudo cargar el equipo de la tienda.");
+    } catch (cause) {
+      setError(explainError(cause, "No se pudo cargar el equipo de la tienda."));
     } finally {
       setLoading(false);
     }
@@ -121,8 +122,8 @@ export default function TeamScreen() {
       setSearch("");
       setNotice("La invitación se creó correctamente.");
       await loadMembers();
-    } catch {
-      setError("No se pudo invitar a la persona.");
+    } catch (cause) {
+      setError(explainError(cause, "No se pudo invitar a la persona."));
     } finally {
       setSaving(false);
     }
@@ -139,8 +140,8 @@ export default function TeamScreen() {
       setSelected(null);
       setNotice(`Permisos actualizados para ${memberName(target)}.`);
       await loadMembers();
-    } catch {
-      setError("No se pudo cambiar el rol.");
+    } catch (cause) {
+      setError(explainError(cause, "No se pudo cambiar el rol."));
     } finally {
       setSaving(false);
     }

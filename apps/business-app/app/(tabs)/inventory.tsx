@@ -1,3 +1,4 @@
+import { explainError } from "@agestyles/api-client/error-cause";
 import { OperationSummary } from "../../components/operation-summary";
 import { ManagementPanel, ResponsiveManagementList } from "../../components/management-list";
 import { useNotice } from "../../hooks/use-notice";
@@ -97,8 +98,8 @@ export default function InventoryScreen() {
       } catch {
         // Names are a convenience; the inventory still lists SKUs.
       }
-    } catch {
-      setError("No se pudo consultar el inventario de esta tienda.");
+    } catch (cause) {
+      setError(explainError(cause, "No se pudo consultar el inventario de esta tienda."));
     } finally {
       setLoading(false);
     }

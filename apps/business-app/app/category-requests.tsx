@@ -1,3 +1,4 @@
+import { explainError } from "@agestyles/api-client/error-cause";
 import { Button, StatusBadge } from "@agestyles/ui-native";
 import { useNotice } from "../hooks/use-notice";
 import { useCallback, useEffect, useState } from "react";
@@ -63,8 +64,8 @@ export default function CategoryRequestsScreen() {
       setRequests(data.category_requests ?? []);
       setCategories(data.categories ?? []);
       setCanEdit(data.can_edit);
-    } catch {
-      setError("No se pudieron cargar las solicitudes.");
+    } catch (cause) {
+      setError(explainError(cause, "No se pudieron cargar las solicitudes."));
     } finally {
       setLoading(false);
     }

@@ -67,6 +67,8 @@ export type StoreOffer = {
   prices?: Array<{ currency_code: string; amount: number }>;
   /** Only present when the request asks for the inventory projection. */
   in_stock?: boolean;
+  /** Units that can be bought now, with the same projection. */
+  inventory_quantity?: number;
   /** Only present when the request includes `region_id`. */
   calculated_price?: { calculated_amount: number; currency_code: string };
   sku?: string | null;
@@ -95,7 +97,9 @@ export function listStoreOffers(
     query: {
       ...(productId ? { product_id: productId } : {}),
       ...(variantId ? { variant_id: variantId } : {}),
-      ...(regionId ? { region_id: regionId, fields: "+in_stock,+calculated_price,*seller" } : {}),
+      ...(regionId
+        ? { region_id: regionId, fields: "+in_stock,+inventory_quantity,+calculated_price,*seller" }
+        : {}),
       limit,
     },
   });

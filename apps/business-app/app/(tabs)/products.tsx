@@ -1,3 +1,4 @@
+import { explainError } from "@agestyles/api-client/error-cause";
 import { OperationSummary } from "../../components/operation-summary";
 import { mediaVariant } from "@agestyles/api-client/media";
 import { useNotice } from "../../hooks/use-notice";
@@ -138,8 +139,8 @@ export default function ProductsScreen() {
           variants: withOfferSkus(product.variants, skus),
         })),
       );
-    } catch {
-      setError("No se pudo consultar el catálogo de esta tienda.");
+    } catch (cause) {
+      setError(explainError(cause, "No se pudo consultar el catálogo de esta tienda."));
     } finally {
       setLoading(false);
     }
@@ -222,8 +223,8 @@ export default function ProductsScreen() {
           : "La solicitud de cambios se envió para revisión.",
       );
       cancelEdit();
-    } catch {
-      setError("No se pudo enviar el producto a revisión.");
+    } catch (cause) {
+      setError(explainError(cause, "No se pudo enviar el producto a revisión."));
     } finally {
       setSaving(false);
     }
@@ -274,8 +275,8 @@ export default function ProductsScreen() {
         "Cambios de la variante enviados a AgeStyles para revisión. La ficha actual no cambia hasta su aprobación.",
       );
       cancelVariantEdit();
-    } catch {
-      setError("No se pudo enviar la variante a revisión.");
+    } catch (cause) {
+      setError(explainError(cause, "No se pudo enviar la variante a revisión."));
     } finally {
       setSavingVariantId(null);
     }
@@ -333,8 +334,8 @@ export default function ProductsScreen() {
       setNewVariantTitle("");
       setNewVariantSku("");
       setAddingVariantProductId(item.id);
-    } catch {
-      setError("No se pudieron consultar las opciones del producto.");
+    } catch (cause) {
+      setError(explainError(cause, "No se pudieron consultar las opciones del producto."));
     } finally {
       setLoadingVariantOptionsFor(null);
     }
@@ -381,8 +382,8 @@ export default function ProductsScreen() {
         "Variante enviada a revisión. Se creará sin inventario asignado; la ficha actual no cambia hasta su aprobación.",
       );
       cancelAddVariant();
-    } catch {
-      setError("No se pudo enviar la variante a revisión.");
+    } catch (cause) {
+      setError(explainError(cause, "No se pudo enviar la variante a revisión."));
     } finally {
       setSavingNewVariantFor(null);
     }

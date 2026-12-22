@@ -10,6 +10,7 @@ import {
   toQuickViewOffers,
   variantLabel,
   type RawOffer,
+  unitsToAdd,
 } from "../src/lib/quick-view-model.ts";
 
 const raw = (
@@ -166,4 +167,25 @@ test("several offers for the same variant of a store show as one variant, the be
     "the cheapest offer in stock represents each variant",
   );
   assert.equal(sellers[0].fromAmount, 9, "«desde» is the cheapest offer that can be bought");
+});
+
+test("no deja pedir más unidades de las que quedan, contando el carrito (AG-158)", () => {
+  const [offer] = toQuickViewOffers(
+    [
+      {
+        id: "offer_1",
+        seller_id: "sel_1",
+        variant_id: "variant_1",
+        prices: [{ currency_code: "usd", amount: 5 }],
+        in_stock: true,
+        inventory_quantity: 3,
+      },
+    ],
+    "usd",
+  );
+  assert.equal(offer.available, 3);
+  assert.deepEqual([unitsToAdd(offer), unitsToAdd(offer, 2), unitsToAdd(offer, 5)], [3, 1, 0]);
+  assert.equal(clampQuantity(9, unitsToAdd(offer)), 3);
+  assert.equal(clampQuantity(2, 0), 1);
+  assert.equal(unitsToAdd({ ...offer, available: null }), 10, "sin dato no se inventa un límite");
 });
