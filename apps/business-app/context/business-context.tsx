@@ -247,6 +247,8 @@ export function BusinessProvider({ children }: { children: React.ReactNode }) {
 
   const logout = useCallback(async () => {
     await selection.cancel();
+    // A cancelled selection no longer clears it, and the sign-in button waits for it.
+    setLoading(false);
     // Before the session is dropped: the device removal needs the selected store.
     if (seller) {
       try {
