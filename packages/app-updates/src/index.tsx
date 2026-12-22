@@ -132,6 +132,8 @@ export function UpdateNotice({ app }: { app: AppId }) {
           current = cached.policy;
           etag = typeof cached.etag === "string" ? cached.etag : "";
           setPolicy(cached.policy);
+          // The last known rules already apply: do not hold the app while the network answers.
+          setChecking(false);
         }
       })
       .catch(() => {})

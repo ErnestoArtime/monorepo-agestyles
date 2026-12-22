@@ -5,12 +5,12 @@ import { join, sep } from "node:path";
 // Each app has its own certificate, access file and directory under UPDATES_ROOT.
 export const APPS = ["buyer", "business", "mustmia", "cashflow", "utilitaria"];
 
+// Served without a private access: the app itself is public. The others keep one per app.
+export const PUBLIC_APPS = ["buyer", "business"];
+export const CHANNELS = ["preview", "pilot", "production"];
+
 export function checkScope(app, runtime, channel) {
-  if (
-    !APPS.includes(app) ||
-    !/^[a-f0-9]{40,64}$/.test(runtime) ||
-    !["preview", "pilot"].includes(channel)
-  )
+  if (!APPS.includes(app) || !/^[a-f0-9]{40,64}$/.test(runtime) || !CHANNELS.includes(channel))
     throw Error("Ámbito incompatible");
 }
 export function digest(data) {
@@ -135,12 +135,14 @@ function activate(root, app, runtime, channel, manifest, body, signature) {
   return manifest.id;
 }
 
-export function promote(root, app, runtime, id) {
+export function promote(root, app, runtime, id, channel = "pilot") {
+  if (channel !== "pilot" && !(channel === "production" && PUBLIC_APPS.includes(app)))
+    throw Error("Canal de publicación incompatible");
   const release = loadRelease(root, app, runtime, "preview", true);
   if (!release || release.manifest.id !== id)
     throw Error("La versión aprobada no coincide con preview");
   atomic(
-    join(root, app, runtime, "pilot.json"),
+    join(root, app, runtime, channel + ".json"),
     JSON.stringify({ body: release.body, signature: release.signature }),
   );
 }

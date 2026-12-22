@@ -17,7 +17,7 @@ if (!Number.isSafeInteger(policy.revision + 1) || policy.revision < 1)
 const required = { ...policy.required };
 if (mode === "ota" && args.length === 2) {
   const [runtime, id] = args;
-  const release = loadRelease(root, app, runtime, "pilot", true);
+  const release = loadRelease(root, app, runtime, process.env.AG95_CHANNEL ?? "pilot", true);
   if (!release || release.manifest.id !== id)
     throw Error("La actualización solicitada no es la publicada");
   required.ota = { runtime, createdAt: release.manifest.createdAt };

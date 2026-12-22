@@ -3,7 +3,7 @@ import { createHash, timingSafeEqual } from "node:crypto";
 import { createServer } from "node:http";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
-import { APPS } from "./releases.mjs";
+import { APPS, PUBLIC_APPS } from "./releases.mjs";
 import { server } from "./server.mjs";
 
 function matches(token, expected) {
@@ -39,7 +39,8 @@ function download(req, res, file) {
   stream.pipe(res);
 }
 
-// Only the pilot façade is reachable from the tunnel. All writes stay local.
+// Only this façade is reachable from the tunnel. All writes stay local. Public apps use
+// /<app>/… on the production channel; the rest need their private access under /pilot/.
 export function pilot(root) {
   const updates = server(root);
   return createServer((req, res) => {
@@ -60,9 +61,11 @@ export function pilot(root) {
       const route = path.match(
         /^\/pilot\/([a-f0-9]{64})\/([a-z]+)\/(config|manifest|assets\/[\w-]{43})$/,
       );
-      if (!apk && !route) return reject();
-      const [, token, app, resource] = apk ?? route;
-      if (!APPS.includes(app)) return reject();
+      const open = path.match(/^\/([a-z]+)\/(config|manifest|assets\/[\w-]{43})$/);
+      if (!apk && !route && !open) return reject();
+      const [, token, app, resource] = apk ?? route ?? [open[0], null, open[1], open[2]];
+      if (!(open ? PUBLIC_APPS : APPS).includes(app)) return reject();
+      const channel = open ? "production" : "pilot";
       if (queryAt >= 0) {
         const params = new URLSearchParams(req.url.slice(queryAt + 1));
         if (
@@ -75,13 +78,13 @@ export function pilot(root) {
           return reject();
       }
       const dir = join(root, app);
-      const access = JSON.parse(readFileSync(join(dir, "access.json"), "utf8"));
+      const access = open ? null : JSON.parse(readFileSync(join(dir, "access.json"), "utf8"));
       if (apk) {
         if (!matches(token, access.downloadHash) || !(Date.now() < access.expiresAt))
           return reject();
         return download(req, res, join(dir, "pilot.apk"));
       }
-      if (!matches(token, access.readHash) || req.method !== "GET") return reject();
+      if ((!open && !matches(token, access.readHash)) || req.method !== "GET") return reject();
       // Never log URLs, request headers, device identifiers or access tokens.
       if (resource === "manifest" || (resource === "config" && queryAt >= 0)) {
         res.once("finish", () => {
@@ -90,7 +93,7 @@ export function pilot(root) {
           const embedded = req.headers["expo-embedded-update-id"];
           const source = !current || !embedded ? "unknown" : current === embedded ? "apk" : "ota";
           console.info(
-            "pilot",
+            channel,
             app,
             resource,
             res.statusCode,
@@ -107,7 +110,7 @@ export function pilot(root) {
             socket.bytesWritten - start > 1000000
           )
             console.info(
-              "pilot",
+              channel,
               app,
               "asset",
               res.writableFinished ? res.statusCode : "interrupted",
@@ -160,7 +163,7 @@ export function pilot(root) {
           appId: app,
           platform: "android",
           schemaVersion: 1,
-          ttlSeconds: 60,
+          ttlSeconds: open ? 900 : 60,
           revision: config.revision,
           notice: config.notice,
           otaEnabled: config.otaEnabled,
@@ -174,7 +177,7 @@ export function pilot(root) {
         res.setHeader("Content-Type", "application/json");
         return res.end(body);
       }
-      if (resource === "manifest" && req.headers["expo-channel-name"] !== "pilot") return reject();
+      if (resource === "manifest" && req.headers["expo-channel-name"] !== channel) return reject();
       req.url = "/" + app + "/" + resource;
       updates.emit("request", req, res);
     } catch {

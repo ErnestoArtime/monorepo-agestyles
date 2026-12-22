@@ -10,10 +10,10 @@ module.exports = function configureUpdates(config, app, appDir) {
   if (
     new URL(origin).origin !== origin ||
     !origin.startsWith("https://") ||
-    !["preview", "pilot"].includes(channel) ||
+    !["preview", "pilot", "production"].includes(channel) ||
     !certificate
   ) {
-    throw Error("AG-95 requiere origen HTTPS, canal privado y certificado de la aplicación");
+    throw Error("AG-95 requiere origen HTTPS, canal conocido y certificado de la aplicación");
   }
   const access = process.env.AG95_PILOT_ACCESS;
   if (channel === "pilot" && !/^[a-f0-9]{64}$/.test(access ?? "")) {

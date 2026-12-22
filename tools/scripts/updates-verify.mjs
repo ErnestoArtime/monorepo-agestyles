@@ -14,7 +14,12 @@ const origin = process.env.AG95_UPDATES_ORIGIN;
 if (access && (origin !== "https://updates.eav-labs.com" || !/^[a-f0-9]{64}$/.test(access)))
   throw Error("Origen del piloto inválido");
 const prefix = access ? "/pilot/" + access : "";
-const local = access && channel === "pilot" ? origin + prefix : "http://127.0.0.1:19295";
+if (channel === "production" && (access || origin !== "https://updates.eav-labs.com"))
+  throw Error("Origen de producción inválido");
+const local =
+  channel === "production" || (access && channel === "pilot")
+    ? origin + prefix
+    : "http://127.0.0.1:19295";
 const get = (path, headers) => fetch(local + path, { headers, redirect: "error" });
 const headers = {
   "expo-protocol-version": "1",

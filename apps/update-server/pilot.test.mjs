@@ -51,7 +51,7 @@ test("El piloto separa los accesos por aplicación, canal y descarga temporal", 
     (await request(android, { "If-None-Match": "W/" + response.headers.get("etag") })).status,
     304,
   );
-  assert.equal((await request("/buyer/config")).status, 404);
+  assert.equal((await request("/mustmia/config")).status, 404);
   assert.equal((await request("/pilot/" + token + "/business/config")).status, 404);
   assert.equal(
     (await request(prefix + "manifest", { "expo-channel-name": "preview" })).status,
@@ -118,4 +118,47 @@ test("El piloto admite must-mia con su propio acceso y rechaza apps desconocidas
     assert.equal((await (await config(app)).json()).appId, app);
   }
   assert.equal((await request(`/pilot/${"e".repeat(64)}/mustmia/config`)).status, 404);
+});
+
+test("Producción sirve sin acceso solo Tienda y Negocio, y solo su canal", async (t) => {
+  const root = mkdtempSync(join(tmpdir(), "ag155-production-"));
+  for (const app of ["buyer", "business", "mustmia"]) {
+    mkdirSync(join(root, app));
+    writeFileSync(
+      join(root, app, "config.json"),
+      JSON.stringify({
+        revision: 1,
+        notice: null,
+        otaEnabled: true,
+        required: { apk: { minBuild: 17, url: "https://descargas.eav-labs.com/releases/a.apk" } },
+      }),
+    );
+  }
+  const http = pilot(root).listen(0, "127.0.0.1");
+  t.after(() => {
+    http.close();
+    rmSync(root, { recursive: true, force: true });
+  });
+  await once(http, "listening");
+  const request = (path, headers = {}) =>
+    fetch("http://127.0.0.1:" + http.address().port + path, { headers });
+  const config = (app) => request(`/${app}/config?appId=${app}&schemaVersion=1&platform=android`);
+  for (const app of ["buyer", "business"]) {
+    const body = await (await config(app)).json();
+    assert.deepEqual([body.appId, body.ttlSeconds, body.required.apk.minBuild], [app, 900, 17]);
+  }
+  assert.equal((await config("mustmia")).status, 404);
+  const manifest = (channel) =>
+    request("/buyer/manifest", {
+      "expo-protocol-version": "1",
+      "expo-platform": "android",
+      "expo-runtime-version": "a".repeat(40),
+      "expo-channel-name": channel,
+    });
+  assert.equal((await manifest("production")).status, 204, "sin OTA publicada para esa APK");
+  for (const channel of ["pilot", "preview", ""]) {
+    assert.equal((await manifest(channel)).status, 404);
+  }
+  assert.equal((await request("/buyer/access.json")).status, 404);
+  assert.equal((await request("/buyer/../mustmia/config")).status, 404);
 });

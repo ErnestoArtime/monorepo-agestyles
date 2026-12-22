@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { randomUUID } from "node:crypto";
 import { pathToFileURL } from "node:url";
-import { APPS, loadRelease, digest } from "./releases.mjs";
+import { APPS, CHANNELS, loadRelease, digest } from "./releases.mjs";
 
 export function server(root) {
   return createServer((req, res) => {
@@ -35,7 +35,7 @@ export function server(root) {
         headers["expo-protocol-version"] !== "1" ||
         headers["expo-platform"] !== "android" ||
         !/^[a-f0-9]{40,64}$/.test(runtime) ||
-        !["pilot", "preview"].includes(channel)
+        !CHANNELS.includes(channel)
       )
         return finish(400);
       const accept = headers.accept ?? "*/*";

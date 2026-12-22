@@ -12,6 +12,8 @@ export const info = Updates.isEnabled
       embedded: Updates.isEmbeddedLaunch,
     }
   : null;
+const active =
+  Updates.isEnabled && ["preview", "pilot", "production"].includes(Updates.channel ?? "");
 const preferenceKey = "ag95:wifi-downloads";
 export async function readPreference() {
   return downloadMode(await AsyncStorage.getItem(preferenceKey));
@@ -27,7 +29,7 @@ async function canDownload() {
 
 let pending: Promise<boolean> | undefined;
 async function check() {
-  if (!Updates.isEnabled || !["preview", "pilot"].includes(Updates.channel ?? "")) return false;
+  if (!active) return false;
   if (!(await canDownload())) return false;
   const result = await Updates.checkForUpdateAsync();
   if (!result.isAvailable || !(await canDownload())) return false;
@@ -45,7 +47,7 @@ export function downloadIfAllowed() {
 // An explicit tap authorizes this one download, even with automatic downloads off.
 export async function installRequired(createdAt: string) {
   await pending?.catch(() => false);
-  if (!Updates.isEnabled || !["preview", "pilot"].includes(Updates.channel ?? "")) throw Error();
+  if (!active) throw Error();
   const result = await Updates.fetchUpdateAsync();
   if (
     !result.isNew ||

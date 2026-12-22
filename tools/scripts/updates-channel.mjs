@@ -4,8 +4,9 @@ import { promote, rollback } from "../../apps/update-server/releases.mjs";
 const [action, app, runtime, id] = process.argv.slice(2);
 const root = process.env.UPDATES_ROOT;
 if (action === "promote") {
-  promote(root, app, runtime, id);
-  console.log("Piloto:", app, runtime, id);
+  const channel = process.env.AG95_CHANNEL ?? "pilot";
+  promote(root, app, runtime, id, channel);
+  console.log("Publicada en " + channel + ":", app, runtime, id);
 } else if (action === "rollback" && id) {
   const key = readFileSync(process.env.AG95_PRIVATE_KEY);
   console.log("Reversión:", rollback(root, app, runtime, process.env.AG95_CHANNEL, id, key));
