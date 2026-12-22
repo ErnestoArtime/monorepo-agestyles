@@ -1,4 +1,3 @@
-import { AdminReturns } from "../../components/admin-returns";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useNotice } from "../../hooks/use-notice";
 import { ManagementPager, ManagementPanel } from "../../components/management-list";
@@ -338,13 +337,6 @@ export default function AdminOrdersScreen() {
           {detail ? (
             <>
               <OrderDetails order={detail} />
-              {detail.status !== "canceled" && (
-                <AdminReturns
-                  key={detail.id}
-                  id={detail.id}
-                  onReceived={() => setReloadDetail((v) => v + 1)}
-                />
-              )}
               {detail.status !== "canceled" &&
               !["delivered", "canceled"].includes(detail.fulfillment_status ?? "") ? (
                 <View style={styles.pad}>
