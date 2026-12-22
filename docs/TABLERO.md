@@ -38,6 +38,7 @@ Estados: `pendiente` · `en curso` · `bloqueada` · `hecha · revisión pendien
 
 | ID | Tarea | Responsable | Estado | Siguiente paso |
 |---|---|---|---|---|
+| AG-153 | P1 · Recuperar el pedido si se pierde la respuesta al confirmarlo y desbloquear Entrar en Negocio tras cerrar sesión durante un cambio de tienda | claude | en curso (22 dic 2026 UTC) | Hallazgos de AG-152. Sin despliegue. Archivos: `packages/buyer-experience/src/routes/checkout.tsx`, `packages/buyer-experience/src/lib/place-order.ts` y su prueba, `apps/business-app/context/business-context.tsx`. |
 | AG-152 | Revisión cruzada de pagos, carrito, envíos y tiendas desplegados (AG-143 a AG-146, AG-148 y AG-150) y puesta al día del tablero | claude | en curso (22 dic 2026 UTC) | Solo lectura del código publicado y pruebas locales. Sin despliegue. Archivos: `docs/`. |
 | AG-151 | Negocio · splash propio, objetivos táctiles de 44 px y colores por tokens | claude | hecha en código · revisión pendiente (21 dic 2026 UTC) | `b9e7833`. Falta APK nueva para el splash y prueba en dispositivo. Archivos: `apps/business-app/app.json`, `apps/business-app/assets/images/splash-icon.png`, pantallas de `apps/business-app/app` con botones menores de 44 px y `product-new.tsx`/`store-template.tsx`. El splash solo llega con APK nueva. |
 | AG-150 | Pagos y Negocio AG-148 | codex | desplegada · revisión pendiente | API y Negocio b0f18a1 saludables. [Evidencias](design/AG-150/README.md). |
