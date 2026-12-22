@@ -16,6 +16,8 @@ overrides:
   # Auditoría de CI del 1 dic 2026.
   # cross-spawn 7.1.1: auditoría de CI del 7 dic 2026 (GHSA-w3gc-668g-rf8f).
   "cross-spawn@>=7.0.0 <7.1.1": "7.1.1"
+  # plist 5.0.1: auditoría de CI del 22 dic 2026 (GHSA-rwwr-mcmf-whxp). Solo lo usa simple-plist (Expo, iOS).
+  "plist@<5.0.1": "5.0.1"
   "react-router@>=7.0.0 <7.18.5": "7.18.5"
   "react-router-dom@>=7.0.0 <7.18.5": "7.18.5"
   "tar@>=7.5.22 <8.0.0": "8.0.4"
