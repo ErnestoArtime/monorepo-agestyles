@@ -85,7 +85,7 @@ export default async function ({ container }: ExecArgs) {
   const { data: allLocations } = await graph({ entity: "stock_location", fields: ["id"] });
   const another = allLocations.find((l) => l.id !== eligible.location_id && !actualLevels[l.id]);
   assert(another, "Expected a second stock location for negative-delta assertion.");
-  await inventory.createInventoryLevels({
+  const extraLevel = await inventory.createInventoryLevels({
     inventory_item_id: inventoryId,
     location_id: another.id,
     stocked_quantity: 7,
@@ -229,4 +229,9 @@ export default async function ({ container }: ExecArgs) {
   assert.deepEqual(await stock(), expectedStock(2));
   assert.deepEqual(await payment(), initialPayment);
   console.log("PASS: a deliberate new receipt with a different reference remains possible.");
+
+  // This extra location is just a control for this check. Other seller fixtures
+  // later in the suite must not see a stock level belonging to another warehouse.
+  await inventory.deleteInventoryLevels([extraLevel.id]);
+  assert.equal((await stock())[another.id], undefined);
 }
