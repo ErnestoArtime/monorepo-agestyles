@@ -238,14 +238,42 @@ jobs:
             --env DATABASE_URL --env REDIS_URL --env JWT_SECRET --env COOKIE_SECRET \
             agestyles/commerce-api:ci \
             pnpm exec medusa exec ./src/scripts/verify-manual-payments.ts
-          docker run --rm --network host \
-            --env DATABASE_URL --env REDIS_URL --env JWT_SECRET --env COOKIE_SECRET \
-            agestyles/commerce-api:ci \
-            pnpm exec medusa exec ./src/scripts/verify-admin-return.ts
         # NOTE: apps/commerce-api/scripts/verify-price-revision.mjs is NOT wired
         # into CI by design: its own header says it is a manual laboratory probe
         # that needs DUAL_AUTH_LAB_* credentials and must never run against a
         # shared or production environment.
+
+      - name: Verify authenticated return and lost acknowledgements against disposable stock
+        env:
+          DATABASE_URL: postgres://agestyles_lab:0123456789abcdef@127.0.0.1:15472/agestyles_mercur_lab
+          REDIS_URL: redis://127.0.0.1:16392
+          JWT_SECRET: ci_jwt_0123456789abcdef0123456789abcdef
+          COOKIE_SECRET: ci_cookie_0123456789abcdef0123456789abcdef
+          AGESTYLES_CI_DISPOSABLE: "true"
+          AGESTYLES_COMMERCE_ENV: lab
+        run: |
+          set -euo pipefail
+          export AGESTYLES_LAB_ADMIN_EMAIL="returns-ci@agestyles.example"
+          export AGESTYLES_LAB_ADMIN_PASSWORD="ci_admin_$(openssl rand -hex 16)"
+          echo "::add-mask::${AGESTYLES_LAB_ADMIN_PASSWORD}"
+          node tools/scripts/admin-gateway.mjs &
+          gateway_pid=$!
+          trap 'kill "$gateway_pid" 2>/dev/null || true' EXIT
+          for i in {1..20}; do
+            if curl --fail --silent http://127.0.0.1:19188/healthz >/dev/null; then break; fi
+            sleep 1
+          done
+          curl --fail --silent http://127.0.0.1:19188/healthz >/dev/null
+          docker run --rm --network host \
+            --env DATABASE_URL --env REDIS_URL --env JWT_SECRET --env COOKIE_SECRET \
+            agestyles/commerce-api:ci \
+            pnpm exec medusa user -e "${AGESTYLES_LAB_ADMIN_EMAIL}" -p "${AGESTYLES_LAB_ADMIN_PASSWORD}"
+          docker run --rm --network host \
+            --env DATABASE_URL --env REDIS_URL --env JWT_SECRET --env COOKIE_SECRET \
+            --env AGESTYLES_CI_DISPOSABLE --env AGESTYLES_COMMERCE_ENV \
+            --env AGESTYLES_LAB_ADMIN_EMAIL --env AGESTYLES_LAB_ADMIN_PASSWORD \
+            agestyles/commerce-api:ci \
+            pnpm exec medusa exec ./src/scripts/verify-admin-return.ts
 
       - name: Verify seller fulfillment permissions over HTTP
         env:

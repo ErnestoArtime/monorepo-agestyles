@@ -1,23 +1,47 @@
 import { Button, ConfirmDialog, useToast } from "@agestyles/ui-native";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Text, TextInput, View } from "react-native";
 import { useAdmin } from "../context/admin-context";
 import { useBusinessTheme } from "../hooks/use-business-theme";
 import { adminError } from "../lib/admin";
+import {
+  clearPendingReturn,
+  loadPendingReturn,
+  savePendingReturn,
+} from "../lib/admin-return-pending";
 
 type Line = { id: string; title: string; remaining: number };
+type Receipt = {
+  id: string;
+  quantity: number;
+  reason?: string;
+  status: string;
+  attempt_id?: string;
+  confirmation_pending?: boolean;
+  location_id?: string;
+  created_at?: string;
+  items?: { label: string; quantity: number }[];
+};
 type Summary = {
   lines: Line[];
-  history: { id: string; quantity: number; reason?: string; status: string }[];
+  history: Receipt[];
+  pending_line_ids: string[];
+  attempt_ref: string;
+  attempt?: { state: "received" | "pending" | "not_found"; id?: string };
 };
 
 export function AdminReturns({ id, onReceived }: { id: string; onReceived: () => void }) {
-  const { adminRequest } = useAdmin();
+  const { admin, adminRequest } = useAdmin();
   const theme = useBusinessTheme();
   const toast = useToast();
   const path = "/admin/agestyles/orders/" + id + "/returns";
+  const scope = admin ? admin.id + ":" + id : undefined;
+  const mountedScope = useRef(scope);
+  mountedScope.current = scope;
+  const submitting = useRef(false);
   const [open, setOpen] = useState(false);
   const [summary, setSummary] = useState<Summary>();
+  const [pending, setPending] = useState<string>();
   const [line, select] = useState<Line>();
   const [quantity, setQuantity] = useState("1");
   const [reason, setReason] = useState("");
@@ -25,40 +49,93 @@ export function AdminReturns({ id, onReceived }: { id: string; onReceived: () =>
   const [error, setError] = useState("");
   const [confirm, setConfirm] = useState(false);
   const [revision, reload] = useState(0);
+
   useEffect(() => {
-    if (!open) return;
+    setOpen(false);
+    select(undefined);
+    setPending(undefined);
+    setSummary(undefined);
+    setConfirm(false);
+  }, [scope]);
+
+  useEffect(() => {
+    if (!open || !scope) return;
     let active = true;
     setError("");
     setSummary(undefined);
-    adminRequest<Summary>(path)
-      .then((value) => {
-        if (active) setSummary(value);
-      })
-      .catch((e) => {
-        if (active) setError(adminError(e, "No se pudieron consultar las devoluciones."));
-      });
+    (async () => {
+      const ref = await loadPendingReturn(scope);
+      const result = await adminRequest<Summary>(
+        path + (ref ? "?attempt_id=" + encodeURIComponent(ref) : ""),
+      );
+      if (!active) return;
+      if (ref && result.attempt?.state === "received" && result.attempt.id) {
+        await clearPendingReturn(scope, ref);
+        if (!active) return;
+        toast.show("Recepción confirmada. No se volvió a registrar.", "success");
+        select(undefined);
+        setPending(undefined);
+      } else {
+        setPending(ref);
+      }
+      setSummary(result);
+    })().catch((e) => {
+      if (active) setError(adminError(e, "No se pudieron consultar las devoluciones."));
+    });
     return () => {
       active = false;
     };
-  }, [open, path, revision, adminRequest]);
+  }, [open, path, scope, revision, adminRequest, toast]);
+
+  const canReview =
+    (!pending || summary?.attempt?.state === "not_found") &&
+    Boolean(line && !summary?.pending_line_ids?.includes(line.id));
+
   async function submit() {
-    if (!line || busy) return;
+    if (!line || !scope || !summary || !canReview || submitting.current) return;
+    if (
+      !/^[1-9]\d*$/.test(quantity) ||
+      Number(quantity) > line.remaining ||
+      reason.trim().length < 3
+    )
+      return;
+    const reference = pending ?? summary.attempt_ref;
     setConfirm(false);
+    submitting.current = true;
     setBusy(true);
     try {
-      await adminRequest(path, "POST", {
+      // Do not send if this client cannot recover the reference after a reload.
+      await savePendingReturn(scope, reference);
+      if (mountedScope.current !== scope) return;
+      setPending(reference);
+      const result = await adminRequest<{ id: string; attempt_id: string }>(path, "POST", {
+        attempt_id: reference,
         item_id: line.id,
         quantity: Number(quantity),
         remaining: line.remaining,
         reason: reason.trim(),
       });
+      if (mountedScope.current !== scope) return;
+      if (!result?.id || result.attempt_id !== reference)
+        throw new Error("No se confirmó la referencia.");
+      await clearPendingReturn(scope, reference);
+      if (mountedScope.current !== scope) return;
       toast.show("Devolución recibida. Revisa el reembolso por separado.", "success");
-      onReceived();
-    } catch (e) {
-      toast.show(adminError(e, "Comprueba el historial antes de volver a intentarlo."), "info");
+      setPending(undefined);
       select(undefined);
       reload((r) => r + 1);
+      onReceived();
+    } catch {
+      if (mountedScope.current === scope) {
+        toast.show(
+          "No hay confirmación de esta recepción. Comprueba su referencia antes de repetir.",
+          "info",
+        );
+        select(undefined);
+        reload((r) => r + 1);
+      }
     } finally {
+      submitting.current = false;
       setBusy(false);
     }
   }
@@ -83,14 +160,38 @@ export function AdminReturns({ id, onReceived }: { id: string; onReceived: () =>
             <Text style={{ color: theme.muted }}>{error || "Consultando entregas…"}</Text>
           ) : (
             <>
+              {pending ? (
+                <>
+                  <Text style={{ color: theme.text }}>
+                    Referencia {pending.slice(0, 8)}.{" "}
+                    {summary.attempt?.state === "not_found"
+                      ? "No se encontró una recepción. Si confirmas de nuevo, se conserva la misma referencia."
+                      : "Recepción pendiente de confirmación. No vuelvas a registrar esta mercancía."}
+                  </Text>
+                  <Button
+                    variant="secondary"
+                    title="Comprobar recepción"
+                    disabled={busy}
+                    onPress={() => reload((r) => r + 1)}
+                  />
+                </>
+              ) : null}
               {summary.history.map((h) => (
                 <Text key={h.id} style={{ color: theme.text }}>
-                  {h.status === "received"
-                    ? "Recibida"
-                    : h.status === "canceled"
-                      ? "Cancelada"
-                      : "En trámite"}{" "}
+                  {h.confirmation_pending
+                    ? "Sin confirmar"
+                    : h.status === "received"
+                      ? "Recibida"
+                      : h.status === "canceled"
+                        ? "Cancelada"
+                        : "En trámite"}{" "}
                   · {h.quantity} uds. · {h.reason || "Sin motivo registrado"}
+                  {h.items?.length
+                    ? " · " + h.items.map((i) => i.label + " × " + i.quantity).join(", ")
+                    : ""}
+                  {h.location_id ? " · Almacén " + h.location_id : ""}
+                  {h.created_at ? " · " + new Date(h.created_at).toLocaleString("es") : ""}
+                  {" · Ref. " + (h.attempt_id ?? h.id).slice(0, 8)}
                 </Text>
               ))}
               <Text style={{ color: theme.muted }}>
@@ -102,8 +203,17 @@ export function AdminReturns({ id, onReceived }: { id: string; onReceived: () =>
                 <Button
                   key={l.id}
                   variant={l.id === line?.id ? "primary" : "secondary"}
-                  disabled={busy}
-                  title={l.title + " · " + l.remaining + " disponibles"}
+                  disabled={
+                    busy ||
+                    (Boolean(pending) && summary.attempt?.state !== "not_found") ||
+                    summary.pending_line_ids?.includes(l.id)
+                  }
+                  title={
+                    l.title +
+                    (summary.pending_line_ids?.includes(l.id)
+                      ? " · Recepción sin confirmar"
+                      : " · " + l.remaining + " disponibles")
+                  }
                   onPress={() => {
                     select(l);
                     setReason("");
@@ -111,7 +221,7 @@ export function AdminReturns({ id, onReceived }: { id: string; onReceived: () =>
                   }}
                 />
               ))}
-              {line && (
+              {line && canReview && (
                 <>
                   <Text style={{ color: theme.text }}>
                     Cantidad recibida de {line.title} (máximo {line.remaining})
