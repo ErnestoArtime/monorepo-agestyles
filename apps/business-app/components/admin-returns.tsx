@@ -6,7 +6,7 @@ import { useBusinessTheme } from "../hooks/use-business-theme";
 import { adminError } from "../lib/admin";
 import {
   clearPendingReturn,
-  loadPendingReturn,
+  loadPendingReturns,
   savePendingReturn,
 } from "../lib/admin-return-pending";
 
@@ -64,21 +64,30 @@ export function AdminReturns({ id, onReceived }: { id: string; onReceived: () =>
     setError("");
     setSummary(undefined);
     (async () => {
-      const ref = await loadPendingReturn(scope);
-      const result = await adminRequest<Summary>(
-        path + (ref ? "?attempt_id=" + encodeURIComponent(ref) : ""),
-      );
+      const refs = await loadPendingReturns(scope);
       if (!active) return;
-      if (ref && result.attempt?.state === "received" && result.attempt.id) {
-        await clearPendingReturn(scope, ref);
+      let latest: Summary | undefined;
+      let unresolved: { ref: string; attempt: Summary["attempt"] } | undefined;
+      let confirmed = 0;
+      for (const ref of refs) {
+        latest = await adminRequest<Summary>(path + "?attempt_id=" + encodeURIComponent(ref));
         if (!active) return;
+        if (latest.attempt?.state === "received" && latest.attempt.id) {
+          await clearPendingReturn(scope, ref);
+          if (!active) return;
+          confirmed++;
+        } else if (!unresolved || latest.attempt?.state === "pending") {
+          unresolved = { ref, attempt: latest.attempt };
+        }
+      }
+      const result = latest ?? (await adminRequest<Summary>(path));
+      if (!active) return;
+      if (confirmed > 0) {
         toast.show("Recepción confirmada. No se volvió a registrar.", "success");
         select(undefined);
-        setPending(undefined);
-      } else {
-        setPending(ref);
       }
-      setSummary(result);
+      setPending(unresolved?.ref);
+      setSummary({ ...result, attempt: unresolved?.attempt });
     })().catch((e) => {
       if (active) setError(adminError(e, "No se pudieron consultar las devoluciones."));
     });
