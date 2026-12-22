@@ -3280,3 +3280,14 @@ Decisiones de Ernesto: color **libre con contraste AA validado**; dirección pro
 - Servidor OTA recreado desde el checkout `monorepo-agestyles` actualizado a `6b203bc`. Respuestas del piloto y de Must Mia idénticas antes y después. Primera OTA de producción, con el mismo código que la APK: Tienda `7457cfec-2dff-4976-8bf0-8b20c1b04b78` y Negocio `89011a2e-aa62-4986-92d6-5e696195ef70`, firma y recursos verificados por HTTPS.
 - Mínimo activado, revisión 4: versionCode 17 y 16. Políticas anteriores en el directorio privado ag155. Las APK públicas 1.7.0 y 1.5.0 o anteriores no consultan la regla y no quedan bloqueadas.
 - Pendiente: recepción de OTA, pantalla de versión mínima y pedido recuperado en un teléfono. Las APK x86_64 de emulador siguen en 1.6.2 y 1.4.2, sin OTA. Sin cambios de API, base de datos ni DNS.
+
+## 2026-12-22 · Claude · AG-156 revisión, corrección y despliegue de devoluciones (AG-20)
+
+- Revisión previa pedida por Ernesto. Dos hallazgos que impedían publicar `f97e4da` y `e33bcc5`:
+  - La recepción usaba `confirmReturnReceiveWorkflow` de Medusa, que repone el inventario de la variante. Aquí cuelga de la oferta: sin enlace directo, la devolución quedaba recibida sin reponer unidades ni avisar. Producción tiene 83 enlaces de oferta y 52 variantes con enlace directo. Se usa el flujo homónimo de `@mercurjs/core/workflows`.
+  - `admin-gateway.mjs` tenía una regla GET y otra POST para la misma ruta y aplica solo la primera: POST daba 404 y su comprobación CORS 403.
+- `435f8bb` corrige ambos. [CI verde](https://github.com/ErnestoArtime/monorepo-agestyles/actions/runs/50975051229): `verify-admin-return` compara el stock antes y después, y `admin-gateway.test.mjs` falla con el gateway anterior.
+- Producción: API por digest `sha256:0c320c41dc2b…`, admin-gateway recreado desde `agestyles-deploy` en `435f8bb`, web `agestyles/business-web:vps-ag156` y OTA de Negocio `b6cd477a-7437-44ad-a7dc-e39836ae6725` para la huella de 1.5.1. Sin migraciones, DNS, secretos ni APK. Catálogo y regiones correctos tras el cambio; la ruta exige sesión.
+- **Negocio vuelve a publicarse desde `main`.** Las ramas `release/ag153-negocio`, `release/ag154-negocio` y `release/ag155-negocio` ya no hacen falta.
+- Copia PostgreSQL `pre-ag156` legible, sin ensayo de restauración. Reversión: `agestyles/commerce-api:rollback-ag156`, `agestyles/seller-web:rollback-ag156` y referencia anterior en el directorio privado ag156. Revertir antes la web y retirar la OTA que la API.
+- No se registró ninguna devolución en producción ni se abrió la pantalla con sesión de administrador.

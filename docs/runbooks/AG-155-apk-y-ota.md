@@ -33,8 +33,6 @@ python3 tools/scripts/android-release.py ota promote buyer <ID>   # la publica y
 
 El checkout debe tener la misma versión de `app.json` que la APK de destino. La app la descarga en segundo plano y la aplica en el siguiente arranque. Para volver atrás, `updates-channel.mjs rollback` con `AG95_CHANNEL=production`.
 
-Negocio se publica sin la pantalla de devoluciones mientras su API no esté desplegada (AG-20).
-
 ## Versión mínima
 
 `updates-required.mjs` simula por defecto y aplica con `--apply`. La regla vive en `config.json` de cada app y llega al abrir la app o volver a ella.
