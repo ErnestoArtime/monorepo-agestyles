@@ -1,5 +1,7 @@
 # AG-95 · Actualizaciones de Android
 
+> Piloto cerrado el 22 de diciembre de 2026. Para Tienda y Negocio usar la [guía de APK y OTA](../runbooks/AG-155-apk-y-ota.md). Este documento queda como referencia técnica.
+
 ## Piloto con acceso por aplicación
 
 El túnel de Cloudflare dirige `updates.eav-labs.com` a `127.0.0.1:19296`. La interfaz de lectura de `compose.pilot.yaml` utiliza otro volumen y certificados distintos de los del ensayo local. Comprobar el servicio con `curl -fsS https://updates.eav-labs.com/healthz`. El piloto usa la misma API comercial y datos de producción que las APK de distribución.

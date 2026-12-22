@@ -3269,3 +3269,14 @@ Decisiones de Ernesto: color **libre con contraste AA validado**; dirección pro
 - **Negocio no sale de `main`:** `811762f` (rama `release/ag153-negocio`) es `5b34491` sin la interfaz de devoluciones de `e33bcc5`, porque su ruta de API no está desplegada. No publicar Negocio desde `main` antes que la API y admin-gateway de AG-20. Esa combinación pasó TypeScript y la validación de imagen, no el CI completo.
 - Antes de publicar: configuración de push, claves y API iguales a las de producción, y apertura en Chromium sin errores. Después: contenedores sanos, HTTP 200, entrada JS coincidente y nueva apertura en Chromium. No se completó ningún pedido ni se simuló un corte en la web publicada.
 - Reversión: `agestyles/buyer-web:rollback-ag153` y `agestyles/seller-web:rollback-ag153`, con los archivos del directorio privado de despliegue ag153. Sin cambios de API, base de datos, DNS, secretos, APK ni OTA.
+
+## 2026-12-22 · Claude · AG-154 y AG-155 publicadas: APK con OTA, versión mínima y fin del piloto
+
+- Autorizado por Ernesto: publicar todo, sin pilotos, OTA en todas las APK siguientes y una versión mínima reciente. [CI verde](https://github.com/ErnestoArtime/monorepo-agestyles/actions/runs/50958831776) de `6b203bc`.
+- **Desde ahora toda APK se genera con `tools/scripts/android-release.py`** y sale con OTA. Leer [la guía](runbooks/AG-155-apk-y-ota.md) antes de compilar o publicar.
+- AG-154: el dispositivo recuerda el carrito que está confirmando y, al reabrir la app, muestra el pedido si el servidor ya lo tenía. Nunca completa un carrito pendiente ni muestra el de otra cuenta.
+- APK ARM64 publicadas en Descargas: Tienda 1.7.1 (17), huella OTA `3188c1aa01248bebaad88f621c0781d5c6549c26`, y Negocio 1.5.1 (16), huella `bc5e9b136be1fd5fec5c83761ea26361a7ad5ed8`. Firma, canal, certificado, huella y descarga pública comprobados. Resultados en `~/.local/share/agestyles-android/`.
+- Webs: Tienda `6b203bc` y Negocio `28dfec1` (rama `release/ag155-negocio`, sin devoluciones), imágenes `vps-ag155`. Reversión con las etiquetas `rollback-ag155`.
+- Servidor OTA recreado desde el checkout `monorepo-agestyles` actualizado a `6b203bc`. Respuestas del piloto y de Must Mia idénticas antes y después. Primera OTA de producción, con el mismo código que la APK: Tienda `7457cfec-2dff-4976-8bf0-8b20c1b04b78` y Negocio `89011a2e-aa62-4986-92d6-5e696195ef70`, firma y recursos verificados por HTTPS.
+- Mínimo activado, revisión 4: versionCode 17 y 16. Políticas anteriores en el directorio privado ag155. Las APK públicas 1.7.0 y 1.5.0 o anteriores no consultan la regla y no quedan bloqueadas.
+- Pendiente: recepción de OTA, pantalla de versión mínima y pedido recuperado en un teléfono. Las APK x86_64 de emulador siguen en 1.6.2 y 1.4.2, sin OTA. Sin cambios de API, base de datos ni DNS.
