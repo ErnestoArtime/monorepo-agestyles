@@ -38,7 +38,7 @@ import {
   type CatalogPage,
   type HomeBanner,
 } from "../../../../lib/storefront";
-import { sdk } from "../../../../config";
+import { buyerHref, sdk } from "../../../../config";
 import type { HttpTypes } from "@medusajs/types";
 import { Image } from "expo-image";
 import { useLocalSearchParams, useRouter } from "expo-router";
@@ -177,17 +177,27 @@ export default function HomeScreen() {
       }),
     [router],
   );
-  // A store opened from a product goes back to that product (AG-161).
-  const fromProduct = params.volver === "producto" && router.canGoBack();
-  const goBack = useCallback(
-    () => (fromProduct ? router.back() : backHome()),
-    [backHome, fromProduct, router],
-  );
+  // A store goes back to where it was opened: a product, a list or «Tiendas» (AG-161).
+  const origin = params.volver;
+  const goBack = useCallback(() => {
+    if ((origin === "producto" || origin === "lista") && router.canGoBack()) {
+      router.back();
+      return;
+    }
+    backHome();
+    if (origin === "tiendas") router.navigate(buyerHref("/(drawer)/(tabs)/stores"));
+  }, [backHome, origin, router]);
   useSectionHeader(
     isListing ? listingTitle : null,
     "Inicio",
     goBack,
-    fromProduct ? "Volver al producto" : undefined,
+    origin === "producto"
+      ? "Volver al producto"
+      : origin === "tiendas"
+        ? "Volver a Tiendas"
+        : origin === "lista"
+          ? "Volver"
+          : undefined,
   );
 
   useEffect(() => {
@@ -537,6 +547,7 @@ export default function HomeScreen() {
           maxToRenderPerBatch={6}
           windowSize={5}
           removeClippedSubviews={true}
+          keyboardShouldPersistTaps="handled"
           ListHeaderComponent={
             <View
               style={[

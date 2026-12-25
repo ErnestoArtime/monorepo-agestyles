@@ -223,7 +223,7 @@ export default function StoresScreen() {
             onPress={() =>
               router.push({
                 pathname: buyerPath("/(drawer)/(tabs)/(home)"),
-                params: { filtro: "tienda", tienda: item.id, nombre: item.name },
+                params: { filtro: "tienda", tienda: item.id, nombre: item.name, volver: "tiendas" },
               })
             }
             accessibilityRole="button"

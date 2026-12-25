@@ -13,10 +13,10 @@ import { ProductCard } from "./product-card";
 /** Opens a store's page in the catalog (its cover, banners and products). */
 export function useOpenStore() {
   const router = useRouter();
-  return (seller: { id: string; name: string }) =>
+  return (seller: { id: string; name: string }, back: "producto" | "lista") =>
     router.push({
       pathname: buyerPath("/(drawer)/(tabs)/(home)"),
-      params: { filtro: "tienda", tienda: seller.id, nombre: seller.name, volver: "producto" },
+      params: { filtro: "tienda", tienda: seller.id, nombre: seller.name, volver: back },
     } as unknown as Href);
 }
 
@@ -26,12 +26,15 @@ export function StoreLink({
   label,
   onBeforeOpen,
   inline = false,
+  fromQuickView = false,
 }: {
   seller: { id: string; name: string };
   label?: string;
   onBeforeOpen?: () => void;
   /** Inside a row («Vendido por … Seguir»): centred with its neighbours instead of on top. */
   inline?: boolean;
+  /** The quick view closes, so «volver» leads to the list under it, not to a product page. */
+  fromQuickView?: boolean;
 }) {
   const { color } = useUiTheme();
   const openStore = useOpenStore();
@@ -41,7 +44,7 @@ export function StoreLink({
       accessibilityLabel={`Ver la tienda ${seller.name}`}
       onPress={() => {
         onBeforeOpen?.();
-        openStore(seller);
+        openStore(seller, fromQuickView ? "lista" : "producto");
       }}
       hitSlop={{ top: 14, bottom: 14, left: 6, right: 6 }}
       style={[styles.link, inline && styles.linkInline]}

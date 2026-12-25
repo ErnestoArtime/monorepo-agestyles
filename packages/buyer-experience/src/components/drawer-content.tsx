@@ -158,6 +158,7 @@ export function DrawerContent(props: DrawerContentComponentProps) {
     return () => sub.remove();
   }, [drawerOpen, categoriesOpen]);
   const scrolled = useRef<string | null>(null);
+  const menuHeight = useRef(0);
   const isCart = (useSegments() as readonly string[]).includes("(cart)");
   const active = isCart
     ? "Carrito"
@@ -202,9 +203,9 @@ export function DrawerContent(props: DrawerContentComponentProps) {
       if (!target.current || !selectedRef.current) return;
       selectedRef.current.measureLayout(target.current, (_, y) => {
         scrolled.current = key;
-        const nearTop =
-          !categoryId && ["Inicio", "Todos los productos", "Novedades", "Tiendas"].includes(key);
-        list.current?.scrollTo({ y: nearTop ? 0 : Math.max(0, y - 76), animated: false });
+        // The menu opens from the top unless the current entry would be out of sight (AG-161).
+        const visible = !categoryId && y + 60 < menuHeight.current;
+        list.current?.scrollTo({ y: visible ? 0 : Math.max(0, y - 76), animated: false });
       });
     });
     return () => cancelAnimationFrame(frame);
@@ -269,6 +270,9 @@ export function DrawerContent(props: DrawerContentComponentProps) {
         <DrawerContentScrollView
           {...props}
           ref={scroll}
+          onLayout={(e) => {
+            menuHeight.current = e.nativeEvent.layout.height - insets.top;
+          }}
           contentContainerStyle={[styles.fill, styles.listEnd]}
           keyboardShouldPersistTaps="handled"
         >

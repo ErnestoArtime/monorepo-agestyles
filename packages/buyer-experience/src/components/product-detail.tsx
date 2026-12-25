@@ -1,6 +1,8 @@
 import { explainError, isStockError } from "@agestyles/api-client/error-cause";
 import { addErrorMessage, unitsLeft } from "../lib/cart-error";
 import { cardQuantity } from "../lib/card-quantity";
+import { initialVariant } from "../lib/initial-variant";
+import { listStoreOffers } from "@agestyles/api-client/store";
 import { ProductImageSlider } from "./product-image-slider";
 import { ProductSkeleton } from "./product-skeleton";
 import { ShareButton } from "./share-button";
@@ -105,14 +107,18 @@ export function ProductDetail(
       setLoading(true);
       setError(null);
       setQuantity(1);
-      const { product: fetched } = await sdk.store.product.retrieve(productId, {
-        fields: "*variants.calculated_price,+variants.inventory_quantity,*categories",
-        region_id: selectedRegion.id,
-      });
+      const [{ product: fetched }, available] = await Promise.all([
+        sdk.store.product.retrieve(productId, {
+          fields: "*variants.calculated_price,+variants.inventory_quantity,*categories",
+          region_id: selectedRegion.id,
+        }),
+        listStoreOffers(sdk.client, { productId, regionId: selectedRegion.id })
+          .then((result) => result.offers)
+          .catch(() => null),
+      ]);
       setProduct(fetched);
       const initial: Record<string, string> = {};
-      const variant =
-        fetched.variants?.find((v) => v.id === initialVariantId) ?? fetched.variants?.[0];
+      const variant = initialVariant(fetched.variants, available, initialVariantId);
       variant?.options?.forEach((optionValue) => {
         if (optionValue.option_id && optionValue.value) {
           initial[optionValue.option_id] = optionValue.value;
@@ -318,7 +324,12 @@ export function ProductDetail(
     <View style={[styles.soldByRow, { borderColor: color.border, backgroundColor: color.surface }]}>
       <View style={{ flex: 1, gap: 4 }}>
         <Text style={[styles.soldBy, { color: color.muted }]}>Vendido por</Text>
-        <StoreLink seller={selectedOffer.seller} onBeforeOpen={closeSheet} inline />
+        <StoreLink
+          seller={selectedOffer.seller}
+          onBeforeOpen={closeSheet}
+          inline
+          fromQuickView={!!closeSheet}
+        />
       </View>
       <FollowStoreButton store={selectedOffer.seller} />
     </View>

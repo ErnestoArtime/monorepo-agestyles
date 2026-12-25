@@ -93,7 +93,7 @@ export function SearchField({
           onPress={() => onChangeText("")}
           accessibilityRole="button"
           accessibilityLabel="Borrar búsqueda"
-          hitSlop={8}
+          hitSlop={15}
         >
           <Icon name="close" size={18} color={color.muted} />
         </Pressable>
@@ -444,7 +444,7 @@ export function ProductTile({
       {store ? (
         <View style={styles.tileStore}>
           <Icon name="store" size={12} color={color.muted} />
-          <Text numberOfLines={1} style={[styles.tileStoreText, { color: color.muted }]}>
+          <Text numberOfLines={2} style={[styles.tileStoreText, { color: color.muted }]}>
             {store}
           </Text>
         </View>

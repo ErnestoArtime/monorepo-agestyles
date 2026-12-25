@@ -179,6 +179,7 @@ export default function CompareProductsScreen() {
     <ScrollView
       style={{ backgroundColor: colors.background }}
       contentContainerStyle={styles.content}
+      keyboardShouldPersistTaps="handled"
     >
       <Text style={[styles.intro, { color: colors.icon }]}>
         Selecciona de 2 a 4 productos para revisar sus características lado a lado.
