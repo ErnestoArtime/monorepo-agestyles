@@ -3306,3 +3306,10 @@ Decisiones de Ernesto: color **libre con contraste AA validado**; dirección pro
 - OTA para las huellas de 1.7.1 y 1.5.1, servidas por HTTPS: Tienda `228b29be-d387-4a6c-8350-9eb882e6b718` y Negocio `3cd53df5-6329-428e-aab7-07ac61c5ee1c`. Anteriores: `7457cfec-2dff-4976-8bf0-8b20c1b04b78` y `b6cd477a-7437-44ad-a7dc-e39836ae6725`.
 - Reversión: etiquetas `rollback-ag158` de `buyer-web`, `seller-web` y `storefront-web`, y `updates-channel.mjs rollback`. Sin cambios de API, base de datos, DNS, secretos ni APK.
 - Pendiente: recepción de la OTA en un teléfono y revisión de Codex.
+
+## 2026-12-25 · Codex/Dot · AG-160 seguridad del árbol de dependencias
+
+- La CI 51715170897 de AG-159 se detuvo antes de lint/tests/typecheck en `pnpm audit --audit-level=high` por avisos [GHSA-42h4-gpjh-8xhf](https://github.com/advisories/GHSA-42h4-gpjh-8xhf) y [GHSA-67qx-9g9r-35qr](https://github.com/advisories/GHSA-67qx-9g9r-35qr).
+- Rama `dot/ag-160-domutils4`, revisión desde main 5b0dd7b5. Cambio estrictamente transitivo en lockfile 7805d35: htmlparser2 12.0.0 declara domutils ^4.0.2, se resuelve 4.1.0 con la integridad oficial del registro npm y las mismas dependencias/engine; sin overrides, cambio de major, migración ni cambio de API. La ruta antigua de react-native-svg 15.12.1 → css-select 5.2.2 declara domutils ^3.0.1 (resuelto 3.2.2); no se fuerza 4.x. El aviso de seguridad confirma que no hay parche 3.x y que cambiar el major requiere adaptar los consumidores.
+- La corrección es parcial y no convierte la auditoría en verde. Falta validar instalación y comportamiento del sanitizador en un entorno aislado; la actualización de la rama móvil requiere análisis de compatibilidad de Expo/RN, alcance efectivo y pruebas de SVG en web/dispositivo. No ignorar el aviso ni relajar la auditoría.
+- Diagnósticos independientes solicitados en rama `dot/ag-motion-diagnostics`, workflow aislado sin cambios al control de seguridad de PR ni main. Pendientes de CI. No publicar.
