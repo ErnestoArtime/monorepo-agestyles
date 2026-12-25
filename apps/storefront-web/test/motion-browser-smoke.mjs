@@ -224,11 +224,60 @@ async function smoke(mode, viewport) {
     });
     await slide.waitFor({ state: "visible" });
     await slide.locator("img").evaluate((image) => image.decode());
-    // Gallery suppresses synthetic taps for 180 ms following actual scroll events.
-    await page.waitForTimeout(220);
+    // Wait for a quiet rail, not just an active index: smooth scrolling can keep emitting
+    // events after the second photo becomes active, and the app correctly rejects stray taps.
+    await card.locator(".product-media-rail").evaluate(
+      (rail) =>
+        new Promise((resolve) => {
+          let timer;
+          const quiet = () => {
+            clearTimeout(timer);
+            timer = setTimeout(() => {
+              rail.removeEventListener("scroll", quiet);
+              resolve();
+            }, 260);
+          };
+          rail.addEventListener("scroll", quiet);
+          quiet();
+        }),
+    );
+    await page.evaluate(() => {
+      document.addEventListener(
+        "click",
+        (event) => {
+          if (!event.target?.closest?.(".product-media-slide")) return;
+          setTimeout(() => {
+            window.agMotionSmoke.lastClick = {
+              detail: event.detail,
+              prevented: event.defaultPrevented,
+              target: event.target.tagName,
+            };
+          }, 0);
+        },
+        { capture: true, once: true },
+      );
+    });
     await slide.click();
     const dialog = page.getByRole("dialog", { name: title, exact: true });
-    await dialog.waitFor({ state: "visible" });
+    try {
+      await dialog.waitFor({ state: "visible" });
+    } catch (error) {
+      console.log(
+        "Dialog diagnostics:",
+        await page.evaluate(() => ({
+          url: location.href,
+          transition: window.agMotionSmoke,
+          online: navigator.onLine,
+          overlay: document.querySelector(".overlay")?.innerText,
+          activeSlide: document
+            .querySelector('.product-media-slide[aria-hidden="false"]')
+            ?.getAttribute("aria-label"),
+          focused: document.activeElement?.getAttribute("aria-label"),
+        })),
+        pageErrors,
+      );
+      throw error;
+    }
     await dialog.getByRole("button", { name: "Ver foto 2 de 2", exact: true }).waitFor();
     const second = dialog.getByRole("button", { name: "Ver foto 2 de 2", exact: true });
     assert.equal(await second.getAttribute("aria-pressed"), "true");
