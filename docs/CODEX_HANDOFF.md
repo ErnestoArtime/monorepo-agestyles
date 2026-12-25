@@ -3325,3 +3325,12 @@ Decisiones de Ernesto: color **libre con contraste AA validado**; dirección pro
 - Contenedores sanos, HTTP 200, sin errores en Chromium en portada y ficha del Catálogo. Lighthouse en producción, móvil/escritorio: portada 79/96, novedades 76/99, tiendas 85/99, Tienda 39/56, Negocio 49/78; las otras tres categorías, 100 en todas. PageSpeed no se pudo usar sin clave (cuota agotada).
 - Reversión: etiquetas `rollback-ag159` de `buyer-web`, `seller-web` y `storefront-web`. Sin cambios de API, base de datos, DNS, secretos, OTA ni APK.
 - Límites nuevos: la CI compila el Catálogo sin configuración y lo mide con una clave falsa, así que audita las páginas sin productos.
+
+## 2026-12-25 · Claude · AG-161 fallos de Tienda hallados por clientes virtuales
+
+- Dos agentes usan Tienda en Android 11 y 14 virtuales desde el repo público `agestyles-testers`, con un filtro que solo permite leer la API real. Nota media: 5,5 antes y 7 después de `eff671e`.
+- Visto en Android: la hoja de compra y el menú ya terminan por encima de los tres botones del sistema. `BottomSheet` también lo usa Negocio (sin probar allí).
+- Visto en Chromium a 412 px: buscador primero y resultados debajo, «Ver moda» con subcategorías (1 → 5 productos), acceso a Comparar con el precio y la tienda más baratos, y vuelta al producto, a la lista o a Tiendas.
+- La ficha se abre ahora en la primera variante que alguna tienda puede vender. Antes, con la primera talla agotada, mostraba «Agotado» y ningún precio.
+- Pruebas: 19 de 19 tareas sin `commerce-api` en la primera tanda; en la segunda, las 44 de `buyer-experience`, tipos y lint. Sin desplegar ni OTA. **Codex:** revisión cruzada.
+- Sin tocar: Catálogo web, donde una categoría principal tampoco incluye sus subcategorías; tienda en Favoritos; orden de los candidatos en Comparar.
