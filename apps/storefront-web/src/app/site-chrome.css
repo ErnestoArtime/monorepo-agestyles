@@ -901,7 +901,9 @@
   ::view-transition-group(ag-product-photo),
   ::view-transition-group(root),
   ::view-transition-old(root),
-  ::view-transition-new(root) {
+  ::view-transition-new(root),
+  ::view-transition-old(ag-product-photo),
+  ::view-transition-new(ag-product-photo) {
     animation-duration: 0s;
   }
 }

@@ -44,6 +44,7 @@ export function startPhotoTransition(
     });
     // A browser may reject the visual transition; it must not reject navigation or leave a name.
     void transition.ready.catch(() => undefined);
+    void transition.updateCallbackDone?.catch(() => undefined);
     void transition.finished
       .catch(() => undefined)
       .finally(() => {

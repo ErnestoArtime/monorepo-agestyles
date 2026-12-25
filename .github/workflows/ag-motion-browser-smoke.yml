@@ -1,0 +1,43 @@
+name: Catálogo motion browser smoke
+
+on:
+  pull_request:
+    paths:
+      - "apps/storefront-web/src/**"
+      - "apps/storefront-web/test/motion-browser-smoke.mjs"
+      - "packages/design-tokens/**"
+      - ".github/workflows/ag-motion-browser-smoke.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: motion-browser-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  chromium:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10.34.9
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Install pinned isolated browser tooling
+        run: |
+          mkdir -p "$RUNNER_TEMP/ag-motion-playwright"
+          npm install --prefix "$RUNNER_TEMP/ag-motion-playwright" --no-package-lock playwright@1.56.1
+          node "$RUNNER_TEMP/ag-motion-playwright/node_modules/playwright/cli.js" install chromium
+      - name: Exercise synthetic catalog, shared photo and reduced-motion
+        env:
+          NEXT_TELEMETRY_DISABLED: "1"
+        run: |
+          AG_MOTION_PLAYWRIGHT_DIR="$RUNNER_TEMP/ag-motion-playwright" node apps/storefront-web/test/motion-browser-smoke.mjs
