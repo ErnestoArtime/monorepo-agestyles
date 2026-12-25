@@ -1,8 +1,7 @@
 import { Icon } from "@agestyles/icons";
-import { useReducedMotion, useUiTheme } from "@agestyles/ui-native";
+import { CoverPhoto, useReducedMotion, useUiTheme } from "@agestyles/ui-native";
 import React, { useRef, useState } from "react";
 import {
-  Image,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -106,14 +105,12 @@ export function ProductCardGallery({
               }}
               style={{ width, height: width }}
             >
-              {Math.abs(active - index) <= 1 ? (
-                <Image source={{ uri }} resizeMode="cover" style={StyleSheet.absoluteFill} />
-              ) : null}
+              {Math.abs(active - index) <= 1 ? <CoverPhoto uri={uri} /> : null}
             </Pressable>
           ))}
         </ScrollView>
       ) : (
-        <Image source={{ uri: images[0] }} resizeMode="cover" style={StyleSheet.absoluteFill} />
+        <CoverPhoto uri={images[0]!} />
       )}
       {control(-1)}
       {control(1)}

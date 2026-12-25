@@ -86,6 +86,7 @@ export function ShippingStep({
                     <TouchableOpacity
                       key={option.id}
                       accessibilityRole="radio"
+                      aria-checked={selected}
                       accessibilityState={{ checked: selected, disabled: !available }}
                       disabled={!available}
                       style={[

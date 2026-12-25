@@ -1,13 +1,12 @@
 "use client";
 
-import Image from "next/image";
 import Link from "next/link";
 import { Icon } from "@agestyles/icons";
-import { useCallback, useMemo, useRef, useState, type MouseEvent } from "react";
-import type { HttpTypes } from "@medusajs/types";
-import type { PublicProductCategory, SearchHelp } from "@/lib/catalog";
+import { useMemo, useRef, useState, type MouseEvent } from "react";
+import { Photo } from "@/components/photo";
+import type { ListingProduct, ListingSearch } from "@/lib/listing";
 import { specSearchParams } from "@/lib/catalog-specs";
-import { formatPrice, productPrice } from "@/lib/catalog-format";
+import { formatPrice } from "@/lib/catalog-format";
 import { trackProductEvent, type ApiConfig } from "@/lib/product-events";
 import { useQuickView, type QuickViewTarget } from "@/components/quick-view";
 
@@ -18,7 +17,6 @@ export function ProductExplorer({
   searchTerm = "",
   search,
   literal = false,
-  bestPrices = {},
   page = 1,
   totalProducts = products.length,
   totalPages = 1,
@@ -26,14 +24,14 @@ export function ProductExplorer({
   sellerId,
   apiConfig = null,
   specs = {},
+  leadPhotos = 0,
 }: {
-  products: HttpTypes.StoreProduct[];
-  categories?: PublicProductCategory[];
+  products: ListingProduct[];
+  categories?: { id: string; name: string; handle: string }[];
   selectedCategory?: string;
   searchTerm?: string;
-  search?: SearchHelp;
+  search?: ListingSearch;
   literal?: boolean;
-  bestPrices?: Record<string, { amount: number; currency: string }>;
   page?: number;
   totalProducts?: number;
   totalPages?: number;
@@ -41,22 +39,20 @@ export function ProductExplorer({
   apiConfig?: ApiConfig;
   /** Chosen characteristics, kept when changing page (AG-124). */
   specs?: Record<string, string>;
+  /** Cards on screen when the page opens: their photos load first (AG-159). */
+  leadPhotos?: number;
 }) {
-  const getPrice = useCallback(
-    (product: HttpTypes.StoreProduct) => bestPrices[product.id] || productPrice(product),
-    [bestPrices],
-  );
   const quickView = useQuickView();
   const [sort, setSort] = useState("featured");
   const visible = useMemo(() => {
     const items = [...products];
     if (sort === "name") items.sort((a, b) => a.title.localeCompare(b.title, "es"));
     if (sort === "price-asc")
-      items.sort((a, b) => (getPrice(a)?.amount ?? Infinity) - (getPrice(b)?.amount ?? Infinity));
+      items.sort((a, b) => (a.price?.amount ?? Infinity) - (b.price?.amount ?? Infinity));
     if (sort === "price-desc")
-      items.sort((a, b) => (getPrice(b)?.amount ?? 0) - (getPrice(a)?.amount ?? 0));
+      items.sort((a, b) => (b.price?.amount ?? 0) - (a.price?.amount ?? 0));
     return items;
-  }, [getPrice, products, sort]);
+  }, [products, sort]);
   const pageHref = (nextPage: number, exact = literal, term = searchTerm) => {
     const params = new URLSearchParams();
     if (term) params.set("q", term);
@@ -183,36 +179,26 @@ export function ProductExplorer({
       {cards.length > 0 && (
         <div className="product-grid">
           {cards.map((product, index) => {
-            const price = getPrice(product);
-            const handle = product.handle || product.id;
+            const { price, handle, photos } = product;
             const target: QuickViewTarget = {
               handle,
               title: product.title,
-              thumbnail: product.thumbnail,
-              category: product.categories?.[0]?.name ?? null,
+              thumbnail: photos[0] ?? null,
+              category: product.category,
             };
             return (
               <article className="product-card" key={product.id}>
                 <ListingProductMedia
-                  key={JSON.stringify([
-                    product.thumbnail,
-                    product.images?.map((image) => image.url),
-                  ])}
-                  images={[
-                    ...new Set(
-                      [
-                        product.thumbnail,
-                        ...(product.images ?? []).map((image) => image.url),
-                      ].filter((url): url is string => Boolean(url)),
-                    ),
-                  ].slice(0, 12)}
+                  key={photos.join(" ")}
+                  images={photos}
                   title={product.title}
                   href={`/productos/${handle}`}
                   featured={index < 2}
+                  lead={index < leadPhotos}
                   onPreview={preview(target, product.id)}
                 />
                 <div className="product-meta">
-                  <span>{product.categories?.[0]?.name || "SELECCIÓN AGESTYLES"}</span>
+                  <span>{product.category || "SELECCIÓN AGESTYLES"}</span>
                 </div>
                 <Link
                   href={`/productos/${handle}`}
@@ -263,12 +249,14 @@ function ListingProductMedia({
   title,
   href,
   featured,
+  lead,
   onPreview,
 }: {
   images: string[];
   title: string;
   href: string;
   featured: boolean;
+  lead: boolean;
   onPreview: (event: MouseEvent) => void;
 }) {
   const rail = useRef<HTMLDivElement>(null);
@@ -276,13 +264,14 @@ function ListingProductMedia({
   const [active, setActive] = useState(0);
   const multi = images.length > 1;
   const tag = featured ? <span className="product-tag">DESTACADO</span> : null;
-  const photo = (src: string) => (
-    <Image
+  const photo = (src: string, first = true) => (
+    <Photo
       src={src}
       alt=""
       fill
-      unoptimized
       draggable={false}
+      loading={lead && first ? "eager" : "lazy"}
+      fetchPriority={lead && first ? "high" : undefined}
       sizes="(max-width: 650px) 50vw, (max-width: 1000px) 33vw, 25vw"
     />
   );
@@ -293,9 +282,9 @@ function ListingProductMedia({
         className="product-image"
         href={href}
         onClick={onPreview}
-        aria-label={`Vista rápida de ${title}`}
+        aria-label={`${tag ? "DESTACADO. " : ""}Vista rápida de ${title}`}
       >
-        {images[0] ? photo(images[0]) : <div className="image-placeholder">AGESTYLES</div>}
+        {images[0] ? photo(images[0]) : <div className="image-placeholder" />}
         {tag}
       </Link>
     );
@@ -343,7 +332,7 @@ function ListingProductMedia({
               onPreview(event);
             }}
           >
-            {Math.abs(active - index) <= 1 ? photo(src) : null}
+            {Math.abs(active - index) <= 1 ? photo(src, index === 0) : null}
           </Link>
         ))}
       </div>

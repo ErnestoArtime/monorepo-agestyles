@@ -1,7 +1,7 @@
-import Image from "next/image";
 import Link from "next/link";
 import type { Metadata } from "next";
 import { Icon } from "@agestyles/icons";
+import { Photo } from "@/components/photo";
 import { getSellerDirectory } from "@/lib/catalog";
 
 export const revalidate = 300;
@@ -44,12 +44,12 @@ export default async function StoresPage() {
               >
                 <div className="stores-directory-banner">
                   {seller.banner ? (
-                    <Image
+                    <Photo
                       src={seller.banner}
                       alt=""
                       fill
-                      unoptimized
                       sizes="(max-width: 680px) 100vw, 50vw"
+                      loading={index < 2 ? "eager" : "lazy"}
                     />
                   ) : (
                     <span>AGESTYLES / TIENDA {String(index + 1).padStart(2, "0")}</span>
@@ -58,7 +58,7 @@ export default async function StoresPage() {
                 <div className="stores-directory-card-body">
                   <div className="stores-directory-logo">
                     {seller.logo ? (
-                      <Image src={seller.logo} alt="" width={48} height={48} unoptimized />
+                      <Photo src={seller.logo} alt="" width={48} height={48} />
                     ) : (
                       <span>{seller.name.charAt(0)}</span>
                     )}

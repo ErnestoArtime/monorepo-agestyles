@@ -2,7 +2,6 @@ import { Icon, type IconName } from "@agestyles/icons";
 import React from "react";
 import {
   ActivityIndicator,
-  Image,
   Platform,
   Pressable,
   ScrollView,
@@ -18,6 +17,7 @@ import {
   type ViewStyle,
 } from "react-native";
 import { useAndroidTracking } from "./use-android-tracking";
+import { CoverPhoto } from "./cover-photo";
 import { PressScale } from "./motion";
 import { useUiTheme } from "./theme";
 
@@ -239,6 +239,7 @@ export function PillGroup<T extends string>({
             onPress={() => onChange(option.value)}
             disabled={option.disabled}
             accessibilityRole="radio"
+            aria-checked={selected}
             accessibilityState={{ selected, disabled: !!option.disabled }}
             style={[
               styles.pill,
@@ -468,7 +469,7 @@ export function ProductTile({
     >
       {media ??
         (imageUrl ? (
-          <Image source={{ uri: imageUrl }} style={StyleSheet.absoluteFill} resizeMode="cover" />
+          <CoverPhoto uri={imageUrl} />
         ) : (
           <Icon name="package" size={28} color={color.muted} />
         ))}

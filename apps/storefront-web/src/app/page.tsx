@@ -1,10 +1,10 @@
-import Image from "next/image";
 import Link from "next/link";
 import type { Metadata } from "next";
 import { Icon } from "@agestyles/icons";
 import { getCatalog, getSellerDirectory } from "@/lib/catalog";
 import { parseSpecParams } from "@/lib/catalog-specs";
-import { lowestOfferPrices } from "@/lib/catalog-format";
+import { toChips, toListing, toListingSearch } from "@/lib/listing";
+import { Photo } from "@/components/photo";
 import { ProductExplorer } from "@/components/product-explorer";
 import { SpecificationFilters } from "@/components/specification-filters";
 
@@ -45,7 +45,7 @@ export default async function StorefrontHome({
     getSellerDirectory(),
   ]);
   const featured = products.slice(0, 4);
-  const catalog = products.slice(0, 48);
+  const catalog = toListing(products.slice(0, 48), offers, currency);
   const sellers = [...allSellers].sort((a, b) => b.productCount - a.productCount).slice(0, 4);
 
   return (
@@ -71,12 +71,12 @@ export default async function StorefrontHome({
         <div className="hero-art" aria-label="Selección de productos AgeStyles">
           <div className="art-label">AGESTYLES / SELECCIÓN 01</div>
           {featured[0]?.thumbnail ? (
-            <Image
+            <Photo
               src={featured[0].thumbnail}
               alt={featured[0].title}
               fill
               priority
-              unoptimized
+              fetchPriority="high"
               sizes="(max-width: 760px) 90vw, 48vw"
               className="hero-product"
             />
@@ -143,12 +143,11 @@ export default async function StorefrontHome({
               ) : null}
               <ProductExplorer
                 products={catalog}
-                search={search}
+                search={toListingSearch(search, offers, currency)}
                 literal={literal === "1"}
-                categories={categories}
+                categories={toChips(categories)}
                 selectedCategory={selectedCategory?.handle}
                 searchTerm={q}
-                bestPrices={lowestOfferPrices(offers, currency)}
                 page={currentPage}
                 totalProducts={totalProducts}
                 totalPages={totalPages}
@@ -177,7 +176,7 @@ export default async function StorefrontHome({
                 <span className="store-index">0{index + 1}</span>
                 <div className="store-avatar">
                   {seller.logo ? (
-                    <Image src={seller.logo} alt="" width={38} height={38} unoptimized />
+                    <Photo src={seller.logo} alt="" width={38} height={38} />
                   ) : (
                     seller.name.slice(0, 1)
                   )}

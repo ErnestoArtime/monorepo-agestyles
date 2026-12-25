@@ -1,7 +1,7 @@
 "use client";
 
-import Image from "next/image";
 import { useState } from "react";
+import { Photo } from "./photo";
 
 /** Main photo with a row of thumbnails; used by the quick view and the product page. */
 export function ProductGallery({
@@ -19,12 +19,12 @@ export function ProductGallery({
     <div className="gallery">
       <div className="gallery-main">
         {current ? (
-          <Image
+          <Photo
             src={current}
             alt={alt}
             fill
-            unoptimized
             priority={priority}
+            fetchPriority={priority ? "high" : undefined}
             sizes="(max-width: 760px) 100vw, 45vw"
           />
         ) : (
@@ -42,7 +42,7 @@ export function ProductGallery({
               aria-label={`Ver foto ${position + 1} de ${images.length}`}
               aria-pressed={position === index}
             >
-              <Image src={src} alt="" fill unoptimized sizes="64px" />
+              <Photo src={src} alt="" fill sizes="64px" />
             </button>
           ))}
         </div>

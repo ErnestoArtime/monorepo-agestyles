@@ -232,6 +232,7 @@ export function DeliveryStep({
                         onUseSavedAddress?.(saved);
                       }}
                       accessibilityRole="radio"
+                      aria-checked={selected}
                       accessibilityState={{ checked: selected }}
                       style={[
                         styles.savedItem,
@@ -259,6 +260,7 @@ export function DeliveryStep({
                     onShippingAddressChange("city", "");
                   }}
                   accessibilityRole="radio"
+                  aria-checked={writingNew}
                   accessibilityState={{ checked: writingNew }}
                   style={[
                     styles.savedItem,

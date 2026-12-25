@@ -1,6 +1,7 @@
 import type { NextConfig } from "next";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { LEGACY_PHOTO_HOST, PHOTO_WIDTHS } from "./src/lib/photo-sizes";
 
 const appDir = path.dirname(fileURLToPath(import.meta.url));
 
@@ -13,8 +14,21 @@ const nextConfig: NextConfig = {
     "@agestyles/features-buyer",
     "@agestyles/icons",
   ],
+  poweredByHeader: false,
   images: {
-    unoptimized: true,
+    // Own media already has these widths; only the previous catalog's photos are reduced here.
+    deviceSizes: PHOTO_WIDTHS,
+    imageSizes: [96, 200],
+    qualities: [75],
+    formats: ["image/webp"],
+    minimumCacheTTL: 31 * 24 * 60 * 60,
+    remotePatterns: [
+      {
+        protocol: "https",
+        hostname: LEGACY_PHOTO_HOST,
+        pathname: "/storage/v1/object/public/product-images/**",
+      },
+    ],
   },
   async headers() {
     return [
@@ -34,18 +48,18 @@ const nextConfig: NextConfig = {
             value: "frame-ancestors 'none'; object-src 'none'; base-uri 'self'",
           },
           {
-            // Next.js emits inline bootstrap scripts and styles, including on cached pages.
-            // Observe the stricter policy until those pages can use nonces or hashes.
+            // Next.js emits inline bootstrap scripts and styles, including on cached pages, so
+            // inline code is allowed until those pages can use nonces or hashes (AG-159).
             // Google Analytics (AG-59, Fase 4) only loads with consent, and only
             // then needs its own hosts in this report-only policy.
             key: "Content-Security-Policy-Report-Only",
             value: [
               "default-src 'self'",
-              "script-src 'self' https://www.googletagmanager.com",
-              "style-src 'self' https://fonts.googleapis.com",
-              "font-src 'self' https://fonts.gstatic.com",
+              "script-src 'self' 'unsafe-inline' https://www.googletagmanager.com",
+              "style-src 'self' 'unsafe-inline'",
+              "font-src 'self'",
               "img-src 'self' data: https:",
-              "connect-src 'self' https://www.google-analytics.com https://region1.google-analytics.com",
+              "connect-src 'self' https://agestyles-api.eav-labs.com https://www.google-analytics.com https://region1.google-analytics.com",
             ].join("; "),
           },
           {

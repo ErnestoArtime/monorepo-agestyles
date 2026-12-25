@@ -35,30 +35,20 @@ export function useWebTooltips() {
   useEffect(() => {
     if (Platform.OS !== "web" || typeof document === "undefined" || installed) return;
     installed = true;
-    let frame = 0;
-    const scan = () => {
-      frame = 0;
-      // Also the ones captioned before: their label may be gone (an expanded menu shows text).
-      document.querySelectorAll<HTMLElement>(`${SELECTOR}, [${MARK}]`).forEach(update);
+    // Only the control being pointed at or focused is measured: scanning the whole page after
+    // every change blocked it for seconds on a phone (AG-159).
+    const caption = (event: Event) => {
+      const element = (event.target as Element | null)?.closest?.<HTMLElement>(
+        `${SELECTOR}, [${MARK}]`,
+      );
+      if (element) update(element);
     };
-    const schedule = () => {
-      if (!frame) frame = requestAnimationFrame(scan);
-    };
-    const observer = new MutationObserver(schedule);
-    observer.observe(document.body, {
-      subtree: true,
-      childList: true,
-      attributes: true,
-      attributeFilter: ["aria-label"],
-      characterData: true,
-    });
-    window.addEventListener("resize", schedule);
-    schedule();
+    document.addEventListener("pointerover", caption, { passive: true });
+    document.addEventListener("focusin", caption);
     return () => {
       installed = false;
-      observer.disconnect();
-      window.removeEventListener("resize", schedule);
-      if (frame) cancelAnimationFrame(frame);
+      document.removeEventListener("pointerover", caption);
+      document.removeEventListener("focusin", caption);
     };
   }, []);
 }

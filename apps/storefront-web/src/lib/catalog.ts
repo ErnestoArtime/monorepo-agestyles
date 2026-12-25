@@ -19,6 +19,7 @@ import {
   type PublicPlans,
 } from "@agestyles/api-client/plans";
 import { toQuickViewOffers, type QuickViewData } from "./quick-view-model";
+import { cached } from "./timed-cache";
 
 const backendUrl = process.env.MEDUSA_BACKEND_URL || process.env.NEXT_PUBLIC_MEDUSA_URL;
 const publishableKey =
@@ -67,6 +68,27 @@ type StoreCategoryPage = {
   offset: number;
 };
 const pageSize = 100;
+
+const MINUTE = 60_000;
+/** Regions, categories and the exchange rate: they change rarely. */
+const SLOW_DATA = { freshMs: 5 * MINUTE, maxAgeMs: 15 * MINUTE };
+/** Lists of products and stores, which other pages already kept for five minutes. */
+const LISTINGS = { freshMs: MINUTE, maxAgeMs: 10 * MINUTE };
+/** Price and stock of one product: as long as the quick view's own answer. */
+const PRODUCT = { freshMs: 20_000, maxAgeMs: MINUTE };
+
+/** The region the public prices come from. */
+const getRegion = () =>
+  cached("region", async () => (await sdk!.store.region.list()).regions[0], SLOW_DATA);
+const getCategoryPage = () =>
+  cached(
+    "categories",
+    () =>
+      sdk!.client.fetch<StoreCategoryPage>("/store/product-categories", {
+        query: { limit: pageSize, fields: "id,name,handle,rank,parent_category_id,products.id" },
+      }),
+    SLOW_DATA,
+  );
 
 async function listPublicSellers(): Promise<PublicStoreSeller[]> {
   if (!sdk) return [];
@@ -118,37 +140,43 @@ async function listPublicOffers(
 export async function getSellerDirectory() {
   if (!sdk) return [];
   try {
-    const [sellers, offers] = await Promise.all([listPublicSellers(), listPublicOffers()]);
-    const catalogBySeller = new Map<string, Set<string>>();
-    const offersBySeller = new Map<string, number>();
-    for (const offer of offers) {
-      const products = catalogBySeller.get(offer.seller_id) ?? new Set<string>();
-      products.add(offer.product_id);
-      catalogBySeller.set(offer.seller_id, products);
-      offersBySeller.set(offer.seller_id, (offersBySeller.get(offer.seller_id) ?? 0) + 1);
-    }
-    return sellers.map((seller) => ({
-      ...seller,
-      productCount: catalogBySeller.get(seller.id)?.size ?? 0,
-      offerCount: offersBySeller.get(seller.id) ?? 0,
-    }));
+    return await cached("directory", loadSellerDirectory, LISTINGS);
   } catch {
     return [];
   }
 }
 
+async function loadSellerDirectory() {
+  const [sellers, offers] = await Promise.all([listPublicSellers(), listPublicOffers()]);
+  const catalogBySeller = new Map<string, Set<string>>();
+  const offersBySeller = new Map<string, number>();
+  for (const offer of offers) {
+    const products = catalogBySeller.get(offer.seller_id) ?? new Set<string>();
+    products.add(offer.product_id);
+    catalogBySeller.set(offer.seller_id, products);
+    offersBySeller.set(offer.seller_id, (offersBySeller.get(offer.seller_id) ?? 0) + 1);
+  }
+  return sellers.map((seller) => ({
+    ...seller,
+    productCount: catalogBySeller.get(seller.id)?.size ?? 0,
+    offerCount: offersBySeller.get(seller.id) ?? 0,
+  }));
+}
+
 export async function getSellerByHandle(handle: string) {
-  const sellers = await listPublicSellers();
+  const sellers = await cached("sellers", listPublicSellers, LISTINGS);
   return sellers.find((seller) => seller.handle === handle);
 }
 
-export async function getSellerCatalog(handle: string) {
+export const getSellerCatalog = (handle: string) =>
+  cached(`store:${handle}`, () => loadSellerCatalog(handle), LISTINGS);
+
+async function loadSellerCatalog(handle: string) {
   if (!sdk) return undefined;
   try {
     const seller = await getSellerByHandle(handle);
     if (!seller) return undefined;
-    const { regions } = await sdk.store.region.list();
-    const region = regions[0];
+    const region = await getRegion();
     if (!region) return undefined;
 
     const offers = await listPublicOffers({ sellerId: seller.id, regionId: region.id });
@@ -181,7 +209,23 @@ export type SearchHelp<Product = HttpTypes.StoreProduct> = {
   corrected?: string;
   alternatives: { id: string; name: string }[];
 };
-export async function getCatalog(
+/** Searches and filters always ask the API; the plain lists of the catalog are kept briefly. */
+export function getCatalog(
+  query?: string,
+  categoryHandle?: string,
+  page = 1,
+  specs: Record<string, string> = {},
+  literal = false,
+) {
+  const load = () => loadCatalog(query, categoryHandle, page, specs, literal);
+  if (query || Object.keys(specs).length) return load();
+  return cached(`catalog:${categoryHandle ?? ""}:${page}`, load, {
+    ...LISTINGS,
+    keep: (result) => !result.error,
+  });
+}
+
+async function loadCatalog(
   query?: string,
   categoryHandle?: string,
   page = 1,
@@ -208,16 +252,7 @@ export async function getCatalog(
     };
 
   try {
-    const [{ regions }, categoryPage] = await Promise.all([
-      sdk.store.region.list(),
-      sdk.client.fetch<StoreCategoryPage>("/store/product-categories", {
-        query: {
-          limit: pageSize,
-          fields: "id,name,handle,rank,parent_category_id,products.id",
-        },
-      }),
-    ]);
-    const region = regions[0];
+    const [region, categoryPage] = await Promise.all([getRegion(), getCategoryPage()]);
     if (!region)
       return {
         products: [] as HttpTypes.StoreProduct[],
@@ -356,8 +391,7 @@ export async function getCatalog(
 export async function getProductByHandle(handle: string) {
   if (!sdk) return undefined;
   try {
-    const { regions } = await sdk.store.region.list();
-    const region = regions[0];
+    const region = await getRegion();
     if (!region) return undefined;
     const { products } = await listStoreProducts(sdk.client, {
       regionId: region.id,
@@ -418,7 +452,8 @@ export async function getPlans(): Promise<PublicPlans> {
 /** Informational CUP-per-USD rate; null when not configured or unreachable. */
 export async function getCupRate() {
   if (!sdk) return null;
-  return getCupExchangeRate(sdk.client);
+  const { client } = sdk;
+  return cached("cup-rate", () => getCupExchangeRate(client), SLOW_DATA);
 }
 
 export type Maintenance = {
@@ -446,9 +481,7 @@ export async function getMaintenance(): Promise<Maintenance | null> {
 export async function getMenuCategories(): Promise<PublicProductCategory[]> {
   if (!sdk) return [];
   try {
-    const page = await sdk.client.fetch<StoreCategoryPage>("/store/product-categories", {
-      query: { limit: pageSize, fields: "id,name,handle,rank,parent_category_id,products.id" },
-    });
+    const page = await getCategoryPage();
     return page.product_categories
       .filter((category) => (category.products?.length ?? 0) > 0)
       .sort((a, b) => (a.rank ?? 0) - (b.rank ?? 0))
@@ -478,8 +511,7 @@ export type PublicStoreConfig = {
 export async function getPublicStoreConfig(): Promise<PublicStoreConfig | null> {
   if (!sdk || !backendUrl || !publishableKey) return null;
   try {
-    const { regions } = await sdk.store.region.list();
-    const region = regions[0];
+    const region = await getRegion();
     if (!region) return null;
     return {
       apiUrl: backendUrl,
@@ -512,11 +544,13 @@ function productSpecs(product: HttpTypes.StoreProduct): { label: string; value: 
 }
 
 /** Product, stores and variants with price and stock, shaped for the quick view. */
-export async function getQuickViewData(handle: string): Promise<QuickViewData | undefined> {
+export const getQuickViewData = (handle: string): Promise<QuickViewData | undefined> =>
+  cached(`product:${handle}`, () => loadQuickViewData(handle), PRODUCT);
+
+async function loadQuickViewData(handle: string): Promise<QuickViewData | undefined> {
   if (!sdk) return undefined;
   try {
-    const { regions } = await sdk.store.region.list();
-    const region = regions[0];
+    const region = await getRegion();
     if (!region) return undefined;
     const { products } = await listStoreProducts(sdk.client, {
       regionId: region.id,
@@ -527,7 +561,7 @@ export async function getQuickViewData(handle: string): Promise<QuickViewData | 
     if (!product) return undefined;
     const [{ offers }, cup] = await Promise.all([
       listStoreOffers(sdk.client, { productId: product.id, regionId: region.id, limit: 100 }),
-      getCupExchangeRate(sdk.client),
+      getCupRate(),
     ]);
     const images = [
       ...new Set(

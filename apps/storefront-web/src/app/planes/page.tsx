@@ -273,11 +273,11 @@ function FeatureGroup({ group, plans }: { group: ModuleGroup; plans: PublicPlan[
           {plans.map((plan) => (
             <td key={plan.id}>
               {plan.modules.includes(module.key) ? (
-                <span className="plans-yes" aria-label="Incluido">
+                <span className="plans-yes" role="img" aria-label="Incluido">
                   <Icon name="check" size={16} />
                 </span>
               ) : (
-                <span className="plans-no" aria-label="No incluido">
+                <span className="plans-no" role="img" aria-label="No incluido">
                   —
                 </span>
               )}

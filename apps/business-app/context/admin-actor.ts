@@ -67,6 +67,7 @@ export async function loginAdminActor(email: string, password: string): Promise<
 
 export async function currentAdmin(): Promise<AdminUser | null> {
   try {
+    if (!(await adminSdk.client.getToken())) return null;
     const result = await adminSdk.client.fetch("/admin/users/me");
     return (result?.user ?? null) as AdminUser | null;
   } catch {

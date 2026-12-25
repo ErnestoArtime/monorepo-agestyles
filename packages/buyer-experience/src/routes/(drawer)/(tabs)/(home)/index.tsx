@@ -56,6 +56,8 @@ import {
 
 /** Products per page asked to the server (AG-34): the first screen loads fast, the rest on scroll. */
 const PAGE_SIZE = 24;
+/** On a slow connection the products are shown without waiting any longer for the banners. */
+const HOME_PATIENCE_MS = 1500;
 
 export default function HomeScreen() {
   const intro = useCatalogIntro();
@@ -100,6 +102,8 @@ export default function HomeScreen() {
   // Home banners and «Destacados», managed from Negocio's administration.
   const [banners, setBanners] = useState<HomeBanner[]>([]);
   const [featured, setFeatured] = useState<CatalogCard[]>([]);
+  // The first screen waits briefly for the banners, so they do not push the products down (AG-159).
+  const [homeSettled, setHomeSettled] = useState(false);
   // A store's own sections (its page only) and the one chosen.
   const [storeSections, setStoreSections] = useState<{ id: string; name: string }[]>([]);
   const [section, setSection] = useState<string | null>(null);
@@ -343,6 +347,7 @@ export default function HomeScreen() {
   useEffect(() => {
     if (!regionId) return;
     let active = true;
+    const patience = setTimeout(() => setHomeSettled(true), HOME_PATIENCE_MS);
     fetchHome(regionId, homeSellerId)
       .then((home) => {
         if (!active) return;
@@ -352,9 +357,13 @@ export default function HomeScreen() {
       })
       .catch(() => {
         // Keep the last valid content for this storefront on a transient failure.
+      })
+      .finally(() => {
+        if (active) setHomeSettled(true);
       });
     return () => {
       active = false;
+      clearTimeout(patience);
     };
   }, [regionId, reloadKey, homeSellerId]);
 
@@ -413,7 +422,7 @@ export default function HomeScreen() {
     );
   }
 
-  if (!loadedOnce && (loading || !error)) {
+  if ((!loadedOnce && (loading || !error)) || (loadedOnce && !homeSettled)) {
     return <Loading message="Cargando productos..." />;
   }
 

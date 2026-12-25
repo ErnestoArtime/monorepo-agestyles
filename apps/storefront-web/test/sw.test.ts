@@ -68,3 +68,14 @@ test("a saved copy expires after 14 days", () => {
   assert.equal(sw.isExpired(now - sw.MAX_AGE_MS - 1, now), true);
   assert.equal(sw.isExpired(Number.NaN, now), true);
 });
+
+test("a photo is the same one in any of its sizes", () => {
+  const own = "https://media.test/agestyles-product-media/1-foto";
+  assert.equal(sw.photoKey(`${own}__w400.webp`), sw.photoKey(`${own}__w800.webp`));
+  assert.equal(sw.photoKey(`${own}.jpg`), sw.photoKey(`${own}__w800.webp`));
+  assert.notEqual(sw.photoKey(`${own}.jpg`), sw.photoKey(`${own}-2.jpg`));
+  const resized = (width: number) =>
+    `/_next/image?url=${encodeURIComponent("https://viejo.test/a.jpg")}&w=${width}&q=75`;
+  assert.equal(sw.photoKey(resized(400)), sw.photoKey(resized(800)));
+  assert.equal(sw.photoKey(resized(400)), sw.photoKey("https://viejo.test/a.jpg"));
+});

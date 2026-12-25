@@ -1,8 +1,8 @@
-import Image from "next/image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
 import type { CSSProperties } from "react";
+import { Photo } from "@/components/photo";
 import { ProductExplorer } from "@/components/product-explorer";
 import { StoreViewTracker } from "@/components/product-events-tracker";
 import { SaveOffline } from "@/components/save-offline";
@@ -14,7 +14,8 @@ import {
   templateAccentPairs,
 } from "@agestyles/api-client/store-template";
 import { getPublicStoreConfig, getSellerCatalog, getStorePage } from "@/lib/catalog";
-import { lowestOfferPrices } from "@/lib/catalog-format";
+import { toListing } from "@/lib/listing";
+import { photoUrl } from "@/lib/photo";
 
 export const revalidate = 300;
 
@@ -87,12 +88,12 @@ export default async function StorePage({ params }: PageProps) {
       <section className="wrap seller-store-hero">
         <div className="seller-store-banner">
           {seller.banner ? (
-            <Image
+            <Photo
               src={seller.banner}
               alt=""
               fill
               priority
-              unoptimized
+              fetchPriority="high"
               sizes="(max-width: 760px) 100vw, 1200px"
             />
           ) : (
@@ -102,7 +103,7 @@ export default async function StorePage({ params }: PageProps) {
         <div className="seller-store-intro">
           <div className="seller-store-logo">
             {seller.logo ? (
-              <Image src={seller.logo} alt="" width={68} height={68} unoptimized />
+              <Photo src={seller.logo} alt="" width={68} height={68} />
             ) : (
               <span>{seller.name.charAt(0)}</span>
             )}
@@ -146,18 +147,19 @@ export default async function StorePage({ params }: PageProps) {
                 .map((product) => `/productos/${product.handle || product.id}`),
             ]}
             images={[
-              ...(seller.logo ? [seller.logo] : []),
-              ...(seller.banner ? [seller.banner] : []),
+              ...(seller.logo ? [photoUrl(seller.logo, 400)] : []),
+              ...(seller.banner ? [photoUrl(seller.banner, 800)] : []),
               ...sortedProducts
                 .slice(0, 60)
-                .flatMap((product) => (product.thumbnail ? [product.thumbnail] : [])),
+                .flatMap((product) =>
+                  product.thumbnail ? [photoUrl(product.thumbnail, 800)] : [],
+                ),
             ]}
           />
         ) : null}
         {sortedProducts.length ? (
           <ProductExplorer
-            products={sortedProducts}
-            bestPrices={lowestOfferPrices(offers, currency)}
+            products={toListing(sortedProducts, offers, currency)}
             sellerId={seller.id}
             apiConfig={apiConfig}
           />

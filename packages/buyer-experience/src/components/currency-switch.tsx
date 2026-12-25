@@ -24,6 +24,7 @@ export function CurrencySwitch({ compact = false }: { compact?: boolean }) {
           <Pressable
             key={code}
             accessibilityRole="radio"
+            aria-checked={active}
             accessibilityState={{ selected: active }}
             accessibilityLabel={
               code === "usd" ? "Ver precios en dólares" : "Ver precios en pesos cubanos"

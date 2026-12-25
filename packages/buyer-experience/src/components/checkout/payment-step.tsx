@@ -82,6 +82,7 @@ export function PaymentStep({
                   accessible
                   accessibilityRole="radio"
                   accessibilityLabel={providerInfo.title}
+                  aria-checked={isSelected}
                   accessibilityState={{ checked: isSelected }}
                 >
                   <View style={styles.optionContent}>

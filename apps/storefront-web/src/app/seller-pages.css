@@ -27,7 +27,7 @@
 .stores-directory-count {
   display: inline-block;
   margin-top: 25px;
-  color: #8b7353;
+  color: var(--label);
   font-size: 10px;
   letter-spacing: 0.12em;
   text-transform: uppercase;
@@ -108,16 +108,16 @@
 .stores-directory-card-copy p {
   max-width: 420px;
   margin: 0;
-  color: #77736c;
-  font-size: 11px;
+  color: var(--muted);
+  font-size: 13px;
   line-height: 1.7;
 }
 .stores-directory-stats {
   display: flex;
-  gap: 19px;
+  gap: 111px;
   margin-top: 17px;
-  color: #8a8174;
-  font-size: 9px;
+  color: var(--muted);
+  font-size: 11px;
   letter-spacing: 0.06em;
   text-transform: uppercase;
 }
@@ -198,14 +198,14 @@
 .seller-store-copy > p:last-child {
   max-width: 600px;
   margin: 8px 0 0;
-  color: #77736c;
-  font-size: 11px;
+  color: var(--muted);
+  font-size: 13px;
   line-height: 1.7;
 }
 .seller-store-stats {
   display: flex;
   gap: 18px;
-  color: #8a8174;
+  color: var(--muted);
   font-size: 9px;
   letter-spacing: 0.06em;
   text-transform: uppercase;
@@ -285,9 +285,6 @@
   }
   .seller-store-copy h1 {
     font-size: 31px;
-  }
-  .seller-store-copy > p:last-child {
-    font-size: 10px;
   }
   .seller-store-stats {
     width: 100%;
@@ -413,7 +410,7 @@
   color: var(--muted);
 }
 .store-info-block a {
-  color: var(--navy);
+  color: var(--ink);
   font-weight: 600;
   text-decoration: underline;
   text-underline-offset: 3px;

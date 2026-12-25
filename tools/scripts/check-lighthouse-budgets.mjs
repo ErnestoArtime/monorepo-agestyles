@@ -15,9 +15,10 @@ import { join } from "node:path";
 
 const BUDGETS = {
   performance: 0.8,
-  accessibility: 0.9,
-  "best-practices": 0.9,
-  seo: 0.9,
+  // Reached in AG-159: a new page must not lose them.
+  accessibility: 1,
+  "best-practices": 0.95,
+  seo: 1,
   "largest-contentful-paint": 3000,
   "cumulative-layout-shift": 0.1,
   "interaction-to-next-paint": 300,

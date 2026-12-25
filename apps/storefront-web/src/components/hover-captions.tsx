@@ -26,31 +26,20 @@ function update(element: HTMLElement) {
   }
 }
 
+/** Measures only the control being pointed at or focused: scanning the page blocked it (AG-159). */
 export function HoverCaptions() {
   useEffect(() => {
-    let frame = 0;
-    const scan = () => {
-      frame = 0;
-      // Also the ones captioned before: their label may be gone (an expanded menu shows text).
-      document.querySelectorAll<HTMLElement>(`${SELECTOR}, [${MARK}]`).forEach(update);
+    const caption = (event: Event) => {
+      const element = (event.target as Element | null)?.closest?.<HTMLElement>(
+        `${SELECTOR}, [${MARK}]`,
+      );
+      if (element) update(element);
     };
-    const schedule = () => {
-      if (!frame) frame = requestAnimationFrame(scan);
-    };
-    const observer = new MutationObserver(schedule);
-    observer.observe(document.body, {
-      subtree: true,
-      childList: true,
-      attributes: true,
-      attributeFilter: ["aria-label"],
-      characterData: true,
-    });
-    window.addEventListener("resize", schedule);
-    schedule();
+    document.addEventListener("pointerover", caption, { passive: true });
+    document.addEventListener("focusin", caption);
     return () => {
-      observer.disconnect();
-      window.removeEventListener("resize", schedule);
-      if (frame) cancelAnimationFrame(frame);
+      document.removeEventListener("pointerover", caption);
+      document.removeEventListener("focusin", caption);
     };
   }, []);
   return null;

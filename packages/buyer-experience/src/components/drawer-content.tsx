@@ -282,6 +282,7 @@ export function DrawerContent(props: DrawerContentComponentProps) {
                       onPress={() => setPreference(theme.value)}
                       accessibilityRole="radio"
                       accessibilityLabel={theme.label}
+                      aria-checked={selected}
                       accessibilityState={{ selected, checked: selected }}
                       style={({ pressed }) => [
                         styles.segmentItem,

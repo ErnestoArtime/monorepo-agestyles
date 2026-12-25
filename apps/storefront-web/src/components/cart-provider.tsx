@@ -7,9 +7,7 @@ import {
   isStockError,
 } from "@agestyles/api-client/error-cause";
 import { Toaster, toast } from "sonner";
-import Medusa from "@medusajs/js-sdk";
 import type { HttpTypes } from "@medusajs/types";
-import { createBuyerCartFeature } from "@agestyles/features-buyer/cart";
 import { buildHandoffUrl } from "@agestyles/features-buyer/cart-handoff";
 import {
   createContext,
@@ -21,6 +19,7 @@ import {
   useState,
   type ReactNode,
 } from "react";
+import type { createCartFeature } from "@/lib/cart-feature";
 import type { PublicStoreConfig } from "@/lib/catalog";
 
 const STORAGE_KEY = "agestyles.catalog.cart_id";
@@ -93,15 +92,20 @@ export function CartProvider({
   buyerAppUrl: string;
   children: ReactNode;
 }) {
+  // The cart's client is downloaded with the first saved cart or purchase, not on every visit.
   const feature = useMemo(() => {
     if (!config) return null;
-    const sdk = new Medusa({
-      baseUrl: config.apiUrl,
-      publishableKey: config.publishableKey,
-      // No cookies: the gateway answers cross-origin requests without credentials.
-      auth: { type: "jwt", jwtTokenStorageMethod: "nostore" },
-    });
-    return createBuyerCartFeature(sdk.client, browserStorage, STORAGE_KEY);
+    let loading: Promise<ReturnType<typeof createCartFeature>> | null = null;
+    return () => {
+      loading ??= import("@/lib/cart-feature")
+        .then((module) => module.createCartFeature(config, browserStorage, STORAGE_KEY))
+        .catch((cause) => {
+          // A lost connection must not disable the cart until the page is reloaded.
+          loading = null;
+          throw cause;
+        });
+      return loading;
+    };
   }, [config]);
 
   const [cart, setCart] = useState<HttpTypes.StoreCart | null>(null);
@@ -116,8 +120,9 @@ export function CartProvider({
   useEffect(() => {
     if (!feature) return;
     let active = true;
-    void feature
-      .restore()
+    void browserStorage
+      .getItem(STORAGE_KEY)
+      .then(async (saved) => (saved ? (await feature()).restore() : null))
       .then((current) => {
         if (active && !cartRef.current && current) setCart(current);
       })
@@ -155,8 +160,9 @@ export function CartProvider({
         return false;
       }
       const ok = await run(async () => {
-        const current = cartRef.current ?? (await feature.loadOrCreate(config.regionId));
-        return feature.addOffer(current.id, offerId, quantity);
+        const cartApi = await feature();
+        const current = cartRef.current ?? (await cartApi.loadOrCreate(config.regionId));
+        return cartApi.addOffer(current.id, offerId, quantity);
       });
       if (ok) {
         setDrawerOpen(true);
@@ -173,7 +179,7 @@ export function CartProvider({
     async (itemId: string, quantity: number) => {
       const current = cartRef.current;
       if (!feature || !current) return;
-      await run(() => feature.updateItemQuantity(current.id, itemId, quantity));
+      await run(async () => (await feature()).updateItemQuantity(current.id, itemId, quantity));
     },
     [feature, run],
   );
@@ -182,7 +188,7 @@ export function CartProvider({
     async (itemId: string) => {
       const current = cartRef.current;
       if (!feature || !current) return;
-      await run(() => feature.removeItem(current.id, itemId));
+      await run(async () => (await feature()).removeItem(current.id, itemId));
     },
     [feature, run],
   );

@@ -64,7 +64,7 @@ export function ProductComparisonToggle({ productId }: { productId: string }) {
         type="button"
         onClick={toggle}
         aria-pressed={selected}
-        aria-label={selected ? "Quitar producto de la comparación" : "Añadir a la comparación"}
+        aria-label={selected ? "En comparación: quitar producto" : "Comparar producto: añadir"}
       >
         {selected ? "En comparación" : "Comparar producto"}
       </button>

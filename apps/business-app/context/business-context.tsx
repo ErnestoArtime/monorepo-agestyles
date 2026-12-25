@@ -332,7 +332,10 @@ export function BusinessProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     let active = true;
     // One request tells both whether the session is alive and which stores it has.
-    reloadSellers()
+    // Without a saved session there is nothing to ask for (AG-159).
+    sdk.client
+      .getToken()
+      .then((token: string | null | undefined) => (token ? reloadSellers() : []))
       .then(async (choices: Seller[]) => {
         // Reopen the last store (or the only one) before the screens ask for data, so a
         // reload or a direct link lands on the page instead of «Elige una tienda».

@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { DM_Sans, Manrope } from "next/font/google";
 import "./styles.css";
 import "./seller-pages.css";
 import "./site-chrome.css";
@@ -24,6 +25,11 @@ const siteUrl = process.env.SITE_URL || "https://catalogo.eav-labs.com";
  */
 const googleSiteVerification = process.env.GOOGLE_SITE_VERIFICATION || undefined;
 
+// Served from this site (AG-159): no extra connections before the first text appears.
+const dmSans = DM_Sans({ subsets: ["latin"], display: "swap", variable: "--font-dm-sans" });
+const manrope = Manrope({ subsets: ["latin"], display: "swap", variable: "--font-manrope" });
+const fonts = `${dmSans.variable} ${manrope.variable}`;
+
 export const revalidate = 300;
 
 export const metadata: Metadata = {
@@ -31,6 +37,7 @@ export const metadata: Metadata = {
   title: { default: "AgeStyles — Descubre, compara y elige", template: "%s | AgeStyles" },
   description:
     "Descubre productos de distintas tiendas, compara sus opciones y encuentra lo que buscas en AgeStyles.",
+  icons: { icon: "/agestyles-mark.svg" },
   openGraph: {
     type: "website",
     locale: "es_ES",
@@ -47,7 +54,7 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
   const [config, maintenance] = await Promise.all([getPublicStoreConfig(), getMaintenance()]);
   if (maintenance?.enabled) {
     return (
-      <html lang="es">
+      <html lang="es" className={fonts}>
         <body>
           <main className="comparison-page">
             <section className="wrap comparison-content">
@@ -64,7 +71,7 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
     );
   }
   return (
-    <html lang="es">
+    <html lang="es" className={fonts}>
       <body>
         <GoogleAnalytics />
         <WebVitalsReporter />

@@ -1,5 +1,4 @@
 @import "@agestyles/design-tokens/tokens.css";
-@import url("https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap");
 
 :root {
   --paper: var(--as-color-surface);
@@ -9,9 +8,11 @@
   --soft: var(--as-color-background);
   --navy: var(--as-color-action);
   --accent: var(--as-color-accent);
+  /* Small gold labels: 5.5:1 on white (AG-159). */
+  --label: #7a6446;
   --max: 1320px;
-  --body: "DM Sans", Arial, sans-serif;
-  --display: "Manrope", "DM Sans", sans-serif;
+  --body: var(--font-dm-sans), Arial, sans-serif;
+  --display: var(--font-manrope), var(--font-dm-sans), sans-serif;
 }
 * {
   box-sizing: border-box;
@@ -157,7 +158,7 @@ select {
   font-size: 9px;
   letter-spacing: 0.18em;
   font-weight: 700;
-  color: #8b7353;
+  color: var(--label);
   margin: 0 0 17px;
 }
 .hero h1 {
@@ -443,6 +444,10 @@ select {
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 34px 18px;
 }
+/* Decorative: the empty alternative keeps it out of the link's accessible name. */
+.product-image .image-placeholder:empty::before {
+  content: "AGESTYLES" / "";
+}
 .product-card {
   min-width: 0;
 }
@@ -573,7 +578,7 @@ select {
 .product-meta {
   display: flex;
   justify-content: space-between;
-  color: #8a8174;
+  color: var(--muted);
   font-size: 8px;
   letter-spacing: 0.13em;
   margin: 15px 0 8px;
@@ -731,7 +736,7 @@ select {
   margin-top: 17px;
   font-size: 8px;
   letter-spacing: 0.13em;
-  color: #8b7353;
+  color: var(--label);
 }
 .stores-empty {
   min-height: 110px;
@@ -1335,6 +1340,7 @@ select:focus-visible {
     --soft: #242626;
     --navy: #17283d;
     --accent: #d2b88f;
+    --label: #d2b88f;
     --focus: #d2b88f;
     --image-surface: #292b2b;
     --image-halo: #343431;

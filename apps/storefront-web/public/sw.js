@@ -136,6 +136,24 @@ async function cacheFirst(request, cacheName, max) {
   return response;
 }
 
+/**
+ * The same photo is served in several sizes (AG-159). This is its identity whatever the size:
+ * `foto__w400.webp`, `foto__w800.webp` and `foto.jpg` match, and so do the `/_next/image` widths.
+ */
+function photoKey(href) {
+  let url = new URL(href, self.location.origin);
+  if (url.pathname === "/_next/image" && url.searchParams.get("url")) {
+    url = new URL(url.searchParams.get("url"), self.location.origin);
+  }
+  return url.origin + url.pathname.replace(/(__w\d+)?\.[a-z0-9]+$/i, "");
+}
+
+async function savedPhoto(cache, href) {
+  const wanted = photoKey(href);
+  const match = (await cache.keys()).find((request) => photoKey(request.url) === wanted);
+  return match && cache.match(match);
+}
+
 /** Images answer from the saved copy at once and refresh it in the background. */
 async function image(request, keepAlive) {
   const cache = await caches.open(ASSETS);
@@ -153,12 +171,12 @@ async function image(request, keepAlive) {
     keepAlive(refresh);
     return hit;
   }
-  return (await refresh) || Response.error();
+  return (await refresh) || (await savedPhoto(cache, request.url)) || Response.error();
 }
 
 const isHttpsUrl = (value) => {
   try {
-    return new URL(value).protocol === "https:";
+    return new URL(value, self.location.origin).protocol === "https:";
   } catch {
     return false;
   }
@@ -272,5 +290,5 @@ self.addEventListener("message", (event) => {
 });
 
 if (typeof module !== "undefined") {
-  module.exports = { classify, isExpired, isPagePath, pageKey, MAX_AGE_MS, FALLBACK };
+  module.exports = { classify, isExpired, isPagePath, pageKey, photoKey, MAX_AGE_MS, FALLBACK };
 }

@@ -39,9 +39,11 @@ export function CustomerProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     let active = true;
-    sdk.store.customer
-      .retrieve()
-      .then(({ customer: currentCustomer }) => {
+    // Without a saved session there is nobody to ask for (AG-159).
+    sdk.client
+      .getToken()
+      .then(async (token) => (token ? (await sdk.store.customer.retrieve()).customer : null))
+      .then((currentCustomer) => {
         if (active) setCustomer(currentCustomer);
       })
       .catch(() => {

@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { getCatalog } from "@/lib/catalog";
-import { listedAt, lowestOfferPrices } from "@/lib/catalog-format";
+import { listedAt } from "@/lib/catalog-format";
+import { toChips, toListing } from "@/lib/listing";
 import { ProductExplorer } from "@/components/product-explorer";
 
 export const revalidate = 300;
@@ -38,9 +39,9 @@ export default async function NewsPage() {
           </div>
         ) : (
           <ProductExplorer
-            products={newest}
-            categories={categories}
-            bestPrices={lowestOfferPrices(offers, currency)}
+            products={toListing(newest, offers, currency)}
+            categories={toChips(categories)}
+            leadPhotos={2}
             totalProducts={newest.length}
           />
         )}

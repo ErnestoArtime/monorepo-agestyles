@@ -1,6 +1,5 @@
 "use client";
 
-import Image from "next/image";
 import { Icon } from "@agestyles/icons";
 import { useRef } from "react";
 import { formatPrice } from "@/lib/catalog-format";
@@ -8,6 +7,7 @@ import { gaEvent } from "@/lib/google-analytics";
 import { variantLabel } from "@/lib/quick-view-model";
 import { useQuickView } from "./quick-view";
 import { useCart } from "./cart-provider";
+import { Photo } from "./photo";
 import { useModal } from "./use-modal";
 
 /** Side panel with the cart. Paying happens in Tienda: the cart travels there in the link. */
@@ -72,7 +72,7 @@ export function CartDrawer() {
                 <li key={item.id} className="cart-line">
                   <div className="cart-thumb">
                     {item.thumbnail ? (
-                      <Image src={item.thumbnail} alt="" fill unoptimized sizes="72px" />
+                      <Photo src={item.thumbnail} alt="" fill sizes="72px" />
                     ) : (
                       <Icon name="package" size={22} />
                     )}
