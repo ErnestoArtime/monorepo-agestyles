@@ -177,7 +177,7 @@ export const ProductCard = React.memo(function ProductCard({
               accessibilityState={{ selected: favorite }}
               disabled={!ready}
               onPress={() => void toggleFavorite(product.id).catch(() => undefined)}
-              hitSlop={6}
+              hitSlop={4}
               style={[
                 styles.favorite,
                 { backgroundColor: color.surface, borderColor: color.border },
@@ -270,7 +270,7 @@ export const ProductCard = React.memo(function ProductCard({
                 {adding === "busy"
                   ? "Agregando…"
                   : adding === "done"
-                    ? "Añadido"
+                    ? "Agregado"
                     : adding === "error"
                       ? "No se pudo"
                       : "Agregar"}
@@ -324,9 +324,9 @@ const styles = StyleSheet.create({
   },
   addText: { flexShrink: 1, textAlign: "center", fontSize: 13, fontWeight: "600" },
   favorite: {
-    width: 34,
-    height: 34,
-    borderRadius: 18,
+    width: 40,
+    height: 40,
+    borderRadius: 20,
     borderWidth: StyleSheet.hairlineWidth,
     alignItems: "center",
     justifyContent: "center",

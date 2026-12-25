@@ -4,11 +4,14 @@ import { mediaVariant } from "@agestyles/api-client/media";
 import { Colors } from "../../../constants/theme";
 import { useRegion } from "../../../context/region-context";
 import { useColorScheme } from "../../../hooks/use-color-scheme";
+import { useCurrency } from "../../../hooks/use-currency";
+import { formatPrice } from "../../../lib/format-price";
 import { buyerHref, sdk } from "../../../config";
 import {
   compareStoreProducts,
   type CatalogComparisonResponse,
 } from "@agestyles/api-client/catalog-comparison";
+import { listStoreOffers } from "@agestyles/api-client/store";
 import type { HttpTypes } from "@medusajs/types";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import React, { useEffect, useMemo, useState } from "react";
@@ -28,6 +31,10 @@ export default function CompareProductsScreen() {
   const [products, setProducts] = useState<HttpTypes.StoreProduct[]>([]);
   const [selectedIds, setSelectedIds] = useState<string[]>(productId ? [productId] : []);
   const [comparison, setComparison] = useState<CatalogComparisonResponse | null>(null);
+  const [prices, setPrices] = useState<
+    Record<string, { amount: number; store: string | null } | null>
+  >({});
+  const money = useCurrency();
   const [query, setQuery] = useState("");
   // AG-124: rows whose values differ are marked; this hides the equal ones.
   const [onlyDifferences, setOnlyDifferences] = useState(false);
@@ -95,6 +102,50 @@ export default function CompareProductsScreen() {
       active = false;
     };
   }, [selectedKey]);
+
+  // Price is the first thing a buyer compares (AG-161); only asked for the chosen products.
+  const regionId = selectedRegion?.id;
+  useEffect(() => {
+    if (!regionId || !selectedKey) return;
+    let active = true;
+    Promise.all(
+      selectedKey.split(",").map(async (productId) => {
+        const { offers } = await listStoreOffers(sdk.client, { productId, regionId });
+        const cheapest = offers
+          .filter((offer) => offer.in_stock !== false && offer.calculated_price)
+          .sort(
+            (a, b) => a.calculated_price!.calculated_amount - b.calculated_price!.calculated_amount,
+          )[0];
+        return [
+          productId,
+          cheapest
+            ? {
+                amount: cheapest.calculated_price!.calculated_amount,
+                store: cheapest.seller?.name ?? null,
+              }
+            : null,
+        ] as const;
+      }),
+    )
+      .then((found) => {
+        if (active) setPrices(Object.fromEntries(found));
+      })
+      .catch(() => {
+        // The comparison still works without prices.
+      });
+    return () => {
+      active = false;
+    };
+  }, [regionId, selectedKey]);
+  const currency = selectedRegion?.currency_code;
+  const priceText = (id: string) => {
+    const price = prices[id];
+    if (price === undefined) return null;
+    if (!price) return "Sin unidades ahora mismo";
+    const lines = (currency ?? "").toLowerCase() === "usd" ? money.lines(price.amount) : null;
+    const amount = lines?.primary ?? formatPrice(price.amount, currency);
+    return `Desde ${[amount, lines?.secondary, price.store].filter(Boolean).join(" · ")}`;
+  };
 
   const selectedProducts = useMemo(
     () => products.filter((product) => selectedIds.includes(product.id)),
@@ -165,9 +216,16 @@ export default function CompareProductsScreen() {
                   contentFit="cover"
                 />
               ) : null}
-              <Text style={[styles.selectedName, { color: colors.text }]} numberOfLines={2}>
-                {product.title}
-              </Text>
+              <View style={styles.selectedCopy}>
+                <Text style={[styles.selectedName, { color: colors.text }]} numberOfLines={2}>
+                  {product.title}
+                </Text>
+                {priceText(product.id) ? (
+                  <Text style={[styles.selectedPrice, { color: colors.icon }]}>
+                    {priceText(product.id)}
+                  </Text>
+                ) : null}
+              </View>
               <TouchableOpacity
                 accessibilityRole="button"
                 accessibilityLabel={`Quitar ${product.title} de la comparación`}
@@ -406,7 +464,9 @@ const styles = StyleSheet.create({
     alignItems: "center",
     gap: 12,
   },
-  selectedName: { flex: 1, fontSize: 14, fontWeight: "500" },
+  selectedCopy: { flex: 1, gap: 2, paddingVertical: 6 },
+  selectedName: { fontSize: 14, fontWeight: "500" },
+  selectedPrice: { fontSize: 13 },
   removeButton: { minWidth: 64, minHeight: 44, alignItems: "center", justifyContent: "center" },
   candidateSection: { gap: 4, marginTop: 8 },
   sectionTitle: { marginBottom: 6, fontSize: 17, fontWeight: "600" },

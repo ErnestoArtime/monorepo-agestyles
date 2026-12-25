@@ -12,6 +12,8 @@ export function useSectionHeader(
   title: string | null,
   parent: "Inicio" | "Mi cuenta",
   back: () => void,
+  /** What the arrow says when it does not lead to `parent`. */
+  backLabel = `Volver a ${parent}`,
 ) {
   const navigation = useNavigation();
   const { isWideWeb } = useResponsive();
@@ -24,7 +26,7 @@ export function useSectionHeader(
         title ? (
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel={"Volver a " + parent}
+            accessibilityLabel={backLabel}
             onPress={back}
             style={{ width: 44, height: 44, alignItems: "center", justifyContent: "center" }}
           >
@@ -34,7 +36,7 @@ export function useSectionHeader(
           <MenuButton />
         ),
     });
-  }, [navigation, title, parent, back, isWideWeb, color.text]);
+  }, [navigation, title, parent, back, backLabel, isWideWeb, color.text]);
   useFocusEffect(
     useCallback(() => {
       if (!title) return;

@@ -16,7 +16,7 @@ export function useOpenStore() {
   return (seller: { id: string; name: string }) =>
     router.push({
       pathname: buyerPath("/(drawer)/(tabs)/(home)"),
-      params: { filtro: "tienda", tienda: seller.id, nombre: seller.name },
+      params: { filtro: "tienda", tienda: seller.id, nombre: seller.name, volver: "producto" },
     } as unknown as Href);
 }
 
@@ -43,7 +43,7 @@ export function StoreLink({
         onBeforeOpen?.();
         openStore(seller);
       }}
-      hitSlop={6}
+      hitSlop={{ top: 14, bottom: 14, left: 6, right: 6 }}
       style={[styles.link, inline && styles.linkInline]}
     >
       <Icon name="store" size={16} color={color.action} />

@@ -47,7 +47,7 @@ export function RateInfo({
           accessibilityLabel="Información sobre la tasa de cambio"
           accessibilityRole="button"
           accessibilityState={{ expanded: !!position }}
-          hitSlop={8}
+          hitSlop={11}
           style={styles.button}
           onPress={() =>
             position

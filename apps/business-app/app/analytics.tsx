@@ -274,7 +274,7 @@ export default function AnalyticsScreen() {
               value={
                 data.traffic.ctr === null ? "—" : `${data.traffic.ctr.toLocaleString("es-ES")} %`
               }
-              detail={`${data.traffic.add_to_cart_clicks} clics en «Añadir al carrito»`}
+              detail={`${data.traffic.add_to_cart_clicks} clics en «Agregar al carrito»`}
             />
           </CardGrid>
 

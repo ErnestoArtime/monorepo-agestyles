@@ -245,6 +245,7 @@ export function FilterPanel({
                 value={filters.sort}
                 onChange={(value) => set({ sort: value as CatalogSort })}
                 options={SORTS}
+                wrap
               />
             </View>
 
@@ -264,6 +265,7 @@ export function FilterPanel({
                     })
                   }
                   options={[{ value: "__all__", label: "Todas" }, ...categories]}
+                  wrap
                 />
               </View>
             ) : null}
@@ -397,7 +399,7 @@ const styles = StyleSheet.create({
   flex: { flex: 1 },
   title: { fontSize: 20, fontWeight: "700" },
   subtitle: { fontSize: 13, marginTop: 4 },
-  close: { width: 36, height: 36, alignItems: "center", justifyContent: "center" },
+  close: { width: 44, height: 44, alignItems: "center", justifyContent: "center" },
   body: { padding: 16, gap: 18 },
   section: { gap: 10 },
   heading: { fontSize: 13, fontWeight: "700", textTransform: "uppercase", letterSpacing: 0.6 },

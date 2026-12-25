@@ -51,7 +51,7 @@ type Offer = Awaited<ReturnType<typeof listProductOffers>>["offers"][number];
 /**
  * Product detail shared by the catalog's bottom sheet and the product route
  * (shared links). Layout follows the reference POS: gallery, name and price on
- * one line, options as pills, sellers, then quantity and «Añadir al carrito».
+ * one line, options as pills, sellers, then quantity and «Agregar al carrito».
  */
 export function ProductDetail(
   props:
@@ -263,7 +263,7 @@ export function ProductDetail(
     if (!selectedOffer) {
       globalToast.show(
         showOptions
-          ? "Elige una opción disponible antes de añadirlo al carrito."
+          ? "Elige una opción disponible antes de agregarlo al carrito."
           : "Ninguna tienda tiene unidades de este producto ahora mismo.",
         "error",
       );
@@ -465,7 +465,7 @@ export function ProductDetail(
                     ? "Agotado"
                     : allInCart
                       ? "Ya en tu carrito"
-                      : "Añadir al carrito"
+                      : "Agregar al carrito"
               }
               onPress={() => void add()}
               loading={adding}
@@ -486,6 +486,25 @@ export function ProductDetail(
         seller={storeSeller ? { id: storeSeller.id, name: storeSeller.name } : null}
       />
     ) : null;
+
+  const compareLink = product ? (
+    <Pressable
+      onPress={() => {
+        closeSheet?.();
+        router.push(
+          buyerHref({
+            pathname: "/(drawer)/(tabs)/compare",
+            params: { productId: product.id },
+          }),
+        );
+      }}
+      accessibilityRole="link"
+      style={styles.compare}
+    >
+      <Icon name="sliders" size={16} color={color.action} />
+      <Text style={[styles.compareText, { color: color.action }]}>Comparar con otros</Text>
+    </Pressable>
+  ) : null;
 
   if (props.layout === "sheet") {
     const onClose = props.onClose;
@@ -552,6 +571,7 @@ export function ProductDetail(
                         {info}
                         {purchaseBar ? <View style={styles.wideBuy}>{purchaseBar}</View> : null}
                         {fullPage}
+                        {compareLink}
                       </View>
                     </View>
                   ))
@@ -567,7 +587,7 @@ export function ProductDetail(
       <BottomSheet compactHeader visible={!!props.productId} onClose={onClose} footer={purchaseBar}>
         <ConfirmDialog
           visible={!!purchaseError}
-          title="No se añadió al carrito"
+          title="No se agregó al carrito"
           message={purchaseError}
           tone="error"
           primary={{ label: "Entendido", onPress: () => setPurchaseError("") }}
@@ -575,6 +595,7 @@ export function ProductDetail(
         />
         {content}
         {fullPage}
+        {compareLink}
       </BottomSheet>
     );
   }
@@ -601,6 +622,7 @@ export function ProductDetail(
                 <View style={styles.wideInfo}>
                   {info}
                   {purchaseBar ? <View style={styles.wideBuy}>{purchaseBar}</View> : null}
+                  {compareLink}
                 </View>
               </View>
             )}
@@ -616,6 +638,7 @@ export function ProductDetail(
     <View style={[styles.screen, { backgroundColor: color.background }]}>
       <ScrollView contentContainerStyle={styles.screenContent}>
         {content}
+        {!loading && !error ? compareLink : null}
         <View style={styles.phoneExtras}>{extras}</View>
       </ScrollView>
       {purchaseBar ? (

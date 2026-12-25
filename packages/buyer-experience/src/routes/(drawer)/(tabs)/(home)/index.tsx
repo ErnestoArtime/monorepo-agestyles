@@ -1,5 +1,6 @@
 import { palette } from "@agestyles/design-tokens";
 import { useTopCategories } from "../../../../hooks/use-top-categories";
+import { withSubcategories } from "../../../../lib/subcategories";
 import { useSectionHeader } from "../../../../components/use-section-header";
 import { mediaVariant } from "@agestyles/api-client/media";
 import { Loading } from "../../../../components/loading";
@@ -114,13 +115,14 @@ export default function HomeScreen() {
     ids?: string;
     tienda?: string;
     q?: string;
+    volver?: string;
   }>();
   const menuFilter = useMemo(() => {
     if (params.filtro === "categoria" && params.ids) {
       return {
         kind: "categoria" as const,
         label: params.nombre ?? "Categoría",
-        ids: params.ids.split(",").filter(Boolean),
+        ids: withSubcategories(params.ids.split(",").filter(Boolean), tree),
       };
     }
     if (params.filtro === "tienda" && params.tienda) {
@@ -128,7 +130,7 @@ export default function HomeScreen() {
     }
     if (params.filtro === "novedades") return { kind: "novedades" as const, label: "Novedades" };
     return null;
-  }, [params.filtro, params.ids, params.nombre, params.tienda]);
+  }, [params.filtro, params.ids, params.nombre, params.tienda, tree]);
   const selectedCategory = menuFilter?.kind === "categoria" ? menuFilter.ids[0] : filters.category;
   const panelFilters = { ...filters, category: selectedCategory ?? null };
   const categoryList = useMemo(() => tree.flatMap((c) => [c, ...c.children]), [tree]);
@@ -166,10 +168,27 @@ export default function HomeScreen() {
       : menuFilter?.label || "Todos los productos";
   const backHome = useCallback(
     () =>
-      router.setParams({ filtro: undefined, ids: undefined, nombre: undefined, tienda: undefined }),
+      router.setParams({
+        filtro: undefined,
+        ids: undefined,
+        nombre: undefined,
+        tienda: undefined,
+        volver: undefined,
+      }),
     [router],
   );
-  useSectionHeader(isListing ? listingTitle : null, "Inicio", backHome);
+  // A store opened from a product goes back to that product (AG-161).
+  const fromProduct = params.volver === "producto" && router.canGoBack();
+  const goBack = useCallback(
+    () => (fromProduct ? router.back() : backHome()),
+    [backHome, fromProduct, router],
+  );
+  useSectionHeader(
+    isListing ? listingTitle : null,
+    "Inicio",
+    goBack,
+    fromProduct ? "Volver al producto" : undefined,
+  );
 
   useEffect(() => {
     if (changingCategory.current && changingCategory.current === (params.ids ?? params.filtro)) {
@@ -367,6 +386,11 @@ export default function HomeScreen() {
     };
   }, [regionId, reloadKey, homeSellerId]);
 
+  // Phones: the search box is the first thing on the home page, and while searching the results
+  // follow it, without the notice, the banners or «Destacados» in between (AG-161).
+  const searchFirst = !isWideWeb && !isListing;
+  const searching = searchFirst && Boolean(debouncedSearch);
+
   const products = useMemo(
     () => items.map((card) => cardAsProduct(card, !homeSellerId)),
     [items, homeSellerId],
@@ -456,6 +480,47 @@ export default function HomeScreen() {
     );
   }
 
+  const searchArea = (
+    <View ref={intro.search} style={[styles.searchArea, isWideWeb && styles.searchAreaWide]}>
+      <View style={styles.searchRow}>
+        <View style={styles.searchInput}>
+          <SearchField
+            value={searchTerm}
+            onChangeText={(text) => {
+              setLiteral(false);
+              setSearchTerm(text);
+            }}
+            placeholder="Buscar productos"
+          />
+        </View>
+        <TouchableOpacity
+          accessibilityRole="button"
+          accessibilityLabel={
+            activeFilterCount(panelFilters)
+              ? `Filtros, ${activeFilterCount(panelFilters)} activos`
+              : "Filtros"
+          }
+          onPress={() => setFiltersOpen(true)}
+          style={[
+            styles.filterButton,
+            isWideWeb && { minHeight: 40, borderRadius: 12 },
+            { borderColor: colors.border, backgroundColor: colors.cardBackground },
+          ]}
+        >
+          <Icon name="sliders" size={18} color={colors.text} />
+          <Text style={[styles.filterText, { color: colors.text }]}>Filtros</Text>
+          {activeFilterCount(panelFilters) ? (
+            <View style={[styles.filterBadge, { backgroundColor: colors.tint }]}>
+              <Text style={[styles.filterBadgeText, { color: colors.onTint }]}>
+                {activeFilterCount(panelFilters)}
+              </Text>
+            </View>
+          ) : null}
+        </TouchableOpacity>
+      </View>
+    </View>
+  );
+
   // A category, a store, «Novedades» or «Todos los productos» open as their own page,
   // without the home hero.
 
@@ -476,7 +541,7 @@ export default function HomeScreen() {
             <View
               style={[
                 styles.header,
-                isListing && !isWideWeb && !storeProfile && { paddingTop: 16 },
+                ((isListing && !isWideWeb && !storeProfile) || searchFirst) && { paddingTop: 16 },
                 isWideWeb && [styles.wide, styles.wideHeader],
               ]}
             >
@@ -616,7 +681,8 @@ export default function HomeScreen() {
                   />
                 </View>
               ) : null}
-              {isWideWeb || isListing ? null : (
+              {searchFirst ? searchArea : null}
+              {isWideWeb || isListing || searching ? null : (
                 <View style={[styles.betaNotice, { backgroundColor: colors.surfaceMuted }]}>
                   <Icon name="help" size={16} color={colors.tint} />
                   <Text style={[styles.betaCopy, { color: colors.text }]}>
@@ -624,7 +690,7 @@ export default function HomeScreen() {
                   </Text>
                 </View>
               )}
-              {isListing ? null : banners.length ? (
+              {isListing || searching ? null : banners.length ? (
                 <>
                   <View ref={intro.cover} style={styles.carousel}>
                     <HomeCarousel
@@ -704,47 +770,7 @@ export default function HomeScreen() {
                   onOpen={openProduct}
                 />
               )}
-              <View
-                ref={intro.search}
-                style={[styles.searchArea, isWideWeb && styles.searchAreaWide]}
-              >
-                <View style={styles.searchRow}>
-                  <View style={styles.searchInput}>
-                    <SearchField
-                      value={searchTerm}
-                      onChangeText={(text) => {
-                        setLiteral(false);
-                        setSearchTerm(text);
-                      }}
-                      placeholder="Buscar productos"
-                    />
-                  </View>
-                  <TouchableOpacity
-                    accessibilityRole="button"
-                    accessibilityLabel={
-                      activeFilterCount(panelFilters)
-                        ? `Filtros, ${activeFilterCount(panelFilters)} activos`
-                        : "Filtros"
-                    }
-                    onPress={() => setFiltersOpen(true)}
-                    style={[
-                      styles.filterButton,
-                      isWideWeb && { minHeight: 40, borderRadius: 12 },
-                      { borderColor: colors.border, backgroundColor: colors.cardBackground },
-                    ]}
-                  >
-                    <Icon name="sliders" size={18} color={colors.text} />
-                    <Text style={[styles.filterText, { color: colors.text }]}>Filtros</Text>
-                    {activeFilterCount(panelFilters) ? (
-                      <View style={[styles.filterBadge, { backgroundColor: colors.tint }]}>
-                        <Text style={[styles.filterBadgeText, { color: colors.onTint }]}>
-                          {activeFilterCount(panelFilters)}
-                        </Text>
-                      </View>
-                    ) : null}
-                  </TouchableOpacity>
-                </View>
-              </View>
+              {searchFirst ? null : searchArea}
               {homeSellerId && storeSections.length ? (
                 // A store's page groups its products by its own sections.
                 <ScrollView
@@ -953,7 +979,7 @@ const styles = StyleSheet.create({
   searchArea: { marginHorizontal: 16, marginBottom: 12 },
   betaNotice: {
     marginHorizontal: 16,
-    marginTop: 14,
+    marginTop: 4,
     marginBottom: 18,
     paddingHorizontal: 12,
     paddingVertical: 11,
@@ -1147,7 +1173,7 @@ const styles = StyleSheet.create({
     fontSize: 16,
     textAlign: "center",
   },
-  correction: { alignItems: "flex-start", paddingTop: 8 },
+  correction: { alignItems: "flex-start", paddingTop: 8, paddingHorizontal: 16 },
   searchAction: { minHeight: 44, justifyContent: "center" },
   alternatives: {
     flexDirection: "row",

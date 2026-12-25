@@ -179,7 +179,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
       const updatedCart = await cartFeature().addOffer(currentCart.id, offerId, quantity);
       setCart(updatedCart);
       toast.show(
-        quantity > 1 ? `${quantity} unidades añadidas al carrito` : "Añadido al carrito",
+        quantity > 1 ? `${quantity} unidades agregadas al carrito` : "Agregado al carrito",
         "success",
         {
           label: "Ver carrito",

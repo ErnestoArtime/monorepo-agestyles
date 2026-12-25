@@ -8,6 +8,7 @@ import {
 } from "@react-navigation/drawer";
 import { useGlobalSearchParams, useSegments, usePathname, useRouter, type Href } from "expo-router";
 import React, { useMemo, useState, useEffect, useRef } from "react";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import {
   Animated,
   BackHandler,
@@ -93,6 +94,9 @@ export function DrawerContent(props: DrawerContentComponentProps) {
   const colors = Colors[useColorScheme() ?? "light"];
   const styles = useMemo(() => createStyles(colors), [colors]);
   const router = useRouter();
+  // The list ends above Android's buttons instead of passing under them (AG-161).
+  const insets = useSafeAreaInsets();
+  const bottom = Platform.OS === "web" ? 0 : insets.bottom;
   const exit = buyerExit();
   const { customer } = useCustomer();
   const { preference, setPreference } = useThemePreference();
@@ -256,7 +260,7 @@ export function DrawerContent(props: DrawerContentComponentProps) {
   return (
     <View style={styles.root} onLayout={(e) => setPanelWidth(e.nativeEvent.layout.width)}>
       <View
-        style={{ flex: 1 }}
+        style={{ flex: 1, paddingBottom: bottom }}
         pointerEvents={categoriesOpen ? "none" : "auto"}
         accessibilityElementsHidden={categoriesOpen}
         importantForAccessibility={categoriesOpen ? "no-hide-descendants" : "auto"}
@@ -265,7 +269,7 @@ export function DrawerContent(props: DrawerContentComponentProps) {
         <DrawerContentScrollView
           {...props}
           ref={scroll}
-          contentContainerStyle={styles.fill}
+          contentContainerStyle={[styles.fill, styles.listEnd]}
           keyboardShouldPersistTaps="handled"
         >
           <View ref={content} collapsable={false} style={styles.fill}>
@@ -397,10 +401,14 @@ export function DrawerContent(props: DrawerContentComponentProps) {
       </View>
       {(categoriesOpen || panelVisible) && (
         <Animated.View
-          style={[styles.panel, { transform: [{ translateX }] }]}
+          style={[styles.panel, { paddingBottom: bottom, transform: [{ translateX }] }]}
           accessibilityViewIsModal
         >
-          <DrawerContentScrollView {...props} ref={panelScroll}>
+          <DrawerContentScrollView
+            {...props}
+            ref={panelScroll}
+            contentContainerStyle={styles.listEnd}
+          >
             <View ref={panelContent} collapsable={false} style={styles.container}>
               <Pressable
                 accessibilityRole="button"
@@ -533,6 +541,7 @@ const createStyles = (colors: (typeof Colors)[keyof typeof Colors]) =>
     },
     activeText: { color: colors.tint, fontWeight: "700" },
     fill: { flexGrow: 1 },
+    listEnd: { paddingBottom: 12 },
     footer: { marginTop: "auto" },
     container: { paddingBottom: 12 },
     title: {

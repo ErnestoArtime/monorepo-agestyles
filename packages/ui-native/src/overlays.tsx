@@ -5,12 +5,14 @@ import {
   Easing,
   useWindowDimensions,
   Modal,
+  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
   Text,
   View,
 } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useReducedMotion } from "./motion";
 import { Button } from "./components";
 import { useUiTheme } from "./theme";
@@ -32,13 +34,16 @@ export function BottomSheet({
   onClose: () => void;
   title?: string;
   children: React.ReactNode;
-  /** Sticky actions under the scrollable content (e.g. «Añadir al carrito»). */
+  /** Sticky actions under the scrollable content (e.g. «Agregar al carrito»). */
   footer?: React.ReactNode;
   compactHeader?: boolean;
 }) {
   const { color } = useUiTheme();
   const { height } = useWindowDimensions();
   const reduced = useReducedMotion();
+  // Android draws its three buttons over the sheet (AG-161); in a browser they are outside the page.
+  const insets = useSafeAreaInsets();
+  const bottom = Platform.OS === "web" ? 0 : insets.bottom;
   const progress = React.useRef(new Animated.Value(0)).current;
   React.useEffect(() => {
     if (!visible) {
@@ -55,7 +60,14 @@ export function BottomSheet({
     return () => show.stop();
   }, [visible, progress, reduced]);
   return (
-    <Modal visible={visible} transparent animationType="none" onRequestClose={onClose}>
+    <Modal
+      visible={visible}
+      transparent
+      statusBarTranslucent
+      navigationBarTranslucent
+      animationType="none"
+      onRequestClose={onClose}
+    >
       <View style={styles.backdropHost}>
         <Pressable
           style={[StyleSheet.absoluteFill, styles.backdrop]}
@@ -111,9 +123,20 @@ export function BottomSheet({
               <Icon name="close" size={22} color={color.text} />
             </Pressable>
           </View>
-          <ScrollView contentContainerStyle={styles.sheetContent}>{children}</ScrollView>
+          <ScrollView
+            contentContainerStyle={[styles.sheetContent, !footer && { paddingBottom: 16 + bottom }]}
+          >
+            {children}
+          </ScrollView>
           {footer ? (
-            <View style={[styles.sheetFooter, { borderTopColor: color.border }]}>{footer}</View>
+            <View
+              style={[
+                styles.sheetFooter,
+                { borderTopColor: color.border, paddingBottom: Math.max(24, 12 + bottom) },
+              ]}
+            >
+              {footer}
+            </View>
           ) : null}
         </Animated.View>
       </View>
@@ -205,7 +228,6 @@ const styles = StyleSheet.create({
     gap: 12,
     paddingHorizontal: 16,
     paddingTop: 12,
-    paddingBottom: 24,
     borderTopWidth: StyleSheet.hairlineWidth,
   },
   center: { flex: 1, alignItems: "center", justifyContent: "center", padding: 24 },
