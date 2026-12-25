@@ -3306,3 +3306,15 @@ Decisiones de Ernesto: color **libre con contraste AA validado**; dirección pro
 - OTA para las huellas de 1.7.1 y 1.5.1, servidas por HTTPS: Tienda `228b29be-d387-4a6c-8350-9eb882e6b718` y Negocio `3cd53df5-6329-428e-aab7-07ac61c5ee1c`. Anteriores: `7457cfec-2dff-4976-8bf0-8b20c1b04b78` y `b6cd477a-7437-44ad-a7dc-e39836ae6725`.
 - Reversión: etiquetas `rollback-ag158` de `buyer-web`, `seller-web` y `storefront-web`, y `updates-channel.mjs rollback`. Sin cambios de API, base de datos, DNS, secretos ni APK.
 - Pendiente: recepción de la OTA en un teléfono y revisión de Codex.
+
+## 2026-12-25 · Claude · AG-159 rendimiento y Lighthouse de las webs
+
+- Pedido de Ernesto. Código en `f02e039`, **sin desplegar**. Medido con Lighthouse 12 en el VPS, con carga de 8 a 14 sobre 6 núcleos: una página de control sin JavaScript saca ahí 82–93 en rendimiento móvil, así que esa nota no es fiable en el VPS.
+- Catálogo, producción → local: portada móvil 49 → 67–85, novedades 43 → 64–77, novedades escritorio 65 → 99, tiendas escritorio 65 → 100. Novedades pasa de 4,6 MB a 0,4 MB. Accesibilidad y SEO, 100; buenas prácticas, 100 salvo el error CORS de `/store/agestyles/events`, propio de medir desde 127.0.0.1.
+- Causas: la portada repetía todas las consultas a la API en cada visita (ahora `lib/timed-cache.ts`: listas hasta 10 min, producto hasta 1 min, búsquedas sin caché); fotos originales; fuentes de Google; productos completos enviados al navegador; `HoverCaptions` y `useWebTooltips` medían toda la página con cada cambio.
+- Tienda y Negocio, producción → local: accesibilidad 90–91 → 100 (Tienda; Negocio ya tenía 100), SEO 83 y 91 → 100, salto visual de Tienda en escritorio 0,164 → 0,006. Rendimiento móvil 36 → 32–39 y 38 → 49: el paquete de React Native Web (2,8 y 3,4 MB) impide llegar a 100.
+- Descartado tras probarlo: `asyncRoutes` de Expo Router (la portada seguiría cargando unos 2,6 MB), `Suspense` alrededor de la página (salto visual de 0,30) y `content-visibility` en las tarjetas (baja accesibilidad a 96).
+- Comprobado en Chromium con carrito simulado: vista rápida, agregar, fotos, tema claro y oscuro. Sin probar: copia sin conexión en navegador, Android y sesión iniciada en Negocio.
+- Pruebas: 19 de 20 tareas; `commerce-api:test` y el typecheck de `merchant-onboarding` fallan en este worktree porque a ese paquete le falta `node_modules`. [CI](https://github.com/ErnestoArtime/monorepo-agestyles/actions/runs/51726690558) parada en la auditoría de dependencias (AG-160), antes de lint, pruebas y Lighthouse.
+- `check-lighthouse-budgets.mjs` exige ahora 100 en accesibilidad y SEO y 95 en buenas prácticas. **Codex:** revisión cruzada.
+- Las mediciones sobre producción abrieron una tienda, una ficha y la portada de Tienda dos veces cada una: pueden haber dejado algún evento de visita y carrito vacío.
