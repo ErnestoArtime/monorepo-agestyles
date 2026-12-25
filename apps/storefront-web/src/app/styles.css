@@ -620,6 +620,7 @@ select {
   font-size: 28px;
   color: #9b815f;
 }
+.empty-state h2,
 .empty-state h3 {
   font-family: var(--display);
   font-size: 19px;
@@ -1410,6 +1411,7 @@ select:focus-visible {
   }
 
   .hero-intro,
+  .empty-state h2,
   .empty-state h3,
   .product-foot a span,
   .breadcrumbs span:last-child,

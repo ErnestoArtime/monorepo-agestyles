@@ -34,7 +34,7 @@ export default async function NewsPage() {
         {error ? (
           <div className="empty-state">
             <span>◌</span>
-            <h3>Estamos preparando el catálogo</h3>
+            <h2>Estamos preparando el catálogo</h2>
             <p>{error}</p>
           </div>
         ) : (
