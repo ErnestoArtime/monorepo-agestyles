@@ -210,6 +210,7 @@ module.exports = withMercur({
   modules: [
     ...(fileModule ? [fileModule] : []),
     { resolve: "./src/modules/seller-permissions", dependencies: [MercurModules.SELLER] },
+    { resolve: "./src/modules/admin-return-attempts" },
     { resolve: "../../packages/quotations" },
     { resolve: "../../packages/catalog-pim" },
     { resolve: "../../packages/manual-payments" },
