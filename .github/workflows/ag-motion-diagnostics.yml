@@ -1,0 +1,105 @@
+name: Motion and sanitizer diagnostics (not release approval)
+on:
+  push:
+    branches:
+      - dot/ag-motion-diagnostics
+permissions:
+  contents: read
+jobs:
+  exact-motion-source:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 39b6535c380736c0abf853e52a9d5047fa318637
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10.34.9
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+      - id: install
+        name: Install exactly the PR lockfile
+        run: pnpm install --frozen-lockfile
+      - name: Focused motion regression tests
+        if: always() && steps.install.outcome == 'success'
+        run: node --test packages/buyer-experience/test/initial-photo.test.ts apps/storefront-web/test/photo-motion.test.ts
+      - name: Changed-file formatting
+        if: always() && steps.install.outcome == 'success'
+        env:
+          FORMAT_BASE_REF: 5b0dd7b5ac68745219e0a253cefcc9bc9af177ce
+        run: pnpm format:check
+      - name: Workspace lint
+        if: always() && steps.install.outcome == 'success'
+        run: pnpm lint
+      - name: Workspace TypeScript typecheck
+        if: always() && steps.install.outcome == 'success'
+        run: pnpm typecheck
+      - name: Build isolated storefront
+        if: always() && steps.install.outcome == 'success'
+        env:
+          MEDUSA_BACKEND_URL: https://ci.invalid
+          MEDUSA_PUBLISHABLE_API_KEY: pk_ci_placeholder
+          SITE_URL: https://ci.invalid
+          BUYER_APP_URL: https://ci.invalid
+          NEXT_TELEMETRY_DISABLED: "1"
+        run: pnpm nx build @agestyles/storefront-web
+      - name: Export isolated buyer application
+        if: always() && steps.install.outcome == 'success'
+        env:
+          EXPO_PUBLIC_BUYER_CHAT_ENABLED: "true"
+          EXPO_PUBLIC_MEDUSA_URL: https://ci.invalid
+          EXPO_PUBLIC_MEDUSA_PUBLISHABLE_API_KEY: pk_ci_placeholder
+        run: pnpm --filter @agestyles/buyer-app exec expo export --platform web --output-dir /tmp/ag-motion-buyer
+      - name: Export isolated business application
+        if: always() && steps.install.outcome == 'success'
+        env:
+          EXPO_PUBLIC_MEDUSA_URL: https://ci.invalid
+          EXPO_PUBLIC_MEDUSA_PUBLISHABLE_API_KEY: pk_ci_placeholder
+        run: pnpm --filter @agestyles/business-app exec expo export --platform web --output-dir /tmp/ag-motion-business
+  exact-sanitizer-resolution:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 7805d3529981bc20772ccb70f5d5944fca74d322
+          persist-credentials: false
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10.34.9
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+      - name: Frozen dependency install and integrity check
+        run: pnpm install --frozen-lockfile
+      - name: Verify the exact transitive range and ordinary sanitizer behaviour
+        run: |
+          node --input-type=module <<'NODE'
+          import assert from "node:assert/strict";
+          import { createRequire } from "node:module";
+          import { readFileSync } from "node:fs";
+
+          const parser = createRequire(new URL("./node_modules/.pnpm/htmlparser2@12.0.0/node_modules/htmlparser2/package.json", import.meta.url));
+          const domutilsVersion = JSON.parse(readFileSync(new URL("./node_modules/.pnpm/htmlparser2@12.0.0/node_modules/domutils/package.json", import.meta.url), "utf8")).version;
+          assert.equal(domutilsVersion, "4.1.0");
+          const { parseDocument } = parser("htmlparser2");
+          const { removeSubsets } = parser("domutils");
+          const doc = parseDocument("<div><p>unchanged</p></div>");
+          const root = doc.children[0];
+          const child = root.children[0];
+          assert.deepEqual(removeSubsets([root, child]), [root]);
+
+          const sanitizer = createRequire(new URL("./node_modules/.pnpm/sanitize-html@2.18.1/node_modules/sanitize-html/package.json", import.meta.url));
+          const sanitize = sanitizer("sanitize-html");
+          assert.equal(sanitize("<p>Hola<script>discard</script><b>mundo</b></p>"), "<p>Hola<b>mundo</b></p>");
+
+          const older = JSON.parse(readFileSync(new URL("./node_modules/.pnpm/css-select@5.2.2/node_modules/domutils/package.json", import.meta.url), "utf8"));
+          assert.equal(older.version, "3.2.2");
+          console.log("Installed parser domutils 4.1.0; sanitizer behavior OK; older 3.2.2 unchanged and still requires remediation.");
+          NODE
