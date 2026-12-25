@@ -7,6 +7,7 @@ import { ShareButton } from "./share-button";
 import {
   useToast,
   ConfirmDialog,
+  BlurBackdrop,
   BottomSheet,
   Button,
   PillGroup,
@@ -37,6 +38,7 @@ import { useRouter, type Href } from "expo-router";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ActivityIndicator,
+  Image,
   Linking,
   Modal,
   Pressable,
@@ -59,6 +61,7 @@ export function ProductDetail(
     | {
         productId: string | null;
         layout: "sheet";
+        initialPhoto?: string;
         initialOfferId?: string;
         initialVariantId?: string;
         onClose: () => void;
@@ -71,6 +74,7 @@ export function ProductDetail(
   const { selectedRegion } = useRegion();
   const money = useCurrency();
   const productId = props.productId;
+  const initialPhoto = props.layout === "sheet" ? props.initialPhoto : undefined;
   const initialVariantId = props.layout === "sheet" ? props.initialVariantId : undefined;
   const initialOfferId = props.layout === "sheet" ? props.initialOfferId : undefined;
   const { isWideWeb } = useResponsive();
@@ -300,7 +304,7 @@ export function ProductDetail(
   }
 
   const body = loading ? (
-    <ProductSkeleton />
+    <ProductSkeleton preview={initialPhoto} />
   ) : error || !product ? (
     <View style={styles.center}>
       <Text style={[styles.error, { color: color.text }]}>{error ?? "Producto no encontrado"}</Text>
@@ -310,7 +314,13 @@ export function ProductDetail(
 
   const gallery = (
     <View style={[styles.gallery, { backgroundColor: color.placeholder }]}>
-      <ProductImageSlider images={images} square={wide || dialog} thumbnails={wide || dialog} />
+      <ProductImageSlider
+        key={productId ?? "closed"}
+        images={images}
+        initialPhoto={initialPhoto}
+        square={wide || dialog}
+        thumbnails={wide || dialog}
+      />
     </View>
   );
 
@@ -516,6 +526,7 @@ export function ProductDetail(
           onRequestClose={onClose}
         >
           <View style={styles.dialogHost}>
+            <BlurBackdrop />
             <Pressable
               style={[StyleSheet.absoluteFill, styles.dialogBackdrop]}
               onPress={onClose}
@@ -541,9 +552,28 @@ export function ProductDetail(
               <ScrollView contentContainerStyle={styles.dialogContent}>
                 {loading ? (
                   // Same footprint as the loaded dialog, so it does not resize when the data arrives.
-                  <View style={styles.dialogLoading}>
-                    <ActivityIndicator color={color.action} />
-                  </View>
+                  initialPhoto ? (
+                    <View style={[styles.wideColumns, { minHeight: 460 }]}>
+                      <View style={styles.dialogGallery}>
+                        <Image
+                          source={{ uri: initialPhoto }}
+                          resizeMode="contain"
+                          style={{
+                            width: "100%",
+                            aspectRatio: 1,
+                            backgroundColor: color.placeholder,
+                          }}
+                        />
+                      </View>
+                      <View style={[styles.wideInfo, styles.dialogLoading]}>
+                        <ActivityIndicator color={color.action} />
+                      </View>
+                    </View>
+                  ) : (
+                    <View style={styles.dialogLoading}>
+                      <ActivityIndicator color={color.action} />
+                    </View>
+                  )
                 ) : (
                   (body ?? (
                     <View style={styles.wideColumns}>

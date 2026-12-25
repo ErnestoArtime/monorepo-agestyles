@@ -33,6 +33,10 @@
   --as-radius-md: 10px;
   --as-radius-lg: 16px;
   --as-radius-pill: 999px;
+  --as-motion-brief: 120ms;
+  --as-motion-standard: 180ms;
+  --as-motion-shared: 220ms;
+  --as-motion-ease: cubic-bezier(0.22, 0.74, 0.27, 1);
 }
 
 [data-theme="dark"] {

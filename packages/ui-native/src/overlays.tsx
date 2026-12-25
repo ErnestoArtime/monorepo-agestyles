@@ -1,9 +1,10 @@
+import { motion } from "@agestyles/design-tokens";
 import { Icon } from "@agestyles/icons";
 import React from "react";
 import {
   Animated,
   Easing,
-  useWindowDimensions,
+  Platform,
   Modal,
   Pressable,
   ScrollView,
@@ -37,18 +38,18 @@ export function BottomSheet({
   compactHeader?: boolean;
 }) {
   const { color } = useUiTheme();
-  const { height } = useWindowDimensions();
   const reduced = useReducedMotion();
   const progress = React.useRef(new Animated.Value(0)).current;
   React.useEffect(() => {
-    if (!visible) {
-      progress.setValue(0);
+    if (!visible || reduced) {
+      progress.setValue(visible ? 1 : 0);
       return;
     }
     const show = Animated.timing(progress, {
       toValue: 1,
-      duration: reduced ? 0 : 260,
+      duration: motion.standard,
       easing: Easing.bezier(0.22, 0.74, 0.27, 1),
+      isInteraction: false,
       useNativeDriver: true,
     });
     show.start();
@@ -57,8 +58,13 @@ export function BottomSheet({
   return (
     <Modal visible={visible} transparent animationType="none" onRequestClose={onClose}>
       <View style={styles.backdropHost}>
+        <BlurBackdrop />
+        <Animated.View
+          pointerEvents="none"
+          style={[StyleSheet.absoluteFill, styles.backdrop, { opacity: reduced ? 1 : progress }]}
+        />
         <Pressable
-          style={[StyleSheet.absoluteFill, styles.backdrop]}
+          style={StyleSheet.absoluteFill}
           onPress={onClose}
           accessibilityRole="button"
           accessibilityLabel="Cerrar"
@@ -69,12 +75,12 @@ export function BottomSheet({
             styles.sheet,
             {
               backgroundColor: color.surface,
+              opacity: reduced ? 1 : progress,
               transform: [
                 {
-                  translateY: progress.interpolate({
-                    inputRange: [0, 1],
-                    outputRange: [height, 0],
-                  }),
+                  translateY: reduced
+                    ? 0
+                    : progress.interpolate({ inputRange: [0, 1], outputRange: [16, 0] }),
                 },
               ],
             },
@@ -153,7 +159,9 @@ export function ConfirmDialog({
       animationType={reduced ? "none" : "fade"}
       onRequestClose={onClose}
     >
-      <View style={[styles.center, styles.backdrop]}>
+      <View style={styles.center}>
+        <BlurBackdrop />
+        <View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.backdrop]} />
         <View accessibilityViewIsModal style={[styles.dialog, { backgroundColor: color.surface }]}>
           <Text accessibilityRole="header" style={[styles.dialogTitle, { color: color.text }]}>
             {title}
@@ -173,6 +181,25 @@ export function ConfirmDialog({
       </View>
     </Modal>
   );
+}
+
+/**
+ * Static blur behind overlays in Expo web only. Native uses the existing dim layer instead of
+ * adding a native blur module or putting a costly filter on the scrolling content.
+ */
+export function BlurBackdrop() {
+  const reduced = useReducedMotion();
+  if (Platform.OS !== "web" || reduced) return null;
+  return React.createElement("div", {
+    "aria-hidden": true,
+    style: {
+      position: "absolute",
+      inset: 0,
+      backdropFilter: "blur(4px)",
+      WebkitBackdropFilter: "blur(4px)",
+      pointerEvents: "none",
+    },
+  });
 }
 
 const styles = StyleSheet.create({

@@ -1,3 +1,4 @@
+import { motion } from "@agestyles/design-tokens";
 import { useReducedMotion } from "@agestyles/ui-native";
 import { useColorScheme } from "../../../../hooks/use-color-scheme";
 import { DrawerActions } from "@react-navigation/native";
@@ -62,6 +63,8 @@ export default function HomeStackLayout() {
           headerShown: !isWideWeb,
           title: "Detalles del producto",
           presentation: "card",
+          animation: reduced ? "none" : "fade",
+          animationDuration: motion.standard,
           headerBackButtonDisplayMode: "minimal",
         }}
       />

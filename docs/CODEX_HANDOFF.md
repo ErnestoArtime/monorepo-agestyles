@@ -3306,3 +3306,9 @@ Decisiones de Ernesto: color **libre con contraste AA validado**; dirección pro
 - OTA para las huellas de 1.7.1 y 1.5.1, servidas por HTTPS: Tienda `228b29be-d387-4a6c-8350-9eb882e6b718` y Negocio `3cd53df5-6329-428e-aab7-07ac61c5ee1c`. Anteriores: `7457cfec-2dff-4976-8bf0-8b20c1b04b78` y `b6cd477a-7437-44ad-a7dc-e39836ae6725`.
 - Reversión: etiquetas `rollback-ag158` de `buyer-web`, `seller-web` y `storefront-web`, y `updates-channel.mjs rollback`. Sin cambios de API, base de datos, DNS, secretos ni APK.
 - Pendiente: recepción de la OTA en un teléfono y revisión de Codex.
+
+## 2026-12-25 · Codex/Dot · AG-159 movimiento ligero y continuidad visual
+
+- Ernesto aprobó la idea de Crossfade, Shared Element, Magnification y Blur. Rama `dot/ag-159-motion-ui` desde `5b0dd7b5`, reserva de tarea `422f1c1`, implementación `1ddda3d`. Catálogo: View Transitions documentales opcionales con la foto realmente pulsada, restauración del nombre de transición y diálogo directo sin soporte/preferencia de movimiento reducido. Tienda (incluido modo comprador de Negocio): continuidad de foto desde tarjeta a vista rápida, miniatura durante carga y galería de mayor resolución con fundido; no se añade módulo nativo. Hojas, ruta de producto y escalas de interacción breves; fondo atenuado en nativo y desenfoque web estático. Tokens 120/180/220ms. No se cambian pagos, carrito, API ni datos.
+- Verificación local aislada con Node 24: 6/6 pruebas de selección de foto, instantaneidad con reducir movimiento, falta de API/imagen y liberación del nombre compartido, incluyendo error de transición. Transpile TS/TSX de los cambios sin diagnósticos sintácticos; no equivale a typecheck de monorepo. Se ha formateado con Prettier disponible. CI y revisión visual real por confirmar; no se dispone de comprobación en teléfono. 
+- Sin fusión a main, despliegue, publicación OTA ni cambios de versión nativa. No se han hecho operaciones comerciales de prueba.

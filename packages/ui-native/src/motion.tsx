@@ -1,9 +1,11 @@
+import { motion } from "@agestyles/design-tokens";
 import React, { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import {
   AccessibilityInfo,
   Animated,
   Easing,
   Pressable,
+  Platform,
   type PressableProps,
   type StyleProp,
   type ViewStyle,
@@ -30,17 +32,30 @@ function subscribeMotion(listener: () => void) {
       reducedMotion = value;
       listeners.forEach((notify) => notify());
     };
-    const subscription = AccessibilityInfo.addEventListener("reduceMotionChanged", (value) => {
-      current = false;
-      update(value);
-    });
-    AccessibilityInfo.isReduceMotionEnabled()
-      .then((value) => current && update(value))
-      .catch(() => undefined);
-    unsubscribe = () => {
-      current = false;
-      subscription.remove();
-    };
+    // On Expo web, use the browser preference directly, including changes after mount.
+    if (Platform.OS === "web" && typeof window !== "undefined" && window.matchMedia) {
+      const query = window.matchMedia("(prefers-reduced-motion: reduce)");
+      const change = () => update(query.matches);
+      change();
+      if (query.addEventListener) query.addEventListener("change", change);
+      else query.addListener(change);
+      unsubscribe = () => {
+        if (query.removeEventListener) query.removeEventListener("change", change);
+        else query.removeListener(change);
+      };
+    } else {
+      const subscription = AccessibilityInfo.addEventListener("reduceMotionChanged", (value) => {
+        current = false;
+        update(value);
+      });
+      AccessibilityInfo.isReduceMotionEnabled()
+        .then((value) => current && update(value))
+        .catch(() => undefined);
+      unsubscribe = () => {
+        current = false;
+        subscription.remove();
+      };
+    }
   }
   return () => {
     listeners.delete(listener);
@@ -61,7 +76,7 @@ const revealed = new Set<string>();
 const MAX_REMEMBERED = 400;
 
 /** Gap between the entrances of neighbouring items, and how many wait for their turn at most. */
-const STAGGER_MS = 32;
+const STAGGER_MS = 16;
 const MAX_STAGGER_STEPS = 4;
 
 /**
@@ -80,7 +95,9 @@ export function Reveal({
   style?: StyleProp<ViewStyle>;
 }) {
   const reduced = useReducedMotion();
-  const skip = useRef(reduced || (id !== undefined && revealed.has(id))).current;
+  const skip = useRef(
+    reduced || index > MAX_STAGGER_STEPS || (id !== undefined && revealed.has(id)),
+  ).current;
   const [progress] = useState(() => new Animated.Value(skip ? 1 : 0));
 
   useEffect(() => {
@@ -94,7 +111,7 @@ export function Reveal({
     }
     const entrance = Animated.timing(progress, {
       toValue: 1,
-      duration: 240,
+      duration: motion.brief,
       delay: Math.min(index, MAX_STAGGER_STEPS) * STAGGER_MS,
       easing: Easing.out(Easing.cubic),
       isInteraction: false,
@@ -124,7 +141,7 @@ export function Reveal({
 const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
 
 /**
- * A pressable that shrinks a little under the finger and springs back, and on the web lifts
+ * A pressable that shrinks a little under the finger and settles back, and on the web lifts
  * slightly under the pointer. Takes the same props as `Pressable`, including the style function.
  */
 export function PressScale({
@@ -151,10 +168,10 @@ export function PressScale({
   }, [reduced, scale]);
   const spring = (to: number) => {
     if (reduced) return;
-    Animated.spring(scale, {
+    Animated.timing(scale, {
       toValue: to,
-      speed: 42,
-      bounciness: 7,
+      duration: motion.brief,
+      easing: Easing.out(Easing.cubic),
       isInteraction: false,
       useNativeDriver: true,
     }).start();
@@ -217,16 +234,16 @@ export function PopWhen({
     if (!active || !increased) return;
     Animated.sequence([
       Animated.timing(scale, {
-        toValue: 1.35,
-        duration: 110,
+        toValue: 1.12,
+        duration: 90,
         easing: Easing.out(Easing.quad),
         isInteraction: false,
         useNativeDriver: true,
       }),
-      Animated.spring(scale, {
+      Animated.timing(scale, {
         toValue: 1,
-        speed: 20,
-        bounciness: 14,
+        duration: motion.brief,
+        easing: Easing.out(Easing.cubic),
         isInteraction: false,
         useNativeDriver: true,
       }),

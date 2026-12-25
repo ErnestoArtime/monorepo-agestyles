@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { flushSync } from "react-dom";
 import { Icon } from "@agestyles/icons";
 import { usePathname } from "next/navigation";
 import {
@@ -17,15 +18,19 @@ import type { QuickViewData } from "@/lib/quick-view-model";
 import { ProductGallery } from "./product-gallery";
 import { PurchasePanel } from "./purchase-panel";
 import { useModal } from "./use-modal";
+import { startPhotoTransition } from "@/lib/photo-motion";
 
 export type QuickViewTarget = {
   handle: string;
   title: string;
   thumbnail?: string | null;
   category?: string | null;
+  photo?: string;
 };
 
-type QuickViewContextValue = { open: (target: QuickViewTarget) => void };
+type QuickViewContextValue = {
+  open: (target: QuickViewTarget, source?: HTMLImageElement) => void;
+};
 const QuickViewContext = createContext<QuickViewContextValue | null>(null);
 
 const loaded = new Map<string, QuickViewData>();
@@ -48,7 +53,13 @@ export function QuickViewProvider({
 }) {
   const pathname = usePathname();
   // The dialog belongs to the page it was opened on, so navigating away closes it.
-  const [opened, setOpened] = useState<{ target: QuickViewTarget; path: string } | null>(null);
+  const [opened, setOpened] = useState<{
+    target: QuickViewTarget;
+    path: string;
+    shared: boolean;
+  } | null>(null);
+  const transition = useRef<ViewTransition | undefined>(undefined);
+  const opening = useRef(0);
   const target = opened && opened.path === pathname ? opened.target : null;
   const [fetched, setFetched] = useState<{ handle: string; data: QuickViewData | null } | null>(
     null,
@@ -57,7 +68,12 @@ export function QuickViewProvider({
   const panel = useRef<HTMLDivElement>(null);
   const handle = target?.handle;
 
-  const close = useCallback(() => setOpened(null), []);
+  const close = useCallback(() => {
+    opening.current += 1;
+    transition.current?.skipTransition();
+    transition.current = undefined;
+    setOpened(null);
+  }, []);
   useModal(target !== null, close, panel);
 
   const cached = handle ? loaded.get(handle) : undefined;
@@ -83,20 +99,42 @@ export function QuickViewProvider({
 
   const value = useMemo<QuickViewContextValue>(
     () => ({
-      open: (next) => {
-        setFetched(null);
-        setOpened({ target: next, path: pathname });
+      open: (next, source) => {
+        const sequence = ++opening.current;
+        const alreadyTransitioning = transition.current !== undefined;
+        transition.current?.skipTransition();
+        transition.current = undefined;
+        const apply = (shared: boolean) => {
+          if (sequence !== opening.current) return;
+          const update = () => {
+            setFetched(null);
+            setOpened({ target: next, path: pathname, shared });
+          };
+          // View Transitions need the new DOM committed before taking the destination snapshot.
+          if (shared) flushSync(update);
+          else update();
+        };
+        const cachedImages = loaded.get(next.handle)?.product.images;
+        const samePhoto =
+          next.photo && (!cachedImages?.length || cachedImages.includes(next.photo));
+        const reduced = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? true;
+        transition.current = startPhotoTransition(
+          samePhoto && !alreadyTransitioning ? source : undefined,
+          apply,
+          () => {
+            if (sequence === opening.current) transition.current = undefined;
+          },
+          document,
+          reduced,
+        );
       },
     }),
     [pathname],
   );
   const product = data?.product;
   const title = product?.title ?? target?.title ?? "";
-  const images = product?.images.length
-    ? product.images
-    : target?.thumbnail
-      ? [target.thumbnail]
-      : [];
+  const pendingPhoto = target?.photo || target?.thumbnail;
+  const images = product?.images.length ? product.images : pendingPhoto ? [pendingPhoto] : [];
   const ficha = target ? `/productos/${encodeURIComponent(target.handle)}` : "#";
 
   return (
@@ -105,6 +143,7 @@ export function QuickViewProvider({
       {target ? (
         <div
           className="overlay"
+          data-shared-motion={opened?.shared ? "" : undefined}
           onMouseDown={(event) => event.target === event.currentTarget && close()}
         >
           <div
@@ -123,7 +162,13 @@ export function QuickViewProvider({
             >
               <Icon name="close" size={20} />
             </button>
-            <ProductGallery images={images} alt={title} />
+            <ProductGallery
+              key={JSON.stringify([handle, target.photo])}
+              images={images}
+              alt={title}
+              initialPhoto={target.photo}
+              sharedPhoto={opened?.shared === true}
+            />
             <div className="quick-body">
               <p className="eyebrow">
                 {product?.category ?? target.category ?? "SELECCIÓN AGESTYLES"}

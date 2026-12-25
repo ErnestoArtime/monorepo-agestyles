@@ -20,7 +20,7 @@ const CARD_RADIUS = 16;
 interface ProductCardProps {
   product: HttpTypes.StoreProduct;
   /** Opens the product in the catalog's bottom sheet; without it, opens the product page. */
-  onOpen?: (product: HttpTypes.StoreProduct) => void;
+  onOpen?: (product: HttpTypes.StoreProduct, photo?: string) => void;
   /** Columns of the grid this tile sits in (2 on phones, more on wide screens). */
   columns?: number;
   /** Offer to add straight to the cart (single variant, single available offer). */
@@ -83,9 +83,9 @@ export const ProductCard = React.memo(function ProductCard({
       setTimeout(() => setAdding((state) => (state === "busy" ? state : "idle")), 2000);
     }
   }
-  const open = () =>
+  const open = (photo?: string) =>
     onOpen
-      ? onOpen(product)
+      ? onOpen(product, photo ?? imageUrls[0])
       : router.push({
           pathname: buyerPath(`/(drawer)/(tabs)/(home)/product/${product.id}`),
           params: { title: product.title },
@@ -121,11 +121,7 @@ export const ProductCard = React.memo(function ProductCard({
   };
 
   return (
-    <Reveal
-      id={product.id}
-      index={index % (columns * 3)}
-      style={[styles.cell, { maxWidth: `${100 / columns}%` }]}
-    >
+    <Reveal id={product.id} index={index} style={[styles.cell, { maxWidth: `${100 / columns}%` }]}>
       <View
         style={[
           styles.panel,
@@ -164,7 +160,7 @@ export const ProductCard = React.memo(function ProductCard({
             cornerRadius: CARD_RADIUS - (web ? 1 : StyleSheet.hairlineWidth),
             contentPadding,
           }}
-          onPress={open}
+          onPress={() => open()}
           accessory={
             <PressScale
               scaleTo={0.88}
@@ -238,7 +234,7 @@ export const ProductCard = React.memo(function ProductCard({
           ) : (
             <PressScale
               scaleTo={0.95}
-              onPress={directOfferId ? () => void addDirect(directOfferId) : open}
+              onPress={directOfferId ? () => void addDirect(directOfferId) : () => open()}
               disabled={busy}
               accessibilityRole="button"
               accessibilityLabel={`Agregar ${product.title ?? "producto"} al carrito`}

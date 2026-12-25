@@ -69,22 +69,24 @@ export function ProductExplorer({
   // A plain click opens the preview; Ctrl/Cmd/Shift/middle click still follow the link to the page.
   // Either way the click counts when this listing belongs to one store (AG-59);
   // a modified click also reaches the product page, where the view is recorded.
-  const preview = (target: QuickViewTarget, productId: string) => (event: MouseEvent) => {
-    if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey)
-      return;
-    if (sellerId) {
-      trackProductEvent(apiConfig, {
-        product_id: productId,
-        seller_id: sellerId,
-        type: "product_click",
-        surface: "vitrina",
-      });
-    }
-    // Offline, the preview cannot load: follow the link to the saved product page instead.
-    if (!navigator.onLine) return;
-    event.preventDefault();
-    quickView.open(target);
-  };
+  const preview =
+    (target: QuickViewTarget, productId: string) => (event: MouseEvent, photo?: string) => {
+      if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey)
+        return;
+      if (sellerId) {
+        trackProductEvent(apiConfig, {
+          product_id: productId,
+          seller_id: sellerId,
+          type: "product_click",
+          surface: "vitrina",
+        });
+      }
+      // Offline, the preview cannot load: follow the link to the saved product page instead.
+      if (!navigator.onLine) return;
+      event.preventDefault();
+      const source = photo ? (event.currentTarget.querySelector("img") ?? undefined) : undefined;
+      quickView.open({ ...target, photo }, source);
+    };
   const firstResult = totalProducts === 0 ? 0 : (page - 1) * 48 + 1;
   const recommendations = totalProducts === 0 ? (search?.featured ?? []) : [];
   const cards = visible.length ? visible : recommendations;
@@ -269,7 +271,7 @@ function ListingProductMedia({
   title: string;
   href: string;
   featured: boolean;
-  onPreview: (event: MouseEvent) => void;
+  onPreview: (event: MouseEvent, photo?: string) => void;
 }) {
   const rail = useRef<HTMLDivElement>(null);
   const lastScroll = useRef(0);
@@ -292,7 +294,7 @@ function ListingProductMedia({
       <Link
         className="product-image"
         href={href}
-        onClick={onPreview}
+        onClick={(event) => onPreview(event, images[0])}
         aria-label={`Vista rápida de ${title}`}
       >
         {images[0] ? photo(images[0]) : <div className="image-placeholder">AGESTYLES</div>}
@@ -340,7 +342,7 @@ function ListingProductMedia({
                 event.preventDefault();
                 return;
               }
-              onPreview(event);
+              onPreview(event, src);
             }}
           >
             {Math.abs(active - index) <= 1 ? photo(src) : null}

@@ -46,3 +46,13 @@ Tienda (`apps/buyer-app`) y Negocio (`apps/business-app`) comparten un paquete d
 - **Insignias de estado:** usan los tokens `successSoft`, `errorSoft` y `warningSoft`; el test de `design-tokens` exige contraste AA del texto de estado sobre ellos en claro y oscuro.
 - **Accesibilidad:** objetivos táctiles de 44 px como mínimo (botones de 48 px), roles y estados (`radio`/`selected`, `adjustable`, `busy`) y etiquetas en español.
 - No se usa NativeWind/Tailwind: un solo sistema de estilos (`StyleSheet` + tokens).
+
+## Movimiento de interfaz (AG-159)
+
+- Las duraciones compartidas se definen en `@agestyles/design-tokens` y en `tokens.css`: 120/180/220 ms. Las transiciones animan opacidad o transformación, no el tamaño ni las posiciones de la lista. Solo las primeras tarjetas se escalonan; las posteriores no esperan a una animación.
+- Catálogo usa una transición compartida de la foto en el mismo documento al abrir la vista rápida desde su imagen, si está cargada y el navegador ofrece View Transitions. No se interceptan enlaces modificados ni navegación sin conexión. Si no es posible, se abre el diálogo normal en el acto. El detalle completo tiene una entrada discreta.
+- Tienda (Expo web y Android/iOS, incluida su versión en Negocio) conserva la foto pulsada al pasar de una tarjeta a la ficha rápida, muestra la miniatura durante la carga y la sustituye por la resolución adecuada. No se afirma una transición geométrica nativa compartida: no se ha introducido código nativo ni una dependencia nueva.
+- Aperturas ligeras de hojas y rutas del producto; interacción de botones con magnificación contenida. Los modales web desenfocan estáticamente el fondo, sin animar filtros ni aplicarlos a superficies que se desplazan. En nativo se conserva el fondo atenuado.
+- Con «reducir movimiento» activo, no hay animación de entrada ni de zoom y los desplazamientos de galería son inmediatos. La web sigue la consulta del navegador (incluidos cambios durante la sesión) y nativo consulta la accesibilidad del sistema. El flujo, los datos y los controles nunca dependen de que finalice una animación.
+
+La prueba Chromium `apps/storefront-web/test/motion-browser-smoke.mjs` abre el Catálogo real contra una API local sintética (dos fotos, sin carrito) y comprueba foto seleccionada, transición compartida, foco al volver, movimiento reducido y fallback sin View Transitions. Se ejecuta en el workflow independiente `ag-motion-browser-smoke.yml`; no sustituye los controles de seguridad ni las pruebas del monorepo.
