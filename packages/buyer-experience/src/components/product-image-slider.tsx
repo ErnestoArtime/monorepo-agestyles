@@ -1,4 +1,7 @@
 import { mediaVariant } from "@agestyles/api-client/media";
+import { motion } from "@agestyles/design-tokens";
+import { useReducedMotion } from "@agestyles/ui-native";
+import { initialPhotoIndex } from "../lib/initial-photo";
 import { Colors } from "../constants/theme";
 import { useColorScheme } from "../hooks/use-color-scheme";
 import { Image } from "expo-image";
@@ -7,6 +10,8 @@ import { FlatList, Pressable, StyleSheet, View, type LayoutChangeEvent } from "r
 
 interface ProductImageSliderProps {
   images: string[];
+  /** The photo actually selected in the catalog; a missing photo falls back to the first. */
+  initialPhoto?: string;
   /** Square slides as wide as the gallery (product page in a wide browser). */
   square?: boolean;
   /** Clickable thumbnails under the main image instead of dots. */
@@ -14,10 +19,17 @@ interface ProductImageSliderProps {
 }
 
 /** Swipeable gallery sized to its container, so it works in sheets, phones and wide pages. */
-export function ProductImageSlider({ images, square, thumbnails }: ProductImageSliderProps) {
+export function ProductImageSlider({
+  images,
+  initialPhoto,
+  square,
+  thumbnails,
+}: ProductImageSliderProps) {
+  const reduced = useReducedMotion();
+  const initial = initialPhotoIndex(images, initialPhoto);
   const colorScheme = useColorScheme();
   const colors = Colors[colorScheme ?? "light"];
-  const [currentImageIndex, setCurrentImageIndex] = useState(0);
+  const [currentImageIndex, setCurrentImageIndex] = useState(initial);
   const [width, setWidth] = useState(0);
   const imageListRef = useRef<FlatList<string>>(null);
   const height = square ? width : Math.min(360, Math.round(width * 0.9));
@@ -34,7 +46,7 @@ export function ProductImageSlider({ images, square, thumbnails }: ProductImageS
 
   const show = (index: number) => {
     setCurrentImageIndex(index);
-    imageListRef.current?.scrollToIndex({ index, animated: true });
+    imageListRef.current?.scrollToIndex({ index, animated: !reduced });
   };
 
   return (
@@ -50,12 +62,18 @@ export function ProductImageSlider({ images, square, thumbnails }: ProductImageS
             <Image
               // Phones get the 800 px variant; wide galleries the full 1600 px image.
               source={{ uri: mediaVariant(item, width <= 520 ? 800 : 1600) }}
+              placeholder={
+                initialPhoto && item === images[initial] ? { uri: initialPhoto } : undefined
+              }
+              placeholderContentFit={square ? "contain" : "cover"}
+              transition={reduced ? 0 : motion.standard}
               style={{ width, height, backgroundColor: colors.imagePlaceholder }}
               contentFit={square ? "contain" : "cover"}
             />
           )}
           keyExtractor={(_, index) => `image-${index}`}
           getItemLayout={(_, index) => ({ length: width, offset: width * index, index })}
+          initialScrollIndex={initial}
           horizontal
           pagingEnabled
           showsHorizontalScrollIndicator={false}

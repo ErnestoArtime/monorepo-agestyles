@@ -67,7 +67,8 @@ export default function HomeScreen() {
   const { isWideWeb, contentWidth, columns: gridColumns } = useResponsive();
   const follows = useFollows();
   // Quick view: a bottom sheet on phones, a centred dialog in a wide browser; both link to the page.
-  const openProduct = (product: HttpTypes.StoreProduct) => setSheetProductId(product.id);
+  const openProduct = (product: HttpTypes.StoreProduct, photo?: string) =>
+    setSheetProduct({ id: product.id, photo });
 
   // Server-side catalog (AG-34): filtered, sorted and paged by the API, only what can be bought now.
   const [items, setItems] = useState<CatalogCard[]>([]);
@@ -96,7 +97,7 @@ export default function HomeScreen() {
   const tree = useTopCategories();
   const changingCategory = useRef<string | null>(null);
   // Product opened in the bottom sheet (reference POS behaviour).
-  const [sheetProductId, setSheetProductId] = useState<string | null>(null);
+  const [sheetProduct, setSheetProduct] = useState<{ id: string; photo?: string } | null>(null);
   // Home banners and «Destacados», managed from Negocio's administration.
   const [banners, setBanners] = useState<HomeBanner[]>([]);
   const [featured, setFeatured] = useState<CatalogCard[]>([]);
@@ -374,7 +375,7 @@ export default function HomeScreen() {
   const openBanner = (banner: HomeBanner) =>
     openBannerLink(banner, {
       category: (id, name) => router.setParams({ filtro: "categoria", ids: id, nombre: name }),
-      product: (id) => setSheetProductId(id),
+      product: (id) => setSheetProduct({ id }),
       seller: (id, name) => router.setParams({ filtro: "tienda", tienda: id, nombre: name }),
     });
 
@@ -919,8 +920,10 @@ export default function HomeScreen() {
         />
         <ProductDetail
           layout="sheet"
-          productId={sheetProductId}
-          onClose={() => setSheetProductId(null)}
+          key={sheetProduct ? JSON.stringify(sheetProduct) : "closed"}
+          productId={sheetProduct?.id ?? null}
+          initialPhoto={sheetProduct?.photo}
+          onClose={() => setSheetProduct(null)}
         />
       </View>
     </UiAccent>

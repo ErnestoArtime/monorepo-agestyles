@@ -871,10 +871,44 @@
 
 @media (prefers-reduced-motion: no-preference) {
   .overlay {
-    animation: fade-in 0.15s ease-out;
+    /* Static blur only when the modal is open; no filtered scrolling surfaces. */
+    -webkit-backdrop-filter: blur(4px);
+    backdrop-filter: blur(4px);
+  }
+  .overlay:not([data-shared-motion]) {
+    animation: fade-in var(--as-motion-standard) var(--as-motion-ease);
+  }
+  .overlay:not([data-shared-motion]) .quick-view {
+    animation: quick-enter var(--as-motion-standard) var(--as-motion-ease);
   }
   .drawer {
-    animation: slide-in 0.2s ease-out;
+    animation: slide-in var(--as-motion-standard) var(--as-motion-ease);
+  }
+  .product-page .detail-layout {
+    animation: fade-in var(--as-motion-standard) var(--as-motion-ease);
+  }
+  ::view-transition-group(ag-product-photo),
+  ::view-transition-group(root),
+  ::view-transition-old(root),
+  ::view-transition-new(root),
+  ::view-transition-old(ag-product-photo),
+  ::view-transition-new(ag-product-photo) {
+    animation-duration: var(--as-motion-shared);
+    animation-timing-function: var(--as-motion-ease);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(ag-product-photo),
+  ::view-transition-group(root),
+  ::view-transition-old(root),
+  ::view-transition-new(root) {
+    animation-duration: 0s;
+  }
+}
+@keyframes quick-enter {
+  from {
+    opacity: 0;
+    transform: translateY(6px) scale(0.99);
   }
 }
 @keyframes fade-in {

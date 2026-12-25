@@ -74,6 +74,9 @@ export const spacing = { xs: 4, sm: 8, md: 12, lg: 16, xl: 24, "2xl": 32, "3xl":
 export const radius = { sm: 6, md: 10, lg: 16, pill: 999 } as const;
 export const touchTarget = { minimum: 44 } as const;
 
+/** Motion is a visual enhancement, never a condition for navigation or state changes. */
+export const motion = { brief: 120, standard: 180, shared: 220 } as const;
+
 export type ColorScheme = keyof typeof colors;
 export type SemanticColor = keyof typeof colors.light;
 

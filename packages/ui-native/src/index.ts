@@ -13,7 +13,7 @@ export {
   Stepper,
   type BadgeTone,
 } from "./components";
-export { BottomSheet, ConfirmDialog } from "./overlays";
+export { BlurBackdrop, BottomSheet, ConfirmDialog } from "./overlays";
 export { ToastProvider, useToast, type ToastAction, type ToastTone } from "./toast";
 export { SkeletonBlock, SkeletonCards, SkeletonRows, SkeletonStats } from "./skeleton";
 export { MapPicker, type MapPickerProps } from "./map-picker";

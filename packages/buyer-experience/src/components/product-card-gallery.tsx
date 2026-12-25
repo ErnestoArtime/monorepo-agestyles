@@ -20,7 +20,7 @@ export function ProductCardGallery({
 }: {
   images: string[];
   title: string;
-  onOpen: () => void;
+  onOpen: (photo: string) => void;
 }) {
   const { color } = useUiTheme();
   const reducedMotion = useReducedMotion();
@@ -102,7 +102,7 @@ export function ProductCardGallery({
               accessibilityLabel={`Abrir ${title}. Foto ${index + 1} de ${images.length}`}
               onPress={() => {
                 // Some browsers synthesize a click at the end of a horizontal touch scroll.
-                if (Date.now() - lastScrollAt.current > 180) onOpen();
+                if (Date.now() - lastScrollAt.current > 180) onOpen(uri);
               }}
               style={{ width, height: width }}
             >

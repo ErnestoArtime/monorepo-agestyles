@@ -2,9 +2,9 @@ import { useReducedMotion } from "@agestyles/ui-native";
 import { Colors } from "../constants/theme";
 import { useColorScheme } from "../hooks/use-color-scheme";
 import React, { useEffect, useRef } from "react";
-import { Animated, StyleSheet, View } from "react-native";
+import { Animated, Image, StyleSheet, View } from "react-native";
 
-export function ProductSkeleton() {
+export function ProductSkeleton({ preview }: { preview?: string } = {}) {
   const colorScheme = useColorScheme();
   const colors = Colors[colorScheme ?? "light"];
   const reduced = useReducedMotion();
@@ -46,17 +46,27 @@ export function ProductSkeleton() {
     <View style={[styles.container, { backgroundColor: colors.background }]}>
       {/* Main Image Skeleton with Pagination Dots */}
       <View style={styles.imageContainer}>
-        <Animated.View
-          style={[styles.imageSkeleton, { backgroundColor: skeletonColor, opacity }]}
-        />
-        <View style={styles.pagination}>
-          {[1, 2, 3].map((i) => (
+        {preview ? (
+          <Image
+            source={{ uri: preview }}
+            resizeMode="cover"
+            style={[styles.imageSkeleton, { backgroundColor: skeletonColor }]}
+          />
+        ) : (
+          <>
             <Animated.View
-              key={i}
-              style={[styles.paginationDot, { backgroundColor: skeletonColor, opacity }]}
+              style={[styles.imageSkeleton, { backgroundColor: skeletonColor, opacity }]}
             />
-          ))}
-        </View>
+            <View style={styles.pagination}>
+              {[1, 2, 3].map((i) => (
+                <Animated.View
+                  key={i}
+                  style={[styles.paginationDot, { backgroundColor: skeletonColor, opacity }]}
+                />
+              ))}
+            </View>
+          </>
+        )}
       </View>
 
       <View style={styles.content}>
