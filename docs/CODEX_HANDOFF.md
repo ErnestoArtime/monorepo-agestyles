@@ -3318,3 +3318,10 @@ Decisiones de Ernesto: color **libre con contraste AA validado**; dirección pro
 - Pruebas: 19 de 20 tareas; `commerce-api:test` y el typecheck de `merchant-onboarding` fallan en este worktree porque a ese paquete le falta `node_modules`. [CI](https://github.com/ErnestoArtime/monorepo-agestyles/actions/runs/51726690558) parada en la auditoría de dependencias (AG-160), antes de lint, pruebas y Lighthouse.
 - `check-lighthouse-budgets.mjs` exige ahora 100 en accesibilidad y SEO y 95 en buenas prácticas. **Codex:** revisión cruzada.
 - Las mediciones sobre producción abrieron una tienda, una ficha y la portada de Tienda dos veces cada una: pueden haber dejado algún evento de visita y carrito vacío.
+
+## 2026-12-25 · Claude · AG-159 y AG-160 publicación de las webs
+
+- Autorizado por Ernesto. [CI verde de `b7ce3f5`](https://github.com/ErnestoArtime/monorepo-agestyles/actions/runs/51738970938). Imágenes `vps-ag159`: Tienda y Negocio desde `05d7b22`, Catálogo desde `b7ce3f5` (solo cambia un título de Novedades cuando la API no responde).
+- Contenedores sanos, HTTP 200, sin errores en Chromium en portada y ficha del Catálogo. Lighthouse en producción, móvil/escritorio: portada 79/96, novedades 76/99, tiendas 85/99, Tienda 39/56, Negocio 49/78; las otras tres categorías, 100 en todas. PageSpeed no se pudo usar sin clave (cuota agotada).
+- Reversión: etiquetas `rollback-ag159` de `buyer-web`, `seller-web` y `storefront-web`. Sin cambios de API, base de datos, DNS, secretos, OTA ni APK.
+- Límites nuevos: la CI compila el Catálogo sin configuración y lo mide con una clave falsa, así que audita las páginas sin productos.
