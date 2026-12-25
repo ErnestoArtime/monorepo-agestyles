@@ -36,6 +36,9 @@ jobs:
       - name: Workspace lint
         if: always() && steps.install.outcome == 'success'
         run: pnpm lint
+      - name: Workspace unit tests and package build prerequisites
+        if: always() && steps.install.outcome == 'success'
+        run: pnpm test
       - name: Workspace TypeScript typecheck
         if: always() && steps.install.outcome == 'success'
         run: pnpm typecheck
