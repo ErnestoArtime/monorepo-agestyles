@@ -180,17 +180,44 @@ async function smoke(mode, viewport) {
       { mode },
     );
     const page = await context.newPage();
+    const pageErrors = [];
+    page.on("pageerror", (error) => pageErrors.push(error.message));
     await page.goto(baseUrl + "/?q=producto-sintetico", { waitUntil: "domcontentloaded" });
     const card = page.locator("article.product-card").first();
     await card.waitFor({ state: "visible", timeout: 30000 });
     const reject = page.getByRole("button", { name: "Rechazar", exact: true });
-    if (await reject.isVisible()) await reject.click();
+    // A fresh browser shows this only on the client after mount. Do not click SSR-only controls.
+    await reject.waitFor({ state: "visible" });
+    await reject.click();
     const next = card.getByRole("button", { name: "Foto siguiente: " + title, exact: true });
     await next.click();
-    await page.waitForFunction(() => {
-      const rail = document.querySelector(".product-card .product-media-rail");
-      return rail && Math.abs(rail.scrollLeft - rail.clientWidth) < 1;
-    });
+    try {
+      await page.waitForFunction(() => {
+        const rail = document.querySelector(".product-card .product-media-rail");
+        const active = rail?.querySelector('[aria-hidden="false"]');
+        return (
+          rail && rail.scrollLeft > 0 && active?.getAttribute("aria-label")?.endsWith("Foto 2 de 2")
+        );
+      });
+    } catch (error) {
+      console.log(
+        "Gallery diagnostics:",
+        await card.evaluate((element) => {
+          const rail = element.querySelector(".product-media-rail");
+          return {
+            clientWidth: rail?.clientWidth,
+            scrollWidth: rail?.scrollWidth,
+            scrollLeft: rail?.scrollLeft,
+            active: rail?.querySelector('[aria-hidden="false"]')?.getAttribute("aria-label"),
+            nextDisabled: element
+              .querySelector(".product-media-next")
+              ?.getAttribute("aria-disabled"),
+          };
+        }),
+        pageErrors,
+      );
+      throw error;
+    }
     const slide = card.getByRole("link", {
       name: "Vista rápida de " + title + ". Foto 2 de 2",
       exact: true,
