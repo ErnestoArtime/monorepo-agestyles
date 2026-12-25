@@ -18,9 +18,19 @@ overrides:
   "cross-spawn@>=7.0.0 <7.1.1": "7.1.1"
   # plist 5.0.1: auditoría de CI del 22 dic 2026 (GHSA-rwwr-mcmf-whxp). Solo lo usa simple-plist (Expo, iOS).
   "plist@<5.0.1": "5.0.1"
+  # domutils 4.1.2: auditoría de CI del 25 dic 2026 (AG-160). Solo la rama 4, que usa la API (sanitize-html).
+  "domutils@>=4.0.0 <4.1.0": "4.1.2"
   "react-router@>=7.0.0 <7.18.5": "7.18.5"
   "react-router-dom@>=7.0.0 <7.18.5": "7.18.5"
   "tar@>=7.5.22 <8.0.0": "8.0.4"
+
+# AG-160: domutils 3.2.2 no tiene corrección y css-select 5 falla con la rama 4. Solo llega a las
+# apps por react-native-svg/css, que ninguna pantalla usa. La API queda corregida arriba. Retirar
+# estas excepciones cuando react-native-svg deje de depender de css-select 5.
+auditConfig:
+  ignoreGhsas:
+    - GHSA-42h4-gpjh-8xhf
+    - GHSA-67qx-9g9r-35qr
 
 packageExtensions:
   "@mercurjs/core@2.4.1":
