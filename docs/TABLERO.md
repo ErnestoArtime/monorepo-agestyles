@@ -38,6 +38,7 @@ Estados: `pendiente` · `en curso` · `bloqueada` · `hecha · revisión pendien
 
 | ID | Tarea | Responsable | Estado | Siguiente paso |
 |---|---|---|---|---|
+| AG-171 | Fotos de modelo en las prendas con stock | codex | en curso | Solo segunda imagen en borradores, sin combinaciones. |
 | AG-170 | Foto secundaria con modelo para Disappear | codex | hecha · revisión cruzada pendiente | API de vendedor confirma portada y modelo en orden, sin cambio de stock. |
 | AG-169 | Recuento físico de ropa con fotos por talla | codex | parcial · revisión cruzada pendiente | Stock en borrador verificado por API. Pendiente confirmar tonos, duplicados y cantidades sin cifra antes de publicar. |
 | AG-168 | Revisión fotográfica de ropa y fondos de estudio | codex | hecha · revisión cruzada pendiente (26 dic 2026 UTC) | 72 fotos actualizadas en borradores, 17 originales conservados para revisión. 89 WebP y 206 variantes verificadas. |
