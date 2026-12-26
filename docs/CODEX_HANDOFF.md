@@ -3379,3 +3379,9 @@ Ayuda guiada de Tienda en `dd259e4`. Sin avatar. El chat libre conserva su opci�
 
 - Galería privada de 89 referencias con filtros. Primera clasificación de 24 fondos por sustituir, 37 encuadres por normalizar, 23 bordes por revisar, 3 modelos y 2 tomas especiales.
 - La muestra generativa 003 altera etiqueta y mangas. Se recomienda separar el fondo conservando la fotografía de la prenda. Pendiente elegir método. Sin cambios en producción.
+
+## 26 dic 2026 · Codex · AG-168 · Fotos de estudio en borradores
+
+- Con autorización de Ernesto se aplicó el recorte de AgeStyles con el modelo isnet-general-use en un contenedor temporal. Composición cuadrada de 1200 px, ajustes de encuadre en prendas blancas y revisión visual. Se descartó la muestra generativa.
+- Volcado previo con pg_dump y comprobación con pg_restore -l. Se preservaron originales y correspondencias privadas. Tras probar una ficha se actualizaron otras 71 mediante updateProductsWorkflow, solo imagen y miniatura de borradores de la tienda oficial.
+- API del vendedor y comprobación HTTP de 89 imágenes WebP. Permanecen las mismas 206 variantes y los 89 borradores sin ofertas ni canales de venta. Comparativa y lista de 17 originales pendientes fuera de Git. Revisión cruzada pendiente.
