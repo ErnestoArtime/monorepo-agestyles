@@ -17,7 +17,8 @@ import {
   useWindowDimensions,
 } from "react-native";
 
-export type CatalogSort = "featured" | "price_asc" | "price_desc" | "newest";
+export type CatalogSort =
+  "featured" | "newest" | "price_asc" | "price_desc" | "name_asc" | "name_desc";
 
 export type CatalogFilters = {
   sort: CatalogSort;
@@ -42,11 +43,10 @@ export const EMPTY_FILTERS: CatalogFilters = {
   specs: {},
 };
 
-/** How many criteria differ from the defaults (for the «Filtros» badge). */
+/** How many filters are on (for the «Filtros» badge). The order is not one: it has its own button. */
 export function activeFilterCount(filters: CatalogFilters): number {
   return (
     [
-      filters.sort !== "featured",
       Boolean(filters.category),
       Boolean(filters.minPrice.trim()),
       Boolean(filters.maxPrice.trim()),
@@ -56,13 +56,6 @@ export function activeFilterCount(filters: CatalogFilters): number {
     ].filter(Boolean).length + Object.keys(filters.specs ?? {}).length
   );
 }
-
-const SORTS: { value: CatalogSort; label: string }[] = [
-  { value: "featured", label: "Destacados" },
-  { value: "newest", label: "Novedades" },
-  { value: "price_asc", label: "Precio: menor a mayor" },
-  { value: "price_desc", label: "Precio: mayor a menor" },
-];
 
 function parsePrice(value: string): number | null {
   const parsed = Number(value.replace(",", ".").trim());
@@ -128,7 +121,7 @@ function PriceField({
 
 /**
  * Catalog filters in a panel that slides in from the right, like the legacy catalog's
- * «Filtros»: order, category, price in USD and colour. Changes apply as they are made; the
+ * «Filtros»: category, price in USD and colour. Changes apply as they are made; the
  * footer shows how many products match.
  */
 export function FilterPanel({
@@ -238,17 +231,6 @@ export function FilterPanel({
           </View>
 
           <ScrollView contentContainerStyle={styles.body}>
-            <View style={styles.section}>
-              <Text style={[styles.heading, { color: color.text }]}>Ordenar por</Text>
-              <PillGroup
-                accessibilityLabel="Ordenar por"
-                value={filters.sort}
-                onChange={(value) => set({ sort: value as CatalogSort })}
-                options={SORTS}
-                wrap
-              />
-            </View>
-
             {categories.length ? (
               <View style={styles.section}>
                 <Text style={[styles.heading, { color: color.text }]}>Categoría</Text>
@@ -363,7 +345,7 @@ export function FilterPanel({
             style={[styles.footer, { borderTopColor: color.border, paddingBottom: 20 + bottom }]}
           >
             <Pressable
-              onPress={() => onChange(EMPTY_FILTERS)}
+              onPress={() => onChange({ ...EMPTY_FILTERS, sort: filters.sort })}
               accessibilityRole="button"
               style={[styles.secondary, { borderColor: color.border }]}
             >

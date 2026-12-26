@@ -7,7 +7,7 @@ import {
   requestResponse,
   setWatchedResponse,
 } from "../src/lib/restock-alerts.ts";
-import { queryCatalog } from "../src/lib/storefront-catalog.ts";
+import { parseCatalogQuery, queryCatalog } from "../src/lib/storefront-catalog.ts";
 
 /** AG-164: server flow with in-memory stand-ins for the query graph, the module and the avisos. */
 const SHIRT = "prod_01SHIRT0001";
@@ -156,4 +156,24 @@ test("sold-out products go last in the catalog, whatever the order", () => {
     queryCatalog(cards, { sort, offset: 0, limit: 10 }, ["a"]).products.map((c) => c.id);
   assert.deepEqual(ids("price_asc"), ["c", "b", "a"]);
   assert.equal(ids("featured").at(-1), "a");
+});
+
+test("the catalog can be sorted by name in both directions", () => {
+  const card = (title) => ({
+    id: title,
+    title,
+    price: 1,
+    categories: [],
+    colors: [],
+    sizes: [],
+    sellers: [],
+    brand: null,
+    created_at: null,
+  });
+  const cards = ["Zapato", "Árbol", "Cable 10", "Cable 2"].map(card);
+  const titles = (raw) =>
+    queryCatalog(cards, parseCatalogQuery({ sort: raw })).products.map((c) => c.title);
+  assert.deepEqual(titles("name_asc"), ["Árbol", "Cable 2", "Cable 10", "Zapato"]);
+  assert.deepEqual(titles("name_desc"), ["Zapato", "Cable 10", "Cable 2", "Árbol"]);
+  assert.equal(parseCatalogQuery({ sort: "otra" }).sort, "featured");
 });

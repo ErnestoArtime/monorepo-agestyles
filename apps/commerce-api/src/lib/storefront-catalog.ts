@@ -272,6 +272,15 @@ export async function sellableVariants(
   return variants;
 }
 
+export const CATALOG_SORTS = [
+  "featured",
+  "newest",
+  "price_asc",
+  "price_desc",
+  "name_asc",
+  "name_desc",
+] as const;
+
 export type CatalogQuery = {
   literal?: boolean;
   q?: string;
@@ -287,7 +296,7 @@ export type CatalogQuery = {
   product_ids?: Set<string>;
   /** Products matching the chosen characteristics (AG-124), resolved by the route. */
   specification_ids?: Set<string>;
-  sort?: "featured" | "newest" | "price_asc" | "price_desc";
+  sort?: (typeof CATALOG_SORTS)[number];
   offset: number;
   limit: number;
 };
@@ -300,7 +309,7 @@ const num = (value: unknown) => {
 export function parseCatalogQuery(raw: Record<string, unknown>): CatalogQuery {
   const ids =
     typeof raw.category_ids === "string" ? raw.category_ids.split(",").filter(Boolean) : [];
-  const sort = ["featured", "newest", "price_asc", "price_desc"].includes(String(raw.sort))
+  const sort = (CATALOG_SORTS as readonly string[]).includes(String(raw.sort))
     ? (raw.sort as CatalogQuery["sort"])
     : "featured";
   return {
@@ -444,6 +453,8 @@ export function queryCatalog(
     if (Boolean(a.sold_out) !== Boolean(b.sold_out)) return a.sold_out ? 1 : -1;
     if (query.sort === "price_asc") return (a.price ?? Infinity) - (b.price ?? Infinity);
     if (query.sort === "price_desc") return (b.price ?? -Infinity) - (a.price ?? -Infinity);
+    if (query.sort === "name_asc") return a.title.localeCompare(b.title, "es", { numeric: true });
+    if (query.sort === "name_desc") return b.title.localeCompare(a.title, "es", { numeric: true });
     if (query.sort === "newest")
       return new Date(b.created_at ?? 0).getTime() - new Date(a.created_at ?? 0).getTime();
     // «Destacados» first, in their order; then the newest.

@@ -22,6 +22,7 @@ import { loadReadCopy, saveReadCopy } from "../../../../lib/read-cache";
 import { useStoreTemplate } from "../../../../hooks/use-store-template";
 import { HomeCarousel, openBannerLink } from "../../../../components/home-carousel";
 import { FeaturedRow } from "../../../../components/featured-row";
+import { SortButton } from "../../../../components/sort-button";
 import { PillGroup, SearchField, UiAccent, useAndroidTracking } from "@agestyles/ui-native";
 import { AndroidAppLink } from "../../../../components/android-app-link";
 import { WebFooter } from "../../../../components/web-footer";
@@ -404,7 +405,9 @@ export default function HomeScreen() {
   // Phones: the search box is the first thing on the home page, and while searching or filtering
   // the results follow it, without the notice, the banners or «Destacados» in between (AG-161).
   const searchFirst = !isWideWeb && !isListing;
-  const searching = searchFirst && Boolean(debouncedSearch || activeFilterCount(panelFilters) > 0);
+  const searching =
+    searchFirst &&
+    Boolean(debouncedSearch || activeFilterCount(panelFilters) > 0 || filters.sort !== "featured");
 
   // Inside a main category: its parts (Ropa, Calzado…) one tap away, and who it is for (AG-163).
   const branch =
@@ -894,16 +897,22 @@ export default function HomeScreen() {
                 </View>
               ) : null}
               <View ref={intro.heading} style={styles.sectionHeading}>
-                <Text style={[styles.sectionTitle, { color: colors.text }]}>
-                  {isListing
-                    ? "Productos"
-                    : searchTerm || selectedCategory
-                      ? "Resultados del catálogo"
-                      : "Descubre algo especial"}
-                </Text>
-                <Text style={[styles.resultCount, { color: colors.icon }]}>
-                  {loading ? "Buscando…" : `${count} ${count === 1 ? "producto" : "productos"}`}
-                </Text>
+                <View style={styles.sectionCopy}>
+                  <Text style={[styles.sectionTitle, { color: colors.text }]}>
+                    {isListing
+                      ? "Productos"
+                      : searchTerm || selectedCategory
+                        ? "Resultados del catálogo"
+                        : "Descubre algo especial"}
+                  </Text>
+                  <Text style={[styles.resultCount, { color: colors.icon }]}>
+                    {loading ? "Buscando…" : `${count} ${count === 1 ? "producto" : "productos"}`}
+                  </Text>
+                </View>
+                <SortButton
+                  value={query?.sort ?? filters.sort}
+                  onChange={(sort) => setFilters((current) => ({ ...current, sort }))}
+                />
               </View>
             </View>
           }
@@ -1185,9 +1194,10 @@ const styles = StyleSheet.create({
     marginBottom: 9,
     flexDirection: "row",
     justifyContent: "space-between",
-    alignItems: "baseline",
+    alignItems: "center",
     gap: 12,
   },
+  sectionCopy: { flex: 1, minWidth: 0, gap: 2 },
   sectionTitle: {
     fontSize: 21,
     letterSpacing: -0.35,
