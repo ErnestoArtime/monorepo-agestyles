@@ -5,6 +5,7 @@ import { initialVariant } from "../lib/initial-variant";
 import { listStoreOffers } from "@agestyles/api-client/store";
 import { ProductImageSlider } from "./product-image-slider";
 import { ProductSkeleton } from "./product-skeleton";
+import { FavoriteButton } from "./favorite-button";
 import { ShareButton } from "./share-button";
 import {
   useToast,
@@ -341,6 +342,7 @@ export function ProductDetail(
           <Text style={[styles.title, (wide || dialog) && styles.titleWide, { color: color.text }]}>
             {product.title}
           </Text>
+          <FavoriteButton product={product} />
           <ShareButton
             product={product}
             price={price === undefined ? undefined : formatPrice(price, currency)}
@@ -368,7 +370,10 @@ export function ProductDetail(
         <View style={[styles.badgeSkeleton, { backgroundColor: color.placeholder }]} />
       ) : !inStock ? (
         <StatusBadge label="Agotado" tone="error" icon="alert" />
-      ) : null}
+      ) : units.note ? null : (
+        // With few units left, the note next to the quantity says how many.
+        <StatusBadge label="Disponible" tone="success" icon="check" />
+      )}
       {product.description ? (
         <Text style={[styles.description, { color: color.muted }]}>{product.description}</Text>
       ) : null}
@@ -575,7 +580,7 @@ export function ProductDetail(
     }
 
     return (
-      <BottomSheet compactHeader visible={!!props.productId} onClose={onClose} footer={purchaseBar}>
+      <BottomSheet visible={!!props.productId} onClose={onClose} footer={purchaseBar}>
         <ConfirmDialog
           visible={!!purchaseError}
           title="No se agregó al carrito"

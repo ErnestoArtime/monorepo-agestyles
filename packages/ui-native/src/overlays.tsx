@@ -28,7 +28,6 @@ export function BottomSheet({
   title,
   children,
   footer,
-  compactHeader = false,
 }: {
   visible: boolean;
   onClose: () => void;
@@ -36,7 +35,6 @@ export function BottomSheet({
   children: React.ReactNode;
   /** Sticky actions under the scrollable content (e.g. «Agregar al carrito»). */
   footer?: React.ReactNode;
-  compactHeader?: boolean;
 }) {
   const { color } = useUiTheme();
   const { height } = useWindowDimensions();
@@ -93,10 +91,7 @@ export function BottomSheet({
           ]}
         >
           <View style={[styles.handle, { backgroundColor: color.border }]} />
-          <View
-            style={compactHeader ? styles.overlayHeader : styles.sheetHeader}
-            pointerEvents="box-none"
-          >
+          <View style={styles.sheetHeader} pointerEvents="box-none">
             {title ? (
               <Text accessibilityRole="header" style={[styles.sheetTitle, { color: color.text }]}>
                 {title}
@@ -109,16 +104,7 @@ export function BottomSheet({
               accessibilityRole="button"
               accessibilityLabel="Cerrar"
               hitSlop={10}
-              style={[
-                styles.close,
-                compactHeader && {
-                  backgroundColor: color.surface,
-                  borderRadius: 22,
-                  elevation: 2,
-                  borderWidth: 1,
-                  borderColor: color.border,
-                },
-              ]}
+              style={styles.close}
             >
               <Icon name="close" size={22} color={color.text} />
             </Pressable>
@@ -211,7 +197,6 @@ const styles = StyleSheet.create({
     paddingTop: 8,
   },
   handle: { alignSelf: "center", width: 40, height: 4, borderRadius: 2, marginBottom: 4 },
-  overlayHeader: { position: "absolute", right: 23, top: 23, zIndex: 10 },
   sheetHeader: {
     minHeight: 44,
     paddingHorizontal: 16,

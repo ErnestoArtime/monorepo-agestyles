@@ -58,6 +58,9 @@ import {
 
 /** Products per page asked to the server (AG-34): the first screen loads fast, the rest on scroll. */
 const PAGE_SIZE = 24;
+/** The characteristic of the clothing and footwear families that tells who a product is for. */
+const GENDER = "Género";
+const GENDERS = ["Mujer", "Hombre", "Unisex", "Niños"];
 /** On a slow connection the products are shown without waiting any longer for the banners. */
 const HOME_PATIENCE_MS = 1500;
 
@@ -398,10 +401,31 @@ export default function HomeScreen() {
     };
   }, [regionId, reloadKey, homeSellerId]);
 
-  // Phones: the search box is the first thing on the home page, and while searching the results
-  // follow it, without the notice, the banners or «Destacados» in between (AG-161).
+  // Phones: the search box is the first thing on the home page, and while searching or filtering
+  // the results follow it, without the notice, the banners or «Destacados» in between (AG-161).
   const searchFirst = !isWideWeb && !isListing;
-  const searching = searchFirst && Boolean(debouncedSearch);
+  const searching = searchFirst && Boolean(debouncedSearch || activeFilterCount(panelFilters) > 0);
+
+  // Inside a main category: its parts (Ropa, Calzado…) one tap away, and who it is for (AG-163).
+  const branch =
+    menuFilter?.kind === "categoria"
+      ? tree.find(
+          (top) =>
+            top.children.length > 0 &&
+            (top.id === selectedCategory ||
+              top.children.some((child) => child.id === selectedCategory)),
+        )
+      : undefined;
+  const gender = (facets.specifications ?? []).find((facet) => facet.key === GENDER);
+  const chosenGender = filters.specs[GENDER] ?? null;
+  const genderOptions = GENDERS.filter(
+    (value) => value === chosenGender || gender?.values.some((entry) => entry.value === value),
+  );
+  const setGender = (value: string) =>
+    setFilters((current) => {
+      const { [GENDER]: _previous, ...specs } = current.specs;
+      return { ...current, specs: value === "__all__" ? specs : { ...specs, [GENDER]: value } };
+    });
 
   const products = useMemo(
     () => items.map((card) => cardAsProduct(card, !homeSellerId)),
@@ -813,6 +837,42 @@ export default function HomeScreen() {
                     value={selectedCategory ?? "__all__"}
                     onChange={(value) => setSelectedCategory(value === "__all__" ? null : value)}
                     options={[{ value: "__all__", label: "Todos los productos" }, ...categories]}
+                  />
+                </ScrollView>
+              ) : null}
+              {branch ? (
+                <ScrollView
+                  horizontal
+                  showsHorizontalScrollIndicator={false}
+                  contentContainerStyle={styles.categoryList}
+                >
+                  <PillGroup
+                    accessibilityLabel={`Partes de ${branch.name}`}
+                    value={selectedCategory ?? branch.id}
+                    onChange={(value) => {
+                      if (value !== selectedCategory) setSelectedCategory(value);
+                    }}
+                    options={[
+                      { value: branch.id, label: "Todo" },
+                      ...branch.children.map((child) => ({ value: child.id, label: child.name })),
+                    ]}
+                  />
+                </ScrollView>
+              ) : null}
+              {menuFilter?.kind === "categoria" && (genderOptions.length > 1 || chosenGender) ? (
+                <ScrollView
+                  horizontal
+                  showsHorizontalScrollIndicator={false}
+                  contentContainerStyle={styles.categoryList}
+                >
+                  <PillGroup
+                    accessibilityLabel="Para quién"
+                    value={chosenGender ?? "__all__"}
+                    onChange={setGender}
+                    options={[
+                      { value: "__all__", label: "Para todos" },
+                      ...genderOptions.map((value) => ({ value, label: value })),
+                    ]}
                   />
                 </ScrollView>
               ) : null}
