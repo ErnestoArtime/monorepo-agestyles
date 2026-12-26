@@ -3,7 +3,7 @@ import { Drawer } from "expo-router/drawer";
 import { useEffect } from "react";
 import { View } from "react-native";
 
-import { BuyerChatLauncher } from "../../components/buyer-chat";
+import { ShoppingHelpProvider } from "../../components/shopping-help";
 import { DrawerContent } from "../../components/drawer-content";
 import { WebTopBar } from "../../components/web-top-bar";
 import { Colors } from "../../constants/theme";
@@ -74,13 +74,12 @@ export default function DrawerLayout() {
     </Drawer>
   );
 
-  const chatEnabled = process.env.EXPO_PUBLIC_BUYER_CHAT_ENABLED === "true";
-  if (!isWideWeb && !chatEnabled) return drawer;
   return (
-    <View style={{ flex: 1, backgroundColor: colors.background }}>
-      {isWideWeb && <WebTopBar />}
-      <View style={{ flex: 1, minHeight: 0, overflow: "hidden" }}>{drawer}</View>
-      {chatEnabled && <BuyerChatLauncher />}
-    </View>
+    <ShoppingHelpProvider>
+      <View style={{ flex: 1, backgroundColor: colors.background }}>
+        {isWideWeb && <WebTopBar />}
+        <View style={{ flex: 1, minHeight: 0, overflow: "hidden" }}>{drawer}</View>
+      </View>
+    </ShoppingHelpProvider>
   );
 }

@@ -1,3 +1,4 @@
+import { useShoppingHelp } from "./shopping-help";
 import { Icon, type IconName } from "@agestyles/icons";
 import { SearchField } from "@agestyles/ui-native";
 import { useGlobalSearchParams, usePathname, useRouter, type Href } from "expo-router";
@@ -39,6 +40,7 @@ const NEXT_THEME: Record<
  * (favourites, cart, account) that the app keeps in its tab bar and side menu.
  */
 export function WebTopBar() {
+  const help = useShoppingHelp();
   const colors = Colors[useColorScheme() ?? "light"];
   const styles = useMemo(() => createStyles(colors), [colors]);
   const router = useRouter();
@@ -274,6 +276,7 @@ export function WebTopBar() {
                 </View>
               ) : null}
             </View>
+            {action("Ayuda de compra", "help", () => help())}
             <CurrencySwitch compact />
             {action(theme.label, theme.icon, () => setPreference(theme.next))}
             <NotificationHeaderBell ink={colors.onTint} />

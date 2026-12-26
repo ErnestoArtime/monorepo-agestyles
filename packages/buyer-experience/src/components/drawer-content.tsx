@@ -1,3 +1,4 @@
+import { useShoppingHelp } from "./shopping-help";
 import { AppVersion } from "@agestyles/app-updates";
 import { Icon, type IconName } from "@agestyles/icons";
 import { SearchField, useReducedMotion } from "@agestyles/ui-native";
@@ -91,6 +92,7 @@ function CategoryList({ open, children }: React.PropsWithChildren<{ open: boolea
 
 /** Keep the main menu mounted while browsing categories so its scroll position survives. */
 export function DrawerContent(props: DrawerContentComponentProps) {
+  const help = useShoppingHelp();
   const colors = Colors[useColorScheme() ?? "light"];
   const styles = useMemo(() => createStyles(colors), [colors]);
   const router = useRouter();
@@ -369,6 +371,14 @@ export function DrawerContent(props: DrawerContentComponentProps) {
 
             <View style={styles.section} accessibilityLabel="Tu cuenta">
               <Text style={styles.heading}>Tu cuenta</Text>
+              {item(
+                "Ayuda de compra",
+                () => {
+                  props.navigation.closeDrawer();
+                  help();
+                },
+                "help",
+              )}
               {item("Carrito", () => go(buyerHref("/(drawer)/(tabs)/(cart)")), "shoppingCart")}
               {item("Favoritos", () => go(buyerHref("/(drawer)/(tabs)/favorites")), "heart")}
               {item(

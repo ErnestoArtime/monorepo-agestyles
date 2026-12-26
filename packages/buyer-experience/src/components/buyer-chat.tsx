@@ -16,7 +16,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { buyerHref, sdk } from "../config";
 import { Colors } from "../constants/theme";
-import { useCustomer } from "../context/customer-context";
+
 import { useColorScheme } from "../hooks/use-color-scheme";
 import { useResponsive } from "../hooks/use-responsive";
 import { askBuyerChat, BUYER_CHAT_MAX_LENGTH, type BuyerChatAnswer } from "../lib/buyer-chat";
@@ -26,46 +26,9 @@ const accountOrders = "/(drawer)/(tabs)/account/orders";
 const accountLogin = "/(drawer)/(tabs)/account/login";
 const catalogProduct = "/(drawer)/(tabs)/(home)/product/[id]";
 
-export function BuyerChatLauncher() {
-  const { customer, loading } = useCustomer();
-  if (loading) return null;
-  // Account transitions unmount the thread and abort requests. No chat history is stored.
-  return <BuyerChat key={customer?.id ?? "guest"} signedIn={Boolean(customer)} />;
-}
-
-function BuyerChat({ signedIn }: { signedIn: boolean }) {
-  const [open, setOpen] = useState(false);
-  const colors = Colors[useColorScheme() ?? "light"];
-  const { isWideWeb } = useResponsive();
-  const insets = useSafeAreaInsets();
-  return (
-    <>
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel="Abrir asistente de compras"
-        accessibilityState={{ expanded: open }}
-        onPress={() => setOpen(true)}
-        style={({ pressed }) => [
-          styles.launcher,
-          {
-            bottom: (isWideWeb ? 20 : 76) + insets.bottom,
-            right: 16 + insets.right,
-            backgroundColor: colors.tint,
-            borderColor: colors.cardBackground,
-            opacity: pressed ? 0.85 : 1,
-          },
-        ]}
-      >
-        <Text style={{ color: colors.onTint, fontWeight: "700" }}>Asistente</Text>
-      </Pressable>
-      {open && <BuyerChatDialog signedIn={signedIn} onClose={() => setOpen(false)} />}
-    </>
-  );
-}
-
 type Exchange = { question: string; response: BuyerChatAnswer };
 
-function BuyerChatDialog({ signedIn, onClose }: { signedIn: boolean; onClose: () => void }) {
+export function BuyerChatDialog({ signedIn, onClose }: { signedIn: boolean; onClose: () => void }) {
   const router = useRouter();
   const colors = Colors[useColorScheme() ?? "light"];
   const { isWideWeb } = useResponsive();
@@ -186,9 +149,7 @@ function BuyerChatDialog({ signedIn, onClose }: { signedIn: boolean; onClose: ()
               <Text accessibilityRole="header" style={[styles.title, { color: colors.text }]}>
                 Asistente de compras
               </Text>
-              <Text style={[styles.helper, { color: colors.icon }]}>
-                IA · Catálogo, dudas y tus pedidos
-              </Text>
+              <Text style={[styles.helper, { color: colors.icon }]}>Catálogo y pedidos</Text>
             </View>
             <Pressable
               accessibilityRole="button"
@@ -308,16 +269,6 @@ function BuyerChatDialog({ signedIn, onClose }: { signedIn: boolean; onClose: ()
 }
 
 const styles = StyleSheet.create({
-  launcher: {
-    position: "absolute",
-    zIndex: 5,
-    elevation: 3,
-    minHeight: 44,
-    paddingHorizontal: 15,
-    justifyContent: "center",
-    borderWidth: 1,
-    borderRadius: 26,
-  },
   backdrop: { flex: 1, backgroundColor: "rgba(0, 0, 0, 0.45)" },
   dialog: {
     width: "100%",

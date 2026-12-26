@@ -36,7 +36,7 @@ function BrowserFrame({ children }: { children: React.ReactNode }) {
   const { isWideWeb } = useResponsive();
   const { fontScale } = useWindowDimensions();
   const insets = useSafeAreaInsets();
-  const chat = process.env.EXPO_PUBLIC_BUYER_CHAT_ENABLED === "true";
+
   const tabs = isWideWeb ? 0 : fontScale >= 1.2 ? 76 : 68;
   const frame = useRef<HTMLDivElement>(null);
   const target = useRef<HTMLElement | null>(null);
@@ -108,7 +108,7 @@ function BrowserFrame({ children }: { children: React.ReactNode }) {
           background: colors.tint,
           color: colors.tint,
           right: insets.right + (isWideWeb ? 24 : 16),
-          bottom: insets.bottom + tabs + (isWideWeb ? 24 : 14) + (chat ? 64 : 0),
+          bottom: insets.bottom + tabs + (isWideWeb ? 24 : 14),
         }}
         onClick={() => {
           const node = target.current;

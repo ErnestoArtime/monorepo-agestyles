@@ -1,3 +1,4 @@
+import { useShoppingHelp } from "../../../../components/shopping-help";
 import { palette } from "@agestyles/design-tokens";
 import { useTopCategories } from "../../../../hooks/use-top-categories";
 import { withSubcategories } from "../../../../lib/subcategories";
@@ -66,6 +67,7 @@ const GENDERS = ["Mujer", "Hombre", "Unisex", "Niños"];
 const HOME_PATIENCE_MS = 1500;
 
 export default function HomeScreen() {
+  const help = useShoppingHelp();
   const intro = useCatalogIntro();
   const tracking = useAndroidTracking();
   const colorScheme = useColorScheme();
@@ -121,6 +123,8 @@ export default function HomeScreen() {
     ids?: string;
     tienda?: string;
     q?: string;
+    talla?: string;
+    color?: string;
     volver?: string;
   }>();
   const menuFilter = useMemo(() => {
@@ -214,13 +218,13 @@ export default function HomeScreen() {
     // Opening a page from the menu starts from a clean list.
     // Excepto cuando llega una búsqueda (params.q): no borrarla, que
     // el efecto de q de abajo la aplica.
-    setFilters(EMPTY_FILTERS);
+    setFilters({ ...EMPTY_FILTERS, size: params.talla || null, color: params.color || null });
     if (!params.q) {
       setSearchTerm("");
       setDebouncedSearch("");
     }
     setSection(null);
-  }, [params.filtro, params.ids, params.tienda, params.q]);
+  }, [params.filtro, params.ids, params.tienda, params.q, params.talla, params.color]);
 
   // Búsqueda que llega desde el sidebar o el drawer: ?q=texto.
   // Va después del efecto de limpieza para que q no se borre.
@@ -958,6 +962,15 @@ export default function HomeScreen() {
                 </Text>
                 {debouncedSearch && searchTerm.trim() === debouncedSearch && !loading ? (
                   <>
+                    <TouchableOpacity
+                      accessibilityRole="button"
+                      onPress={() => help(debouncedSearch)}
+                      style={{ padding: 12 }}
+                    >
+                      <Text style={{ color: colors.tint, fontWeight: "700" }}>
+                        Ayúdame a buscar en todas las tiendas
+                      </Text>
+                    </TouchableOpacity>
                     {searchInfo?.alternatives.length ? (
                       <>
                         <Text style={{ color: colors.icon }}>Explora otras categorías</Text>
