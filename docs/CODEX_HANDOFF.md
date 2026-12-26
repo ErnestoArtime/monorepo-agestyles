@@ -3334,3 +3334,13 @@ Decisiones de Ernesto: color **libre con contraste AA validado**; dirección pro
 - La ficha se abre ahora en la primera variante que alguna tienda puede vender. Antes, con la primera talla agotada, mostraba «Agotado» y ningún precio.
 - Pruebas: 19 de 19 tareas sin `commerce-api` en la primera tanda; en la segunda, las 44 de `buyer-experience`, tipos y lint. Sin desplegar ni OTA. **Codex:** revisión cruzada.
 - Sin tocar: Catálogo web, donde una categoría principal tampoco incluye sus subcategorías; tienda en Favoritos; orden de los candidatos en Comparar.
+
+## 2026-12-26 · Claude · AG-161 y AG-162 publicación y retirada del Catálogo web
+
+- Decisión de Ernesto: retirar la web Catálogo y el acceso a Comparar. [CI verde de `0db38e1`](https://github.com/ErnestoArtime/monorepo-agestyles/actions/runs/51879851064) y tercera prueba de los clientes virtuales sin fallos graves (8/10 los dos).
+- Tienda y Negocio desde `0db38e1`, imágenes `vps-ag162`. OTA para 1.7.1 y 1.5.1, verificadas por HTTPS: Tienda `39aa29a9-5b90-4137-94db-2e16ab2ca062` y Negocio `eaf3173a-9f24-4b34-afab-3b1aa712953f`. Anteriores: `228b29be-d387-4a6c-8350-9eb882e6b718` y `3cd53df5-6329-428e-aab7-07ac61c5ee1c`. Incluyen los cambios de AG-159.
+- `catalogo.eav-labs.com` lo atiende `agestyles-catalog-links` (`apps/catalog-links`, mismo puerto 18084). Producto y tienda devuelven una página con título, precio y foto que lleva a Tienda; el resto redirige con 302. `/sw.js` borra las copias del sitio antiguo. Negocio sigue compartiendo esos enlaces.
+- El primer intento falló porque Docker no tiene rangos libres para otra red; el Catálogo se restauró solo y el servicio usa ahora la red `bridge`. No se borró ninguna red.
+- Reversión: `docker compose -f infra/compose/catalog-links.yaml down`, y `docker update --restart=unless-stopped` y `docker start` de `agestyles-storefront-web`, que se conserva parado. Webs con `rollback-ag162`; OTA con `updates-channel.mjs rollback`.
+- Privacidad, términos y cookies son ahora archivos de Tienda. Conservan sus marcas [PENDIENTE] de identidad legal y devoluciones. La página pública de planes desaparece.
+- Sin cambios de API, base de datos, DNS ni secretos. Sin probar: OTA en un teléfono y sesión iniciada en Negocio.
