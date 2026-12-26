@@ -1,0 +1,186 @@
+import { AppSwitch, PillGroup, StatusBadge } from "@agestyles/ui-native";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { StyleSheet, Text, View } from "react-native";
+import { OperationList, Section } from "../../components/operation-list";
+import { useAdmin } from "../../context/admin-context";
+import { useBusinessTheme } from "../../hooks/use-business-theme";
+import { useNotice } from "../../hooks/use-notice";
+import { adminError, shortDate } from "../../lib/admin";
+
+type Row = {
+  id: string;
+  title: string;
+  sold_out: boolean;
+  /** Kept on show in Tienda while it is sold out, with «Avísame cuando vuelva». */
+  enabled: boolean;
+  waiting: number;
+  total: number;
+  recent: number;
+  last_request_at: string | null;
+  variants: { title: string; waiting: number }[];
+};
+type Filter = "sold_out" | "enabled" | "wanted";
+
+const people = (count: number) => `${count} ${count === 1 ? "persona" : "personas"}`;
+
+/**
+ * Administración → «Agotados y avisos» (AG-164): which sold-out products stay on show with
+ * «Avísame cuando vuelva», and how many people want each one, to decide what to restock.
+ */
+export default function RestockScreen() {
+  const theme = useBusinessTheme();
+  const styles = createStyles(theme);
+  const { adminRequest } = useAdmin();
+  const [rows, setRows] = useState<Row[]>([]);
+  const [filter, setFilter] = useState<Filter>("sold_out");
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const [notice, setNotice] = useNotice();
+  const [saving, setSaving] = useState<string | null>(null);
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    setError("");
+    try {
+      setRows(
+        (await adminRequest<{ products: Row[] }>("/admin/agestyles/restock-alerts")).products,
+      );
+    } catch (cause) {
+      setError(adminError(cause, "No se pudieron cargar los productos agotados."));
+    } finally {
+      setLoading(false);
+    }
+  }, [adminRequest]);
+
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  async function change(row: Row, enabled: boolean) {
+    setSaving(row.id);
+    setError("");
+    try {
+      await adminRequest("/admin/agestyles/restock-alerts", "POST", {
+        product_id: row.id,
+        enabled,
+      });
+      setRows((current) =>
+        current.map((item) => (item.id === row.id ? { ...item, enabled } : item)),
+      );
+      setNotice(
+        enabled
+          ? `«${row.title}» se verá en la Tienda como agotado, con «Avísame cuando vuelva».`
+          : `«${row.title}» ya no se verá en la Tienda mientras esté agotado.`,
+      );
+    } catch (cause) {
+      setError(adminError(cause, "No se pudo guardar el cambio."));
+    } finally {
+      setSaving(null);
+    }
+  }
+
+  const visible = useMemo(
+    () =>
+      rows.filter((row) =>
+        filter === "sold_out" ? row.sold_out : filter === "enabled" ? row.enabled : row.total > 0,
+      ),
+    [filter, rows],
+  );
+
+  return (
+    <OperationList
+      title="Agotados y avisos"
+      subtitle="Elige qué productos agotados se siguen viendo en la Tienda con «Avísame cuando vuelva» y mira cuánta gente los espera."
+      loading={loading}
+      error={error}
+      onRefresh={() => void load()}
+    >
+      {notice ? (
+        <Text accessibilityRole="alert" style={styles.notice}>
+          {notice}
+        </Text>
+      ) : null}
+      <PillGroup<Filter>
+        accessibilityLabel="Mostrar"
+        value={filter}
+        onChange={setFilter}
+        options={[
+          { value: "sold_out", label: `Agotados (${rows.filter((row) => row.sold_out).length})` },
+          { value: "enabled", label: `Con aviso (${rows.filter((row) => row.enabled).length})` },
+          {
+            value: "wanted",
+            label: `Con interesados (${rows.filter((row) => row.total > 0).length})`,
+          },
+        ]}
+      />
+      <Section icon="bell" title="Los más esperados, primero">
+        {visible.length ? (
+          visible.map((row) => (
+            <View key={row.id} style={styles.row}>
+              <View style={styles.copy}>
+                <Text style={styles.title}>{row.title}</Text>
+                <View style={styles.badges}>
+                  <StatusBadge
+                    label={row.sold_out ? "Agotado" : "Disponible"}
+                    tone={row.sold_out ? "error" : "success"}
+                  />
+                  {row.waiting ? (
+                    <StatusBadge
+                      label={`${people(row.waiting)} esperando`}
+                      tone="warning"
+                      icon="bell"
+                    />
+                  ) : null}
+                </View>
+                {row.variants.length > 1 ||
+                (row.variants[0] && row.variants[0].title !== "Default") ? (
+                  <Text style={styles.muted}>
+                    {row.variants.map((item) => `${item.title}: ${item.waiting}`).join(" · ")}
+                  </Text>
+                ) : null}
+                {row.total ? (
+                  <Text style={styles.muted}>
+                    {people(row.total)} en total · {row.recent} en los últimos 30 días · último:{" "}
+                    {shortDate(row.last_request_at)}
+                  </Text>
+                ) : null}
+              </View>
+              <AppSwitch
+                value={row.enabled}
+                onValueChange={(enabled: boolean) => void change(row, enabled)}
+                disabled={saving === row.id}
+                accessibilityLabel={`Mostrar ${row.title} agotado con «Avísame cuando vuelva»`}
+              />
+            </View>
+          ))
+        ) : (
+          <Text style={[styles.muted, styles.empty]}>
+            {filter === "sold_out"
+              ? "Ahora mismo no hay productos agotados."
+              : filter === "enabled"
+                ? "Todavía no has activado el aviso en ningún producto."
+                : "Todavía nadie ha pedido un aviso."}
+          </Text>
+        )}
+      </Section>
+    </OperationList>
+  );
+}
+
+const createStyles = (theme: ReturnType<typeof useBusinessTheme>) =>
+  StyleSheet.create({
+    notice: { color: theme.successText, fontSize: 14, lineHeight: 20 },
+    row: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 14,
+      padding: 14,
+      borderTopWidth: StyleSheet.hairlineWidth,
+      borderTopColor: theme.border,
+    },
+    copy: { flex: 1, minWidth: 0, gap: 6 },
+    title: { color: theme.text, fontSize: 15, fontWeight: "600" },
+    badges: { flexDirection: "row", flexWrap: "wrap", gap: 6 },
+    muted: { color: theme.muted, fontSize: 13, lineHeight: 19 },
+    empty: { padding: 14 },
+  });

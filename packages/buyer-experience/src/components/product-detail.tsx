@@ -26,7 +26,9 @@ import { CONTENT_MAX, useResponsive } from "../hooks/use-responsive";
 import { useCart } from "../context/cart-context";
 import { useRegion } from "../context/region-context";
 import { useCurrency } from "../hooks/use-currency";
+import { useRestockAlert } from "../hooks/use-restock-alert";
 import { useStoreDirectory } from "../hooks/use-store-directory";
+import { RESTOCK_COPY } from "@agestyles/api-client/restock-alerts";
 import { buildCatalogOrderUrl } from "@agestyles/api-client/sales-mode";
 import { formatPrice } from "../lib/format-price";
 import { sdk, buyerHref, buyerPath } from "../config";
@@ -239,6 +241,11 @@ export function ProductDetail(
           : null;
 
   const inStock = !!selectedOffer;
+  const restock = useRestockAlert(
+    productId,
+    variantId,
+    Boolean(product && variantId && !loading && !offersLoading && !inStock),
+  );
   // A store that only shows its catalog takes orders by WhatsApp instead of the cart (AG-80).
   const orderStore = useStoreDirectory().get(selectedOffer?.seller.id ?? "");
   const byWhatsapp = orderStore?.sales_mode === "catalog_whatsapp";
@@ -352,9 +359,9 @@ export function ProductDetail(
         <View style={styles.priceBlock}>
           {offersLoading ? (
             <View style={[styles.priceSkeleton, { backgroundColor: color.placeholder }]} />
-          ) : (
+          ) : price === undefined ? null : (
             <Text style={[styles.price, { color: color.text }]}>
-              {price === undefined ? "—" : (priceLines?.primary ?? formatPrice(price, currency))}
+              {priceLines?.primary ?? formatPrice(price, currency)}
             </Text>
           )}
           {cup && cupSource ? (
@@ -458,14 +465,34 @@ export function ProductDetail(
             {units.note}
           </Text>
         ) : null}
+        {restock.offered && !offersLoading ? (
+          <Text accessibilityLiveRegion="polite" style={[styles.restock, { color: color.muted }]}>
+            {restock.isWaiting
+              ? "Recibirás un aviso en cuanto vuelva a estar disponible."
+              : "Ahora está agotado. Te avisamos en cuanto vuelva."}
+          </Text>
+        ) : null}
         <View style={styles.purchaseRow}>
-          <Stepper
-            value={quantity}
-            onChange={setQuantity}
-            min={1}
-            max={units.max === undefined ? undefined : Math.max(1, units.max)}
-          />
-          {byWhatsapp ? (
+          {restock.offered ? null : (
+            <Stepper
+              value={quantity}
+              onChange={setQuantity}
+              min={1}
+              max={units.max === undefined ? undefined : Math.max(1, units.max)}
+            />
+          )}
+          {restock.offered ? (
+            <Button
+              title={
+                restock.isWaiting ? `${RESTOCK_COPY.waiting} · Quitar aviso` : RESTOCK_COPY.ask
+              }
+              icon={restock.isWaiting ? "check" : "bell"}
+              variant={restock.isWaiting ? "secondary" : "primary"}
+              onPress={() => void restock.toggle(closeSheet)}
+              loading={restock.busy}
+              style={styles.addButton}
+            />
+          ) : byWhatsapp ? (
             <Button
               title={whatsappUrl ? "Pedir por WhatsApp" : "Esta tienda no tiene WhatsApp"}
               onPress={() => whatsappUrl && void Linking.openURL(whatsappUrl)}
@@ -650,6 +677,7 @@ export function ProductDetail(
 
 const styles = StyleSheet.create({
   units: { fontSize: 14, fontWeight: "600" },
+  restock: { fontSize: 14, lineHeight: 20 },
   purchase: { flex: 1, minWidth: 0, gap: 8 },
   purchaseRow: { flexDirection: "row", alignItems: "center", gap: 12 },
   screen: { flex: 1 },

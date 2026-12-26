@@ -220,6 +220,7 @@ module.exports = withMercur({
     { resolve: "../../packages/category-requests" },
     { resolve: "../../packages/merchant-onboarding" },
     { resolve: "../../packages/store-follows" },
+    { resolve: "../../packages/restock-alerts" },
     { resolve: "../../packages/product-events" },
     ...(emailModule ? [emailModule] : []),
     // Home delivery priced by municipality or distance (AG-77), beside the manual provider.

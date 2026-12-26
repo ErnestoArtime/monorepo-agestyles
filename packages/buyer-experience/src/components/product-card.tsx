@@ -7,7 +7,14 @@ import { ShareButton } from "./share-button";
 import { ProductCardGallery } from "./product-card-gallery";
 import { formatPrice } from "../lib/format-price";
 import { Icon } from "@agestyles/icons";
-import { PopWhen, PressScale, ProductTile, Reveal, useUiTheme } from "@agestyles/ui-native";
+import {
+  PopWhen,
+  PressScale,
+  ProductTile,
+  Reveal,
+  StatusBadge,
+  useUiTheme,
+} from "@agestyles/ui-native";
 import type { HttpTypes } from "@medusajs/types";
 import { useRouter, type Href } from "expo-router";
 import React from "react";
@@ -58,6 +65,7 @@ export const ProductCard = React.memo(function ProductCard({
   const money = useCurrency();
   const { isFavorite, toggleFavorite, ready } = useFavorites();
   const favorite = isFavorite(product.id);
+  const soldOut = product.metadata?.sold_out === true;
 
   // Cards are small: the 400 px variant is enough even on dense screens (AG-36).
   const imageUrls = [
@@ -150,6 +158,7 @@ export const ProductCard = React.memo(function ProductCard({
               : null
           }
           imageUrl={imageUrls[0]}
+          badge={soldOut ? <StatusBadge label="Agotado" tone="error" /> : undefined}
           media={
             imageUrls.length > 1 ? (
               <ProductCardGallery
@@ -241,7 +250,11 @@ export const ProductCard = React.memo(function ProductCard({
               onPress={directOfferId ? () => void addDirect(directOfferId) : open}
               disabled={busy}
               accessibilityRole="button"
-              accessibilityLabel={`Agregar ${product.title ?? "producto"} al carrito`}
+              accessibilityLabel={
+                soldOut
+                  ? `Avísame cuando vuelva ${product.title ?? "el producto"}`
+                  : `Agregar ${product.title ?? "producto"} al carrito`
+              }
               style={({ pressed }: { pressed: boolean }) => [
                 styles.add,
                 {
@@ -260,7 +273,7 @@ export const ProductCard = React.memo(function ProductCard({
               {compact ? null : (
                 <PopWhen active={adding === "done"}>
                   <Icon
-                    name={adding === "done" ? "check" : "shoppingBag"}
+                    name={adding === "done" ? "check" : soldOut ? "bell" : "shoppingBag"}
                     size={16}
                     color={addInk}
                   />
@@ -273,7 +286,9 @@ export const ProductCard = React.memo(function ProductCard({
                     ? "Agregado"
                     : adding === "error"
                       ? "No se pudo"
-                      : "Agregar"}
+                      : soldOut
+                        ? "Avísame"
+                        : "Agregar"}
               </Text>
             </PressScale>
           )}

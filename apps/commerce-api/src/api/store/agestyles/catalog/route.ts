@@ -6,11 +6,12 @@ import {
 } from "../../../../lib/catalog-specifications";
 import {
   resolveCatalogSearch,
-  catalogIndex,
+  catalogWithSoldOut,
   parseCatalogQuery,
   queryCatalog,
 } from "../../../../lib/storefront-catalog";
 import { readHomeContent, readSellerHome } from "../../../../lib/storefront-home";
+import { restockService } from "../../../../lib/restock-alerts";
 import { readSections } from "../../../../lib/store-sections";
 
 /**
@@ -32,8 +33,12 @@ export async function GET(req: MedusaRequest, res: MedusaResponse) {
   // On a store's page its own featured products go first, and its sections filter.
   const sellerId =
     query.seller_id && /^sel_[A-Za-z0-9]+$/.test(query.seller_id) ? query.seller_id : null;
+  // If the list of kept products cannot be read, the catalog still shows what can be bought.
+  const shown = await restockService(req.scope)
+    .watchedProductIds()
+    .catch(() => [] as string[]);
   const [cards, home, sections] = await Promise.all([
-    catalogIndex(regionId, key),
+    catalogWithSoldOut(regionId, key, new Set(shown)),
     sellerId ? readSellerHome(req.scope, sellerId) : readHomeContent(req.scope),
     sellerId && query.section ? readSections(req.scope, sellerId) : Promise.resolve([]),
   ]);

@@ -20,6 +20,7 @@
     "./catalog-comparison": "./src/catalog-comparison.ts",
     "./notifications": "./src/notifications.ts",
     "./store-follows": "./src/store-follows.ts",
+    "./restock-alerts": "./src/restock-alerts.ts",
     "./media": "./src/media.ts",
     "./havana": "./src/havana.ts",
     "./delivery": "./src/delivery.ts",

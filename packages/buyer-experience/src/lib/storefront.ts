@@ -19,6 +19,8 @@ export type CatalogCard = {
   variants_count: number;
   offers_count: number;
   direct_offer_id: string | null;
+  /** Sold out, but kept on show with «Avísame cuando vuelva» (AG-164). */
+  sold_out?: boolean;
 };
 export type CatalogPage = {
   search?: {
@@ -135,7 +137,10 @@ export function cardAsProduct(card: CatalogCard, showStore = true): HttpTypes.St
     created_at: card.created_at,
     categories: card.categories,
     // Shown under the title in the grids, so a product always says whose it is.
-    metadata: { store_label: showStore ? storeLabel(card.sellers) : null },
+    metadata: {
+      store_label: showStore ? storeLabel(card.sellers) : null,
+      ...(card.sold_out ? { sold_out: true } : {}),
+    },
     variants: [
       { calculated_price: { calculated_amount: card.price, currency_code: card.currency_code } },
     ],

@@ -363,6 +363,12 @@ export function WebSidebar({
         match: (p) => p.startsWith("/admin/portada"),
       },
       {
+        label: "Agotados y avisos",
+        icon: "bell",
+        href: "/admin/agotados",
+        match: (p) => p.startsWith("/admin/agotados"),
+      },
+      {
         label: "Codificadores",
         icon: "tag",
         href: "/admin/codificadores",

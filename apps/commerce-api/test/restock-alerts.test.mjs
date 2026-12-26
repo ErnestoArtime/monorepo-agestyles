@@ -1,0 +1,159 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import {
+  cancelResponse,
+  demandResponse,
+  notifyRestocked,
+  requestResponse,
+  setWatchedResponse,
+} from "../src/lib/restock-alerts.ts";
+import { queryCatalog } from "../src/lib/storefront-catalog.ts";
+
+/** AG-164: server flow with in-memory stand-ins for the query graph, the module and the avisos. */
+const SHIRT = "prod_01SHIRT0001";
+const HAT = "prod_01HAT000001";
+const S = "variant_01SIZES001";
+const M = "variant_01SIZEM001";
+const ONE = "variant_01HATONE01";
+
+function world() {
+  const products = [
+    {
+      id: SHIRT,
+      title: "Camisa",
+      status: "published",
+      variants: [
+        { id: S, title: "S" },
+        { id: M, title: "M" },
+      ],
+    },
+    { id: HAT, title: "Sombrero", status: "published", variants: [{ id: ONE, title: "Default" }] },
+  ];
+  const watched = new Set();
+  const requests = [];
+  const sent = [];
+  const open = (row) => !row.notified_at && !row.canceled_at;
+  const service = {
+    isWatched: async (id) => watched.has(id),
+    watchedProductIds: async () => [...watched],
+    setWatched: async (id, on) => void (on ? watched.add(id) : watched.delete(id)),
+    pendingOf: async (customer) => requests.filter((r) => r.customer_id === customer && open(r)),
+    request: async (customer_id, product_id, variant_id) => {
+      if (
+        requests.some(
+          (r) => r.customer_id === customer_id && r.variant_id === variant_id && open(r),
+        )
+      )
+        return;
+      requests.push({
+        id: `rreq_${requests.length}`,
+        customer_id,
+        product_id,
+        variant_id,
+        created_at: new Date(),
+      });
+    },
+    cancel: async (customer, variant) => {
+      const row = requests.find(
+        (r) => r.customer_id === customer && r.variant_id === variant && open(r),
+      );
+      if (row) row.canceled_at = new Date();
+    },
+    pendingRequests: async () => requests.filter(open),
+    everyRequest: async () => requests,
+    markNotified: async (id) => void (requests.find((r) => r.id === id).notified_at = new Date()),
+  };
+  const scope = {
+    resolve(name) {
+      if (name === "agestylesRestockAlerts") return service;
+      if (name === "agestylesNotifications")
+        return { notify: async (input) => void sent.push(input) };
+      return {
+        graph: async ({ filters }) => ({
+          data: products.filter((p) =>
+            filters.id ? [filters.id].flat().includes(p.id) : p.status === filters.status,
+          ),
+        }),
+      };
+    },
+  };
+  return { scope, products, sent, requests };
+}
+
+test("only products chosen by the administration accept requests", async () => {
+  const { scope } = world();
+  const ask = () => requestResponse(scope, "cus_ana", { product_id: SHIRT, variant_id: M });
+  await assert.rejects(ask, /no ofrece avisos/);
+  await setWatchedResponse(scope, "user_1", { product_id: SHIRT, enabled: true });
+  assert.deepEqual((await ask()).requests, [{ product_id: SHIRT, variant_id: M }]);
+  assert.equal((await ask()).requests.length, 1);
+  await assert.rejects(
+    requestResponse(scope, "cus_ana", { product_id: SHIRT, variant_id: ONE }),
+    /no ofrece/,
+  );
+  await assert.rejects(
+    setWatchedResponse(scope, "user_1", { product_id: "prod_01NOEXISTE", enabled: true }),
+    /no encontrado/,
+  );
+});
+
+test("each customer is told once, and only about the option that came back", async () => {
+  const { scope, sent, products } = world();
+  for (const id of [SHIRT, HAT])
+    await setWatchedResponse(scope, null, { product_id: id, enabled: true });
+  await requestResponse(scope, "cus_ana", { product_id: SHIRT, variant_id: S });
+  await requestResponse(scope, "cus_luis", { product_id: SHIRT, variant_id: M });
+  await requestResponse(scope, "cus_eva", { product_id: SHIRT, variant_id: M });
+  await cancelResponse(scope, "cus_eva", M);
+  await requestResponse(scope, "cus_luis", { product_id: HAT, variant_id: ONE });
+  assert.equal(await notifyRestocked(scope, new Set()), 0);
+  products[1].status = "draft";
+  assert.equal(await notifyRestocked(scope, new Set([M, ONE])), 1);
+  assert.equal(await notifyRestocked(scope, new Set([M, ONE])), 0);
+  assert.deepEqual(
+    sent.map((s) => [s.event_code, s.recipient_id, s.params.option]),
+    [["product_back_in_stock", "cus_luis", "M"]],
+  );
+  // It can be asked again after it sells out once more.
+  assert.equal(
+    (await requestResponse(scope, "cus_luis", { product_id: SHIRT, variant_id: M })).requests
+      .length,
+    2,
+  );
+});
+
+test("the administration sees what is sold out and how much it is wanted", async () => {
+  const { scope } = world();
+  assert.deepEqual((await demandResponse(scope, new Set([S, ONE]))).products, []);
+  await setWatchedResponse(scope, null, { product_id: HAT, enabled: true });
+  for (const customer of ["cus_ana", "cus_luis"])
+    await requestResponse(scope, customer, { product_id: HAT, variant_id: ONE });
+  const { products } = await demandResponse(scope, new Set());
+  assert.deepEqual(
+    products.map((p) => [p.title, p.sold_out, p.enabled, p.waiting]),
+    [
+      ["Sombrero", true, true, 2],
+      ["Camisa", true, false, 0],
+    ],
+  );
+});
+
+test("sold-out products go last in the catalog, whatever the order", () => {
+  const card = (id, price, extra = {}) => ({
+    id,
+    title: id,
+    price,
+    categories: [],
+    colors: [],
+    sizes: [],
+    sellers: [],
+    brand: null,
+    created_at: null,
+    ...extra,
+  });
+  const cards = [card("a", 1, { sold_out: true }), card("b", 9), card("c", 5)];
+  const ids = (sort) =>
+    queryCatalog(cards, { sort, offset: 0, limit: 10 }, ["a"]).products.map((c) => c.id);
+  assert.deepEqual(ids("price_asc"), ["c", "b", "a"]);
+  assert.equal(ids("featured").at(-1), "a");
+});

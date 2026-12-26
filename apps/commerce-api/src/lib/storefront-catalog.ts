@@ -1,3 +1,5 @@
+import type { MedusaContainer } from "@medusajs/framework/types";
+
 /**
  * Storefront catalog index (AG-34). Tienda used to download every product and every offer
  * and filter in the browser; this builds, once per region and minute, a light index of the
@@ -27,6 +29,8 @@ export type CatalogCard = {
   offers_count: number;
   /** Set when one variant and one available offer: «Agregar» adds it straight away. */
   direct_offer_id: string | null;
+  /** Only for sold-out products kept on show with «Avísame cuando vuelva» (AG-164). */
+  sold_out?: true;
 };
 
 type StoreProduct = {
@@ -45,6 +49,7 @@ type StoreProduct = {
 type StoreOffer = {
   id: string;
   product_id: string;
+  variant_id: string;
   seller_id: string;
   seller?: { id: string; name: string } | null;
   in_stock?: boolean;
@@ -54,7 +59,8 @@ type StoreOffer = {
 
 const TTL_MS = 60_000;
 const PAGE = 100;
-const cache = new Map<string, { at: number; cards: Promise<CatalogCard[]> }>();
+type Index = { available: CatalogCard[]; soldOut: CatalogCard[] };
+const cache = new Map<string, { at: number; index: Promise<Index> }>();
 
 function selfUrl() {
   if (process.env.AGESTYLES_API_SELF_URL)
@@ -123,7 +129,7 @@ export function catalogCardImages(product: Pick<StoreProduct, "thumbnail" | "ima
   return [...images];
 }
 
-async function buildIndex(regionId: string, publishableKey: string): Promise<CatalogCard[]> {
+async function buildIndex(regionId: string, publishableKey: string): Promise<Index> {
   const [products, offers] = await Promise.all([
     fetchAll<StoreProduct>("/store/products", "products", publishableKey, {
       region_id: regionId,
@@ -136,14 +142,18 @@ async function buildIndex(regionId: string, publishableKey: string): Promise<Cat
     }),
   ]);
   const available = new Map<string, StoreOffer[]>();
+  const exhausted = new Map<string, StoreOffer[]>();
   for (const offer of offers) {
     const priced = Boolean(offer.calculated_price || offer.prices?.length);
-    if (offer.in_stock === false || !priced) continue;
-    available.set(offer.product_id, [...(available.get(offer.product_id) ?? []), offer]);
+    if (!priced) continue;
+    const group = offer.in_stock === false ? exhausted : available;
+    group.set(offer.product_id, [...(group.get(offer.product_id) ?? []), offer]);
   }
-  const cards: CatalogCard[] = [];
+  const index: Index = { available: [], soldOut: [] };
   for (const product of products) {
-    const productOffers = available.get(product.id);
+    const soldOut = !available.has(product.id);
+    // A sold-out product keeps the price and the store it had.
+    const productOffers = available.get(product.id) ?? exhausted.get(product.id);
     if (!productOffers?.length) continue;
     const prices = productOffers
       .map((offer) => offer.calculated_price ?? offer.prices?.[0])
@@ -160,7 +170,7 @@ async function buildIndex(regionId: string, publishableKey: string): Promise<Cat
       ]),
     );
     const variantsCount = product.variants?.length ?? 0;
-    cards.push({
+    (soldOut ? index.soldOut : index.available).push({
       id: product.id,
       title: product.title,
       handle: product.handle ?? null,
@@ -189,21 +199,77 @@ async function buildIndex(regionId: string, publishableKey: string): Promise<Cat
       variants_count: variantsCount,
       offers_count: productOffers.length,
       direct_offer_id:
-        variantsCount === 1 && productOffers.length === 1 ? productOffers[0].id : null,
+        !soldOut && variantsCount === 1 && productOffers.length === 1 ? productOffers[0].id : null,
+      ...(soldOut ? { sold_out: true as const } : {}),
     });
   }
-  return cards;
+  return index;
 }
 
 /** Cached per region and publishable key for a minute; a failed build is not cached. */
-export function catalogIndex(regionId: string, publishableKey: string): Promise<CatalogCard[]> {
+function cachedIndex(regionId: string, publishableKey: string): Promise<Index> {
   const key = `${regionId}:${publishableKey}`;
   const hit = cache.get(key);
-  if (hit && Date.now() - hit.at < TTL_MS) return hit.cards;
-  const cards = buildIndex(regionId, publishableKey);
-  cache.set(key, { at: Date.now(), cards });
-  cards.catch(() => cache.delete(key));
-  return cards;
+  if (hit && Date.now() - hit.at < TTL_MS) return hit.index;
+  const index = buildIndex(regionId, publishableKey);
+  cache.set(key, { at: Date.now(), index });
+  index.catch(() => cache.delete(key));
+  return index;
+}
+
+/** The products that can be bought now. */
+export async function catalogIndex(
+  regionId: string,
+  publishableKey: string,
+): Promise<CatalogCard[]> {
+  return (await cachedIndex(regionId, publishableKey)).available;
+}
+
+/** The same, plus the sold-out products the administration keeps on show (AG-164). */
+export async function catalogWithSoldOut(
+  regionId: string,
+  publishableKey: string,
+  shown: Set<string>,
+): Promise<CatalogCard[]> {
+  const { available, soldOut } = await cachedIndex(regionId, publishableKey);
+  return shown.size ? [...available, ...soldOut.filter((card) => shown.has(card.id))] : available;
+}
+
+/**
+ * Variants some store can sell right now, asked to the public Store API like the catalog, so an
+ * alert never says something the buyer would not see. Not cached.
+ */
+export async function sellableVariants(
+  scope: Pick<MedusaContainer, "resolve">,
+): Promise<Set<string>> {
+  const query = scope.resolve("query") as unknown as {
+    graph(input: {
+      entity: string;
+      fields: string[];
+      filters?: Record<string, unknown>;
+    }): Promise<{ data: Record<string, unknown>[] }>;
+  };
+  const [{ data: keys }, { data: regions }] = await Promise.all([
+    query.graph({
+      entity: "api_key",
+      fields: ["token", "revoked_at"],
+      filters: { type: "publishable" },
+    }),
+    query.graph({ entity: "region", fields: ["id"] }),
+  ]);
+  const key = keys.find((entry) => !entry.revoked_at)?.token;
+  if (typeof key !== "string") throw new Error("There is no publishable API key.");
+  const variants = new Set<string>();
+  for (const region of regions as { id: string }[]) {
+    const offers = await fetchAll<StoreOffer>("/store/offers", "offers", key, {
+      region_id: region.id,
+      fields: "+in_stock,+calculated_price",
+    });
+    for (const offer of offers)
+      if (offer.in_stock !== false && (offer.calculated_price || offer.prices?.length))
+        variants.add(offer.variant_id);
+  }
+  return variants;
 }
 
 export type CatalogQuery = {
@@ -374,6 +440,8 @@ export function queryCatalog(
   const colored = filtered.filter((card) => matchesOptions(card, query));
   const rank = new Map(featuredIds.map((id, index) => [id, index]));
   const sorted = [...colored].sort((a, b) => {
+    // What cannot be bought now goes last, whatever the order.
+    if (Boolean(a.sold_out) !== Boolean(b.sold_out)) return a.sold_out ? 1 : -1;
     if (query.sort === "price_asc") return (a.price ?? Infinity) - (b.price ?? Infinity);
     if (query.sort === "price_desc") return (b.price ?? -Infinity) - (a.price ?? -Infinity);
     if (query.sort === "newest")
@@ -388,7 +456,7 @@ export function queryCatalog(
   const featured =
     query.q && !colored.length && rank.size
       ? baseFilter(
-          cards.filter((card) => rank.has(card.id)),
+          cards.filter((card) => rank.has(card.id) && !card.sold_out),
           { ...query, q: undefined },
         )
           .filter((card) => matchesOptions(card, query))

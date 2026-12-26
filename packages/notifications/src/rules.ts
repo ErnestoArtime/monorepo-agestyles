@@ -445,6 +445,21 @@ export const EVENTS = {
       };
     },
   },
+  /** AG-164: something the customer asked to be told about can be bought again. */
+  product_back_in_stock: {
+    recipient: "customer",
+    group: "following",
+    channels: ["push"],
+    render: (p) => {
+      const productId = text(p.product_id);
+      const option = text(p.option);
+      return {
+        title: "¡Ya está de vuelta!",
+        body: `${quoted(p.product)}${option ? ` (${option})` : ""} vuelve a estar disponible.`,
+        target: productId ? { screen: "product", params: { id: productId } } : { screen: "stores" },
+      };
+    },
+  },
   admin_store_registered: {
     recipient: "user",
     group: "marketplace",

@@ -1,0 +1,33 @@
+{
+  "name": "@agestyles/restock-alerts",
+  "version": "0.0.0",
+  "private": true,
+  "description": "AgeStyles module for «avísame cuando vuelva»: sold-out products kept on show and the customers waiting for them (Medusa v2, AG-164)",
+  "keywords": [
+    "agestyles",
+    "medusa-module",
+    "stock",
+    "alerts"
+  ],
+  "medusaModule": true,
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./rules": {
+      "types": "./dist/rules.d.ts",
+      "default": "./dist/rules.js"
+    }
+  },
+  "peerDependencies": {
+    "@medusajs/framework": "2.22.3"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc --noEmit",
+    "test": "node test/restock-alerts.test.ts"
+  }
+}

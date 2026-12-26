@@ -26,6 +26,7 @@ const GROUPS = [
       { icon: "userCircle", path: "/admin/usuarios", title: "Usuarios" },
       { icon: "creditCard", path: "/admin/planes", title: "Planes" },
       { icon: "monitor", path: "/admin/portada", title: "Portada de la Tienda" },
+      { icon: "bell", path: "/admin/agotados", title: "Agotados y avisos" },
       { icon: "list", path: "/admin/codificadores", title: "Codificadores" },
       { icon: "tag", path: "/admin/categorias", title: "Solicitudes de categoría" },
     ],
