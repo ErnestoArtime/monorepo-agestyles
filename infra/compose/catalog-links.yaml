@@ -10,6 +10,8 @@ services:
     user: node
     read_only: true
     init: true
+    # The VPS has no free address ranges for another network; it talks to no other container.
+    network_mode: bridge
     command: ["node", "/app/server.mjs"]
     env_file:
       - ../../.env.storefront-web
