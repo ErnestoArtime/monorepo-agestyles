@@ -3396,3 +3396,9 @@ Ayuda guiada de Tienda en `dd259e4`. Sin avatar. El chat libre conserva su opci�
 
 - Añadida la imagen con modelo facilitada por el titular al borrador de Disappear mediante updateProductsWorkflow tras copia previa. Se mantuvo la miniatura original.
 - Verificados orden 0 y 1 en la API de vendedor, HTTP 200 para ambos WebP y estado, variantes y existencias idénticos al recuento previo. Sin publicación. Pendiente revisión cruzada.
+
+### AG-171 · 26 de diciembre de 2026
+
+Se añadieron 47 ilustraciones con modelo como segunda imagen mediante el flujo de Medusa. Con la imagen aportada para Disappear, las 48 referencias con existencias tienen dos fotos. Se verificaron las 47 galerías modificadas en la API de Negocio, el orden, la portada y la descarga de los WebP. La comparación de las 207 variantes antes y después no mostró cambios. Los 90 productos siguen en borrador sin oferta ni canal. Se conservó una comparativa privada para revisión.
+
+Pendiente de revisión cruzada antes de publicar, especialmente la letra pequeña de AS-P24-034, 052 y 081. La foto original tiene prioridad para verificar color y diseño. Las combinaciones esperan fotos de los demás artículos.
