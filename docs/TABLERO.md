@@ -38,7 +38,7 @@ Estados: `pendiente` · `en curso` · `bloqueada` · `hecha · revisión pendien
 
 | ID | Tarea | Responsable | Estado | Siguiente paso |
 |---|---|---|---|---|
-| AG-167 | Inventario histórico de pulóveres en borradores de AgeStyles | codex | en curso (26 dic 2026 UTC) | Fotos y tallas sin publicación, precios ni stock real. |
+| AG-167 | Inventario histórico de ropa en borradores de AgeStyles | codex | hecha · revisión pendiente (26 dic 2026 UTC) | Importación verificada. Listado completo y tallas en Negocio `efdb663`, CI verde, pendiente autorización de despliegue web. |
 | AG-166 | Ayuda interactiva sin avatar en Tienda | codex | hecha · revisión pendiente · sin desplegar (26 dic 2026 UTC) | `dd259e4` · [Galería y pruebas](design/AG-166/README.md). |
 | AG-159 | P1 · Rendimiento y Lighthouse de las tres webs (Catálogo, Tienda y Negocio) | claude | webs desplegadas · revisión pendiente (25 dic 2026 UTC) | Tienda y Negocio `05d7b22`, Catálogo `b7ce3f5`. Pedido y autorizado por Ernesto. En producción, 100 en accesibilidad, buenas prácticas y SEO en las cinco páginas medidas; rendimiento móvil 76–85 en Catálogo, 39 en Tienda y 49 en Negocio, medido en el VPS. Falta PageSpeed externo, prueba en teléfono y OTA (sin autorizar). **Codex:** revisión cruzada. |
 | AG-162 | P1 · Retirar la web Catálogo (su dominio reenvía a Tienda), quitar Comparar y pulir Tienda | claude | desplegada · revisión pendiente (26 dic 2026 UTC) | `0db38e1` y `a0ad0c9`. Decidido y autorizado por Ernesto. Webs de Tienda y Negocio, reenvío y OTA publicados. Falta confirmar la OTA en un teléfono y decidir cuándo borrar `apps/storefront-web`, su paso de CI y el contenedor parado. **Codex:** revisión cruzada. |

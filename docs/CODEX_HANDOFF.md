@@ -3368,3 +3368,9 @@ Decisiones de Ernesto: color **libre con contraste AA validado**; dirección pro
 ## 26 dic 2026 · AG-166
 
 Ayuda guiada de Tienda en `dd259e4`. Sin avatar. El chat libre conserva su opción de activación. TypeScript de buyer-experience, ESLint, exportación web y prueba de pasarela correctos. [Recorrido de Chromium y capturas](design/AG-166/README.md) con respuestas simuladas a 390, 920 y 1280 px. Sin producción, APK ni OTA.
+
+## 26 dic 2026 · AG-167 · Borradores de ropa
+
+- Autorizado por Ernesto para la tienda oficial únicamente en borrador. Volcado PostgreSQL previo con índice comprobado. Alta mediante el flujo de productos de Mercur y proveedor de fotos de AgeStyles. Sin modificar productos previos. Importación de 89 fichas en Moda → Ropa y 206 variantes. Cantidades del documento solo en metadatos de revisión. No crear ofertas ni asignar precios o existencias sin recuento y autorización.
+- Verificados el estado de borrador, vendedor, SKU, tallas y las 89 imágenes WebP por HTTP. Cero canales de venta, ofertas, precios y niveles de inventario asociados. Las fotos funcionan por URL directa en el servicio de medios habitual. Evidencias y CSV privados fuera de Git.
+- Negocio solo consultaba las primeras 100 fichas de 120 visibles al vendedor. `efdb663` incluye la segunda página, tallas y fotos completas. TypeScript, lint, formato y [CI](https://github.com/ErnestoArtime/monorepo-agestyles/actions/runs/51919503491) correctos. Imagen web de prueba ag167 verificada y recorrido con sesión simulada y fichas importadas a 390 y 1280 px. No se sustituyó el contenedor público. Pendiente autorización para publicar Negocio web.
