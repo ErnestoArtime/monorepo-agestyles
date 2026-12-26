@@ -3344,3 +3344,13 @@ Decisiones de Ernesto: color **libre con contraste AA validado**; dirección pro
 - Reversión: `docker compose -f infra/compose/catalog-links.yaml down`, y `docker update --restart=unless-stopped` y `docker start` de `agestyles-storefront-web`, que se conserva parado. Webs con `rollback-ag162`; OTA con `updates-channel.mjs rollback`.
 - Privacidad, términos y cookies son ahora archivos de Tienda. Conservan sus marcas [PENDIENTE] de identidad legal y devoluciones. La página pública de planes desaparece.
 - Sin cambios de API, base de datos, DNS ni secretos. Sin probar: OTA en un teléfono y sesión iniciada en Negocio.
+
+## 2026-12-26 · Claude · AG-163, AG-164 y AG-165
+
+- **AG-163, datos en producción**, autorizados por Ernesto: `medusa exec ./src/scripts/organize-fashion.ts` con `APPLY=1`, 26 cambios. «Ropa, calzado y accesorios» se llama «Moda» y contiene Ropa (17 productos), Calzado (1) y Accesorios (1). `Género` rellenado en 16. Las tres categorías demo de moda quedan ocultas y el banner «Ver moda» apunta a la nueva.
+- Antes se guardó `pre-ag163-20261226T071251Z.dump`, se restauró en una base desechable y se ensayó allí dos veces. Precios, existencias, variantes, ofertas, fotos y fichas dieron la misma huella antes y después, también en producción.
+- Reversión de los datos: reactivar las tres categorías `demo-moda*` y restaurar categoría y metadatos de los 18 productos, la ficha «Ropa» y el banner desde ese volcado.
+- **AG-164**: módulo `packages/restock-alerts`, trabajo cada cinco minutos, `/store/agestyles/restock-alerts` y `restock-status`, `/admin/agestyles/restock-alerts` y pantalla «Agotados y avisos». Ciclo completo comprobado con PostgreSQL y Redis desechables: agotar, pedir, reponer y recibir el aviso (171 s). Los agotados sin marcar siguen ocultos.
+- **AG-165**: botón de orden sobre cada listado; el orden sale del panel de filtros y ya no cuenta como filtro.
+- Límite conocido: las facetas salen de la ficha con más productos, así que en «Moda» no aparece el botón «Unisex» aunque el sombrero lo sea.
+- Nada de este código está desplegado. **Codex:** revisión cruzada.
