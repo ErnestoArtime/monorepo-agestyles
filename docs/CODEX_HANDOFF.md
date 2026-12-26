@@ -3354,3 +3354,13 @@ Decisiones de Ernesto: color **libre con contraste AA validado**; dirección pro
 - **AG-165**: botón de orden sobre cada listado; el orden sale del panel de filtros y ya no cuenta como filtro.
 - Límite conocido: las facetas salen de la ficha con más productos, así que en «Moda» no aparece el botón «Unisex» aunque el sombrero lo sea.
 - Nada de este código está desplegado. **Codex:** revisión cruzada.
+
+## 2026-12-26 · Claude · publicación de AG-160, AG-163, AG-164 y AG-165
+
+- Autorizado por Ernesto. [CI verde de `e873fb2`](https://github.com/ErnestoArtime/monorepo-agestyles/actions/runs/51914804081). API por digest `sha256:6259b63d0f28…`, con `domutils` corregido (AG-160).
+- Copia `pre-ag164-20261226T074231Z.dump` con índice legible. Migración `Migration20261226120000`: crea `agestyles_restock_watch` y `agestyles_restock_request`, vacías.
+- Recreados `buyer-gateway` y `admin-gateway`. Rutas nuevas sin sesión: 401. Webs `vps-ag164`. Compose de producción fijado al digest nuevo.
+- OTA para 1.7.1 y 1.5.1: Tienda `4f32e73f-7c6e-4ff7-9841-6c3b09bbab54` y Negocio `a071e1d5-033a-417f-815a-350f50bdf162`. Anteriores: `39aa29a9-5b90-4137-94db-2e16ab2ca062` y `eaf3173a-9f24-4b34-afab-3b1aa712953f`.
+- Recorrido en Chromium contra producción, solo lectura: Moda con 19 productos, partes, género, orden por precio y ficha, sin errores.
+- Reversión: OTA con `updates-channel.mjs rollback`; webs `rollback-ag164`; API `agestyles/commerce-api:rollback-ag164` y digest anterior en el directorio privado ag164. Las tablas nuevas no estorban a la API anterior. Revertir antes la web y la OTA que la API.
+- Sin probar: aviso real en un teléfono y la pantalla «Agotados y avisos» con una sesión de producción. Disco del VPS: 7,3 GB libres (97 %).
