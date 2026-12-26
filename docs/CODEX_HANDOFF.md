@@ -3391,3 +3391,8 @@ Ayuda guiada de Tienda en `dd259e4`. Sin avatar. El chat libre conserva su opci�
 - Por petición del titular se revisaron las carpetas privadas por talla. Volcado previo indexado con pg_restore. Alta de un modelo en borrador con createProductsWorkflow y nueve sustituciones de imagen con updateProductsWorkflow. Originales y comparativas fuera del repositorio.
 - Se vincularon los artículos al vendedor y se crearon niveles antes inexistentes en su almacén mediante batchLinksWorkflow y createInventoryLevelsWorkflow. Lectura posterior con la API de vendedor paginada, validación de variantes, fotos WebP y ausencia de ofertas y canales. Sin publicación ni precios.
 - Las cantidades sin cifra se tomaron provisionalmente como una por modelo y talla, sin sumar tomas repetidas. Pendiente aclarar colores y fotos dudosas. Reconciliar contra los niveles actuales antes de corregir. No repetir la carga. La vista de Inventario de Negocio consulta solo los primeros 50 artículos.
+
+## 26 dic 2026 · Codex · AG-170 · Galería de Disappear
+
+- Añadida la imagen con modelo facilitada por el titular al borrador de Disappear mediante updateProductsWorkflow tras copia previa. Se mantuvo la miniatura original.
+- Verificados orden 0 y 1 en la API de vendedor, HTTP 200 para ambos WebP y estado, variantes y existencias idénticos al recuento previo. Sin publicación. Pendiente revisión cruzada.
