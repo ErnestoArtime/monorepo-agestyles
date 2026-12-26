@@ -38,7 +38,7 @@ Estados: `pendiente` · `en curso` · `bloqueada` · `hecha · revisión pendien
 
 | ID | Tarea | Responsable | Estado | Siguiente paso |
 |---|---|---|---|---|
-| AG-169 | Recuento físico de ropa con fotos por talla | codex | en curso | Cruzar modelos, verificar cantidades y mantener borradores. |
+| AG-169 | Recuento físico de ropa con fotos por talla | codex | parcial · revisión cruzada pendiente | Stock en borrador verificado por API. Pendiente confirmar tonos, duplicados y cantidades sin cifra antes de publicar. |
 | AG-168 | Revisión fotográfica de ropa y fondos de estudio | codex | hecha · revisión cruzada pendiente (26 dic 2026 UTC) | 72 fotos actualizadas en borradores, 17 originales conservados para revisión. 89 WebP y 206 variantes verificadas. |
 | AG-167 | Inventario histórico de ropa en borradores de AgeStyles | codex | hecha · revisión pendiente (26 dic 2026 UTC) | Importación verificada. Listado completo y tallas en Negocio `efdb663`, CI verde, pendiente autorización de despliegue web. |
 | AG-166 | Ayuda interactiva sin avatar en Tienda | codex | hecha · revisión pendiente · sin desplegar (26 dic 2026 UTC) | `dd259e4` · [Galería y pruebas](design/AG-166/README.md). |

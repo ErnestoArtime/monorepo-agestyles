@@ -3385,3 +3385,9 @@ Ayuda guiada de Tienda en `dd259e4`. Sin avatar. El chat libre conserva su opci�
 - Con autorización de Ernesto se aplicó el recorte de AgeStyles con el modelo isnet-general-use en un contenedor temporal. Composición cuadrada de 1200 px, ajustes de encuadre en prendas blancas y revisión visual. Se descartó la muestra generativa.
 - Volcado previo con pg_dump y comprobación con pg_restore -l. Se preservaron originales y correspondencias privadas. Tras probar una ficha se actualizaron otras 71 mediante updateProductsWorkflow, solo imagen y miniatura de borradores de la tienda oficial.
 - API del vendedor y comprobación HTTP de 89 imágenes WebP. Permanecen las mismas 206 variantes y los 89 borradores sin ofertas ni canales de venta. Comparativa y lista de 17 originales pendientes fuera de Git. Revisión cruzada pendiente.
+
+## 26 dic 2026 · Codex · AG-169 · Recuento físico por talla
+
+- Por petición del titular se revisaron las carpetas privadas por talla. Volcado previo indexado con pg_restore. Alta de un modelo en borrador con createProductsWorkflow y nueve sustituciones de imagen con updateProductsWorkflow. Originales y comparativas fuera del repositorio.
+- Se vincularon los artículos al vendedor y se crearon niveles antes inexistentes en su almacén mediante batchLinksWorkflow y createInventoryLevelsWorkflow. Lectura posterior con la API de vendedor paginada, validación de variantes, fotos WebP y ausencia de ofertas y canales. Sin publicación ni precios.
+- Las cantidades sin cifra se tomaron provisionalmente como una por modelo y talla, sin sumar tomas repetidas. Pendiente aclarar colores y fotos dudosas. Reconciliar contra los niveles actuales antes de corregir. No repetir la carga. La vista de Inventario de Negocio consulta solo los primeros 50 artículos.
