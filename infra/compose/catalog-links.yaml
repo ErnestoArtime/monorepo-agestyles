@@ -1,0 +1,26 @@
+# AG-162: catalogo.eav-labs.com only forwards to Tienda. Same port the Catálogo website used, so
+# the tunnel does not change.
+name: agestyles-catalog-links
+
+services:
+  catalog-links:
+    image: node:24-alpine
+    container_name: agestyles-catalog-links
+    restart: unless-stopped
+    user: node
+    read_only: true
+    init: true
+    command: ["node", "/app/server.mjs"]
+    env_file:
+      - ../../.env.storefront-web
+    volumes:
+      - ../../apps/catalog-links/server.mjs:/app/server.mjs:ro
+    ports:
+      - "127.0.0.1:18084:3000"
+    mem_limit: 128m
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:3000/healthz"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s

@@ -78,13 +78,18 @@ export function merchantOnboardingHref(intent: string | undefined) {
   return intent === "merchant" ? current().merchantOnboardingHref : undefined;
 }
 
-/** Public link to a product page, for sharing. */
-export function publicProductUrl(productId: string): string {
+/** A page of the public Tienda website, such as the legal ones (AG-162). */
+export function publicStoreUrl(path: string): string {
   const configured = current().publicStoreUrl?.trim();
   const origin =
     configured ||
     (typeof window !== "undefined" && window.location?.origin
       ? window.location.origin
       : "https://tienda.eav-labs.com");
-  return `${origin.replace(/\/+$/, "")}/product/${encodeURIComponent(productId)}`;
+  return origin.replace(/\/+$/, "") + path;
+}
+
+/** Public link to a product page, for sharing. */
+export function publicProductUrl(productId: string): string {
+  return publicStoreUrl(`/product/${encodeURIComponent(productId)}`);
 }

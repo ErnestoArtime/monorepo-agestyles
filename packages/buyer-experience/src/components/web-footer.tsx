@@ -7,15 +7,13 @@ import { Colors } from "../constants/theme";
 import { useColorScheme } from "../hooks/use-color-scheme";
 import { useCupRate } from "../hooks/use-cup-rate";
 import { CONTENT_MAX } from "../hooks/use-responsive";
-import { buyerHref, buyerPath } from "../config";
+import { buyerHref, buyerPath, publicStoreUrl } from "../config";
 
 import { rateSourceLine } from "@agestyles/api-client/exchange-rate";
 
 const HOME = "/(drawer)/(tabs)/(home)";
 
 /** Website footer for wide browsers: site map, account links and the Android app. */
-const CATALOG_URL = "https://catalogo.eav-labs.com";
-
 export function WebFooter() {
   const colors = Colors[useColorScheme() ?? "light"];
   const styles = useMemo(() => createStyles(colors), [colors]);
@@ -31,11 +29,11 @@ export function WebFooter() {
     </Pressable>
   );
 
-  /** The legal pages live in the public catalog (AG-59); Tienda links out to them. */
+  /** The legal pages are plain files of the Tienda website (AG-162), outside the app. */
   const externalLink = (label: string, path: string) => (
     <Pressable
       key={label}
-      onPress={() => void Linking.openURL(`${CATALOG_URL}${path}`)}
+      onPress={() => void Linking.openURL(publicStoreUrl(path))}
       accessibilityRole="link"
     >
       {({ hovered }: { hovered?: boolean; pressed: boolean }) => (

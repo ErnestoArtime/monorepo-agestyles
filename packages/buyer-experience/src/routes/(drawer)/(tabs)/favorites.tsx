@@ -10,7 +10,8 @@ import { buyerPath, sdk } from "../../../config";
 import { Icon } from "@agestyles/icons";
 import { useFollows } from "../../../context/follows-context";
 import { useRouter } from "expo-router";
-import { listStoreProducts } from "@agestyles/api-client/store";
+import { listStoreProducts, type StoreOfferList } from "@agestyles/api-client/store";
+import { storeLabel } from "../../../lib/storefront";
 import type { HttpTypes } from "@medusajs/types";
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import {
@@ -23,6 +24,29 @@ import {
 } from "react-native";
 
 const PAGE_SIZE = 100;
+
+async function favoriteStores(products: HttpTypes.StoreProduct[], regionId: string) {
+  const sellers = new Map<string, Map<string, { name: string }>>();
+  const limit = 100;
+  for (let offset = 0, count = products.length ? 1 : 0; offset < count; offset += limit) {
+    const page = await sdk.client.fetch<StoreOfferList>("/store/offers", {
+      query: {
+        product_id: products.map((product) => product.id),
+        region_id: regionId,
+        fields: "*seller",
+        limit,
+        offset,
+      },
+    });
+    count = page.count;
+    for (const offer of page.offers) {
+      if (!offer.seller) continue;
+      const known = sellers.get(offer.product_id) ?? new Map<string, { name: string }>();
+      sellers.set(offer.product_id, known.set(offer.seller_id, offer.seller));
+    }
+  }
+  return new Map([...sellers].map(([id, stores]) => [id, storeLabel([...stores.values()])]));
+}
 
 type FavoritesTab = "productos" | "tiendas";
 
@@ -129,7 +153,17 @@ function FavoriteProducts() {
         if (page.products.length === 0) break;
       }
       if (currentRequestId !== requestId.current) return;
-      setProducts(found);
+      // Which store sells each one, as in the catalog; without it the card still works (AG-162).
+      const labels = await favoriteStores(found, selectedRegion.id).catch(() => null);
+      if (currentRequestId !== requestId.current) return;
+      setProducts(
+        labels
+          ? found.map((product) => ({
+              ...product,
+              metadata: { ...product.metadata, store_label: labels.get(product.id) ?? null },
+            }))
+          : found,
+      );
     } catch {
       if (currentRequestId !== requestId.current) return;
       setError(true);

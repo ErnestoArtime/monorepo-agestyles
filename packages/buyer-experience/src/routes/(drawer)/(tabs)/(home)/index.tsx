@@ -53,6 +53,7 @@ import {
   Text,
   TouchableOpacity,
   View,
+  useWindowDimensions,
 } from "react-native";
 
 /** Products per page asked to the server (AG-34): the first screen loads fast, the rest on scroll. */
@@ -68,6 +69,7 @@ export default function HomeScreen() {
   const { selectedRegion, loading: regionLoading, error: regionError, reloadRegions } = useRegion();
   const router = useRouter();
   const { isWideWeb, contentWidth, columns: gridColumns } = useResponsive();
+  const { fontScale } = useWindowDimensions();
   const follows = useFollows();
   // Quick view: a bottom sheet on phones, a centred dialog in a wide browser; both link to the page.
   const openProduct = (product: HttpTypes.StoreProduct) => setSheetProductId(product.id);
@@ -500,7 +502,8 @@ export default function HomeScreen() {
               setLiteral(false);
               setSearchTerm(text);
             }}
-            placeholder="Buscar productos"
+            placeholder={fontScale >= 1.2 ? "Buscar" : "Buscar productos"}
+            accessibilityLabel="Buscar productos"
           />
         </View>
         <TouchableOpacity

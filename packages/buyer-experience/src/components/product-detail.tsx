@@ -498,25 +498,6 @@ export function ProductDetail(
       />
     ) : null;
 
-  const compareLink = product ? (
-    <Pressable
-      onPress={() => {
-        closeSheet?.();
-        router.push(
-          buyerHref({
-            pathname: "/(drawer)/(tabs)/compare",
-            params: { productId: product.id },
-          }),
-        );
-      }}
-      accessibilityRole="link"
-      style={styles.compare}
-    >
-      <Icon name="sliders" size={16} color={color.action} />
-      <Text style={[styles.compareText, { color: color.action }]}>Comparar con otros</Text>
-    </Pressable>
-  ) : null;
-
   if (props.layout === "sheet") {
     const onClose = props.onClose;
     // Quick view → full product page with the description, features and every store.
@@ -582,7 +563,6 @@ export function ProductDetail(
                         {info}
                         {purchaseBar ? <View style={styles.wideBuy}>{purchaseBar}</View> : null}
                         {fullPage}
-                        {compareLink}
                       </View>
                     </View>
                   ))
@@ -606,7 +586,6 @@ export function ProductDetail(
         />
         {content}
         {fullPage}
-        {compareLink}
       </BottomSheet>
     );
   }
@@ -633,7 +612,6 @@ export function ProductDetail(
                 <View style={styles.wideInfo}>
                   {info}
                   {purchaseBar ? <View style={styles.wideBuy}>{purchaseBar}</View> : null}
-                  {compareLink}
                 </View>
               </View>
             )}
@@ -649,7 +627,6 @@ export function ProductDetail(
     <View style={[styles.screen, { backgroundColor: color.background }]}>
       <ScrollView contentContainerStyle={styles.screenContent}>
         {content}
-        {!loading && !error ? compareLink : null}
         <View style={styles.phoneExtras}>{extras}</View>
       </ScrollView>
       {purchaseBar ? (

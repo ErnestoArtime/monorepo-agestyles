@@ -3,13 +3,13 @@ import { Linking, Platform, Pressable, StyleSheet, Text, View } from "react-nati
 import { getAnalyticsConsent, setAnalyticsConsent } from "../lib/analytics-consent";
 import { Colors } from "../constants/theme";
 import { useColorScheme } from "../hooks/use-color-scheme";
+import { publicStoreUrl } from "../config";
 
 /**
  * Cookie banner for Tienda web (AG-59, Fase 4). Web only; native apps
  * render nothing. Only the statistics cookies need a choice: the cart, the
  * anonymous session id and the preferences are needed for the shop to work.
- * The full text lives in the catalog's cookie policy, which is another
- * origin, so the banner links there.
+ * The full text is the cookie policy, a plain page of the Tienda website.
  */
 export function CookieBanner() {
   const colors = Colors[useColorScheme() ?? "light"];
@@ -41,7 +41,7 @@ export function CookieBanner() {
       </Text>
       <Pressable
         accessibilityRole="link"
-        onPress={() => void Linking.openURL("https://catalogo.eav-labs.com/cookies")}
+        onPress={() => void Linking.openURL(publicStoreUrl("/cookies"))}
       >
         <Text style={styles.link}>Política de cookies</Text>
       </Pressable>
