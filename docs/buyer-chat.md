@@ -1,5 +1,7 @@
 # Asistente de compras de AgeStyles
 
+La ayuda guiada está disponible desde la cabecera web, el menú móvil y las búsquedas sin coincidencias. Utiliza el catálogo normal y enlaces de navegación. La opción EXPO_PUBLIC_BUYER_CHAT_ENABLED controla únicamente «Escribir al asistente» dentro de la guía.
+
 El chat se abre en la experiencia compartida de Tienda. No es una cuenta de soporte ni ejecuta compras, cobros, cancelaciones o cambios de pedidos.
 
 - **Catálogo:** consulta productos públicos. Recomienda consultar la ficha para verificar precio, variante y disponibilidad; no usa existencias de un vendedor como si fueran las de otro.

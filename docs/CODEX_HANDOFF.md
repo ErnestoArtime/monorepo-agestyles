@@ -3364,3 +3364,7 @@ Decisiones de Ernesto: color **libre con contraste AA validado**; dirección pro
 - Recorrido en Chromium contra producción, solo lectura: Moda con 19 productos, partes, género, orden por precio y ficha, sin errores.
 - Reversión: OTA con `updates-channel.mjs rollback`; webs `rollback-ag164`; API `agestyles/commerce-api:rollback-ag164` y digest anterior en el directorio privado ag164. Las tablas nuevas no estorban a la API anterior. Revertir antes la web y la OTA que la API.
 - Sin probar: aviso real en un teléfono y la pantalla «Agotados y avisos» con una sesión de producción. Disco del VPS: 7,3 GB libres (97 %).
+
+## 26 dic 2026 · AG-166
+
+Ayuda guiada de Tienda en `dd259e4`. Sin avatar. El chat libre conserva su opción de activación. TypeScript de buyer-experience, ESLint, exportación web y prueba de pasarela correctos. [Recorrido de Chromium y capturas](design/AG-166/README.md) con respuestas simuladas a 390, 920 y 1280 px. Sin producción, APK ni OTA.
