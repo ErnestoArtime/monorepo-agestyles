@@ -2,7 +2,7 @@ import { explainError } from "@agestyles/api-client/error-cause";
 import { OperationSummary } from "../../components/operation-summary";
 import { mediaVariant } from "@agestyles/api-client/media";
 import { useNotice } from "../../hooks/use-notice";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { CardGrid } from "../../components/card-grid";
 import { useResponsive } from "../../hooks/use-responsive";
 import { Image, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
@@ -118,36 +118,60 @@ export default function ProductsScreen() {
   const { isWideWeb } = useResponsive();
   const canManageProducts = hasPermission(member, "products", "manage");
 
+  const latest = useRef(0);
   const load = useCallback(async () => {
+    const sequence = ++latest.current;
     if (!seller) return;
     setLoading(true);
     setError("");
     try {
-      const data = await request<{ products?: SellerProduct[] }>(
-        "/vendor/products?limit=100&fields=id,title,handle,description,status,thumbnail,variants.id,variants.title,variants.sku",
-      );
+      // Search and status filters operate locally, so include every page of this store.
+      const products = new Map<string, SellerProduct>();
+      let offset = 0;
+      while (true) {
+        const page = await request<{ products: SellerProduct[]; count?: number }>(
+          `/vendor/products?limit=100&offset=${offset}&fields=id,title,handle,description,status,thumbnail,variants.id,variants.title,variants.sku`,
+        );
+        if (sequence !== latest.current) return;
+        const before = products.size;
+        for (const product of page.products) products.set(product.id, product);
+        offset += page.products.length;
+        if (
+          !page.products.length ||
+          offset >= (page.count ?? Infinity) ||
+          (page.count == null && page.products.length < 100)
+        )
+          break;
+        if (products.size === before) throw new Error("No se pudo avanzar en el catálogo.");
+      }
       // Variants have no SKU in production; show the offer SKU instead (AG-29). The same
       // offers give the price used when sharing a product (AG-127).
       const { skus, prices: offerPrices } = await loadOfferIndex(request, seller.id).catch(() => ({
         skus: new Map<string, string>(),
         prices: new Map<string, OfferPrice>(),
       }));
+      if (sequence !== latest.current) return;
       setPrices(offerPrices);
       setItems(
-        (data?.products ?? []).map((product) => ({
+        Array.from(products.values()).map((product) => ({
           ...product,
           variants: withOfferSkus(product.variants, skus),
         })),
       );
     } catch (cause) {
-      setError(explainError(cause, "No se pudo consultar el catálogo de esta tienda."));
+      if (sequence === latest.current)
+        setError(explainError(cause, "No se pudo consultar el catálogo de esta tienda."));
     } finally {
-      setLoading(false);
+      if (sequence === latest.current) setLoading(false);
     }
   }, [request, seller]);
 
   useEffect(() => {
+    setItems([]);
     void load();
+    return () => {
+      latest.current = latest.current + 1;
+    };
   }, [load]);
 
   // ?edit=<id> (from Análisis): opens that product for editing once the list is loaded.
@@ -531,6 +555,9 @@ export default function ProductsScreen() {
         <CardGrid>
           {visibleItems.map((item) => {
             const variants = item.variants?.length ?? 0;
+            const sizes = item.variants?.map((v) => v.title?.trim() ?? "") ?? [];
+            const showSizes =
+              sizes.length > 0 && sizes.every((size) => /^(?:X{0,3}[SL]|M)$/i.test(size));
             return (
               <Card
                 key={item.id}
@@ -547,7 +574,7 @@ export default function ProductsScreen() {
                       <Image
                         source={{ uri: mediaVariant(item.thumbnail, 400) }}
                         style={StyleSheet.absoluteFill}
-                        resizeMode="cover"
+                        resizeMode="contain"
                         accessibilityIgnoresInvertColors
                       />
                     ) : (
@@ -559,7 +586,11 @@ export default function ProductsScreen() {
                       {item.title ?? "Producto sin título"}
                     </Text>
                     <Text style={styles.cardDetail}>
-                      {variants === 1 ? "1 variante" : `${variants} variantes`}
+                      {showSizes
+                        ? "Tallas · " + sizes.join(" / ")
+                        : variants === 1
+                          ? "1 variante"
+                          : `${variants} variantes`}
                     </Text>
                     <StatusBadge
                       label={productStatusLabel(item.status)}
@@ -964,8 +995,8 @@ const createStyles = (theme: ReturnType<typeof useBusinessTheme>) =>
     cards: { gap: 10 },
     cardRow: { flexDirection: "row", alignItems: "center", gap: 12 },
     thumb: {
-      width: 64,
-      height: 64,
+      width: 72,
+      height: 88,
       borderRadius: 10,
       overflow: "hidden",
       alignItems: "center",
