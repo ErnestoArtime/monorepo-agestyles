@@ -195,6 +195,12 @@ function CategoriesTab({ categories, onDone, onFail }: TabProps & { categories: 
     return groups;
   }, [categories]);
   const childrenOf = (id: string) => byParent.get(id) ?? [];
+  /** Products of a category and of everything inside it. */
+  const branchCount = (category: Category): number =>
+    childrenOf(category.id).reduce(
+      (sum, child) => sum + branchCount(child),
+      category.product_count,
+    );
 
   // The open branches, each category followed by its subcategories; a search shows every match
   // with its path instead, so nothing found stays hidden inside a closed branch.
@@ -267,7 +273,8 @@ function CategoriesTab({ categories, onDone, onFail }: TabProps & { categories: 
       const parent = editing.parent_category_id ?? null;
       const body = {
         name,
-        description: (editing.description ?? "").trim() || undefined,
+        // Empty on purpose when it is cleared: left out, the server keeps the old one.
+        description: (editing.description ?? "").trim(),
         parent_category_id: parent,
         is_active: editing.is_active !== false,
         metadata: {
@@ -460,7 +467,7 @@ function CategoriesTab({ categories, onDone, onFail }: TabProps & { categories: 
                   </Text>
                   <Text style={styles.muted}>
                     {[
-                      productCount(category.product_count),
+                      productCount(branchCount(category)),
                       inside ? `${inside} ${inside === 1 ? "subcategoría" : "subcategorías"}` : "",
                       category.metadata?.uses_gender ? "usa género" : "",
                     ]
@@ -591,6 +598,15 @@ function CategoriesTab({ categories, onDone, onFail }: TabProps & { categories: 
   );
 }
 
+/** Names typed separated by commas, without blanks or repeated ones. */
+function typedNames(text: string) {
+  const seen = new Set<string>();
+  return text
+    .split(",")
+    .map((name) => name.trim())
+    .filter((name) => name && !seen.has(name.toLowerCase()) && seen.add(name.toLowerCase()));
+}
+
 // Tallas ----------------------------------------------------------------------
 
 function SizesTab({ attributes, onDone, onFail }: TabProps & { attributes: Attribute[] }) {
@@ -636,10 +652,7 @@ function SizesTab({ attributes, onDone, onFail }: TabProps & { attributes: Attri
 
   async function createType() {
     const name = newType.name.trim();
-    const values = newType.values
-      .split(",")
-      .map((v) => v.trim())
-      .filter(Boolean);
+    const values = typedNames(newType.values);
     if (name.length < 2 || !values.length)
       return setFormError("Escribe el nombre del tipo y al menos una talla.");
     setBusy("new");
@@ -657,22 +670,21 @@ function SizesTab({ attributes, onDone, onFail }: TabProps & { attributes: Attri
   }
 
   async function addValue(attribute: Attribute) {
-    const names = (adding[attribute.id] ?? "")
-      .split(",")
-      .map((v) => v.trim())
-      .filter(Boolean);
-    if (!names.length) return;
     const existing = sortedValues(attribute);
+    const names = typedNames(adding[attribute.id] ?? "").filter(
+      (name) => !existing.some((value) => value.name.toLowerCase() === name.toLowerCase()),
+    );
+    if (!names.length)
+      return void dialog.notify({
+        title: "No hay tallas nuevas",
+        message: `Las que has escrito ya están en ${attribute.name}.`,
+      });
     setBusy(attribute.id);
     try {
       await adminRequest(`/admin/product-attributes/${attribute.id}/values`, "POST", {
         values: [
           ...existing.map((value) => ({ id: value.id })),
-          ...names
-            .filter(
-              (name) => !existing.some((value) => value.name.toLowerCase() === name.toLowerCase()),
-            )
-            .map((name, i) => ({ name, rank: existing.length + i })),
+          ...names.map((name, i) => ({ name, rank: existing.length + i })),
         ],
       });
       setAdding({ ...adding, [attribute.id]: "" });

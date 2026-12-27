@@ -144,6 +144,15 @@ export default function DeliveryScreen() {
       loading={loading && !data}
       error={error}
       onRefresh={() => void load()}
+      dirty={
+        Boolean(data) &&
+        JSON.stringify([mode, allowStore, tariff]) !==
+          JSON.stringify([
+            data!.settings.mode,
+            data!.settings.allow_store_prices,
+            tariffToDraft(data!.settings),
+          ])
+      }
     >
       {notice ? (
         <Text accessibilityRole="alert" style={styles.notice}>
@@ -208,7 +217,7 @@ export default function DeliveryScreen() {
                 cuando quieras.
               </Text>
               <View style={styles.inline}>
-                {pending > 0 ? (
+                {pending > 0 && data.settings.mode !== "fixed" ? (
                   <Button
                     title={`Aplicar a ${pending} entregas`}
                     loading={saving}

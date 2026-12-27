@@ -122,7 +122,9 @@ const rules = [
   ["POST", /^\/admin\/agestyles\/notifications\/read$/],
   ["POST", /^\/admin\/agestyles\/category-requests\/catreq_[A-Za-z0-9]+$/],
   ["POST", /^\/admin\/uploads$/],
-  // Product publication review.
+  // Product publication review: what a request changes, and the decision with its reason (AG-201).
+  ["GET POST", /^\/admin\/agestyles\/product-changes\/prodch_[A-Za-z0-9]+$/],
+  ["GET", /^\/admin\/agestyles\/order-payments$/],
   ["GET", /^\/admin\/product-changes$/],
   ["POST", new RegExp(`^/admin/product-changes/${ID}/(confirm|cancel)$`, "i")],
 ];

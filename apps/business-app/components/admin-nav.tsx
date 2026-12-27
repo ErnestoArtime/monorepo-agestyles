@@ -1,7 +1,7 @@
 import { Icon } from "@agestyles/icons";
 
 import { BottomSheet } from "@agestyles/ui-native";
-import { usePathname, useRouter, type Href } from "expo-router";
+import { useGlobalSearchParams, usePathname, useRouter, type Href } from "expo-router";
 import { useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 
@@ -46,6 +46,7 @@ export function AdminNav() {
   const theme = useBusinessTheme();
   const router = useRouter();
   const pathname = usePathname();
+  const { name } = useGlobalSearchParams<{ name?: string }>();
   const { seller } = useBusiness();
   const [open, setOpen] = useState(false);
   const activePath =
@@ -56,7 +57,9 @@ export function AdminNav() {
         : pathname;
   const title =
     pathname === "/admin/tienda-info"
-      ? "Información de la tienda"
+      ? name
+        ? `Información · ${name}`
+        : "Información de la tienda"
       : (GROUPS.flatMap((group) => [...group.sections]).find(
           (section) => section.path === activePath,
         )?.title ?? "Administración");

@@ -438,7 +438,9 @@ export function WebSidebar({
             <Icon name={collapsed ? "arrowRight" : "arrowLeft"} size={18} color={theme.muted} />
           </Pressable>
         )}
-        {collapsed ? null : <NotificationBell onPress={() => go("/notifications")} />}
+        {collapsed || zone === "admin" ? null : (
+          <NotificationBell onPress={() => go("/notifications")} />
+        )}
       </View>
       {both ? (
         <View
@@ -523,7 +525,8 @@ export function WebSidebar({
           {sellers.length > 1 ? <Icon name="chevronDown" size={16} color={theme.muted} /> : null}
         </Pressable>
       ) : null}
-      <ScrollView style={styles.flex} contentContainerStyle={styles.groups}>
+      {/* A new list for each part of the menu, so it always opens at the top. */}
+      <ScrollView key={zone} style={styles.flex} contentContainerStyle={styles.groups}>
         {groups.map((group, index) => (
           <View key={group.title ?? index} style={styles.group}>
             {group.title && !collapsed ? <Text style={styles.heading}>{group.title}</Text> : null}

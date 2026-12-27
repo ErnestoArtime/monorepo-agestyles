@@ -1,0 +1,138 @@
+import type { AuthenticatedMedusaRequest, MedusaResponse } from "@medusajs/framework/http";
+import { ContainerRegistrationKeys, MedusaError } from "@medusajs/framework/utils";
+import {
+  cancelProductChangeWorkflow,
+  confirmProductChangeWorkflow,
+} from "@mercurjs/core/workflows";
+import { MercurModules } from "@mercurjs/types";
+import { notifySafely, notifySellerMembers } from "../../../../../lib/notifications";
+import { changeSummary, type StagedAction } from "../../../../../lib/product-change-summary";
+
+type Change = {
+  id: string;
+  product_id: string;
+  status: string;
+  created_by?: string | null;
+  actions?: (StagedAction & { ordering?: number })[] | null;
+};
+type Graph = {
+  graph(input: {
+    entity: string;
+    fields: string[];
+    filters: Record<string, unknown>;
+  }): Promise<{ data: Record<string, unknown>[] }>;
+};
+
+async function findChange(req: AuthenticatedMedusaRequest) {
+  const query = req.scope.resolve(ContainerRegistrationKeys.QUERY) as unknown as Graph;
+  const {
+    data: [change],
+  } = await query.graph({
+    entity: "product_change",
+    fields: ["id", "product_id", "status", "created_by", "actions.*"],
+    filters: { id: req.params.id },
+  });
+  if (!change) throw new MedusaError(MedusaError.Types.NOT_FOUND, "Esta solicitud ya no existe.");
+  return { query, change: change as unknown as Change };
+}
+
+/** What a request would change, before deciding on it (AG-201). */
+export async function GET(req: AuthenticatedMedusaRequest, res: MedusaResponse) {
+  const { query, change } = await findChange(req);
+  const {
+    data: [product],
+  } = await query.graph({
+    entity: "product",
+    fields: [
+      "id",
+      "title",
+      "description",
+      "thumbnail",
+      "images.url",
+      "variants.id",
+      "variants.title",
+    ],
+    filters: { id: change.product_id },
+  });
+  const current = product as
+    | {
+        title?: string;
+        description?: string | null;
+        thumbnail?: string | null;
+        images?: { url: string }[];
+        variants?: { id: string; title?: string }[];
+      }
+    | undefined;
+  const actions = [...(change.actions ?? [])].sort((a, b) => (a.ordering ?? 0) - (b.ordering ?? 0));
+  res.json({
+    id: change.id,
+    status: change.status,
+    changes: changeSummary(
+      actions,
+      new Map((current?.variants ?? []).map(({ id, title }) => [id, title ?? "variante"])),
+    ),
+    product: current
+      ? {
+          title: current.title ?? null,
+          description: current.description ?? null,
+          photos: [...new Set([current.thumbnail, ...(current.images ?? []).map(({ url }) => url)])]
+            .filter(Boolean)
+            .slice(0, 12),
+          variants: (current.variants ?? []).map(({ title }) => title).filter(Boolean),
+        }
+      : null,
+  });
+}
+
+/**
+ * `{ decision: "approve" | "reject", reason? }`. Mercur's own route drops the reason and tells
+ * nobody, so the store never knew why its change did not appear.
+ */
+export async function POST(req: AuthenticatedMedusaRequest, res: MedusaResponse) {
+  const body = (req.body ?? {}) as { decision?: unknown; reason?: unknown };
+  const reason = typeof body.reason === "string" ? body.reason.trim().slice(0, 500) : "";
+  if (body.decision !== "approve" && body.decision !== "reject")
+    throw new MedusaError(MedusaError.Types.INVALID_DATA, "Decisión no válida.");
+  if (body.decision === "reject" && !reason)
+    throw new MedusaError(MedusaError.Types.INVALID_DATA, "Escribe por qué no se aprueba.");
+  const { query, change } = await findChange(req);
+  const actor = req.auth_context.actor_id;
+  if (body.decision === "approve") {
+    await confirmProductChangeWorkflow(req.scope).run({
+      input: { ids: [change.id], confirmed_by: actor },
+    });
+  } else {
+    await cancelProductChangeWorkflow(req.scope).run({
+      input: { id: change.id, canceled_by: actor },
+    });
+    await (
+      req.scope.resolve(MercurModules.PRODUCT_EDIT) as unknown as {
+        updateProductChanges(input: { id: string; external_note: string }): Promise<unknown>;
+      }
+    ).updateProductChanges({ id: change.id, external_note: reason });
+  }
+  const {
+    data: [product],
+  } = await query.graph({
+    entity: "product",
+    fields: ["title"],
+    filters: { id: change.product_id },
+  });
+  // The store that asked, when it was a store; the administration's own changes notify nobody.
+  if (change.created_by?.startsWith("sel_")) {
+    const sellerId = change.created_by;
+    await notifySafely("seller_product_change_resolved", () =>
+      notifySellerMembers(req.scope, {
+        event_code: "seller_product_change_resolved",
+        seller_id: sellerId,
+        params: {
+          product: (product as { title?: string } | undefined)?.title,
+          outcome: body.decision === "approve" ? "approved" : "rejected",
+          reason,
+        },
+        key: ["seller_product_change_resolved", change.id],
+      }),
+    );
+  }
+  res.json({ id: change.id, status: body.decision === "approve" ? "confirmed" : "canceled" });
+}

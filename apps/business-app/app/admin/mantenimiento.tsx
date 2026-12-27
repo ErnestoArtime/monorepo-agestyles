@@ -1,4 +1,4 @@
-import { Button } from "@agestyles/ui-native";
+import { Button, useDialog } from "@agestyles/ui-native";
 import { useNotice } from "../../hooks/use-notice";
 import { Icon } from "@agestyles/icons";
 import { useCallback, useEffect, useState } from "react";
@@ -23,6 +23,7 @@ type Maintenance = {
  */
 export default function MaintenanceScreen() {
   const theme = useBusinessTheme();
+  const dialog = useDialog();
   const styles = createStyles(theme);
   const { adminRequest } = useAdmin();
   const [state, setState] = useState<Maintenance | null>(null);
@@ -75,6 +76,23 @@ export default function MaintenanceScreen() {
     }
   }
 
+  /** Closing the Tienda stops every sale: it asks first (AG-201). */
+  async function toggle() {
+    if (!draft) return;
+    const enabled = !state?.enabled;
+    const accepted =
+      !enabled ||
+      (await dialog.confirm({
+        tone: "danger",
+        icon: "settings",
+        title: "¿Cerrar la Tienda?",
+        message:
+          "Nadie podrá comprar en ninguna tienda hasta que la vuelvas a abrir. Los pedidos ya hechos no cambian.",
+        confirmLabel: "Activar mantenimiento",
+      }));
+    if (accepted) await save({ ...draft, enabled });
+  }
+
   const dirty =
     Boolean(state && draft) &&
     (state!.title !== draft!.title ||
@@ -120,7 +138,7 @@ export default function MaintenanceScreen() {
                   title={state?.enabled ? "Desactivar mantenimiento" : "Activar mantenimiento"}
                   variant={state?.enabled ? "primary" : "danger"}
                   loading={saving}
-                  onPress={() => void save({ ...draft, enabled: !state?.enabled })}
+                  onPress={() => void toggle()}
                 />
               </View>
             </View>
@@ -210,7 +228,7 @@ const createStyles = (theme: ReturnType<typeof useBusinessTheme>) =>
     pad: { padding: 14, gap: 8 },
     status: { flexDirection: "row", alignItems: "center", gap: 10 },
     dot: { width: 12, height: 12, borderRadius: 6 },
-    rowTitle: { color: theme.text, fontSize: 15, fontWeight: "600" },
+    rowTitle: { flexShrink: 1, color: theme.text, fontSize: 15, fontWeight: "600" },
     muted: { color: theme.muted, fontSize: 13 },
     actions: { flexDirection: "row", marginTop: 6 },
     form: { padding: 14, gap: 12 },

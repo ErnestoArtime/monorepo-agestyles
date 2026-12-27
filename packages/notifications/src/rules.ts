@@ -238,6 +238,43 @@ export const EVENTS = {
       target: { screen: "products" },
     }),
   },
+  /** AG-201: the verdict on a change the store sent for review, with the reason when it is no. */
+  seller_product_change_resolved: {
+    recipient: "member",
+    group: "catalog",
+    audience: "managers",
+    channels: ["push"],
+    render: (p) =>
+      text(p.outcome) === "approved"
+        ? {
+            title: "Cambios aprobados",
+            body: `Los cambios de ${quoted(p.product)} ya se ven en la Tienda.`,
+            target: { screen: "products" },
+          }
+        : {
+            title: "Cambios no aprobados",
+            body: `Los cambios de ${quoted(p.product)} no se han aplicado.${text(p.reason) ? ` Motivo: ${text(p.reason)}` : ""}`,
+            target: { screen: "products" },
+          },
+  },
+  seller_subdomain_resolved: {
+    recipient: "member",
+    group: "catalog",
+    audience: "managers",
+    channels: ["push"],
+    render: (p) =>
+      text(p.outcome) === "approved"
+        ? {
+            title: "Dirección web aprobada",
+            body: `Tu tienda ya tiene su dirección: ${text(p.name)}.`,
+            target: { screen: "store-subdomain" },
+          }
+        : {
+            title: "Dirección web no aprobada",
+            body: `«${text(p.name)}» no se ha aceptado.${text(p.reason) ? ` Motivo: ${text(p.reason)}` : ""} Puedes pedir otra.`,
+            target: { screen: "store-subdomain" },
+          },
+  },
   commission_withdrawal_requested: {
     recipient: "member",
     group: "commissions",

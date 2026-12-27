@@ -1,6 +1,7 @@
 import type { AuthenticatedMedusaRequest, MedusaResponse } from "@medusajs/framework/http";
 import { MedusaError } from "@medusajs/framework/utils";
 import type { ManualPaymentsService } from "@agestyles/manual-payments";
+import { orderIds, orderPaymentStates } from "../../../../lib/order-payment-states";
 
 type SellerRequest = AuthenticatedMedusaRequest & {
   seller_context?: { seller_id?: string };
@@ -23,22 +24,8 @@ export async function GET(req: SellerRequest, res: MedusaResponse) {
   if (req.permissions_enforced !== true || !right || right === "none") {
     throw new MedusaError(MedusaError.Types.FORBIDDEN, "Tu rol no permite consultar pedidos.");
   }
-  const ids = String(req.query.order_id ?? "")
-    .split(",")
-    .filter((id) => /^order_[A-Za-z0-9]+$/.test(id))
-    .slice(0, 100);
-  if (!ids.length) return res.json({ order_payments: [] });
   const service = req.scope.resolve<ManualPaymentsService>("agestylesManualPayments");
-  const proofs = (await service.listManualPayments(
-    { order_id: ids, seller_id: sellerId },
-    { select: ["id", "order_id", "status", "created_at"], order: { created_at: "ASC" } },
-  )) as unknown as { order_id: string; status: string }[];
-  // The last proof decides, but a verified one always wins over a later rejected attempt.
-  const byOrder = new Map<string, string>();
-  for (const { order_id, status } of proofs) {
-    if (byOrder.get(order_id) !== "verified") byOrder.set(order_id, status);
-  }
   res.json({
-    order_payments: [...byOrder].map(([order_id, status]) => ({ order_id, status })),
+    order_payments: await orderPaymentStates(service, orderIds(req.query.order_id), sellerId),
   });
 }

@@ -1,12 +1,13 @@
-import { NotificationBell } from "@agestyles/features-notifications";
+import { NotificationBell, NotificationsProvider } from "@agestyles/features-notifications";
 import { Icon } from "@agestyles/icons";
-import { useRouter } from "expo-router";
-import type { ReactNode } from "react";
+import { usePathname, useRouter } from "expo-router";
+import { useMemo, type ReactNode } from "react";
 import { Platform, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useAdmin } from "../context/admin-context";
 import { useBusiness } from "../context/business-context";
 import { useBusinessTheme } from "../hooks/use-business-theme";
+import { toFetcher } from "../lib/notifications";
 import { ADMIN_BAR } from "../lib/admin-bar";
 import { MenuButton } from "./mobile-menu";
 
@@ -26,7 +27,9 @@ export function BusinessHeader({
   const theme = useBusinessTheme();
   const router = useRouter();
   const { seller, sellers } = useBusiness();
-  const { admin } = useAdmin();
+  const { admin, adminRequest } = useAdmin();
+  const pathname = usePathname();
+  const fetcher = useMemo(() => toFetcher(adminRequest), [adminRequest]);
   const { top, left, right } = useSafeAreaInsets();
   const inAdmin = zone === "admin";
   const ink = inAdmin ? ADMIN_BAR.text : theme.text;
@@ -66,7 +69,19 @@ export function BusinessHeader({
           )}
         </View>
         <View style={styles.bell}>
-          <NotificationBell ink={ink} onPress={() => router.navigate("/notifications")} />
+          {inAdmin ? (
+            // Its own count: the store's notices are not the administration's (AG-201).
+            <NotificationsProvider
+              scope="admin"
+              fetcher={fetcher}
+              enabled={Boolean(admin)}
+              identity={`${admin?.id ?? ""}:${pathname === "/admin/avisos"}`}
+            >
+              <NotificationBell ink={ink} onPress={() => router.navigate("/admin/avisos")} />
+            </NotificationsProvider>
+          ) : (
+            <NotificationBell ink={ink} onPress={() => router.navigate("/notifications")} />
+          )}
         </View>
       </View>
     </View>

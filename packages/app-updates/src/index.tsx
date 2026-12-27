@@ -163,10 +163,8 @@ export function AppVersion() {
   const { color } = useUiTheme();
   if (Platform.OS === "web" || !nativeApplicationVersion) return null;
   return (
-    <Text
-      selectable
-      style={{ color: color.muted, fontSize: 13, paddingHorizontal: 16, paddingVertical: 16 }}
-    >
+    // Not selectable: on Android it took the focus and dragged the menu down to it (AG-201).
+    <Text style={{ color: color.muted, fontSize: 13, paddingHorizontal: 16, paddingVertical: 16 }}>
       Versión {nativeApplicationVersion}
     </Text>
   );

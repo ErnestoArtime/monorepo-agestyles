@@ -12,10 +12,14 @@ export function openNotificationTarget(
   { fallbackToInbox = false }: { fallbackToInbox?: boolean } = {},
 ) {
   if (target?.screen === "order" && target.params?.id) {
-    router.push({
-      pathname: buyerPath("/(drawer)/(tabs)/account/orders/[id]"),
-      params: { id: target.params.id },
-    });
+    // With «Mi cuenta» under it, so the page has where to go back to.
+    router.push(
+      {
+        pathname: buyerPath("/(drawer)/(tabs)/account/orders/[id]"),
+        params: { id: target.params.id },
+      },
+      { withAnchor: true },
+    );
     return;
   }
   if (target?.screen === "product" && target.params?.id) {

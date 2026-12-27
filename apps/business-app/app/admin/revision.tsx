@@ -1,13 +1,13 @@
 import { mediaVariant } from "@agestyles/api-client/media";
 import { useNotice } from "../../hooks/use-notice";
-import { Button } from "@agestyles/ui-native";
+import { BottomSheet, Button } from "@agestyles/ui-native";
 import { Icon } from "@agestyles/icons";
 import { useCallback, useEffect, useState } from "react";
 import { Image, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import { OperationList, Section } from "../../components/operation-list";
 import { useAdmin } from "../../context/admin-context";
 import { useBusinessTheme } from "../../hooks/use-business-theme";
-import { adminError, CHANGE_TYPE, shortDate } from "../../lib/admin";
+import { adminError, CHANGE_TYPE, serverMessage, shortDate } from "../../lib/admin";
 
 type ProductChange = {
   id: string;
@@ -22,19 +22,36 @@ type ProductChange = {
   external_note?: string | null;
   created_at?: string;
 };
+type ChangeLine = {
+  label: string;
+  before?: string | null;
+  after?: string | null;
+  photos_before?: string[];
+  photos_after?: string[];
+};
+type ChangeDetail = {
+  changes: ChangeLine[];
+  product: {
+    title: string | null;
+    description: string | null;
+    photos: string[];
+    variants: string[];
+  } | null;
+};
 
 /** Product requests from every store (new products, changes, removals) waiting for approval. */
 export default function AdminReviewScreen() {
   const theme = useBusinessTheme();
   const styles = createStyles(theme);
   const { adminRequest } = useAdmin();
-  // Mercur's inbox lists the requests still waiting for a decision.
-  const status = "pending";
   const [changes, setChanges] = useState<ProductChange[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [notice, setNotice] = useNotice();
-  const [declining, setDeclining] = useState<string | null>(null);
+  const [chosen, setChosen] = useState<ProductChange | null>(null);
+  const [detail, setDetail] = useState<ChangeDetail | null>(null);
+  const [detailError, setDetailError] = useState("");
+  const [declining, setDeclining] = useState(false);
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState("");
 
@@ -57,29 +74,38 @@ export default function AdminReviewScreen() {
     void load();
   }, [load]);
 
-  async function decide(change: ProductChange, decision: "confirm" | "cancel") {
-    if (decision === "cancel" && !note.trim()) {
-      setError("Escribe por qué no se aprueba.");
+  async function open(change: ProductChange) {
+    setChosen(change);
+    setDetail(null);
+    setDetailError("");
+    setDeclining(false);
+    setNote("");
+    try {
+      setDetail(await adminRequest<ChangeDetail>(`/admin/agestyles/product-changes/${change.id}`));
+    } catch (cause) {
+      setDetailError(adminError(cause, "No se pudo ver qué cambia. Vuelve a intentarlo."));
+    }
+  }
+
+  async function decide(change: ProductChange, decision: "approve" | "reject") {
+    if (decision === "reject" && !note.trim()) {
+      setDetailError("Escribe por qué no se aprueba: la tienda lo leerá.");
       return;
     }
-    setBusy(change.id);
-    setError("");
+    setBusy(decision);
+    setDetailError("");
     try {
-      await adminRequest(
-        `/admin/product-changes/${change.id}/${decision}`,
-        "POST",
-        decision === "cancel" ? { internal_note: note.trim() } : {},
-      );
+      await adminRequest(`/admin/agestyles/product-changes/${change.id}`, "POST", {
+        decision,
+        reason: note.trim(),
+      });
+      setChosen(null);
       setNotice(
-        decision === "confirm"
-          ? `«${change.product_title ?? "Producto"}» aprobado.`
-          : `«${change.product_title ?? "Producto"}» rechazado. El motivo queda guardado en la solicitud.`,
+        `«${change.product_title ?? "Producto"}» ${decision === "approve" ? "aprobado" : "rechazado"}. Hemos avisado a la tienda.`,
       );
-      setDeclining(null);
-      setNote("");
       await load();
     } catch (cause) {
-      setError(adminError(cause, "No se pudo guardar la decisión."));
+      setDetailError(serverMessage(cause, "No se pudo guardar la decisión."));
     } finally {
       setBusy("");
     }
@@ -103,7 +129,13 @@ export default function AdminReviewScreen() {
       {changes.length ? (
         <Section title={`Solicitudes (${changes.length})`}>
           {changes.map((change) => (
-            <View key={change.id} style={styles.row}>
+            <Pressable
+              key={change.id}
+              accessibilityRole="button"
+              accessibilityLabel={`${change.product_title ?? "Producto"}: ver qué cambia y decidir`}
+              onPress={() => void open(change)}
+              style={({ pressed }) => [styles.row, pressed && styles.pressed]}
+            >
               <View style={styles.thumb}>
                 {change.product_thumbnail ? (
                   <Image
@@ -125,59 +157,141 @@ export default function AdminReviewScreen() {
                 {change.external_note ? (
                   <Text style={styles.muted}>Nota: {change.external_note}</Text>
                 ) : null}
-                {declining === change.id ? (
-                  <View style={styles.decline}>
-                    <TextInput
-                      value={note}
-                      onChangeText={setNote}
-                      placeholder="Motivo del rechazo (p. ej., faltan fotos de la etiqueta)"
-                      placeholderTextColor={theme.muted}
-                      accessibilityLabel="Motivo del rechazo"
-                      style={styles.input}
-                    />
-                    <View style={styles.actions}>
-                      <Button
-                        title="Rechazar"
-                        variant="secondary"
-                        loading={busy === change.id}
-                        onPress={() => void decide(change, "cancel")}
-                      />
-                      <Pressable onPress={() => setDeclining(null)} accessibilityRole="button">
-                        <Text style={styles.link}>Cancelar</Text>
-                      </Pressable>
-                    </View>
-                  </View>
-                ) : null}
               </View>
-              {status === "pending" && declining !== change.id ? (
-                <View style={styles.side}>
-                  <Button
-                    title="Aprobar"
-                    loading={busy === change.id}
-                    onPress={() => void decide(change, "confirm")}
-                  />
-                  <Pressable
-                    onPress={() => {
-                      setDeclining(change.id);
-                      setNote("");
-                    }}
-                    accessibilityRole="button"
-                  >
-                    <Text style={styles.danger}>Rechazar</Text>
-                  </Pressable>
-                </View>
-              ) : null}
-            </View>
+              <Icon name="chevronRight" size={20} color={theme.muted} />
+            </Pressable>
           ))}
         </Section>
       ) : null}
+      <BottomSheet
+        visible={!!chosen}
+        onClose={() => setChosen(null)}
+        title={chosen?.product_title ?? "Solicitud"}
+        footer={
+          chosen ? (
+            declining ? (
+              <>
+                <Button
+                  title="Volver"
+                  variant="secondary"
+                  style={styles.grow}
+                  onPress={() => setDeclining(false)}
+                />
+                <Button
+                  title="Rechazar"
+                  variant="danger"
+                  loading={busy === "reject"}
+                  style={styles.grow}
+                  onPress={() => void decide(chosen, "reject")}
+                />
+              </>
+            ) : (
+              <>
+                <Button
+                  title="Rechazar"
+                  variant="secondary"
+                  disabled={!!busy}
+                  style={styles.grow}
+                  onPress={() => setDeclining(true)}
+                />
+                <Button
+                  title="Aprobar"
+                  loading={busy === "approve"}
+                  disabled={!detail}
+                  style={styles.grow}
+                  onPress={() => void decide(chosen, "approve")}
+                />
+              </>
+            )
+          ) : undefined
+        }
+      >
+        {chosen ? (
+          <>
+            <Text style={styles.muted}>
+              {chosen.seller_name ?? "Tienda"} · {CHANGE_TYPE[chosen.type] ?? "Solicitud"}
+              {chosen.created_at ? ` · ${shortDate(chosen.created_at)}` : ""}
+            </Text>
+            {detailError ? (
+              <Text accessibilityRole="alert" style={styles.danger}>
+                {detailError}
+              </Text>
+            ) : null}
+            {declining ? (
+              <TextInput
+                value={note}
+                onChangeText={setNote}
+                autoFocus
+                multiline
+                maxLength={500}
+                placeholder="Motivo, para que la tienda sepa qué corregir (p. ej., faltan fotos de la etiqueta)"
+                placeholderTextColor={theme.muted}
+                accessibilityLabel="Motivo del rechazo"
+                style={[styles.input, styles.reason]}
+              />
+            ) : null}
+            {!detail && !detailError ? (
+              <Text style={styles.muted}>Cargando los cambios…</Text>
+            ) : null}
+            {detail?.changes.map((line, index) => (
+              <View key={index} style={styles.change}>
+                <Text style={styles.rowTitle}>{line.label}</Text>
+                {line.photos_after || line.photos_before ? (
+                  <>
+                    <Photos label="Antes" urls={line.photos_before ?? []} />
+                    <Photos label="Después" urls={line.photos_after ?? []} />
+                  </>
+                ) : (
+                  <>
+                    {line.before ? <Text style={styles.before}>{line.before}</Text> : null}
+                    {line.after ? (
+                      <Text style={styles.after}>{line.after}</Text>
+                    ) : line.before ? null : (
+                      <Text style={styles.muted}>Vacío</Text>
+                    )}
+                  </>
+                )}
+              </View>
+            ))}
+            {detail && !detail.changes.length && detail.product ? (
+              <View style={styles.change}>
+                <Photos label="Fotos" urls={detail.product.photos} />
+                <Text style={styles.after}>{detail.product.description || "Sin descripción"}</Text>
+                {detail.product.variants.length ? (
+                  <Text style={styles.muted}>Variantes: {detail.product.variants.join(", ")}</Text>
+                ) : null}
+              </View>
+            ) : null}
+          </>
+        ) : null}
+      </BottomSheet>
     </OperationList>
+  );
+}
+
+function Photos({ label, urls }: { label: string; urls: string[] }) {
+  const theme = useBusinessTheme();
+  const styles = createStyles(theme);
+  return (
+    <View style={styles.photos}>
+      <Text style={styles.muted}>{urls.length ? label : `${label}: sin fotos`}</Text>
+      <View style={styles.photoRow}>
+        {urls.map((url) => (
+          <Image
+            key={url}
+            source={{ uri: mediaVariant(url, 400) }}
+            style={styles.photo}
+            resizeMode="cover"
+            accessibilityIgnoresInvertColors
+          />
+        ))}
+      </View>
+    </View>
   );
 }
 
 const createStyles = (theme: ReturnType<typeof useBusinessTheme>) =>
   StyleSheet.create({
-    toolbar: { marginBottom: 6 },
     notice: { color: theme.successText, fontSize: 14, lineHeight: 20, marginBottom: 12 },
     row: {
       minHeight: 76,
@@ -199,12 +313,27 @@ const createStyles = (theme: ReturnType<typeof useBusinessTheme>) =>
       justifyContent: "center",
     },
     flex: { flex: 1, gap: 3 },
-    side: { alignItems: "flex-end", gap: 8 },
+    pressed: { backgroundColor: theme.quietSurface },
+    grow: { flex: 1 },
     rowTitle: { color: theme.text, fontSize: 15, fontWeight: "600" },
     muted: { color: theme.muted, fontSize: 13, lineHeight: 18 },
-    link: { color: theme.action, fontSize: 14, fontWeight: "600" },
     danger: { color: theme.error, fontSize: 14, fontWeight: "600" },
-    decline: { gap: 8, marginTop: 8 },
-    actions: { flexDirection: "row", alignItems: "center", gap: 14 },
+    change: {
+      gap: 6,
+      paddingTop: 12,
+      borderTopColor: theme.border,
+      borderTopWidth: StyleSheet.hairlineWidth,
+    },
+    before: {
+      color: theme.muted,
+      fontSize: 15,
+      lineHeight: 21,
+      textDecorationLine: "line-through",
+    },
+    after: { color: theme.text, fontSize: 15, lineHeight: 21 },
+    photos: { gap: 6 },
+    photoRow: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
+    photo: { width: 76, height: 76, borderRadius: 10, backgroundColor: theme.quietSurface },
+    reason: { minHeight: 96, paddingTop: 12, textAlignVertical: "top" },
     input: theme.field,
   });

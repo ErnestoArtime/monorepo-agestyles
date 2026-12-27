@@ -135,6 +135,7 @@ export default function AdminCategoriesScreen() {
       <View style={styles.toolbar}>
         <PillGroup
           accessibilityLabel="Estado"
+          wrap
           value={status}
           onChange={setStatus}
           options={[

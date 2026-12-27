@@ -1,7 +1,7 @@
 import { explainError } from "@agestyles/api-client/error-cause";
 import { mediaVariant } from "@agestyles/api-client/media";
 import { useNotice } from "../hooks/use-notice";
-import { BottomSheet, Button, ConfirmDialog, PillGroup } from "@agestyles/ui-native";
+import { BottomSheet, Button, ConfirmDialog, PillGroup, useDialog } from "@agestyles/ui-native";
 import { Icon } from "@agestyles/icons";
 import { manipulateAsync, SaveFormat } from "expo-image-manipulator";
 import * as ImagePicker from "expo-image-picker";
@@ -117,6 +117,7 @@ export function HomeEditor({
   save: (content: HomeContent) => Promise<HomeContent>;
   upload: (form: FormData) => Promise<{ files: { id: string; url: string }[] }>;
 }) {
+  const dialog = useDialog();
   const theme = useBusinessTheme();
   const styles = createStyles(theme);
   const [canEdit, setCanEdit] = useState(true);
@@ -221,13 +222,16 @@ export function HomeEditor({
   }
 
   function applyBanner() {
+    // Over the open sheet: a line on the page behind it would not be seen.
+    const problem = (message: string) =>
+      void dialog.notify({ tone: "warning", title: "Falta algo en el banner", message });
     if (!editing) return;
-    if (!editing.title.trim()) return setError("Escribe el título del banner.");
-    if (!/^https:\/\//.test(editing.image_url)) return setError("Sube una imagen para el banner.");
+    if (!editing.title.trim()) return problem("Escribe el título del banner.");
+    if (!/^https:\/\//.test(editing.image_url)) return problem("Sube una imagen para el banner.");
     if (editing.link.kind !== "none" && !editing.link.value)
-      return setError("Elige a dónde lleva el banner.");
+      return problem("Elige a dónde lleva el banner.");
     if (editing.link.kind === "url" && !/^https:\/\//.test(editing.link.value ?? ""))
-      return setError("La página web debe empezar por https://.");
+      return problem("La página web debe empezar por https://.");
     setError("");
     const exists = content.banners.some((banner) => banner.id === editing.id);
     change({

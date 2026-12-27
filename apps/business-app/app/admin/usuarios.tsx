@@ -388,6 +388,7 @@ export default function AdminUsersScreen() {
               ) : (
                 <PillGroup
                   accessibilityLabel={`Rol en ${store.seller_name}`}
+                  wrap
                   value={store.role_id}
                   onChange={(role) =>
                     role !== store.role_id &&
@@ -423,6 +424,7 @@ export default function AdminUsersScreen() {
               <>
                 <PillGroup
                   accessibilityLabel="Rol en la tienda"
+                  wrap
                   value={addRole}
                   onChange={setAddRole}
                   options={STORE_ROLES}

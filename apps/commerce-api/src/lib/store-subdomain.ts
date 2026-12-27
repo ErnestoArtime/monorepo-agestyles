@@ -178,7 +178,7 @@ export async function decideSubdomain(
   scope: Scope,
   sellerId: string,
   body: unknown,
-): Promise<void> {
+): Promise<{ name: string; approved: boolean; reason: string | null }> {
   const { parseSubdomainDecision, readSubdomain, subdomainConflicts } = await loadRules();
   const decision = await invalid(() => parseSubdomainDecision(body));
   const seller = await findSeller(scope, sellerId);
@@ -200,6 +200,11 @@ export async function decideSubdomain(
     reason: decision.reason,
     decided_at: new Date().toISOString(),
   });
+  return {
+    name: record.requested,
+    approved: decision.decision === "approve",
+    reason: decision.reason ?? null,
+  };
 }
 
 /**
