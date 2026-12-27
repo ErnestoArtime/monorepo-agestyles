@@ -105,7 +105,9 @@ test("a private place never reaches the public metadata, and its team still read
     location_public: false,
   });
   const stored = storedStoreInfo("sel_ABC", own);
-  assert.doesNotMatch(JSON.stringify(stored), /Calle 26|DHL|23\.14|82\.38/);
+  // Three letters like DHL can occur by chance in the encoded private field.
+  assert.doesNotMatch(JSON.stringify(stored), /Calle 26|Al lado del DHL|23\.14|82\.38/);
+  assert.equal(stored.address.reference, null);
   assert.equal(stored.address.area, "Miramar");
   assert.deepEqual(await fullStoreInfo("sel_ABC", stored), own);
 
