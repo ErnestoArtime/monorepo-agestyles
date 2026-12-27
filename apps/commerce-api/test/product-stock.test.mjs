@@ -11,6 +11,12 @@ const hooks = registerHooks({
       specifier.endsWith("/record-inventory-movement")
     )
       return next(specifier + ".ts", context);
+    // Creating a store's warehouse needs the whole of Medusa; these stores already have one.
+    if (specifier.endsWith("/store-warehouse"))
+      return {
+        shortCircuit: true,
+        url: 'data:text/javascript,export const ensureStoreWarehouse=async()=>({id:"own",name:"Almacén"})',
+      };
     return next(specifier, context);
   },
 });
