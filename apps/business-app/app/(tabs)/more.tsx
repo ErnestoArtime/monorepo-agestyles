@@ -1,3 +1,4 @@
+import { StoreAvatar } from "../../components/store-avatar";
 import { palette, colors } from "@agestyles/design-tokens";
 import { useEffect, useState } from "react";
 import { useOptionalNotifications } from "@agestyles/features-notifications";
@@ -90,9 +91,7 @@ export default function MoreScreen() {
     >
       {seller ? (
         <View style={styles.identity}>
-          <View style={styles.storeIcon}>
-            <Icon name="store" color={theme.action} size={22} />
-          </View>
+          <StoreAvatar name={seller.name} logo={seller.logo} size={42} />
           <View style={{ flex: 1 }}>
             <Text style={styles.shop}>{seller.name}</Text>
             <Text style={styles.role}>{role}</Text>
@@ -112,9 +111,7 @@ export default function MoreScreen() {
                 style={({ pressed }) => [styles.choice, pressed && { opacity: 0.65 }]}
                 accessibilityRole="button"
               >
-                <View style={styles.storeIcon}>
-                  <Icon name="store" color={theme.action} size={20} />
-                </View>
+                <StoreAvatar name={item.name} logo={item.logo} size={38} />
                 <View style={{ flex: 1 }}>
                   <Text style={styles.choiceTitle}>{item.name}</Text>
                   <Text style={styles.choiceSub}>
@@ -328,14 +325,6 @@ const createStyles = (theme: ReturnType<typeof useBusinessTheme>) =>
       gap: 12,
       borderBottomColor: theme.border,
       borderBottomWidth: StyleSheet.hairlineWidth,
-    },
-    storeIcon: {
-      width: 38,
-      height: 38,
-      borderRadius: 11,
-      backgroundColor: theme.quietSurface,
-      alignItems: "center",
-      justifyContent: "center",
     },
     choiceTitle: { color: theme.text, fontSize: 14, fontWeight: "500" },
     choiceSub: { color: theme.muted, fontSize: 12, marginTop: 3 },

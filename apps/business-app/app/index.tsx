@@ -1,3 +1,4 @@
+import { StoreAvatar } from "../components/store-avatar";
 import { errorCause, explainError } from "@agestyles/api-client/error-cause";
 import { useAndroidTracking } from "@agestyles/ui-native";
 import { AndroidAppLink } from "@agestyles/buyer-experience/components/android-app-link";
@@ -89,9 +90,7 @@ export default function EntryScreen() {
             style={({ pressed }) => [styles.seller, pressed && styles.pressed]}
             accessibilityRole="button"
           >
-            <View style={styles.sellerIcon}>
-              <Icon name="store" size={20} color={theme.action} />
-            </View>
+            <StoreAvatar name={item.name} logo={item.logo} size={42} />
             <View style={styles.sellerInfo}>
               <Text style={styles.sellerName}>{item.name}</Text>
               <Text style={styles.muted}>
@@ -239,14 +238,6 @@ const createStyles = (theme: ReturnType<typeof useBusinessTheme>, tracking: numb
       alignItems: "center",
       gap: 14,
       marginBottom: 10,
-    },
-    sellerIcon: {
-      width: 42,
-      height: 42,
-      borderRadius: 12,
-      backgroundColor: theme.quietSurface,
-      alignItems: "center",
-      justifyContent: "center",
     },
     sellerInfo: { flex: 1, gap: 4 },
     sellerName: { color: theme.text, letterSpacing: tracking, fontSize: 16, fontWeight: "600" },

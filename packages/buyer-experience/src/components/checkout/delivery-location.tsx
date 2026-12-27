@@ -1,4 +1,9 @@
-import { findMunicipality } from "@agestyles/api-client/havana";
+import {
+  inHavana,
+  lookupPlaces,
+  placeMunicipality,
+  type Place,
+} from "@agestyles/api-client/places";
 import { Button, MapPicker, currentPosition, useToast, type MapPoint } from "@agestyles/ui-native";
 import { useEffect, useRef, useState } from "react";
 import { Pressable, Text, View } from "react-native";
@@ -7,31 +12,15 @@ import { Colors } from "../../constants/theme";
 import { useColorScheme } from "../../hooks/use-color-scheme";
 import { deliveryPinDecision, isCurrentDeliveryDraft } from "../../lib/delivery-pin";
 
-type Place = MapPoint & { label: string; area: string; street?: string };
 type Candidate = {
   point: MapPoint;
   before: { address: string; city: string };
   mismatch?: { area: string; label: string };
 };
 
-async function lookup(
-  body: { query: string; area?: string } | { point: MapPoint },
-  signal: AbortSignal,
-) {
-  const data = await sdk.client.fetch<{ places: Place[] }>("/store/agestyles/delivery-location", {
-    method: "POST",
-    body,
-    signal,
-  });
-  if (!Array.isArray(data.places)) throw new Error("Dirección no disponible");
-  return data.places.filter(
-    (p) => municipality(p.area) && Number.isFinite(p.lat) && Number.isFinite(p.lng),
-  );
-}
-
-function municipality(area?: string) {
-  return findMunicipality(area?.replace(/^La Habana del Este$/i, "Habana del Este"));
-}
+const lookup = (body: Parameters<typeof lookupPlaces>[1], signal: AbortSignal) =>
+  lookupPlaces(sdk.client, body, signal);
+const municipality = placeMunicipality;
 
 export function DeliveryLocation({
   address,
@@ -113,7 +102,7 @@ export function DeliveryLocation({
     setSearch("");
     // Remove any previously quoted point immediately. A preview pin is not a delivery point.
     onLocationChange(null);
-    if (point.lat < 22.9 || point.lat > 23.25 || point.lng < -82.65 || point.lng > -82.0) {
+    if (!inHavana(point)) {
       setCandidate(null);
       setHint("El punto está fuera del área de entrega de La Habana.");
       return;

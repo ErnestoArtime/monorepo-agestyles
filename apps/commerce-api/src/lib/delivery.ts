@@ -10,6 +10,7 @@ import type {
 import type { CartDelivery } from "./delivery-quote";
 import { loadDeliveryRules } from "./delivery-quote";
 import { readStoreCurrency } from "./store-currency";
+import { fullStoreInfo } from "./store-info";
 
 /**
  * AG-77: delivery prices. The marketplace settings live in the base store's metadata and a
@@ -92,10 +93,11 @@ const storedDelivery = (seller: Row | undefined): StoreDelivery => ({
   ...((seller?.metadata?.[KEY] as Partial<StoreDelivery> | undefined) ?? {}),
 });
 
-/** The store's map point, from its public information (AG-55). */
+/** The store's map point (AG-55), also when buyers do not see it (AG-178). */
 async function storeOrigin(seller: Row | undefined) {
-  const info = seller?.metadata?.agestyles_info as { location?: unknown } | undefined;
-  return (await loadDeliveryRules()).validPoint(info?.location);
+  if (!seller) return null;
+  const info = await fullStoreInfo(seller.id, seller.metadata?.agestyles_info);
+  return (await loadDeliveryRules()).validPoint(info.location);
 }
 
 export async function readStoreDelivery(scope: Scope, sellerId: string) {

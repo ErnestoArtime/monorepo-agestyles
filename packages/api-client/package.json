@@ -23,6 +23,7 @@
     "./restock-alerts": "./src/restock-alerts.ts",
     "./media": "./src/media.ts",
     "./havana": "./src/havana.ts",
+    "./places": "./src/places.ts",
     "./delivery": "./src/delivery.ts",
     "./store-directory": "./src/store-directory.ts",
     "./sales-mode": "./src/sales-mode.ts",

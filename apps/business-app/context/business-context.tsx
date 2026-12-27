@@ -14,7 +14,13 @@ import { toFetcher } from "../lib/notifications";
 import { useAdmin } from "./admin-context";
 import { buyerSdk } from "./buyer-actor";
 
-export type Seller = { id: string; name: string; handle: string; role_id?: string };
+export type Seller = {
+  id: string;
+  name: string;
+  handle: string;
+  role_id?: string;
+  logo?: string | null;
+};
 type Permission = "view" | "edit" | "manage" | "none";
 type Member = {
   id: string;
@@ -199,6 +205,7 @@ export function BusinessProvider({ children }: { children: React.ReactNode }) {
         id: entry.seller?.id ?? entry.seller_id,
         name: entry.seller?.name ?? entry.seller?.handle ?? "Tienda",
         handle: entry.seller?.handle ?? "",
+        logo: entry.seller?.logo ?? null,
         role_id: entry.role_id,
       }))
       .filter((entry: Seller) => Boolean(entry.id));

@@ -28,6 +28,7 @@ import { productStatusLabel } from "../lib/status-labels";
 import {
   canAddDefaultVariant,
   deriveVariantAxes,
+  hasEveryCombination,
   hasVariantCombination,
   type VariantAxis,
 } from "../lib/variant-options";
@@ -512,6 +513,11 @@ function AddVariant({
         setError("Este producto no tiene opciones, como talla o color, para añadir otra variante.");
         return;
       }
+      if (hasEveryCombination(variants, found)) {
+        const names = found.map((axis) => axis.title.toLocaleLowerCase("es")).join(" y ");
+        setError(`Este producto ya tiene todas sus combinaciones de ${names}.`);
+        return;
+      }
       setExisting(variants);
       setAxes(found);
       setOptions({});
@@ -724,6 +730,7 @@ const createStyles = (theme: ReturnType<typeof useBusinessTheme>) =>
     textAction: { minHeight: 44, flexDirection: "row", alignItems: "center", gap: 6 },
     link: { color: theme.action, fontSize: 14, fontWeight: "600" },
     dim: { opacity: 0.5 },
-    footer: { gap: 10 },
+    // The sheet lays its footer out in a row: without flex the buttons get no width.
+    footer: { flex: 1, gap: 10 },
     footerActions: { flexDirection: "row", gap: 10 },
   });

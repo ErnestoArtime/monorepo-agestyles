@@ -1,3 +1,4 @@
+import { StoreAvatar } from "./store-avatar";
 import { AppVersion } from "@agestyles/app-updates";
 // REVISIÓN PRECISA (2026-11-22, commit deb0e37 del monorepo):
 // Este archivo es el sidebar REAL de Negocio. NO es Next.js ni Tailwind:
@@ -476,6 +477,7 @@ export function WebSidebar({
             hovered && { backgroundColor: theme.selectedSurface },
           ]}
         >
+          <StoreAvatar name={seller.name} logo={seller.logo} size={34} />
           <View style={styles.flex}>
             <Text style={styles.storeName} numberOfLines={1}>
               {seller?.name ?? "Tienda"}

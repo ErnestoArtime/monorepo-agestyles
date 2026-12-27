@@ -174,6 +174,22 @@ export function ProductPhotoEditor({
     }
   }
 
+  // The frame takes the shape of the photo, so its actions stay on it and not on empty margins.
+  const [ratio, setRatio] = useState(1);
+  useEffect(() => {
+    if (!current) return;
+    let active = true;
+    Image.getSize(
+      mediaVariant(current, 800) ?? current,
+      (width, height) => {
+        if (active && width && height) setRatio(Math.min(1.6, Math.max(0.75, width / height)));
+      },
+      () => undefined,
+    );
+    return () => {
+      active = false;
+    };
+  }, [current]);
   const isCover = current === photos[0]?.url;
   const actions: { icon: IconName; label: string; onPress: () => void }[] = current
     ? [
@@ -203,50 +219,53 @@ export function ProductPhotoEditor({
   return (
     <View style={styles.section}>
       {current ? (
-        <View style={styles.photo}>
-          <Image
-            source={{ uri: mediaVariant(current, 800) }}
-            resizeMode="contain"
-            style={StyleSheet.absoluteFill}
-            accessibilityLabel="Foto del producto"
-          />
-          {!preview && original ? (
-            <Pressable
-              onPress={() =>
-                apply([
-                  ...photos.filter((photo) => photo.url === current),
-                  ...photos.filter((photo) => photo.url !== current),
-                ])
-              }
-              disabled={isCover || locked}
-              accessibilityRole="button"
-              accessibilityState={{ disabled: isCover || locked, selected: isCover }}
-              style={styles.cover}
-            >
-              {isCover ? <Icon name="check" size={16} color={palette.white} /> : null}
-              <Text style={styles.coverText}>{isCover ? "Portada" : "Usar de portada"}</Text>
-            </Pressable>
-          ) : null}
-          <View style={styles.photoActions}>
-            {actions.map(({ icon, label, onPress }) => {
-              const inactive = working || (icon === "trash" && locked);
-              return (
-                <Pressable
-                  key={icon}
-                  onPress={onPress}
-                  disabled={inactive}
-                  accessibilityRole="button"
-                  accessibilityLabel={label}
-                  accessibilityState={{ disabled: inactive }}
-                  style={({ pressed }) => [
-                    styles.photoAction,
-                    (pressed || inactive) && { opacity: 0.6 },
-                  ]}
-                >
-                  <Icon name={icon} size={20} color={palette.white} />
-                </Pressable>
-              );
-            })}
+        // The frame is inside its own box: Yoga ignores maxWidth when it works out aspectRatio.
+        <View style={styles.photoBox}>
+          <View style={[styles.photo, { aspectRatio: ratio }]}>
+            <Image
+              source={{ uri: mediaVariant(current, 800) }}
+              resizeMode="contain"
+              style={StyleSheet.absoluteFill}
+              accessibilityLabel="Foto del producto"
+            />
+            {!preview && original ? (
+              <Pressable
+                onPress={() =>
+                  apply([
+                    ...photos.filter((photo) => photo.url === current),
+                    ...photos.filter((photo) => photo.url !== current),
+                  ])
+                }
+                disabled={isCover || locked}
+                accessibilityRole="button"
+                accessibilityState={{ disabled: isCover || locked, selected: isCover }}
+                style={styles.cover}
+              >
+                {isCover ? <Icon name="check" size={16} color={palette.white} /> : null}
+                <Text style={styles.coverText}>{isCover ? "Portada" : "Usar de portada"}</Text>
+              </Pressable>
+            ) : null}
+            <View style={styles.photoActions}>
+              {actions.map(({ icon, label, onPress }) => {
+                const inactive = working || (icon === "trash" && locked);
+                return (
+                  <Pressable
+                    key={icon}
+                    onPress={onPress}
+                    disabled={inactive}
+                    accessibilityRole="button"
+                    accessibilityLabel={label}
+                    accessibilityState={{ disabled: inactive }}
+                    style={({ pressed }) => [
+                      styles.photoAction,
+                      (pressed || inactive) && { opacity: 0.6 },
+                    ]}
+                  >
+                    <Icon name={icon} size={20} color={palette.white} />
+                  </Pressable>
+                );
+              })}
+            </View>
           </View>
         </View>
       ) : !failure ? (
@@ -329,14 +348,8 @@ export function ProductPhotoEditor({
 const styles = StyleSheet.create({
   section: { gap: 10 },
   hint: { fontSize: 13, lineHeight: 18 },
-  photo: {
-    width: "100%",
-    maxWidth: 320,
-    aspectRatio: 1,
-    alignSelf: "center",
-    borderRadius: 14,
-    overflow: "hidden",
-  },
+  photoBox: { width: "100%", maxWidth: 320, alignSelf: "center" },
+  photo: { width: "100%", borderRadius: 14, overflow: "hidden" },
   photoActions: { position: "absolute", right: 8, bottom: 8, flexDirection: "row", gap: 8 },
   // Dark disc in both themes: the icons sit on photos of any colour.
   photoAction: {

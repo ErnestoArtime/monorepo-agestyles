@@ -17,5 +17,8 @@ export async function POST(req: CommissionRequest, res: MedusaResponse) {
   const actor = await resolveCommissionActor(req);
   requireManager(actor);
   const info = await parseInfoBody(req.body);
-  res.json({ info: await writeSellerInfo(req.scope, actor.sellerId, info), can_edit: true });
+  res.json({
+    info: await writeSellerInfo(req.scope, actor.sellerId, info, req.body),
+    can_edit: true,
+  });
 }

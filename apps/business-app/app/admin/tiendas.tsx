@@ -1,4 +1,4 @@
-import { Icon } from "@agestyles/icons";
+import { StoreAvatar } from "../../components/store-avatar";
 import { ManagementPanel, ResponsiveManagementList } from "../../components/management-list";
 import { useNotice } from "../../hooks/use-notice";
 import { useResponsive } from "../../hooks/use-responsive";
@@ -25,6 +25,7 @@ type Store = {
   name: string;
   description?: string | null;
   handle: string;
+  logo?: string | null;
   email?: string | null;
   phone?: string | null;
   status: string;
@@ -103,7 +104,7 @@ export default function AdminStoresScreen() {
     setError("");
     try {
       const data = await adminRequest<{ sellers: Store[] }>(
-        "/admin/sellers?limit=200&order=-created_at&fields=id,name,description,handle,email,phone,status,status_reason,created_at",
+        "/admin/sellers?limit=200&order=-created_at&fields=id,name,description,handle,logo,email,phone,status,status_reason,created_at",
       );
       setStores(data.sellers ?? []);
     } catch (cause) {
@@ -288,10 +289,13 @@ export default function AdminStoresScreen() {
               label: "Tienda",
               width: "31%",
               render: (store) => (
-                <>
-                  {store.name}
-                  <span className="ag-cell-detail">@{store.handle}</span>
-                </>
+                <View style={styles.storeName}>
+                  <StoreAvatar name={store.name} logo={store.logo} size={36} />
+                  <span>
+                    {store.name}
+                    <span className="ag-cell-detail">@{store.handle}</span>
+                  </span>
+                </View>
               ),
             },
             {
@@ -335,15 +339,19 @@ export default function AdminStoresScreen() {
                   >
                     <View style={[styles.cardTop, largeText && styles.cardTopStacked]}>
                       <View style={styles.storeName}>
-                        <Icon name="store" size={19} color={theme.action} />
-                        <Text style={styles.cardTitle}>{store.name}</Text>
+                        <StoreAvatar name={store.name} logo={store.logo} />
+                        <View style={styles.storeText}>
+                          <Text style={styles.cardTitle}>{store.name}</Text>
+                          <Text style={styles.muted} numberOfLines={1}>
+                            @{store.handle}
+                          </Text>
+                          {store.created_at ? (
+                            <Text style={styles.muted}>Desde {shortDate(store.created_at)}</Text>
+                          ) : null}
+                        </View>
                       </View>
                       <StatusBadge label={status.label} tone={status.tone} />
                     </View>
-                    <Text style={styles.muted}>
-                      @{store.handle}
-                      {store.created_at ? ` · desde ${shortDate(store.created_at)}` : ""}
-                    </Text>
                   </Card>
                 );
               })}
@@ -562,6 +570,7 @@ const createStyles = (theme: ReturnType<typeof useBusinessTheme>) =>
   StyleSheet.create({
     toolbar: { gap: 12, marginBottom: 14 },
     notice: { color: theme.successText, fontSize: 14, lineHeight: 20, marginBottom: 12 },
+    storeText: { flex: 1, minWidth: 0, gap: 2 },
     storeName: { flexDirection: "row", alignItems: "center", gap: 9, flexShrink: 1 },
     cardTop: {
       flexDirection: "row",

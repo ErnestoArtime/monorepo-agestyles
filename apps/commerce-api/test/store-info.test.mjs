@@ -1,10 +1,12 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
+  fullStoreInfo,
   isSellerId,
   parseInfoBody,
   readPublicInfo,
   readSellerInfo,
+  storedStoreInfo,
 } from "../src/lib/store-info.ts";
 
 const info = {
@@ -92,4 +94,36 @@ test("the WhatsApp already used by the order links pre-fills the information", a
     seller({ metadata: { whatsapp_phone: "111", agestyles_info: { whatsapp: "+34600111222" } } }),
   ]);
   assert.equal((await readSellerInfo(both, "sel_ABC")).whatsapp, "+34600111222");
+});
+
+test("a private place never reaches the public metadata, and its team still reads it", async () => {
+  process.env.JWT_SECRET = "secreto-de-prueba";
+  const own = await parseInfoBody({
+    ...info,
+    address: { ...info.address, reference: "Al lado del DHL" },
+    location: { lat: 23.144444, lng: -82.386549 },
+    location_public: false,
+  });
+  const stored = storedStoreInfo("sel_ABC", own);
+  assert.doesNotMatch(JSON.stringify(stored), /Calle 26|DHL|23\.14|82\.38/);
+  assert.equal(stored.address.area, "Miramar");
+  assert.deepEqual(await fullStoreInfo("sel_ABC", stored), own);
+
+  const scope = scopeWith([seller({ metadata: { agestyles_info: stored } })]);
+  const seen = (await readPublicInfo(scope, { sellerId: "sel_ABC" }))?.info;
+  assert.equal(seen?.location, null);
+  assert.equal(seen?.address.line, null);
+  assert.equal("private_place" in seen, false);
+  assert.equal((await readSellerInfo(scope, "sel_ABC")).address.line, "Calle 26 #102A");
+
+  // Copied to another store, or with another secret, it opens nothing.
+  assert.equal((await fullStoreInfo("sel_OTRA", stored)).location, null);
+  process.env.JWT_SECRET = "otro";
+  assert.equal((await fullStoreInfo("sel_ABC", stored)).location, null);
+});
+
+test("a store that shows its place keeps it readable, as before", async () => {
+  const own = await parseInfoBody({ ...info, location: { lat: 23.1, lng: -82.3 } });
+  assert.equal(own.location_public, true);
+  assert.equal(storedStoreInfo("sel_ABC", own), own);
 });

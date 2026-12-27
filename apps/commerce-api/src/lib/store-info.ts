@@ -1,3 +1,4 @@
+import { createCipheriv, createDecipheriv, hkdfSync, randomBytes } from "node:crypto";
 import type { MedusaContainer } from "@medusajs/framework/types";
 import { ContainerRegistrationKeys, MedusaError } from "@medusajs/framework/utils";
 import { updateSellersWorkflow } from "@mercurjs/core/workflows";
@@ -52,6 +53,74 @@ async function findSeller(
 }
 
 /**
+ * AG-178: Mercur publishes the whole seller metadata at `/store/sellers`, so hiding the place on
+ * screen would not hide it. When the store keeps it private, the point, the street and the
+ * reference are stored encrypted (AES-256-GCM, key derived from JWT_SECRET) and every public
+ * reader finds only the municipality. If the secret is ever rotated, the store marks it again.
+ */
+type PrivatePlace = {
+  location: StoreInfo["location"];
+  line: string | null;
+  reference: string | null;
+};
+const placeKey = () => {
+  const secret = process.env.JWT_SECRET;
+  if (!secret) throw new Error("JWT_SECRET is required to keep a store's place private.");
+  return Buffer.from(hkdfSync("sha256", secret, "", "agestyles-store-place", 32));
+};
+
+function sealPlace(sellerId: string, place: PrivatePlace): string {
+  const iv = randomBytes(12);
+  const cipher = createCipheriv("aes-256-gcm", placeKey(), iv).setAAD(Buffer.from(sellerId));
+  const data = Buffer.concat([cipher.update(JSON.stringify(place), "utf8"), cipher.final()]);
+  return Buffer.concat([iv, cipher.getAuthTag(), data]).toString("base64");
+}
+
+function openPlace(sellerId: string, sealed: unknown): PrivatePlace | null {
+  if (typeof sealed !== "string") return null;
+  try {
+    const raw = Buffer.from(sealed, "base64");
+    const decipher = createDecipheriv("aes-256-gcm", placeKey(), raw.subarray(0, 12))
+      .setAAD(Buffer.from(sellerId))
+      .setAuthTag(raw.subarray(12, 28));
+    const text = Buffer.concat([decipher.update(raw.subarray(28)), decipher.final()]);
+    return JSON.parse(text.toString("utf8")) as PrivatePlace;
+  } catch {
+    return null;
+  }
+}
+
+/** The stored information with its private place, for the store's team and the delivery price. */
+export async function fullStoreInfo(sellerId: string, stored: unknown): Promise<StoreInfo> {
+  const info = (await loadRules()).readStoreInfo(stored);
+  if (info.location_public) return info;
+  const place = openPlace(sellerId, (stored as { private_place?: unknown }).private_place);
+  return place
+    ? {
+        ...info,
+        location: place.location,
+        address: { ...info.address, line: place.line, reference: place.reference },
+      }
+    : info;
+}
+
+/** What is written in the (public) metadata. */
+export function storedStoreInfo(sellerId: string, info: StoreInfo) {
+  if (info.location_public) return info;
+  const { location, address } = info;
+  return {
+    ...info,
+    location: null,
+    address: { ...address, line: null, reference: null },
+    private_place: sealPlace(sellerId, {
+      location,
+      line: address.line,
+      reference: address.reference,
+    }),
+  };
+}
+
+/**
  * `metadata.whatsapp_phone` already feeds the WhatsApp links of orders (public through
  * `/store/sellers`). The information's WhatsApp is the same number: it is kept in sync on write,
  * and an existing one pre-fills the editor and the public page.
@@ -82,18 +151,29 @@ export async function parseInfoBody(body: unknown): Promise<StoreInfo> {
 export async function readSellerInfo(scope: Scope, sellerId: string): Promise<StoreInfo> {
   const seller = await findSeller(scope, { id: sellerId });
   if (!seller) throw new MedusaError(MedusaError.Types.NOT_FOUND, "Store not found.");
-  const info = (await loadRules()).readStoreInfo(seller.metadata?.[KEY]);
+  const info = await fullStoreInfo(sellerId, seller.metadata?.[KEY]);
   return withLegacyWhatsapp(info, seller.metadata);
 }
 
 export async function writeSellerInfo(
   scope: Scope,
   sellerId: string,
-  info: StoreInfo,
+  parsed: StoreInfo,
+  body?: unknown,
 ): Promise<StoreInfo> {
   const seller = await findSeller(scope, { id: sellerId });
   if (!seller) throw new MedusaError(MedusaError.Types.NOT_FOUND, "Store not found.");
-  const metadata: Record<string, unknown> = { ...(seller.metadata ?? {}), [KEY]: info };
+  // Apps from before AG-178 do not send the choice: saving from one must not publish the place.
+  const chosen = typeof (body as { location_public?: unknown } | null)?.location_public;
+  const stored = seller.metadata?.[KEY] as { location_public?: unknown } | undefined;
+  const info =
+    chosen === "undefined" && stored?.location_public === false
+      ? { ...parsed, location_public: false }
+      : parsed;
+  const metadata: Record<string, unknown> = {
+    ...(seller.metadata ?? {}),
+    [KEY]: storedStoreInfo(sellerId, info),
+  };
   if (info.whatsapp) metadata[LEGACY_WHATSAPP] = info.whatsapp;
   else delete metadata[LEGACY_WHATSAPP];
   await updateSellersWorkflow(scope as MedusaContainer).run({

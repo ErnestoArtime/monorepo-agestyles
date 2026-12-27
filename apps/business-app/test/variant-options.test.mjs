@@ -3,6 +3,7 @@ import test from "node:test";
 import {
   canAddDefaultVariant,
   deriveVariantAxes,
+  hasEveryCombination,
   hasVariantCombination,
 } from "../lib/variant-options.ts";
 
@@ -24,7 +25,7 @@ test("derives sorted option axes and unique values from existing variants", () =
 
   assert.deepEqual(axes, [
     { title: "Color", values: ["Azul"] },
-    { title: "Talla", values: ["M", "S"] },
+    { title: "Talla", values: ["S", "M"] },
   ]);
 });
 
@@ -45,4 +46,14 @@ test("detects an existing combination independent of option order", () => {
 test("allows one default variant only when a product has no variants", () => {
   assert.equal(canAddDefaultVariant([]), true);
   assert.equal(canAddDefaultVariant([{ options: [] }]), false);
+});
+
+test("sizes go from small to large and a full product offers no combination", () => {
+  const variants = ["XL", "S", "L", "M"].map((value) => ({
+    options: [{ value, option: { title: "Talla" } }],
+  }));
+  const axes = deriveVariantAxes(variants);
+  assert.deepEqual(axes[0].values, ["S", "M", "L", "XL"]);
+  assert.equal(hasEveryCombination(variants, axes), true);
+  assert.equal(hasEveryCombination(variants.slice(1), axes), false);
 });

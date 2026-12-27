@@ -9,16 +9,15 @@ import {
   type SocialKey,
   type StoreInfo,
 } from "@agestyles/api-client/store-info";
-import { HAVANA_MUNICIPALITIES } from "@agestyles/api-client/havana";
 import { useNotice } from "../hooks/use-notice";
-import { AppSwitch, Button, ComboBox, MapPicker, useToast } from "@agestyles/ui-native";
+import { AppSwitch, Button } from "@agestyles/ui-native";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Linking, StyleSheet, Text, TextInput, View, type KeyboardTypeOptions } from "react-native";
+import { StyleSheet, Text, TextInput, View, type KeyboardTypeOptions } from "react-native";
 import { OperationList, Section } from "./operation-list";
+import { StoreAddressFields } from "./store-address-fields";
 import { useBusinessTheme, type BusinessTheme } from "../hooks/use-business-theme";
 import { useResponsive } from "../hooks/use-responsive";
 import { serverMessage } from "../lib/admin";
-import { currentPosition } from "../lib/geolocate";
 
 /**
  * «Información de la tienda» (AG-55): how the store serves orders, how to reach it, where it is,
@@ -46,6 +45,7 @@ type Draft = {
   reference: string;
   lat: string;
   lng: string;
+  locationPublic: boolean;
   publishHours: boolean;
   hours: DayHours[];
   socials: Record<SocialKey, string>;
@@ -64,6 +64,7 @@ const toDraft = (info: StoreInfo): Draft => ({
   reference: info.address.reference ?? "",
   lat: info.location ? String(info.location.lat) : "",
   lng: info.location ? String(info.location.lng) : "",
+  locationPublic: info.location_public !== false,
   publishHours: info.hours !== null,
   hours: info.hours ?? defaultHours(),
   socials: Object.fromEntries(
@@ -88,6 +89,7 @@ const toPayload = (draft: Draft, timezone: string) => ({
     reference: draft.reference,
   },
   location: draft.lat.trim() || draft.lng.trim() ? { lat: draft.lat, lng: draft.lng } : null,
+  location_public: draft.locationPublic,
   hours: draft.publishHours ? draft.hours : null,
   timezone,
   socials: draft.socials,
@@ -186,7 +188,6 @@ export function StoreInfoEditor({ title, subtitle, backLabel, load, save }: Stor
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useNotice();
-  const toast = useToast();
   const [dirty, setDirty] = useState(false);
 
   const refresh = useCallback(async () => {
@@ -228,46 +229,13 @@ export function StoreInfoEditor({ title, subtitle, backLabel, load, save }: Stor
       const result = await save(toPayload(draft, timezone));
       setDraft(toDraft(result.info));
       setDirty(false);
-      setNotice("Información guardada. Ya se ve en la Tienda y en el Catálogo.");
+      setNotice("Información guardada. Ya se ve en la Tienda.");
     } catch (cause) {
       setError(serverMessage(cause, "No se pudo guardar la información. Inténtalo de nuevo."));
     } finally {
       setSaving(false);
     }
   }
-
-  async function locateStore() {
-    const result = await currentPosition();
-    if (result.ok) {
-      setDraft((current) => ({
-        ...current,
-        lat: result.lat.toFixed(6),
-        lng: result.lng.toFixed(6),
-      }));
-      setDirty(true);
-      toast.show("Ubicación actual colocada en el mapa.", "success");
-      return;
-    }
-    toast.show(
-      result.reason === "unavailable"
-        ? "No se pudo obtener la ubicación. Elígela en el mapa."
-        : result.reason === "blocked"
-          ? "El permiso de ubicación está bloqueado. Actívalo en los ajustes."
-          : "Necesitamos el permiso de ubicación para usar tu posición.",
-      "error",
-      result.reason === "blocked"
-        ? { label: "Ajustes", onPress: () => void Linking.openSettings().catch(() => undefined) }
-        : { label: "Reintentar", onPress: () => void locateStore() },
-    );
-  }
-
-  const mapPoint = useMemo(() => {
-    const lat = Number(draft.lat);
-    const lng = Number(draft.lng);
-    return draft.lat && draft.lng && Number.isFinite(lat) && Number.isFinite(lng)
-      ? { lat, lng }
-      : null;
-  }, [draft.lat, draft.lng]);
 
   const preview = useMemo(() => {
     if (!draft.publishHours) return null;
@@ -376,98 +344,15 @@ export function StoreInfoEditor({ title, subtitle, backLabel, load, save }: Stor
 
   const direccion = (
     <Section icon="mapPin" title="Dirección y ubicación">
-      <View style={styles.block}>
-        <Field
-          {...common}
-          label="Calle y número"
-          value={draft.line}
-          placeholder="Calle 26 #102A e/ 1ra y 3ra"
-          onChangeText={(value) => change("line", value)}
-        />
-        <View style={styles.twoColumns}>
-          <View style={styles.flex}>
-            <View style={styles.field}>
-              <Text style={styles.label}>Municipio o barrio</Text>
-              <ComboBox
-                value={draft.area}
-                onChange={(value) => change("area", value)}
-                options={HAVANA_MUNICIPALITIES}
-                placeholder="Buscar"
-                accessibilityLabel="Municipio o barrio"
-                inputStyle={[styles.input, !common.editable && styles.disabled]}
-              />
-            </View>
-          </View>
-          <View style={styles.flex}>
-            <Field
-              {...common}
-              label="Provincia o ciudad"
-              value={draft.city}
-              placeholder="La Habana"
-              onChangeText={(value) => change("city", value)}
-            />
-          </View>
-        </View>
-        <View style={styles.municipalities}>
-          <Text style={styles.hint}>
-            Elige tu municipio de la lista para aparecer cuando los compradores buscan tiendas por
-            zona.
-          </Text>
-        </View>
-        <Field
-          {...common}
-          label="Referencia"
-          value={draft.reference}
-          placeholder="Al lado del antiguo DHL"
-          onChangeText={(value) => change("reference", value)}
-        />
-        <View style={styles.twoColumns}>
-          <View style={styles.flex}>
-            <Field
-              {...common}
-              label="Latitud"
-              value={draft.lat}
-              keyboardType="numbers-and-punctuation"
-              placeholder="23.1136"
-              onChangeText={(value) => change("lat", value)}
-            />
-          </View>
-          <View style={styles.flex}>
-            <Field
-              {...common}
-              label="Longitud"
-              value={draft.lng}
-              keyboardType="numbers-and-punctuation"
-              placeholder="-82.3666"
-              onChangeText={(value) => change("lng", value)}
-            />
-          </View>
-        </View>
-        <Text style={styles.hint}>
-          Con la ubicación, los clientes abren el punto exacto en el mapa; sin ella, se busca por la
-          dirección.
-        </Text>
-        {canEdit ? (
-          <>
-            <Button
-              title="Usar mi ubicación actual"
-              variant="secondary"
-              onPress={() => void locateStore()}
-            />
-            <MapPicker
-              value={mapPoint}
-              onChange={(point) => {
-                setDraft((current) => ({
-                  ...current,
-                  lat: point.lat.toFixed(6),
-                  lng: point.lng.toFixed(6),
-                }));
-                setDirty(true);
-              }}
-            />
-          </>
-        ) : null}
-      </View>
+      <StoreAddressFields
+        value={draft}
+        editable={common.editable}
+        onChange={(patch) => {
+          setDraft((current) => ({ ...current, ...patch }));
+          setDirty(true);
+          setNotice("");
+        }}
+      />
     </Section>
   );
 

@@ -57,6 +57,11 @@ export type StoreInfo = {
     reference: string | null;
   };
   location: { lat: number; lng: number } | null;
+  /**
+   * Whether buyers see the exact place (AG-178). When false, what they receive has no point,
+   * street nor reference: only the municipality.
+   */
+  location_public: boolean;
   /** Null when the store has not published a schedule. */
   hours: DayHours[] | null;
   timezone: string;
@@ -76,6 +81,7 @@ export function emptyStoreInfo(): StoreInfo {
     email: null,
     address: { line: null, area: null, city: null, reference: null },
     location: null,
+    location_public: true,
     hours: null,
     timezone: DEFAULT_TIMEZONE,
     socials: Object.fromEntries(SOCIAL_KEYS.map((key) => [key, null])) as StoreInfo["socials"],
@@ -252,6 +258,7 @@ export function parseStoreInfo(body: unknown): StoreInfo {
       reference: text(address.reference, 160, "La referencia"),
     },
     location: normalizeLocation(body.location),
+    location_public: body.location_public !== false,
     hours: normalizeHours(body.hours),
     timezone: normalizeTimezone(body.timezone),
     socials: Object.fromEntries(
@@ -296,6 +303,7 @@ export const whatsappHref = (phone: string) => `https://wa.me/${phone.replace(/\
 
 /** A map link: the exact point when there is one, otherwise a search for the address. */
 export function mapsHref(info: StoreInfo): string | null {
+  if (info.location_public === false) return null;
   if (info.location) {
     return `https://www.google.com/maps/search/?api=1&query=${info.location.lat},${info.location.lng}`;
   }
