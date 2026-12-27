@@ -118,7 +118,7 @@ export default async function verifyManualPayments({ container }: ExecArgs) {
   const payments = container.resolve("agestylesManualPayments") as unknown as Payments;
 
   const [order] = await orderService.listOrders(
-    { customer_id: { $ne: null } },
+    { customer_id: { $ne: null }, status: { $ne: "canceled" } },
     {
       take: 1,
       order: { created_at: "DESC" },

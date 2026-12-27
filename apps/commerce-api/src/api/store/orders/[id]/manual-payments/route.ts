@@ -12,6 +12,7 @@ import {
   type ManualPaymentsService,
 } from "@agestyles/manual-payments";
 
+import { withOrderLock } from "../../../../../lib/order-lock";
 import { assertCupProof } from "../../../../../lib/order-settlement";
 import {
   MAX_RECEIPT_BASE64_LENGTH,
@@ -176,21 +177,25 @@ export async function POST(req: AuthenticatedMedusaRequest, res: MedusaResponse)
   const receiptImage = body.receipt_image_base64
     ? await prepareReceiptImage(body.receipt_image_base64)
     : undefined;
-  const payment = await service.submitPayment(
-    {
-      amount: body.amount,
-      currency_code: body.currency_code,
-      method: body.method,
-      reference: body.reference,
-      receipt_url: receiptImage ? null : (body.receipt_url ?? null),
-      notes: body.notes ?? null,
-      order_id: order.id,
-      customer_id: actorId,
-      // Forced from the order (see above): any seller_id in the body is ignored.
-      seller_id: sellerId,
-      order_group_id: groups[0]?.order_group_id ?? null,
-    },
-    receiptImage,
+  // submitPayment rechecks the order status under its row lock. Serialize
+  // this write with cancellation, leaving image processing outside the lock.
+  const payment = await withOrderLock(req.scope, order.id, () =>
+    service.submitPayment(
+      {
+        amount: body.amount,
+        currency_code: body.currency_code,
+        method: body.method,
+        reference: body.reference,
+        receipt_url: receiptImage ? null : (body.receipt_url ?? null),
+        notes: body.notes ?? null,
+        order_id: order.id,
+        customer_id: actorId,
+        // Forced from the order (see above): any seller_id in the body is ignored.
+        seller_id: sellerId,
+        order_group_id: groups[0]?.order_group_id ?? null,
+      },
+      receiptImage,
+    ),
   );
 
   const paymentId = (payment as { id?: string } | null)?.id;

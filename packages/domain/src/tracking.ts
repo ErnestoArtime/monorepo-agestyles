@@ -83,6 +83,7 @@ export type OrderTracking = {
 
 export type TrackingOrder = {
   id: string;
+  status?: string;
   items: TrackingOrderItem[];
   fulfillments: TrackingFulfillment[];
 };
@@ -140,6 +141,11 @@ export function buildOrderTracking(order: TrackingOrder): OrderTracking {
       },
     ]),
   );
+
+  if (order.status === "canceled") {
+    for (const line of lines.values()) line.status = "canceled";
+    return { order_id: order.id, status: "canceled", lines: [...lines.values()] };
+  }
 
   let anyShipment = false;
   let allLinesDelivered = order.items.length > 0;

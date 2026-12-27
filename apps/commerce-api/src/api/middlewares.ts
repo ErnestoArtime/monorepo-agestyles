@@ -49,6 +49,16 @@ export default defineMiddlewares({
       method: "POST",
       middlewares: [catalogOnlyGate],
     },
+    // Mercur's vendor route would bypass the checks for manual proofs and shared payments.
+    {
+      matcher: "/vendor/orders/:id/cancel",
+      method: "POST",
+      middlewares: [
+        (_req, res) => {
+          res.status(403).json({ message: "Cancela el pedido desde el detalle de la tienda." });
+        },
+      ],
+    },
     // Plans (AG-82): a module outside the store's plan answers 403, and limits are checked on add.
     { matcher: "/vendor/agestyles/*", middlewares: [planModuleGate] },
     // A regular expression on purpose: Medusa sorts a static `/vendor/products` before Mercur's

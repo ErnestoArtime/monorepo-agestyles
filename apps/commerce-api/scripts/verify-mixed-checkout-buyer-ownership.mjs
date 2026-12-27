@@ -405,3 +405,71 @@ assert.equal(foreignSellerFulfillment.status, 403, "Another seller must not fulf
 console.log(
   "PASS: two-seller checkout creates isolated child orders; buyer tracking is owned; partial and final delivery reflect buyer line quantities; fulfillment is location-scoped and cannot exceed the order",
 );
+
+// The second child is still unpaid and reserved. Cancel only that child's
+// units, keeping the first child's delivery and the cart authorization intact.
+const secondOrder = orders.find(({ seller_id }) => seller_id === sellerB.id);
+const cancelPath = (id) => `/vendor/agestyles/orders/${id}/cancel`;
+const cancelRequest = (headers) => ({ method: "POST", headers, body: {} });
+await expectStatus(cancelPath(sellerOrder.id), cancelRequest(sellerHeaders), 400);
+await expectStatus(cancelPath(secondOrder.id), cancelRequest(sellerHeaders), 404);
+await expectStatus(
+  `/vendor/orders/${secondOrder.id}/cancel`,
+  cancelRequest(otherSellerHeaders),
+  403,
+);
+
+async function inventoryForSecondOrder() {
+  const { inventory_items: items } = await expectStatus(
+    "/vendor/inventory-items?limit=100&fields=id,sku,location_levels.location_id,location_levels.stocked_quantity,location_levels.reserved_quantity",
+    { headers: otherSellerHeaders },
+    200,
+  );
+  const item = items.find(({ sku }) => sku === offerB.sku);
+  assert(item?.location_levels?.length, "B2 offer stock is required");
+  return item.location_levels.reduce(
+    (total, level) => ({
+      stock: total.stock + Number(level.stocked_quantity),
+      reserved: total.reserved + Number(level.reserved_quantity),
+    }),
+    { stock: 0, reserved: 0 },
+  );
+}
+
+const before = await inventoryForSecondOrder();
+assert(before.reserved >= 1, "The second child must reserve the purchased unit");
+const cancel = () =>
+  expectStatus(cancelPath(secondOrder.id), cancelRequest(otherSellerHeaders), 200);
+const attempts = await Promise.all([cancel(), cancel()]);
+assert.deepEqual(attempts.map(({ changed }) => changed).sort(), [false, true]);
+assert.deepEqual(await inventoryForSecondOrder(), {
+  stock: before.stock,
+  reserved: before.reserved - 1,
+});
+const { tracking: canceledTracking } = await expectStatus(
+  `/store/orders/${secondOrder.id}/tracking`,
+  { token: ownerToken },
+  200,
+);
+assert.equal(canceledTracking.status, "canceled");
+assert.equal(canceledTracking.lines[0].status, "canceled");
+await expectStatus(
+  `/store/orders/${secondOrder.id}/manual-payments`,
+  {
+    method: "POST",
+    token: ownerToken,
+    body: { amount: 1, currency_code: "eur", method: "deposit", reference: runId },
+  },
+  400,
+);
+await expectDeliveredUnits(3);
+const { order: firstOrder } = await expectStatus(
+  `/vendor/orders/${sellerOrder.id}?fields=id,status,payment_status`,
+  { headers: sellerHeaders },
+  200,
+);
+assert.notEqual(firstOrder.status, "canceled");
+assert.equal(firstOrder.payment_status, "authorized");
+console.log(
+  "PASS: seller cancellation releases its reservation exactly once and preserves the other order",
+);

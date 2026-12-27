@@ -92,6 +92,12 @@ const allDelivered = buildOrderTracking({
 assert.equal(allDelivered.status, "delivered");
 assert.equal(allDelivered.lines[0].status, "delivered");
 
+// Canceling an order is different from canceling an individual fulfillment.
+const canceledOrder = buildOrderTracking({ ...order, status: "canceled", fulfillments: [] });
+assert.equal(canceledOrder.status, "canceled");
+assert.equal(canceledOrder.lines.length, 2);
+assert(canceledOrder.lines.every((line) => line.status === "canceled"));
+
 // A canceled fulfillment never counts.
 const canceled = buildOrderTracking({
   id: "order_3",

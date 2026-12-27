@@ -53,7 +53,9 @@ export function OrderDirectory({
       id: "payment",
       label: "Pago",
       width: "12%",
-      render: (order) => <StatusBadge {...orderPaymentStatus(order.payment_status, order.proof)} />,
+      render: (order) => (
+        <StatusBadge {...orderPaymentStatus(order.payment_status, order.proof, order.status)} />
+      ),
     },
     {
       id: "delivery",
@@ -74,7 +76,7 @@ export function OrderDirectory({
         <View style={styles.list}>
           {orders.map((order, index) => {
             const delivery = orderDeliveryStatus(order);
-            const payment = orderPaymentStatus(order.payment_status, order.proof);
+            const payment = orderPaymentStatus(order.payment_status, order.proof, order.status);
             return (
               <Reveal key={order.id} id={`order-${order.id}`} index={index}>
                 <Card onPress={() => onOpen(order)} accessibilityLabel={`Ver ${orderTitle(order)}`}>

@@ -22,7 +22,7 @@ export function OrderDetails({
 }) {
   const theme = useBusinessTheme();
   const delivery = orderDeliveryStatus(order);
-  const payment = orderPaymentStatus(order.payment_status, order.proof);
+  const payment = orderPaymentStatus(order.payment_status, order.proof, order.status);
   const address = order.shipping_address;
   const name = [address?.first_name, address?.last_name].filter(Boolean).join(" ");
   const addressText = [
@@ -34,7 +34,9 @@ export function OrderDetails({
   ]
     .filter(Boolean)
     .join(", ");
-  const lines = new Map(deliveryLines(order).map((line) => [line.id, line]));
+  const lines = new Map(
+    (order.status === "canceled" ? [] : deliveryLines(order)).map((line) => [line.id, line]),
+  );
   const events = (order.fulfillments ?? [])
     .flatMap((fulfillment, index) =>
       [

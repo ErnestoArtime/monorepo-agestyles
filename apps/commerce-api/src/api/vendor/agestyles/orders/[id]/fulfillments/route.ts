@@ -6,6 +6,7 @@ import {
   updateFulfillmentWorkflow,
 } from "@medusajs/medusa/core-flows";
 import { ContainerRegistrationKeys, MedusaError } from "@medusajs/framework/utils";
+import { withOrderLock } from "../../../../../../lib/order-lock";
 import { AGESTYLES_EVENTS, emitAgestylesEventSafely } from "../../../../../../lib/notifications";
 
 type SellerRequest = AuthenticatedMedusaRequest & {
@@ -108,6 +109,15 @@ export async function POST(req: SellerRequest, res: MedusaResponse) {
   }
 
   const body = parseBody(req.body);
+  return withOrderLock(req.scope, req.params.id, () => fulfill(req, res, sellerId, body));
+}
+
+async function fulfill(
+  req: SellerRequest,
+  res: MedusaResponse,
+  sellerId: string,
+  body: FulfillmentBody,
+) {
   const query = req.scope.resolve(ContainerRegistrationKeys.QUERY) as unknown as QueryGraph;
   const orderId = req.params.id;
 

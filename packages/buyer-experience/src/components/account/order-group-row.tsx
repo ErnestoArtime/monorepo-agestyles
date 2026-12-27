@@ -15,7 +15,11 @@ export function formatDate(value: string) {
 export function OrderGroupRow({ group }: { group: BuyerOrderGroup }) {
   const { color } = useUiTheme();
   const currency = group.orders[0]?.currency_code;
-  const status = groupStatusView(group.orders.map((order) => order.fulfillment_status));
+  const status = groupStatusView(
+    group.orders.map((order) =>
+      order.status === "canceled" ? "canceled" : order.fulfillment_status,
+    ),
+  );
   return (
     <Card
       accessibilityLabel={`Compra ${group.display_id ?? group.id}, ${status.label}, ${formatPrice(group.total, currency)}`}

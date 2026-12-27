@@ -1,6 +1,11 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { deliveryLines, orderDeliveryStatus, orderPaymentStatus } from "../lib/order-details.ts";
+import {
+  canCancelOrder,
+  deliveryLines,
+  orderDeliveryStatus,
+  orderPaymentStatus,
+} from "../lib/order-details.ts";
 
 const delivered = "2026-11-23T16:00:00Z";
 const order = {
@@ -90,4 +95,25 @@ test("the reviewed proof says whether an accepted order was paid", () => {
   assert.equal(orderPaymentStatus("authorized", "pending").label, "Comprobante en revisión");
   assert.equal(orderPaymentStatus("authorized", "verified").label, "Cobrado");
   assert.equal(orderPaymentStatus("refunded", "verified").label, "Reembolsado");
+});
+
+test("only unpaid orders without preparation and open proofs offer cancellation", () => {
+  const pending = { ...order, fulfillment_status: "not_fulfilled" };
+  assert(canCancelOrder(pending));
+  assert(canCancelOrder({ ...pending, proof: "rejected" }));
+  for (const change of [
+    { status: "canceled" },
+    { status: "completed" },
+    { proof: "pending" },
+    { proof: "verified" },
+    { proofUnavailable: true },
+    { payment_status: "captured" },
+    { payment_status: "partially_captured" },
+    { payment_status: undefined },
+    { fulfillment_status: "partially_shipped" },
+    { fulfillments: [shipment("first", "one", 1)] },
+  ])
+    assert.equal(canCancelOrder({ ...pending, ...change }), false);
+  assert.equal(orderPaymentStatus("authorized", undefined, "canceled").label, "Cancelado");
+  assert.equal(orderPaymentStatus("refunded", undefined, "canceled").label, "Reembolsado");
 });

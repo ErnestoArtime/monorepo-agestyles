@@ -13,6 +13,7 @@ import { useBusinessTheme } from "../../hooks/use-business-theme";
 import { OrderDetails } from "../../components/order-details";
 import { useResponsive } from "../../hooks/use-responsive";
 import {
+  canCancelOrder,
   deliveryLines,
   orderDeliveryStatus,
   orderTitle,
@@ -22,7 +23,7 @@ import {
   type PaymentProof,
   type DeliveryStage as Stage,
 } from "../../lib/order-details";
-import { Button } from "@agestyles/ui-native";
+import { Button, ConfirmDialog, useToast } from "@agestyles/ui-native";
 
 const PAGE_SIZE = 20;
 
@@ -53,6 +54,9 @@ export default function OrdersScreen() {
   const sellerId = seller?.id;
   const [detailLoading, setDetailLoading] = useState(false);
   const [fulfilling, setFulfilling] = useState(false);
+  const [confirmCancel, setConfirmCancel] = useState(false);
+  const [canceling, setCanceling] = useState(false);
+  const toast = useToast();
   const [error, setError] = useState("");
   const [notice, setNotice] = useNotice();
   const [selectedOrder, setSelectedOrder] = useState<Order | null>(null);
@@ -60,18 +64,26 @@ export default function OrdersScreen() {
   const [locationId, setLocationId] = useState("");
   const canFulfill = hasPermission(member, "orders", "edit");
   const canOperate = canFulfill && !detailStale && selectedOrder?.status !== "canceled";
+  const canCancel =
+    canOperate &&
+    hasPermission(member, "orders", "manage") &&
+    selectedOrder &&
+    canCancelOrder(selectedOrder);
   const [stageFilter, setStageFilter] = useState<Stage | "all">("all");
 
   /** Adds how each payment is going; without it the order still shows Medusa's status. */
   const withProofs = useCallback(
     async (orders: Order[]): Promise<Order[]> => {
       if (!orders.length) return orders;
-      const { order_payments } = await request<{
+      const payments = await request<{
         order_payments: { order_id: string; status: PaymentProof }[];
       }>(`/vendor/agestyles/order-payments?order_id=${orders.map(({ id }) => id).join(",")}`).catch(
-        () => ({ order_payments: [] }),
+        () => null,
       );
-      const proofs = new Map(order_payments.map((entry) => [entry.order_id, entry.status]));
+      if (!payments) return orders.map((order) => ({ ...order, proofUnavailable: true }));
+      const proofs = new Map(
+        payments.order_payments.map((entry) => [entry.order_id, entry.status]),
+      );
       return orders.map((order) => ({ ...order, proof: proofs.get(order.id) }));
     },
     [request],
@@ -87,8 +99,9 @@ export default function OrdersScreen() {
         `/vendor/orders?limit=${PAGE_SIZE}&offset=${offset}&order=-created_at&fields=${ORDER_PROGRESS_FIELDS}`,
       );
       if (version !== loadVersion.current || storeScope.current !== sellerId) return;
-      setItems(await withProofs(data?.orders ?? []));
-      if (version !== loadVersion.current) return;
+      const orders = await withProofs(data?.orders ?? []);
+      if (version !== loadVersion.current || storeScope.current !== sellerId) return;
+      setItems(orders);
       setCount(data?.count ?? data?.orders?.length ?? 0);
     } catch (cause) {
       if (version === loadVersion.current)
@@ -112,6 +125,8 @@ export default function OrdersScreen() {
     setOffset(0);
     setDetailLoading(false);
     setFulfilling(false);
+    setConfirmCancel(false);
+    setCanceling(false);
     setStageFilter("all");
   }, [sellerId]);
 
@@ -175,12 +190,48 @@ export default function OrdersScreen() {
     } catch {
       if (storeScope.current !== sellerId) return;
       setDetailStale(true);
-      setError("Se guardó el cambio, pero no se pudo actualizar el detalle.");
+      setError("No se pudo actualizar el detalle. Inténtalo de nuevo.");
+    }
+  }
+
+  async function cancelOrder() {
+    if (!selectedOrder || !canCancel || canceling || fulfilling || storeScope.current !== sellerId)
+      return;
+    setConfirmCancel(false);
+    setCanceling(true);
+    setNotice("");
+    setError("");
+    try {
+      await request(`/vendor/agestyles/orders/${selectedOrder.id}/cancel`, "POST", {});
+      if (storeScope.current !== sellerId) return;
+      const canceled = { ...selectedOrder, status: "canceled" };
+      setSelectedOrder((current) => (current?.id === canceled.id ? canceled : current));
+      setItems((current) => current.map((item) => (item.id === canceled.id ? canceled : item)));
+      setNotice("Pedido cancelado. Se han liberado las reservas del pedido.");
+    } catch (cause) {
+      if (storeScope.current !== sellerId) return;
+      const message =
+        (cause as { status?: number }).status === 400
+          ? "No se pudo cancelar. Actualiza el pedido y revisa el pago y la preparación."
+          : explainError(cause, "No se pudo confirmar la cancelación. Actualiza el pedido.");
+      setDetailStale(true);
+      setError(message);
+      toast.show(message, "error");
+    } finally {
+      if (storeScope.current === sellerId) setCanceling(false);
     }
   }
 
   async function prepareOrder() {
-    if (!canOperate || !selectedOrder || !locationId || !outstanding.length || fulfilling) return;
+    if (
+      !canOperate ||
+      !selectedOrder ||
+      !locationId ||
+      !outstanding.length ||
+      fulfilling ||
+      canceling
+    )
+      return;
     setFulfilling(true);
     setError("");
     setNotice("");
@@ -311,10 +362,16 @@ export default function OrdersScreen() {
           wide={isWideWeb}
           fullScreen
           title={orderTitle(selectedOrder)}
-          onClose={() => setSelectedOrder(null)}
+          onClose={() => {
+            setConfirmCancel(false);
+            setSelectedOrder(null);
+          }}
         >
           <OrderDetails order={selectedOrder} storeName={seller?.name}>
-            {detailStale ? (
+            {selectedOrder.proofUnavailable ? (
+              <Text style={styles.muted}>No se pudieron consultar los comprobantes de pago.</Text>
+            ) : null}
+            {detailStale || selectedOrder.proofUnavailable ? (
               <Button
                 title="Actualizar detalle"
                 variant="secondary"
@@ -331,83 +388,109 @@ export default function OrdersScreen() {
                 {error}
               </Text>
             ) : null}
-            <Section title="Artículos por preparar">
-              {outstanding.length ? (
-                outstanding.map((item) => (
-                  <Row
-                    key={item.id}
-                    title={item.title ?? "Artículo"}
-                    detail={
-                      item.variant_title
-                        ? `${item.variant_title} · ${item.remaining} por preparar`
-                        : `${item.remaining} por preparar`
-                    }
-                  />
-                ))
-              ) : (
-                <Text style={styles.muted}>
-                  Todos los artículos de este pedido ya tienen preparación registrada.
-                </Text>
-              )}
-              {canOperate && outstanding.length && !activeFulfillment ? (
-                <View style={styles.fulfillmentPanel}>
-                  <Text style={styles.panelTitle}>Ubicación de preparación</Text>
-                  {locations.length ? (
-                    locations.map((location) => (
-                      <Pressable
-                        key={location.id}
-                        onPress={() => setLocationId(location.id)}
-                        accessibilityRole="radio"
-                        accessibilityState={{ checked: locationId === location.id }}
-                        accessibilityLabel={location.name}
-                        style={[
-                          styles.locationChoice,
-                          locationId === location.id && styles.locationSelected,
-                        ]}
-                      >
-                        <Icon
-                          name={locationId === location.id ? "check" : "warehouse"}
-                          size={19}
-                          color={locationId === location.id ? theme.action : theme.muted}
-                        />
-                        <Text style={styles.locationText}>{location.name}</Text>
-                      </Pressable>
-                    ))
-                  ) : (
-                    <Text style={styles.muted}>Esta tienda no tiene almacenes habilitados.</Text>
-                  )}
-                  <Button
-                    title="Iniciar preparación"
-                    onPress={() => void prepareOrder()}
-                    loading={fulfilling}
-                    disabled={!locationId || !locations.length}
-                  />
-                </View>
-              ) : null}
-              {canOperate && activeFulfillment && nextAction ? (
-                <View style={styles.fulfillmentPanel}>
-                  <Text style={styles.panelTitle}>
-                    Etapa actual:{" "}
-                    {activeFulfillment.shipped_at
-                      ? "Despachado"
-                      : activeFulfillment.packed_at
-                        ? "Listo para envío"
-                        : "En preparación"}
+            {selectedOrder.status !== "canceled" ? (
+              <Section title="Artículos por preparar">
+                {outstanding.length ? (
+                  outstanding.map((item) => (
+                    <Row
+                      key={item.id}
+                      title={item.title ?? "Artículo"}
+                      detail={
+                        item.variant_title
+                          ? `${item.variant_title} · ${item.remaining} por preparar`
+                          : `${item.remaining} por preparar`
+                      }
+                    />
+                  ))
+                ) : (
+                  <Text style={styles.muted}>
+                    Todos los artículos de este pedido ya tienen preparación registrada.
                   </Text>
-                  <Button
-                    title={
-                      nextAction === "ready"
-                        ? "Marcar como listo"
-                        : nextAction === "dispatch"
-                          ? "Marcar como despachado"
-                          : "Confirmar entrega"
-                    }
-                    onPress={() => void advanceOrder(nextAction)}
-                    loading={fulfilling}
-                  />
-                </View>
-              ) : null}
-            </Section>
+                )}
+                {canOperate && outstanding.length && !activeFulfillment ? (
+                  <View style={styles.fulfillmentPanel}>
+                    <Text style={styles.panelTitle}>Ubicación de preparación</Text>
+                    {locations.length ? (
+                      locations.map((location) => (
+                        <Pressable
+                          key={location.id}
+                          onPress={() => setLocationId(location.id)}
+                          accessibilityRole="radio"
+                          accessibilityState={{ checked: locationId === location.id }}
+                          accessibilityLabel={location.name}
+                          style={[
+                            styles.locationChoice,
+                            locationId === location.id && styles.locationSelected,
+                          ]}
+                        >
+                          <Icon
+                            name={locationId === location.id ? "check" : "warehouse"}
+                            size={19}
+                            color={locationId === location.id ? theme.action : theme.muted}
+                          />
+                          <Text style={styles.locationText}>{location.name}</Text>
+                        </Pressable>
+                      ))
+                    ) : (
+                      <Text style={styles.muted}>Esta tienda no tiene almacenes habilitados.</Text>
+                    )}
+                    <Button
+                      title="Iniciar preparación"
+                      onPress={() => void prepareOrder()}
+                      loading={fulfilling}
+                      disabled={!locationId || !locations.length || canceling}
+                    />
+                  </View>
+                ) : null}
+                {canOperate && activeFulfillment && nextAction ? (
+                  <View style={styles.fulfillmentPanel}>
+                    <Text style={styles.panelTitle}>
+                      Etapa actual:{" "}
+                      {activeFulfillment.shipped_at
+                        ? "Despachado"
+                        : activeFulfillment.packed_at
+                          ? "Listo para envío"
+                          : "En preparación"}
+                    </Text>
+                    <Button
+                      title={
+                        nextAction === "ready"
+                          ? "Marcar como listo"
+                          : nextAction === "dispatch"
+                            ? "Marcar como despachado"
+                            : "Confirmar entrega"
+                      }
+                      onPress={() => void advanceOrder(nextAction)}
+                      loading={fulfilling}
+                    />
+                  </View>
+                ) : null}
+              </Section>
+            ) : null}
+            {canCancel ? (
+              <Section title="Cancelar pedido">
+                <Text style={styles.muted}>
+                  Comprueba que no hayas cobrado en efectivo ni por transferencia. La cancelación
+                  libera las unidades reservadas.
+                </Text>
+                <Button
+                  title="Cancelar pedido"
+                  variant="danger"
+                  loading={canceling}
+                  disabled={fulfilling}
+                  onPress={() => setConfirmCancel(true)}
+                />
+                <ConfirmDialog
+                  visible={confirmCancel}
+                  title={`¿Cancelar el pedido #${selectedOrder.display_id ?? selectedOrder.id.slice(-6)}?`}
+                  message="Se liberarán las reservas de esta tienda y se avisará al comprador. Los pedidos de otras tiendas seguirán activos. Esta acción no se puede deshacer."
+                  tone="danger"
+                  primary={{ label: "Cancelar pedido", onPress: () => void cancelOrder() }}
+                  secondary={{ label: "Conservar pedido", onPress: () => setConfirmCancel(false) }}
+                  onClose={() => setConfirmCancel(false)}
+                />
+              </Section>
+            ) : null}
           </OrderDetails>
         </ManagementPanel>
       ) : null}

@@ -114,6 +114,11 @@ try {
       body,
     });
     assert.equal(result.status, 403, "Inventory manager and read-only member cannot fulfill");
+    await expectStatus(
+      "/vendor/agestyles/orders/order_ci_permission_probe/cancel",
+      { method: "POST", headers: actor.headers, body: {} },
+      403,
+    );
   }
 
   const ownerResult = await request(probePath, {

@@ -143,7 +143,9 @@ export default function PurchaseDetailsScreen() {
           <View style={styles.badges}>
             {(() => {
               const view = fulfillmentStatusView(
-                trackingByOrder[order.id]?.status ?? order.fulfillment_status ?? order.status,
+                order.status === "canceled"
+                  ? "canceled"
+                  : (trackingByOrder[order.id]?.status ?? order.fulfillment_status ?? order.status),
               );
               return <StatusBadge label={view.label} tone={view.tone} icon={view.icon} />;
             })()}
@@ -158,7 +160,9 @@ export default function PurchaseDetailsScreen() {
           </View>
           <OrderSteps
             statuses={(trackingByOrder[order.id]?.lines ?? []).map((line) => line.status)}
-            fallback={order.fulfillment_status ?? order.status}
+            fallback={
+              order.status === "canceled" ? "canceled" : (order.fulfillment_status ?? order.status)
+            }
             colors={colors}
           />
           <OrderPayment order={order} />

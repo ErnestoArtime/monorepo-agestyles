@@ -15,6 +15,7 @@ import type { OrderTracking } from "@agestyles/domain/tracking" with {
 
 type OrderDetail = {
   id: string;
+  status?: string;
   items?: { id: string; title: string; quantity: number }[];
   fulfillments?: {
     id: string;
@@ -37,6 +38,7 @@ type QueryGraph = {
 
 const fields = [
   "id",
+  "status",
   "items.id",
   "items.title",
   "items.quantity",
@@ -58,6 +60,7 @@ const fields = [
 type TrackingRules = {
   buildOrderTracking(order: {
     id: string;
+    status?: string;
     items: { id: string; title: string; quantity: number }[];
     fulfillments: {
       id: string;
@@ -105,6 +108,7 @@ export async function GET(req: AuthenticatedMedusaRequest, res: MedusaResponse) 
   const { buildOrderTracking } = await loadTrackingRules();
   const tracking = buildOrderTracking({
     id: order.id,
+    status: order.status,
     items: (order.items ?? []).map((item) => ({
       id: item.id,
       title: item.title,

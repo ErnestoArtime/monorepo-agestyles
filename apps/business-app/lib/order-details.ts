@@ -40,6 +40,7 @@ export type BusinessOrder = {
   payment_status?: string;
   /** Last proof the buyer sent for a manual payment, reviewed by the administration. */
   proof?: PaymentProof;
+  proofUnavailable?: boolean;
   fulfillment_status?: string;
   created_at?: string;
   currency_code?: string;
@@ -186,7 +187,25 @@ const PROOF_LABELS: Record<PaymentProof, { label: string; tone: BadgeTone }> = {
   rejected: { label: "Comprobante rechazado", tone: "error" },
 };
 
-export function orderPaymentStatus(status?: string, proof?: PaymentProof) {
+export function canCancelOrder(order: BusinessOrder) {
+  return (
+    order.status === "pending" &&
+    ["not_paid", "awaiting", "authorized"].includes(order.payment_status ?? "") &&
+    !order.proofUnavailable &&
+    (!order.proof || order.proof === "rejected") &&
+    ["not_fulfilled", "canceled"].includes(order.fulfillment_status ?? "") &&
+    !order.fulfillments?.some((fulfillment) => !fulfillment.canceled_at)
+  );
+}
+
+export function orderPaymentStatus(status?: string, proof?: PaymentProof, orderStatus?: string) {
+  // Mercur may still show the cart's authorization for another store.
+  if (
+    orderStatus === "canceled" &&
+    (!proof || proof === "rejected") &&
+    ["not_paid", "awaiting", "authorized"].includes(status ?? "")
+  )
+    return ORDER_PAYMENT_LABELS.canceled;
   // Medusa's own final states win; before them, the proof says more than «authorized».
   if (proof && (!status || ["not_paid", "awaiting", "authorized"].includes(status)))
     return PROOF_LABELS[proof];
