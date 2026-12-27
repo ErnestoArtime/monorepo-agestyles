@@ -219,7 +219,7 @@ export default async function seedLabMultistoreOffers({ container }: ExecArgs) {
     // A2 needs a product absent from B2 for the restock permission checks.
     // B2 still needs a second size of the shared sandal for mixed carts.
     const restock = fixture.suffix === "A2";
-    let secondVariant = productVariants?.[1];
+    let secondVariant: { id: string } | undefined = productVariants?.[1];
     if (restock) {
       const {
         data: [exclusive],
@@ -228,7 +228,7 @@ export default async function seedLabMultistoreOffers({ container }: ExecArgs) {
         fields: ["id", "variants.id"],
         filters: { handle: "meridian-clog-slide", status: "published" },
       });
-      secondVariant = exclusive?.variants?.[0];
+      secondVariant = exclusive?.variants?.[0] ?? undefined;
     }
     const secondSku = restock ? "AGESTYLES-LAB-A2-RESTOCK-01" : "AGESTYLES-LAB-B2-COMMON-02";
     if (!secondVariant) throw new Error(`Missing variant for ${secondSku}`);
