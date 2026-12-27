@@ -38,6 +38,7 @@ Estados: `pendiente` · `en curso` · `bloqueada` · `hecha · revisión pendien
 
 | ID | Tarea | Responsable | Estado | Siguiente paso |
 |---|---|---|---|---|
+| AG-190 | Revisar solicitudes y avisos de reposición | codex | en curso (27 dic 2026 UTC) | restock-alerts, catálogo y pruebas aisladas. |
 | AG-189 | Corregir datos de prueba de avisos de reposición | codex | en curso · validación HTTP pendiente (27 dic 2026 UTC) | `e5cbc52` y `91af70a`. Oferta agotada de A2 para probar aislamiento de B2. CI #650 bloqueada al descargar contenedores. Se vuelve a validar con AG-188. |
 | AG-188 | Revisar movimientos y retiros de comisiones | codex | en curso · CI y revisión pendientes (27 dic 2026 UTC) | `875d821` Historial estable, CSV, saldo del titular gestor, paginación y confirmación de retiros. 167 pruebas locales, tipos, lint y formato. Sin publicar. |
 | AG-187 | Revisar filtros, historial y exportación de ventas | codex | en curso · CI y revisión pendientes (27 dic 2026 UTC) | `fdef5e8`. Informes de cobros, historial paginado, alcance de filtros, límites y adjunto CSV. 163 pruebas, comisiones, tipos y lint locales correctos. Sin publicar. |
