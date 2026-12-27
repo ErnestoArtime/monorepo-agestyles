@@ -17,6 +17,9 @@ export type SellerProduct = {
   variants?: SellerVariant[];
 };
 export type VariantDraft = { title: string; sku: string };
+/** What the store charges and has of a variant; both null when it was never put on sale. */
+export type VariantSale = { variant_id: string; price: number | null; available: number | null };
+export type SaleDraft = { price: string; stock: string };
 export type NewVariant = { title: string; sku?: string; options?: Record<string, string> };
 export type ProductEdit = {
   title: string;
@@ -26,13 +29,46 @@ export type ProductEdit = {
   removed: string[];
   added: NewVariant[];
   specifications?: Record<string, string>;
+  sale?: Record<string, SaleDraft>;
 };
 
 export const isDefaultVariant = ({ title }: Pick<SellerVariant, "title">) =>
   !title?.trim() || /^default( variant)?$/i.test(title.trim());
 
+export const priceText = (price: number | null | undefined) =>
+  price == null ? "" : String(price).replace(".", ",");
+const toNumber = (text: string) => Number(text.trim().replace(",", "."));
+
+/** Prices and first stock typed for the variants that stay. */
+export function saleRows(item: SellerProduct, edit: ProductEdit, known: VariantSale[] = []) {
+  return (item.variants ?? []).flatMap(({ id }) => {
+    const draft = edit.sale?.[id];
+    if (!draft || edit.removed.includes(id)) return [];
+    const current = known.find((row) => row.variant_id === id);
+    const first = current?.available == null;
+    const price = draft.price.trim();
+    const stock = first ? draft.stock.trim() : "";
+    if (price === priceText(current?.price) && !stock) return [];
+    return [
+      { variant_id: id, price: toNumber(price), ...(stock ? { stock: toNumber(stock) } : {}) },
+    ];
+  });
+}
+
+/** What is wrong with a typed price or stock, in the words of the sheet; null when it can go. */
+export function saleProblem(rows: ReturnType<typeof saleRows>): string | null {
+  for (const { price, stock } of rows) {
+    if (!(price > 0) || Math.abs(price * 100 - Math.round(price * 100)) > 1e-6)
+      return "Escribe un precio mayor que cero, con dos decimales como máximo.";
+    if (stock !== undefined && (!Number.isSafeInteger(stock) || stock < 0))
+      return "Las existencias deben ser un número entero.";
+  }
+  return null;
+}
+
 /** Only what changed, as the single request the API expects (AG-177). */
-export function productEditBody(item: SellerProduct, edit: ProductEdit) {
+export function productEditBody(item: SellerProduct, edit: ProductEdit, known?: VariantSale[]) {
+  const sale = saleRows(item, edit, known);
   const update = (item.variants ?? []).flatMap((variant) => {
     const draft = edit.drafts[variant.id];
     if (!draft || edit.removed.includes(variant.id)) return [];
@@ -56,8 +92,9 @@ export function productEditBody(item: SellerProduct, edit: ProductEdit) {
     ...(edit.description !== (item.description ?? "") ? { description: edit.description } : {}),
     ...(Object.keys(variants).length ? { variants } : {}),
     ...(edit.specifications ? { specifications: edit.specifications } : {}),
+    ...(sale.length ? { sale } : {}),
   };
 }
 
-export const hasEdits = (item: SellerProduct, edit: ProductEdit) =>
-  Object.keys(productEditBody(item, edit)).length > 0;
+export const hasEdits = (item: SellerProduct, edit: ProductEdit, known?: VariantSale[]) =>
+  Object.keys(productEditBody(item, edit, known)).length > 0;

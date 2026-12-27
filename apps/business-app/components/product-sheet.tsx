@@ -18,12 +18,18 @@ import type { OfferPrice } from "../lib/offer-skus";
 import {
   hasEdits,
   isDefaultVariant,
+  priceText,
   productEditBody,
+  saleProblem,
+  saleRows,
   type NewVariant,
+  type SaleDraft,
   type SellerProduct,
   type SellerVariant,
   type VariantDraft,
+  type VariantSale,
 } from "../lib/product-edit";
+import { money } from "../lib/admin";
 import type { ProductMediaUpdate } from "../lib/product-media";
 import { productStatusLabel } from "../lib/status-labels";
 import {
@@ -92,19 +98,39 @@ export function ProductSheet({
   const [added, setAdded] = useState<NewVariant[]>([]);
   const [specifications, setSpecifications] = useState<Record<string, string> | undefined>();
   const [adding, setAdding] = useState(false);
+  const [sale, setSale] = useState<VariantSale[] | null>(null);
+  const [canSell, setCanSell] = useState(false);
+  const [saleDrafts, setSaleDrafts] = useState<Record<string, SaleDraft>>({});
+  const [publishing, setPublishing] = useState(false);
+  const [revision, setRevision] = useState(0);
 
   const variants = item.variants ?? [];
   const published = item.status === "published";
-  const edit = { title, description, media, drafts, removed, added, specifications };
-  const dirty = hasEdits(item, edit) || adding;
+  const edit = {
+    title,
+    description,
+    media,
+    drafts,
+    removed,
+    added,
+    specifications,
+    sale: saleDrafts,
+  };
+  const known = sale ?? undefined;
+  const dirty = hasEdits(item, edit, known) || adding;
+  const priced = (sale ?? []).filter((row) => row.price != null).length;
 
   useEffect(() => {
-    if (!canEdit) return;
     let current = true;
     // One request per product waits for AgeStyles at a time: say so before anything is typed.
-    request<{ pending?: boolean }>(`/vendor/agestyles/products/${item.id}/changes`)
+    request<{ pending?: boolean; sale?: VariantSale[] | null; can_sell?: boolean }>(
+      `/vendor/agestyles/products/${item.id}/changes`,
+    )
       .then((result) => {
-        if (!current || !result.pending) return;
+        if (!current) return;
+        setSale(result.sale ?? null);
+        setCanSell(result.can_sell === true);
+        if (!result.pending) return;
         setPending(true);
         setEditing(false);
       })
@@ -112,7 +138,7 @@ export function ProductSheet({
     return () => {
       current = false;
     };
-  }, [canEdit, item.id, request]);
+  }, [item.id, request, revision]);
 
   function begin() {
     setTitle(item.title ?? "");
@@ -123,6 +149,7 @@ export function ProductSheet({
     setAdded([]);
     setSpecifications(undefined);
     setAdding(false);
+    setSaleDrafts({});
     setNotice("");
     setError("");
     setEditing(true);
@@ -142,6 +169,8 @@ export function ProductSheet({
       return setError("Termina de añadir la variante nueva o cancélala antes de guardar.");
     if (variants.some(({ id }) => drafts[id] && !drafts[id].title.trim()))
       return setError("El nombre de la variante no puede quedar vacío.");
+    const problem = saleProblem(saleRows(item, edit, known));
+    if (problem) return setError(problem);
     if (!dirty) return setEditing(false);
     submitting.current = true;
     setSaving(true);
@@ -149,16 +178,17 @@ export function ProductSheet({
       const { status } = await request<{ status: "pending" | "applied" | null }>(
         `/vendor/agestyles/products/${item.id}/changes`,
         "POST",
-        productEditBody(item, edit),
+        productEditBody(item, edit, known),
       );
       setPending(status === "pending");
       setNotice(
         status === "pending"
-          ? "Cambios enviados. AgeStyles los revisará; hasta entonces se ve la ficha actual."
+          ? "Cambios enviados. AgeStyles los revisará; hasta entonces se ve la ficha actual. Los precios ya están guardados."
           : "Cambios guardados.",
       );
       setEditing(false);
-      if (status === "applied") onApplied();
+      setRevision((count) => count + 1);
+      if (status === "applied" || saleRows(item, edit, known).length) onApplied();
     } catch (cause) {
       const text = cause instanceof Error ? cause.message : "";
       setError(
@@ -166,11 +196,35 @@ export function ProductSheet({
           ? "Este producto ya tiene cambios en revisión. Podrás enviar otros cuando AgeStyles los revise."
           : /obligatoria|required/i.test(text)
             ? "Faltan características obligatorias."
-            : explainError(cause, "No se pudieron guardar los cambios. Revisa los datos."),
+            : /^El SKU «|almacén/.test(text)
+              ? text
+              : explainError(cause, "No se pudieron guardar los cambios. Revisa los datos."),
       );
     } finally {
       submitting.current = false;
       setSaving(false);
+    }
+  }
+
+  async function publish() {
+    if (submitting.current) return;
+    submitting.current = true;
+    setPublishing(true);
+    setError("");
+    try {
+      await request(`/vendor/agestyles/products/${item.id}/changes`, "POST", { publish: true });
+      setNotice("Publicado. En un minuto aparece en la Tienda.");
+      onApplied();
+    } catch (cause) {
+      const text = cause instanceof Error ? cause.message : "";
+      setNotice(
+        /precio/i.test(text)
+          ? "No se publicó: pon antes el precio de al menos una variante."
+          : `No se publicó. ${explainError(cause, "Inténtalo de nuevo.")}`,
+      );
+    } finally {
+      submitting.current = false;
+      setPublishing(false);
     }
   }
 
@@ -217,7 +271,7 @@ export function ProductSheet({
           {editing ? (
             <Text style={styles.hint}>
               {published
-                ? "AgeStyles revisa el nombre, las fotos y las variantes antes de publicarlos. Las características se guardan al momento."
+                ? "AgeStyles revisa el nombre, las fotos y las variantes antes de publicarlos. Los precios y las características se guardan al momento."
                 : "Este producto aún no está publicado: los cambios se guardan al momento."}
             </Text>
           ) : pending ? (
@@ -232,6 +286,22 @@ export function ProductSheet({
             <Text accessibilityRole="alert" style={styles.hint}>
               {notice}
             </Text>
+          ) : null}
+
+          {!editing && !pending && canEdit && canSell && sale && variants.length && !priced ? (
+            <View style={styles.pending}>
+              <Icon name="info" size={18} color={theme.warning} />
+              <Text style={[styles.text, styles.flex]}>
+                Aún no se vende: pulsa el lápiz y pon el precio y las existencias.
+              </Text>
+            </View>
+          ) : null}
+          {!editing && item.status === "draft" && canManage && priced ? (
+            <Button
+              title="Publicar en la Tienda"
+              loading={publishing}
+              onPress={() => void publish()}
+            />
           ) : null}
 
           <ProductPhotoEditor
@@ -295,6 +365,10 @@ export function ProductSheet({
                 removed={editing && removed.includes(variant.id)}
                 canRemove={canManage}
                 disabled={saving}
+                sale={sale?.find((row) => row.variant_id === variant.id)}
+                canSell={canSell}
+                saleDraft={saleDrafts[variant.id]}
+                onSale={(draft) => setSaleDrafts((all) => ({ ...all, [variant.id]: draft }))}
                 onDraft={(draft) => setDrafts((all) => ({ ...all, [variant.id]: draft }))}
                 onRemove={(remove) =>
                   setRemoved((ids) =>
@@ -380,6 +454,10 @@ function VariantRow({
   removed,
   canRemove,
   disabled,
+  sale,
+  canSell,
+  saleDraft,
+  onSale,
   onDraft,
   onRemove,
 }: {
@@ -389,6 +467,10 @@ function VariantRow({
   removed: boolean;
   canRemove: boolean;
   disabled: boolean;
+  sale?: VariantSale;
+  canSell: boolean;
+  saleDraft?: SaleDraft;
+  onSale: (draft: SaleDraft) => void;
   onDraft: (draft: VariantDraft) => void;
   onRemove: (remove: boolean) => void;
 }) {
@@ -399,6 +481,8 @@ function VariantRow({
   const name = single ? "Variante única" : (variant.title ?? "");
   const shown = draft ?? { title: variant.title ?? "", sku: variant.sku ?? "" };
   const expanded = editing && open && !removed;
+  const typed = saleDraft ?? { price: priceText(sale?.price), stock: "" };
+  const first = sale?.available == null;
   return (
     <View style={styles.variant}>
       <View style={styles.row}>
@@ -410,6 +494,18 @@ function VariantRow({
             {removed ? "Se retirará al guardar" : (editing ? shown.sku : variant.sku) || "Sin SKU"}
           </Text>
         </View>
+        {!editing && sale ? (
+          <View style={styles.saleInfo}>
+            <Text style={sale.price == null ? styles.hint : styles.rowTitle}>
+              {sale.price == null ? "Sin precio" : money(sale.price)}
+            </Text>
+            {sale.available == null ? null : (
+              <Text style={[styles.hint, sale.available <= 0 && { color: theme.error }]}>
+                {sale.available > 0 ? `Quedan ${sale.available}` : "Agotada"}
+              </Text>
+            )}
+          </View>
+        ) : null}
         {editing && removed ? (
           <Pressable
             onPress={() => onRemove(false)}
@@ -442,6 +538,48 @@ function VariantRow({
           </>
         ) : null}
       </View>
+      {editing && canSell && sale && !removed ? (
+        <View style={styles.saleFields}>
+          <View style={styles.flex}>
+            <Field label="Precio (USD)">
+              <TextInput
+                accessibilityLabel={`Precio de ${name} en USD`}
+                value={typed.price}
+                onChangeText={(price) => onSale({ ...typed, price })}
+                editable={!disabled}
+                keyboardType="decimal-pad"
+                inputMode="decimal"
+                placeholder="0,00"
+                placeholderTextColor={theme.placeholderText}
+                style={styles.input}
+              />
+            </Field>
+          </View>
+          <View style={styles.flex}>
+            {first ? (
+              <Field label="Existencias">
+                <TextInput
+                  accessibilityLabel={`Existencias iniciales de ${name}`}
+                  value={typed.stock}
+                  onChangeText={(stock) => onSale({ ...typed, stock })}
+                  editable={!disabled}
+                  keyboardType="number-pad"
+                  inputMode="numeric"
+                  placeholder="0"
+                  placeholderTextColor={theme.placeholderText}
+                  style={styles.input}
+                />
+              </Field>
+            ) : (
+              <Field label="Existencias">
+                <Text style={[styles.hint, styles.stockText]}>
+                  Quedan {sale.available}. Se cambian en Inventario.
+                </Text>
+              </Field>
+            )}
+          </View>
+        </View>
+      ) : null}
       {expanded ? (
         <View style={styles.fields}>
           {single ? null : (
@@ -603,7 +741,7 @@ function AddVariant({
               style={styles.input}
             />
           </Field>
-          <Text style={styles.hint}>Necesitará existencias en Inventario antes de venderse.</Text>
+          <Text style={styles.hint}>Podrás ponerle precio y existencias cuando esté aprobada.</Text>
         </>
       ) : null}
       {error ? (
@@ -726,6 +864,9 @@ const createStyles = (theme: ReturnType<typeof useBusinessTheme>) =>
     variant: { gap: 8 },
     row: { minHeight: 52, flexDirection: "row", alignItems: "center", gap: 4 },
     rowTitle: { color: theme.text, fontSize: 15, fontWeight: "600" },
+    saleInfo: { alignItems: "flex-end" },
+    saleFields: { flexDirection: "row", gap: 12, paddingBottom: 8 },
+    stockText: { minHeight: 44, paddingTop: 4 },
     removed: { color: theme.muted, textDecorationLine: "line-through" },
     iconAction: { width: 44, height: 44, alignItems: "center", justifyContent: "center" },
     inlineActions: { flexDirection: "row", alignItems: "center", gap: 20 },

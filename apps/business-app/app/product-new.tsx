@@ -143,6 +143,7 @@ export default function NewProductScreen() {
   const [specNotice, setSpecNotice] = useState("");
   // Local draft (AG-126): offered once on opening; autosave starts after that decision.
   const [createdStatus, setCreatedStatus] = useState<"published" | "proposed" | null>(null);
+  const [createdId, setCreatedId] = useState("");
   const [draftOffer, setDraftOffer] = useState<ProductDraft | null>(null);
   const [draftChecked, setDraftChecked] = useState(false);
   const pendingSpecs = useRef<Record<string, string> | null>(null);
@@ -580,26 +581,25 @@ export default function NewProductScreen() {
               ...(sku.trim() ? { sku: sku.trim() } : {}),
             },
           ];
-      const { product } = await request<{ product: { status: "published" | "proposed" } }>(
-        "/vendor/agestyles/products",
-        "POST",
-        {
-          title: name,
-          ...(description.trim() ? { description: description.trim() } : {}),
-          ...(urls.length ? { images: urls.map((url) => ({ url })), thumbnail: urls[0] } : {}),
-          ...(categoryId ? { categories: [{ id: categoryId }] } : {}),
-          ...(attributes.length ? { attributes } : {}),
-          ...(family && Object.values(specValues).some((value) => value.trim())
-            ? {
-                specifications: Object.fromEntries(
-                  Object.entries(specValues).filter(([, value]) => value.trim()),
-                ),
-              }
-            : {}),
-          variants,
-        },
-      );
+      const { product } = await request<{
+        product: { id: string; status: "published" | "proposed" };
+      }>("/vendor/agestyles/products", "POST", {
+        title: name,
+        ...(description.trim() ? { description: description.trim() } : {}),
+        ...(urls.length ? { images: urls.map((url) => ({ url })), thumbnail: urls[0] } : {}),
+        ...(categoryId ? { categories: [{ id: categoryId }] } : {}),
+        ...(attributes.length ? { attributes } : {}),
+        ...(family && Object.values(specValues).some((value) => value.trim())
+          ? {
+              specifications: Object.fromEntries(
+                Object.entries(specValues).filter(([, value]) => value.trim()),
+              ),
+            }
+          : {}),
+        variants,
+      });
       setCreatedStatus(product.status);
+      setCreatedId(product.id);
       if (seller) void clearProductDraft(seller.id);
     } catch (cause) {
       // Characteristic errors come in Spanish from the server and say which field to fix.
@@ -649,10 +649,22 @@ export default function NewProductScreen() {
           </View>
           <Text style={styles.doneText}>
             {published
-              ? "Completa el precio y las existencias en Productos para empezar a vender."
+              ? "Falta un paso: ponle precio y existencias para que se pueda comprar."
               : "Consulta el estado de la ficha en Productos, en el filtro «En revisión»."}
           </Text>
-          <Button title="Crear otro producto" onPress={reset} />
+          {published ? (
+            <Button
+              title="Poner precio y existencias"
+              onPress={() =>
+                router.replace({ pathname: "/(tabs)/products", params: { edit: createdId } })
+              }
+            />
+          ) : null}
+          <Button
+            title="Crear otro producto"
+            variant={published ? "secondary" : "primary"}
+            onPress={reset}
+          />
           <Button
             title="Ver productos"
             variant="secondary"
@@ -808,7 +820,7 @@ export default function NewProductScreen() {
       <SectionHeader title="Datos del producto" styles={styles} />
       <Text style={styles.reviewHint}>
         {canPublish
-          ? "La ficha se publicará en tu tienda. Configura el precio y las existencias en Productos."
+          ? "La ficha se publicará en tu tienda. Al terminar podrás poner el precio y las existencias."
           : "Tu rol permite preparar la ficha y enviarla a revisión. Consulta el estado en Productos."}
       </Text>
       <Field label="Nombre" counter={`${title.length}/120`} styles={styles}>

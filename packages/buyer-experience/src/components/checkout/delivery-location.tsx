@@ -1,6 +1,7 @@
 import {
   inHavana,
   lookupPlaces,
+  placeAddress,
   placeMunicipality,
   type Place,
 } from "@agestyles/api-client/places";
@@ -142,7 +143,13 @@ export function DeliveryLocation({
       return;
     }
 
-    if (found.street && (!before.address.trim() || before.address === autoStreet.current)) {
+    const picked = selected && placeAddress(selected).line;
+    if (picked) {
+      // Chosen from the list: that is the street, not the few words typed to find it.
+      autoStreet.current = picked;
+      setSkip(picked);
+      onAddressChange(picked);
+    } else if (found.street && (!before.address.trim() || before.address === autoStreet.current)) {
       autoStreet.current = found.label;
       setSkip(found.label.trim());
       onAddressChange(found.label);

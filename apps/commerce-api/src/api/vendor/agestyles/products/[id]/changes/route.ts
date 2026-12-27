@@ -5,6 +5,8 @@ import { sanitizeNullableRichText } from "@mercurjs/core/utils/sanitize-rich-tex
 import { stageProductChangeWorkflow } from "@mercurjs/core/workflows";
 import { z } from "zod";
 import { productChangeActions, type CurrentProduct } from "../../../../../../lib/product-changes";
+import { applySale, publishProduct, readSale } from "../../../../../../lib/product-sale";
+import { parseSale } from "../../../../../../lib/product-sale-rules";
 import {
   prepareSpecifications,
   type SpecificationRequest,
@@ -12,7 +14,7 @@ import {
 
 type ProductRequest = AuthenticatedMedusaRequest & {
   seller_context?: { seller_id?: string };
-  permissions?: { products?: string };
+  permissions?: { products?: string; offers?: string };
   permissions_enforced?: boolean;
 };
 type Graph = {
@@ -54,6 +56,16 @@ const bodySchema = z
       .strict()
       .optional(),
     specifications: z.unknown().optional(),
+    /** Price of each variant and first stock of those without inventory (AG-180). */
+    sale: z
+      .array(
+        z
+          .object({ variant_id: z.string(), price: z.number(), stock: z.number().optional() })
+          .strict(),
+      )
+      .max(100)
+      .optional(),
+    publish: z.literal(true).optional(),
   })
   .strict();
 
@@ -75,6 +87,36 @@ async function authorize(req: ProductRequest, rights: string[]) {
   };
 }
 
+/**
+ * A variant's SKU is unique in the whole marketplace. Mercur only finds out when the request is
+ * applied, so a repeated one stayed in review for ever: nobody could approve it (AG-180).
+ */
+async function assertFreeSkus(
+  query: Graph,
+  variants: { update?: { id: string; sku?: string | null }[]; add?: { sku?: string }[] },
+) {
+  const wanted = [...(variants.update ?? []), ...(variants.add ?? [])].flatMap((variant) =>
+    variant.sku ? [{ id: "id" in variant ? variant.id : null, sku: variant.sku }] : [],
+  );
+  if (!wanted.length) return;
+  const { data } = await query.graph({
+    entity: "product_variant",
+    fields: ["id", "sku"],
+    filters: { sku: wanted.map(({ sku }) => sku) },
+  });
+  const taken = wanted.find(
+    ({ id, sku }, index) =>
+      data.some((row) => row.sku === sku && row.id !== id) ||
+      wanted.findIndex((other) => other.sku === sku) !== index,
+  );
+  if (taken) {
+    throw new MedusaError(
+      MedusaError.Types.INVALID_DATA,
+      `El SKU «${taken.sku}» ya lo usa otro producto. Escribe uno distinto.`,
+    );
+  }
+}
+
 async function hasPending(query: Graph, sellerId: string, productId: string) {
   const { data } = await query.graph({
     entity: "product_change",
@@ -87,13 +129,20 @@ async function hasPending(query: Graph, sellerId: string, productId: string) {
 /** Whether a request of this store is still waiting for AgeStyles: only one fits at a time. */
 export async function GET(req: ProductRequest, res: MedusaResponse) {
   const { sellerId, query } = await authorize(req, ["view", "edit", "manage"]);
-  res.json({ pending: await hasPending(query, sellerId, req.params.id) });
+  const canSell = ["edit", "manage"].includes(req.permissions?.offers ?? "");
+  const [pending, sale] = await Promise.all([
+    hasPending(query, sellerId, req.params.id),
+    canSell || req.permissions?.offers === "view"
+      ? readSale(req.scope, sellerId, req.params.id)
+      : null,
+  ]);
+  res.json({ pending, sale, can_sell: canSell });
 }
 
 /**
  * Everything edited on the product sheet in one request. Name, photos and variants wait for
  * AgeStyles when the product is published and apply at once while it is a draft (Mercur's rule);
- * characteristics apply at once. All of it is checked before anything is written.
+ * characteristics and prices apply at once. All of it is checked before anything is written.
  */
 export async function POST(req: ProductRequest, res: MedusaResponse) {
   const { sellerId, query } = await authorize(req, ["edit", "manage"]);
@@ -101,9 +150,15 @@ export async function POST(req: ProductRequest, res: MedusaResponse) {
   if (!parsed.success) {
     throw new MedusaError(MedusaError.Types.INVALID_DATA, "Revisa los datos de la ficha.");
   }
-  const { variants, specifications, description, ...product } = parsed.data;
+  const { variants, specifications, description, sale, publish, ...product } = parsed.data;
   if (variants?.remove?.length && req.permissions?.products !== "manage") {
     throw new MedusaError(MedusaError.Types.FORBIDDEN, "Tu rol no permite retirar variantes.");
+  }
+  if (sale?.length && !["edit", "manage"].includes(req.permissions?.offers ?? "")) {
+    throw new MedusaError(MedusaError.Types.FORBIDDEN, "Tu rol no permite cambiar precios.");
+  }
+  if (publish && req.permissions?.products !== "manage") {
+    throw new MedusaError(MedusaError.Types.FORBIDDEN, "Tu rol no permite publicar productos.");
   }
   const productId = req.params.id;
   const { data } = await query.graph({
@@ -121,9 +176,13 @@ export async function POST(req: ProductRequest, res: MedusaResponse) {
     ],
     filters: { id: productId },
   });
+  const current = data[0] as CurrentProduct;
+  const prices = parseSale(sale ?? [], current.variants ?? []).filter(
+    (row) => !variants?.remove?.includes(row.variant_id),
+  );
   let actions;
   try {
-    actions = productChangeActions(data[0] as CurrentProduct, {
+    actions = productChangeActions(current, {
       product: {
         ...product,
         ...(description === undefined
@@ -137,6 +196,7 @@ export async function POST(req: ProductRequest, res: MedusaResponse) {
   } catch (error) {
     throw new MedusaError(MedusaError.Types.INVALID_DATA, (error as Error).message);
   }
+  await assertFreeSkus(query, variants ?? {});
   const saveSpecifications =
     specifications === undefined
       ? null
@@ -162,8 +222,17 @@ export async function POST(req: ProductRequest, res: MedusaResponse) {
     status = changes[0]?.status === "pending" ? "pending" : "applied";
   }
   await saveSpecifications?.();
+  await applySale(
+    req.scope,
+    { sellerId, memberId: req.auth_context.actor_id },
+    { id: productId, title: product.title ?? current.title ?? "Producto" },
+    prices,
+  );
+  if (publish) await publishProduct(req.scope, sellerId, productId);
   res.status(status === "pending" ? 202 : 200).json({
     status,
     specifications_saved: !!saveSpecifications,
+    prices_saved: prices.length > 0,
+    published: publish === true,
   });
 }

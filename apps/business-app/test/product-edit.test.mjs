@@ -1,6 +1,12 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { hasEdits, isDefaultVariant, productEditBody } from "../lib/product-edit.ts";
+import {
+  hasEdits,
+  isDefaultVariant,
+  productEditBody,
+  saleProblem,
+  saleRows,
+} from "../lib/product-edit.ts";
 
 const item = {
   id: "p",
@@ -54,4 +60,30 @@ test("every block leaves in one request with only what changed", () => {
 test("a product without options shows its variant as the only one", () => {
   assert.equal(isDefaultVariant({ title: "Default" }), true);
   assert.equal(isDefaultVariant({ title: "S" }), false);
+});
+
+const known = [
+  { variant_id: "a", price: 12.5, available: 4 },
+  { variant_id: "b", price: null, available: null },
+];
+
+test("prices and first stock leave only when they changed", () => {
+  const same = edit({ sale: { a: { price: "12,5", stock: "" } } });
+  assert.deepEqual(saleRows(item, same, known), []);
+  const changed = edit({
+    sale: { a: { price: "13", stock: "99" }, b: { price: "7,50", stock: "3" } },
+  });
+  // «a» already has inventory: its stock goes through Movimientos.
+  assert.deepEqual(saleRows(item, changed, known), [
+    { variant_id: "a", price: 13 },
+    { variant_id: "b", price: 7.5, stock: 3 },
+  ]);
+  assert.deepEqual(saleRows(item, { ...changed, removed: ["a", "b"] }, known), []);
+});
+
+test("a wrong price or stock is explained before sending", () => {
+  assert.equal(saleProblem([{ variant_id: "a", price: 13 }]), null);
+  for (const price of [0, NaN, -1, 1.999])
+    assert.match(saleProblem([{ variant_id: "a", price }]), /precio/);
+  assert.match(saleProblem([{ variant_id: "a", price: 1, stock: 1.5 }]), /existencias/);
 });

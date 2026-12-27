@@ -7,7 +7,7 @@ import { addressSummary, type SavedAddress } from "../../lib/addresses";
 import { Button } from "../ui/button";
 import { Colors } from "../../constants/theme";
 import { useColorScheme } from "../../hooks/use-color-scheme";
-import React, { useEffect, useRef, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import {
   Keyboard,
@@ -112,6 +112,24 @@ export function DeliveryStep({
     return () => cancelAnimationFrame(frame);
   }, [validationAttempt]);
 
+  // Android draws the keyboard over the form: the field being written, and the addresses suggested
+  // under it, go to the top of what is left of the screen (AG-179).
+  const showFocused = useCallback(() => {
+    if (Platform.OS !== "android") return;
+    const field = TextInput.State.currentlyFocusedInput();
+    const content = scrollContentRef.current;
+    if (!field || !content) return;
+    field.measureLayout(
+      content,
+      (_x, y) => scrollViewRef.current?.scrollTo({ y: Math.max(0, y - 24), animated: true }),
+      () => undefined,
+    );
+  }, []);
+  const onFieldFocus = useCallback(() => {
+    // With the keyboard already up no event follows; when it is not, its own event does it.
+    if (Keyboard.isVisible()) requestAnimationFrame(showFocused);
+  }, [showFocused]);
+
   const insets = useSafeAreaInsets();
   const [isKeyboardVisible, setKeyboardVisible] = useState(false);
 
@@ -136,7 +154,11 @@ export function DeliveryStep({
   useEffect(() => {
     const keyboardWillShowListener = Keyboard.addListener(
       Platform.OS === "ios" ? "keyboardWillShow" : "keyboardDidShow",
-      () => setKeyboardVisible(true),
+      () => {
+        setKeyboardVisible(true);
+        // After the extra room below the form exists, or the last fields could not go up.
+        setTimeout(showFocused, 60);
+      },
     );
     const keyboardWillHideListener = Keyboard.addListener(
       Platform.OS === "ios" ? "keyboardWillHide" : "keyboardDidHide",
@@ -147,7 +169,7 @@ export function DeliveryStep({
       keyboardWillShowListener.remove();
       keyboardWillHideListener.remove();
     };
-  }, []);
+  }, [showFocused]);
 
   return (
     <KeyboardAvoidingView
@@ -198,6 +220,7 @@ export function DeliveryStep({
               placeholderTextColor={colors.icon}
               value={email}
               onChangeText={onEmailChange}
+              onFocus={onFieldFocus}
               keyboardType="email-address"
               autoCapitalize="none"
               returnKeyType="next"
@@ -280,6 +303,7 @@ export function DeliveryStep({
             {showForm ? (
               <AddressForm
                 validationGroup="shipping"
+                onFieldFocus={onFieldFocus}
                 errors={shown ? validation.shippingErrors : undefined}
                 onInputRef={(field, node) => {
                   inputs.current[`shipping-${field}`] = node;
@@ -332,6 +356,7 @@ export function DeliveryStep({
 
                 <AddressForm
                   validationGroup="billing"
+                  onFieldFocus={onFieldFocus}
                   errors={shown ? validation.billingErrors : undefined}
                   onInputRef={(field, node) => {
                     inputs.current[`billing-${field}`] = node;

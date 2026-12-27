@@ -1,0 +1,52 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { basePrice, parseSale, withBasePrice } from "../src/lib/product-sale-rules.ts";
+
+const rule = { attribute: "offer_id", value: "offer_1" };
+const prices = [
+  { id: "p1", amount: 32, currency_code: "usd", price_rules: [rule] },
+  { id: "p2", amount: 28, currency_code: "usd", min_quantity: 10, price_rules: [rule] },
+  { id: "p3", amount: 9000, currency_code: "cup", price_rules: [rule] },
+  {
+    id: "p4",
+    amount: 30,
+    currency_code: "usd",
+    price_rules: [rule, { attribute: "region_id", value: "reg_1" }],
+  },
+];
+
+test("changing the price keeps the store's other prices", () => {
+  assert.equal(basePrice(prices).id, "p1");
+  const next = withBasePrice(prices, 35);
+  assert.deepEqual(
+    next.map(({ id, amount }) => [id, amount]),
+    [
+      ["p1", 35],
+      ["p2", 28],
+      ["p3", 9000],
+      ["p4", 30],
+    ],
+  );
+  assert.equal(next[1].min_quantity, 10);
+  assert.deepEqual(next[3].rules, { region_id: "reg_1" });
+  assert.deepEqual(withBasePrice([], 5), [{ amount: 5, currency_code: "usd" }]);
+});
+
+test("only valid prices and stock of the product's own variants are accepted", () => {
+  const known = [{ id: "v1" }, { id: "v2" }];
+  assert.deepEqual(parseSale([{ variant_id: "v1", price: 12.5, stock: 3 }], known), [
+    { variant_id: "v1", price: 12.5, stock: 3 },
+  ]);
+  for (const bad of [
+    [{ variant_id: "x", price: 1 }],
+    [{ variant_id: "v1", price: 0 }],
+    [{ variant_id: "v1", price: 1.234 }],
+    [{ variant_id: "v1", price: Infinity }],
+    [{ variant_id: "v1", price: 1, stock: -1 }],
+    [
+      { variant_id: "v1", price: 1 },
+      { variant_id: "v1", price: 2 },
+    ],
+  ])
+    assert.throws(() => parseSale(bad, known));
+});

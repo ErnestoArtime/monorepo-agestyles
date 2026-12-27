@@ -520,7 +520,8 @@ export default function CheckoutScreen() {
             const ink = current ? colors.onTint : done ? completeInk : colors.icon;
             return (
               <View
-                key={step}
+                // Android keeps square corners when the background appears later: a new view per state.
+                key={`${step}-${current ? "current" : done ? "done" : "next"}`}
                 style={[
                   styles.stage,
                   current && { backgroundColor: colors.tint },

@@ -38,6 +38,8 @@ interface AddressFormProps {
   validationGroup?: "shipping" | "billing";
   errors?: AddressErrors;
   onInputRef?: (field: AddressField, node: TextInput | View | null) => void;
+  /** The form scrolls to the field being written. */
+  onFieldFocus?: () => void;
 }
 
 /** Delivery address inside La Habana: who receives it, street, municipality and phone. */
@@ -58,6 +60,7 @@ export function AddressForm({
   validationGroup,
   errors,
   onInputRef,
+  onFieldFocus,
 }: AddressFormProps) {
   const colorScheme = useColorScheme();
   const colors = Colors[colorScheme ?? "light"];
@@ -142,6 +145,7 @@ export function AddressForm({
             accessibilityLabel="Nombre"
             placeholderTextColor={colors.icon}
             value={firstName}
+            onFocus={onFieldFocus}
             onChangeText={onFirstNameChange}
             returnKeyType="next"
             onSubmitEditing={() => lastNameRef.current?.focus()}
@@ -161,6 +165,7 @@ export function AddressForm({
             accessibilityLabel="Apellido"
             placeholderTextColor={colors.icon}
             value={lastName}
+            onFocus={onFieldFocus}
             onChangeText={onLastNameChange}
             returnKeyType="next"
             onSubmitEditing={() => addressRef.current?.focus()}
@@ -181,6 +186,7 @@ export function AddressForm({
         accessibilityLabel="Dirección"
         placeholderTextColor={colors.icon}
         value={address}
+        onFocus={onFieldFocus}
         onChangeText={(value) => {
           if (location && value !== address) onLocationChange?.(null);
           onAddressChange(value);
@@ -240,6 +246,7 @@ export function AddressForm({
         accessibilityLabel="Número de teléfono"
         placeholderTextColor={colors.icon}
         value={phone}
+        onFocus={onFieldFocus}
         onChangeText={onPhoneChange}
         keyboardType="phone-pad"
         returnKeyType="done"
