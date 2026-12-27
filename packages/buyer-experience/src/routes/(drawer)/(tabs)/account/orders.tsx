@@ -1,7 +1,8 @@
-import { explainError } from "@agestyles/api-client/error-cause";
+import { errorCause, explainError } from "@agestyles/api-client/error-cause";
 import { Button } from "../../../../components/ui/button";
 import { Colors } from "../../../../constants/theme";
 import { useCustomer } from "../../../../context/customer-context";
+import { SessionUnreachable } from "../../../../components/session-unreachable";
 import { SkeletonRows } from "@agestyles/ui-native";
 import { buyerHref, sdk } from "../../../../config";
 import { listBuyerOrderGroups } from "@agestyles/api-client/buyer-orders";
@@ -13,7 +14,7 @@ import { RefreshControl, ScrollView, StyleSheet, Text, View } from "react-native
 import { OrderGroupRow } from "../../../../components/account/order-group-row";
 
 export default function OrdersScreen() {
-  const { customer, loading: customerLoading } = useCustomer();
+  const { customer, loading: customerLoading, unreachable, checkSession } = useCustomer();
   const colorScheme = useColorScheme();
   const colors = Colors[colorScheme ?? "light"];
   const [orders, setOrders] = useState<BuyerOrderGroup[]>([]);
@@ -21,25 +22,29 @@ export default function OrdersScreen() {
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const loadOrders = useCallback(async (refresh = false) => {
-    if (refresh) setRefreshing(true);
-    else setLoading(true);
-    setError(null);
-    try {
-      const result = await listBuyerOrderGroups(sdk.client);
-      setOrders(result.order_groups);
-    } catch (cause) {
-      setError(
-        explainError(
-          cause,
-          "No se pudieron cargar tus compras. Verifica tu conexión e inténtalo de nuevo.",
-        ),
-      );
-    } finally {
-      setLoading(false);
-      setRefreshing(false);
-    }
-  }, []);
+  const loadOrders = useCallback(
+    async (refresh = false) => {
+      if (refresh) setRefreshing(true);
+      else setLoading(true);
+      setError(null);
+      try {
+        const result = await listBuyerOrderGroups(sdk.client);
+        setOrders(result.order_groups);
+      } catch (cause) {
+        if (errorCause(cause) === "session") void checkSession();
+        setError(
+          explainError(
+            cause,
+            "No se pudieron cargar tus compras. Verifica tu conexión e inténtalo de nuevo.",
+          ),
+        );
+      } finally {
+        setLoading(false);
+        setRefreshing(false);
+      }
+    },
+    [checkSession],
+  );
 
   useEffect(() => {
     if (customer) void loadOrders();
@@ -57,6 +62,7 @@ export default function OrdersScreen() {
     );
   }
 
+  if (unreachable) return <SessionUnreachable />;
   if (!customer) {
     return (
       <View style={[styles.center, styles.signedOut, { backgroundColor: colors.background }]}>

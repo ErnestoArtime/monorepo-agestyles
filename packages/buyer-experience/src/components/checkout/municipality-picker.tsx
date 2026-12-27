@@ -1,3 +1,4 @@
+import { useKeyboardCover } from "@agestyles/ui-native";
 import { HAVANA_MUNICIPALITIES } from "@agestyles/api-client/havana";
 import { Icon } from "@agestyles/icons";
 import React, { useState } from "react";
@@ -35,6 +36,7 @@ export function MunicipalityPicker({
 }) {
   const colors = Colors[useColorScheme() ?? "light"];
   const insets = useSafeAreaInsets();
+  const { cover, onLayout } = useKeyboardCover();
   const [open, setOpen] = useState(false);
   const [search, setSearch] = useState("");
   const options = HAVANA_MUNICIPALITIES.filter((city) =>
@@ -71,8 +73,16 @@ export function MunicipalityPicker({
         <Icon name="chevronDown" size={20} color={colors.icon} />
       </Pressable>
       <Modal visible={open} transparent animationType="fade" onRequestClose={close}>
-        <View style={[styles.shade, { paddingTop: insets.top + 24 }]}>
-          <Pressable accessible={false} style={StyleSheet.absoluteFill} onPress={close} />
+        <View
+          onLayout={onLayout}
+          style={[styles.shade, { paddingTop: insets.top + 24, paddingBottom: cover }]}
+        >
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Cerrar"
+            style={StyleSheet.absoluteFill}
+            onPress={close}
+          />
           <View
             accessibilityViewIsModal
             style={[

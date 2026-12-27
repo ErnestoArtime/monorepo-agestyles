@@ -1,7 +1,14 @@
-import { Children, ReactNode, useEffect, useState } from "react";
+import { Children, ReactNode, useEffect, useRef, useState } from "react";
 import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from "react-native";
 import { Icon, type IconName } from "@agestyles/icons";
-import { Button, SkeletonCards, SkeletonRows, SkeletonStats } from "@agestyles/ui-native";
+import {
+  Button,
+  SkeletonCards,
+  SkeletonRows,
+  SkeletonStats,
+  useDialog,
+  useToast,
+} from "@agestyles/ui-native";
 import { useBusinessTheme, type BusinessTheme } from "../hooks/use-business-theme";
 import { CONTENT_MAX, useResponsive } from "../hooks/use-responsive";
 export { hasPermission } from "../lib/permissions";
@@ -14,7 +21,8 @@ export function OperationList({
   error,
   empty,
   isEmpty,
-  onRefresh,
+  onRefresh: refresh,
+  dirty = false,
   skeleton = "rows",
   footer,
   children,
@@ -35,6 +43,8 @@ export function OperationList({
   /** Whether the screen has no records; defaults to "no rendered children". */
   isEmpty?: boolean;
   onRefresh?: () => void;
+  /** There is something written and not saved: reloading asks first (AG-197). */
+  dirty?: boolean;
   /** Main action kept at the bottom of the screen, above the tab bar, on phones. */
   footer?: ReactNode;
   children?: ReactNode;
@@ -49,6 +59,27 @@ export function OperationList({
     if (!loading) setLoaded(true);
   }, [loading]);
   const firstLoad = loading && !loaded;
+  const dialog = useDialog();
+  const toast = useToast();
+  // A failed save is written at the top; from further down it would not be seen.
+  const offset = useRef(0);
+  useEffect(() => {
+    if (error && offset.current > 80) toast.show(error, "error");
+  }, [error, toast]);
+  const onRefresh =
+    refresh &&
+    (() => {
+      if (!dirty) return refresh();
+      void dialog
+        .confirm({
+          tone: "warning",
+          title: "¿Recargar y perder los cambios?",
+          message: "Lo que has escrito en esta pantalla todavía no está guardado.",
+          confirmLabel: "Recargar",
+          cancelLabel: "Seguir editando",
+        })
+        .then((accepted) => accepted && refresh());
+    });
   // Children are often a list of conditionals (`cond ? <X/> : null`), which is truthy even
   // when every branch rendered nothing, so count what actually renders.
   const nothingRendered = Children.toArray(children).length === 0;
@@ -57,6 +88,10 @@ export function OperationList({
   return (
     <View style={styles.frame}>
       <ScrollView
+        scrollEventThrottle={100}
+        onScroll={(event) => {
+          offset.current = event.nativeEvent.contentOffset.y;
+        }}
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="on-drag"
         style={styles.page}
@@ -90,11 +125,13 @@ export function OperationList({
               <Icon name="alert" color={theme.error} />
               <Text style={styles.error}>{error}</Text>
             </View>
-            {onRefresh && !loading ? (
+            {onRefresh && !loading && !dirty ? (
               <Button title="Recargar datos" variant="secondary" onPress={onRefresh} />
             ) : null}
           </View>
         ) : null}
+        {firstLoad ? null : children}
+        {/* After the filters, not above them: they are what may be hiding the rest. */}
         {!loading && !error && !firstLoad && showEmpty && empty ? (
           <View style={styles.message}>
             <View style={styles.emptyState}>
@@ -105,7 +142,6 @@ export function OperationList({
             </View>
           </View>
         ) : null}
-        {firstLoad ? null : children}
       </ScrollView>
       {footer && !isWideWeb ? <View style={styles.footer}>{footer}</View> : null}
     </View>

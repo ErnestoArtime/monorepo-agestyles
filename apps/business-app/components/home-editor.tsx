@@ -272,6 +272,7 @@ export function HomeEditor({
       empty=""
       isEmpty={false}
       onRefresh={() => void load()}
+      dirty={dirty}
     >
       {notice ? (
         <Text accessibilityRole="alert" style={styles.notice}>

@@ -25,10 +25,21 @@ export type MovementInput = {
   /** Units moved for alta/baja/venta; the counted stock for ajuste. */
   quantity: number;
   reason: string | null;
+  request_id: string | null;
 };
 
 function fail(message: string): never {
   throw new MovementValidationError(message);
+}
+
+/**
+ * Identifies one attempt of the app (AG-195): repeating it after a lost answer finds what the
+ * first one saved instead of saving it again. Older apps do not send it.
+ */
+function requestId(value: unknown): string | null {
+  if (value === undefined || value === null) return null;
+  if (typeof value !== "string" || !/^[\w-]{8,64}$/.test(value)) fail("Intento no válido.");
+  return value;
 }
 
 export function parseMovementInput(body: unknown): MovementInput {
@@ -63,6 +74,7 @@ export function parseMovementInput(body: unknown): MovementInput {
     type,
     quantity,
     reason: reason || null,
+    request_id: requestId(raw.request_id),
   };
 }
 

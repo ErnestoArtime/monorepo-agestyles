@@ -157,7 +157,7 @@ const createStyles = (theme: ReturnType<typeof useBusinessTheme>) =>
     label: { color: theme.text, fontSize: 15, flex: 1 },
     chip: {
       paddingHorizontal: 14,
-      minHeight: 40,
+      minHeight: 44,
       justifyContent: "center",
       borderRadius: 20,
       borderWidth: 1,

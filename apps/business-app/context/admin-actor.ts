@@ -55,6 +55,9 @@ export type AdminUser = {
   last_name?: string | null;
 };
 
+/** Whether the server rejected the session, instead of not answering. */
+export const isRejected = (cause: unknown) => (cause as { status?: number } | null)?.status === 401;
+
 /** Signs in as administrator; false when this person has no administrator account. */
 export async function loginAdminActor(email: string, password: string): Promise<boolean> {
   try {
@@ -65,12 +68,15 @@ export async function loginAdminActor(email: string, password: string): Promise<
   }
 }
 
+/** Null without a session or with a rejected one; fails when the server could not be asked. */
 export async function currentAdmin(): Promise<AdminUser | null> {
+  if (!(await adminSdk.client.getToken())) return null;
   try {
-    if (!(await adminSdk.client.getToken())) return null;
     const result = await adminSdk.client.fetch("/admin/users/me");
     return (result?.user ?? null) as AdminUser | null;
-  } catch {
+  } catch (cause) {
+    if (!isRejected(cause)) throw cause;
+    await adminSdk.client.clearToken();
     return null;
   }
 }

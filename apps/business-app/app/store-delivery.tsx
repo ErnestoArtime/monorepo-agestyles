@@ -23,7 +23,7 @@ type Response = {
 };
 
 const MODE_NAME: Record<DeliveryMode, string> = {
-  fixed: "precio fijo por tienda",
+  fixed: "con un precio fijo por tienda",
   municipality: "por municipio",
   distance: "por distancia",
 };

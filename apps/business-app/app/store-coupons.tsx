@@ -131,6 +131,7 @@ export default function StoreCouponsScreen() {
       loading={loading && !data}
       error={error}
       onRefresh={() => void load()}
+      dirty={JSON.stringify(draft) !== JSON.stringify(EMPTY)}
     >
       <Stack.Screen options={{ title: "Cupones" }} />
       {notice ? (

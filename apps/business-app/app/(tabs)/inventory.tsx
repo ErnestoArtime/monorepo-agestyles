@@ -10,6 +10,9 @@ import { Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import { OperationList, Section, hasPermission } from "../../components/operation-list";
 import { useBusiness } from "../../context/business-context";
 import { useBusinessTheme } from "../../hooks/use-business-theme";
+import { variantLabel } from "../../lib/variants";
+import { useAttempt } from "../../hooks/use-attempt";
+import { isNetworkError } from "../../lib/network";
 import { fetchAll } from "../../lib/pages";
 import {
   MOVEMENT_PATH,
@@ -47,6 +50,7 @@ export default function InventoryScreen() {
   const [truncated, setTruncated] = useState(false);
   const [shown, setShown] = useState(PAGE);
   const [saving, setSaving] = useState("");
+  const attempt = useAttempt();
   const [notice, setNotice] = useNotice();
   const [open, setOpen] = useState("");
   const [detailKey, setDetailKey] = useState("");
@@ -137,16 +141,23 @@ export default function InventoryScreen() {
     setNotice("");
     setError("");
     try {
-      await request(MOVEMENT_PATH, "POST", {
-        inventory_item_id: item.id,
-        location_id: level.location_id,
-        ...movement,
-      });
-      setNotice(`Movimiento registrado: ${item.title ?? item.sku ?? "artículo"}.`);
+      await request(
+        MOVEMENT_PATH,
+        "POST",
+        attempt.mark({ inventory_item_id: item.id, location_id: level.location_id, ...movement }),
+      );
+      attempt.done();
+      setNotice(
+        `Movimiento registrado: ${(item.sku && names.get(item.sku)) || variantLabel(item.title) || item.sku || "artículo"}.`,
+      );
       await load();
       return true;
     } catch (cause) {
-      setError(movementErrorMessage(cause, "No se pudo registrar el movimiento."));
+      setError(
+        isNetworkError(cause)
+          ? "No sabemos si el movimiento quedó registrado. Cuando vuelva la conexión, repítelo igual: no se contará dos veces."
+          : movementErrorMessage(cause, "No se pudo registrar el movimiento."),
+      );
       return false;
     } finally {
       setSaving("");
@@ -187,7 +198,8 @@ export default function InventoryScreen() {
       key: `${item.id}-${level.location_id ?? index}`,
       item,
       level,
-      title: (item.sku && names.get(item.sku)) || item.title || item.sku || "Artículo",
+      title:
+        (item.sku && names.get(item.sku)) || variantLabel(item.title) || item.sku || "Artículo",
     })),
   );
   const text = query.trim().toLowerCase();

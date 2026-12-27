@@ -208,7 +208,7 @@ try {
   );
 
   // Agent sales: the product rule (fixed 3 every 2 units) wins over the 10 % store rule.
-  const sale = (quantity) =>
+  const sale = (quantity, request_id) =>
     request("/vendor/agestyles/agent-sales", {
       method: "POST",
       headers: agent.headers,
@@ -216,10 +216,15 @@ try {
         location_id: locationId,
         payment_method: "cash",
         lines: [{ offer_id: offer.id, quantity, unit_price: 49 }],
+        request_id,
       },
     });
   assert.equal((await sale(1)).data?.commission, 0, "threshold not reached after 1 unit");
-  const second = await sale(1);
+  const second = await sale(1, `ci-attempt-${shortId}`);
+  // The same attempt sent again after a lost answer is the same sale (AG-195).
+  const repeated = await sale(1, `ci-attempt-${shortId}`);
+  assert.equal(repeated.data?.agent_sale?.id, second.data?.agent_sale?.id, "one sale per attempt");
+  assert.equal(repeated.data.commission, second.data.commission);
   assert.equal(second.status, 201, second.text);
   assert.equal(second.data.commission, 3, "threshold of 2 units completed");
   assert.equal(await stockOf(), originalStock - 2, "agent sales move stock");

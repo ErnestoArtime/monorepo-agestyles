@@ -183,11 +183,22 @@ export type AgentSaleInput = {
   payment_method: PaymentMethod;
   note: string | null;
   lines: { offer_id: string; quantity: number; unit_price: number }[];
+  request_id: string | null;
 };
 
 export const MAX_SALE_LINES = 50;
 
 /** Sale registered by an agent in Negocio (shop, WhatsApp…); stock leaves the given location. */
+/**
+ * Identifies one attempt of the app (AG-195): repeating it after a lost answer finds what the
+ * first one saved instead of saving it again. Older apps do not send it.
+ */
+function requestId(value: unknown): string | null {
+  if (value === undefined || value === null) return null;
+  if (typeof value !== "string" || !/^[\w-]{8,64}$/.test(value)) fail("Intento no válido.");
+  return value;
+}
+
 export function parseAgentSaleInput(body: unknown): AgentSaleInput {
   if (!body || typeof body !== "object") fail("Faltan los datos de la venta.");
   const raw = body as Record<string, unknown>;
@@ -240,5 +251,6 @@ export function parseAgentSaleInput(body: unknown): AgentSaleInput {
     payment_method: raw.payment_method as PaymentMethod,
     note: note || null,
     lines,
+    request_id: requestId(raw.request_id),
   };
 }

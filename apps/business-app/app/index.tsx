@@ -1,9 +1,9 @@
 import { StoreAvatar } from "../components/store-avatar";
 import { errorCause, explainError } from "@agestyles/api-client/error-cause";
-import { useAndroidTracking } from "@agestyles/ui-native";
+import { Button, useAndroidTracking } from "@agestyles/ui-native";
 import { AndroidAppLink } from "@agestyles/buyer-experience/components/android-app-link";
 import { Link, useRouter } from "expo-router";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import { Icon } from "@agestyles/icons";
 import { AuthFrame } from "../components/auth-frame";
@@ -17,10 +17,13 @@ export default function EntryScreen() {
   const tracking = useAndroidTracking();
   const styles = createStyles(theme, tracking);
   const router = useRouter();
-  const { ready, loading, error, sellers, seller, login, selectSeller } = useBusiness();
+  const { ready, loading, error, sellers, seller, login, selectSeller, unreachable, retrySession } =
+    useBusiness();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const passwordField = useRef<TextInput>(null);
   const [localError, setLocalError] = useState("");
+  const [retrying, setRetrying] = useState(false);
 
   const { admin } = useAdmin();
   useEffect(() => {
@@ -59,6 +62,24 @@ export default function EntryScreen() {
         <ActivityIndicator color={theme.action} />
         <Text style={styles.muted}>Conectando con AgeStyles…</Text>
       </View>
+    );
+
+  if (unreachable)
+    return (
+      <AuthFrame>
+        <Text style={styles.title}>No hay conexión con AgeStyles</Text>
+        <Text style={styles.subtitle}>
+          Tu sesión sigue abierta. Entraremos en cuanto haya conexión.
+        </Text>
+        <Button
+          title="Reintentar"
+          loading={retrying}
+          onPress={() => {
+            setRetrying(true);
+            void retrySession().finally(() => setRetrying(false));
+          }}
+        />
+      </AuthFrame>
     );
 
   // With a single store it opens by itself: say so instead of asking to choose.
@@ -111,11 +132,17 @@ export default function EntryScreen() {
             keyboardType="email-address"
             autoComplete="email"
             placeholder="nombre@tienda.com"
+            returnKeyType="next"
+            submitBehavior="submit"
+            onSubmitEditing={() => passwordField.current?.focus()}
             placeholderTextColor={theme.placeholderText}
             style={styles.input}
           />
           <Text style={styles.label}>Contraseña</Text>
           <PasswordInput
+            ref={passwordField}
+            returnKeyType="go"
+            onSubmitEditing={() => email && password && void onLogin()}
             accessibilityLabel="Contraseña"
             value={password}
             onChangeText={setPassword}

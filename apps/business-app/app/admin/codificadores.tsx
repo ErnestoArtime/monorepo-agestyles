@@ -12,8 +12,17 @@ import {
 } from "@agestyles/ui-native";
 import { manipulateAsync, SaveFormat } from "expo-image-manipulator";
 import * as ImagePicker from "expo-image-picker";
-import { useCallback, useEffect, useMemo, useState } from "react";
-import { Image, Platform, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  ActivityIndicator,
+  Image,
+  Platform,
+  Pressable,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+} from "react-native";
 import { ALL_PRESET_BRANDS } from "../../lib/brand-presets";
 import { CategoryPicker, categoryPath, type CategoryNode } from "../../components/category-picker";
 import { FamiliesTab } from "../../components/families-tab";
@@ -167,10 +176,13 @@ function CategoriesTab({ categories, onDone, onFail }: TabProps & { categories: 
   const dialog = useDialog();
   const [query, setQuery] = useState("");
   const [open, setOpen] = useState<Set<string>>(new Set());
+  const started = useRef<Partial<Category> | null>(null);
   const [chosen, setChosen] = useState<string | null>(null);
   const [editing, setEditing] = useState<(Partial<Category> & { id?: string }) | null>(null);
   const [formError, setFormError] = useState("");
   const [busy, setBusy] = useState(false);
+  /** Category being hidden, shown or deleted: its row says so until the list comes back. */
+  const [working, setWorking] = useState<string | null>(null);
 
   const byParent = useMemo(() => {
     const known = new Set(categories.map((category) => category.id));
@@ -223,7 +235,23 @@ function CategoriesTab({ categories, onDone, onFail }: TabProps & { categories: 
     });
   }
 
+  /** Touching outside the form by mistake must not lose what was written. */
+  async function leaveForm() {
+    const changed = JSON.stringify(editing) !== JSON.stringify(started.current);
+    if (
+      !changed ||
+      (await dialog.confirm({
+        title: "¿Descartar los cambios?",
+        message: "Lo que has escrito en esta categoría no se guardará.",
+        confirmLabel: "Descartar",
+        cancelLabel: "Seguir editando",
+      }))
+    )
+      setEditing(null);
+  }
+
   function edit(category: Partial<Category>) {
+    started.current = category;
     setChosen(null);
     setFormError("");
     setEditing(category);
@@ -285,6 +313,7 @@ function CategoriesTab({ categories, onDone, onFail }: TabProps & { categories: 
       });
       if (!accepted) return;
     }
+    setWorking(category.id);
     try {
       await adminRequest(`/admin/product-categories/${category.id}`, "POST", {
         is_active: !category.is_active,
@@ -296,6 +325,8 @@ function CategoriesTab({ categories, onDone, onFail }: TabProps & { categories: 
       );
     } catch (cause) {
       onFail(cause, "No se pudo cambiar el estado.");
+    } finally {
+      setWorking(null);
     }
   }
 
@@ -342,11 +373,14 @@ function CategoriesTab({ categories, onDone, onFail }: TabProps & { categories: 
       confirmLabel: "Borrar categoría",
     });
     if (!accepted) return;
+    setWorking(category.id);
     try {
       await adminRequest(`/admin/agestyles/codifiers/categories/${category.id}`, "DELETE");
       await onDone(`«${category.name}» borrada.`);
     } catch (cause) {
       onFail(cause, "No se pudo borrar la categoría.");
+    } finally {
+      setWorking(null);
     }
   }
 
@@ -410,6 +444,8 @@ function CategoriesTab({ categories, onDone, onFail }: TabProps & { categories: 
               <Pressable
                 accessibilityRole="button"
                 accessibilityLabel={`${category.name}: opciones`}
+                accessibilityState={{ busy: working === category.id }}
+                disabled={working === category.id}
                 onPress={() => setChosen(category.id)}
                 style={({ pressed }) => [styles.treeMain, pressed && styles.pressed]}
               >
@@ -438,7 +474,11 @@ function CategoriesTab({ categories, onDone, onFail }: TabProps & { categories: 
                     </View>
                   ) : null}
                 </View>
-                <Icon name="more" size={20} color={theme.muted} />
+                {working === category.id ? (
+                  <ActivityIndicator color={theme.action} />
+                ) : (
+                  <Icon name="more" size={20} color={theme.muted} />
+                )}
               </Pressable>
             </View>
           );
@@ -494,7 +534,7 @@ function CategoriesTab({ categories, onDone, onFail }: TabProps & { categories: 
 
       <BottomSheet
         visible={!!editing}
-        onClose={() => setEditing(null)}
+        onClose={() => void leaveForm()}
         title={editing?.id ? "Editar categoría" : "Nueva categoría"}
         footer={
           <Button

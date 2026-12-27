@@ -451,6 +451,15 @@ export function StoreInfoEditor({ title, subtitle, backLabel, load, save }: Stor
     </Section>
   );
 
+  const saveButton = (
+    <Button
+      title={saving ? "Guardando…" : "Guardar información"}
+      onPress={() => void submit()}
+      loading={saving}
+      disabled={saving || !dirty}
+    />
+  );
+
   return (
     <OperationList
       backLabel={backLabel}
@@ -459,6 +468,8 @@ export function StoreInfoEditor({ title, subtitle, backLabel, load, save }: Stor
       loading={loading}
       error={error}
       onRefresh={() => void refresh()}
+      dirty={dirty}
+      footer={canEdit && dirty ? saveButton : undefined}
     >
       {!canEdit ? (
         <Text style={styles.notice}>
@@ -493,12 +504,7 @@ export function StoreInfoEditor({ title, subtitle, backLabel, load, save }: Stor
       )}
       {canEdit ? (
         <View style={styles.saveBar}>
-          <Button
-            title={saving ? "Guardando…" : "Guardar información"}
-            onPress={() => void submit()}
-            loading={saving}
-            disabled={saving || !dirty}
-          />
+          {isWideWeb || !dirty ? saveButton : null}
           {dirty ? <Text style={styles.hint}>Hay cambios sin guardar.</Text> : null}
         </View>
       ) : null}
@@ -518,7 +524,7 @@ const createStyles = (theme: BusinessTheme) =>
     municipalities: { gap: 8 },
     chipRow: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
     chip: {
-      minHeight: 40,
+      minHeight: 44,
       justifyContent: "center",
       paddingHorizontal: 12,
       borderRadius: 20,

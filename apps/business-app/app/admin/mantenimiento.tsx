@@ -88,6 +88,7 @@ export default function MaintenanceScreen() {
       loading={loading && !state}
       error={error}
       onRefresh={() => void load()}
+      dirty={dirty}
     >
       {notice ? (
         <Text accessibilityRole="alert" style={styles.notice}>

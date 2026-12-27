@@ -1,7 +1,7 @@
 import { Icon } from "@agestyles/icons";
 import { Colors } from "../../constants/theme";
 import { useColorScheme } from "../../hooks/use-color-scheme";
-import { useState } from "react";
+import { useState, type Ref } from "react";
 import {
   Platform,
   Pressable,
@@ -12,10 +12,10 @@ import {
   View,
 } from "react-native";
 
-type FormFieldProps = TextInputProps & { label: string };
+type FormFieldProps = TextInputProps & { label: string; ref?: Ref<TextInput> };
 
 /** Labelled input; password fields get a «show/hide» eye. */
-export function FormField({ label, style, secureTextEntry, ...props }: FormFieldProps) {
+export function FormField({ label, style, secureTextEntry, ref, ...props }: FormFieldProps) {
   const colorScheme = useColorScheme();
   const colors = Colors[colorScheme ?? "light"];
   const [focused, setFocused] = useState(false);
@@ -26,6 +26,7 @@ export function FormField({ label, style, secureTextEntry, ...props }: FormField
       <Text style={[styles.label, { color: colors.text }]}>{label}</Text>
       <View>
         <TextInput
+          ref={ref}
           accessibilityLabel={label}
           placeholderTextColor={colors.icon}
           selectionColor={colors.tint}

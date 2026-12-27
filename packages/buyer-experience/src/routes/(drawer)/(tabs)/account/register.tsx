@@ -9,8 +9,8 @@ import { useCustomer } from "../../../../context/customer-context";
 import { useColorScheme } from "../../../../hooks/use-color-scheme";
 import { useResponsive } from "../../../../hooks/use-responsive";
 import { Link, Redirect, router, useLocalSearchParams } from "expo-router";
-import { useState } from "react";
-import { KeyboardAvoidingView, Platform, ScrollView, Text, View } from "react-native";
+import { useRef, useState } from "react";
+import { KeyboardAvoidingView, Platform, ScrollView, Text, TextInput, View } from "react-native";
 import { buyerHref, merchantOnboardingHref } from "../../../../config";
 
 function registrationError(error: unknown) {
@@ -24,6 +24,9 @@ function registrationError(error: unknown) {
 export default function RegisterScreen() {
   const { intent } = useLocalSearchParams<{ intent?: string }>();
   const onboarding = merchantOnboardingHref(intent);
+  const lastNameField = useRef<TextInput>(null);
+  const emailField = useRef<TextInput>(null);
+  const passwordField = useRef<TextInput>(null);
   const { register } = useCustomer();
   const { isWideWeb } = useResponsive();
   const colorScheme = useColorScheme();
@@ -97,20 +100,26 @@ export default function RegisterScreen() {
                   autoComplete="given-name"
                   textContentType="givenName"
                   returnKeyType="next"
+                  submitBehavior="submit"
+                  onSubmitEditing={() => lastNameField.current?.focus()}
                 />
               </View>
               <View style={isWideWeb && styles.nameColumn}>
                 <FormField
+                  ref={lastNameField}
                   label="Apellido"
                   value={lastName}
                   onChangeText={setLastName}
                   autoComplete="family-name"
                   textContentType="familyName"
                   returnKeyType="next"
+                  submitBehavior="submit"
+                  onSubmitEditing={() => emailField.current?.focus()}
                 />
               </View>
             </View>
             <FormField
+              ref={emailField}
               label="Correo electrónico"
               value={email}
               onChangeText={setEmail}
@@ -120,8 +129,11 @@ export default function RegisterScreen() {
               autoComplete="email"
               textContentType="emailAddress"
               returnKeyType="next"
+              submitBehavior="submit"
+              onSubmitEditing={() => passwordField.current?.focus()}
             />
             <FormField
+              ref={passwordField}
               label="Contraseña"
               value={password}
               onChangeText={setPassword}

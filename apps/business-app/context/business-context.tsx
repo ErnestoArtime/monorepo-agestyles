@@ -1,7 +1,9 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import Medusa from "@medusajs/js-sdk";
 import * as SecureStore from "expo-secure-store";
-import { Platform } from "react-native";
+import { keepTrying } from "@agestyles/api-client/keep-trying";
+import { useToast } from "@agestyles/ui-native";
+import { AppState, Platform } from "react-native";
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 import { sellerSelectionQueue, selectedMembership } from "../lib/seller-selection";
 import { isNetworkError, withNetworkRetry } from "../lib/network";
@@ -11,6 +13,7 @@ import {
 } from "@agestyles/features-buyer/business-buyer-session";
 import { unregisterThisDevice } from "@agestyles/features-notifications";
 import { toFetcher } from "../lib/notifications";
+import { isRejected } from "./admin-actor";
 import { useAdmin } from "./admin-context";
 import { buyerSdk } from "./buyer-actor";
 
@@ -32,6 +35,10 @@ type Member = {
 };
 type BusinessContextValue = {
   ready: boolean;
+  /** There is a saved session but the server could not be asked about it (AG-196). */
+  unreachable: boolean;
+  /** Asks the server about the saved session again. */
+  retrySession: () => Promise<void>;
   loading: boolean;
   error: string;
   sellers: Seller[];
@@ -118,13 +125,29 @@ async function unwrap<T>(result: any): Promise<T> {
 
 export function BusinessProvider({ children }: { children: React.ReactNode }) {
   const [ready, setReady] = useState(false);
+  const [sessionUnreachable, setSessionUnreachable] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [sellers, setSellers] = useState<Seller[]>([]);
   const [seller, setSeller] = useState<Seller | null>(null);
   const [member, setMember] = useState<Member | null>(null);
   const [offline, setOffline] = useState(false);
-  const { loginAdmin, logoutAdmin } = useAdmin();
+  const { admin, adminUnreachable, loginAdmin, logoutAdmin, refreshAdmin } = useAdmin();
+  const toast = useToast();
+
+  /** Closes the store session only if the server rejects it: not every 401 means that. */
+  const closeIfRejected = useCallback(async () => {
+    try {
+      await sdk.client.fetch("/vendor/sellers?limit=1");
+    } catch (cause) {
+      if (!isRejected(cause) || !(await sdk.client.getToken())) return;
+      await sdk.client.clearToken();
+      setSeller(null);
+      setMember(null);
+      setSellers([]);
+      toast.show("Tu sesión ha caducado. Vuelve a entrar.", "info");
+    }
+  }, [toast]);
 
   const request = useCallback(
     async <T,>(path: string, method = "GET", body?: unknown) => {
@@ -137,17 +160,22 @@ export function BusinessProvider({ children }: { children: React.ReactNode }) {
           headers: seller ? { "x-seller-id": seller.id } : {},
         });
       try {
-        // Reads are retried when the connection drops; writes are never repeated.
-        const result = await (method.toUpperCase() === "GET" ? withNetworkRetry(send) : send());
+        // Reads are retried when the connection drops. A write is only repeated when it carries
+        // its attempt (AG-195), which the server recognises instead of recording it twice.
+        const repeatable =
+          method.toUpperCase() === "GET" ||
+          Boolean((body as { request_id?: string } | undefined)?.request_id);
+        const result = await (repeatable ? withNetworkRetry(send) : send());
         setOffline(false);
         return unwrap<T>(result);
       } catch (cause) {
         if (isNetworkError(cause)) setOffline(true);
         else setOffline(false);
+        if (isRejected(cause)) void closeIfRejected();
         throw cause;
       }
     },
-    [seller],
+    [closeIfRejected, seller],
   );
 
   const checkConnection = useCallback(async () => {
@@ -329,6 +357,7 @@ export function BusinessProvider({ children }: { children: React.ReactNode }) {
         }
         setSeller(null);
         setMember(null);
+        setSessionUnreachable(false);
         if (business) {
           // Administrator without a store: only the administration section is available.
           setSellers([]);
@@ -351,34 +380,73 @@ export function BusinessProvider({ children }: { children: React.ReactNode }) {
     [loginAdmin, reloadSellers, selectSeller],
   );
 
-  useEffect(() => {
-    let active = true;
-    // One request tells both whether the session is alive and which stores it has.
+  /** True when the server answered, whatever it said about the session. */
+  const restore = useCallback(async () => {
     // Without a saved session there is nothing to ask for (AG-159).
-    sdk.client
-      .getToken()
-      .then((token: string | null | undefined) => (token ? reloadSellers() : []))
-      .then(async (choices: Seller[]) => {
-        // Reopen the last store (or the only one) before the screens ask for data, so a
-        // reload or a direct link lands on the page instead of «Elige una tienda».
-        const saved = await AsyncStorage.getItem(SELECTED_SELLER_KEY).catch(() => null);
-        const choice =
-          choices.find((entry: Seller) => entry.id === saved) ??
-          (choices.length === 1 ? choices[0] : undefined);
-        if (choice && active) await selectSeller(choice).catch(() => undefined);
-        if (active) setReady(true);
-      })
-      .catch(() => {
-        if (active) setReady(true);
-      });
-    return () => {
-      active = false;
-    };
+    if (!(await sdk.client.getToken())) {
+      setSessionUnreachable(false);
+      return true;
+    }
+    let choices: Seller[];
+    try {
+      // One request tells both whether the session is alive and which stores it has.
+      choices = await reloadSellers();
+    } catch (cause) {
+      // Only the server closes a session: without connection it is still open (AG-196).
+      if (!isRejected(cause)) {
+        setSessionUnreachable(true);
+        return false;
+      }
+      await sdk.client.clearToken();
+      setSessionUnreachable(false);
+      return true;
+    }
+    // Reopen the last store (or the only one) before the screens ask for data, so a reload or a
+    // direct link lands on the page instead of «Elige una tienda».
+    const saved = await AsyncStorage.getItem(SELECTED_SELLER_KEY).catch(() => null);
+    const choice =
+      choices.find((entry) => entry.id === saved) ??
+      (choices.length === 1 ? choices[0] : undefined);
+    if (choice) await selectSeller(choice).catch(() => undefined);
+    setSessionUnreachable(false);
+    return true;
   }, [reloadSellers, selectSeller]);
+
+  useEffect(() => {
+    void restore()
+      .catch(() => false)
+      .finally(() => setReady(true));
+  }, [restore]);
+
+  const unreachable = !seller && !admin && (sessionUnreachable || adminUnreachable);
+  const retrySession = useCallback(async () => {
+    await Promise.all([restore(), refreshAdmin()]);
+  }, [refreshAdmin, restore]);
+  // It recovers by itself when the connection is back or the app is opened again.
+  useEffect(() => {
+    if (!unreachable) return;
+    const stop = keepTrying(async () => {
+      await retrySession();
+      // Once recovered `unreachable` turns false and this effect stops.
+      return false;
+    });
+    const opened = AppState.addEventListener("change", (state) => {
+      if (state === "active") void retrySession();
+    });
+    return () => {
+      stop();
+      opened.remove();
+    };
+  }, [retrySession, unreachable]);
+
+  // The notice of a dropped connection goes away by itself too.
+  useEffect(() => (offline ? keepTrying(checkConnection) : undefined), [checkConnection, offline]);
 
   const value = useMemo(
     () => ({
       ready,
+      unreachable,
+      retrySession,
       loading,
       error,
       sellers,
@@ -396,6 +464,8 @@ export function BusinessProvider({ children }: { children: React.ReactNode }) {
     }),
     [
       ready,
+      unreachable,
+      retrySession,
       loading,
       error,
       sellers,

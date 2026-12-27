@@ -11,11 +11,18 @@ import React, {
   useRef,
   useState,
 } from "react";
+import { AppState } from "react-native";
+import { keepTrying } from "@agestyles/api-client/keep-trying";
+import { useToast } from "@agestyles/ui-native";
 import { useCart } from "./cart-context";
 
 type CustomerContextValue = {
   customer: HttpTypes.StoreCustomer | null;
   loading: boolean;
+  /** There is a saved session but the server could not be asked about it (AG-196). */
+  unreachable: boolean;
+  /** Asks the server about the saved session again; a rejected one is closed. */
+  checkSession: () => Promise<void>;
   login: (email: string, password: string) => Promise<void>;
   register: (input: {
     email: string;
@@ -33,30 +40,61 @@ const CustomerContext = createContext<CustomerContextValue | null>(null);
 export function CustomerProvider({ children }: { children: ReactNode }) {
   const [customer, setCustomer] = useState<HttpTypes.StoreCustomer | null>(null);
   const [loading, setLoading] = useState(true);
+  const [unreachable, setUnreachable] = useState(false);
+  const toast = useToast();
   const linkedCartId = useRef<string | null>(null);
   const transferInFlight = useRef(false);
   const { cart, transferCart, clearCart } = useCart();
 
-  useEffect(() => {
-    let active = true;
+  /** True when the server answered, whatever it said about the session. */
+  const restore = useCallback(async () => {
     // Without a saved session there is nobody to ask for (AG-159).
-    sdk.client
-      .getToken()
-      .then(async (token) => (token ? (await sdk.store.customer.retrieve()).customer : null))
-      .then((currentCustomer) => {
-        if (active) setCustomer(currentCustomer);
-      })
-      .catch(() => {
-        if (active) setCustomer(null);
-      })
-      .finally(() => {
-        if (active) setLoading(false);
-      });
+    const token = await sdk.client.getToken();
+    try {
+      const saved = token ? (await sdk.store.customer.retrieve()).customer : null;
+      // Someone may have signed in or out while the answer was on its way.
+      if ((await sdk.client.getToken()) === token) setCustomer(saved);
+      setUnreachable(false);
+      return true;
+    } catch (error) {
+      // Only the server closes a session: without connection it is still open, just unverified.
+      if ((error as { status?: number } | null)?.status !== 401) {
+        setUnreachable(true);
+        return false;
+      }
+      if ((await sdk.client.getToken()) === token) {
+        await sdk.client.clearToken();
+        setCustomer(null);
+        linkedCartId.current = null;
+        toast.show("Tu sesión ha caducado. Vuelve a entrar.", "info");
+      }
+      setUnreachable(false);
+      return true;
+    }
+  }, [toast]);
 
+  useEffect(() => {
+    void restore()
+      .catch(() => false)
+      .finally(() => setLoading(false));
+  }, [restore]);
+
+  // It recovers by itself when the connection is back or the app is opened again.
+  useEffect(() => {
+    if (!unreachable) return;
+    const stop = keepTrying(restore);
+    const opened = AppState.addEventListener("change", (state) => {
+      if (state === "active") void restore();
+    });
     return () => {
-      active = false;
+      stop();
+      opened.remove();
     };
-  }, []);
+  }, [restore, unreachable]);
+
+  const checkSession = useCallback(async () => {
+    await restore();
+  }, [restore]);
 
   const linkCurrentCart = useCallback(async () => {
     transferInFlight.current = true;
@@ -106,6 +144,7 @@ export function CustomerProvider({ children }: { children: ReactNode }) {
         console.warn("Could not link the cart to the customer account:", error);
       });
       setCustomer(currentCustomer);
+      setUnreachable(false);
     },
     [linkCurrentCart],
   );
@@ -142,6 +181,7 @@ export function CustomerProvider({ children }: { children: ReactNode }) {
         console.warn("Could not link the cart to the customer account:", error);
       });
       setCustomer(currentCustomer);
+      setUnreachable(false);
     },
     [linkCurrentCart],
   );
@@ -176,7 +216,18 @@ export function CustomerProvider({ children }: { children: ReactNode }) {
   );
 
   return (
-    <CustomerContext.Provider value={{ customer, loading, login, register, logout, updateProfile }}>
+    <CustomerContext.Provider
+      value={{
+        customer,
+        loading,
+        unreachable: unreachable && !customer,
+        checkSession,
+        login,
+        register,
+        logout,
+        updateProfile,
+      }}
+    >
       {children}
     </CustomerContext.Provider>
   );

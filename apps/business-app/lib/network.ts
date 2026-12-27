@@ -6,8 +6,8 @@ export { isNetworkError };
 export const RETRY_DELAYS_MS = [1000, 3000];
 
 /**
- * Runs a read again when the connection drops. Only for idempotent requests (GET): a payment,
- * an order or any write is never repeated automatically.
+ * Runs a request again when the connection drops. Only for idempotent ones (a GET, or a write
+ * marked with its attempt, AG-195): any other write is never repeated automatically.
  */
 export async function withNetworkRetry<T>(
   run: () => Promise<T>,

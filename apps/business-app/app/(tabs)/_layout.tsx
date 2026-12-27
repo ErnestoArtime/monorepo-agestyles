@@ -50,10 +50,18 @@ export default function BusinessTabs() {
           paddingTop: 5,
           paddingBottom: 5 + bottom,
         },
+        tabBarHideOnKeyboard: true,
         tabBarAccessibilityLabel: labels[route.name],
         tabBarLabel: largeText
           ? ({ color }) => (
-              <Text style={{ color, fontSize: 11, textAlign: "center" }}>{labels[route.name]}</Text>
+              <Text
+                style={{ color, fontSize: 11, textAlign: "center" }}
+                numberOfLines={1}
+                adjustsFontSizeToFit
+                maxFontSizeMultiplier={1.3}
+              >
+                {labels[route.name]}
+              </Text>
             )
           : labels[route.name],
         tabBarIcon: ({ color, focused }) => (

@@ -174,7 +174,7 @@ export function DeliveryStep({
   return (
     <KeyboardAvoidingView
       style={styles.container}
-      behavior={Platform.OS === "ios" ? "padding" : "height"}
+      behavior={Platform.OS === "ios" ? "padding" : undefined}
       keyboardVerticalOffset={Platform.OS === "ios" ? 90 : 0}
     >
       <ScrollView
@@ -418,7 +418,8 @@ const styles = StyleSheet.create({
     paddingBottom: 20,
   },
   scrollContentKeyboard: {
-    paddingBottom: Platform.OS === "ios" ? 300 : 320,
+    // On Android the whole app already ends above the keyboard (AG-197).
+    paddingBottom: Platform.OS === "ios" ? 300 : 20,
   },
   summary: { paddingHorizontal: 16, paddingTop: 16 },
   section: {

@@ -1,11 +1,12 @@
 import { BusinessHeader } from "../components/business-header";
 import { ConnectionNotice } from "../components/connection-notice";
 import { UpdateNotice } from "@agestyles/app-updates";
-import { Stack, usePathname } from "expo-router";
+import { Stack, usePathname, useRouter } from "expo-router";
+import { useEffect } from "react";
 import { View } from "react-native";
 import { StatusBar } from "expo-status-bar";
 import { configurePushStorage } from "@agestyles/features-notifications";
-import { MobileMenuProvider } from "../components/mobile-menu";
+import { MobileMenuProvider, useMobileMenuOpen } from "../components/mobile-menu";
 import { AdminNav } from "../components/admin-nav";
 import { NotificationsShell } from "../components/notifications-shell";
 import { WebSidebar } from "../components/web-sidebar";
@@ -15,6 +16,7 @@ import { useResponsive } from "../hooks/use-responsive";
 import { useBusinessTheme } from "../hooks/use-business-theme";
 import {
   DialogProvider,
+  KeyboardArea,
   useReducedMotion,
   ToastProvider,
   UiThemeProvider,
@@ -26,15 +28,28 @@ import * as SecureStore from "expo-secure-store";
 configurePushStorage(SecureStore);
 
 const AUTH_PATHS = ["/forgot-password", "/reset-password", "/aceptar-invitacion", "/alta-negocio"];
+/** What can be opened without a session: the entry, the account pages and the Tienda. */
+const isPublicPath = (path: string) =>
+  path === "" ||
+  path === "/" ||
+  [...AUTH_PATHS, "/tienda"].some((open) => path === open || path.startsWith(`${open}/`));
 
 /** Wide browsers with a store selected get a fixed side menu next to the pages (web layout). */
 function Shell() {
   const reduced = useReducedMotion();
   const theme = useBusinessTheme();
-  const { seller } = useBusiness();
-  const { admin } = useAdmin();
+  const { ready, seller } = useBusiness();
+  const { admin, adminReady } = useAdmin();
+  const router = useRouter();
   const { isWideWeb } = useResponsive();
   const pathname = usePathname();
+
+  // A link or a notice opened without a session, or a session that ended with the app open: the
+  // way in instead of a page that cannot load anything (AG-196).
+  const lost = ready && adminReady && !seller && !admin && !isPublicPath(pathname);
+  useEffect(() => {
+    if (lost) router.replace("/");
+  }, [lost, router]);
 
   // Phones and narrow browsers: every page after sign-in gets the app header (menu button,
   // title, bell). The pages that are not part of the managed area (sign-in, recovery, the
@@ -102,7 +117,8 @@ function Shell() {
     !AUTH_PATHS.some((path) => pathname.startsWith(path));
   // The same tree with or without the menu, so the navigator is never remounted.
   // The administration's bar is dark in both themes, so the clock above it is light.
-  const darkBar = appHeader && !!admin && pathname.startsWith("/admin");
+  const menuOpen = useMobileMenuOpen();
+  const darkBar = appHeader && !!admin && !menuOpen && pathname.startsWith("/admin");
   return (
     <View style={{ flex: 1, flexDirection: "row", backgroundColor: theme.background }}>
       <StatusBar style={darkBar ? "light" : theme.statusBarStyle} />
@@ -122,20 +138,22 @@ export default function RootLayout() {
 
   return (
     <UiThemeProvider scheme={theme.scheme}>
-      <AdminProvider>
-        <BusinessProvider>
-          <NotificationsShell>
-            <ToastProvider bottomOffset={76}>
-              <DialogProvider>
+      <ToastProvider bottomOffset={76}>
+        <DialogProvider>
+          <AdminProvider>
+            <BusinessProvider>
+              <NotificationsShell>
                 <MobileMenuProvider>
-                  <Shell />
+                  <KeyboardArea>
+                    <Shell />
+                  </KeyboardArea>
                   <UpdateNotice app="business" />
                 </MobileMenuProvider>
-              </DialogProvider>
-            </ToastProvider>
-          </NotificationsShell>
-        </BusinessProvider>
-      </AdminProvider>
+              </NotificationsShell>
+            </BusinessProvider>
+          </AdminProvider>
+        </DialogProvider>
+      </ToastProvider>
     </UiThemeProvider>
   );
 }

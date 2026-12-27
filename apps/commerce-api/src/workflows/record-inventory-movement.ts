@@ -22,6 +22,7 @@ export type RecordInventoryMovementInput = {
   title: string | null;
   sku: string | null;
   location_name: string | null;
+  request_id?: string | null;
 };
 
 const createMovementStep = createStep(

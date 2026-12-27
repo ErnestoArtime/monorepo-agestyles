@@ -12,7 +12,7 @@ import { Button, KeyValueRow, useUiTheme } from "@agestyles/ui-native";
 import { RateInfo } from "../../../../components/rate-info";
 import { useRouter } from "expo-router";
 import React from "react";
-import { FlatList, StyleSheet, Text, View } from "react-native";
+import { FlatList, StyleSheet, Text, useWindowDimensions, View } from "react-native";
 import { buyerHref } from "../../../../config";
 import { Colors } from "../../../../constants/theme";
 import { useResponsive } from "../../../../hooks/use-responsive";
@@ -30,6 +30,7 @@ export default function CartScreen() {
   const { color, scheme } = useUiTheme();
   const canvas = Colors[scheme].background;
   const { isWideWeb } = useResponsive();
+  const { height, fontScale } = useWindowDimensions();
   const router = useRouter();
   const { cart, updateItemQuantity, removeItem, loading, error, retryCart } = useCart();
   const money = useCurrency();
@@ -64,6 +65,9 @@ export default function CartScreen() {
     );
   }
 
+  // Little room (a small phone, large text, the keyboard open): the coupon and the breakdown go
+  // with the products, and only the total and the buttons stay fixed.
+  const tight = !isWideWeb && height / fontScale < 640;
   const currency = cart.currency_code;
   // The cart can mix stores with different rates: here the platform's rate is a reference; the
   // exact amount of each store is fixed when the order is placed.
@@ -78,6 +82,19 @@ export default function CartScreen() {
     ? plainCouponCode(cart.promotions[0].code)
     : null;
   const units = cart.items.reduce((sum, item) => sum + item.quantity, 0);
+
+  const breakdown = (
+    <>
+      <CartCoupon appliedCode={appliedCoupon} />
+      <KeyValueRow label="Subtotal" value={formatPrice(cart.item_subtotal, currency)} />
+      {cart.discount_total ? (
+        <KeyValueRow label="Descuento" value={`-${formatPrice(cart.discount_total, currency)}`} />
+      ) : null}
+      {cart.shipping_total ? (
+        <KeyValueRow label="Envío" value={formatPrice(cart.shipping_total, currency)} />
+      ) : null}
+    </>
+  );
 
   return (
     <View style={[styles.screen, isWideWeb && styles.screenWide, { backgroundColor: canvas }]}>
@@ -94,6 +111,7 @@ export default function CartScreen() {
             >{`${units} ${units === 1 ? "artículo" : "artículos"}`}</Text>
           </View>
         }
+        ListFooterComponent={tight ? <View style={styles.breakdown}>{breakdown}</View> : null}
         renderItem={({ item }) => {
           const id = item.product_id ?? item.variant?.product_id ?? item.variant?.product?.id;
           const offer = item.metadata?.offer_id;
@@ -112,7 +130,7 @@ export default function CartScreen() {
               }
               currencyCode={currency}
               onUpdateQuantity={(quantity) =>
-                void updateItemQuantity(item.id, quantity).catch(() => undefined)
+                updateItemQuantity(item.id, quantity).catch(() => undefined)
               }
               onRemove={() => void removeItem(item.id).catch(() => undefined)}
             />
@@ -135,14 +153,7 @@ export default function CartScreen() {
             Resumen
           </Text>
         ) : null}
-        <CartCoupon appliedCode={appliedCoupon} />
-        <KeyValueRow label="Subtotal" value={formatPrice(cart.item_subtotal, currency)} />
-        {cart.discount_total ? (
-          <KeyValueRow label="Descuento" value={`-${formatPrice(cart.discount_total, currency)}`} />
-        ) : null}
-        {cart.shipping_total ? (
-          <KeyValueRow label="Envío" value={formatPrice(cart.shipping_total, currency)} />
-        ) : null}
+        {tight ? null : breakdown}
         <PurchaseTotal value={totalLines?.primary ?? formatPrice(cart.total, currency)} />
         {cup ? (
           cupSource ? (
@@ -208,6 +219,7 @@ const styles = StyleSheet.create({
   },
   summaryTitle: { fontSize: 18, fontWeight: "700", marginBottom: 8 },
   actionsWide: { flexDirection: "column-reverse" },
+  breakdown: { gap: 2, paddingTop: 6 },
   listHeading: { flexDirection: "row", gap: 8, alignItems: "center", marginBottom: 12 },
   list: { paddingHorizontal: 16, paddingTop: 16, paddingBottom: 24 },
   footer: {

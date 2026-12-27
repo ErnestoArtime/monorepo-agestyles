@@ -8,8 +8,8 @@ import { Colors } from "../../../../constants/theme";
 import { useCustomer } from "../../../../context/customer-context";
 import { useColorScheme } from "../../../../hooks/use-color-scheme";
 import { Link, Redirect, router, useLocalSearchParams } from "expo-router";
-import { useState } from "react";
-import { KeyboardAvoidingView, Platform, ScrollView, Text, View } from "react-native";
+import { useRef, useState } from "react";
+import { KeyboardAvoidingView, Platform, ScrollView, Text, TextInput, View } from "react-native";
 import { buyerHref, merchantOnboardingHref } from "../../../../config";
 
 function signInError(error: unknown) {
@@ -24,6 +24,7 @@ export default function LoginScreen() {
   const { intent } = useLocalSearchParams<{ intent?: string }>();
   const onboarding = merchantOnboardingHref(intent);
   const { login } = useCustomer();
+  const passwordField = useRef<TextInput>(null);
   const colorScheme = useColorScheme();
   const colors = Colors[colorScheme ?? "light"];
   const [email, setEmail] = useState("");
@@ -84,8 +85,11 @@ export default function LoginScreen() {
               autoComplete="email"
               textContentType="emailAddress"
               returnKeyType="next"
+              submitBehavior="submit"
+              onSubmitEditing={() => passwordField.current?.focus()}
             />
             <FormField
+              ref={passwordField}
               label="Contraseña"
               value={password}
               onChangeText={setPassword}

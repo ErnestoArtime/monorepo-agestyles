@@ -1448,7 +1448,7 @@ const createStyles = (theme: ReturnType<typeof useBusinessTheme>) =>
     sizeGrid: { flexDirection: "row", flexWrap: "wrap", gap: 8, marginTop: 10, marginBottom: 6 },
     sizeChip: {
       minWidth: 48,
-      minHeight: 40,
+      minHeight: 44,
       paddingHorizontal: 12,
       borderRadius: 10,
       borderWidth: 1,

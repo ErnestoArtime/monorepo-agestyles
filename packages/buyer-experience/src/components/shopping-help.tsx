@@ -1,3 +1,4 @@
+import { useKeyboardCover } from "@agestyles/ui-native";
 import { Icon, type IconName } from "@agestyles/icons";
 import { useRouter } from "expo-router";
 import { createContext, useContext, useState, useRef, useEffect, type ReactNode } from "react";
@@ -65,6 +66,7 @@ function Guide({
   const c = Colors[useColorScheme() ?? "light"];
   const { isWideWeb } = useResponsive();
   const insets = useSafeAreaInsets();
+  const { cover, onLayout } = useKeyboardCover();
   const { selectedRegion } = useRegion();
   const router = useRouter();
   const [topic, choose] = useState<Topic>(initial ? "search" : "start");
@@ -170,6 +172,7 @@ function Guide({
   return (
     <Modal visible transparent onRequestClose={back} animationType="none">
       <KeyboardAvoidingView
+        onLayout={onLayout}
         behavior={Platform.OS === "ios" ? "padding" : undefined}
         style={{
           flex: 1,
@@ -178,7 +181,7 @@ function Guide({
           justifyContent: "flex-end",
           paddingTop: insets.top + 12,
           paddingHorizontal: isWideWeb ? 24 : 0,
-          paddingBottom: isWideWeb ? 24 : 0,
+          paddingBottom: isWideWeb ? 24 : cover,
         }}
       >
         <Pressable accessible={false} onPress={close} style={{ position: "absolute", inset: 0 }} />

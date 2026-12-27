@@ -136,6 +136,22 @@ export async function POST(req: CommissionRequest, res: MedusaResponse) {
   const result = await locking.execute(
     lockKeys,
     async () => {
+      // The app repeats an attempt whose answer was lost: give it the sale already recorded.
+      if (input.request_id) {
+        const [recorded] = (await service.listAgentSales({
+          seller_id: actor.sellerId,
+          agent_id: agentId,
+          request_id: input.request_id,
+        })) as unknown as { lines: { commission?: unknown }[] }[];
+        if (recorded) {
+          return {
+            sale: recorded,
+            commission: roundMoney(
+              (recorded.lines ?? []).reduce((sum, line) => sum + toNumber(line.commission), 0),
+            ),
+          };
+        }
+      }
       const rules = (await service.listCommissionRules({
         seller_id: actor.sellerId,
       })) as unknown as CommissionRule[];
@@ -253,6 +269,7 @@ export async function POST(req: CommissionRequest, res: MedusaResponse) {
             total,
             lines: saleLines,
             note: input.note,
+            request_id: input.request_id,
           },
           entries,
         },

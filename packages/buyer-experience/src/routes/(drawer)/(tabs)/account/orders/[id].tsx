@@ -3,6 +3,7 @@ import { PurchaseTotal } from "../../../../../components/purchase-total";
 import { OrderPayment } from "../../../../../components/order-payment";
 import { Colors } from "../../../../../constants/theme";
 import { useCustomer } from "../../../../../context/customer-context";
+import { SessionUnreachable } from "../../../../../components/session-unreachable";
 import { formatPrice, lineAmount } from "../../../../../lib/format-price";
 import { fulfillmentStatusView } from "../../../../../lib/order-status";
 import { Button, Card, StatusBadge } from "@agestyles/ui-native";
@@ -27,7 +28,7 @@ type ThemeColors = (typeof Colors)[keyof typeof Colors];
 
 export default function PurchaseDetailsScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { customer, loading: customerLoading } = useCustomer();
+  const { customer, loading: customerLoading, unreachable, checkSession } = useCustomer();
   const colorScheme = useColorScheme();
   const colors = Colors[colorScheme ?? "light"];
   const [group, setGroup] = useState<BuyerOrderGroupDetail | null>(null);
@@ -38,7 +39,7 @@ export default function PurchaseDetailsScreen() {
   const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
-    if (customerLoading) return;
+    if (customerLoading || unreachable) return;
     if (!customer) {
       router.replace(buyerHref("/(drawer)/(tabs)/account/login"));
       return;
@@ -66,6 +67,7 @@ export default function PurchaseDetailsScreen() {
         if (active) setTrackingByOrder(Object.fromEntries(entries));
       })
       .catch((cause: { status?: number }) => {
+        if (cause?.status === 401) void checkSession();
         // Only a «not found» answer means the purchase is not there; anything else can be retried.
         if (active) setError(cause?.status === 404 ? "missing" : "failed");
       })
@@ -79,8 +81,9 @@ export default function PurchaseDetailsScreen() {
     return () => {
       active = false;
     };
-  }, [customer, customerLoading, id, attempt]);
+  }, [customer, customerLoading, unreachable, checkSession, id, attempt]);
 
+  if (unreachable) return <SessionUnreachable />;
   if (loading || customerLoading) {
     return (
       <View style={[styles.center, { backgroundColor: colors.background }]}>

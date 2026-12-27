@@ -547,6 +547,7 @@ export function WebSidebar({
                     }
                     style={({ hovered }: { hovered?: boolean }) => [
                       styles.item,
+                      isDrawer && styles.itemTouch,
                       collapsed && styles.itemCollapsed,
                       active && styles.itemActive,
                       hovered && !active && { backgroundColor: theme.quietSurface },
@@ -754,6 +755,7 @@ const createStyles = (theme: BusinessTheme) =>
       alignItems: "center",
       gap: 12,
     },
+    itemTouch: { minHeight: 46 },
     itemActive: { backgroundColor: theme.selectedSurface },
     itemText: { flex: 1, color: theme.text, fontSize: 14 },
     itemTextActive: { color: theme.action, fontWeight: "600" },

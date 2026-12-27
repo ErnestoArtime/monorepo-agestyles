@@ -132,6 +132,7 @@ const sale = parseAgentSaleInput({
   lines: [{ offer_id: "offer_1", quantity: "2", unit_price: "19.99" }],
 });
 assert.equal(sale.note, "Cliente de la tienda");
+assert.equal(sale.request_id, null);
 assert.deepEqual(sale.lines, [{ offer_id: "offer_1", quantity: 2, unit_price: 19.99 }]);
 const saleBase = { location_id: "sloc_1", payment_method: "transfer" };
 const saleWithPrice = (unit_price: string | number) =>

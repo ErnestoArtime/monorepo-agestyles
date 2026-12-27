@@ -7,6 +7,7 @@ import { useBusiness } from "../context/business-context";
 import { useBusinessTheme } from "../hooks/use-business-theme";
 import { useNotice } from "../hooks/use-notice";
 import { serverMessage } from "../lib/admin";
+import { variantLabel } from "../lib/variants";
 
 type Row = {
   offer_id: string;
@@ -103,7 +104,7 @@ export default function CupPricesScreen() {
                 <View style={styles.text}>
                   <Text style={styles.label}>{row.title}</Text>
                   <Text style={styles.hint}>
-                    {[row.variant, row.usd === null ? null : `${row.usd} USD`]
+                    {[variantLabel(row.variant), row.usd === null ? null : `${row.usd} USD`]
                       .filter(Boolean)
                       .join(" · ")}
                   </Text>

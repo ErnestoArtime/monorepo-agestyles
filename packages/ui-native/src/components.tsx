@@ -283,7 +283,7 @@ export function Stepper({
   label?: string;
 }) {
   const { color } = useUiTheme();
-  const size = compact ? 32 : 44;
+  const size = compact ? 36 : 44;
   const button = (delta: number, icon: IconName, name: string) => {
     const next = value + delta;
     const blocked = next < min || (max !== undefined && next > max);
@@ -291,6 +291,7 @@ export function Stepper({
       <Pressable
         onPress={() => onChange(next)}
         disabled={blocked}
+        hitSlop={compact ? 6 : undefined}
         accessibilityRole="button"
         accessibilityLabel={name}
         style={[styles.stepperButton, { width: size, height: size, opacity: blocked ? 0.35 : 1 }]}
@@ -536,7 +537,7 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     gap: 8,
   },
-  buttonText: { fontSize: 16, fontWeight: "600" },
+  buttonText: { flexShrink: 1, fontSize: 16, fontWeight: "600", textAlign: "center" },
   pills: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
   chipScroll: { flexGrow: 0 },
   chipScrollContent: { flexDirection: "row", gap: 8, paddingRight: 8 },
@@ -607,7 +608,10 @@ export function AppSwitch(props: Omit<SwitchProps, "trackColor" | "thumbColor">)
     <Switch
       {...props}
       trackColor={{ false: color.border, true: color.action }}
-      thumbColor={props.value ? color.onAction : color.muted}
+      // Android draws the track translucent: a thumb in the text color of the action vanished on it.
+      thumbColor={
+        !props.value ? color.muted : Platform.OS === "android" ? color.action : color.onAction
+      }
       ios_backgroundColor={color.border}
       // react-native-web ignores `thumbColor` while the switch is on and takes this instead.
       {...({ activeThumbColor: color.onAction } as object)}

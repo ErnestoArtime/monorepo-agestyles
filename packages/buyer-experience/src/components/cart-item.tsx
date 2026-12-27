@@ -4,14 +4,15 @@ import { Icon } from "@agestyles/icons";
 import { Stepper, useUiTheme } from "@agestyles/ui-native";
 import type { HttpTypes } from "@medusajs/types";
 import { Image } from "expo-image";
-import React from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 
 interface CartItemProps {
   item: HttpTypes.StoreCartLineItem;
   currencyCode?: string;
   onOpen?: () => void;
-  onUpdateQuantity: (quantity: number) => void;
+  /** Resolves when the cart has answered, also if it could not change it. */
+  onUpdateQuantity: (quantity: number) => Promise<void>;
   onRemove: () => void;
 }
 
@@ -28,6 +29,22 @@ export const CartItem = React.memo(function CartItem({
   const thumbnail = item.thumbnail || item.variant?.product?.thumbnail;
   const variant =
     item.variant_title && item.variant_title !== "Default" ? item.variant_title : null;
+
+  // Several quick taps on a slow connection are one change to the last number, not the same one
+  // sent several times (AG-197). The cart answers with the real quantity, or the old one if it fails.
+  const [wanted, setWanted] = useState<number | null>(null);
+  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const quantity = wanted ?? item.quantity;
+  useEffect(() => () => clearTimeout(timer.current), []);
+  const change = (next: number) => {
+    setWanted(next);
+    clearTimeout(timer.current);
+    timer.current = setTimeout(() => {
+      void onUpdateQuantity(next).finally(() =>
+        setWanted((current) => (current === next ? null : current)),
+      );
+    }, 400);
+  };
 
   return (
     <View style={[styles.row, { borderColor: color.border, backgroundColor: color.surface }]}>
@@ -75,9 +92,9 @@ export const CartItem = React.memo(function CartItem({
       <View style={styles.actions}>
         <Stepper
           compact
-          value={item.quantity}
+          value={quantity}
           min={1}
-          onChange={onUpdateQuantity}
+          onChange={change}
           label={`Cantidad de ${title}`}
         />
         <Pressable

@@ -13,6 +13,7 @@ import {
   View,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { useKeyboardCover } from "./keyboard";
 import { useReducedMotion } from "./motion";
 import { Button } from "./components";
 import { useUiTheme } from "./theme";
@@ -44,7 +45,8 @@ export function BottomSheet({
   const reduced = useReducedMotion();
   // Android draws its three buttons over the sheet (AG-161); in a browser they are outside the page.
   const insets = useSafeAreaInsets();
-  const bottom = Platform.OS === "web" ? 0 : insets.bottom;
+  const { cover, onLayout } = useKeyboardCover();
+  const bottom = Platform.OS === "web" || cover ? 0 : insets.bottom;
   const progress = React.useRef(new Animated.Value(0)).current;
   React.useEffect(() => {
     if (!visible) {
@@ -69,7 +71,14 @@ export function BottomSheet({
       animationType="none"
       onRequestClose={onClose}
     >
-      <View style={[styles.backdropHost, editor && { justifyContent: "center" }]}>
+      <View
+        onLayout={onLayout}
+        style={[
+          styles.backdropHost,
+          editor && { justifyContent: "center" },
+          { paddingBottom: cover },
+        ]}
+      >
         <Pressable
           style={[StyleSheet.absoluteFill, styles.backdrop]}
           onPress={onClose}

@@ -22,7 +22,16 @@ assert.deepEqual(parseMovementInput({ ...base, type: "alta", quantity: 5 }), {
   type: "alta",
   quantity: 5,
   reason: null,
+  request_id: null,
 });
+assert.equal(
+  parseMovementInput({ ...base, type: "alta", quantity: 1, request_id: "intento-0001" }).request_id,
+  "intento-0001",
+);
+invalid(
+  () => parseMovementInput({ ...base, type: "alta", quantity: 1, request_id: "x y" }),
+  /Intento/,
+);
 assert.equal(
   parseMovementInput({ ...base, type: "baja", quantity: "2", reason: "  rotura   en  tienda " })
     .reason,

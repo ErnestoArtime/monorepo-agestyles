@@ -24,6 +24,7 @@ import { Button } from "../../../../components/ui/button";
 import { buyerHref, buyerPath, sdk } from "../../../../config";
 import { Colors } from "../../../../constants/theme";
 import { useCustomer } from "../../../../context/customer-context";
+import { SessionUnreachable } from "../../../../components/session-unreachable";
 import { useColorScheme } from "../../../../hooks/use-color-scheme";
 import { useResponsive } from "../../../../hooks/use-responsive";
 import {
@@ -56,7 +57,7 @@ function initials(name: string, email: string) {
  */
 export default function AccountScreen() {
   const toast = useToast();
-  const { customer, loading, logout } = useCustomer();
+  const { customer, loading, logout, unreachable } = useCustomer();
   const colors = Colors[useColorScheme() ?? "light"];
   const styles = useMemo(() => createStyles(colors), [colors]);
   const { isWideWeb } = useResponsive();
@@ -104,6 +105,7 @@ export default function AccountScreen() {
     );
   }
 
+  if (unreachable) return <SessionUnreachable />;
   if (!customer) {
     return (
       <ScrollView contentContainerStyle={[styles.page, styles.signedOutPage]}>

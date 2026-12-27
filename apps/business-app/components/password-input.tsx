@@ -1,15 +1,15 @@
 import { Icon } from "@agestyles/icons";
-import { useState } from "react";
+import { useState, type Ref } from "react";
 import { Pressable, StyleSheet, TextInput, View, type TextInputProps } from "react-native";
 import { useBusinessTheme } from "../hooks/use-business-theme";
 
 /** Password input with a «show/hide» eye; the style comes from the screen. */
-export function PasswordInput({ style, ...props }: TextInputProps) {
+export function PasswordInput({ style, ref, ...props }: TextInputProps & { ref?: Ref<TextInput> }) {
   const theme = useBusinessTheme();
   const [visible, setVisible] = useState(false);
   return (
     <View>
-      <TextInput {...props} secureTextEntry={!visible} style={[style, styles.withEye]} />
+      <TextInput ref={ref} {...props} secureTextEntry={!visible} style={[style, styles.withEye]} />
       <Pressable
         onPress={() => setVisible((current) => !current)}
         accessibilityRole="button"

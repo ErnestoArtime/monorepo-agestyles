@@ -167,7 +167,7 @@ const createStyles = (theme: ReturnType<typeof useBusinessTheme>) =>
     muted: { color: theme.muted },
     input: theme.field,
     option: {
-      minHeight: 40,
+      minHeight: 44,
       paddingHorizontal: 12,
       paddingVertical: 6,
       justifyContent: "center",

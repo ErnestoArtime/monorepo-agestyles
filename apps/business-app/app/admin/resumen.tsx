@@ -149,7 +149,9 @@ export default function OverviewScreen() {
                     <Text style={styles.rank}>{index + 1}</Text>
                     <View style={styles.flex}>
                       <Text style={styles.rowTitle}>{store.name}</Text>
-                      <Text style={styles.hint}>{store.orders} pedidos</Text>
+                      <Text style={styles.hint}>
+                        {store.orders} {store.orders === 1 ? "pedido" : "pedidos"}
+                      </Text>
                     </View>
                     <Text style={styles.rowTitle}>{money(store.revenue, currencies[0])}</Text>
                   </View>

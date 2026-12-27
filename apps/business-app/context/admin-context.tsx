@@ -2,6 +2,7 @@ import React, { createContext, useCallback, useContext, useEffect, useMemo, useS
 import {
   adminSdk,
   currentAdmin,
+  isRejected,
   loginAdminActor,
   logoutAdminActor,
   type AdminUser,
@@ -11,6 +12,8 @@ type AdminContextValue = {
   /** The signed-in marketplace administrator, or null. */
   admin: AdminUser | null;
   adminReady: boolean;
+  /** There is a saved session but the server could not be asked about it (AG-196). */
+  adminUnreachable: boolean;
   /** Tries the same credentials as administrator; false when there is no such account. */
   loginAdmin: (email: string, password: string) => Promise<boolean>;
   logoutAdmin: () => Promise<void>;
@@ -25,20 +28,20 @@ const AdminContext = createContext<AdminContextValue | null>(null);
 export function AdminProvider({ children }: { children: React.ReactNode }) {
   const [admin, setAdmin] = useState<AdminUser | null>(null);
   const [adminReady, setAdminReady] = useState(false);
+  const [adminUnreachable, setAdminUnreachable] = useState(false);
 
   const refreshAdmin = useCallback(async () => {
-    setAdmin(await currentAdmin());
+    try {
+      setAdmin(await currentAdmin());
+      setAdminUnreachable(false);
+    } catch {
+      setAdminUnreachable(true);
+    }
   }, []);
 
   useEffect(() => {
-    let active = true;
-    currentAdmin()
-      .then((user) => active && setAdmin(user))
-      .finally(() => active && setAdminReady(true));
-    return () => {
-      active = false;
-    };
-  }, []);
+    void refreshAdmin().finally(() => setAdminReady(true));
+  }, [refreshAdmin]);
 
   const loginAdmin = useCallback(async (email: string, password: string) => {
     if (!(await loginAdminActor(email, password))) {
@@ -47,21 +50,32 @@ export function AdminProvider({ children }: { children: React.ReactNode }) {
     }
     const user = await currentAdmin();
     setAdmin(user);
+    setAdminUnreachable(false);
     return Boolean(user);
   }, []);
 
   const logoutAdmin = useCallback(async () => {
     await logoutAdminActor();
     setAdmin(null);
+    setAdminUnreachable(false);
   }, []);
 
-  const adminRequest = useCallback(async <T,>(path: string, method = "GET", body?: unknown) => {
-    const result = await adminSdk.client.fetch(path, {
-      method,
-      ...(body === undefined ? {} : { body }),
-    });
-    return (result?.data ?? result) as T;
-  }, []);
+  const adminRequest = useCallback(
+    async <T,>(path: string, method = "GET", body?: unknown) => {
+      try {
+        const result = await adminSdk.client.fetch(path, {
+          method,
+          ...(body === undefined ? {} : { body }),
+        });
+        return (result?.data ?? result) as T;
+      } catch (cause) {
+        // A session that ended while the app was open: the screens ask to sign in again (AG-196).
+        if (isRejected(cause)) void refreshAdmin();
+        throw cause;
+      }
+    },
+    [refreshAdmin],
+  );
 
   const adminUpload = useCallback(async (form: FormData) => {
     // A null content-type lets the runtime set the multipart boundary.
@@ -74,8 +88,26 @@ export function AdminProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const value = useMemo(
-    () => ({ admin, adminReady, loginAdmin, logoutAdmin, refreshAdmin, adminRequest, adminUpload }),
-    [admin, adminReady, loginAdmin, logoutAdmin, refreshAdmin, adminRequest, adminUpload],
+    () => ({
+      admin,
+      adminReady,
+      adminUnreachable,
+      loginAdmin,
+      logoutAdmin,
+      refreshAdmin,
+      adminRequest,
+      adminUpload,
+    }),
+    [
+      admin,
+      adminReady,
+      adminUnreachable,
+      loginAdmin,
+      logoutAdmin,
+      refreshAdmin,
+      adminRequest,
+      adminUpload,
+    ],
   );
   return <AdminContext.Provider value={value}>{children}</AdminContext.Provider>;
 }

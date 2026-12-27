@@ -14,7 +14,7 @@ import {
 import { useBusinessTheme } from "../hooks/use-business-theme";
 import { WebSidebar } from "./web-sidebar";
 
-type MobileMenuValue = { open: () => void; close: () => void };
+type MobileMenuValue = { visible: boolean; open: () => void; close: () => void };
 const MobileMenuContext = createContext<MobileMenuValue | null>(null);
 
 /**
@@ -26,7 +26,7 @@ export function MobileMenuProvider({ children }: { children: ReactNode }) {
   const [visible, setVisible] = useState(false);
   const open = useCallback(() => setVisible(true), []);
   const close = useCallback(() => setVisible(false), []);
-  const value = useMemo(() => ({ open, close }), [open, close]);
+  const value = useMemo(() => ({ visible, open, close }), [visible, open, close]);
   return (
     <MobileMenuContext.Provider value={value}>
       {children}
@@ -98,6 +98,9 @@ function MobileMenuPanel({ visible, onClose }: { visible: boolean; onClose: () =
     </Modal>
   );
 }
+
+/** Whether the menu is over the page, whose bar it covers. */
+export const useMobileMenuOpen = () => useContext(MobileMenuContext)?.visible ?? false;
 
 /** Hamburger for the header of any page: opens the menu. */
 export function MenuButton({ color }: { color?: string }) {

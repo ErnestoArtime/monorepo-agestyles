@@ -22,7 +22,8 @@ export default function TabLayout() {
 
   const { bottom } = useSafeAreaInsets();
   const { fontScale } = useWindowDimensions();
-  const itemCount = cart?.items?.length || 0;
+  // Units, as the cart itself says, not different products.
+  const itemCount = cart?.items?.reduce((sum, item) => sum + item.quantity, 0) ?? 0;
 
   const tabs = (
     <Tabs
@@ -48,6 +49,7 @@ export default function TabLayout() {
         tabBarActiveBackgroundColor: "transparent",
         tabBarItemStyle: { borderRadius: 14, marginHorizontal: 3 },
         tabBarLabelStyle: { fontSize: 12, fontWeight: "600", letterSpacing: tracking },
+        tabBarHideOnKeyboard: true,
         headerShown: true,
         headerStyle: { backgroundColor: Colors[colorScheme ?? "light"].cardBackground },
         headerTintColor: Colors[colorScheme ?? "light"].text,

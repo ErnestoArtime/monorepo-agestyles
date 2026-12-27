@@ -95,6 +95,13 @@ export async function POST(req: SellerRequest, res: MedusaResponse) {
   const movement = await locking.execute(
     `agestyles-inventory:${input.inventory_item_id}:${input.location_id}`,
     async () => {
+      // The app repeats an attempt whose answer was lost: give it the movement already recorded.
+      if (input.request_id) {
+        const [recorded] = await req.scope
+          .resolve<InventoryMovementsService>(AGESTYLES_INVENTORY_MOVEMENTS_MODULE)
+          .listInventoryMovements({ seller_id: sellerId, request_id: input.request_id });
+        if (recorded) return recorded;
+      }
       const [level] = await inventory.listInventoryLevels({
         inventory_item_id: input.inventory_item_id,
         location_id: input.location_id,
@@ -126,6 +133,7 @@ export async function POST(req: SellerRequest, res: MedusaResponse) {
           title: item.title ?? null,
           sku: item.sku ?? null,
           location_name: location.name ?? null,
+          request_id: input.request_id,
         },
       });
       return result;

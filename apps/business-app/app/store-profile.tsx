@@ -135,6 +135,7 @@ export default function StoreProfileScreen() {
       loading={loading}
       error={error}
       onRefresh={() => void load()}
+      dirty={dirty}
     >
       {notice ? (
         <Text accessibilityRole="alert" style={styles.notice}>

@@ -314,7 +314,7 @@ function Chip({
 
 const chipStyles = StyleSheet.create({
   chip: {
-    minHeight: 40,
+    minHeight: 44,
     justifyContent: "center",
     paddingHorizontal: 14,
     borderRadius: 20,

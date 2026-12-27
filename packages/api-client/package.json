@@ -6,6 +6,7 @@
   "exports": {
     "./store": "./src/store.ts",
     "./network": "./src/network.ts",
+    "./keep-trying": "./src/keep-trying.ts",
     "./error-cause": "./src/error-cause.ts",
     "./offers": "./src/offers.ts",
     "./order-quotes": "./src/order-quotes.ts",

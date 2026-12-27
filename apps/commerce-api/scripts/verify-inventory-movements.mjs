@@ -155,7 +155,13 @@ try {
   assert.equal((await move(manager.headers, { type: "baja", quantity: original + 1 })).status, 400);
 
   // Entry and exit change the stock and record before/after.
-  const entry = await move(manager.headers, { type: "alta", quantity: 2, reason: "Compra CI" });
+  const attempt = {
+    type: "alta",
+    quantity: 2,
+    reason: "Compra CI",
+    request_id: `ci-attempt-${runId}`,
+  };
+  const entry = await move(manager.headers, attempt);
   assert.equal(entry.status, 201, entry.text);
   assert.equal(entry.data.inventory_movement.quantity_before, original);
   assert.equal(entry.data.inventory_movement.quantity_after, original + 2);
@@ -163,6 +169,9 @@ try {
     entry.data.inventory_movement.actor_email,
     `movements-inventory-${runId}@agestyles.example`,
   );
+  // The same attempt sent again after a lost answer does not add stock twice (AG-195).
+  const repeated = await move(manager.headers, attempt);
+  assert.equal(repeated.data?.inventory_movement?.id, entry.data.inventory_movement.id);
   assert.equal(await levelOf(item.id, locationId), original + 2);
 
   // Another seller can neither move nor see A2 stock.

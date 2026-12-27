@@ -284,7 +284,7 @@ export default function CatalogImportScreen() {
         </Text>
       ) : null}
       <Section icon="list" title="Formato de columnas">
-        <Text style={styles.body}>
+        <Text style={[styles.body, styles.pad]}>
           Obligatorias: sku y titulo para altas. Opcionales: product_id, descripcion y variante. Se
           aceptan comas, punto y coma o tabuladores; los valores entre comillas pueden contener
           separadores y saltos de línea.
@@ -406,6 +406,7 @@ const createStyles = (theme: ReturnType<typeof useBusinessTheme>) =>
     title: { color: theme.text, fontSize: 27, fontWeight: "700" },
     subtitle: { color: theme.muted, fontSize: 15, lineHeight: 22 },
     body: { color: theme.text, fontSize: 14, lineHeight: 21 },
+    pad: { paddingHorizontal: 14, paddingTop: 14 },
     fileRow: { gap: 8, alignItems: "flex-start" },
     link: { color: theme.action, fontSize: 14, fontWeight: "600" },
     template: {

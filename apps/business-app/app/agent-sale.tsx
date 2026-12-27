@@ -7,8 +7,10 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Image, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import { OperationList, Section } from "../components/operation-list";
 import { useBusiness } from "../context/business-context";
+import { useAttempt } from "../hooks/use-attempt";
 import { useBusinessTheme } from "../hooks/use-business-theme";
 import { COMMISSIONS, commissionError, money, type SalesAgent } from "../lib/commissions";
+import { isNetworkError } from "../lib/network";
 
 type StoreOffer = {
   id: string;
@@ -45,6 +47,7 @@ function SaleForm() {
   const [agentId, setAgentId] = useState("");
   const version = useRef(0);
   const submitting = useRef(false);
+  const attempt = useAttempt();
   const [locations, setLocations] = useState<{ id: string; name?: string }[]>([]);
   const [locationId, setLocationId] = useState("");
   const [payment, setPayment] = useState<"cash" | "transfer">("cash");
@@ -153,17 +156,22 @@ function SaleForm() {
     submitting.current = true;
     setSaving(true);
     try {
-      const data = await request<{ commission: number }>(COMMISSIONS.sales, "POST", {
-        agent_id: agentId || undefined,
-        location_id: locationId,
-        payment_method: payment,
-        note: note.trim() || undefined,
-        lines: lines.map((line) => ({
-          offer_id: line.offerId,
-          quantity: line.quantity,
-          unit_price: Number(line.price.replace(",", ".")),
-        })),
-      });
+      const data = await request<{ commission: number }>(
+        COMMISSIONS.sales,
+        "POST",
+        attempt.mark({
+          agent_id: agentId || undefined,
+          location_id: locationId,
+          payment_method: payment,
+          note: note.trim() || undefined,
+          lines: lines.map((line) => ({
+            offer_id: line.offerId,
+            quantity: line.quantity,
+            unit_price: Number(line.price.replace(",", ".")),
+          })),
+        }),
+      );
+      attempt.done();
       setResult(
         data.commission > 0
           ? `Venta registrada. Comisión generada: ${money(data.commission)}.`
@@ -177,7 +185,11 @@ function SaleForm() {
       setNote("");
       await load();
     } catch (cause) {
-      setError(commissionError(cause, "No se pudo registrar la venta."));
+      setError(
+        isNetworkError(cause)
+          ? "No sabemos si la venta quedó registrada. Cuando vuelva la conexión, regístrala otra vez sin cambiar nada: no se cobrará ni descontará dos veces."
+          : commissionError(cause, "No se pudo registrar la venta."),
+      );
     } finally {
       submitting.current = false;
       setSaving(false);
@@ -484,7 +496,7 @@ const createStyles = (theme: ReturnType<typeof useBusinessTheme>) =>
     remove: { width: 44, height: 44, alignItems: "center", justifyContent: "center" },
     chips: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
     chip: {
-      minHeight: 40,
+      minHeight: 44,
       paddingHorizontal: 14,
       borderRadius: 20,
       borderWidth: 1,

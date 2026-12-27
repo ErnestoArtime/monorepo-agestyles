@@ -13,6 +13,7 @@ export {
   Stepper,
   type BadgeTone,
 } from "./components";
+export { KeyboardArea, useKeyboardCover } from "./keyboard";
 export { CoverPhoto } from "./cover-photo";
 export { BottomSheet, ConfirmDialog, type DialogTone } from "./overlays";
 export { DialogProvider, useDialog } from "./dialog";

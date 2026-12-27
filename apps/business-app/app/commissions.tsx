@@ -853,7 +853,13 @@ function Figure({
   return (
     <View style={styles.figure}>
       <Text style={styles.muted}>{label}</Text>
-      <Text style={strong ? styles.figureStrong : styles.rowTitle}>{value}</Text>
+      <Text
+        style={strong ? styles.figureStrong : styles.rowTitle}
+        numberOfLines={1}
+        adjustsFontSizeToFit
+      >
+        {value}
+      </Text>
     </View>
   );
 }
@@ -1062,7 +1068,7 @@ const createStyles = (theme: ReturnType<typeof useBusinessTheme>) =>
     flex: { flex: 1 },
     figures: { flexDirection: "row", gap: 12 },
     figure: { flex: 1, gap: 2 },
-    figureStrong: { color: theme.text, fontSize: 20, fontWeight: "700" },
+    figureStrong: { color: theme.text, fontSize: 15, fontWeight: "700" },
     label: { color: theme.text, fontSize: 13, fontWeight: "500", marginTop: 4 },
     muted: { color: theme.muted, fontSize: 12 },
     inline: { flexDirection: "row", alignItems: "center", gap: 8 },

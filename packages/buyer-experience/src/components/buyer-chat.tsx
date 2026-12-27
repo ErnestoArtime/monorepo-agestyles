@@ -1,3 +1,4 @@
+import { useKeyboardCover } from "@agestyles/ui-native";
 import { useRouter } from "expo-router";
 import { useEffect, useRef, useState } from "react";
 import {
@@ -33,6 +34,7 @@ export function BuyerChatDialog({ signedIn, onClose }: { signedIn: boolean; onCl
   const colors = Colors[useColorScheme() ?? "light"];
   const { isWideWeb } = useResponsive();
   const insets = useSafeAreaInsets();
+  const { cover, onLayout } = useKeyboardCover();
   const [draft, setDraft] = useState("");
   const [exchanges, setExchanges] = useState<Exchange[]>([]);
   const [pending, setPending] = useState("");
@@ -121,6 +123,7 @@ export function BuyerChatDialog({ signedIn, onClose }: { signedIn: boolean; onCl
   return (
     <Modal transparent visible animationType="none" onRequestClose={close}>
       <KeyboardAvoidingView
+        onLayout={onLayout}
         behavior={Platform.OS === "ios" ? "padding" : undefined}
         style={[
           styles.backdrop,
@@ -128,7 +131,7 @@ export function BuyerChatDialog({ signedIn, onClose }: { signedIn: boolean; onCl
             justifyContent: isWideWeb ? "flex-end" : "center",
             alignItems: isWideWeb ? "flex-end" : "center",
             paddingTop: 12 + insets.top,
-            paddingBottom: 12 + insets.bottom,
+            paddingBottom: 12 + insets.bottom + cover,
             paddingLeft: 12 + insets.left,
             paddingRight: 12 + insets.right,
           },
