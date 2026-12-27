@@ -3531,3 +3531,24 @@ Las migraciones de módulos distintos no pueden llamarse igual: Medusa salta la 
 
 **Pendiente de Ernesto:** imagen obligatoria al pagar en efectivo, exigir contacto para vender, borrar la cuenta y precio
 de la entrega a domicilio de las tiendas nuevas mientras la plataforma use precio fijo.
+
+## 27 dic 2026 UTC — AG-203 (claude), sin publicar
+
+Segunda batería con emuladores (Tienda, Negocio, Administración y aspecto). Corregido y en `main`, sin migraciones:
+
+- **Administración.** `middlewares.ts` comprueba en cada `/admin/*` que el usuario sigue existiendo: la sesión de quien
+  perdía la administración valía un día. Se puede volver a dar. Las altas `PRODUCT_ADD` pendientes se aprueban o rechazan
+  desde `product-changes/:id`. Bloqueo en decisiones de categoría, producto y pago de plan. Cerrar una tienda abierta la
+  suspende antes; el motivo lo ve su equipo al entrar. Eliminar una tienda cuenta también sus ventas registradas.
+- **Equipo.** `vendor/agestyles/member-invites/:id` reenvía (POST) y retira (DELETE); regla nueva en la pasarela de
+  Negocio. Solo acepta la invitación el correo invitado. Las pendientes cuentan para el límite de miembros.
+- **Planes.** Las fechas son días de La Habana. Un producto oculto por el plan no se publica a mano.
+- **Negocio.** Tallas de la lista del marketplace en productos ya creados, aviso que abre su pedido, confirmación antes de
+  preparar, textos de recogida, nombres en ventas manuales y Análisis sin el importe descontado por cupones.
+- **Tienda.** El cupón se revisa al cambiar el carrito y otra vez al comprar.
+
+Comprobado en laboratorio con `procesos.mjs` (bloques 1 a 6 y 8 a 26) y en pantalla. No vistos en pantalla: domicilio sin
+ubicación, error de imagen de banner y límite de miembros.
+
+**Para Codex:** tras «Iniciar preparación» nadie puede cancelar (AG-191), y la tienda no puede registrar que cobró en mano
+un pedido en línea, así que la comisión del gestor queda pendiente (AG-193).

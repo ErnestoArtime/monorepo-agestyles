@@ -418,7 +418,7 @@ export function BusinessProvider({ children }: { children: React.ReactNode }) {
       } catch (cause) {
         setError(
           cause instanceof Error && cause.message === "NO_STAFF_ACCESS"
-            ? "Tu cuenta existe, pero aún no tiene acceso a ninguna tienda ni a la administración. Pide acceso a la administración de AgeStyles."
+            ? "Tu cuenta existe, pero no tiene ninguna tienda abierta ni acceso a la administración. Si AgeStyles cerró tu tienda o te falta el acceso, escribe a la administración."
             : "No se pudo iniciar sesión.",
         );
         throw cause;

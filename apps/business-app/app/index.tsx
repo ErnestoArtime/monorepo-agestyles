@@ -142,7 +142,7 @@ export default function EntryScreen() {
                   {item.status === "suspended"
                     ? "AgeStyles ha suspendido esta tienda y no se puede abrir."
                     : "AgeStyles ha cerrado esta tienda."}
-                  {item.status_reason ? ` Motivo: ${item.status_reason}` : ""} Escribe a la
+                  {item.status_reason ? ` Motivo: ${item.status_reason.trim().replace(/\.$/, "")}.` : ""} Escribe a la
                   administración para resolverlo.
                 </Text>
               ) : item.status === "pending_approval" ? (
@@ -291,6 +291,7 @@ const createStyles = (theme: ReturnType<typeof useBusinessTheme>, tracking: numb
     link: { minHeight: 44, alignItems: "center", justifyContent: "center", marginTop: 4 },
     linkText: { color: theme.action, letterSpacing: tracking, fontSize: 15, fontWeight: "500" },
     seller: {
+      paddingVertical: 12,
       minHeight: 76,
       borderWidth: 1,
       borderColor: theme.border,

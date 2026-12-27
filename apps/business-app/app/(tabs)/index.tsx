@@ -506,6 +506,7 @@ const createStyles = (theme: BusinessTheme) =>
       borderWidth: 1,
       borderColor: theme.border,
       backgroundColor: theme.quietSurface,
+      marginTop: 14,
       marginBottom: 14,
     },
     calmText: { color: theme.muted, flex: 1, fontSize: 13 },
