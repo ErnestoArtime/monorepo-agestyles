@@ -197,34 +197,43 @@ export default async function seedLabMultistoreOffers({ container }: ExecArgs) {
       console.info(`Seeded common-product offer and 25 stock units for ${fixture.handle}`)
     }
 
-    if (fixture.suffix === "B2") {
-      const secondVariant = productVariants?.[1]
-      if (!secondVariant) throw new Error("The common product needs at least two variants for the mixed-cart test")
-      const secondSku = `AGESTYLES-LAB-B2-COMMON-02`
-      const { data: existingSecondOffer } = await query.graph({
-        entity: "offer",
-        fields: ["id"],
-        filters: { seller_id: seller.id, sku: secondSku },
+    // A2 needs a product absent from B2 for the restock permission checks.
+    // B2 still needs a second size of the shared sandal for mixed carts.
+    const restock = fixture.suffix === "A2"
+    let secondVariant = productVariants?.[1]
+    if (restock) {
+      const { data: [exclusive] } = await query.graph({
+        entity: "product",
+        fields: ["id", "variants.id"],
+        filters: { handle: "meridian-clog-slide", status: "published" },
       })
-      if (!existingSecondOffer.length) {
-        await createOffersWorkflow(container).run({
-          input: {
-            offers: [{
-              seller_id: seller.id,
-              created_by: members[0].id,
+      secondVariant = exclusive?.variants?.[0]
+    }
+    const secondSku = restock ? "AGESTYLES-LAB-A2-RESTOCK-01" : "AGESTYLES-LAB-B2-COMMON-02"
+    if (!secondVariant) throw new Error(`Missing variant for ${secondSku}`)
+    const { data: existingSecondOffer } = await query.graph({
+      entity: "offer",
+      fields: ["id"],
+      filters: { seller_id: seller.id, sku: secondSku },
+    })
+    if (!existingSecondOffer.length) {
+      await createOffersWorkflow(container).run({
+        input: {
+          offers: [{
+            seller_id: seller.id,
+            created_by: members[0].id,
+            sku: secondSku,
+            variant_id: secondVariant.id,
+            shipping_profile_id: profile.id,
+            inventory_items: [{
               sku: secondSku,
-              variant_id: secondVariant.id,
-              shipping_profile_id: profile.id,
-              inventory_items: [{
-                sku: secondSku,
-                stock_levels: [{ location_id: locationId, stocked_quantity: 25 }],
-              }],
-              prices: [{ amount: 51, currency_code: "eur" }],
+              stock_levels: [{ location_id: locationId, stocked_quantity: restock ? 0 : 25 }],
             }],
-          },
-        })
-        console.info(`Seeded second-size offer and 25 stock units for ${fixture.handle}`)
-      }
+            prices: [{ amount: 51, currency_code: "eur" }],
+          }],
+        },
+      })
+      console.info(`Seeded ${secondSku} for ${fixture.handle}`)
     }
 
     const shippingName = `AgeStyles Lab ${fixture.suffix} Standard Shipping`

@@ -64,15 +64,14 @@ const own = await store("agestyles-lab-a2", "seller@mercur.dev");
 const foreign = await store("agestyles-lab-b2", "kickz@mercur.dev");
 const ana = await customer("ana");
 const luis = await customer("luis");
-const { offers } = await call("/store/offers?limit=100&fields=id,product_id,variant_id,seller_id");
-const offer = offers.find(
-  (item) =>
-    item.seller_id === own.seller &&
-    !offers.some(
-      (other) => other.product_id === item.product_id && other.seller_id === foreign.seller,
-    ),
+// The public catalogue can omit sold-out products and paginate before the lab offers.
+const { offers } = await call(
+  "/vendor/offers?limit=100&fields=id,sku,product_id,variant_id,seller_id",
+  own,
 );
-assert(offer, "A product only the first store sells is required");
+const offer = offers.find((item) => item.sku === "AGESTYLES-LAB-A2-RESTOCK-01");
+assert(offer?.product_id && offer.variant_id, "The A2 restock fixture is required");
+assert.equal(offer.seller_id, own.seller);
 const product = { id: offer.product_id };
 const body = { product_id: offer.product_id, variant_id: offer.variant_id };
 const path = "/store/agestyles/restock-alerts";
