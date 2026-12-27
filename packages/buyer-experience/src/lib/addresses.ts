@@ -49,7 +49,7 @@ export function fieldsFromSaved(saved: SavedAddress): AddressFields {
 
 export function savedFromFields(fields: AddressFields, name?: string) {
   return {
-    address_name: name?.trim() || undefined,
+    address_name: name === undefined ? undefined : name.trim() || null,
     first_name: fields.firstName.trim(),
     last_name: fields.lastName.trim(),
     address_1: fields.address.trim(),

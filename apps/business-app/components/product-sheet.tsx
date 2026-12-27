@@ -99,6 +99,7 @@ export function ProductSheet({
   const [specifications, setSpecifications] = useState<Record<string, string> | undefined>();
   const [adding, setAdding] = useState(false);
   const [sale, setSale] = useState<VariantSale[] | null>(null);
+  const [directEdit, setDirectEdit] = useState(false);
   const [canSell, setCanSell] = useState(false);
   const [saleDrafts, setSaleDrafts] = useState<Record<string, SaleDraft>>({});
   const [publishing, setPublishing] = useState(false);
@@ -123,12 +124,16 @@ export function ProductSheet({
   useEffect(() => {
     let current = true;
     // One request per product waits for AgeStyles at a time: say so before anything is typed.
-    request<{ pending?: boolean; sale?: VariantSale[] | null; can_sell?: boolean }>(
-      `/vendor/agestyles/products/${item.id}/changes`,
-    )
+    request<{
+      direct_edit?: boolean;
+      pending?: boolean;
+      sale?: VariantSale[] | null;
+      can_sell?: boolean;
+    }>(`/vendor/agestyles/products/${item.id}/changes`)
       .then((result) => {
         if (!current) return;
         setSale(result.sale ?? null);
+        setDirectEdit(result.direct_edit === true);
         setCanSell(result.can_sell === true);
         if (!result.pending) return;
         setPending(true);
@@ -270,9 +275,9 @@ export function ProductSheet({
           />
           {editing ? (
             <Text style={styles.hint}>
-              {published
-                ? "AgeStyles revisa el nombre, las fotos y las variantes antes de publicarlos. Los precios y las características se guardan al momento."
-                : "Este producto aún no está publicado: los cambios se guardan al momento."}
+              {published && !directEdit
+                ? "AgeStyles revisa el nombre, las fotos y las variantes antes de publicarlos. Los precios de tu tienda se guardan al momento."
+                : "Los cambios se aplican al guardar."}
             </Text>
           ) : pending ? (
             <View style={styles.pending}>
@@ -296,7 +301,7 @@ export function ProductSheet({
               </Text>
             </View>
           ) : null}
-          {!editing && item.status === "draft" && canManage && priced ? (
+          {!editing && item.status === "draft" && canManage && directEdit && !pending && priced ? (
             <Button
               title="Publicar en la Tienda"
               loading={publishing}

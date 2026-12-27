@@ -5,6 +5,7 @@ import { sanitizeNullableRichText } from "@mercurjs/core/utils/sanitize-rich-tex
 import { stageProductChangeWorkflow } from "@mercurjs/core/workflows";
 import { z } from "zod";
 import { productChangeActions, type CurrentProduct } from "../../../../../../lib/product-changes";
+import { productAccess } from "../../../../../../lib/product-ownership";
 import { applySale, publishProduct, readSale } from "../../../../../../lib/product-sale";
 import { parseSale } from "../../../../../../lib/product-sale-rules";
 import {
@@ -130,19 +131,23 @@ async function hasPending(query: Graph, sellerId: string, productId: string) {
 export async function GET(req: ProductRequest, res: MedusaResponse) {
   const { sellerId, query } = await authorize(req, ["view", "edit", "manage"]);
   const canSell = ["edit", "manage"].includes(req.permissions?.offers ?? "");
-  const [pending, sale] = await Promise.all([
+  const [access, pending, sale] = await Promise.all([
+    productAccess(req.scope, sellerId, req.auth_context.actor_id, req.params.id),
     hasPending(query, sellerId, req.params.id),
     canSell || req.permissions?.offers === "view"
       ? readSale(req.scope, sellerId, req.params.id)
       : null,
   ]);
-  res.json({ pending, sale, can_sell: canSell });
+  res.json({
+    pending,
+    sale,
+    can_sell: canSell,
+    direct_edit: access.direct && req.permissions?.products === "manage",
+  });
 }
 
 /**
- * Everything edited on the product sheet in one request. Name, photos and variants wait for
- * AgeStyles when the product is published and apply at once while it is a draft (Mercur's rule);
- * characteristics and prices apply at once. All of it is checked before anything is written.
+ * Only the owner of an exclusive catalogue entry can bypass review on a live product.
  */
 export async function POST(req: ProductRequest, res: MedusaResponse) {
   const { sellerId, query } = await authorize(req, ["edit", "manage"]);
@@ -176,6 +181,17 @@ export async function POST(req: ProductRequest, res: MedusaResponse) {
     ],
     filters: { id: productId },
   });
+  if (!data[0]) throw new MedusaError(MedusaError.Types.NOT_FOUND, "Producto no encontrado.");
+  const access = await productAccess(req.scope, sellerId, req.auth_context.actor_id, productId);
+  if (
+    (publish && (!access.direct || access.status !== "draft")) ||
+    (access.draft && !access.exclusive)
+  ) {
+    throw new MedusaError(
+      MedusaError.Types.FORBIDDEN,
+      "Solo el titular puede publicar borradores exclusivos de su tienda.",
+    );
+  }
   const current = data[0] as CurrentProduct;
   const prices = parseSale(sale ?? [], current.variants ?? []).filter(
     (row) => !variants?.remove?.includes(row.variant_id),
@@ -201,7 +217,7 @@ export async function POST(req: ProductRequest, res: MedusaResponse) {
     specifications === undefined
       ? null
       : await prepareSpecifications(req as SpecificationRequest, productId, specifications);
-  if (actions.length && (await hasPending(query, sellerId, productId))) {
+  if ((actions.length || publish) && (await hasPending(query, sellerId, productId))) {
     throw new MedusaError(
       MedusaError.Types.NOT_ALLOWED,
       "Este producto ya tiene cambios en revisión. Podrás enviar otros cuando AgeStyles los revise.",
@@ -211,7 +227,16 @@ export async function POST(req: ProductRequest, res: MedusaResponse) {
   let status: string | null = null;
   if (actions.length) {
     const { result } = await stageProductChangeWorkflow(req.scope).run({
-      input: { product_id: productId, created_by: sellerId, actions: actions as never },
+      input: {
+        product_id: productId,
+        created_by: sellerId,
+        actions: actions as never,
+        auto_confirm:
+          access.draft ||
+          (access.status === "published" &&
+            access.direct &&
+            req.permissions?.products === "manage"),
+      },
     });
     // Drafts are confirmed inside the workflow, after the returned record was created.
     const { data: changes } = await query.graph({
@@ -219,7 +244,7 @@ export async function POST(req: ProductRequest, res: MedusaResponse) {
       fields: ["status"],
       filters: { id: result.id },
     });
-    status = changes[0]?.status === "pending" ? "pending" : "applied";
+    status = changes[0]?.status === "confirmed" ? "applied" : "pending";
   }
   await saveSpecifications?.();
   await applySale(

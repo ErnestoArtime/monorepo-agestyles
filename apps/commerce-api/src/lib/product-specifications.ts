@@ -1,3 +1,4 @@
+import { productAccess } from "./product-ownership";
 import { MedusaError, Modules } from "@medusajs/framework/utils";
 import { resolveFamilyVersion, validateSpecifications } from "./catalog-family-resolution";
 import {
@@ -17,13 +18,24 @@ type ProductService = {
 /** Family version and stored values of one of this store's products (those it has on offer). */
 export async function readSpecifications(req: SpecificationRequest, productId: string) {
   const actor = await resolveCommissionActor(req);
-  const { data } = await queryGraph(req).graph({
-    entity: "offer",
-    fields: ["product_id", "product.id", "product.categories.id"],
-    filters: { seller_id: actor.sellerId, product_id: productId },
-  });
-  const product = (data as { product?: { id: string; categories?: { id: string }[] } | null }[])[0]
-    ?.product;
+  const access = await productAccess(req.scope, actor.sellerId, actor.memberId, productId);
+  const { data } = await queryGraph(req).graph(
+    access.exclusive
+      ? {
+          entity: "product",
+          fields: ["id", "categories.id"],
+          filters: { id: productId },
+        }
+      : {
+          entity: "offer",
+          fields: ["product_id", "product.id", "product.categories.id"],
+          filters: { seller_id: actor.sellerId, product_id: productId },
+        },
+  );
+  type Product = { id: string; categories?: { id: string }[] };
+  const product = access.exclusive
+    ? (data[0] as Product)
+    : (data[0] as { product?: Product } | undefined)?.product;
   if (!product) {
     throw new MedusaError(MedusaError.Types.NOT_FOUND, "Producto no encontrado en esta tienda.");
   }
@@ -35,7 +47,7 @@ export async function readSpecifications(req: SpecificationRequest, productId: s
     record.metadata,
     (product.categories ?? []).map((category) => category.id),
   );
-  return { actor, products, record, version, load };
+  return { actor, canEdit: access.direct, products, record, version, load };
 }
 
 /** Validates the values against the family and returns the function that writes them. */
@@ -44,8 +56,13 @@ export async function prepareSpecifications(
   productId: string,
   values: unknown,
 ) {
-  const { actor, products, version, load } = await readSpecifications(req, productId);
+  const { actor, canEdit, products, version, load } = await readSpecifications(req, productId);
   requireManager(actor);
+  if (!canEdit)
+    throw new MedusaError(
+      MedusaError.Types.FORBIDDEN,
+      "Solo el titular puede modificar las características de una ficha exclusiva.",
+    );
   if (!version) {
     throw new MedusaError(
       MedusaError.Types.NOT_ALLOWED,

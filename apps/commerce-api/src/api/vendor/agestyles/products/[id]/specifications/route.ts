@@ -12,7 +12,7 @@ import {
  * validan en el servidor contra la versión publicada de la familia.
  */
 export async function GET(req: SpecificationRequest, res: MedusaResponse) {
-  const { actor, record, version } = await readSpecifications(req, req.params.id);
+  const { canEdit, record, version } = await readSpecifications(req, req.params.id);
   if (!version) return res.json({ family: null, fields: [], specifications: {}, can_edit: false });
   const family = await catalogPim(req.scope).retrieveFamily(version.family_id);
   res.json({
@@ -21,7 +21,7 @@ export async function GET(req: SpecificationRequest, res: MedusaResponse) {
     fields: version.fields,
     specifications:
       (record.metadata?.catalog_specifications as Record<string, string> | undefined) ?? {},
-    can_edit: actor.isManager,
+    can_edit: canEdit,
   });
 }
 

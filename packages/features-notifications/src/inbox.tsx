@@ -24,8 +24,13 @@ export function NotificationInbox({
 }: {
   onOpenTarget: (target: NotificationTarget) => void;
 }) {
+  const { sessionKey } = useNotifications();
+  return <Inbox key={sessionKey} onOpenTarget={onOpenTarget} />;
+}
+function Inbox({ onOpenTarget }: { onOpenTarget: (target: NotificationTarget) => void }) {
+  const [markError, setMarkError] = useState(false);
   const { color } = useUiTheme();
-  const { scope, fetcher, unreadCount, setUnreadCount } = useNotifications();
+  const { scope, fetcher, unreadCount, setUnreadCount, refreshUnread } = useNotifications();
   const [items, setItems] = useState<AppNotification[]>([]);
   const [total, setTotal] = useState(0);
   const [phase, setPhase] = useState<"loading" | "ready" | "error">("loading");
@@ -38,6 +43,8 @@ export function NotificationInbox({
   const load = useCallback(
     async (mode: "initial" | "refresh") => {
       const ticket = ++latest.current;
+      setLoadingMore(false);
+      setMoreError(false);
       if (mode === "refresh") setRefreshing(true);
       else setPhase("loading");
       try {
@@ -61,41 +68,50 @@ export function NotificationInbox({
   }, [load]);
 
   async function loadMore() {
-    if (loadingMore || items.length >= total) return;
+    if (loadingMore || refreshing || markingAll || items.length >= total) return;
+    const ticket = latest.current;
     setLoadingMore(true);
     setMoreError(false);
     try {
       const page = await listNotifications(fetcher, scope, { limit: PAGE, offset: items.length });
+      if (ticket !== latest.current) return;
       setItems((current) => {
         const known = new Set(current.map(({ id }) => id));
         return [...current, ...page.notifications.filter(({ id }) => !known.has(id))];
       });
       setTotal(page.count);
     } catch {
-      setMoreError(true);
+      if (ticket === latest.current) setMoreError(true);
     } finally {
-      setLoadingMore(false);
+      if (ticket === latest.current) setLoadingMore(false);
     }
   }
 
   async function open(item: AppNotification) {
-    if (!item.read_at) {
+    if (!item.read_at && !markingAll) {
       const readAt = new Date().toISOString();
       setItems((current) =>
         current.map((entry) => (entry.id === item.id ? { ...entry, read_at: readAt } : entry)),
       );
-      setUnreadCount(Math.max(unreadCount - 1, 0));
-      markNotificationsRead(fetcher, scope, { ids: [item.id] }).catch(() => {
-        setItems((current) =>
-          current.map((entry) => (entry.id === item.id ? { ...entry, read_at: null } : entry)),
-        );
-        setUnreadCount(unreadCount);
-      });
+      setUnreadCount((count) => Math.max(count - 1, 0));
+      markNotificationsRead(fetcher, scope, { ids: [item.id] })
+        .catch(() => {
+          setItems((current) =>
+            current.map((entry) =>
+              entry.id === item.id && entry.read_at === readAt
+                ? { ...entry, read_at: null }
+                : entry,
+            ),
+          );
+        })
+        .finally(refreshUnread);
     }
     onOpenTarget(item.target);
   }
 
   async function markAll() {
+    if (markingAll || refreshing) return;
+    setMarkError(false);
     setMarkingAll(true);
     try {
       await markNotificationsRead(fetcher, scope, { all: true });
@@ -104,9 +120,9 @@ export function NotificationInbox({
         current.map((entry) => ({ ...entry, read_at: entry.read_at ?? readAt })),
       );
       setUnreadCount(0);
+      void refreshUnread();
     } catch {
-      setPhase("ready");
-      setMoreError(true);
+      setMarkError(true);
     } finally {
       setMarkingAll(false);
     }
@@ -141,15 +157,22 @@ export function NotificationInbox({
       data={items}
       keyExtractor={(item) => item.id}
       refreshing={refreshing}
-      onRefresh={() => void load("refresh")}
+      onRefresh={() => {
+        if (!markingAll) void load("refresh");
+      }}
       onEndReached={() => void loadMore()}
       onEndReachedThreshold={0.4}
       contentContainerStyle={items.length === 0 ? styles.emptyContainer : styles.list}
       ListHeaderComponent={
         <View>
+          {markError && unreadCount > 0 ? (
+            <Text style={{ color: color.text }}>
+              No se pudieron marcar los avisos. Vuelve a intentarlo.
+            </Text>
+          ) : null}
           {unreadCount > 0 ? (
             <Button
-              title="Marcar todo como leído"
+              title={markError ? "Reintentar marcar todo como leído" : "Marcar todo como leído"}
               variant="secondary"
               loading={markingAll}
               onPress={() => void markAll()}

@@ -106,7 +106,7 @@ export default function NewProductScreen() {
   const router = useRouter();
   const { request, upload, member, seller, offline } = useBusiness();
   const canEdit = hasPermission(member, "products", "edit");
-  const canPublish = hasPermission(member, "products", "manage");
+  const canPublish = !!member?.is_owner && hasPermission(member, "products", "manage");
 
   const [title, setTitle] = useState("");
   const [brand, setBrand] = useState("");

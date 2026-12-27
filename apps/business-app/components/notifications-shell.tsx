@@ -35,7 +35,7 @@ export function NotificationsShell({ children }: { children: ReactNode }) {
       scope="vendor"
       fetcher={fetcher}
       enabled={enabled}
-      identity={seller?.id ?? ""}
+      identity={JSON.stringify([seller?.id, member?.id])}
     >
       {enabled ? <PushAndTaps /> : null}
       {children}

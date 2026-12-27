@@ -82,6 +82,7 @@ export function CustomerProvider({ children }: { children: ReactNode }) {
       try {
         result = await sdk.auth.login("customer", "emailpass", { email, password });
       } catch (error) {
+        if ((error as { status?: number } | null)?.status !== 401) throw error;
         // An account from the old catalog (AG-32 phase C) moves its password on its first
         // sign-in: the API checks it against the old catalog and then the normal sign-in works.
         const legacy = await sdk.client
@@ -167,7 +168,7 @@ export function CustomerProvider({ children }: { children: ReactNode }) {
       const { customer: updated } = await sdk.store.customer.update({
         first_name: firstName.trim(),
         last_name: lastName.trim(),
-        phone: phone.trim() || undefined,
+        phone: phone.trim() || null,
       });
       setCustomer(updated);
     },

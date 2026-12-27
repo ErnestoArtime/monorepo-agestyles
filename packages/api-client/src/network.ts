@@ -9,8 +9,8 @@ export function isNetworkError(cause: unknown) {
   if (typeof status === "number" && status > 0) return false;
   const message = String((cause as { message?: unknown }).message ?? "");
   return (
-    cause instanceof TypeError ||
-    /network request failed|failed to fetch|load failed|networkerror|timed? ?out|aborted/i.test(
+    (cause as { name?: string }).name === "TimeoutError" ||
+    /network request failed|failed to fetch|fetch failed|load failed|networkerror|timed? ?out|econnreset|enotfound/i.test(
       message,
     )
   );

@@ -15,13 +15,14 @@ import React, {
 import { AppState } from "react-native";
 
 type NotificationsValue = {
+  sessionKey: string;
   scope: NotificationScope;
   fetcher: Fetcher;
   unreadCount: number;
   /** Re-reads the unread count (cheap: one entry). */
   refreshUnread: () => Promise<void>;
   /** Lets the inbox keep the bell in step with what it just read or loaded. */
-  setUnreadCount: (count: number) => void;
+  setUnreadCount: React.Dispatch<React.SetStateAction<number>>;
 };
 
 const NotificationsContext = createContext<NotificationsValue | null>(null);
@@ -45,22 +46,41 @@ export function NotificationsProvider({
   pollMs?: number;
   children: React.ReactNode;
 }) {
-  const [unreadCount, setUnreadCount] = useState(0);
+  const sessionKey = JSON.stringify([scope, identity, enabled]);
+  const session = useMemo(() => ({ key: sessionKey, revision: 0 }), [sessionKey]);
+  const active = useRef(session);
+  active.current = session;
+  const [snapshot, setSnapshot] = useState({ session, count: 0 });
+  const unreadCount = snapshot.session === session ? snapshot.count : 0;
+  const setUnreadCount = useCallback(
+    (next: React.SetStateAction<number>) => {
+      if (active.current !== session || !enabled) return;
+      session.revision++;
+      setSnapshot((previous) => ({
+        session,
+        count:
+          typeof next === "function"
+            ? next(previous.session === session ? previous.count : 0)
+            : next,
+      }));
+    },
+    [session, enabled],
+  );
   const latestFetcher = useRef(fetcher);
   latestFetcher.current = fetcher;
 
   const refreshUnread = useCallback(async () => {
-    if (!enabled) return;
+    if (!enabled || active.current !== session) return;
+    const revision = ++session.revision;
     try {
       const page = await listNotifications(latestFetcher.current, scope, { limit: 1 });
-      setUnreadCount(page.unread_count);
+      if (revision === session.revision) setUnreadCount(page.unread_count);
     } catch {
       // The bell keeps its last known count; the inbox itself reports errors.
     }
-  }, [enabled, scope]);
+  }, [enabled, scope, session, setUnreadCount]);
 
   useEffect(() => {
-    setUnreadCount(0);
     if (!enabled) return;
     void refreshUnread();
     const timer = setInterval(() => void refreshUnread(), pollMs);
@@ -74,8 +94,8 @@ export function NotificationsProvider({
   }, [enabled, identity, pollMs, refreshUnread]);
 
   const value = useMemo<NotificationsValue>(
-    () => ({ scope, fetcher, unreadCount, refreshUnread, setUnreadCount }),
-    [scope, fetcher, unreadCount, refreshUnread],
+    () => ({ sessionKey, scope, fetcher, unreadCount, refreshUnread, setUnreadCount }),
+    [sessionKey, scope, fetcher, unreadCount, refreshUnread, setUnreadCount],
   );
   return <NotificationsContext.Provider value={value}>{children}</NotificationsContext.Provider>;
 }

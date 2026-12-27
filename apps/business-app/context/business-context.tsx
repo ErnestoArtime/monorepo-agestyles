@@ -167,10 +167,19 @@ export function BusinessProvider({ children }: { children: React.ReactNode }) {
     async (path: string, accept = "text/csv") => {
       if (!seller) throw new Error("Selecciona una tienda para continuar.");
       // Without an application/json accept header the SDK returns the raw Response.
-      const response: Response = await sdk.client.fetch(path, {
-        headers: { "x-seller-id": seller.id, accept },
-      });
-      return response.text();
+      try {
+        const text = await withNetworkRetry(async () => {
+          const response: Response = await sdk.client.fetch(path, {
+            headers: { "x-seller-id": seller.id, accept },
+          });
+          return response.text();
+        });
+        setOffline(false);
+        return text;
+      } catch (cause) {
+        setOffline(isNetworkError(cause));
+        throw cause;
+      }
     },
     [seller],
   );
@@ -197,7 +206,7 @@ export function BusinessProvider({ children }: { children: React.ReactNode }) {
   );
 
   const reloadSellers = useCallback(async () => {
-    const result: any = await sdk.client.fetch("/vendor/sellers?limit=50");
+    const result: any = await withNetworkRetry(() => sdk.client.fetch("/vendor/sellers?limit=50"));
     const data = result?.data ?? result;
     const memberships = data?.seller_members ?? data?.members ?? [];
     const choices = memberships
@@ -295,12 +304,18 @@ export function BusinessProvider({ children }: { children: React.ReactNode }) {
           loginAdmin(email, password).catch(() => false),
         ]);
         if (business && !isAdmin) {
+          if ((business as { status?: number }).status !== 401) throw business;
           // A buyer account (or one migrated from the old catalog, AG-32) that has no team
           // or administration access yet gets a clear answer instead of «check your data».
-          const buyer = await buyerSdk.auth
-            .login("customer", "emailpass", { email, password })
-            .then(() => true)
-            .catch(async () => {
+          // A diagnostic check must never replace the independent buyer session.
+          const buyer = await buyerSdk.client
+            .fetch<{ token?: string }>("/auth/customer/emailpass", {
+              method: "POST",
+              body: { email, password },
+            })
+            .then(({ token }) => !!token)
+            .catch(async (cause: unknown) => {
+              if ((cause as { status?: number } | null)?.status !== 401) throw cause;
               const legacy = await buyerSdk.client
                 .fetch<{ migrated: boolean }>("/store/agestyles/legacy-login", {
                   method: "POST",

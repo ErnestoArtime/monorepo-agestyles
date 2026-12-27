@@ -386,6 +386,15 @@ jobs:
             cat /tmp/agestyles-seller-gateway-ci.log
             exit 1
           fi
+          for route in agestyles/orders/order_ci_1/cancel orders/order_ci_1/cancel; do
+            expected=404
+            if [[ "$route" == agestyles/* ]]; then expected=204; fi
+            status="$(curl --silent --output /dev/null --write-out '%{http_code}' \
+              --request OPTIONS "http://127.0.0.1:19183/agestyles-seller/vendor/$route" \
+              --header 'Origin: https://negocio.eav-labs.com' \
+              --header 'Access-Control-Request-Method: POST')"
+            test "$status" = "$expected"
+          done
           fulfillment_status="$(curl --silent --output /dev/null --write-out '%{http_code}' \
             --request OPTIONS http://127.0.0.1:19183/agestyles-seller/vendor/agestyles/orders/order_ci_1/fulfillments \
             --header 'Origin: https://negocio.eav-labs.com' \

@@ -8,6 +8,7 @@ import {
 } from "@medusajs/framework/utils";
 import { VendorCreateProduct } from "@mercurjs/core/api/vendor/products/validators";
 import { createProductsWorkflow } from "@mercurjs/core/workflows";
+import { isStoreOwner } from "../../../../lib/product-ownership";
 import { requireProductCreationWithinPlan } from "../../../../lib/plans";
 import {
   resolveFamilyVersion,
@@ -83,7 +84,8 @@ export async function POST(req: ProductRequest, res: MedusaResponse) {
     };
   }
 
-  const publish = right === "manage";
+  const publish =
+    right === "manage" && (await isStoreOwner(req.scope, sellerId, req.auth_context.actor_id));
   const handle = await freeHandle(req, (product as { handle?: string }).handle ?? title);
   const {
     result: [created],
@@ -104,7 +106,7 @@ export async function POST(req: ProductRequest, res: MedusaResponse) {
               }
             : {}),
           status: publish ? ProductStatus.PUBLISHED : ProductStatus.PROPOSED,
-          ...(publish ? { seller_ids: [sellerId] } : {}),
+          seller_ids: [sellerId],
         },
       ],
     },

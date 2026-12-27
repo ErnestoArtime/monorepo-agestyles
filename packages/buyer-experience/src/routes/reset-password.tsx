@@ -46,8 +46,8 @@ export default function ResetPasswordScreen() {
       await sdk.auth.updateProvider("customer", "emailpass", { password }, token);
       setDone(true);
     } catch (cause) {
-      const message = cause instanceof Error ? cause.message : "";
-      if (/unauthorized|invalid|expired|token|jwt/i.test(message)) setExpired(true);
+      const status = (cause as { status?: number } | null)?.status;
+      if (status === 401 || status === 403) setExpired(true);
       else setError("No se pudo cambiar la contraseña. Revisa tu conexión e inténtalo de nuevo.");
     } finally {
       setLoading(false);

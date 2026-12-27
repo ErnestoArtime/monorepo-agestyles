@@ -12,7 +12,7 @@ import {
 import { GROUP_ICONS } from "./group-icons";
 import { Icon } from "@agestyles/icons";
 import { AppSwitch, Button, Card, useToast, useUiTheme } from "@agestyles/ui-native";
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import { ActivityIndicator, Linking, Platform, StyleSheet, Text, View } from "react-native";
 import { useNotifications } from "./provider";
 import { usePushRegistration, type AppName, type PushStatus } from "./push";
@@ -39,6 +39,12 @@ const PUSH_COPY: Record<PushStatus, string> = {
  * or by email. The inbox itself is always on, and account/security notices cannot be turned off.
  */
 export function NotificationPreferences({ app }: { app: AppName }) {
+  const { sessionKey } = useNotifications();
+  return <Preferences key={sessionKey} app={app} />;
+}
+function Preferences({ app }: { app: AppName }) {
+  const writing = useRef(false);
+  const [saving, setSaving] = useState(false);
   const { color } = useUiTheme();
   const { fetcher, scope } = useNotifications();
   const push = usePushRegistration(app);
@@ -61,6 +67,9 @@ export function NotificationPreferences({ app }: { app: AppName }) {
   }, [load]);
 
   async function toggle(group: NotificationGroup, channel: NotificationChannel, enabled: boolean) {
+    if (writing.current) return;
+    writing.current = true;
+    setSaving(true);
     const previous = rows;
 
     setRows((current) =>
@@ -73,6 +82,9 @@ export function NotificationPreferences({ app }: { app: AppName }) {
     } catch {
       setRows(previous);
       toast.show("No se pudo guardar el cambio. Inténtalo de nuevo.", "error");
+    } finally {
+      writing.current = false;
+      setSaving(false);
     }
   }
 
@@ -178,6 +190,7 @@ export function NotificationPreferences({ app }: { app: AppName }) {
                       {channel === "push" ? "Móvil" : "Correo"}
                     </Text>
                     <AppSwitch
+                      disabled={saving}
                       value={entry[channel]}
                       onValueChange={(value) => void toggle(entry.group, channel, value)}
                       accessibilityLabel={

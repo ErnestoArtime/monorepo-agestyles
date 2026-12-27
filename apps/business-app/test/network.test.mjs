@@ -8,6 +8,9 @@ test("only failures without an HTTP answer count as network errors", () => {
   assert.equal(isNetworkError(Object.assign(new Error("Not found"), { status: 404 })), false);
   assert.equal(isNetworkError(Object.assign(new Error("Bad gateway"), { status: 502 })), false);
   assert.equal(isNetworkError(new Error("Revisa los valores")), false);
+  assert.equal(isNetworkError(new TypeError("Cannot read properties of undefined")), false);
+  assert.equal(isNetworkError(new DOMException("Aborted", "AbortError")), false);
+  assert.equal(isNetworkError(new TypeError("fetch failed")), true);
   assert.equal(isNetworkError(null), false);
 });
 
