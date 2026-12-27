@@ -1,3 +1,4 @@
+import { ManualOrders } from "../../components/manual-orders";
 import { explainError } from "@agestyles/api-client/error-cause";
 import { OperationSummary } from "../../components/operation-summary";
 import { ManagementPager, ManagementPanel } from "../../components/management-list";
@@ -229,10 +230,11 @@ export default function OrdersScreen() {
       loading={loading}
       error={selectedOrder ? "" : error}
       scope={!items.length && seller ? "Tienda · " + seller.name : undefined}
-      empty="Esta tienda aún no tiene pedidos. Los nuevos pedidos aparecerán aquí."
+      empty="Aún no hay pedidos en línea."
       isEmpty={!items.length}
       onRefresh={() => void load()}
     >
+      {sellerId && <ManualOrders key={sellerId} onRetry={load} refreshing={loading} />}
       {notice && !selectedOrder ? (
         <Text accessibilityRole="alert" style={styles.notice}>
           {notice}

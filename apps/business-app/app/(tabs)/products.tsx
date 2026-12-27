@@ -30,7 +30,7 @@ import {
 import { ProductSpecifications } from "../../components/product-specifications";
 import { ProductShare } from "../../components/product-share";
 import { ProductPhotoEditor } from "../../components/product-photo-editor";
-import type { ProductMediaUpdate } from "../../lib/product-media";
+import { variantSummary, type ProductMediaUpdate } from "../../lib/product-media";
 import { loadOfferIndex, withOfferSkus, type OfferPrice } from "../../lib/offer-skus";
 import { usePlan } from "../../hooks/use-plan";
 
@@ -181,6 +181,7 @@ export default function ProductsScreen() {
     const item = items.find((product) => product.id === edit);
     if (item) {
       setOpened(edit);
+      setOpenId(edit);
       beginEdit(item);
     }
     // beginEdit only reads the item; running it again on its identity is not wanted.
@@ -427,6 +428,7 @@ export default function ProductsScreen() {
   );
   const openItem = items.find((item) => item.id === openId) ?? null;
 
+  const editing = !!openItem && editingSeller === seller?.id && editingId === openItem.id;
   function closeSheet() {
     setOpenId(null);
     cancelEdit();
@@ -554,10 +556,6 @@ export default function ProductsScreen() {
       {visibleItems.length ? (
         <CardGrid>
           {visibleItems.map((item) => {
-            const variants = item.variants?.length ?? 0;
-            const sizes = item.variants?.map((v) => v.title?.trim() ?? "") ?? [];
-            const showSizes =
-              sizes.length > 0 && sizes.every((size) => /^(?:X{0,3}[SL]|M)$/i.test(size));
             return (
               <Card
                 key={item.id}
@@ -585,13 +583,7 @@ export default function ProductsScreen() {
                     <Text style={styles.cardTitle} numberOfLines={2}>
                       {item.title ?? "Producto sin título"}
                     </Text>
-                    <Text style={styles.cardDetail}>
-                      {showSizes
-                        ? "Tallas · " + sizes.join(" / ")
-                        : variants === 1
-                          ? "1 variante"
-                          : `${variants} variantes`}
-                    </Text>
+                    <Text style={styles.cardDetail}>{variantSummary(item.variants)}</Text>
                     <StatusBadge
                       label={productStatusLabel(item.status)}
                       tone={STATUS_TONE[(item.status ?? "").toLowerCase()] ?? "neutral"}
@@ -609,7 +601,18 @@ export default function ProductsScreen() {
           Tu rol permite consultar productos, pero no enviar cambios.
         </Text>
       ) : null}
-      <BottomSheet visible={!!openItem} onClose={closeSheet} title={openItem?.title ?? "Producto"}>
+      <BottomSheet
+        visible={!!openItem}
+        editor={editing}
+        onClose={
+          editing
+            ? () => {
+                if (!saving && !mediaBusy) cancelEdit();
+              }
+            : closeSheet
+        }
+        title={editing ? "Editar producto" : (openItem?.title ?? "Producto")}
+      >
         {openItem
           ? (() => {
               const item = openItem;
@@ -629,8 +632,81 @@ export default function ProductsScreen() {
                       {error}
                     </Text>
                   ) : null}
-                  {editingSeller === seller?.id && editingId === item.id ? null : (
+                  {editing ? (
+                    <View style={styles.editor}>
+                      <Text style={styles.label}>Nombre del producto</Text>
+                      <TextInput
+                        accessibilityLabel="Nombre del producto"
+                        value={title}
+                        onChangeText={setTitle}
+                        editable={!saving}
+                        maxLength={200}
+                        placeholder="Nombre del producto"
+                        placeholderTextColor={theme.placeholderText}
+                        style={styles.input}
+                      />
+                      <Text style={styles.label}>Descripción</Text>
+                      <TextInput
+                        accessibilityLabel="Descripción del producto"
+                        value={description}
+                        onChangeText={setDescription}
+                        editable={!saving}
+                        multiline
+                        maxLength={5000}
+                        textAlignVertical="top"
+                        placeholder="Describe el producto"
+                        placeholderTextColor={theme.placeholderText}
+                        style={[styles.input, styles.description]}
+                      />
+                      <ProductPhotoEditor
+                        key={item.id}
+                        thumbnail={item.thumbnail}
+                        id={item.id}
+                        limit={plan.access?.limits.images_per_product}
+                        disabled={saving}
+                        onChange={setMediaUpdate}
+                        onBusy={setMediaBusy}
+                      />
+                      <View style={styles.actions}>
+                        <Pressable
+                          onPress={cancelEdit}
+                          disabled={saving || mediaBusy}
+                          accessibilityRole="button"
+                          style={({ pressed }) => [
+                            styles.secondaryButton,
+                            pressed && styles.pressed,
+                            saving && styles.disabled,
+                          ]}
+                        >
+                          <Text style={styles.secondaryText}>Cancelar</Text>
+                        </Pressable>
+                        <Pressable
+                          onPress={() => void submitChange(item)}
+                          disabled={saving || mediaBusy || !title.trim()}
+                          accessibilityRole="button"
+                          style={({ pressed }) => [
+                            styles.primaryButton,
+                            pressed && styles.pressed,
+                            (saving || mediaBusy || !title.trim()) && styles.disabled,
+                          ]}
+                        >
+                          <Text style={styles.primaryText}>
+                            {saving ? "Enviando…" : "Enviar a revisión"}
+                          </Text>
+                        </Pressable>
+                      </View>
+                    </View>
+                  ) : null}
+                  {!editing && (
                     <>
+                      <ProductPhotoEditor
+                        id={item.id}
+                        preview
+                        thumbnail={item.thumbnail}
+                        disabled
+                        onChange={setMediaUpdate}
+                        onBusy={setMediaBusy}
+                      />
                       <Text style={item.description ? styles.descriptionText : styles.readOnlyNote}>
                         {item.description || "Sin descripción."}
                       </Text>
@@ -644,315 +720,256 @@ export default function ProductsScreen() {
                       ) : null}
                     </>
                   )}
-                  <View style={styles.product}>
-                    <Text style={styles.sheetSection}>Variantes</Text>
-                    {item.variants?.length ? (
-                      <View style={styles.variants}>
-                        {item.variants.map((variant) => (
-                          <View key={variant.id} style={styles.variant}>
-                            {editingVariantId === variant.id ? (
-                              <View style={styles.variantEditor}>
-                                <Text style={styles.label}>Nombre de la variante</Text>
-                                <TextInput
-                                  accessibilityLabel={`Nombre de la variante ${variant.title ?? ""}`}
-                                  value={variantTitle}
-                                  onChangeText={setVariantTitle}
-                                  editable={savingVariantId !== variant.id}
-                                  maxLength={200}
-                                  placeholder="Nombre de la variante"
-                                  placeholderTextColor={theme.placeholderText}
-                                  style={styles.input}
-                                />
-                                <Text style={styles.label}>SKU</Text>
-                                <TextInput
-                                  accessibilityLabel={`SKU de la variante ${variant.title ?? ""}`}
-                                  value={variantSku}
-                                  onChangeText={setVariantSku}
-                                  editable={savingVariantId !== variant.id}
-                                  maxLength={100}
-                                  autoCapitalize="characters"
-                                  placeholder="Sin SKU"
-                                  placeholderTextColor={theme.placeholderText}
-                                  style={styles.input}
-                                />
-                                <View style={styles.actions}>
-                                  <Pressable
-                                    onPress={cancelVariantEdit}
-                                    disabled={savingVariantId === variant.id}
-                                    accessibilityRole="button"
-                                    style={({ pressed }) => [
-                                      styles.secondaryButton,
-                                      pressed && styles.pressed,
-                                      savingVariantId === variant.id && styles.disabled,
-                                    ]}
-                                  >
-                                    <Text style={styles.secondaryText}>Cancelar</Text>
-                                  </Pressable>
-                                  <Pressable
-                                    onPress={() => void submitVariantChange(item, variant)}
-                                    disabled={
-                                      savingVariantId === variant.id || !variantTitle.trim()
-                                    }
-                                    accessibilityRole="button"
-                                    style={({ pressed }) => [
-                                      styles.primaryButton,
-                                      pressed && styles.pressed,
-                                      (savingVariantId === variant.id || !variantTitle.trim()) &&
-                                        styles.disabled,
-                                    ]}
-                                  >
-                                    <Text style={styles.primaryText}>
-                                      {savingVariantId === variant.id
-                                        ? "Enviando…"
-                                        : "Enviar a revisión"}
-                                    </Text>
-                                  </Pressable>
+                  {!editing && (
+                    <View style={styles.product}>
+                      <Text style={styles.sheetSection}>Variantes</Text>
+                      {item.variants?.length ? (
+                        <View style={styles.variants}>
+                          {item.variants.map((variant) => (
+                            <View key={variant.id} style={styles.variant}>
+                              {editingVariantId === variant.id ? (
+                                <View style={styles.variantEditor}>
+                                  <Text style={styles.label}>Nombre de la variante</Text>
+                                  <TextInput
+                                    accessibilityLabel={`Nombre de la variante ${variant.title ?? ""}`}
+                                    value={variantTitle}
+                                    onChangeText={setVariantTitle}
+                                    editable={savingVariantId !== variant.id}
+                                    maxLength={200}
+                                    placeholder="Nombre de la variante"
+                                    placeholderTextColor={theme.placeholderText}
+                                    style={styles.input}
+                                  />
+                                  <Text style={styles.label}>SKU</Text>
+                                  <TextInput
+                                    accessibilityLabel={`SKU de la variante ${variant.title ?? ""}`}
+                                    value={variantSku}
+                                    onChangeText={setVariantSku}
+                                    editable={savingVariantId !== variant.id}
+                                    maxLength={100}
+                                    autoCapitalize="characters"
+                                    placeholder="Sin SKU"
+                                    placeholderTextColor={theme.placeholderText}
+                                    style={styles.input}
+                                  />
+                                  <View style={styles.actions}>
+                                    <Pressable
+                                      onPress={cancelVariantEdit}
+                                      disabled={savingVariantId === variant.id}
+                                      accessibilityRole="button"
+                                      style={({ pressed }) => [
+                                        styles.secondaryButton,
+                                        pressed && styles.pressed,
+                                        savingVariantId === variant.id && styles.disabled,
+                                      ]}
+                                    >
+                                      <Text style={styles.secondaryText}>Cancelar</Text>
+                                    </Pressable>
+                                    <Pressable
+                                      onPress={() => void submitVariantChange(item, variant)}
+                                      disabled={
+                                        savingVariantId === variant.id || !variantTitle.trim()
+                                      }
+                                      accessibilityRole="button"
+                                      style={({ pressed }) => [
+                                        styles.primaryButton,
+                                        pressed && styles.pressed,
+                                        (savingVariantId === variant.id || !variantTitle.trim()) &&
+                                          styles.disabled,
+                                      ]}
+                                    >
+                                      <Text style={styles.primaryText}>
+                                        {savingVariantId === variant.id
+                                          ? "Enviando…"
+                                          : "Enviar a revisión"}
+                                      </Text>
+                                    </Pressable>
+                                  </View>
                                 </View>
-                              </View>
-                            ) : (
-                              <View style={styles.variantSummary}>
-                                <View style={styles.variantText}>
-                                  <Text style={styles.variantTitle}>
-                                    {!variant.title || variant.title === "Default"
-                                      ? "Variante única"
-                                      : variant.title}
-                                  </Text>
-                                  <Text style={styles.variantSku}>{variant.sku || "Sin SKU"}</Text>
-                                </View>
-                                {canEdit ? (
-                                  <Pressable
-                                    onPress={() => beginVariantEdit(variant)}
-                                    accessibilityRole="button"
-                                    accessibilityLabel={`Editar variante ${variant.title ?? ""}`}
-                                    style={({ pressed }) => [
-                                      styles.variantAction,
-                                      pressed && styles.pressed,
-                                    ]}
-                                  >
-                                    <Text style={styles.variantActionText}>Editar</Text>
-                                  </Pressable>
-                                ) : null}
-                                {canManageProducts ? (
-                                  <Pressable
-                                    onPress={() => confirmVariantRemoval(item, variant)}
-                                    disabled={deletingVariantId === variant.id}
-                                    accessibilityRole="button"
-                                    accessibilityLabel={`Solicitar retiro de variante ${variant.title ?? ""}`}
-                                    accessibilityHint="AgeStyles debe aprobar el cambio antes de retirar la variante del catálogo."
-                                    style={({ pressed }) => [
-                                      styles.variantAction,
-                                      pressed && styles.pressed,
-                                      deletingVariantId === variant.id && styles.disabled,
-                                    ]}
-                                  >
-                                    <Icon name="trash" color={theme.error} size={20} />
-                                    <Text style={styles.dangerActionText}>
-                                      {deletingVariantId === variant.id ? "Enviando…" : "Retirar"}
+                              ) : (
+                                <View style={styles.variantSummary}>
+                                  <View style={styles.variantText}>
+                                    <Text style={styles.variantTitle}>
+                                      {!variant.title || variant.title === "Default"
+                                        ? "Variante única"
+                                        : variant.title}
                                     </Text>
-                                  </Pressable>
-                                ) : null}
-                              </View>
-                            )}
-                          </View>
-                        ))}
-                      </View>
-                    ) : null}
-                    {canEdit ? (
-                      <View style={styles.addVariantArea}>
-                        {addingVariantProductId === item.id ? (
-                          <View style={styles.variantEditor}>
-                            <Text style={styles.label}>Nueva variante</Text>
-                            <TextInput
-                              accessibilityLabel="Nombre de la nueva variante"
-                              value={newVariantTitle}
-                              onChangeText={setNewVariantTitle}
-                              editable={savingNewVariantFor !== item.id}
-                              maxLength={200}
-                              placeholder="Nombre de la variante"
-                              placeholderTextColor={theme.placeholderText}
-                              style={styles.input}
-                            />
-                            <TextInput
-                              accessibilityLabel="SKU de la nueva variante"
-                              value={newVariantSku}
-                              onChangeText={setNewVariantSku}
-                              editable={savingNewVariantFor !== item.id}
-                              maxLength={100}
-                              autoCapitalize="characters"
-                              placeholder="SKU (opcional)"
-                              placeholderTextColor={theme.placeholderText}
-                              style={styles.input}
-                            />
-                            {variantAxes.map((axis) => (
-                              <View key={axis.title} style={styles.optionAxis}>
-                                <Text style={styles.label}>{axis.title}</Text>
-                                <View style={styles.optionValues}>
-                                  {axis.values.map((value) => {
-                                    const selected = selectedVariantOptions[axis.title] === value;
-                                    return (
-                                      <Pressable
-                                        key={`${axis.title}-${value}`}
-                                        onPress={() =>
-                                          setSelectedVariantOptions((current) => ({
-                                            ...current,
-                                            [axis.title]: value,
-                                          }))
-                                        }
-                                        disabled={savingNewVariantFor === item.id}
-                                        accessibilityRole="radio"
-                                        accessibilityLabel={`${axis.title}: ${value}`}
-                                        accessibilityState={{ checked: selected }}
-                                        style={({ pressed }) => [
-                                          styles.optionChip,
-                                          selected && styles.optionChipSelected,
-                                          pressed && styles.pressed,
-                                        ]}
-                                      >
-                                        <Text
-                                          style={[
-                                            styles.optionChipText,
-                                            selected && styles.optionChipTextSelected,
+                                    <Text style={styles.variantSku}>
+                                      {variant.sku || "Sin SKU"}
+                                    </Text>
+                                  </View>
+                                  {canEdit ? (
+                                    <Pressable
+                                      onPress={() => beginVariantEdit(variant)}
+                                      accessibilityRole="button"
+                                      accessibilityLabel={`Editar variante ${variant.title ?? ""}`}
+                                      style={({ pressed }) => [
+                                        styles.variantAction,
+                                        pressed && styles.pressed,
+                                      ]}
+                                    >
+                                      <Text style={styles.variantActionText}>Editar</Text>
+                                    </Pressable>
+                                  ) : null}
+                                  {canManageProducts ? (
+                                    <Pressable
+                                      onPress={() => confirmVariantRemoval(item, variant)}
+                                      disabled={deletingVariantId === variant.id}
+                                      accessibilityRole="button"
+                                      accessibilityLabel={`Solicitar retiro de variante ${variant.title ?? ""}`}
+                                      accessibilityHint="AgeStyles debe aprobar el cambio antes de retirar la variante del catálogo."
+                                      style={({ pressed }) => [
+                                        styles.variantAction,
+                                        pressed && styles.pressed,
+                                        deletingVariantId === variant.id && styles.disabled,
+                                      ]}
+                                    >
+                                      <Icon name="trash" color={theme.error} size={20} />
+                                      <Text style={styles.dangerActionText}>
+                                        {deletingVariantId === variant.id ? "Enviando…" : "Retirar"}
+                                      </Text>
+                                    </Pressable>
+                                  ) : null}
+                                </View>
+                              )}
+                            </View>
+                          ))}
+                        </View>
+                      ) : null}
+                      {canEdit ? (
+                        <View style={styles.addVariantArea}>
+                          {addingVariantProductId === item.id ? (
+                            <View style={styles.variantEditor}>
+                              <Text style={styles.label}>Nueva variante</Text>
+                              <TextInput
+                                accessibilityLabel="Nombre de la nueva variante"
+                                value={newVariantTitle}
+                                onChangeText={setNewVariantTitle}
+                                editable={savingNewVariantFor !== item.id}
+                                maxLength={200}
+                                placeholder="Nombre de la variante"
+                                placeholderTextColor={theme.placeholderText}
+                                style={styles.input}
+                              />
+                              <TextInput
+                                accessibilityLabel="SKU de la nueva variante"
+                                value={newVariantSku}
+                                onChangeText={setNewVariantSku}
+                                editable={savingNewVariantFor !== item.id}
+                                maxLength={100}
+                                autoCapitalize="characters"
+                                placeholder="SKU (opcional)"
+                                placeholderTextColor={theme.placeholderText}
+                                style={styles.input}
+                              />
+                              {variantAxes.map((axis) => (
+                                <View key={axis.title} style={styles.optionAxis}>
+                                  <Text style={styles.label}>{axis.title}</Text>
+                                  <View style={styles.optionValues}>
+                                    {axis.values.map((value) => {
+                                      const selected = selectedVariantOptions[axis.title] === value;
+                                      return (
+                                        <Pressable
+                                          key={`${axis.title}-${value}`}
+                                          onPress={() =>
+                                            setSelectedVariantOptions((current) => ({
+                                              ...current,
+                                              [axis.title]: value,
+                                            }))
+                                          }
+                                          disabled={savingNewVariantFor === item.id}
+                                          accessibilityRole="radio"
+                                          accessibilityLabel={`${axis.title}: ${value}`}
+                                          accessibilityState={{ checked: selected }}
+                                          style={({ pressed }) => [
+                                            styles.optionChip,
+                                            selected && styles.optionChipSelected,
+                                            pressed && styles.pressed,
                                           ]}
                                         >
-                                          {value}
-                                        </Text>
-                                      </Pressable>
-                                    );
-                                  })}
+                                          <Text
+                                            style={[
+                                              styles.optionChipText,
+                                              selected && styles.optionChipTextSelected,
+                                            ]}
+                                          >
+                                            {value}
+                                          </Text>
+                                        </Pressable>
+                                      );
+                                    })}
+                                  </View>
                                 </View>
+                              ))}
+                              <Text style={styles.variantHelp}>
+                                Solo puedes elegir opciones ya usadas por este producto. La variante
+                                se enviará para aprobación y necesitará inventario antes de
+                                venderse.
+                              </Text>
+                              <View style={styles.actions}>
+                                <Pressable
+                                  onPress={cancelAddVariant}
+                                  disabled={savingNewVariantFor === item.id}
+                                  accessibilityRole="button"
+                                  style={({ pressed }) => [
+                                    styles.secondaryButton,
+                                    pressed && styles.pressed,
+                                    savingNewVariantFor === item.id && styles.disabled,
+                                  ]}
+                                >
+                                  <Text style={styles.secondaryText}>Cancelar</Text>
+                                </Pressable>
+                                <Pressable
+                                  onPress={() => void submitNewVariant(item)}
+                                  disabled={
+                                    savingNewVariantFor === item.id || !newVariantTitle.trim()
+                                  }
+                                  accessibilityRole="button"
+                                  style={({ pressed }) => [
+                                    styles.primaryButton,
+                                    pressed && styles.pressed,
+                                    (savingNewVariantFor === item.id || !newVariantTitle.trim()) &&
+                                      styles.disabled,
+                                  ]}
+                                >
+                                  <Text style={styles.primaryText}>
+                                    {savingNewVariantFor === item.id
+                                      ? "Enviando…"
+                                      : "Enviar a revisión"}
+                                  </Text>
+                                </Pressable>
                               </View>
-                            ))}
-                            <Text style={styles.variantHelp}>
-                              Solo puedes elegir opciones ya usadas por este producto. La variante
-                              se enviará para aprobación y necesitará inventario antes de venderse.
-                            </Text>
-                            <View style={styles.actions}>
-                              <Pressable
-                                onPress={cancelAddVariant}
-                                disabled={savingNewVariantFor === item.id}
-                                accessibilityRole="button"
-                                style={({ pressed }) => [
-                                  styles.secondaryButton,
-                                  pressed && styles.pressed,
-                                  savingNewVariantFor === item.id && styles.disabled,
-                                ]}
-                              >
-                                <Text style={styles.secondaryText}>Cancelar</Text>
-                              </Pressable>
-                              <Pressable
-                                onPress={() => void submitNewVariant(item)}
-                                disabled={
-                                  savingNewVariantFor === item.id || !newVariantTitle.trim()
-                                }
-                                accessibilityRole="button"
-                                style={({ pressed }) => [
-                                  styles.primaryButton,
-                                  pressed && styles.pressed,
-                                  (savingNewVariantFor === item.id || !newVariantTitle.trim()) &&
-                                    styles.disabled,
-                                ]}
-                              >
-                                <Text style={styles.primaryText}>
-                                  {savingNewVariantFor === item.id
-                                    ? "Enviando…"
-                                    : "Enviar a revisión"}
-                                </Text>
-                              </Pressable>
                             </View>
-                          </View>
-                        ) : (
-                          <Pressable
-                            onPress={() => void beginAddVariant(item)}
-                            disabled={loadingVariantOptionsFor === item.id}
-                            accessibilityRole="button"
-                            style={({ pressed }) => [
-                              styles.addVariantButton,
-                              pressed && styles.pressed,
-                              loadingVariantOptionsFor === item.id && styles.disabled,
-                            ]}
-                          >
-                            <Text style={styles.variantActionText}>
-                              {loadingVariantOptionsFor === item.id
-                                ? "Cargando opciones…"
-                                : "Añadir variante"}
-                            </Text>
-                          </Pressable>
-                        )}
-                      </View>
-                    ) : null}
-                    {item.status === "published" ? (
-                      <ProductShare
-                        product={item}
-                        price={prices.get(item.id)}
-                        onNotice={setNotice}
-                      />
-                    ) : null}
-                    <ProductSpecifications productId={item.id} />
-                    {editingSeller === seller?.id && editingId === item.id ? (
-                      <View style={styles.editor}>
-                        <Text style={styles.label}>Nombre del producto</Text>
-                        <TextInput
-                          accessibilityLabel="Nombre del producto"
-                          value={title}
-                          onChangeText={setTitle}
-                          editable={!saving}
-                          maxLength={200}
-                          placeholder="Nombre del producto"
-                          placeholderTextColor={theme.placeholderText}
-                          style={styles.input}
-                        />
-                        <Text style={styles.label}>Descripción</Text>
-                        <TextInput
-                          accessibilityLabel="Descripción del producto"
-                          value={description}
-                          onChangeText={setDescription}
-                          editable={!saving}
-                          multiline
-                          maxLength={5000}
-                          textAlignVertical="top"
-                          placeholder="Describe el producto"
-                          placeholderTextColor={theme.placeholderText}
-                          style={[styles.input, styles.description]}
-                        />
-                        <ProductPhotoEditor
-                          key={item.id}
-                          id={item.id}
-                          limit={plan.access?.limits.images_per_product}
-                          disabled={saving}
-                          onChange={setMediaUpdate}
-                          onBusy={setMediaBusy}
-                        />
-                        <View style={styles.actions}>
-                          <Pressable
-                            onPress={cancelEdit}
-                            disabled={saving}
-                            accessibilityRole="button"
-                            style={({ pressed }) => [
-                              styles.secondaryButton,
-                              pressed && styles.pressed,
-                              saving && styles.disabled,
-                            ]}
-                          >
-                            <Text style={styles.secondaryText}>Cancelar</Text>
-                          </Pressable>
-                          <Pressable
-                            onPress={() => void submitChange(item)}
-                            disabled={saving || mediaBusy || !title.trim()}
-                            accessibilityRole="button"
-                            style={({ pressed }) => [
-                              styles.primaryButton,
-                              pressed && styles.pressed,
-                              (saving || mediaBusy || !title.trim()) && styles.disabled,
-                            ]}
-                          >
-                            <Text style={styles.primaryText}>
-                              {saving ? "Enviando…" : "Enviar a revisión"}
-                            </Text>
-                          </Pressable>
+                          ) : (
+                            <Pressable
+                              onPress={() => void beginAddVariant(item)}
+                              disabled={loadingVariantOptionsFor === item.id}
+                              accessibilityRole="button"
+                              style={({ pressed }) => [
+                                styles.addVariantButton,
+                                pressed && styles.pressed,
+                                loadingVariantOptionsFor === item.id && styles.disabled,
+                              ]}
+                            >
+                              <Text style={styles.variantActionText}>
+                                {loadingVariantOptionsFor === item.id
+                                  ? "Cargando opciones…"
+                                  : "Añadir variante"}
+                              </Text>
+                            </Pressable>
+                          )}
                         </View>
-                      </View>
-                    ) : null}
-                  </View>
+                      ) : null}
+                      {item.status === "published" ? (
+                        <ProductShare
+                          product={item}
+                          price={prices.get(item.id)}
+                          onNotice={setNotice}
+                        />
+                      ) : null}
+                      <ProductSpecifications productId={item.id} />
+                    </View>
+                  )}
                 </View>
               );
             })()

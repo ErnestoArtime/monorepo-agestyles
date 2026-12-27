@@ -379,7 +379,9 @@ export function buildAnalytics(input: AnalyticsInput) {
     )) {
       const entry = byAgent.get(sale.agent_id) ?? {
         agent_id: sale.agent_id,
-        name: names.get(sale.agent_id) ?? "Gestor",
+        name:
+          names.get(sale.agent_id) ??
+          (sale.agent_id.startsWith("member:") ? "Venta directa" : "Gestor"),
         count: 0,
         amount: 0,
         commission: 0,

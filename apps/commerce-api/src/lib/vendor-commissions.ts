@@ -116,3 +116,39 @@ export function asInvalidData<T>(fn: () => T): T {
 }
 
 export const toNumber = (value: unknown) => Number(value ?? 0);
+
+/** Only management may assign a manual sale to another active member of this store. */
+export async function saleAttribution(
+  req: CommissionRequest,
+  actor: CommissionActor,
+  requested: unknown,
+) {
+  if (requested === undefined || requested === actor.agent?.id) {
+    if (!actor.agent) requireManager(actor);
+    return actor.agent;
+  }
+  requireManager(actor);
+  if (typeof requested !== "string" || !requested.trim()) {
+    throw new MedusaError(MedusaError.Types.INVALID_DATA, "Elige un gestor activo.");
+  }
+  const [agent] = (await commissionsService(req).listSalesAgents({
+    seller_id: actor.sellerId,
+    id: requested,
+    active: true,
+  })) as unknown as SalesAgentRecord[];
+  const seller = req.scope.resolve<SellerModule>("seller");
+  if (
+    !agent ||
+    agent.seller_id !== actor.sellerId ||
+    !agent.active ||
+    agent.id !== requested ||
+    !(await seller.listSellerMembers({ seller_id: actor.sellerId, member_id: agent.member_id }))
+      .length
+  ) {
+    throw new MedusaError(
+      MedusaError.Types.INVALID_DATA,
+      "Ese gestor ya no está disponible en esta tienda.",
+    );
+  }
+  return agent;
+}

@@ -37,3 +37,14 @@ export function productMediaUpdate(
   }
   return update;
 }
+
+export function variantSummary(
+  variants: readonly { title?: string | null; sku?: string | null }[] = [],
+) {
+  if (!variants.length) return "Sin variantes";
+  const labels = variants.slice(0, 4).map(({ title, sku }) => {
+    const name = title?.trim();
+    return name && !/^default( variant)?$/i.test(name) ? name : sku?.trim() || "Única";
+  });
+  return labels.join(" · ") + (variants.length > 4 ? " · +" + (variants.length - 4) : "");
+}

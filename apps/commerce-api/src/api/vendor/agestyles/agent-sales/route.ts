@@ -14,7 +14,7 @@ import {
   asInvalidData,
   commissionsService,
   queryGraph,
-  requireAgent,
+  saleAttribution,
   resolveCommissionActor,
   scopedAgentId,
   toNumber,
@@ -22,14 +22,7 @@ import {
 } from "../../../../lib/vendor-commissions";
 import { recordAgentSaleWorkflow } from "../../../../workflows/record-agent-sale";
 
-type OfferRow = {
-  id: string;
-  seller_id: string;
-  product_id: string;
-  variant_id: string;
-  sku: string | null;
-  inventory_item_link?: { inventory_item_id: string }[] | { inventory_item_id: string } | null;
-};
+import { manualCatalog, saleItems } from "../../../../lib/manual-catalog";
 type SaleLine = { product_id: string; quantity: number };
 
 /**
@@ -39,11 +32,19 @@ type SaleLine = { product_id: string; quantity: number };
 export async function GET(req: CommissionRequest, res: MedusaResponse) {
   const actor = await resolveCommissionActor(req);
   const agentId = scopedAgentId(actor, req.query.agent_id);
+  if (req.query.view === "catalog") {
+    const offers = await manualCatalog(queryGraph(req), actor.sellerId);
+    res.setHeader("Cache-Control", "private, no-store");
+    return res.json({ offers });
+  }
   const limit = Math.min(Math.max(Number(req.query.limit) || 50, 1), 100);
   const offset = Math.max(Number(req.query.offset) || 0, 0);
   const filters = parseSalesFilters(req.query as Record<string, unknown>);
   const [sales, count] = await commissionsService(req).listAndCountAgentSales(
-    salesServiceFilters(actor.sellerId, filters, agentId),
+    {
+      ...salesServiceFilters(actor.sellerId, filters, agentId),
+      ...(req.query.source === "manual" ? { source: "manual" as const } : {}),
+    },
     { order: { created_at: "DESC" }, take: limit, skip: offset },
   );
   res.json({ agent_sales: sales, count, limit, offset });
@@ -52,16 +53,22 @@ export async function GET(req: CommissionRequest, res: MedusaResponse) {
 /** A sale the agent made outside the online store (shop, WhatsApp…), paid in cash or by transfer. */
 export async function POST(req: CommissionRequest, res: MedusaResponse) {
   const actor = await resolveCommissionActor(req);
-  const agent = requireAgent(actor);
+  const agent = await saleAttribution(
+    req,
+    actor,
+    (req.body as { agent_id?: unknown } | null)?.agent_id,
+  );
+  // A direct sale has no agent account or commission balance. Keep the member attribution.
+  const agentId = agent?.id ?? "member:" + actor.memberId;
   const input = asInvalidData(() => parseAgentSaleInput(req.body));
   const query = queryGraph(req);
 
-  const [{ data: offerRows }, { data: ownedLocations }, { data: locations }] = await Promise.all([
-    query.graph({
-      entity: "offer",
-      fields: ["id", "seller_id", "product_id", "variant_id", "sku", "inventory_item_link.*"],
-      filters: { id: input.lines.map((line) => line.offer_id) },
-    }),
+  const [offerRows, { data: ownedLocations }, { data: locations }] = await Promise.all([
+    saleItems(
+      query,
+      actor.sellerId,
+      input.lines.map((line) => line.offer_id),
+    ),
     query.graph({
       entity: "stock_location_seller",
       fields: ["stock_location_id"],
@@ -79,7 +86,7 @@ export async function POST(req: CommissionRequest, res: MedusaResponse) {
       "The stock location was not found for this seller.",
     );
   }
-  const offers = new Map((offerRows as unknown as OfferRow[]).map((offer) => [offer.id, offer]));
+  const offers = new Map(offerRows.map((offer) => [offer.id, offer]));
   const lines = input.lines.map((line) => {
     const offer = offers.get(line.offer_id);
     if (!offer || offer.seller_id !== actor.sellerId) {
@@ -93,7 +100,7 @@ export async function POST(req: CommissionRequest, res: MedusaResponse) {
       : offer.inventory_item_link
         ? [offer.inventory_item_link]
         : [];
-    if (links.length !== 1) {
+    if (links.length !== 1 || Number(links[0].required_quantity ?? 1) !== 1) {
       throw new MedusaError(
         MedusaError.Types.INVALID_DATA,
         "Solo se pueden registrar productos con un único artículo de inventario.",
@@ -102,6 +109,12 @@ export async function POST(req: CommissionRequest, res: MedusaResponse) {
     return { ...line, offer, inventory_item_id: links[0].inventory_item_id };
   });
 
+  if (new Set(lines.map((line) => line.inventory_item_id)).size !== lines.length) {
+    throw new MedusaError(
+      MedusaError.Types.INVALID_DATA,
+      "Dos variantes comparten el mismo artículo de inventario.",
+    );
+  }
   const { data: items } = await query.graph({
     entity: "inventory_item",
     fields: ["id", "title", "sku"],
@@ -119,7 +132,7 @@ export async function POST(req: CommissionRequest, res: MedusaResponse) {
   const inventory = req.scope.resolve(Modules.INVENTORY);
   const locking = req.scope.resolve(Modules.LOCKING);
   const lockKeys = [
-    `agestyles-agent:${agent.id}`,
+    `agestyles-agent:${agentId}`,
     ...lines.map((line) => `agestyles-inventory:${line.inventory_item_id}:${input.location_id}`),
   ];
 
@@ -130,7 +143,7 @@ export async function POST(req: CommissionRequest, res: MedusaResponse) {
         seller_id: actor.sellerId,
       })) as unknown as CommissionRule[];
       const previousSales = (await service.listAgentSales({
-        agent_id: agent.id,
+        agent_id: agentId,
         status: "paid",
       })) as unknown as { lines: SaleLine[] }[];
       const unitsSold = new Map<string, number>();
@@ -173,7 +186,7 @@ export async function POST(req: CommissionRequest, res: MedusaResponse) {
           throw error;
         }
         const productId = line.offer.product_id;
-        const rule = resolveRule(rules, productId);
+        const rule = agent ? resolveRule(rules, productId) : null;
         const commission = commissionForLine(
           rule ? { ...rule, value: Number(rule.value) } : null,
           { product_id: productId, quantity: line.quantity, unit_price: line.unit_price },
@@ -194,15 +207,16 @@ export async function POST(req: CommissionRequest, res: MedusaResponse) {
           delta: effect.delta,
           quantity_before: effect.before,
           quantity_after: effect.after,
-          reason: `Venta del gestor ${agent.code}`,
+          reason: agent ? `Venta del gestor ${agent.code}` : "Venta directa",
           actor_id: actor.memberId,
-          actor_email: agent.member_email,
+          actor_email: actor.agent?.member_email ?? null,
           title: info?.title ?? null,
           sku: info?.sku ?? line.offer.sku ?? null,
           location_name: locationName,
         });
         saleLines.push({
-          offer_id: line.offer.id,
+          offer_id: line.offer.id.startsWith("draft:") ? null : line.offer.id,
+          inventory_item_id: line.inventory_item_id,
           product_id: productId,
           variant_id: line.offer.variant_id,
           title: info?.title ?? null,
@@ -215,7 +229,7 @@ export async function POST(req: CommissionRequest, res: MedusaResponse) {
         if (commission.amount > 0) {
           entries.push({
             seller_id: actor.sellerId,
-            agent_id: agent.id,
+            agent_id: agentId,
             kind: "earned",
             amount: commission.amount,
             currency_code: "usd",
@@ -233,7 +247,7 @@ export async function POST(req: CommissionRequest, res: MedusaResponse) {
           movements,
           sale: {
             seller_id: actor.sellerId,
-            agent_id: agent.id,
+            agent_id: agentId,
             source: "manual",
             order_id: null,
             payment_method: input.payment_method,

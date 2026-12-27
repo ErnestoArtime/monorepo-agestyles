@@ -27,6 +27,7 @@ export function BottomSheet({
   onClose,
   title,
   children,
+  editor = false,
   footer,
 }: {
   visible: boolean;
@@ -34,10 +35,12 @@ export function BottomSheet({
   title?: string;
   children: React.ReactNode;
   /** Sticky actions under the scrollable content (e.g. «Agregar al carrito»). */
+  editor?: boolean;
   footer?: React.ReactNode;
 }) {
   const { color } = useUiTheme();
-  const { height } = useWindowDimensions();
+  const { height, width } = useWindowDimensions();
+  const compact = editor && width < 900;
   const reduced = useReducedMotion();
   // Android draws its three buttons over the sheet (AG-161); in a browser they are outside the page.
   const insets = useSafeAreaInsets();
@@ -66,7 +69,7 @@ export function BottomSheet({
       animationType="none"
       onRequestClose={onClose}
     >
-      <View style={styles.backdropHost}>
+      <View style={[styles.backdropHost, editor && { justifyContent: "center" }]}>
         <Pressable
           style={[StyleSheet.absoluteFill, styles.backdrop]}
           onPress={onClose}
@@ -77,6 +80,15 @@ export function BottomSheet({
           accessibilityViewIsModal
           style={[
             styles.sheet,
+            editor && { maxWidth: 920, borderRadius: 16, overflow: "hidden" },
+            compact && {
+              maxHeight: "100%",
+              height: "100%",
+              borderRadius: 0,
+              borderTopLeftRadius: 0,
+              borderTopRightRadius: 0,
+              paddingTop: insets.top + 8,
+            },
             {
               backgroundColor: color.surface,
               transform: [
@@ -90,8 +102,18 @@ export function BottomSheet({
             },
           ]}
         >
-          <View style={[styles.handle, { backgroundColor: color.border }]} />
+          {!editor && <View style={[styles.handle, { backgroundColor: color.border }]} />}
           <View style={styles.sheetHeader} pointerEvents="box-none">
+            {editor && (
+              <Pressable
+                onPress={onClose}
+                accessibilityRole="button"
+                accessibilityLabel="Volver a la vista rápida"
+                style={styles.close}
+              >
+                <Icon name="arrowLeft" size={22} color={color.text} />
+              </Pressable>
+            )}
             {title ? (
               <Text accessibilityRole="header" style={[styles.sheetTitle, { color: color.text }]}>
                 {title}
@@ -99,17 +121,21 @@ export function BottomSheet({
             ) : (
               <View />
             )}
-            <Pressable
-              onPress={onClose}
-              accessibilityRole="button"
-              accessibilityLabel="Cerrar"
-              hitSlop={10}
-              style={styles.close}
-            >
-              <Icon name="close" size={22} color={color.text} />
-            </Pressable>
+            {!editor && (
+              <Pressable
+                onPress={onClose}
+                accessibilityRole="button"
+                accessibilityLabel="Cerrar"
+                hitSlop={10}
+                style={styles.close}
+              >
+                <Icon name="close" size={22} color={color.text} />
+              </Pressable>
+            )}
           </View>
           <ScrollView
+            key={editor ? "editor" : "detail"}
+            keyboardShouldPersistTaps="handled"
             contentContainerStyle={[styles.sheetContent, !footer && { paddingBottom: 16 + bottom }]}
           >
             {children}

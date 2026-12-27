@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { productMediaUpdate, productPhotos } from "../lib/product-media.ts";
+import { productMediaUpdate, productPhotos, variantSummary } from "../lib/product-media.ts";
 
 const a = { url: "https://media.test/frente.jpg" };
 const b = { url: "https://media.test/lado.jpg" };
@@ -33,4 +33,12 @@ test("membership edits retain product-image IDs, including an existing cover", (
   assert.deepEqual(productMediaUpdate([saved, b], a.url, [saved, c]), {
     images: [saved, c],
   });
+});
+
+test("variant labels include numbers, colors and the exact overflow", () => {
+  assert.equal(variantSummary([]), "Sin variantes");
+  assert.equal(variantSummary([{ title: "Default", sku: "REF-01" }]), "REF-01");
+  const rows = ["38", "Azul", "M", "XL", "XXL", "XXXL"].map((title) => ({ title }));
+  assert.equal(variantSummary(rows.slice(0, 4)), "38 · Azul · M · XL");
+  assert.equal(variantSummary(rows), "38 · Azul · M · XL · +2");
 });

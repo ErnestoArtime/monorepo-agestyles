@@ -3,6 +3,7 @@ import * as ImagePicker from "expo-image-picker";
 import { useEffect, useRef, useState } from "react";
 import { Image, Platform, Pressable, StyleSheet, Text, View } from "react-native";
 import { mediaVariant } from "@agestyles/api-client/media";
+import { photoAction } from "../lib/photo-action";
 import { Button } from "@agestyles/ui-native";
 import { useBusiness } from "../context/business-context";
 import { useBusinessTheme } from "../hooks/use-business-theme";
@@ -18,17 +19,47 @@ type ProductMedia = { images: ProductPhoto[]; thumbnail?: string | null };
 
 type Props = {
   id: string;
+  preview?: boolean;
+  thumbnail?: string | null;
   disabled: boolean;
   limit?: number | null;
   onChange: (update: ProductMediaUpdate) => void;
   onBusy: (busy: boolean) => void;
 };
 
-export function ProductPhotoEditor({ id, disabled, limit, onChange, onBusy }: Props) {
+export function ProductPhotoEditor({
+  id,
+  disabled,
+  limit,
+  onChange,
+  onBusy,
+  preview,
+  thumbnail,
+}: Props) {
   const { request, upload, offline } = useBusiness();
   const theme = useBusinessTheme();
   const [original, setOriginal] = useState<ProductMedia | null>(null);
   const [photos, setPhotos] = useState<ProductPhoto[]>([]);
+  const [selected, select] = useState("");
+  const [message, setMessage] = useState("");
+  const [working, setWorking] = useState(false);
+  const current =
+    photos.find((photo) => photo.url === selected)?.url ??
+    photos[0]?.url ??
+    (!original ? thumbnail : null);
+  async function act(action: "share" | "download") {
+    if (!current || working) return;
+    setWorking(true);
+    setMessage("");
+    try {
+      setMessage((await photoAction(current, action)) ?? "");
+    } catch (error) {
+      if ((error as Error).name !== "AbortError")
+        setMessage("No se pudo completar la acción. Vuelve a intentarlo.");
+    } finally {
+      setWorking(false);
+    }
+  }
   const [busy, setBusy] = useState(false);
   const [retry, setRetry] = useState(0);
   const [failure, setFailure] = useState("");
@@ -41,8 +72,10 @@ export function ProductPhotoEditor({ id, disabled, limit, onChange, onBusy }: Pr
   useEffect(() => {
     const version = ++generation.current;
     setOriginal(null);
+    setPhotos([]);
+    select("");
     setFailure("");
-    onChange({});
+    if (!preview) onChange({});
     void request<{ product?: ProductMedia }>(
       `/vendor/products/${encodeURIComponent(id)}?fields=id,thumbnail,*images`,
     )
@@ -59,7 +92,7 @@ export function ProductPhotoEditor({ id, disabled, limit, onChange, onBusy }: Pr
     return () => {
       generation.current += 1;
     };
-  }, [id, onChange, request, retry]);
+  }, [id, onChange, request, retry, preview]);
 
   function apply(next: ProductPhoto[]) {
     if (!original) return;
@@ -130,9 +163,69 @@ export function ProductPhotoEditor({ id, disabled, limit, onChange, onBusy }: Pr
 
   return (
     <View style={[styles.section, { borderColor: theme.border }]}>
-      <Text style={[styles.heading, { color: theme.text }]}>
-        Fotos{original ? ` (${photos.length})` : ""}
-      </Text>
+      {current ? (
+        <>
+          <Image
+            source={{ uri: mediaVariant(current, 800) }}
+            resizeMode="contain"
+            style={{ width: "100%", height: preview ? 235 : 210 }}
+            accessibilityLabel="Foto del producto"
+          />
+          {photos.length > 1 && (
+            <View style={styles.grid}>
+              {photos.map(({ url }, i) => (
+                <Pressable
+                  key={url}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Ver foto ${i + 1}`}
+                  accessibilityState={{ selected: url === current }}
+                  onPress={() => {
+                    select(url);
+                    setMessage("");
+                  }}
+                  style={{
+                    padding: 2,
+                    borderWidth: 2,
+                    borderRadius: 8,
+                    borderColor: url === current ? theme.action : theme.border,
+                  }}
+                >
+                  <Image
+                    source={{ uri: mediaVariant(url, 400) }}
+                    style={{ width: 48, height: 48, borderRadius: 5 }}
+                  />
+                </Pressable>
+              ))}
+            </View>
+          )}
+          <View style={styles.grid}>
+            {(["download", "share"] as const).map((action) => (
+              <View key={action} style={{ flex: 1, minWidth: 112 }}>
+                <Button
+                  variant="secondary"
+                  disabled={working}
+                  title={action === "share" ? "Compartir" : "Descargar"}
+                  onPress={() => void act(action)}
+                />
+              </View>
+            ))}
+          </View>
+          {message && (
+            <Text accessibilityRole="alert" style={{ color: theme.text }}>
+              {message}
+            </Text>
+          )}
+        </>
+      ) : (
+        !failure && (
+          <Text style={{ color: theme.muted }}>{original ? "Sin fotos" : "Cargando fotos…"}</Text>
+        )
+      )}
+      {!preview && (
+        <Text style={[styles.heading, { color: theme.text }]}>
+          Fotos{original ? ` (${photos.length})` : ""}
+        </Text>
+      )}
       {failure ? (
         <Text accessibilityLiveRegion="polite" style={{ color: theme.text }}>
           {failure}
@@ -142,48 +235,44 @@ export function ProductPhotoEditor({ id, disabled, limit, onChange, onBusy }: Pr
         <Button
           title="Reintentar cargar las fotos"
           variant="secondary"
-          disabled={disabled}
+          disabled={!preview && disabled}
           onPress={() => setRetry((n) => n + 1)}
         />
       ) : null}
-      {!original && !failure ? <Text style={{ color: theme.text }}>Cargando fotos…</Text> : null}
-      {original ? (
+      {!preview && original ? (
         <>
           <Text style={{ color: theme.text }}>
             Elige la portada y añade o quita fotos. Los cambios se envían a revisión al guardar.
           </Text>
-          <View style={styles.grid}>
-            {photos.map((photo, index) => (
-              <View key={photo.url} style={[styles.card, { borderColor: theme.border }]}>
-                <Image
-                  source={{ uri: mediaVariant(photo.url, 400) }}
-                  style={styles.image}
-                  resizeMode="cover"
-                  accessibilityLabel={index === 0 ? "Foto de portada" : `Foto ${index + 1}`}
-                />
-                {index === 0 ? (
-                  <Text style={[styles.action, styles.cover, { color: theme.text }]}>Portada</Text>
-                ) : (
-                  <Pressable
-                    accessibilityRole="button"
-                    accessibilityLabel={`Usar la foto ${index + 1} como portada`}
-                    disabled={locked}
-                    onPress={() => apply([photo, ...photos.filter((item) => item !== photo)])}
-                  >
-                    <Text style={[styles.action, { color: theme.text }]}>Usar de portada</Text>
-                  </Pressable>
-                )}
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel={`Quitar la foto ${index + 1}`}
+          {current && (
+            <View style={styles.grid}>
+              {current === photos[0]?.url ? (
+                <Text style={{ color: theme.text, alignSelf: "center" }}>Foto de portada</Text>
+              ) : (
+                <Button
+                  title="Usar de portada"
+                  variant="secondary"
                   disabled={locked}
-                  onPress={() => apply(photos.filter((item) => item !== photo))}
-                >
-                  <Text style={[styles.action, { color: theme.text }]}>Quitar</Text>
-                </Pressable>
-              </View>
-            ))}
-          </View>
+                  onPress={() =>
+                    apply([
+                      ...photos.filter((photo) => photo.url === current),
+                      ...photos.filter((photo) => photo.url !== current),
+                    ])
+                  }
+                />
+              )}
+              <Button
+                title="Quitar foto"
+                variant="secondary"
+                disabled={locked}
+                onPress={() => {
+                  apply(photos.filter((photo) => photo.url !== current));
+                  select("");
+                  setMessage("");
+                }}
+              />
+            </View>
+          )}
           <Button
             title={busy ? "Subiendo fotos…" : "Añadir fotos"}
             icon="plus"
@@ -206,8 +295,4 @@ const styles = StyleSheet.create({
   section: { gap: 10, borderTopWidth: 1, paddingTop: 12 },
   heading: { fontSize: 15, fontWeight: "700" },
   grid: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
-  card: { width: 104, borderWidth: 1, borderRadius: 8, overflow: "hidden" },
-  image: { width: "100%", height: 88 },
-  action: { minHeight: 44, textAlign: "center", textAlignVertical: "center", padding: 5 },
-  cover: { fontWeight: "700" },
 });

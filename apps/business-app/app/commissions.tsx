@@ -434,7 +434,10 @@ export default function CommissionsScreen() {
                     key={sale.id}
                     sale={sale}
                     styles={styles}
-                    agentLabel={agentEmail.get(sale.agent_id) ?? "Gestor"}
+                    agentLabel={
+                      agentEmail.get(sale.agent_id) ??
+                      (sale.agent_id.startsWith("member:") ? "Venta directa" : "Gestor")
+                    }
                     onReverse={sale.status === "reversed" ? undefined : () => setReversal(sale)}
                     busy={busy === `reverse-${sale.id}`}
                   />
@@ -513,7 +516,8 @@ export default function CommissionsScreen() {
                       <Text style={styles.rank}>{index + 1}</Text>
                       <View style={styles.flex}>
                         <Text style={styles.rowTitle}>
-                          {agentEmail.get(row.agent_id) ?? "Gestor"}
+                          {agentEmail.get(row.agent_id) ??
+                            (row.agent_id.startsWith("member:") ? "Venta directa" : "Gestor")}
                         </Text>
                         <Text style={styles.muted}>
                           {row.count} ventas · {money(row.total)}
