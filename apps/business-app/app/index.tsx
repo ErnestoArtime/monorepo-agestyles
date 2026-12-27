@@ -4,7 +4,15 @@ import { Button, useAndroidTracking } from "@agestyles/ui-native";
 import { AndroidAppLink } from "@agestyles/buyer-experience/components/android-app-link";
 import { Link, useRouter } from "expo-router";
 import { useEffect, useRef, useState } from "react";
-import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
+import {
+  ActivityIndicator,
+  Keyboard,
+  Pressable,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+} from "react-native";
 import { Icon } from "@agestyles/icons";
 import { AuthFrame } from "../components/auth-frame";
 import { PasswordInput } from "../components/password-input";
@@ -33,6 +41,8 @@ export default function EntryScreen() {
   }, [admin, loading, ready, seller, sellers.length, router]);
 
   async function onLogin() {
+    // The answer is written under the button, where the keyboard is.
+    Keyboard.dismiss();
     setLocalError("");
     try {
       await login(email.trim(), password);

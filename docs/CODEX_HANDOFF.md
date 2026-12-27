@@ -3519,8 +3519,15 @@ Recorrido de las dos apps con varios emuladores contra la API de laboratorio. Co
 - **AG-201.** `admin/agestyles/product-changes/:id` enseña qué cambia, guarda el motivo y avisa a la tienda;
   `admin/agestyles/order-payments`; confirmación al activar el mantenimiento (sin probar en pantalla).
 
+- **AG-202.** Tiendas nuevas: `lib/store-warehouse.ts` crea almacén, zona y «Recogida en tienda» al poner el primer
+  precio (la entrega a domicilio solo si la plataforma la calcula). Invitaciones de equipo en `/aceptar-equipo`, con dos
+  reglas nuevas en la pasarela de Negocio. `/entrada` como dirección propia de la entrada. Cupones por día de La Habana,
+  tarifa propia ignorada si no tiene importes para el modo activo, y diseños de una columna que dejaban la Tienda en
+  blanco.
+
 **Al publicar:** API con tres migraciones aditivas (`restock-alerts` 20261227120000, `inventory-movements`
 20261227150000, `sales-commissions` 20261227151000), las tres pasarelas, webs, OTA de Tienda y APK de Negocio 1.6.1.
 Las migraciones de módulos distintos no pueden llamarse igual: Medusa salta la segunda.
 
-**Pendiente de Ernesto:** imagen obligatoria al pagar en efectivo, exigir contacto para vender y borrar la cuenta.
+**Pendiente de Ernesto:** imagen obligatoria al pagar en efectivo, exigir contacto para vender, borrar la cuenta y precio
+de la entrega a domicilio de las tiendas nuevas mientras la plataforma use precio fijo.
