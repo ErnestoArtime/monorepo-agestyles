@@ -250,41 +250,42 @@ export default function ProductsScreen() {
       ) : null}
       {visibleItems.length ? (
         <CardGrid>
-          {visibleItems.map((item) => {
+          {visibleItems.map((item, index) => {
             return (
-              <Card
-                key={item.id}
-                onPress={() => {
-                  setOpenId(item.id);
-                }}
-                accessibilityLabel={`${item.title ?? "Producto"}, ${productStatusLabel(item.status)}`}
-              >
-                <View style={styles.cardRow}>
-                  <View style={styles.thumb}>
-                    {item.thumbnail ? (
-                      <Image
-                        source={{ uri: mediaVariant(item.thumbnail, 400) }}
-                        style={StyleSheet.absoluteFill}
-                        resizeMode="contain"
-                        accessibilityIgnoresInvertColors
+              <Reveal key={item.id} id={`product-${item.id}`} index={index}>
+                <Card
+                  onPress={() => {
+                    setOpenId(item.id);
+                  }}
+                  accessibilityLabel={`${item.title ?? "Producto"}, ${productStatusLabel(item.status)}`}
+                >
+                  <View style={styles.cardRow}>
+                    <View style={styles.thumb}>
+                      {item.thumbnail ? (
+                        <Image
+                          source={{ uri: mediaVariant(item.thumbnail, 400) }}
+                          style={StyleSheet.absoluteFill}
+                          resizeMode="contain"
+                          accessibilityIgnoresInvertColors
+                        />
+                      ) : (
+                        <Icon name="package" size={22} color={theme.muted} />
+                      )}
+                    </View>
+                    <View style={styles.cardText}>
+                      <Text style={styles.cardTitle} numberOfLines={2}>
+                        {item.title ?? "Producto sin título"}
+                      </Text>
+                      <Text style={styles.cardDetail}>{variantSummary(item.variants)}</Text>
+                      <StatusBadge
+                        label={productStatusLabel(item.status)}
+                        tone={STATUS_TONE[(item.status ?? "").toLowerCase()] ?? "neutral"}
                       />
-                    ) : (
-                      <Icon name="package" size={22} color={theme.muted} />
-                    )}
+                    </View>
+                    <Icon name="chevronRight" size={20} color={theme.muted} />
                   </View>
-                  <View style={styles.cardText}>
-                    <Text style={styles.cardTitle} numberOfLines={2}>
-                      {item.title ?? "Producto sin título"}
-                    </Text>
-                    <Text style={styles.cardDetail}>{variantSummary(item.variants)}</Text>
-                    <StatusBadge
-                      label={productStatusLabel(item.status)}
-                      tone={STATUS_TONE[(item.status ?? "").toLowerCase()] ?? "neutral"}
-                    />
-                  </View>
-                  <Icon name="chevronRight" size={20} color={theme.muted} />
-                </View>
-              </Card>
+                </Card>
+              </Reveal>
             );
           })}
         </CardGrid>

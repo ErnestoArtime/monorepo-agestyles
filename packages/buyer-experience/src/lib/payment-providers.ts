@@ -6,6 +6,8 @@ import type { IconName } from "@agestyles/icons";
 export interface PaymentProviderInfo {
   icon: IconName;
   title: string;
+  /** What happens next, when the name alone does not say it. */
+  detail?: string;
 }
 
 /**
@@ -17,7 +19,9 @@ export function getPaymentProviderInfo(providerId: string): PaymentProviderInfo 
     case "pp_system_default":
       return {
         icon: "creditCard",
-        title: "Pago manual",
+        title: "Acordar el pago con la tienda",
+        detail:
+          "No se cobra nada ahora. Pagas en efectivo o por transferencia cuando la tienda te confirme.",
       };
     case "pp_stripe":
     case "pp_stripe_stripe":

@@ -18,7 +18,11 @@ import { OrderReceiptButton } from "../components/order-receipt-button";
 import { useCustomer } from "../context/customer-context";
 import { buyerHref, sdk } from "../config";
 import { orderSellerNames, orderWhatsAppLinks } from "../lib/order-whatsapp";
-import { confirmedStoreCount } from "../lib/purchase-confirmation";
+import {
+  confirmedOrderNumbers,
+  confirmedStoreCount,
+  orderNumbers,
+} from "../lib/purchase-confirmation";
 import { PAYMENT_STATUS_LABELS } from "../lib/status-labels";
 
 const ordersPath = "/(drawer)/(tabs)/account/orders";
@@ -129,6 +133,12 @@ export default function MarketplaceConfirmation() {
   const links = localStores ? orderWhatsAppLinks(groupId) : [];
   const storeCount = detail?.seller_count || localStores;
   const sellerOrders = detail?.orders ?? [];
+  // The number of each store's order is the one its team sees; the group's id means nothing to it.
+  const numbers = {
+    ...confirmedOrderNumbers(loading ? undefined : groupId, customerId),
+    ...orderNumbers(sellerOrders),
+  };
+  const listed = Object.values(numbers);
   const knownSellers = sellerOrders.filter((order) => order.seller?.name?.trim());
   // Guest and temporarily offline receipts may include verified contacts in memory, but
   // a missing contact never means the store was absent from the order.
@@ -164,10 +174,20 @@ export default function MarketplaceConfirmation() {
               </Text>
             </View>
             <View style={[styles.section, { backgroundColor: color.quietSurface }]}>
-              <Text style={[styles.meta, { color: color.muted }]}>REFERENCIA DEL PEDIDO</Text>
-              <Text selectable style={[styles.reference, { color: color.text }]}>
-                {detail?.display_id ? `#${detail.display_id} · ${groupId}` : groupId}
+              <Text style={[styles.meta, { color: color.muted }]}>
+                {listed.length > 1 ? "Números de pedido" : "Número de pedido"}
               </Text>
+              <Text
+                selectable
+                style={[listed.length ? styles.number : styles.reference, { color: color.text }]}
+              >
+                {listed.length ? listed.map((number) => `#${number}`).join(" · ") : groupId}
+              </Text>
+              {listed.length ? (
+                <Text style={[styles.help, { color: color.muted }]}>
+                  Díselo a la tienda si le escribes: ella lo ve con el mismo número.
+                </Text>
+              ) : null}
             </View>
             <View style={styles.stores}>
               <Text accessibilityRole="header" style={[styles.sectionTitle, { color: color.text }]}>
@@ -179,8 +199,13 @@ export default function MarketplaceConfirmation() {
                   <View style={styles.storeText}>
                     <Text style={[styles.reference, { color: color.text }]}>
                       {seller?.name?.trim()}
+                      {listed.length > 1 && seller && numbers[seller.id]
+                        ? ` · Pedido #${numbers[seller.id]}`
+                        : ""}
                     </Text>
-                    {payment_status && PAYMENT_STATUS_LABELS[payment_status] ? (
+                    {payment_status &&
+                    payment_status !== "authorized" &&
+                    PAYMENT_STATUS_LABELS[payment_status] ? (
                       <Text style={[styles.help, { color: color.muted }]}>
                         {PAYMENT_STATUS_LABELS[payment_status]}
                       </Text>
@@ -193,6 +218,7 @@ export default function MarketplaceConfirmation() {
                   <Icon name="store" size={18} color={color.muted} />
                   <Text style={[styles.reference, styles.storeText, { color: color.text }]}>
                     {name}
+                    {listed.length > 1 && numbers[id] ? ` · Pedido #${numbers[id]}` : ""}
                   </Text>
                 </View>
               ))}
@@ -208,7 +234,7 @@ export default function MarketplaceConfirmation() {
               ) : null}
             </View>
             <Text style={[styles.help, { color: color.muted }]}>
-              El registro del pedido no acredita el pago.
+              Todavía no has pagado: acuerda el pago con la tienda.
               {customer ? " Consulta los detalles y el estado en Mis pedidos." : ""}
             </Text>
             {links.map((link) => (
@@ -259,7 +285,8 @@ const styles = StyleSheet.create({
   heading: { textAlign: "center", fontSize: 26, fontWeight: "700" },
   intro: { textAlign: "center", fontSize: 14, lineHeight: 20 },
   section: { borderRadius: 12, padding: 12, gap: 4 },
-  meta: { fontSize: 11, fontWeight: "700", letterSpacing: 0.6 },
+  meta: { fontSize: 13, fontWeight: "600" },
+  number: { fontSize: 22, fontWeight: "700", fontVariant: ["tabular-nums"] },
   reference: { fontSize: 14, fontWeight: "600" },
   stores: { gap: 8 },
   sectionTitle: { fontSize: 17, fontWeight: "700" },

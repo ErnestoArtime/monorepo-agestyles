@@ -1,9 +1,10 @@
 import { useNotice } from "../hooks/use-notice";
-import { ChipRow } from "@agestyles/ui-native";
+import { mediaVariant } from "@agestyles/api-client/media";
+import { ChipRow, ConfirmDialog, SearchField, Stepper } from "@agestyles/ui-native";
 import { Icon } from "@agestyles/icons";
 import { useRouter } from "expo-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Pressable, StyleSheet, Text, TextInput, View } from "react-native";
+import { Image, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import { OperationList, Section } from "../components/operation-list";
 import { useBusiness } from "../context/business-context";
 import { useBusinessTheme } from "../hooks/use-business-theme";
@@ -12,12 +13,13 @@ import { COMMISSIONS, commissionError, money, type SalesAgent } from "../lib/com
 type StoreOffer = {
   id: string;
   title?: string;
+  thumbnail?: string | null;
   variant?: string;
   sku?: string;
   price?: number | null;
   available: Record<string, number>;
 };
-type Line = { offerId: string; title: string; quantity: string; price: string };
+type Line = { offerId: string; quantity: number; price: string };
 
 export default function AgentSaleScreen() {
   const { seller } = useBusiness();
@@ -44,6 +46,7 @@ function SaleForm() {
   const [note, setNote] = useState("");
   const [query, setQuery] = useState("");
   const [lines, setLines] = useState<Line[]>([]);
+  const [confirming, setConfirming] = useState(false);
 
   const load = useCallback(async () => {
     if (!seller) return;
@@ -87,11 +90,17 @@ function SaleForm() {
     void load();
   }, [load]);
 
-  function titleOf(offer: StoreOffer) {
-    return [offer.title || "Producto", offer.variant !== "Default" && offer.variant, offer.sku]
+  const isDefault = (offer: StoreOffer) =>
+    !offer.variant || /^default( variant)?$/i.test(offer.variant);
+  const titleOf = (offer: StoreOffer) =>
+    [offer.title || "Producto", isDefault(offer) ? null : offer.variant]
       .filter(Boolean)
       .join(" · ");
-  }
+  const stockOf = (offer?: StoreOffer) => offer?.available[locationId] ?? 0;
+  const chosen = lines.flatMap((line) => {
+    const offer = offers.find(({ id }) => id === line.offerId);
+    return offer ? [{ ...line, offer }] : [];
+  });
   const matches = useMemo(() => {
     const text = query.trim().toLowerCase();
 
@@ -102,7 +111,7 @@ function SaleForm() {
       .slice(0, 8);
   }, [lines, offers, query, locationId]);
   const total = lines.reduce(
-    (sum, line) => sum + Number(line.quantity || 0) * Number(line.price.replace(",", ".") || 0),
+    (sum, line) => sum + line.quantity * Number(line.price.replace(",", ".") || 0),
     0,
   );
 
@@ -112,7 +121,8 @@ function SaleForm() {
     );
   }
 
-  async function submit() {
+  /** Checks everything and asks: the sale is recorded as paid and takes the stock at once. */
+  function review() {
     setError("");
     if (submitting.current || loading) return;
     setResult("");
@@ -120,23 +130,27 @@ function SaleForm() {
       setError("Vuelve a elegir el gestor del pedido.");
       return;
     }
-    for (const line of lines) {
-      const available =
-        offers.find((offer) => offer.id === line.offerId)?.available[locationId] ?? 0;
-      const units = Number(line.quantity);
-      if (!Number.isSafeInteger(units) || units < 1 || units > available) {
-        setError(`${line.title} · Cantidad no válida. Disponibles en este almacén: ${available}.`);
-        return;
-      }
-      if (!/^\d+([.,]\d{1,2})?$/.test(line.price.trim())) {
-        setError("Indica el precio por unidad en USD.");
-        return;
-      }
-    }
-    if (!lines.length) {
+    if (!chosen.length) {
       setError("Añade al menos un producto.");
       return;
     }
+    for (const { offer, quantity, price } of chosen) {
+      const available = stockOf(offer);
+      if (quantity < 1 || quantity > available) {
+        setError(`${titleOf(offer)}: quedan ${available} en este almacén.`);
+        return;
+      }
+      if (!/^\d+([.,]\d{1,2})?$/.test(price.trim())) {
+        setError(`${titleOf(offer)}: indica el precio por unidad en USD.`);
+        return;
+      }
+    }
+    setConfirming(true);
+  }
+
+  async function submit() {
+    setConfirming(false);
+    if (submitting.current) return;
     submitting.current = true;
     setSaving(true);
     try {
@@ -147,14 +161,16 @@ function SaleForm() {
         note: note.trim() || undefined,
         lines: lines.map((line) => ({
           offer_id: line.offerId,
-          quantity: Number(line.quantity),
+          quantity: line.quantity,
           unit_price: Number(line.price.replace(",", ".")),
         })),
       });
       setResult(
         data.commission > 0
           ? `Venta registrada. Comisión generada: ${money(data.commission)}.`
-          : "Venta registrada. Esta venta aún no genera comisión.",
+          : agentId
+            ? "Venta registrada. Esta venta no genera comisión."
+            : "Venta registrada.",
       );
       setAgentId("");
       setLines([]);
@@ -234,82 +250,96 @@ function SaleForm() {
             ) : null}
           </View>
         </Section>
-        <Section title="Productos">
+        {chosen.length ? (
+          <Section title={`En este pedido · ${chosen.length}`}>
+            {chosen.map(({ offer, offerId, quantity, price }) => (
+              <View key={offerId} style={styles.line}>
+                <View style={styles.product}>
+                  <Thumb uri={offer.thumbnail} styles={styles} color={theme.muted} />
+                  <View style={styles.flex}>
+                    <Text style={styles.name}>{titleOf(offer)}</Text>
+                    <Text style={styles.muted}>Quedan {stockOf(offer)}</Text>
+                  </View>
+                  <Pressable
+                    onPress={() =>
+                      setLines((current) => current.filter((item) => item.offerId !== offerId))
+                    }
+                    accessibilityRole="button"
+                    accessibilityLabel={`Quitar ${titleOf(offer)}`}
+                    style={styles.remove}
+                  >
+                    <Icon name="trash" size={19} color={theme.error} />
+                  </Pressable>
+                </View>
+                <View style={styles.amounts}>
+                  <Stepper
+                    value={quantity}
+                    onChange={(next) => update(offerId, { quantity: next })}
+                    min={1}
+                    max={Math.max(1, stockOf(offer))}
+                    label={`Cantidad de ${titleOf(offer)}`}
+                  />
+                  <View style={styles.priceBox}>
+                    <Text style={styles.muted}>USD c/u</Text>
+                    <TextInput
+                      placeholder="0,00"
+                      placeholderTextColor={theme.placeholderText}
+                      value={price}
+                      onChangeText={(next) => update(offerId, { price: next })}
+                      keyboardType="decimal-pad"
+                      inputMode="decimal"
+                      accessibilityLabel={`Precio por unidad de ${titleOf(offer)} en USD`}
+                      style={[styles.input, styles.price]}
+                    />
+                  </View>
+                </View>
+              </View>
+            ))}
+          </Section>
+        ) : null}
+        <Section title={chosen.length ? "Añadir otro producto" : "Productos"}>
           <View style={styles.block}>
-            <TextInput
+            <SearchField
               value={query}
               onChangeText={setQuery}
-              accessibilityLabel="Buscar producto"
               placeholder="Busca por nombre o SKU"
-              placeholderTextColor={theme.placeholderText}
-              style={styles.input}
+              accessibilityLabel="Buscar producto"
             />
-            {!loading && !matches.length && (!lines.length || !!query) && (
-              <Text style={styles.muted}>No hay más coincidencias con stock en este almacén.</Text>
-            )}
-            {matches.map((offer) => (
-              <Pressable
-                key={offer.id}
-                onPress={() => {
-                  setLines((current) => [
-                    ...current,
-                    {
-                      offerId: offer.id,
-                      title: titleOf(offer),
-                      quantity: "1",
-                      price: String(offer.price ?? ""),
-                    },
-                  ]);
-                  setQuery("");
-                }}
-                accessibilityRole="button"
-                style={styles.match}
-              >
-                <Icon name="plus" size={16} color={theme.action} />
-                <Text style={[styles.text, styles.flex]}>
-                  {titleOf(offer)} · {offer.available[locationId]} disponibles
-                </Text>
-                <Text style={styles.muted}>
-                  {offer.price == null ? "Sin precio" : money(offer.price)}
-                </Text>
-              </Pressable>
-            ))}
+            {!loading && !matches.length ? (
+              <Text style={styles.muted}>
+                {query.trim()
+                  ? "Ningún producto con existencias coincide en este almacén."
+                  : "No quedan más productos con existencias en este almacén."}
+              </Text>
+            ) : null}
           </View>
-          {!!lines.length && (
-            <Text style={styles.muted}>Variante · Cantidad · Precio unitario (USD)</Text>
-          )}
-          {lines.map((line) => (
-            <View key={line.offerId} style={styles.line}>
-              <Text style={[styles.text, styles.flex]}>{line.title}</Text>
-              <TextInput
-                value={line.quantity}
-                onChangeText={(quantity) => update(line.offerId, { quantity })}
-                keyboardType="number-pad"
-                inputMode="numeric"
-                accessibilityLabel={`Cantidad de ${line.title}`}
-                style={[styles.input, styles.small]}
-              />
-              <TextInput
-                placeholder="USD"
-                placeholderTextColor={theme.placeholderText}
-                value={line.price}
-                onChangeText={(price) => update(line.offerId, { price })}
-                keyboardType="decimal-pad"
-                inputMode="decimal"
-                accessibilityLabel={`Precio por unidad de ${line.title}`}
-                style={[styles.input, styles.price]}
-              />
-              <Pressable
-                onPress={() =>
-                  setLines((current) => current.filter((item) => item.offerId !== line.offerId))
-                }
-                accessibilityRole="button"
-                accessibilityLabel={`Quitar ${line.title}`}
-                style={styles.remove}
-              >
-                <Icon name="minus" size={18} color={theme.error} />
-              </Pressable>
-            </View>
+          {matches.map((offer) => (
+            <Pressable
+              key={offer.id}
+              onPress={() => {
+                setError("");
+                setLines((current) => [
+                  ...current,
+                  { offerId: offer.id, quantity: 1, price: String(offer.price ?? "") },
+                ]);
+                setQuery("");
+              }}
+              accessibilityRole="button"
+              accessibilityLabel={`Añadir ${titleOf(offer)}, quedan ${stockOf(offer)}`}
+              style={({ pressed }) => [styles.match, pressed && styles.disabled]}
+            >
+              <Thumb uri={offer.thumbnail} styles={styles} color={theme.muted} />
+              <View style={styles.flex}>
+                <Text style={styles.name}>{titleOf(offer)}</Text>
+                <Text style={styles.muted} numberOfLines={1}>
+                  {[`Quedan ${stockOf(offer)}`, offer.sku].filter(Boolean).join(" · ")}
+                </Text>
+              </View>
+              <Text style={styles.amount}>
+                {offer.price == null ? "Sin precio" : money(offer.price)}
+              </Text>
+              <Icon name="plus" size={20} color={theme.action} />
+            </Pressable>
           ))}
         </Section>
         <Section title="Cobro">
@@ -361,7 +391,7 @@ function SaleForm() {
             )}
             <Pressable
               disabled={saving || loading || !lines.length || !locationId}
-              onPress={() => void submit()}
+              onPress={review}
               accessibilityRole="button"
               style={[styles.primary, (saving || !lines.length || !locationId) && styles.disabled]}
             >
@@ -372,7 +402,41 @@ function SaleForm() {
           </View>
         </Section>
       </View>
+      <ConfirmDialog
+        visible={confirming}
+        tone="warning"
+        title={`¿Registrar la venta de ${money(total)}?`}
+        message={`${chosen.map(({ offer, quantity }) => `${quantity} × ${titleOf(offer)}`).join(", ")}. Quedará cobrada ${payment === "cash" ? "en efectivo" : "por transferencia"} y se descontarán las existencias.`}
+        primary={{ label: "Sí, registrar", onPress: () => void submit() }}
+        secondary={{ label: "Revisar", onPress: () => setConfirming(false) }}
+        onClose={() => setConfirming(false)}
+      />
     </OperationList>
+  );
+}
+
+function Thumb({
+  uri,
+  styles,
+  color,
+}: {
+  uri?: string | null;
+  styles: ReturnType<typeof createStyles>;
+  color: string;
+}) {
+  return (
+    <View style={styles.thumb}>
+      {uri ? (
+        <Image
+          source={{ uri: mediaVariant(uri, 400) }}
+          resizeMode="cover"
+          accessibilityIgnoresInvertColors
+          style={StyleSheet.absoluteFill}
+        />
+      ) : (
+        <Icon name="package" size={20} color={color} />
+      )}
+    </View>
   );
 }
 
@@ -387,18 +451,37 @@ const createStyles = (theme: ReturnType<typeof useBusinessTheme>) =>
     muted: { color: theme.muted, fontSize: 12 },
     total: { color: theme.text, fontSize: 17, fontWeight: "700", marginTop: 6 },
     input: theme.field,
-    small: { width: 56, textAlign: "center" },
-    price: { width: 84, textAlign: "right" },
-    match: { minHeight: 44, flexDirection: "row", alignItems: "center", gap: 8 },
-    line: {
-      minHeight: 60,
+    price: { width: 104, textAlign: "right" },
+    priceBox: { flexDirection: "row", alignItems: "center", gap: 8, marginLeft: "auto" },
+    name: { color: theme.text, fontSize: 15, fontWeight: "600" },
+    amount: { color: theme.text, fontSize: 14, fontVariant: ["tabular-nums"] },
+    thumb: {
+      width: 48,
+      height: 48,
+      borderRadius: 10,
+      overflow: "hidden",
+      alignItems: "center",
+      justifyContent: "center",
+      backgroundColor: theme.quietSurface,
+    },
+    match: {
+      minHeight: 64,
       paddingHorizontal: 14,
+      paddingVertical: 8,
       flexDirection: "row",
       alignItems: "center",
-      gap: 8,
+      gap: 12,
+      borderTopWidth: StyleSheet.hairlineWidth,
+      borderTopColor: theme.border,
+    },
+    line: {
+      padding: 14,
+      gap: 10,
       borderBottomColor: theme.border,
       borderBottomWidth: StyleSheet.hairlineWidth,
     },
+    product: { flexDirection: "row", alignItems: "center", gap: 12 },
+    amounts: { flexDirection: "row", alignItems: "center", flexWrap: "wrap", gap: 12 },
     remove: { width: 44, height: 44, alignItems: "center", justifyContent: "center" },
     chips: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
     chip: {

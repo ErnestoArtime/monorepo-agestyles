@@ -80,7 +80,11 @@ export function CheckoutSummary({
       <KeyValueRow
         label="Envío"
         value={
-          amounts.shipping === undefined ? "Por confirmar" : formatPrice(amounts.shipping, currency)
+          amounts.shipping === undefined
+            ? "Por confirmar"
+            : amounts.shipping === 0
+              ? "Gratis"
+              : formatPrice(amounts.shipping, currency)
         }
       />
       {amounts.total === undefined ? null : (

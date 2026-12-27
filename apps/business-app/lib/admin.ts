@@ -52,6 +52,7 @@ export function money(amount: number | string | null | undefined, currency?: str
   return new Intl.NumberFormat("es-ES", {
     style: "currency",
     currency: (currency || "usd").toUpperCase(),
+    currencyDisplay: "code",
   }).format(Number(amount ?? 0));
 }
 

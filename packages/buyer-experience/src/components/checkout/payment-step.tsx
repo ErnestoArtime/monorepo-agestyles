@@ -81,7 +81,9 @@ export function PaymentStep({
                   onPress={() => onSelectProvider(provider.id)}
                   accessible
                   accessibilityRole="radio"
-                  accessibilityLabel={providerInfo.title}
+                  accessibilityLabel={[providerInfo.title, providerInfo.detail]
+                    .filter(Boolean)
+                    .join(". ")}
                   aria-checked={isSelected}
                   accessibilityState={{ checked: isSelected }}
                 >
@@ -91,16 +93,21 @@ export function PaymentStep({
                       name={providerInfo.icon}
                       color={isSelected ? colors.tint : colors.icon}
                     />
-                    <Text
-                      style={[
-                        styles.optionTitle,
-                        {
-                          color: isSelected ? colors.tint : colors.text,
-                        },
-                      ]}
-                    >
-                      {providerInfo.title}
-                    </Text>
+                    <View style={styles.optionText}>
+                      <Text
+                        style={[
+                          styles.optionTitle,
+                          { color: isSelected ? colors.tint : colors.text },
+                        ]}
+                      >
+                        {providerInfo.title}
+                      </Text>
+                      {providerInfo.detail ? (
+                        <Text style={[styles.optionDetail, { color: colors.icon }]}>
+                          {providerInfo.detail}
+                        </Text>
+                      ) : null}
+                    </View>
                   </View>
                   {isSelected && <Icon name="check" size={20} color={colors.tint} />}
                 </TouchableOpacity>
@@ -169,6 +176,8 @@ const styles = StyleSheet.create({
     gap: 12,
     flex: 1,
   },
+  optionText: { flex: 1, gap: 3 },
+  optionDetail: { fontSize: 13, lineHeight: 18 },
   optionTitle: {
     fontSize: 16,
     fontWeight: "600",

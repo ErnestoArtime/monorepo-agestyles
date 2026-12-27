@@ -1,8 +1,8 @@
 import { explainError, isStockError } from "@agestyles/api-client/error-cause";
 import { addErrorMessage, unitsLeft } from "../lib/cart-error";
 import { cardQuantity } from "../lib/card-quantity";
-import { initialVariant } from "../lib/initial-variant";
-import { listStoreOffers } from "@agestyles/api-client/store";
+import { initialSelection, soldOutValues } from "../lib/initial-variant";
+import { listStoreOffers, type StoreOffer } from "@agestyles/api-client/store";
 import { ProductImageSlider } from "./product-image-slider";
 import { ProductSkeleton } from "./product-skeleton";
 import { FavoriteButton } from "./favorite-button";
@@ -89,6 +89,10 @@ export function ProductDetail(
   const [product, setProduct] = useState<HttpTypes.StoreProduct | null>(null);
   const [selectedOptions, setSelectedOptions] = useState<Record<string, string>>({});
   const [offers, setOffers] = useState<Offer[]>([]);
+  /** Every variant's offers: what is sold out and from what price, before choosing. */
+  const [allOffers, setAllOffers] = useState<StoreOffer[] | null>(null);
+  /** The buyer pressed «Agregar» without choosing: the missing options are pointed at. */
+  const [missing, setMissing] = useState(false);
   // Until the stores' offers arrive the availability is unknown, not «Agotado».
   const [offersLoading, setOffersLoading] = useState(true);
   const [offerId, setOfferId] = useState<string>();
@@ -120,14 +124,9 @@ export function ProductDetail(
           .catch(() => null),
       ]);
       setProduct(fetched);
-      const initial: Record<string, string> = {};
-      const variant = initialVariant(fetched.variants, available, initialVariantId);
-      variant?.options?.forEach((optionValue) => {
-        if (optionValue.option_id && optionValue.value) {
-          initial[optionValue.option_id] = optionValue.value;
-        }
-      });
-      setSelectedOptions(initial);
+      setAllOffers(available);
+      setMissing(false);
+      setSelectedOptions(initialSelection(fetched.variants, available, initialVariantId));
     } catch (cause) {
       setError(explainError(cause, "No se pudo cargar el producto. Inténtalo de nuevo."));
     } finally {
@@ -220,11 +219,38 @@ export function ProductDetail(
     const list = product?.images?.map((image) => image.url).filter(Boolean) ?? [];
     return list.length ? list : product?.thumbnail ? [product.thumbnail] : [];
   }, [product]);
-  const price = selectedOffer?.price?.amount;
-  const currency = selectedOffer?.price?.currency_code ?? selectedRegion?.currency_code;
+  const pendingOptions = (product?.options ?? []).filter(
+    (option) => (option.values?.length ?? 0) > 1 && !selectedOptions[option.id!],
+  );
+  const choosing = pendingOptions.length > 0;
+  // Until the size is chosen, the lowest price among what can be bought.
+  const priced = choosing
+    ? (allOffers ?? [])
+        .filter(
+          (offer) =>
+            offer.in_stock !== false && offer.inventory_quantity !== 0 && offer.calculated_price,
+        )
+        .sort(
+          (a, b) => a.calculated_price!.calculated_amount - b.calculated_price!.calculated_amount,
+        )
+    : [];
+  const from = priced[0];
+  const range =
+    priced.length > 1 &&
+    priced[priced.length - 1].calculated_price!.calculated_amount !==
+      from.calculated_price!.calculated_amount;
+  const price = from ? from.calculated_price!.calculated_amount : selectedOffer?.price?.amount;
+  const currency =
+    from?.calculated_price?.currency_code ??
+    selectedOffer?.price?.currency_code ??
+    selectedRegion?.currency_code;
   const priceLines =
     (currency ?? "").toLowerCase() === "usd"
-      ? money.lines(price, selectedOffer?.seller.id, selectedOffer?.id)
+      ? money.lines(
+          price,
+          from?.seller_id ?? selectedOffer?.seller.id,
+          from?.id ?? selectedOffer?.id,
+        )
       : null;
   const platformRate = money.rates?.platform ?? null;
   const ownRate = selectedOffer ? money.rates?.stores[selectedOffer.seller.id] : undefined;
@@ -241,6 +267,8 @@ export function ProductDetail(
           : null;
 
   const inStock = !!selectedOffer;
+  const soldOut = (optionId: string) =>
+    soldOutValues(product?.variants, allOffers, optionId, selectedOptions);
   const restock = useRestockAlert(
     productId,
     variantId,
@@ -274,6 +302,10 @@ export function ProductDetail(
       : null;
 
   async function add() {
+    if (choosing) {
+      setMissing(true);
+      return;
+    }
     if (!selectedOffer) {
       globalToast.show(
         showOptions
@@ -361,6 +393,7 @@ export function ProductDetail(
             <View style={[styles.priceSkeleton, { backgroundColor: color.placeholder }]} />
           ) : price === undefined ? null : (
             <Text style={[styles.price, { color: color.text }]}>
+              {range ? <Text style={styles.from}>desde </Text> : null}
               {priceLines?.primary ?? formatPrice(price, currency)}
             </Text>
           )}
@@ -375,7 +408,7 @@ export function ProductDetail(
       </View>
       {offersLoading ? (
         <View style={[styles.badgeSkeleton, { backgroundColor: color.placeholder }]} />
-      ) : !inStock ? (
+      ) : choosing ? null : !inStock ? (
         <StatusBadge label="Agotado" tone="error" icon="alert" />
       ) : units.note ? null : (
         // With few units left, the note next to the quantity says how many.
@@ -387,7 +420,16 @@ export function ProductDetail(
       {showOptions
         ? product.options?.map((option) => (
             <View key={option.id} style={styles.group}>
-              <Text style={[styles.groupTitle, { color: color.text }]}>{option.title}</Text>
+              <Text
+                accessibilityLiveRegion="polite"
+                style={[
+                  styles.groupTitle,
+                  { color: missing && pendingOptions.includes(option) ? color.error : color.text },
+                ]}
+              >
+                {option.title}
+                {pendingOptions.includes(option) ? " · Elige una opción" : ""}
+              </Text>
               <PillGroup
                 accessibilityLabel={option.title ?? "Opción"}
                 value={selectedOptions[option.id!]}
@@ -396,7 +438,9 @@ export function ProductDetail(
                 }
                 options={(option.values ?? []).map((value) => ({
                   value: value.value!,
-                  label: value.value!,
+                  label: soldOut(option.id!).has(value.value!)
+                    ? `${value.value} · Agotada`
+                    : value.value!,
                 }))}
               />
             </View>
@@ -504,15 +548,17 @@ export function ProductDetail(
               title={
                 offersLoading
                   ? "Comprobando…"
-                  : !inStock
-                    ? "Agotado"
-                    : allInCart
-                      ? "Ya en tu carrito"
-                      : "Agregar al carrito"
+                  : choosing
+                    ? `Elige ${pendingOptions.map((option) => (option.title ?? "opción").toLocaleLowerCase("es")).join(" y ")}`
+                    : !inStock
+                      ? "Agotado"
+                      : allInCart
+                        ? "Ya en tu carrito"
+                        : "Agregar al carrito"
               }
               onPress={() => void add()}
               loading={adding}
-              disabled={offersLoading || !inStock || allInCart}
+              disabled={offersLoading || (!choosing && (!inStock || allInCart))}
               style={styles.addButton}
             />
           )}
@@ -677,6 +723,7 @@ export function ProductDetail(
 
 const styles = StyleSheet.create({
   units: { fontSize: 14, fontWeight: "600" },
+  from: { fontSize: 15, fontWeight: "500" },
   restock: { fontSize: 14, lineHeight: 20 },
   purchase: { flex: 1, minWidth: 0, gap: 8 },
   purchaseRow: { flexDirection: "row", alignItems: "center", gap: 12 },

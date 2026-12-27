@@ -224,6 +224,8 @@ export default function CheckoutScreen() {
         region_id: cart.region_id || "",
       });
       setPaymentProviders(payment_providers || []);
+      // With a single method there is nothing to choose.
+      if (payment_providers?.length === 1) setSelectedPaymentProvider(payment_providers[0].id);
     } catch (err) {
       console.error("Failed to fetch payment providers:", err);
       setPaymentFailed(true);
@@ -421,8 +423,14 @@ export default function CheckoutScreen() {
         result.order_group.id,
         result.order_group.orders.length,
         customer?.id ?? null,
+        result.order_group.orders,
       );
-      await rememberOrderWhatsAppLinks(sdk.client, result.order_group.id, sellerSnapshots);
+      await rememberOrderWhatsAppLinks(
+        sdk.client,
+        result.order_group.id,
+        sellerSnapshots,
+        result.order_group.orders,
+      );
       router.replace({
         pathname: buyerPath("/marketplace-confirmation"),
         params: {
@@ -477,7 +485,7 @@ export default function CheckoutScreen() {
   const amounts = checkoutAmounts(
     cart,
     currentStep === "payment" && shippingComplete,
-    selectedPlan?.map((option) => option.amount ?? undefined) ?? [],
+    currentStep === "delivery" ? [] : (selectedPlan?.map((option) => option.amount) ?? []),
   );
   const mobileSummary = isWideWeb ? null : (
     <CheckoutSummary cart={cart} amounts={amounts} compact />
@@ -619,8 +627,9 @@ const styles = StyleSheet.create({
   },
   steps: {
     flexDirection: "row",
-    paddingHorizontal: 12,
+    paddingHorizontal: 16,
     paddingVertical: 10,
+    gap: 6,
     borderBottomWidth: StyleSheet.hairlineWidth,
   },
   stage: {

@@ -1128,10 +1128,8 @@ const styles = StyleSheet.create({
     width: "40%",
     overflow: "hidden",
   },
-  heroImage: {
-    width: "100%",
-    height: "100%",
-  },
+  // Out of the flow: with height 100% Android let the photo set the height of the whole cover.
+  heroImage: { ...StyleSheet.absoluteFillObject },
   carousel: { marginHorizontal: 16 },
   storeCarousel: { marginBottom: 6 },
   fill: { width: "100%", height: "100%" },

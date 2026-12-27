@@ -15,7 +15,7 @@ type SaleItem = {
   product_id: string;
   variant_id: string;
   sku?: string | null;
-  product?: { title: string };
+  product?: { title: string; thumbnail?: string | null };
   product_variant?: { title: string };
   prices?: { amount: number; currency_code: string }[];
   inventory_item_link?: InventoryLink[] | InventoryLink | null;
@@ -46,6 +46,7 @@ async function draftItems(
       "title",
       "product_id",
       "product.title",
+      "product.thumbnail",
       "product.status",
       "inventory_items.inventory_item_id",
       "inventory_items.required_quantity",
@@ -58,7 +59,7 @@ async function draftItems(
     sku?: string;
     title: string;
     product_id: string;
-    product?: { title: string; status: string };
+    product?: { title: string; thumbnail?: string | null; status: string };
     inventory_items?: (InventoryLink & { inventory?: Inventory })[];
   }[];
   const { data: links } = await query.graph({
@@ -112,6 +113,7 @@ export async function saleItems(query: Query, sellerId: string, ids?: string[]) 
             ...(!ids
               ? [
                   "product.title",
+                  "product.thumbnail",
                   "product_variant.title",
                   "prices.amount",
                   "prices.currency_code",
@@ -151,6 +153,7 @@ export async function manualCatalog(query: Query, sellerId: string) {
         id: offer.id,
         sku: offer.sku,
         title: offer.product?.title,
+        thumbnail: offer.product?.thumbnail ?? null,
         variant: offer.product_variant?.title,
         price: offer.prices?.find((price) => price.currency_code === "usd")?.amount ?? null,
         available: Object.fromEntries(

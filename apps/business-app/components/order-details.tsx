@@ -22,7 +22,7 @@ export function OrderDetails({
 }) {
   const theme = useBusinessTheme();
   const delivery = orderDeliveryStatus(order);
-  const payment = orderPaymentStatus(order.payment_status);
+  const payment = orderPaymentStatus(order.payment_status, order.proof);
   const address = order.shipping_address;
   const name = [address?.first_name, address?.last_name].filter(Boolean).join(" ");
   const addressText = [
@@ -49,8 +49,12 @@ export function OrderDetails({
     )
     .sort((a, b) => Date.parse(b.date) - Date.parse(a.date));
   const totals = [
-    ["Subtotal", order.subtotal],
-    ["Descuentos", order.discount_total],
+    // Medusa's `subtotal` already includes the delivery, which has its own line.
+    [
+      "Subtotal",
+      order.subtotal == null ? null : Number(order.subtotal) - Number(order.shipping_total ?? 0),
+    ],
+    ["Descuentos", Number(order.discount_total) > 0 ? -Number(order.discount_total) : null],
     ["Envío", order.shipping_total],
     ["Total", order.total],
   ] as const;

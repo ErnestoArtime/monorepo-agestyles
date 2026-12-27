@@ -38,6 +38,7 @@ Estados: `pendiente` · `en curso` · `bloqueada` · `hecha · revisión pendien
 
 | ID | Tarea | Responsable | Estado | Siguiente paso |
 |---|---|---|---|---|
+| AG-179 | Corregir los fallos del recorrido y mejorar compra, venta manual y animaciones | claude | en curso (27 dic 2026 UTC) | Autorizado por Ernesto, sin publicar. Incluye `predictiveBackGestureEnabled: false` en Negocio, que obliga a otra APK. |
 | AG-178 | Foto de cada tienda en los listados, dirección desde el mapa y ubicación pública o privada | claude | hecha · sin publicar (27 dic 2026 UTC) | Pedido por Ernesto. API antes que la app: con la API anterior el ajuste privado no protege nada. Revisión cruzada pendiente. |
 | AG-177 | Una sola ficha de producto para consultar y editar en Negocio | claude | hecha · sin publicar (27 dic 2026 UTC) | Probada en Android 14 virtual contra una API de laboratorio. La API y la pasarela van antes que la OTA y la web. Revisión cruzada pendiente. |
 | AG-176 | Acciones de la foto como iconos en la vista rápida de Negocio | claude | hecha · sin publicar (27 dic 2026 UTC) | Pedido por Ernesto. Editar, descargar y compartir sobre la foto. Llega con OTA de Negocio 1.6.0 y web cuando se autorice. |

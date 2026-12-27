@@ -37,7 +37,7 @@ export function draftToBody(draft: TariffDraft) {
 }
 
 /**
- * Amounts of home delivery in US$ for the active mode: one box per municipality of La Habana
+ * Amounts of home delivery in USD for the active mode: one box per municipality of La Habana
  * (empty means «no entregamos allí»), or a base price plus a price per kilometre.
  */
 export function DeliveryTariffEditor({
@@ -53,7 +53,7 @@ export function DeliveryTariffEditor({
 }) {
   const theme = useBusinessTheme();
   const styles = createStyles(theme);
-  const unit = value.currency === "cup" ? "CUP" : "US$";
+  const unit = value.currency === "cup" ? "CUP" : "USD";
   const picker =
     mode === "fixed" ? null : (
       <View style={styles.row}>

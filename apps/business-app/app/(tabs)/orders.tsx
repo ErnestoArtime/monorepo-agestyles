@@ -19,6 +19,7 @@ import {
   ORDER_DETAIL_FIELDS,
   ORDER_PROGRESS_FIELDS,
   type BusinessOrder as Order,
+  type PaymentProof,
   type DeliveryStage as Stage,
 } from "../../lib/order-details";
 import { Button } from "@agestyles/ui-native";
@@ -61,6 +62,21 @@ export default function OrdersScreen() {
   const canOperate = canFulfill && !detailStale && selectedOrder?.status !== "canceled";
   const [stageFilter, setStageFilter] = useState<Stage | "all">("all");
 
+  /** Adds how each payment is going; without it the order still shows Medusa's status. */
+  const withProofs = useCallback(
+    async (orders: Order[]): Promise<Order[]> => {
+      if (!orders.length) return orders;
+      const { order_payments } = await request<{
+        order_payments: { order_id: string; status: PaymentProof }[];
+      }>(`/vendor/agestyles/order-payments?order_id=${orders.map(({ id }) => id).join(",")}`).catch(
+        () => ({ order_payments: [] }),
+      );
+      const proofs = new Map(order_payments.map((entry) => [entry.order_id, entry.status]));
+      return orders.map((order) => ({ ...order, proof: proofs.get(order.id) }));
+    },
+    [request],
+  );
+
   const load = useCallback(async () => {
     if (!sellerId) return;
     const version = ++loadVersion.current;
@@ -71,15 +87,20 @@ export default function OrdersScreen() {
         `/vendor/orders?limit=${PAGE_SIZE}&offset=${offset}&order=-created_at&fields=${ORDER_PROGRESS_FIELDS}`,
       );
       if (version !== loadVersion.current || storeScope.current !== sellerId) return;
-      setItems(data?.orders ?? []);
+      setItems(await withProofs(data?.orders ?? []));
+      if (version !== loadVersion.current) return;
       setCount(data?.count ?? data?.orders?.length ?? 0);
-    } catch {
+    } catch (cause) {
       if (version === loadVersion.current)
-        setError("Tu rol no puede consultar los pedidos de esta tienda.");
+        setError(
+          (cause as { status?: number }).status === 403
+            ? "Tu rol no puede consultar los pedidos de esta tienda."
+            : explainError(cause, "No se pudieron cargar los pedidos. Inténtalo de nuevo."),
+        );
     } finally {
       if (version === loadVersion.current) setLoading(false);
     }
-  }, [request, sellerId, offset]);
+  }, [request, sellerId, offset, withProofs]);
 
   useEffect(() => {
     storeScope.current = sellerId;
@@ -113,7 +134,7 @@ export default function OrdersScreen() {
       `/vendor/orders/${id}?fields=${ORDER_DETAIL_FIELDS}`,
     );
     if (!detail.order) throw new Error("Pedido no disponible");
-    return detail.order;
+    return (await withProofs([detail.order]))[0];
   }
 
   async function openOrder(order: Order) {

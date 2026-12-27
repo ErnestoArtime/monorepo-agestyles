@@ -14,6 +14,7 @@ import { OperationList, Section, hasPermission } from "../../components/operatio
 import { useBusiness } from "../../context/business-context";
 import { useBusinessTheme, type BusinessTheme } from "../../hooks/use-business-theme";
 import { memberRoleLabel } from "../../lib/roles";
+import { fetchAll } from "../../lib/pages";
 
 type Order = {
   id: string;
@@ -43,14 +44,6 @@ const EMPTY: DashboardData = {
   partial: false,
 };
 
-function countOf(
-  data: { count?: number; products?: unknown[]; orders?: unknown[]; inventory_items?: unknown[] },
-  key: "products" | "orders" | "inventory_items",
-) {
-  const rows = data[key];
-  return typeof data.count === "number" ? data.count : Array.isArray(rows) ? rows.length : 0;
-}
-
 export default function OverviewScreen() {
   const theme = useBusinessTheme();
   const styles = createStyles(theme);
@@ -79,13 +72,17 @@ export default function OverviewScreen() {
         ? request<{ count?: number; products?: unknown[] }>("/vendor/products?limit=50&fields=id")
         : Promise.resolve(null),
       canOrders
-        ? request<{ count?: number; orders?: Order[] }>(
-            "/vendor/orders?limit=50&fields=id,status,fulfillment_status,fulfillments.delivered_at,fulfillments.canceled_at",
+        ? fetchAll<Order>(
+            request,
+            "/vendor/orders?order=-created_at&fields=id,status,fulfillment_status,fulfillments.delivered_at,fulfillments.canceled_at",
+            "orders",
           )
         : Promise.resolve(null),
       canInventory
-        ? request<{ count?: number; inventory_items?: InventoryItem[] }>(
-            "/vendor/inventory-items?limit=50&fields=id,location_levels.stocked_quantity",
+        ? fetchAll<InventoryItem>(
+            request,
+            "/vendor/inventory-items?fields=id,location_levels.stocked_quantity",
+            "inventory_items",
           )
         : Promise.resolve(null),
     ]);
@@ -93,44 +90,33 @@ export default function OverviewScreen() {
     const next: DashboardData = { ...EMPTY };
     const unavailable: string[] = [];
     if (canProducts && productResult.status === "fulfilled" && productResult.value) {
-      next.products = countOf(productResult.value, "products");
+      next.products = productResult.value.count ?? productResult.value.products?.length ?? 0;
     } else if (canProducts) unavailable.push("productos");
 
     if (canOrders && orderResult.status === "fulfilled" && orderResult.value) {
-      const orders = orderResult.value.orders ?? [];
-      next.orders = countOf(orderResult.value, "orders");
-      const allOrdersLoaded =
-        typeof orderResult.value.count === "number"
-          ? orderResult.value.count <= orders.length
-          : orders.length < 50;
-      next.openOrders = allOrdersLoaded
-        ? orders.filter((order) => {
-            const fulfillments = order.fulfillments ?? [];
-            return (
-              order.status !== "canceled" &&
-              !fulfillments.some((item) => item.delivered_at && !item.canceled_at)
-            );
-          }).length
-        : null;
-      if (!allOrdersLoaded) next.partial = true;
+      const { rows, complete } = orderResult.value;
+      next.orders = rows.length;
+      next.openOrders = rows.filter((order) => {
+        const fulfillments = order.fulfillments ?? [];
+        return (
+          order.status !== "canceled" &&
+          !fulfillments.some((item) => item.delivered_at && !item.canceled_at)
+        );
+      }).length;
+      if (!complete) next.partial = true;
     } else if (canOrders) unavailable.push("pedidos");
 
     if (canInventory && stockResult.status === "fulfilled" && stockResult.value) {
-      const inventory = stockResult.value.inventory_items ?? [];
-      next.inventoryItems = countOf(stockResult.value, "inventory_items");
-      const allInventoryLoaded =
-        typeof stockResult.value.count === "number"
-          ? stockResult.value.count <= inventory.length
-          : inventory.length < 50;
-      if (allInventoryLoaded) {
-        next.lowStock = inventory.filter((item) => {
-          const levels = item.location_levels ?? [];
-          return (
-            levels.length > 0 &&
-            levels.reduce((sum, level) => sum + Number(level.stocked_quantity ?? 0), 0) <= 2
-          );
-        }).length;
-      } else next.partial = true;
+      const { rows, complete } = stockResult.value;
+      next.inventoryItems = rows.length;
+      next.lowStock = rows.filter((item) => {
+        const levels = item.location_levels ?? [];
+        return (
+          levels.length > 0 &&
+          levels.reduce((sum, level) => sum + Number(level.stocked_quantity ?? 0), 0) <= 2
+        );
+      }).length;
+      if (!complete) next.partial = true;
     } else if (canInventory) unavailable.push("inventario");
 
     setSummary(next);

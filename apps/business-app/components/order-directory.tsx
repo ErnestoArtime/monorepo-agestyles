@@ -1,4 +1,4 @@
-import { Card, StatusBadge } from "@agestyles/ui-native";
+import { Card, Reveal, StatusBadge } from "@agestyles/ui-native";
 import { StyleSheet, Text, View } from "react-native";
 import { useBusinessTheme } from "../hooks/use-business-theme";
 import { money, ORDER_STATUS, shortDate } from "../lib/admin";
@@ -53,7 +53,7 @@ export function OrderDirectory({
       id: "payment",
       label: "Pago",
       width: "12%",
-      render: (order) => <StatusBadge {...orderPaymentStatus(order.payment_status)} />,
+      render: (order) => <StatusBadge {...orderPaymentStatus(order.payment_status, order.proof)} />,
     },
     {
       id: "delivery",
@@ -72,37 +72,35 @@ export function OrderDirectory({
       onOpen={onOpen}
       renderCompact={() => (
         <View style={styles.list}>
-          {orders.map((order) => {
+          {orders.map((order, index) => {
             const delivery = orderDeliveryStatus(order);
-            const payment = orderPaymentStatus(order.payment_status);
+            const payment = orderPaymentStatus(order.payment_status, order.proof);
             return (
-              <Card
-                key={order.id}
-                onPress={() => onOpen(order)}
-                accessibilityLabel={`Ver ${orderTitle(order)}`}
-              >
-                <View style={styles.line}>
-                  <Text style={[styles.title, { color: theme.text }]}>{orderTitle(order)}</Text>
-                  {order.total != null ? (
-                    <Text style={{ color: theme.text }}>
-                      {money(order.total, order.currency_code)}
-                    </Text>
-                  ) : null}
-                </View>
-                <Text style={{ color: theme.muted }}>
-                  {[order.seller?.name, order.email, shortDate(order.created_at)]
-                    .filter(Boolean)
-                    .join(" · ")}
-                </Text>
-                <View style={styles.badges}>
-                  <StatusBadge
-                    label={`Pedido: ${ORDER_STATUS[order.status ?? ""] ?? "Sin información"}`}
-                    tone="neutral"
-                  />
-                  <StatusBadge label={`Pago: ${payment.label}`} tone={payment.tone} />
-                  <StatusBadge label={delivery.label} tone={delivery.tone} />
-                </View>
-              </Card>
+              <Reveal key={order.id} id={`order-${order.id}`} index={index}>
+                <Card onPress={() => onOpen(order)} accessibilityLabel={`Ver ${orderTitle(order)}`}>
+                  <View style={styles.line}>
+                    <Text style={[styles.title, { color: theme.text }]}>{orderTitle(order)}</Text>
+                    {order.total != null ? (
+                      <Text style={{ color: theme.text }}>
+                        {money(order.total, order.currency_code)}
+                      </Text>
+                    ) : null}
+                  </View>
+                  <Text style={{ color: theme.muted }}>
+                    {[order.seller?.name, order.email, shortDate(order.created_at)]
+                      .filter(Boolean)
+                      .join(" · ")}
+                  </Text>
+                  <View style={styles.badges}>
+                    <StatusBadge
+                      label={`Pedido: ${ORDER_STATUS[order.status ?? ""] ?? "Sin información"}`}
+                      tone="neutral"
+                    />
+                    <StatusBadge label={`Pago: ${payment.label}`} tone={payment.tone} />
+                    <StatusBadge label={delivery.label} tone={delivery.tone} />
+                  </View>
+                </Card>
+              </Reveal>
             );
           })}
         </View>

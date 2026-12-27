@@ -31,11 +31,15 @@ type Address = {
   postal_code?: string;
 };
 
+export type PaymentProof = "pending" | "verified" | "rejected";
+
 export type BusinessOrder = {
   id: string;
   display_id?: number | string;
   status?: string;
   payment_status?: string;
+  /** Last proof the buyer sent for a manual payment, reviewed by the administration. */
+  proof?: PaymentProof;
   fulfillment_status?: string;
   created_at?: string;
   currency_code?: string;
@@ -165,7 +169,8 @@ export function orderDeliveryStatus(order: BusinessOrder): DeliveryStatus {
 const ORDER_PAYMENT_LABELS: Record<string, { label: string; tone: BadgeTone }> = {
   not_paid: { label: "Sin pagar", tone: "warning" },
   awaiting: { label: "En espera", tone: "warning" },
-  authorized: { label: "Autorizado", tone: "neutral" },
+  // Orders are paid straight to the store: «authorized» only means the order was accepted.
+  authorized: { label: "Por cobrar", tone: "warning" },
   partially_authorized: { label: "Autorización parcial", tone: "warning" },
   captured: { label: "Cobrado", tone: "success" },
   partially_captured: { label: "Cobro parcial", tone: "warning" },
@@ -175,7 +180,16 @@ const ORDER_PAYMENT_LABELS: Record<string, { label: string; tone: BadgeTone }> =
   requires_action: { label: "Requiere acción", tone: "warning" },
 };
 
-export function orderPaymentStatus(status?: string) {
+const PROOF_LABELS: Record<PaymentProof, { label: string; tone: BadgeTone }> = {
+  pending: { label: "Comprobante en revisión", tone: "warning" },
+  verified: { label: "Cobrado", tone: "success" },
+  rejected: { label: "Comprobante rechazado", tone: "error" },
+};
+
+export function orderPaymentStatus(status?: string, proof?: PaymentProof) {
+  // Medusa's own final states win; before them, the proof says more than «authorized».
+  if (proof && (!status || ["not_paid", "awaiting", "authorized"].includes(status)))
+    return PROOF_LABELS[proof];
   return (
     ORDER_PAYMENT_LABELS[status ?? ""] ?? { label: "Sin información", tone: "neutral" as const }
   );

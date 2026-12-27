@@ -5,11 +5,21 @@ import { checkoutAmounts } from "../src/lib/checkout-summary.ts";
 const cart = { item_subtotal: 100, shipping_total: 20, total: 120 };
 
 test("checkout does not present stale shipping and total before committing shipment", () => {
-  assert.deepEqual(checkoutAmounts(cart, false, [20]), {
+  assert.deepEqual(checkoutAmounts(cart, false, []), {
     subtotal: 100,
     shipping: undefined,
     total: undefined,
   });
+});
+
+test("choosing the delivery shows its price at once, but the total waits for the server", () => {
+  assert.deepEqual(checkoutAmounts({ item_subtotal: 100 }, false, [3, 2]), {
+    subtotal: 100,
+    shipping: 5,
+    total: undefined,
+  });
+  assert.equal(checkoutAmounts(cart, false, [3, null]).shipping, undefined);
+  assert.equal(checkoutAmounts(cart, false, [0]).shipping, 0);
 });
 
 test("one pending seller or a missing server amount prevents a definitive total", () => {

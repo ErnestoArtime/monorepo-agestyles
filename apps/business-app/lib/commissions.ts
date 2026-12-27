@@ -95,9 +95,11 @@ export const WITHDRAWAL_LABEL: Record<Withdrawal["status"], string> = {
 };
 
 export function money(value: number | string | null | undefined) {
-  return new Intl.NumberFormat("es-ES", { style: "currency", currency: "USD" }).format(
-    Number(value ?? 0),
-  );
+  return new Intl.NumberFormat("es-ES", {
+    style: "currency",
+    currency: "USD",
+    currencyDisplay: "code",
+  }).format(Number(value ?? 0));
 }
 
 export function shortDate(value: string) {

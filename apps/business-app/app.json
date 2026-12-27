@@ -14,7 +14,7 @@
       "package": "com.eavlabs.agestyles.businesslab",
       "versionCode": 17,
       "edgeToEdgeEnabled": true,
-      "predictiveBackGestureEnabled": true,
+      "predictiveBackGestureEnabled": false,
       "adaptiveIcon": {
         "backgroundColor": "#000000",
         "foregroundImage": "./assets/images/icon.png"

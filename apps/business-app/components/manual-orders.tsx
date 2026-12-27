@@ -73,7 +73,7 @@ export function ManualOrders({
     }, [request, offset, refreshing]),
   );
   return (
-    <View style={{ gap: 12 }}>
+    <View style={{ gap: 12, marginBottom: 14 }}>
       {labels && (
         <Button
           title="Nuevo pedido manual"

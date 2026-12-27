@@ -33,7 +33,7 @@ test("a delivery covering only part of a line stays partial even if the API says
       [0, 1],
     ],
   );
-  assert.equal(orderPaymentStatus(partial.payment_status).label, "Autorizado");
+  assert.equal(orderPaymentStatus(partial.payment_status).label, "Por cobrar");
   assert.equal(partial.status, "pending");
 });
 
@@ -84,4 +84,10 @@ test("a delivered shipment without quantities cannot confirm the complete order"
     fulfillments: [{ id: "unknown", delivered_at: delivered }],
   };
   assert.equal(orderDeliveryStatus(missingLines).label, "Entrega sin conciliar");
+});
+
+test("the reviewed proof says whether an accepted order was paid", () => {
+  assert.equal(orderPaymentStatus("authorized", "pending").label, "Comprobante en revisión");
+  assert.equal(orderPaymentStatus("authorized", "verified").label, "Cobrado");
+  assert.equal(orderPaymentStatus("refunded", "verified").label, "Reembolsado");
 });

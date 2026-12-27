@@ -168,7 +168,7 @@ export function DeliveryStep({
         automaticallyAdjustKeyboardInsets={true}
       >
         <View ref={scrollContentRef} collapsable={false} style={styles.measuredContent}>
-          {summary}
+          {summary ? <View style={styles.summary}>{summary}</View> : null}
           <View
             style={[styles.section, wide && styles.sectionWide]}
             onLayout={(event) => setWidth(event.nativeEvent.layout.width)}
@@ -191,7 +191,7 @@ export function DeliveryStep({
                 {
                   color: colors.text,
                   borderColor: shown && validation.emailError ? colors.error : colors.border,
-                  backgroundColor: colors.cardBackground,
+                  backgroundColor: colors.surfaceMuted,
                 },
               ]}
               placeholder="Correo electrónico"
@@ -305,7 +305,11 @@ export function DeliveryStep({
                 <Text style={[styles.switchLabel, { color: colors.text }]}>
                   Guardar esta dirección en mi cuenta
                 </Text>
-                <AppSwitch value={Boolean(saveAddress)} onValueChange={onSaveAddressChange} />
+                <AppSwitch
+                  value={Boolean(saveAddress)}
+                  onValueChange={onSaveAddressChange}
+                  accessibilityLabel="Guardar esta dirección en mi cuenta"
+                />
               </View>
             ) : null}
 
@@ -313,7 +317,11 @@ export function DeliveryStep({
               <Text style={[styles.switchLabel, { color: colors.text }]}>
                 Usar misma dirección para facturación
               </Text>
-              <AppSwitch value={useSameForBilling} onValueChange={onUseSameForBillingChange} />
+              <AppSwitch
+                value={useSameForBilling}
+                onValueChange={onUseSameForBillingChange}
+                accessibilityLabel="Usar misma dirección para facturación"
+              />
             </View>
 
             {!useSameForBilling && (
@@ -387,8 +395,9 @@ const styles = StyleSheet.create({
   scrollContentKeyboard: {
     paddingBottom: Platform.OS === "ios" ? 300 : 320,
   },
+  summary: { paddingHorizontal: 16, paddingTop: 16 },
   section: {
-    padding: 20,
+    padding: 16,
   },
   sectionWide: { paddingHorizontal: 24, paddingTop: 14, paddingBottom: 0 },
   titleWide: { fontSize: 17, marginBottom: 10 },
@@ -408,8 +417,9 @@ const styles = StyleSheet.create({
   },
   input: {
     borderWidth: 1,
-    borderRadius: 8,
+    borderRadius: 12,
     padding: 12,
+    minHeight: 48,
     fontSize: 16,
     marginBottom: 12,
   },

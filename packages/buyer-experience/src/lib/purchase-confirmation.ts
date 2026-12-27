@@ -1,16 +1,41 @@
 // A deep link alone is not evidence of a successful checkout. The local receipt supports guests
 // and remains in memory, scoped to the customer (or guest) who completed the purchase.
-let receipt: { id: string; stores: number; customerId: string | null } | undefined;
+type PlacedOrder = { display_id?: number | null; seller?: { id: string } | null };
+type Receipt = {
+  id: string;
+  stores: number;
+  customerId: string | null;
+  numbers: Record<string, number>;
+};
+let receipt: Receipt | undefined;
 
-export function rememberPurchase(id: string, stores: number, customerId: string | null = null) {
+/** Order number of each store: the one its team sees, so both speak of the same order. */
+export const orderNumbers = (orders: readonly PlacedOrder[] = []): Record<string, number> =>
+  Object.fromEntries(
+    orders.flatMap(({ display_id, seller }) =>
+      seller?.id && typeof display_id === "number" ? [[seller.id, display_id]] : [],
+    ),
+  );
+
+export function rememberPurchase(
+  id: string,
+  stores: number,
+  customerId: string | null = null,
+  orders: readonly PlacedOrder[] = [],
+) {
   receipt =
     id.trim() && Number.isSafeInteger(stores) && stores > 0
-      ? { id, stores, customerId }
+      ? { id, stores, customerId, numbers: orderNumbers(orders) }
       : undefined;
 }
 
+const receiptOf = (id: string | undefined, customerId: string | null) =>
+  receipt && receipt.id === id && receipt.customerId === customerId ? receipt : undefined;
+
 export function confirmedStoreCount(id: string | undefined, customerId: string | null = null) {
-  return receipt && receipt.id === id && receipt.customerId === customerId
-    ? receipt.stores
-    : undefined;
+  return receiptOf(id, customerId)?.stores;
+}
+
+export function confirmedOrderNumbers(id: string | undefined, customerId: string | null = null) {
+  return receiptOf(id, customerId)?.numbers ?? {};
 }

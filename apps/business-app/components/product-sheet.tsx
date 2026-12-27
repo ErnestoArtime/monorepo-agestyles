@@ -5,6 +5,7 @@ import {
   Button,
   ConfirmDialog,
   PillGroup,
+  Reveal,
   StatusBadge,
   type BadgeTone,
 } from "@agestyles/ui-native";
@@ -207,7 +208,8 @@ export function ProductSheet({
           ) : undefined
         }
       >
-        <View style={styles.sheet}>
+        {/* The same blocks fade from reading to editing, so it reads as one sheet. */}
+        <Reveal key={editing ? "editing" : "reading"} style={styles.sheet}>
           <StatusBadge
             label={productStatusLabel(item.status)}
             tone={STATUS_TONE[(item.status ?? "").toLowerCase()] ?? "neutral"}
@@ -346,7 +348,7 @@ export function ProductSheet({
           {!editing && published ? (
             <ProductShare product={item} price={price} onNotice={setNotice} />
           ) : null}
-        </View>
+        </Reveal>
       </BottomSheet>
       <ConfirmDialog
         visible={discarding}

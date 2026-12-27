@@ -147,7 +147,8 @@ export default function PurchaseDetailsScreen() {
               );
               return <StatusBadge label={view.label} tone={view.tone} icon={view.icon} />;
             })()}
-            {order.payment_status ? (
+            {/* «authorized» stays after a manual payment is verified: its section below tells. */}
+            {order.payment_status && order.payment_status !== "authorized" ? (
               <StatusBadge
                 label={getStatusLabel(order.payment_status, PAYMENT_STATUS_LABELS)}
                 tone={order.payment_status === "captured" ? "success" : "neutral"}

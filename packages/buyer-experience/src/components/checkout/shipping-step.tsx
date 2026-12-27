@@ -116,7 +116,9 @@ export function ShippingStep({
                           <Text style={[styles.optionPrice, { color: colors.text }]}>
                             {option.amount == null
                               ? "Precio por confirmar"
-                              : formatPrice(option.amount, currencyCode)}
+                              : option.amount === 0
+                                ? "Gratis"
+                                : formatPrice(option.amount, currencyCode)}
                             {option.delivery_detail ? ` · ${option.delivery_detail}` : ""}
                           </Text>
                         )}

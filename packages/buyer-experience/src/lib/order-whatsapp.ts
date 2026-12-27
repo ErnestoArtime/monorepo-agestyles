@@ -1,5 +1,6 @@
 import { buildWhatsAppOrderUrl, listSellerContacts } from "@agestyles/api-client/seller-contacts";
 import type { StoreClient } from "@agestyles/api-client/store";
+import { orderNumbers } from "./purchase-confirmation";
 
 /**
  * Per-seller "consult my order" WhatsApp links for the confirmation screen.
@@ -69,8 +70,10 @@ export async function rememberOrderWhatsAppLinks(
   client: StoreClient,
   groupId: string,
   snapshots: SellerOrderSnapshot[],
+  orders: Parameters<typeof orderNumbers>[0] = [],
 ): Promise<void> {
   if (!snapshots.length) return;
+  const numbers = orderNumbers(orders);
   try {
     const contacts = await listSellerContacts(
       client,
@@ -95,7 +98,7 @@ export async function rememberOrderWhatsAppLinks(
       const url = buildWhatsAppOrderUrl({
         phone: contact.whatsappPhone,
         sellerName: contact.name,
-        orderReference: groupId,
+        orderReference: numbers[snapshot.sellerId] ? `#${numbers[snapshot.sellerId]}` : groupId,
         currencyCode: snapshot.currencyCode,
         total: total > 0 ? total : null,
         email: snapshot.email,

@@ -2,7 +2,7 @@ import { explainError } from "@agestyles/api-client/error-cause";
 import { OperationSummary } from "../../components/operation-summary";
 import { ManagementPanel, ResponsiveManagementList } from "../../components/management-list";
 import { useNotice } from "../../hooks/use-notice";
-import { Button, ChipRow, SearchField } from "@agestyles/ui-native";
+import { Button, ChipRow, PopWhen, Reveal, SearchField } from "@agestyles/ui-native";
 import { Icon } from "@agestyles/icons";
 import { useRouter } from "expo-router";
 import { useCallback, useEffect, useState } from "react";
@@ -10,6 +10,7 @@ import { Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import { OperationList, Section, hasPermission } from "../../components/operation-list";
 import { useBusiness } from "../../context/business-context";
 import { useBusinessTheme } from "../../hooks/use-business-theme";
+import { fetchAll } from "../../lib/pages";
 import {
   MOVEMENT_PATH,
   MOVEMENT_TYPE_OPTIONS,
@@ -30,6 +31,9 @@ type InventoryItem = {
 };
 type Level = NonNullable<InventoryItem["location_levels"]>[number];
 
+/** Rows drawn at once: a store can have hundreds, and each one has its own buttons. */
+const PAGE = 40;
+
 export default function InventoryScreen() {
   const theme = useBusinessTheme();
   const styles = createStyles(theme);
@@ -40,6 +44,8 @@ export default function InventoryScreen() {
   const [names, setNames] = useState<Map<string, string>>(new Map());
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [truncated, setTruncated] = useState(false);
+  const [shown, setShown] = useState(PAGE);
   const [saving, setSaving] = useState("");
   const [notice, setNotice] = useNotice();
   const [open, setOpen] = useState("");
@@ -64,26 +70,38 @@ export default function InventoryScreen() {
     setLoading(true);
     setError("");
     try {
-      const data = await request<any>(
-        "/vendor/inventory-items?limit=50&fields=id,title,sku,location_levels.id,location_levels.location_id,location_levels.stocked_quantity,location_levels.location.name",
+      const { rows, complete } = await fetchAll<InventoryItem>(
+        request,
+        "/vendor/inventory-items?fields=id,title,sku,location_levels.id,location_levels.location_id,location_levels.stocked_quantity,location_levels.location.name",
+        "inventory_items",
       );
-      setItems(data?.inventory_items ?? []);
+      setItems(rows);
+      setTruncated(!complete);
       try {
         const { regions } = await request<{ regions: { id: string }[] }>("/store/regions");
         const [offerData, productData] = await Promise.all([
-          request<{
-            offers: { sku?: string; product_id: string; product_variant?: { title?: string } }[];
-          }>(`/store/offers?limit=100&region_id=${regions[0]?.id ?? ""}&seller_id=${seller.id}`),
-          request<{ products: { id: string; title?: string }[] }>(
-            "/vendor/products?limit=100&fields=id,title",
+          fetchAll<{
+            id: string;
+            sku?: string;
+            product_id: string;
+            product_variant?: { title?: string };
+          }>(
+            request,
+            `/store/offers?region_id=${regions[0]?.id ?? ""}&seller_id=${seller.id}`,
+            "offers",
+          ),
+          fetchAll<{ id: string; title?: string }>(
+            request,
+            "/vendor/products?fields=id,title",
+            "products",
           ),
         ]);
         const productTitles = new Map(
-          (productData.products ?? []).map((product) => [product.id, product.title ?? ""]),
+          productData.rows.map((product) => [product.id, product.title ?? ""]),
         );
         setNames(
           new Map(
-            offerData.offers
+            offerData.rows
               .filter((offer) => offer.sku)
               .map((offer) => {
                 const product = productTitles.get(offer.product_id) || "";
@@ -181,6 +199,7 @@ export default function InventoryScreen() {
     return n == null ? "unknown" : n <= 0 ? "empty" : n <= 2 ? "low" : "available";
   }
   const visible = matches.filter((row) => stock === "all" || stockState(row.level) === stock);
+  const drawn = visible.slice(0, shown);
   const selected = rows.find(({ key }) => key === detailKey);
 
   function renderQuantity(level: Level) {
@@ -201,7 +220,7 @@ export default function InventoryScreen() {
     const busy = saving === key;
     const help = MOVEMENT_TYPE_OPTIONS.find((option) => option.value === type)?.help;
     return (
-      <View key={key} style={styles.itemBlock}>
+      <Reveal key={key} id={`stock-${key}`} style={styles.itemBlock}>
         <View style={styles.itemRow}>
           <View style={styles.itemTop}>
             <View style={styles.itemDetails}>
@@ -215,7 +234,9 @@ export default function InventoryScreen() {
                     : ""}
               </Text>
             </View>
-            {renderQuantity(level)}
+            <PopWhen active count={Number(level.stocked_quantity ?? 0)}>
+              {renderQuantity(level)}
+            </PopWhen>
           </View>
           <View style={styles.itemBottom}>
             <Pressable
@@ -322,7 +343,7 @@ export default function InventoryScreen() {
             </Pressable>
           </View>
         ) : null}
-      </View>
+      </Reveal>
     );
   }
 
@@ -375,7 +396,10 @@ export default function InventoryScreen() {
         <View style={styles.search}>
           <SearchField
             value={query}
-            onChangeText={setQuery}
+            onChangeText={(text) => {
+              setQuery(text);
+              setShown(PAGE);
+            }}
             placeholder="Buscar artículo, SKU o almacén"
           />
         </View>
@@ -385,7 +409,7 @@ export default function InventoryScreen() {
           {visible.length ? (
             <ResponsiveManagementList
               caption="Inventario por almacén"
-              rows={visible}
+              rows={drawn}
               rowKey={(row) => row.key}
               actionLabel={(row) => `Ver inventario de ${row.title}`}
               onOpen={(row) => {
@@ -408,7 +432,7 @@ export default function InventoryScreen() {
                   render: (row) => renderQuantity(row.level),
                 },
               ]}
-              renderCompact={() => visible.map(renderLevel)}
+              renderCompact={() => drawn.map(renderLevel)}
             />
           ) : (
             <View style={{ padding: 12, gap: 8 }}>
@@ -424,6 +448,18 @@ export default function InventoryScreen() {
             </View>
           )}
         </Section>
+      ) : null}
+      {visible.length > drawn.length ? (
+        <Button
+          title={`Ver más · quedan ${visible.length - drawn.length}`}
+          variant="secondary"
+          onPress={() => setShown((count) => count + PAGE)}
+        />
+      ) : null}
+      {truncated ? (
+        <Text style={styles.itemSub}>
+          Hay más artículos de los que se muestran. Usa Movimientos para los demás.
+        </Text>
       ) : null}
       {selected ? (
         <ManagementPanel

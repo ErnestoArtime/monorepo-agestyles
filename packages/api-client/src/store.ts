@@ -193,11 +193,18 @@ export function listShippingOptions(client: StoreClient, cartId: string) {
 
 export function completeCart(client: StoreClient, cartId: string) {
   return client.fetch<
-    | { type: "order_group"; order_group: { id: string; orders: { id: string }[] } }
+    | {
+        type: "order_group";
+        order_group: {
+          id: string;
+          orders: { id: string; display_id?: number | null; seller?: { id: string } | null }[];
+        };
+      }
     | { type: "cart"; error: { message: string } }
   >(`/store/carts/${cartId}/complete`, {
     method: "POST",
-    query: { fields: "id,orders.id" },
+    // Mercur allows exactly these: `orders.display_id` is the number the store sees.
+    query: { fields: "id,orders.id,orders.display_id,orders.seller.id" },
     body: {},
   });
 }

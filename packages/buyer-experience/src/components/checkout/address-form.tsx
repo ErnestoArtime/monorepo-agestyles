@@ -1,13 +1,22 @@
 import { MunicipalityPicker } from "./municipality-picker";
 import { HAVANA_MUNICIPALITIES } from "@agestyles/api-client/havana";
 import { ComboBox, type MapPoint } from "@agestyles/ui-native";
-import { DeliveryLocation } from "./delivery-location";
+import { DeliveryLocation, type AddressSuggestions } from "./delivery-location";
+import { placeAddress } from "@agestyles/api-client/places";
 import type { AddressErrors, AddressField } from "../../lib/delivery-validation";
 import { Colors } from "../../constants/theme";
 import { useColorScheme } from "../../hooks/use-color-scheme";
-import React, { useRef } from "react";
+import React, { useRef, useState } from "react";
 
-import { Platform, StyleSheet, Text, TextInput, View, type TextInputProps } from "react-native";
+import {
+  Platform,
+  Pressable,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+  type TextInputProps,
+} from "react-native";
 
 interface AddressFormProps {
   firstName: string;
@@ -54,6 +63,7 @@ export function AddressForm({
   const colors = Colors[colorScheme ?? "light"];
   const lastNameRef = useRef<TextInput>(null);
   const addressRef = useRef<TextInput>(null);
+  const [found, setFound] = useState<AddressSuggestions | null>(null);
   const field = [
     styles.input,
     { color: colors.text, borderColor: colors.border, backgroundColor: colors.surfaceMuted },
@@ -81,6 +91,43 @@ export function AddressForm({
       ? `section-checkout-${group} ${group} ${field}`
       : field) as TextInputProps["autoComplete"],
   });
+
+  const suggestions = !found ? null : found.places.length ? (
+    <View
+      accessibilityLabel="Direcciones encontradas"
+      style={[styles.suggestions, { borderColor: colors.border }]}
+    >
+      {found.places.map((place, index) => {
+        const { line, area } = placeAddress(place);
+        return (
+          <Pressable
+            key={`${place.lat}:${place.lng}:${index}`}
+            onPress={() => found.choose(place)}
+            accessibilityRole="button"
+            accessibilityLabel={`Usar ${line || area}, ${area}`}
+            style={({ pressed }) => [
+              styles.suggestion,
+              index > 0 && {
+                borderTopWidth: StyleSheet.hairlineWidth,
+                borderTopColor: colors.border,
+              },
+              pressed && { backgroundColor: colors.surfaceMuted },
+            ]}
+          >
+            <Text style={{ color: colors.text, fontSize: 15 }}>{line || area}</Text>
+            <Text style={{ color: colors.icon, fontSize: 13 }}>{area}</Text>
+          </Pressable>
+        );
+      })}
+    </View>
+  ) : found.status ? (
+    <Text
+      accessibilityLiveRegion="polite"
+      style={[styles.suggestionStatus, { color: colors.icon }]}
+    >
+      {found.status}
+    </Text>
+  ) : null;
 
   const fields = (
     <>
@@ -140,6 +187,7 @@ export function AddressForm({
         }}
       />
       {feedback("address")}
+      {suggestions}
 
       <Text style={[styles.label, { color: colors.icon }]}>Municipio de La Habana</Text>
       {Platform.OS === "android" ? (
@@ -178,6 +226,7 @@ export function AddressForm({
       onLocationChange={onLocationChange}
       onAddressChange={onAddressChange}
       onCityChange={onCityChange}
+      onSuggestions={setFound}
     />
   ) : null;
   const phoneField = (
@@ -240,6 +289,20 @@ export function DeliveryFieldError({
 const styles = StyleSheet.create({
   error: { fontSize: 13, fontWeight: "600", marginTop: -7, marginBottom: 9 },
   comboSpace: { marginBottom: 0 },
+  suggestions: {
+    borderWidth: 1,
+    borderRadius: 12,
+    overflow: "hidden",
+    marginTop: -4,
+    marginBottom: 12,
+  },
+  suggestion: {
+    minHeight: 52,
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+    justifyContent: "center",
+  },
+  suggestionStatus: { fontSize: 13, marginTop: -4, marginBottom: 12 },
   wideRow: { flexDirection: "row", gap: 20, alignItems: "flex-start" },
   wideFields: { flex: 1, minWidth: 0 },
   wideMap: { width: 340 },

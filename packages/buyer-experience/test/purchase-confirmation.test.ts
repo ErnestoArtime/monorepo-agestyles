@@ -1,6 +1,10 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { confirmedStoreCount, rememberPurchase } from "../src/lib/purchase-confirmation.ts";
+import {
+  confirmedOrderNumbers,
+  confirmedStoreCount,
+  rememberPurchase,
+} from "../src/lib/purchase-confirmation.ts";
 
 test("only the most recent completed checkout can display a receipt", () => {
   assert.equal(confirmedStoreCount(undefined), undefined);
@@ -30,4 +34,16 @@ test("no muestra la compra en otra cuenta ni tras cerrar la sesión", () => {
   rememberPurchase("og_guest", 1);
   assert.equal(confirmedStoreCount("og_guest"), 1);
   assert.equal(confirmedStoreCount("og_guest", "cus_b"), undefined);
+});
+
+test("each store's order keeps the number its team sees", () => {
+  const orders = [
+    { display_id: 12, seller: { id: "sel_a" } },
+    { display_id: 13, seller: { id: "sel_b" } },
+    { display_id: null, seller: { id: "sel_c" } },
+  ];
+  rememberPurchase("og_numbers", 3, null, orders);
+  assert.deepEqual(confirmedOrderNumbers("og_numbers"), { sel_a: 12, sel_b: 13 });
+  assert.deepEqual(confirmedOrderNumbers("og_other"), {});
+  assert.deepEqual(confirmedOrderNumbers("og_numbers", "cus_a"), {});
 });

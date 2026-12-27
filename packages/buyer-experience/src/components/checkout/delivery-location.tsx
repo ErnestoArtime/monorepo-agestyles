@@ -6,11 +6,17 @@ import {
 } from "@agestyles/api-client/places";
 import { Button, MapPicker, currentPosition, useToast, type MapPoint } from "@agestyles/ui-native";
 import { useEffect, useRef, useState } from "react";
-import { Pressable, Text, View } from "react-native";
+import { Text, View } from "react-native";
 import { sdk } from "../../config";
 import { Colors } from "../../constants/theme";
 import { useColorScheme } from "../../hooks/use-color-scheme";
 import { deliveryPinDecision, isCurrentDeliveryDraft } from "../../lib/delivery-pin";
+
+export type AddressSuggestions = {
+  places: Place[];
+  status: string;
+  choose: (place: Place) => void;
+};
 
 type Candidate = {
   point: MapPoint;
@@ -29,6 +35,7 @@ export function DeliveryLocation({
   onLocationChange,
   onAddressChange,
   onCityChange,
+  onSuggestions,
   wide,
 }: {
   address: string;
@@ -38,6 +45,8 @@ export function DeliveryLocation({
   onLocationChange: (point: MapPoint | null) => void;
   onAddressChange: (value: string) => void;
   onCityChange: (value: string) => void;
+  /** The form shows them under the street: below the map they were never seen while typing. */
+  onSuggestions: (suggestions: AddressSuggestions) => void;
 }) {
   const colors = Colors[useColorScheme() ?? "light"];
   const toast = useToast();
@@ -144,6 +153,16 @@ export function DeliveryLocation({
     setHint(`Dirección aproximada: ${found.label} · ${match}. Revisa el número y las entrecalles.`);
   }
 
+  const latestChoose = useRef(choose);
+  latestChoose.current = choose;
+  useEffect(() => {
+    onSuggestions({
+      places,
+      status: search,
+      choose: (place) => void latestChoose.current(place, place),
+    });
+  }, [onSuggestions, places, search]);
+
   function clearPin() {
     revision.current++;
     reverse.current?.abort();
@@ -186,28 +205,6 @@ export function DeliveryLocation({
       <Text style={{ color: colors.icon, fontSize: 13 }}>
         Ubicación en el mapa (opcional). Algunas tiendas calculan la entrega por distancia.
       </Text>
-      {search ? (
-        <Text accessibilityLiveRegion="polite" style={{ color: colors.icon }}>
-          {search}
-        </Text>
-      ) : null}
-      {places.map((place, index) => (
-        <Pressable
-          key={place.lat + ":" + place.lng + ":" + index}
-          accessibilityRole="button"
-          onPress={() => void choose(place, place)}
-          style={{
-            padding: 10,
-            minHeight: 44,
-            borderWidth: 1,
-            borderColor: colors.border,
-            borderRadius: 8,
-          }}
-        >
-          <Text style={{ color: colors.text }}>{place.label}</Text>
-          <Text style={{ color: colors.icon }}>{municipality(place.area)}</Text>
-        </Pressable>
-      ))}
       <View style={{ flexWrap: "wrap", flexDirection: "row", gap: 8 }}>
         {wide ? null : (
           <Button
