@@ -522,7 +522,7 @@ export default function OrdersScreen() {
                 <ConfirmDialog
                   visible={confirmCancel}
                   title={`¿Cancelar el pedido #${selectedOrder.display_id ?? selectedOrder.id.slice(-6)}?`}
-                  message="Se liberarán las reservas de esta tienda y se avisará al comprador. Los pedidos de otras tiendas seguirán activos. Esta acción no se puede deshacer."
+                  message="Se deshará la preparación, se liberarán las reservas y se avisará al comprador. Los pedidos de otras tiendas seguirán activos. Esta acción no se puede deshacer."
                   tone="danger"
                   primary={{ label: "Cancelar pedido", onPress: () => void cancelOrder() }}
                   secondary={{ label: "Conservar pedido", onPress: () => setConfirmCancel(false) }}

@@ -205,8 +205,13 @@ export function canCancelOrder(order: BusinessOrder) {
     ["not_paid", "awaiting", "authorized"].includes(order.payment_status ?? "") &&
     !order.proofUnavailable &&
     (!order.proof || order.proof === "rejected") &&
-    ["not_fulfilled", "canceled"].includes(order.fulfillment_status ?? "") &&
-    !order.fulfillments?.some((fulfillment) => !fulfillment.canceled_at)
+    ["not_fulfilled", "canceled", "partially_fulfilled", "fulfilled"].includes(
+      order.fulfillment_status ?? "",
+    ) &&
+    !order.fulfillments?.some(
+      (fulfillment) =>
+        !fulfillment.canceled_at && (fulfillment.shipped_at || fulfillment.delivered_at),
+    )
   );
 }
 

@@ -438,6 +438,27 @@ async function inventoryForSecondOrder() {
 
 const before = await inventoryForSecondOrder();
 assert(before.reserved >= 1, "The second child must reserve the purchased unit");
+const { order: secondDetail } = await expectStatus(
+  `/vendor/orders/${secondOrder.id}?fields=id,items.id,items.quantity`,
+  { headers: otherSellerHeaders },
+  200,
+);
+await expectStatus(
+  `/vendor/agestyles/orders/${secondOrder.id}/fulfillments`,
+  {
+    method: "POST",
+    headers: otherSellerHeaders,
+    body: {
+      location_id: otherSellerLocations[0].id,
+      items: secondDetail.items.map(({ id, quantity }) => ({ id, quantity })),
+    },
+  },
+  201,
+);
+assert.deepEqual(await inventoryForSecondOrder(), {
+  stock: before.stock - 1,
+  reserved: before.reserved - 1,
+});
 const cancel = () =>
   expectStatus(cancelPath(secondOrder.id), cancelRequest(otherSellerHeaders), 200);
 const attempts = await Promise.all([cancel(), cancel()]);

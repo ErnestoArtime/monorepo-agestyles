@@ -97,9 +97,16 @@ test("the reviewed proof says whether an accepted order was paid", () => {
   assert.equal(orderPaymentStatus("refunded", "verified").label, "Reembolsado");
 });
 
-test("only unpaid orders without preparation and open proofs offer cancellation", () => {
+test("only unpaid orders without dispatch or open proofs offer cancellation", () => {
   const pending = { ...order, fulfillment_status: "not_fulfilled" };
   assert(canCancelOrder(pending));
+  assert(
+    canCancelOrder({
+      ...pending,
+      fulfillment_status: "fulfilled",
+      fulfillments: [shipment("first", "one", 1)],
+    }),
+  );
   assert(canCancelOrder({ ...pending, proof: "rejected" }));
   for (const change of [
     { status: "canceled" },
@@ -111,7 +118,8 @@ test("only unpaid orders without preparation and open proofs offer cancellation"
     { payment_status: "partially_captured" },
     { payment_status: undefined },
     { fulfillment_status: "partially_shipped" },
-    { fulfillments: [shipment("first", "one", 1)] },
+    { fulfillments: [shipment("first", "one", 1, { shipped_at: delivered })] },
+    { fulfillments: [shipment("first", "one", 1, { delivered_at: delivered })] },
   ])
     assert.equal(canCancelOrder({ ...pending, ...change }), false);
   assert.equal(orderPaymentStatus("authorized", undefined, "canceled").label, "Cancelado");

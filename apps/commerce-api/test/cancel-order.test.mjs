@@ -6,6 +6,11 @@ import { ContainerRegistrationKeys, MedusaError, Modules } from "@medusajs/frame
 const hooks = registerHooks({
   resolve(specifier, context, next) {
     if (specifier.endsWith("/order-lock")) return next(specifier + ".ts", context);
+    if (specifier.endsWith("/cancel-order-fulfillment"))
+      return {
+        shortCircuit: true,
+        url: "data:text/javascript,export const cancelOrderFulfillmentWorkflow=scope=>scope.undo",
+      };
     if (specifier === "@medusajs/medusa/core-flows") {
       return {
         shortCircuit: true,
@@ -154,6 +159,59 @@ test("proofs, active fulfillments and any capture on the order or cart prevent c
     },
   ]) {
     const data = fixture();
+    change(data);
+    await assert.rejects(data.submit(), { type: MedusaError.Types.NOT_ALLOWED });
+    assert.deepEqual(data.calls, []);
+  }
+});
+
+function prepared() {
+  const data = fixture();
+  data.rows.stock_location_seller = [{ stock_location_id: "warehouse" }];
+  data.order.items = [
+    {
+      id: "line",
+      offer: {
+        seller_id: "shop_a",
+        inventory_item_link: [
+          { inventory_item: { id: "unit", location_levels: [{ location_id: "warehouse" }] } },
+        ],
+      },
+    },
+  ];
+  data.order.fulfillments = [
+    {
+      id: "parcel",
+      location_id: "warehouse",
+      items: [{ line_item_id: "line", inventory_item_id: "unit" }],
+    },
+  ];
+  data.req.scope.undo = {
+    async run({ input }) {
+      data.calls.push(input);
+      data.order.fulfillments[0].canceled_at = new Date();
+    },
+  };
+  return data;
+}
+test("undo preparation once before releasing the order reservations", async () => {
+  const data = prepared();
+  await Promise.all([data.submit(), data.submit()]);
+  assert.deepEqual(data.calls, [
+    { order_id: "order_a", fulfillment_id: "parcel" },
+    { order_id: "order_a", canceled_by: "shop_a" },
+  ]);
+});
+test("reject dispatched, unlinked, paid or foreign preparations before undoing anything", async () => {
+  for (const change of [
+    (d) => (d.order.fulfillments[0].shipped_at = new Date()),
+    (d) => (d.order.fulfillments[0].delivered_at = new Date()),
+    (d) => (d.order.fulfillments[0].items[0].inventory_item_id = "other"),
+    (d) => (d.order.items[0].offer.seller_id = "shop_b"),
+    (d) => (d.rows.stock_location_seller = []),
+    (d) => d.proofs.push({ status: "verified" }),
+  ]) {
+    const data = prepared();
     change(data);
     await assert.rejects(data.submit(), { type: MedusaError.Types.NOT_ALLOWED });
     assert.deepEqual(data.calls, []);

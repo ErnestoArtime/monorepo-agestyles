@@ -1,5 +1,6 @@
 import type { AuthenticatedMedusaRequest, MedusaResponse } from "@medusajs/framework/http";
 import { ContainerRegistrationKeys, MedusaError } from "@medusajs/framework/utils";
+import { cancelOrderFulfillmentWorkflow } from "@mercurjs/core/workflows/order/workflows/cancel-order-fulfillment";
 import { cancelOrderWorkflow } from "@medusajs/medusa/core-flows";
 import type { ManualPaymentsService } from "@agestyles/manual-payments";
 import { withOrderLock } from "../../../../../../lib/order-lock";
@@ -27,7 +28,23 @@ type Order = {
   id: string;
   status: string;
   metadata?: { pos_payment_method?: string } | null;
-  fulfillments?: { canceled_at?: string | Date | null }[];
+  items?: {
+    id: string;
+    offer?: {
+      seller_id: string;
+      inventory_item_link?: {
+        inventory_item?: { id: string; location_levels?: { location_id: string }[] };
+      }[];
+    };
+  }[];
+  fulfillments?: {
+    id: string;
+    location_id: string;
+    canceled_at?: string | Date | null;
+    shipped_at?: string | Date | null;
+    delivered_at?: string | Date | null;
+    items?: { line_item_id: string; inventory_item_id: string }[];
+  }[];
   payment_collections?: Collection[];
   cart?: {
     payment_collection?: Collection | null;
@@ -96,6 +113,15 @@ export async function POST(req: SellerRequest, res: MedusaResponse) {
         "cart.metadata",
         "fulfillments.id",
         "fulfillments.canceled_at",
+        "fulfillments.shipped_at",
+        "fulfillments.delivered_at",
+        "fulfillments.location_id",
+        "fulfillments.items.line_item_id",
+        "fulfillments.items.inventory_item_id",
+        "items.id",
+        "items.offer.seller_id",
+        "items.offer.inventory_item_link.inventory_item.id",
+        "items.offer.inventory_item_link.inventory_item.location_levels.location_id",
         ...collectionFields.map((field) => "payment_collections." + field),
         ...collectionFields.map((field) => "cart.payment_collection." + field),
       ],
@@ -104,15 +130,16 @@ export async function POST(req: SellerRequest, res: MedusaResponse) {
     const order = data[0] as unknown as Order | undefined;
     if (!order) notFound();
     if (order.status === "canceled") return false;
+    const active = (order.fulfillments ?? []).filter((f) => !f.canceled_at);
     if (
       order.status !== "pending" ||
       order.metadata?.pos_payment_method ||
       order.cart?.metadata?.pos_payment_method ||
-      order.fulfillments?.some((fulfillment) => !fulfillment.canceled_at)
+      active.some((f) => !f.id || f.shipped_at || f.delivered_at)
     ) {
       throw new MedusaError(
         MedusaError.Types.NOT_ALLOWED,
-        "Solo se pueden cancelar pedidos pendientes sin preparación activa.",
+        "Solo se pueden cancelar pedidos pendientes sin despachar.",
       );
     }
 
@@ -146,6 +173,48 @@ export async function POST(req: SellerRequest, res: MedusaResponse) {
           MedusaError.Types.NOT_ALLOWED,
           "No se puede cancelar un cobro compartido.",
         );
+      }
+    }
+
+    if (active.length) {
+      // Mercur skips stock compensation silently if a line lost its offer link.
+      // Validate every parcel before undoing the first one.
+      const { data: locations } = await query.graph({
+        entity: "stock_location_seller",
+        fields: ["stock_location_id"],
+        filters: { seller_id: sellerId },
+      });
+      for (const parcel of active) {
+        if (
+          !parcel.location_id ||
+          !locations.some((l) => l.stock_location_id === parcel.location_id) ||
+          !parcel.items?.length ||
+          !parcel.items.every((item) => {
+            const offer = order.items?.find((line) => line.id === item.line_item_id)?.offer;
+            return (
+              !!item.inventory_item_id &&
+              offer?.seller_id === sellerId &&
+              offer.inventory_item_link?.some(
+                (link) =>
+                  link.inventory_item?.id === item.inventory_item_id &&
+                  link.inventory_item.location_levels?.some(
+                    (level) => level.location_id === parcel.location_id,
+                  ),
+              )
+            );
+          })
+        )
+          throw new MedusaError(
+            MedusaError.Types.NOT_ALLOWED,
+            "Comprueba la oferta y el almacén antes de deshacer la preparación.",
+          );
+      }
+      // Each completed reversal restores the reservation. A retry skips already
+      // canceled parcels and the order workflow releases all remaining reservations.
+      for (const parcel of active) {
+        await cancelOrderFulfillmentWorkflow(req.scope).run({
+          input: { order_id: orderId, fulfillment_id: parcel.id },
+        });
       }
     }
 
