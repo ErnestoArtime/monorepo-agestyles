@@ -38,8 +38,8 @@ Estados: `pendiente` · `en curso` · `bloqueada` · `hecha · revisión pendien
 
 | ID | Tarea | Responsable | Estado | Siguiente paso |
 |---|---|---|---|---|
-| AG-187 | Revisar filtros, historial y exportación de ventas | codex | en curso (27 dic 2026 UTC) | Informes de Negocio, sales-commissions y rutas de ventas. Pruebas aisladas. |
-| AG-181 | Auditoría de productos, inventario y ventas manuales | codex | en curso · CI y revisión cruzada pendientes (27 dic 2026 UTC) | `9256a5b` y `47e52ff`. Compensación al fallar comisiones, existencias por almacén, variantes sin oferta, precios y ediciones desactualizadas. Pasan 157 pruebas de Negocio y API, pruebas de comisiones, tipos y lint locales. Sin publicar. |
+| AG-187 | Revisar filtros, historial y exportación de ventas | codex | en curso · CI y revisión pendientes (27 dic 2026 UTC) | `fdef5e8`. Informes de cobros, historial paginado, alcance de filtros, límites y adjunto CSV. 163 pruebas, comisiones, tipos y lint locales correctos. Sin publicar. |
+| AG-181 | Auditoría de productos, inventario y ventas manuales | codex | hecha · CI verde #641 · revisión cruzada pendiente (27 dic 2026 UTC) | `9256a5b` y `47e52ff`. Compensación al fallar comisiones, existencias por almacén, variantes sin oferta, precios y ediciones desactualizadas. Pasan 157 pruebas de Negocio y API, pruebas de comisiones, tipos y lint locales. Sin publicar. |
 | AG-182 | Avisos y confirmaciones propios en vez del diálogo gris de Android | claude | hecha, sin publicar (27 dic 2026 UTC); recorrido en Android con AG-186 | `packages/ui-native` (diálogos) y las confirmaciones de Negocio. |
 | AG-183 | Rediseñar Codificadores para el móvil | claude | hecha, sin publicar (27 dic 2026 UTC); recorrido en Android con AG-186 | `apps/business-app/app/admin/codificadores.tsx`. |
 | AG-184 | «Agotados y avisos» en cada tienda, solo con sus productos | claude | hecha, sin publicar (27 dic 2026 UTC); recorrido en Android con AG-186 | `restock-alerts` en la API, pasarela y pantalla de Negocio. |

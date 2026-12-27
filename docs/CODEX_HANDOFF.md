@@ -3479,3 +3479,10 @@ Android 14 (API 34) con las APK x86_64 de este código y API de laboratorio. Com
   producto hasta que una lo desactive. **Al publicar: API con migración y las dos pasarelas.**
 - **Menú (AG-185).** Con tienda y administración, el menú enseña una de las dos y lo dice arriba; en el móvil la
   barra de administración es azul noche y la de tienda lleva el nombre de la tienda.
+
+## 27 dic 2026 UTC · AG-187 · Codex
+
+- Confirmada CI de AG-181 en [#641](https://github.com/ErnestoArtime/monorepo-agestyles/actions/runs/52065896384). Revisión cruzada pendiente.
+- `fdef5e8` corrige el informe de Comisiones de Negocio. Cuenta solo ventas cobradas, incluye el primer día completo por defecto y separa el historial personal del de la tienda. Páginas de 20 en ambos, reintento de consultas y reinicio al cambiar de tienda. Informe, historial y CSV respetan filtros de gestor, tienda, origen y pago.
+- El CSV conserva los estados y distingue «Venta directa». Rechaza exportaciones de más de 5.000 ventas para evitar entregar datos incompletos. El informe indica si supera 10.000 cobros. En móvil se comparte un archivo de ventas o movimientos mediante Expo Sharing, con texto como alternativa si no está disponible.
+- Pasaron 163 pruebas con `node --test --test-concurrency=2 apps/{business-app,commerce-api}/test/*.test.mjs`, build, test y typecheck de sales-commissions, ESLint y git diff --check. Typecheck de Negocio tras regenerar rutas locales de Expo y `node_modules/.bin/tsc --noEmit -p apps/commerce-api` tras recompilar restock-alerts. Pruebas de rutas con servicios en memoria y del adjunto con módulos nativos simulados. Sin pruebas físicas ni cambios en producción. Pendientes CI y revisión.
