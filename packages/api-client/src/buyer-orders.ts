@@ -3,6 +3,18 @@ import type { BuyerOrderGroup, BuyerOrderGroupDetail } from "@agestyles/domain/b
 
 export type { BuyerOrderGroup, BuyerOrderGroupDetail } from "@agestyles/domain/buyer-orders";
 
+/**
+ * Mercur aggregates stored summaries for the group. Medusa recalculates each order's
+ * total with returns and discounts already applied, as shown in the store breakdown.
+ */
+export function activeTotal(group: Pick<BuyerOrderGroup, "orders" | "total">) {
+  if (!group.orders.length) return group.total;
+  return group.orders.reduce(
+    (sum, order) => (order.status === "canceled" ? sum : sum + Number(order.total)),
+    0,
+  );
+}
+
 type BuyerOrderGroupList = {
   order_groups: BuyerOrderGroup[];
   count: number;

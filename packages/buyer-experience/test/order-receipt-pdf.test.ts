@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import type { BuyerOrderGroupDetail } from "@agestyles/api-client/buyer-orders";
+import { activeTotal, type BuyerOrderGroupDetail } from "@agestyles/api-client/buyer-orders";
 import { createOrderReceiptPdf } from "../src/lib/order-receipt-pdf.ts";
 
 const group: BuyerOrderGroupDetail = {
@@ -49,6 +49,32 @@ test("shop receipt contains two real sellers and clear non-payment label", () =>
   assert.doesNotMatch(pdf, /example\.test|000999888|private|not_paid/);
   assert.throws(() => createOrderReceiptPdf(group, "og_different"), /no disponible/);
 });
+test("the summary and receipt use the stores' current totals after a return", () => {
+  const [first, second] = group.orders;
+  const partial = {
+    ...group,
+    orders: [{ ...first, total: 5, items: [{ ...first.items[0], total: 5 }] }, second],
+  };
+  assert.equal(activeTotal(partial), 21);
+  const pdf = createOrderReceiptPdf(partial, group.id);
+  assert.match(pdf, /Total de la tienda: 5,00 USD/);
+  assert.match(pdf, /Total del pedido: 21,00 USD/);
+  assert.doesNotMatch(pdf, /Total del pedido: 26,00 USD/);
+
+  const returned = {
+    ...group,
+    orders: [
+      { ...first, total: 0, items: [{ ...first.items[0], total: 0 }] },
+      { ...second, status: "canceled" },
+    ],
+  };
+  assert.equal(activeTotal(returned), 0);
+  const zero = createOrderReceiptPdf(returned, group.id);
+  assert.match(zero, /Pedido cancelado/);
+  assert.match(zero, /Total del pedido: 0,00 USD/);
+  assert.doesNotMatch(zero, /Total de la tienda: 16,00 USD/);
+});
+
 test("lots of lines produce several valid page offsets and retain the last line", () => {
   const long = {
     ...group,

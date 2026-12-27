@@ -1,4 +1,4 @@
-import type { BuyerOrderGroupDetail } from "@agestyles/api-client/buyer-orders";
+import { activeTotal, type BuyerOrderGroupDetail } from "@agestyles/api-client/buyer-orders";
 
 type Row = { text: string; strong?: boolean };
 const acknowledgment = "No es factura ni comprobante de pago.";
@@ -98,12 +98,17 @@ export function createOrderReceiptPdf(group: BuyerOrderGroupDetail, expectedId: 
           amount(item.total, order.currency_code),
       );
     }
-    add("Total de la tienda: " + amount(order.total, order.currency_code), true);
+    add(
+      order.status === "canceled"
+        ? "Pedido cancelado"
+        : "Total de la tienda: " + amount(order.total, order.currency_code),
+      true,
+    );
     add("");
   }
   const currency = group.orders[0]?.currency_code;
   if (currency && group.orders.every((order) => order.currency_code === currency)) {
-    add("Total del pedido: " + amount(group.total, currency), true);
+    add("Total del pedido: " + amount(activeTotal(group), currency), true);
   }
   const reference = printable(group.display_id ?? group.id);
   const idLine = "Referencia: " + reference;
