@@ -38,6 +38,7 @@ Estados: `pendiente` · `en curso` · `bloqueada` · `hecha · revisión pendien
 
 | ID | Tarea | Responsable | Estado | Siguiente paso |
 |---|---|---|---|---|
+| AG-176 | Acciones de la foto como iconos en la vista rápida de Negocio | claude | hecha · sin publicar (27 dic 2026 UTC) | Pedido por Ernesto. Editar, descargar y compartir sobre la foto. Llega con OTA de Negocio 1.6.0 y web cuando se autorice. |
 | AG-175 | Probar Tienda y Negocio en emulador y proponer mejoras | claude | en curso (27 dic 2026 UTC) | Laboratorio aislado en `agestyles-testers`, sin cambios de código ni producción. Entregar lista de fallos y propuestas. |
 | AG-174 | Revisar instalación Android y sincronizar Descargas de Negocio | codex, claude | bloqueada · decide: usuario (27 dic 2026 UTC) | Página general sincronizada en `4b76da7` y verificada. La 1.6.0 se instala encima de la 1.5.1 en Android 14 virtual. Falta abrirla en el teléfono de Ernesto: el emulador no puede ejecutar la APK ARM64. |
 | AG-173 | Publicar AG-172 y APK de Negocio | codex | publicada · revisión pendiente (27 dic 2026 UTC) | API `0d68d01` y web `c07ec28` verificadas. APK 1.6.0 (17) firmada y verificada por HTTPS. Tarjeta de descargas `4b76da7` sincronizada (AG-174). Falta prueba en el teléfono. |

@@ -706,18 +706,11 @@ export default function ProductsScreen() {
                         disabled
                         onChange={setMediaUpdate}
                         onBusy={setMediaBusy}
+                        onEdit={canEdit ? () => beginEdit(item) : undefined}
                       />
                       <Text style={item.description ? styles.descriptionText : styles.readOnlyNote}>
                         {item.description || "Sin descripción."}
                       </Text>
-                      {canEdit ? (
-                        <Button
-                          icon="sliders"
-                          variant="secondary"
-                          title="Editar datos y fotos"
-                          onPress={() => beginEdit(item)}
-                        />
-                      ) : null}
                     </>
                   )}
                   {!editing && (

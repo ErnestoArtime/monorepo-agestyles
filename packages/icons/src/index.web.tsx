@@ -28,6 +28,7 @@ import Monitor from "lucide-react/icons/monitor";
 import Moon from "lucide-react/icons/moon";
 import MoreHorizontal from "lucide-react/icons/ellipsis";
 import Package from "lucide-react/icons/package";
+import Pencil from "lucide-react/icons/pencil";
 import Phone from "lucide-react/icons/phone";
 import Plus from "lucide-react/icons/plus";
 import RefreshCw from "lucide-react/icons/refresh-cw";
@@ -80,6 +81,7 @@ const glyphs = {
   moon: Moon,
   more: MoreHorizontal,
   package: Package,
+  edit: Pencil,
   phone: Phone,
   plus: Plus,
   refresh: RefreshCw,

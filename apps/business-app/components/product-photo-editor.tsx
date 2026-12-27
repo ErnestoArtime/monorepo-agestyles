@@ -3,7 +3,9 @@ import * as ImagePicker from "expo-image-picker";
 import { useEffect, useRef, useState } from "react";
 import { Image, Platform, Pressable, StyleSheet, Text, View } from "react-native";
 import { mediaVariant } from "@agestyles/api-client/media";
+import { palette } from "@agestyles/design-tokens";
 import { photoAction } from "../lib/photo-action";
+import { Icon } from "@agestyles/icons";
 import { Button } from "@agestyles/ui-native";
 import { useBusiness } from "../context/business-context";
 import { useBusinessTheme } from "../hooks/use-business-theme";
@@ -25,6 +27,8 @@ type Props = {
   limit?: number | null;
   onChange: (update: ProductMediaUpdate) => void;
   onBusy: (busy: boolean) => void;
+  /** Quick view: opens the product editor from the photo. */
+  onEdit?: () => void;
 };
 
 export function ProductPhotoEditor({
@@ -35,6 +39,7 @@ export function ProductPhotoEditor({
   onBusy,
   preview,
   thumbnail,
+  onEdit,
 }: Props) {
   const { request, upload, offline } = useBusiness();
   const theme = useBusinessTheme();
@@ -165,12 +170,46 @@ export function ProductPhotoEditor({
     <View style={[styles.section, { borderColor: theme.border }]}>
       {current ? (
         <>
-          <Image
-            source={{ uri: mediaVariant(current, 800) }}
-            resizeMode="contain"
-            style={{ width: "100%", height: preview ? 235 : 210 }}
-            accessibilityLabel="Foto del producto"
-          />
+          <View style={[styles.photo, { maxWidth: preview ? 320 : 240 }]}>
+            <Image
+              source={{ uri: mediaVariant(current, 800) }}
+              resizeMode="contain"
+              style={StyleSheet.absoluteFill}
+              accessibilityLabel="Foto del producto"
+            />
+            <View style={styles.photoActions}>
+              {[
+                ...(onEdit
+                  ? [{ icon: "edit" as const, label: "Editar datos y fotos", onPress: onEdit }]
+                  : []),
+                {
+                  icon: "arrowDown" as const,
+                  label: "Descargar foto",
+                  onPress: () => void act("download"),
+                },
+                {
+                  icon: "share" as const,
+                  label: "Compartir foto",
+                  onPress: () => void act("share"),
+                },
+              ].map(({ icon, label, onPress }) => (
+                <Pressable
+                  key={icon}
+                  onPress={onPress}
+                  disabled={working}
+                  accessibilityRole="button"
+                  accessibilityLabel={label}
+                  accessibilityState={{ disabled: working }}
+                  style={({ pressed }) => [
+                    styles.photoAction,
+                    (pressed || working) && { opacity: 0.6 },
+                  ]}
+                >
+                  <Icon name={icon} size={20} color={palette.white} />
+                </Pressable>
+              ))}
+            </View>
+          </View>
           {photos.length > 1 && (
             <View style={styles.grid}>
               {photos.map(({ url }, i) => (
@@ -198,18 +237,6 @@ export function ProductPhotoEditor({
               ))}
             </View>
           )}
-          <View style={styles.grid}>
-            {(["download", "share"] as const).map((action) => (
-              <View key={action} style={{ flex: 1, minWidth: 112 }}>
-                <Button
-                  variant="secondary"
-                  disabled={working}
-                  title={action === "share" ? "Compartir" : "Descargar"}
-                  onPress={() => void act(action)}
-                />
-              </View>
-            ))}
-          </View>
           {message && (
             <Text accessibilityRole="alert" style={{ color: theme.text }}>
               {message}
@@ -221,6 +248,9 @@ export function ProductPhotoEditor({
           <Text style={{ color: theme.muted }}>{original ? "Sin fotos" : "Cargando fotos…"}</Text>
         )
       )}
+      {!current && onEdit ? (
+        <Button title="Editar datos y fotos" icon="edit" variant="secondary" onPress={onEdit} />
+      ) : null}
       {!preview && (
         <Text style={[styles.heading, { color: theme.text }]}>
           Fotos{original ? ` (${photos.length})` : ""}
@@ -294,5 +324,22 @@ export function ProductPhotoEditor({
 const styles = StyleSheet.create({
   section: { gap: 10, borderTopWidth: 1, paddingTop: 12 },
   heading: { fontSize: 15, fontWeight: "700" },
+  photo: {
+    width: "100%",
+    aspectRatio: 1,
+    alignSelf: "center",
+    borderRadius: 14,
+    overflow: "hidden",
+  },
+  photoActions: { position: "absolute", right: 8, bottom: 8, flexDirection: "row", gap: 8 },
+  // Dark disc in both themes: the icons sit on photos of any colour.
+  photoAction: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: "rgba(0, 0, 0, 0.62)",
+  },
   grid: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
 });
