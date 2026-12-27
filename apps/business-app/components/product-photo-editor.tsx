@@ -1,11 +1,19 @@
 import { manipulateAsync, SaveFormat } from "expo-image-manipulator";
 import * as ImagePicker from "expo-image-picker";
 import { useEffect, useRef, useState } from "react";
-import { Image, Platform, Pressable, StyleSheet, Text, View } from "react-native";
+import {
+  ActivityIndicator,
+  Image,
+  Platform,
+  Pressable,
+  StyleSheet,
+  Text,
+  View,
+} from "react-native";
 import { mediaVariant } from "@agestyles/api-client/media";
 import { palette } from "@agestyles/design-tokens";
 import { photoAction } from "../lib/photo-action";
-import { Icon } from "@agestyles/icons";
+import { Icon, type IconName } from "@agestyles/icons";
 import { Button } from "@agestyles/ui-native";
 import { useBusiness } from "../context/business-context";
 import { useBusinessTheme } from "../hooks/use-business-theme";
@@ -166,96 +174,138 @@ export function ProductPhotoEditor({
     }
   }
 
+  const isCover = current === photos[0]?.url;
+  const actions: { icon: IconName; label: string; onPress: () => void }[] = current
+    ? [
+        ...(onEdit ? [{ icon: "edit" as const, label: "Editar producto", onPress: onEdit }] : []),
+        {
+          icon: "arrowDown" as const,
+          label: "Descargar foto",
+          onPress: () => void act("download"),
+        },
+        { icon: "share" as const, label: "Compartir foto", onPress: () => void act("share") },
+        ...(!preview && original
+          ? [
+              {
+                icon: "trash" as const,
+                label: "Quitar foto",
+                onPress: () => {
+                  apply(photos.filter((photo) => photo.url !== current));
+                  select("");
+                  setMessage("");
+                },
+              },
+            ]
+          : []),
+      ]
+    : [];
+
   return (
-    <View style={[styles.section, { borderColor: theme.border }]}>
+    <View style={styles.section}>
       {current ? (
-        <>
-          <View style={[styles.photo, { maxWidth: preview ? 320 : 240 }]}>
-            <Image
-              source={{ uri: mediaVariant(current, 800) }}
-              resizeMode="contain"
-              style={StyleSheet.absoluteFill}
-              accessibilityLabel="Foto del producto"
-            />
-            <View style={styles.photoActions}>
-              {[
-                ...(onEdit
-                  ? [{ icon: "edit" as const, label: "Editar datos y fotos", onPress: onEdit }]
-                  : []),
-                {
-                  icon: "arrowDown" as const,
-                  label: "Descargar foto",
-                  onPress: () => void act("download"),
-                },
-                {
-                  icon: "share" as const,
-                  label: "Compartir foto",
-                  onPress: () => void act("share"),
-                },
-              ].map(({ icon, label, onPress }) => (
+        <View style={styles.photo}>
+          <Image
+            source={{ uri: mediaVariant(current, 800) }}
+            resizeMode="contain"
+            style={StyleSheet.absoluteFill}
+            accessibilityLabel="Foto del producto"
+          />
+          {!preview && original ? (
+            <Pressable
+              onPress={() =>
+                apply([
+                  ...photos.filter((photo) => photo.url === current),
+                  ...photos.filter((photo) => photo.url !== current),
+                ])
+              }
+              disabled={isCover || locked}
+              accessibilityRole="button"
+              accessibilityState={{ disabled: isCover || locked, selected: isCover }}
+              style={styles.cover}
+            >
+              {isCover ? <Icon name="check" size={16} color={palette.white} /> : null}
+              <Text style={styles.coverText}>{isCover ? "Portada" : "Usar de portada"}</Text>
+            </Pressable>
+          ) : null}
+          <View style={styles.photoActions}>
+            {actions.map(({ icon, label, onPress }) => {
+              const inactive = working || (icon === "trash" && locked);
+              return (
                 <Pressable
                   key={icon}
                   onPress={onPress}
-                  disabled={working}
+                  disabled={inactive}
                   accessibilityRole="button"
                   accessibilityLabel={label}
-                  accessibilityState={{ disabled: working }}
+                  accessibilityState={{ disabled: inactive }}
                   style={({ pressed }) => [
                     styles.photoAction,
-                    (pressed || working) && { opacity: 0.6 },
+                    (pressed || inactive) && { opacity: 0.6 },
                   ]}
                 >
                   <Icon name={icon} size={20} color={palette.white} />
                 </Pressable>
-              ))}
-            </View>
+              );
+            })}
           </View>
-          {photos.length > 1 && (
-            <View style={styles.grid}>
-              {photos.map(({ url }, i) => (
-                <Pressable
-                  key={url}
-                  accessibilityRole="button"
-                  accessibilityLabel={`Ver foto ${i + 1}`}
-                  accessibilityState={{ selected: url === current }}
-                  onPress={() => {
-                    select(url);
-                    setMessage("");
-                  }}
-                  style={{
-                    padding: 2,
-                    borderWidth: 2,
-                    borderRadius: 8,
-                    borderColor: url === current ? theme.action : theme.border,
-                  }}
-                >
-                  <Image
-                    source={{ uri: mediaVariant(url, 400) }}
-                    style={{ width: 48, height: 48, borderRadius: 5 }}
-                  />
-                </Pressable>
-              ))}
-            </View>
-          )}
-          {message && (
-            <Text accessibilityRole="alert" style={{ color: theme.text }}>
-              {message}
-            </Text>
-          )}
-        </>
-      ) : (
-        !failure && (
-          <Text style={{ color: theme.muted }}>{original ? "Sin fotos" : "Cargando fotos…"}</Text>
-        )
-      )}
-      {!current && onEdit ? (
-        <Button title="Editar datos y fotos" icon="edit" variant="secondary" onPress={onEdit} />
+        </View>
+      ) : !failure ? (
+        <Text style={{ color: theme.muted }}>{original ? "Sin fotos." : "Cargando fotos…"}</Text>
       ) : null}
-      {!preview && (
-        <Text style={[styles.heading, { color: theme.text }]}>
-          Fotos{original ? ` (${photos.length})` : ""}
+      {photos.length > 1 || (!preview && original) ? (
+        <View style={styles.grid}>
+          {photos.map(({ url }, i) => (
+            <Pressable
+              key={url}
+              accessibilityRole="button"
+              accessibilityLabel={i === 0 ? "Ver foto 1, portada" : `Ver foto ${i + 1}`}
+              accessibilityState={{ selected: url === current }}
+              onPress={() => {
+                select(url);
+                setMessage("");
+              }}
+              style={[styles.thumb, { borderColor: url === current ? theme.action : theme.border }]}
+            >
+              <Image source={{ uri: mediaVariant(url, 400) }} style={styles.thumbImage} />
+            </Pressable>
+          ))}
+          {!preview ? (
+            <Pressable
+              onPress={() => void choosePhotos()}
+              disabled={locked || !canAdd}
+              accessibilityRole="button"
+              accessibilityLabel={busy ? "Subiendo fotos" : "Añadir fotos"}
+              accessibilityState={{ disabled: locked || !canAdd, busy }}
+              style={[
+                styles.thumb,
+                styles.add,
+                { borderColor: theme.action },
+                (locked || !canAdd) && { opacity: 0.45 },
+              ]}
+            >
+              {busy ? (
+                <ActivityIndicator color={theme.action} />
+              ) : (
+                <Icon name="plus" size={22} color={theme.action} />
+              )}
+            </Pressable>
+          ) : null}
+        </View>
+      ) : null}
+      {!preview && original ? (
+        <Text style={[styles.hint, { color: theme.muted }]}>
+          {offline
+            ? "Conéctate para añadir fotos."
+            : busy
+              ? "Subiendo fotos…"
+              : `${photos.length} de ${max} fotos.`}
         </Text>
-      )}
+      ) : null}
+      {message ? (
+        <Text accessibilityRole="alert" style={{ color: theme.text }}>
+          {message}
+        </Text>
+      ) : null}
       {failure ? (
         <Text accessibilityLiveRegion="polite" style={{ color: theme.text }}>
           {failure}
@@ -269,63 +319,19 @@ export function ProductPhotoEditor({
           onPress={() => setRetry((n) => n + 1)}
         />
       ) : null}
-      {!preview && original ? (
-        <>
-          <Text style={{ color: theme.text }}>
-            Elige la portada y añade o quita fotos. Los cambios se envían a revisión al guardar.
-          </Text>
-          {current && (
-            <View style={styles.grid}>
-              {current === photos[0]?.url ? (
-                <Text style={{ color: theme.text, alignSelf: "center" }}>Foto de portada</Text>
-              ) : (
-                <Button
-                  title="Usar de portada"
-                  variant="secondary"
-                  disabled={locked}
-                  onPress={() =>
-                    apply([
-                      ...photos.filter((photo) => photo.url === current),
-                      ...photos.filter((photo) => photo.url !== current),
-                    ])
-                  }
-                />
-              )}
-              <Button
-                title="Quitar foto"
-                variant="secondary"
-                disabled={locked}
-                onPress={() => {
-                  apply(photos.filter((photo) => photo.url !== current));
-                  select("");
-                  setMessage("");
-                }}
-              />
-            </View>
-          )}
-          <Button
-            title={busy ? "Subiendo fotos…" : "Añadir fotos"}
-            icon="plus"
-            variant="secondary"
-            onPress={() => void choosePhotos()}
-            disabled={locked || !canAdd}
-          />
-          {!canAdd ? (
-            <Text style={{ color: theme.text }}>
-              {offline ? "Conéctate para añadir fotos." : `Límite para añadir: ${max} fotos.`}
-            </Text>
-          ) : null}
-        </>
+      {!current && onEdit ? (
+        <Button title="Editar producto" icon="edit" variant="secondary" onPress={onEdit} />
       ) : null}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  section: { gap: 10, borderTopWidth: 1, paddingTop: 12 },
-  heading: { fontSize: 15, fontWeight: "700" },
+  section: { gap: 10 },
+  hint: { fontSize: 13, lineHeight: 18 },
   photo: {
     width: "100%",
+    maxWidth: 320,
     aspectRatio: 1,
     alignSelf: "center",
     borderRadius: 14,
@@ -341,5 +347,21 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     backgroundColor: "rgba(0, 0, 0, 0.62)",
   },
+  cover: {
+    position: "absolute",
+    left: 8,
+    top: 8,
+    minHeight: 44,
+    paddingHorizontal: 14,
+    borderRadius: 22,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    backgroundColor: "rgba(0, 0, 0, 0.62)",
+  },
+  coverText: { color: palette.white, fontSize: 13, fontWeight: "600" },
   grid: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
+  thumb: { width: 56, height: 56, padding: 2, borderWidth: 2, borderRadius: 10 },
+  thumbImage: { flex: 1, borderRadius: 6 },
+  add: { borderStyle: "dashed", alignItems: "center", justifyContent: "center" },
 });

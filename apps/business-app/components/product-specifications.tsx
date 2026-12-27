@@ -1,5 +1,5 @@
 import { Button, PillGroup } from "@agestyles/ui-native";
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { StyleSheet, Text, TextInput, View } from "react-native";
 import { useBusiness } from "../context/business-context";
 import { useBusinessTheme } from "../hooks/use-business-theme";
@@ -21,64 +21,59 @@ type Response = {
 };
 
 /**
- * Características del producto según la familia de su categoría (AG-28): lo que alimenta el
- * comparador y los filtros de la Tienda. No se muestra si la categoría aún no tiene familia.
+ * Características del producto según la familia de su categoría (AG-28): lo que alimenta los
+ * filtros de la Tienda. No se muestra si la categoría aún no tiene familia. Reading shows the
+ * filled values; editing hands every change to the sheet, which saves it all together (AG-177).
  */
-export function ProductSpecifications({ productId }: { productId: string }) {
+export function ProductSpecifications({
+  productId,
+  editing,
+  disabled,
+  onChange,
+}: {
+  productId: string;
+  editing: boolean;
+  disabled: boolean;
+  onChange: (values: Record<string, string> | undefined) => void;
+}) {
   const theme = useBusinessTheme();
   const styles = createStyles(theme);
   const { request } = useBusiness();
   const [data, setData] = useState<Response | null>(null);
   const [values, setValues] = useState<Record<string, string>>({});
-  const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState("");
   const [suggesting, setSuggesting] = useState(false);
   const [suggested, setSuggested] = useState<string[]>([]);
 
-  const load = useCallback(async () => {
-    try {
-      const result = await request<Response>(
-        `/vendor/agestyles/products/${productId}/specifications`,
-      );
-      setData(result);
-      setValues(result.specifications ?? {});
-      setSuggested([]);
-    } catch {
-      setData(null);
-    }
+  useEffect(() => {
+    let current = true;
+    request<Response>(`/vendor/agestyles/products/${productId}/specifications`)
+      .then((result) => {
+        if (!current) return;
+        setData(result);
+        setValues(result.specifications ?? {});
+      })
+      .catch(() => undefined);
+    return () => {
+      current = false;
+    };
   }, [request, productId]);
 
-  useEffect(() => {
-    void load();
-  }, [load]);
-
   if (!data?.family || !data.fields.length) return null;
+  const { fields, specifications } = data;
 
-  async function save() {
-    setSaving(true);
-    setMessage("");
-    try {
-      await request(`/vendor/agestyles/products/${productId}/specifications`, "POST", {
-        specifications: values,
-      });
-      setSuggested([]);
-      setMessage("Características guardadas.");
-    } catch (cause) {
-      const text = cause instanceof Error ? cause.message : "";
-      setMessage(
-        /obligatoria|required/i.test(text)
-          ? "Faltan características obligatorias."
-          : "No se pudieron guardar las características. Revisa los valores.",
-      );
-    } finally {
-      setSaving(false);
-    }
+  function change(next: Record<string, string>) {
+    setValues(next);
+    const touched = fields.some(
+      ({ key }) => (next[key] ?? "").trim() !== (specifications[key] ?? "").trim(),
+    );
+    onChange(touched ? next : undefined);
   }
 
   /**
    * «Sugerir con IA» (AG-127) on an existing product: the server reads its name, description
    * and category. Only empty fields are filled, marked until edited; nothing is saved until
-   * «Guardar características». Uses one AI request of the month.
+   * «Guardar cambios». Uses one AI request of the month.
    */
   async function suggest() {
     setSuggesting(true);
@@ -90,7 +85,7 @@ export function ProductSpecifications({ productId }: { productId: string }) {
         { product_id: productId },
       );
       const fresh = Object.entries(result.suggestions).filter(([key]) => !values[key]?.trim());
-      setValues((current) => ({ ...current, ...Object.fromEntries(fresh) }));
+      change({ ...values, ...Object.fromEntries(fresh) });
       setSuggested((current) => [...new Set([...current, ...fresh.map(([key]) => key)])]);
       setMessage(
         fresh.length
@@ -106,48 +101,60 @@ export function ProductSpecifications({ productId }: { productId: string }) {
     }
   }
 
-  const set = (key: string, value: string) => {
-    setValues((current) => ({ ...current, [key]: value }));
-    setSuggested((current) => current.filter((item) => item !== key));
-  };
-  const hasEmpty = data.fields.some((field) => !values[field.key]?.trim());
+  const filled = fields.filter(({ key }) => values[key]?.trim());
+  const writable = editing && data.can_edit;
 
   return (
     <View style={styles.box}>
-      <Text style={styles.title}>Características · {data.family.name}</Text>
-      <Text style={styles.hint}>Sirven para comparar y filtrar tus productos en la Tienda.</Text>
-      <SpecificationFields
-        fields={data.fields}
-        values={values}
-        onChange={set}
-        editable={data.can_edit}
-        suggested={suggested}
-      />
-      {message ? (
-        <Text accessibilityRole="alert" style={styles.hint}>
-          {message}
-        </Text>
-      ) : null}
-      {data.can_edit ? (
-        <>
-          {hasEmpty ? (
+      <Text accessibilityRole="header" style={styles.title}>
+        Características · {data.family.name}
+      </Text>
+      {writable ? (
+        // Fields wait while the AI answers, so a value typed meanwhile is not overwritten.
+        <View style={styles.fields} pointerEvents={disabled || suggesting ? "none" : "auto"}>
+          <Text style={styles.hint}>Sirven para filtrar tus productos en la Tienda.</Text>
+          <SpecificationFields
+            fields={fields}
+            values={values}
+            onChange={(key, value) => {
+              change({ ...values, [key]: value });
+              setSuggested((current) => current.filter((item) => item !== key));
+            }}
+            suggested={suggested}
+          />
+          {message ? (
+            <Text accessibilityRole="alert" style={styles.hint}>
+              {message}
+            </Text>
+          ) : null}
+          {filled.length < fields.length ? (
             <Button
               title="Sugerir con IA"
               variant="secondary"
               loading={suggesting}
-              disabled={saving}
+              disabled={disabled}
               onPress={() => void suggest()}
             />
           ) : null}
-          <Button
-            title="Guardar características"
-            loading={saving}
-            disabled={suggesting}
-            onPress={() => void save()}
-          />
-        </>
+        </View>
       ) : (
-        <Text style={styles.hint}>Solo el propietario o la administración pueden editarlas.</Text>
+        <>
+          {filled.map(({ key, unit_symbol }) => (
+            <View key={key} style={styles.pair}>
+              <Text style={[styles.hint, styles.key]}>{key}</Text>
+              <Text style={styles.value}>
+                {values[key]}
+                {unit_symbol ? ` ${unit_symbol}` : ""}
+              </Text>
+            </View>
+          ))}
+          {!filled.length ? <Text style={styles.hint}>Sin completar.</Text> : null}
+          {editing ? (
+            <Text style={styles.hint}>
+              Solo el propietario o la administración pueden editarlas.
+            </Text>
+          ) : null}
+        </>
       )}
     </View>
   );
@@ -243,8 +250,17 @@ export function SpecificationFields({
 
 const createStyles = (theme: ReturnType<typeof useBusinessTheme>) =>
   StyleSheet.create({
-    box: { gap: 10, paddingVertical: 14 },
-    title: { color: theme.text, fontSize: 16, fontWeight: "700" },
+    box: {
+      gap: 8,
+      paddingTop: 14,
+      borderTopWidth: StyleSheet.hairlineWidth,
+      borderTopColor: theme.border,
+    },
+    fields: { gap: 12 },
+    pair: { flexDirection: "row", gap: 12, paddingVertical: 4 },
+    key: { width: "40%" },
+    value: { flex: 1, color: theme.text, fontSize: 14, lineHeight: 19 },
+    title: { color: theme.text, fontSize: 17, fontWeight: "700" },
     hint: { color: theme.muted, fontSize: 13, lineHeight: 18 },
     field: { gap: 6 },
     label: { color: theme.text, fontSize: 14, fontWeight: "600" },

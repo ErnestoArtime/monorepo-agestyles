@@ -55,6 +55,11 @@ export default defineMiddlewares({
     // `/vendor/*`, which is what authenticates the member and selects the store (AG-82).
     { matcher: /^\/vendor\/products$/, method: "POST", middlewares: [productCreateLimit] },
     { matcher: "/vendor/products/:id", method: "POST", middlewares: [productUpdateLimit] },
+    {
+      matcher: "/vendor/agestyles/products/:id/changes",
+      method: "POST",
+      middlewares: [productUpdateLimit],
+    },
     { matcher: "/vendor/sellers/:id/members", method: "POST", middlewares: [memberLimit] },
     {
       matcher: "/store/orders/:id/manual-payments",

@@ -38,6 +38,7 @@ Estados: `pendiente` · `en curso` · `bloqueada` · `hecha · revisión pendien
 
 | ID | Tarea | Responsable | Estado | Siguiente paso |
 |---|---|---|---|---|
+| AG-177 | Una sola ficha de producto para consultar y editar en Negocio | claude | en curso (27 dic 2026 UTC) | Pedido por Ernesto. `product-sheet.tsx`, ruta `vendor/agestyles/products/:id/changes` y regla de la pasarela. La API y la pasarela van antes que la OTA y la web. |
 | AG-176 | Acciones de la foto como iconos en la vista rápida de Negocio | claude | hecha · sin publicar (27 dic 2026 UTC) | Pedido por Ernesto. Editar, descargar y compartir sobre la foto. Llega con OTA de Negocio 1.6.0 y web cuando se autorice. |
 | AG-175 | Probar Tienda y Negocio en emulador y proponer mejoras | claude | en curso (27 dic 2026 UTC) | Laboratorio aislado en `agestyles-testers`, sin cambios de código ni producción. Entregar lista de fallos y propuestas. |
 | AG-174 | Revisar instalación Android y sincronizar Descargas de Negocio | codex, claude | bloqueada · decide: usuario (27 dic 2026 UTC) | Página general sincronizada en `4b76da7` y verificada. La 1.6.0 se instala encima de la 1.5.1 en Android 14 virtual. Falta abrirla en el teléfono de Ernesto: el emulador no puede ejecutar la APK ARM64. |

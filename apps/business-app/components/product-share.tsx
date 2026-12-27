@@ -1,8 +1,9 @@
 import { buildSocialPost } from "@agestyles/domain/product-copy";
-import { Button } from "@agestyles/ui-native";
+import { Icon } from "@agestyles/icons";
 import { useState } from "react";
-import { Platform, Share } from "react-native";
+import { Platform, Pressable, Share, Text } from "react-native";
 import { useBusiness } from "../context/business-context";
+import { useBusinessTheme } from "../hooks/use-business-theme";
 import type { OfferPrice } from "../lib/offer-skus";
 
 const CATALOG = "https://catalogo.eav-labs.com";
@@ -22,6 +23,7 @@ export function ProductShare({
   onNotice: (message: string) => void;
 }) {
   const { request, seller } = useBusiness();
+  const theme = useBusinessTheme();
   const [busy, setBusy] = useState(false);
   if (!product.handle) return null;
 
@@ -54,11 +56,23 @@ export function ProductShare({
   }
 
   return (
-    <Button
-      title={Platform.OS === "web" ? "Copiar texto para redes" : "Compartir en redes"}
-      variant="secondary"
-      loading={busy}
+    <Pressable
       onPress={() => void share()}
-    />
+      disabled={busy}
+      accessibilityRole="button"
+      accessibilityState={{ disabled: busy, busy }}
+      style={{
+        minHeight: 44,
+        flexDirection: "row",
+        alignItems: "center",
+        gap: 8,
+        opacity: busy ? 0.5 : 1,
+      }}
+    >
+      <Icon name="send" size={18} color={theme.action} />
+      <Text style={{ color: theme.action, fontSize: 14, fontWeight: "600" }}>
+        {Platform.OS === "web" ? "Copiar texto para redes" : "Compartir en redes"}
+      </Text>
+    </Pressable>
   );
 }
