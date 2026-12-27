@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
+  watchedResponse,
   cancelResponse,
   demandResponse,
   notifyRestocked,
@@ -43,7 +44,10 @@ function world() {
   const sent = [];
   const open = (row) => !row.notified_at && !row.canceled_at;
   const service = {
-    isWatched: async (id) => watched.some(([, product]) => product === id),
+    watchScopes: async (id) =>
+      new Map([
+        [id, new Set(watched.filter(([, product]) => product === id).map(([owner]) => owner))],
+      ]),
     watchedProductIds: async (seller) =>
       watched.filter(([owner]) => !seller || owner === seller).map(([, product]) => product),
     setWatched: async (seller, id, on) => {
@@ -79,6 +83,8 @@ function world() {
   };
   const scope = {
     resolve(name) {
+      if (name === "locking") return { execute: (_, fn) => fn() };
+      if (name === "logger") return { warn: () => {} };
       if (name === "agestylesRestockAlerts") return service;
       if (name === "agestylesNotifications")
         return { notify: async (input) => void sent.push(input) };
@@ -91,7 +97,7 @@ function world() {
       };
     },
   };
-  return { scope, products, sent, requests };
+  return { scope, products, sent, requests, service, offers };
 }
 
 test("only products chosen by a store accept requests", async () => {
@@ -138,7 +144,13 @@ test("each customer is told once, and only about the option that came back", asy
 
 test("a store sees what is sold out and how much it is wanted", async () => {
   const { scope } = world();
-  assert.deepEqual((await demandResponse(scope, OWN, new Set([S, ONE]))).products, []);
+  assert.deepEqual((await demandResponse(scope, OWN, new Set([S, M, ONE]))).products, []);
+  const partial = await demandResponse(scope, OWN, new Set([S, ONE]));
+  assert.deepEqual(
+    partial.products.map((row) => [row.id, row.sold_out, row.sold_out_options]),
+    [[SHIRT, false, ["M"]]],
+  );
+  assert.deepEqual((await demandResponse(scope, OTHER, new Set([S]))).products, []);
   await setWatchedResponse(scope, OWN, null, { product_id: HAT, enabled: true });
   for (const customer of ["cus_ana", "cus_luis"])
     await requestResponse(scope, customer, { product_id: HAT, variant_id: ONE });
@@ -214,4 +226,51 @@ test("the catalog can be sorted by name in both directions", () => {
   assert.deepEqual(titles("name_asc"), ["Árbol", "Cable 2", "Cable 10", "Zapato"]);
   assert.deepEqual(titles("name_desc"), ["Zapato", "Cable 10", "Cable 2", "Árbol"]);
   assert.equal(parseCatalogQuery({ sort: "otra" }).sort, "featured");
+});
+
+test("a shop opting into alerts only covers the sizes it actually sells", async () => {
+  const { scope, offers } = world();
+  await setWatchedResponse(scope, OTHER, null, { product_id: SHIRT, enabled: true });
+  assert.deepEqual((await watchedResponse(scope, SHIRT)).variant_ids, [S]);
+  await assert.rejects(
+    requestResponse(scope, "cus_ana", { product_id: SHIRT, variant_id: M }),
+    /no ofrece/,
+  );
+  offers.pop();
+  assert.equal((await watchedResponse(scope, SHIRT)).enabled, false);
+});
+
+test("a failure and a cancellation during a batch do not block later customers", async () => {
+  const { scope, sent, service, requests } = world();
+  await setWatchedResponse(scope, OWN, null, { product_id: SHIRT, enabled: true });
+  for (const customer of ["first", "canceled", "last"])
+    await requestResponse(scope, customer, { product_id: SHIRT, variant_id: S });
+  const pending = service.pendingRequests;
+  service.pendingRequests = async () => {
+    const rows = await pending();
+    await cancelResponse(scope, "canceled", S);
+    return rows;
+  };
+  const resolve = scope.resolve;
+  scope.resolve = (name) =>
+    name === "agestylesNotifications"
+      ? {
+          notify: async (input) => {
+            if (input.recipient_id === "first") throw new Error("temporary");
+            sent.push(input);
+          },
+        }
+      : resolve(name);
+  assert.equal(await notifyRestocked(scope, new Set([S])), 1);
+  assert.deepEqual(
+    sent.map((row) => row.recipient_id),
+    ["last"],
+  );
+  assert.equal(requests[0].notified_at, undefined);
+  scope.resolve = resolve;
+  assert.equal(await notifyRestocked(scope, new Set([S])), 1);
+  assert.deepEqual(
+    sent.map((row) => row.recipient_id),
+    ["last", "first"],
+  );
 });

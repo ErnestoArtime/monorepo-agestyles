@@ -59,7 +59,10 @@ type StoreOffer = {
 
 const TTL_MS = 60_000;
 const PAGE = 100;
-type Index = { available: CatalogCard[]; soldOut: CatalogCard[] };
+type Index = {
+  available: CatalogCard[];
+  products: { card: CatalogCard; available: StoreOffer[]; exhausted: StoreOffer[] }[];
+};
 const cache = new Map<string, { at: number; index: Promise<Index> }>();
 
 function selfUrl() {
@@ -129,6 +132,33 @@ export function catalogCardImages(product: Pick<StoreProduct, "thumbnail" | "ima
   return [...images];
 }
 
+function offerDetails(productOffers: StoreOffer[], soldOut: boolean, variantsCount: number) {
+  const prices = productOffers
+    .map((offer) => offer.calculated_price ?? offer.prices?.[0])
+    .filter(Boolean)
+    .map((price) => ({
+      amount: Number("calculated_amount" in price! ? price.calculated_amount : price!.amount),
+      currency: price!.currency_code,
+    }));
+  const cheapest = prices.sort((a, b) => a.amount - b.amount)[0];
+  const sellers = new Map(
+    productOffers.map((offer) => [
+      offer.seller_id,
+      { id: offer.seller_id, name: offer.seller?.name ?? offer.seller_id },
+    ]),
+  );
+  return {
+    price: cheapest?.amount ?? null,
+    currency_code: cheapest?.currency ?? null,
+    sellers: [...sellers.values()],
+
+    offers_count: productOffers.length,
+    direct_offer_id:
+      !soldOut && variantsCount === 1 && productOffers.length === 1 ? productOffers[0].id : null,
+    ...(soldOut ? { sold_out: true as const } : {}),
+  };
+}
+
 async function buildIndex(regionId: string, publishableKey: string): Promise<Index> {
   const [products, offers] = await Promise.all([
     fetchAll<StoreProduct>("/store/products", "products", publishableKey, {
@@ -147,38 +177,34 @@ async function buildIndex(regionId: string, publishableKey: string): Promise<Ind
     const priced = Boolean(offer.calculated_price || offer.prices?.length);
     if (!priced) continue;
     const group = offer.in_stock === false ? exhausted : available;
-    group.set(offer.product_id, [...(group.get(offer.product_id) ?? []), offer]);
+    // Keep only card data for the regional cache, never whole seller or inventory records.
+    const rows = group.get(offer.product_id) ?? [];
+    rows.push({
+      id: offer.id,
+      product_id: offer.product_id,
+      variant_id: offer.variant_id,
+      seller_id: offer.seller_id,
+      seller: offer.seller ? { id: offer.seller.id, name: offer.seller.name } : null,
+      calculated_price: offer.calculated_price,
+      prices: offer.prices?.slice(0, 1),
+    });
+    group.set(offer.product_id, rows);
   }
-  const index: Index = { available: [], soldOut: [] };
+  const index: Index = { available: [], products: [] };
   for (const product of products) {
     const soldOut = !available.has(product.id);
     // A sold-out product keeps the price and the store it had.
     const productOffers = available.get(product.id) ?? exhausted.get(product.id);
     if (!productOffers?.length) continue;
-    const prices = productOffers
-      .map((offer) => offer.calculated_price ?? offer.prices?.[0])
-      .filter(Boolean)
-      .map((price) => ({
-        amount: Number("calculated_amount" in price! ? price.calculated_amount : price!.amount),
-        currency: price!.currency_code,
-      }));
-    const cheapest = prices.sort((a, b) => a.amount - b.amount)[0];
-    const sellers = new Map(
-      productOffers.map((offer) => [
-        offer.seller_id,
-        { id: offer.seller_id, name: offer.seller?.name ?? offer.seller_id },
-      ]),
-    );
     const variantsCount = product.variants?.length ?? 0;
-    (soldOut ? index.soldOut : index.available).push({
+    const card: CatalogCard = {
       id: product.id,
       title: product.title,
       handle: product.handle ?? null,
       thumbnail: product.thumbnail ?? null,
       images: catalogCardImages(product),
       created_at: product.created_at ?? null,
-      price: cheapest?.amount ?? null,
-      currency_code: cheapest?.currency ?? null,
+
       categories: (product.categories ?? []).map((category) => ({
         id: category.id,
         name: category.name,
@@ -195,12 +221,14 @@ async function buildIndex(regionId: string, publishableKey: string): Promise<Ind
       ],
       sizes: [...new Set(attributeValues(product, /^talla/i))],
       brand: attributeValues(product, /^marca$/i)[0] ?? null,
-      sellers: [...sellers.values()],
       variants_count: variantsCount,
-      offers_count: productOffers.length,
-      direct_offer_id:
-        !soldOut && variantsCount === 1 && productOffers.length === 1 ? productOffers[0].id : null,
-      ...(soldOut ? { sold_out: true as const } : {}),
+      ...offerDetails(productOffers, soldOut, variantsCount),
+    };
+    if (!soldOut) index.available.push(card);
+    index.products.push({
+      card,
+      available: available.get(product.id) ?? [],
+      exhausted: exhausted.get(product.id) ?? [],
     });
   }
   return index;
@@ -225,14 +253,34 @@ export async function catalogIndex(
   return (await cachedIndex(regionId, publishableKey)).available;
 }
 
-/** The same, plus the sold-out products the administration keeps on show (AG-164). */
+/** Apply each shop's restock choice after caching. A shop may be out of stock while another still sells. */
 export async function catalogWithSoldOut(
   regionId: string,
   publishableKey: string,
-  shown: Set<string>,
+  shown: Map<string, Set<string | null>>,
+  sellerId?: string,
 ): Promise<CatalogCard[]> {
-  const { available, soldOut } = await cachedIndex(regionId, publishableKey);
-  return shown.size ? [...available, ...soldOut.filter((card) => shown.has(card.id))] : available;
+  const index = await cachedIndex(regionId, publishableKey);
+  if (!sellerId && !shown.size) return index.available;
+  const cards: CatalogCard[] = [];
+  for (const { card, available, exhausted } of index.products) {
+    if (!sellerId && available.length) {
+      cards.push(card);
+      continue;
+    }
+    const local = available.filter((offer) => offer.seller_id === sellerId);
+    const sellers = shown.get(card.id);
+    const offers = local.length
+      ? local
+      : exhausted.filter(
+          (offer) =>
+            (!sellerId || sellerId === offer.seller_id) &&
+            (sellers?.has(null) || sellers?.has(offer.seller_id)),
+        );
+    if (offers.length)
+      cards.push({ ...card, ...offerDetails(offers, !local.length, card.variants_count) });
+  }
+  return cards;
 }
 
 /**

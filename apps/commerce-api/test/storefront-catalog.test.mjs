@@ -3,6 +3,7 @@ import { test } from "node:test";
 import {
   catalogCardImages,
   catalogIndex,
+  catalogWithSoldOut,
   compareSizes,
   parseCatalogQuery,
   queryCatalog,
@@ -180,4 +181,55 @@ test("una búsqueda vacía de resultados muestra destacados disponibles en su or
     ).search.featured.map((p) => p.id),
     ["Mochila"],
   );
+});
+
+test("one shop's restock switch and price do not leak into another shop's catalog", async (t) => {
+  const offer = (seller_id, product_id, in_stock, amount) => ({
+    seller_id,
+    product_id,
+    in_stock,
+    id: seller_id + product_id,
+    calculated_price: { calculated_amount: amount, currency_code: "usd" },
+  });
+  t.mock.method(globalThis, "fetch", async (url) =>
+    url.pathname === "/store/products"
+      ? Response.json({
+          products: ["both", "partial"].map((id) => ({ id, title: id, variants: [{ id: "v" }] })),
+        })
+      : Response.json({
+          offers: [
+            offer("a", "both", false, 20),
+            offer("b", "both", false, 5),
+            offer("a", "partial", false, 15),
+            offer("b", "partial", true, 8),
+          ],
+        }),
+  );
+  const watches = new Map(["both", "partial"].map((id) => [id, new Set(["a"])]));
+  const read = async (seller) =>
+    (await catalogWithSoldOut("reg_shops", "pk_shops", watches, seller))
+      .map((card) => [
+        card.id,
+        card.price,
+        card.sellers.map((s) => s.id),
+        card.sold_out ?? false,
+        card.direct_offer_id,
+      ])
+      .sort();
+  assert.deepEqual(await read("b"), [["partial", 8, ["b"], false, "bpartial"]]);
+  assert.deepEqual(await read("a"), [
+    ["both", 20, ["a"], true, null],
+    ["partial", 15, ["a"], true, null],
+  ]);
+  assert.deepEqual(await read(), [
+    ["both", 20, ["a"], true, null],
+    ["partial", 8, ["b"], false, "bpartial"],
+  ]);
+  watches.clear();
+  assert.deepEqual(await read("a"), []);
+  watches.set("both", new Set([null]));
+  assert.deepEqual(await read("b"), [
+    ["both", 5, ["b"], true, null],
+    ["partial", 8, ["b"], false, "bpartial"],
+  ]);
 });

@@ -35,10 +35,10 @@ export async function GET(req: MedusaRequest, res: MedusaResponse) {
     query.seller_id && /^sel_[A-Za-z0-9]+$/.test(query.seller_id) ? query.seller_id : null;
   // If the list of kept products cannot be read, the catalog still shows what can be bought.
   const shown = await restockService(req.scope)
-    .watchedProductIds()
-    .catch(() => [] as string[]);
+    .watchScopes()
+    .catch(() => new Map<string, Set<string | null>>());
   const [cards, home, sections] = await Promise.all([
-    catalogWithSoldOut(regionId, key, new Set(shown)),
+    catalogWithSoldOut(regionId, key, shown, query.seller_id),
     sellerId ? readSellerHome(req.scope, sellerId) : readHomeContent(req.scope),
     sellerId && query.section ? readSections(req.scope, sellerId) : Promise.resolve([]),
   ]);

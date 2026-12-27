@@ -7,14 +7,14 @@ import {
 } from "@agestyles/api-client/restock-alerts";
 import { useToast } from "@agestyles/ui-native";
 import { useRouter } from "expo-router";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { buyerHref } from "../config";
 import { useCustomer } from "../context/customer-context";
 import { notificationsFetcher } from "../lib/notifications-fetcher";
 
 /**
  * «Avísame cuando vuelva» for the chosen option of a product (AG-164). Nothing is asked to the
- * server while it can be bought; `offered` is only true when the administration allows it.
+ * server while it can be bought; `offered` is only true when a store selling this option allows it.
  */
 export function useRestockAlert(
   productId: string | null,
@@ -28,43 +28,48 @@ export function useRestockAlert(
   const [offeredFor, setOfferedFor] = useState<string | null>(null);
   const [waiting, setWaiting] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
-  const wanted = soldOut ? productId : null;
+  const wanted = soldOut && productId && variantId ? variantId : null;
   const offered = Boolean(wanted && offeredFor === wanted);
-
+  const canRequest = useRef(false);
+  const generation = useRef<symbol | null>(null);
   useEffect(() => {
-    if (!wanted) return;
-    let active = true;
-    offersRestockAlert(notificationsFetcher, wanted)
-      .then((enabled) => active && setOfferedFor(enabled ? wanted : null))
-      .catch(() => active && setOfferedFor(null));
-    return () => {
-      active = false;
-    };
-  }, [wanted]);
-
-  useEffect(() => {
+    const current = Symbol();
+    generation.current = current;
+    setOfferedFor(null);
     setWaiting([]);
-    if (!offered || !customerId) return;
-    let active = true;
-    listRestockRequests(notificationsFetcher)
-      .then((list) => active && setWaiting(list.map((item) => item.variant_id)))
-      .catch(() => undefined);
+    setBusy(false);
+    if (wanted && productId) {
+      const read = async () => {
+        const enabled = await offersRestockAlert(notificationsFetcher, productId, wanted);
+        if (generation.current !== current) return;
+        const list = customerId ? await listRestockRequests(notificationsFetcher) : [];
+        if (generation.current !== current) return;
+        canRequest.current = enabled;
+        setWaiting(list.map((item) => item.variant_id));
+        // A shop switching off new alerts keeps existing requests. The buyer can still cancel.
+        if (enabled || list.some((item) => item.variant_id === wanted)) setOfferedFor(wanted);
+      };
+      void read().catch(() => {
+        if (generation.current === current)
+          toast.show("No se pudieron consultar los avisos de reposición.", "error");
+      });
+    }
     return () => {
-      active = false;
+      generation.current = null;
     };
-  }, [offered, customerId]);
-
+  }, [wanted, productId, customerId, toast]);
   const isWaiting = Boolean(variantId && waiting.includes(variantId));
 
   /** `beforeLeaving` closes the quick view before the sign-in page opens. */
   async function toggle(beforeLeaving?: () => void) {
-    if (!productId || !variantId || busy) return;
+    if (!offered || !productId || !variantId || busy) return;
     if (!customerId) {
       toast.show(RESTOCK_COPY.signedOut, "info");
       beforeLeaving?.();
       router.push(buyerHref("/(drawer)/(tabs)/account/login"));
       return;
     }
+    const current = generation.current;
     setBusy(true);
     try {
       const list = isWaiting
@@ -73,13 +78,16 @@ export function useRestockAlert(
             product_id: productId,
             variant_id: variantId,
           });
+      if (generation.current !== current) return;
       setWaiting(list.map((item) => item.variant_id));
+      if (isWaiting && !canRequest.current) setOfferedFor(null);
       toast.show(isWaiting ? RESTOCK_COPY.canceled : RESTOCK_COPY.asked);
     } catch (error) {
+      if (generation.current !== current) return;
       const signedOut = (error as { status?: number } | null)?.status === 401;
       toast.show(signedOut ? RESTOCK_COPY.signedOut : RESTOCK_COPY.failed, "error");
     } finally {
-      setBusy(false);
+      if (generation.current === current) setBusy(false);
     }
   }
 

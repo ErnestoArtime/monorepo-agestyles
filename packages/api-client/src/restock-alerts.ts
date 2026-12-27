@@ -8,11 +8,18 @@ export type RestockRequest = { product_id: string; variant_id: string };
 
 const base = "/store/agestyles/restock-alerts";
 
-export async function offersRestockAlert(fetcher: Fetcher, productId: string): Promise<boolean> {
-  const result = await fetcher<{ enabled: boolean }>(
+export async function offersRestockAlert(
+  fetcher: Fetcher,
+  productId: string,
+  variantId?: string,
+): Promise<boolean> {
+  const result = await fetcher<{ enabled: boolean; variant_ids?: string[] }>(
     `/store/agestyles/restock-status/${encodeURIComponent(productId)}`,
   );
-  return result.enabled === true;
+  return (
+    result.enabled === true &&
+    (!variantId || !result.variant_ids || result.variant_ids.includes(variantId))
+  );
 }
 
 export async function listRestockRequests(fetcher: Fetcher): Promise<RestockRequest[]> {

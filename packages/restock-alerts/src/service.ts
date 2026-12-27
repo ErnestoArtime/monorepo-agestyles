@@ -26,6 +26,17 @@ class RestockAlertsService extends MedusaService({ RestockWatch, RestockRequest 
     }
   }
 
+  /** Null represents a legacy marketplace-wide choice. */
+  async watchScopes(productId?: string): Promise<Map<string, Set<string | null>>> {
+    const scopes = new Map<string, Set<string | null>>();
+    for (const row of await this.watches(productId ? { product_id: productId } : {})) {
+      const sellers = scopes.get(row.product_id) ?? new Set<string | null>();
+      sellers.add(row.seller_id);
+      scopes.set(row.product_id, sellers);
+    }
+    return scopes;
+  }
+
   /** Every product some store keeps on show; with a store, only the ones that count for it. */
   async watchedProductIds(sellerId?: string): Promise<string[]> {
     const rows = (await this.watches({})).filter(

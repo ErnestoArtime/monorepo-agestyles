@@ -12,6 +12,7 @@ type Row = {
   id: string;
   title: string;
   sold_out: boolean;
+  sold_out_options?: string[];
   /** Kept on show in Tienda while it is sold out, with «Avísame cuando vuelva». */
   enabled: boolean;
   waiting: number;
@@ -22,6 +23,7 @@ type Row = {
 };
 type Filter = "sold_out" | "enabled" | "wanted";
 
+const hasShortage = (row: Row) => row.sold_out || Boolean(row.sold_out_options?.length);
 const people = (count: number) => `${count} ${count === 1 ? "persona" : "personas"}`;
 
 /**
@@ -30,9 +32,14 @@ const people = (count: number) => `${count} ${count === 1 ? "persona" : "persona
  * restock.
  */
 export default function StoreRestockScreen() {
+  const { seller } = useBusiness();
+  return <StoreRestock key={seller?.id} />;
+}
+
+function StoreRestock() {
   const theme = useBusinessTheme();
   const styles = createStyles(theme);
-  const { request, seller, member } = useBusiness();
+  const { request, member } = useBusiness();
   const mayEdit = hasPermission(member, "products", "edit");
   const [rows, setRows] = useState<Row[]>([]);
   const [filter, setFilter] = useState<Filter>("sold_out");
@@ -56,9 +63,10 @@ export default function StoreRestockScreen() {
   useEffect(() => {
     setRows([]);
     void load();
-  }, [load, seller?.id]);
+  }, [load]);
 
   async function change(row: Row, enabled: boolean) {
+    if (saving || loading) return;
     setSaving(row.id);
     setError("");
     try {
@@ -71,8 +79,8 @@ export default function StoreRestockScreen() {
       );
       setNotice(
         enabled
-          ? `«${row.title}» se verá en la Tienda como agotado, con «Avísame cuando vuelva».`
-          : `«${row.title}» ya no se verá en la Tienda mientras esté agotado.`,
+          ? `«${row.title}» tiene avisos de reposición activos en tu tienda.`
+          : `«${row.title}» ya no tiene avisos activos en tu tienda. Se mantienen las solicitudes pendientes.`,
       );
     } catch (cause) {
       setError(serverMessage(cause, "No se pudo guardar el cambio."));
@@ -84,7 +92,11 @@ export default function StoreRestockScreen() {
   const visible = useMemo(
     () =>
       rows.filter((row) =>
-        filter === "sold_out" ? row.sold_out : filter === "enabled" ? row.enabled : row.total > 0,
+        filter === "sold_out"
+          ? hasShortage(row)
+          : filter === "enabled"
+            ? row.enabled
+            : row.total > 0,
       ),
     [filter, rows],
   );
@@ -95,7 +107,9 @@ export default function StoreRestockScreen() {
       subtitle="Elige cuáles de tus productos agotados se siguen viendo en la Tienda y mira cuánta gente los espera."
       loading={loading}
       error={error}
-      onRefresh={() => void load()}
+      onRefresh={() => {
+        if (!saving && !loading) void load();
+      }}
     >
       {notice ? (
         <Text accessibilityRole="alert" style={styles.notice}>
@@ -104,14 +118,14 @@ export default function StoreRestockScreen() {
       ) : null}
       <Text style={[styles.muted, styles.intro]}>
         Al activar un producto, sigue a la vista cuando se agota y quien lo quiera puede tocar
-        «Avísame cuando vuelva». AgeStyles le avisa cuando repongas.
+        «Avísame cuando vuelva». AgeStyles le avisa cuando la opción vuelva a estar disponible.
       </Text>
       <PillGroup<Filter>
         accessibilityLabel="Mostrar"
         value={filter}
         onChange={setFilter}
         options={[
-          { value: "sold_out", label: `Agotados (${rows.filter((row) => row.sold_out).length})` },
+          { value: "sold_out", label: `Agotados (${rows.filter(hasShortage).length})` },
           { value: "enabled", label: `Con aviso (${rows.filter((row) => row.enabled).length})` },
           {
             value: "wanted",
@@ -127,8 +141,14 @@ export default function StoreRestockScreen() {
                 <Text style={styles.title}>{row.title}</Text>
                 <View style={styles.badges}>
                   <StatusBadge
-                    label={row.sold_out ? "Agotado" : "Disponible"}
-                    tone={row.sold_out ? "error" : "success"}
+                    label={
+                      row.sold_out
+                        ? "Agotado"
+                        : hasShortage(row)
+                          ? "Algunas opciones agotadas"
+                          : "Disponible"
+                    }
+                    tone={row.sold_out ? "error" : hasShortage(row) ? "warning" : "success"}
                   />
                   {row.waiting ? (
                     <StatusBadge
@@ -138,6 +158,11 @@ export default function StoreRestockScreen() {
                     />
                   ) : null}
                 </View>
+                {!row.sold_out && row.sold_out_options?.length ? (
+                  <Text style={styles.muted}>
+                    Sin stock en tu tienda · {row.sold_out_options.join(" · ")}
+                  </Text>
+                ) : null}
                 {row.variants.length > 1 ||
                 (row.variants[0] && row.variants[0].title !== "Default") ? (
                   <Text style={styles.muted}>
@@ -154,7 +179,7 @@ export default function StoreRestockScreen() {
               <AppSwitch
                 value={row.enabled}
                 onValueChange={(enabled: boolean) => void change(row, enabled)}
-                disabled={!mayEdit || saving === row.id}
+                disabled={!mayEdit || loading || !!saving}
                 accessibilityLabel={`Mostrar ${row.title} agotado con «Avísame cuando vuelva»`}
               />
             </View>

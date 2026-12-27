@@ -1,5 +1,5 @@
 import type { MedusaContainer } from "@medusajs/framework/types";
-import { ContainerRegistrationKeys, MedusaError } from "@medusajs/framework/utils";
+import { ContainerRegistrationKeys, MedusaError, Modules } from "@medusajs/framework/utils";
 import {
   AGESTYLES_NOTIFICATIONS_MODULE,
   dedupeKey,
@@ -57,7 +57,21 @@ function asInvalidData<T>(fn: () => T): T {
 export async function watchedResponse(scope: Scope, productId: unknown) {
   if (!isProductId(productId))
     throw new MedusaError(MedusaError.Types.INVALID_DATA, "Producto no válido.");
-  return { product_id: productId, enabled: await restockService(scope).isWatched(productId) };
+  const scopes = (await restockService(scope).watchScopes(productId)).get(productId);
+  const inactive = { product_id: productId, enabled: false, variant_ids: [] as string[] };
+  if (!scopes?.size) return inactive;
+  const [products, offers] = await Promise.all([
+    findProducts(scope, { id: productId, status: "published" }),
+    offeredVariants(
+      scope,
+      scopes.has(null) ? undefined : [...scopes].filter((id): id is string => id !== null),
+      productId,
+    ),
+  ]);
+  const ids = (products[0]?.variants ?? [])
+    .filter((v) => offers.get(productId)?.has(v.id))
+    .map((v) => v.id);
+  return { product_id: productId, enabled: ids.length > 0, variant_ids: ids };
 }
 
 export async function pendingResponse(scope: Scope, customerId: string) {
@@ -65,34 +79,44 @@ export async function pendingResponse(scope: Scope, customerId: string) {
   return { requests: rows.map(({ product_id, variant_id }) => ({ product_id, variant_id })) };
 }
 
+// A cancellation, a new request and an outgoing notification must agree on the same pending row.
+function withCustomerLock<T>(scope: Scope, customerId: string, run: () => Promise<T>) {
+  return scope
+    .resolve(Modules.LOCKING)
+    .execute("agestyles-restock:" + customerId, run, { timeout: 10 });
+}
+
 export async function requestResponse(scope: Scope, customerId: string, body: unknown) {
   const input = asInvalidData(() => parseRequestInput(body));
   const service = restockService(scope);
-  const [product] = (await service.isWatched(input.product_id))
-    ? await findProducts(scope, { id: input.product_id })
-    : [];
-  if (
-    product?.status !== "published" ||
-    !product.variants?.some((variant) => variant.id === input.variant_id)
-  ) {
+  const status = await watchedResponse(scope, input.product_id);
+  if (!status.variant_ids.includes(input.variant_id)) {
     throw new MedusaError(
       MedusaError.Types.NOT_FOUND,
       "Este producto no ofrece avisos de reposición.",
     );
   }
-  await service.request(customerId, input.product_id, input.variant_id);
-  return pendingResponse(scope, customerId);
+  return withCustomerLock(scope, customerId, async () => {
+    await service.request(customerId, input.product_id, input.variant_id);
+    return pendingResponse(scope, customerId);
+  });
 }
 
 export async function cancelResponse(scope: Scope, customerId: string, variantId: unknown) {
   if (!isVariantId(variantId))
     throw new MedusaError(MedusaError.Types.INVALID_DATA, "Opción no válida.");
-  await restockService(scope).cancel(customerId, variantId);
-  return pendingResponse(scope, customerId);
+  return withCustomerLock(scope, customerId, async () => {
+    await restockService(scope).cancel(customerId, variantId);
+    return pendingResponse(scope, customerId);
+  });
 }
 
 /** The products a store sells: the only ones it can see or change here. */
-async function offeredVariants(scope: Scope, sellerId: string, productId?: string) {
+async function offeredVariants(
+  scope: Scope,
+  sellerId: string | string[] | undefined,
+  productId?: string,
+) {
   const query = scope.resolve(ContainerRegistrationKeys.QUERY) as unknown as {
     graph(input: {
       entity: string;
@@ -103,7 +127,10 @@ async function offeredVariants(scope: Scope, sellerId: string, productId?: strin
   const { data } = await query.graph({
     entity: "offer",
     fields: ["product_id", "variant_id"],
-    filters: { seller_id: sellerId, ...(productId ? { product_id: productId } : {}) },
+    filters: {
+      ...(sellerId ? { seller_id: sellerId } : {}),
+      ...(productId ? { product_id: productId } : {}),
+    },
   });
   const offered = new Map<string, Set<string>>();
   for (const row of data)
@@ -144,16 +171,19 @@ export async function demandResponse(scope: Scope, sellerId: string, sellable: S
   const demand = new Map(summarizeDemand(own).map((entry) => [entry.product_id, entry]));
   const rows = products.flatMap((product) => {
     const variants = product.variants ?? [];
-    const soldOut = ![...(offered.get(product.id) ?? [])].some((id) => sellable.has(id));
+    const ownVariants = variants.filter((v) => offered.get(product.id)?.has(v.id));
+    const unavailable = ownVariants.filter((v) => !sellable.has(v.id));
+    const soldOut = unavailable.length === ownVariants.length;
     const wanted = demand.get(product.id);
     const enabled = offering.has(product.id);
-    if (!soldOut && !enabled && !wanted) return [];
+    if (!unavailable.length && !enabled && !wanted) return [];
     return [
       {
         id: product.id,
         title: product.title?.trim() || "Producto",
         thumbnail: product.thumbnail ?? null,
         sold_out: soldOut,
+        sold_out_options: unavailable.map((v) => v.title?.trim() || "Opción"),
         enabled,
         waiting: wanted?.waiting ?? 0,
         total: wanted?.total ?? 0,
@@ -190,19 +220,30 @@ export async function notifyRestocked(scope: Scope, sellable: Set<string>): Prom
   for (const row of ready) {
     const product = products.get(row.product_id);
     if (product?.status !== "published") continue;
-    const option =
-      (product.variants?.length ?? 0) > 1
-        ? product.variants?.find((variant) => variant.id === row.variant_id)?.title
-        : null;
-    await scope.resolve<NotificationsService>(AGESTYLES_NOTIFICATIONS_MODULE).notify({
-      event_code: "product_back_in_stock",
-      recipient_type: "customer",
-      recipient_id: row.customer_id,
-      params: { product: product.title, option, product_id: product.id },
-      dedupe_key: dedupeKey("product_back_in_stock", row.id, row.customer_id),
-    });
-    await service.markNotified(row.id);
-    notified += 1;
+    if (!product.variants?.some((variant) => variant.id === row.variant_id)) continue;
+    try {
+      await withCustomerLock(scope, row.customer_id, async () => {
+        const pending = await service.pendingOf(row.customer_id);
+        if (!pending.some((item) => item.id === row.id)) return;
+        const option =
+          (product.variants?.length ?? 0) > 1
+            ? product.variants?.find((variant) => variant.id === row.variant_id)?.title
+            : null;
+        await scope.resolve<NotificationsService>(AGESTYLES_NOTIFICATIONS_MODULE).notify({
+          event_code: "product_back_in_stock",
+          recipient_type: "customer",
+          recipient_id: row.customer_id,
+          params: { product: product.title, option, product_id: product.id },
+          dedupe_key: dedupeKey("product_back_in_stock", row.id, row.customer_id),
+        });
+        await service.markNotified(row.id);
+        notified += 1;
+      });
+    } catch {
+      scope
+        .resolve(ContainerRegistrationKeys.LOGGER)
+        .warn(`Restock request ${row.id} will be retried`);
+    }
   }
   return notified;
 }

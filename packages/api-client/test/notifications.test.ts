@@ -1,3 +1,4 @@
+import { offersRestockAlert } from "../src/restock-alerts.ts";
 import assert from "node:assert/strict";
 import {
   GENERIC_BODY,
@@ -118,4 +119,8 @@ assert.deepEqual(groupPreferences([{ group: "following", channel: "push", enable
 ]);
 assert.equal(groupLabel("following"), "Tiendas que sigues");
 
+const restock: Fetcher = async <T>() => ({ enabled: true, variant_ids: ["S"] }) as T;
+assert.equal(await offersRestockAlert(restock, "shirt", "S"), true);
+assert.equal(await offersRestockAlert(restock, "shirt", "M"), false);
+assert.equal(await offersRestockAlert(async <T>() => ({ enabled: true }) as T, "shirt", "M"), true);
 console.log("api-client notifications: ok");

@@ -94,6 +94,7 @@ export function ProductDetail(
   /** The buyer pressed «Agregar» without choosing: the missing options are pointed at. */
   const [missing, setMissing] = useState(false);
   // Until the stores' offers arrive the availability is unknown, not «Agotado».
+  const [offersFailed, setOffersFailed] = useState(false);
   const [offersLoading, setOffersLoading] = useState(true);
   const [offerId, setOfferId] = useState<string>();
   const [wanted, setQuantity] = useState(1);
@@ -161,6 +162,7 @@ export function ProductDetail(
   useEffect(() => {
     setOffers([]);
     setOfferId(variantId === initialVariantId ? initialOfferId : undefined);
+    setOffersFailed(false);
     setOffersLoading(true);
     if (!variantId || !regionId) {
       // No complete variant chosen yet: nothing to look up.
@@ -174,6 +176,7 @@ export function ProductDetail(
           setOffers(list.filter((offer) => offer.available_quantity !== 0 && offer.price));
       })
       .catch((cause) => {
+        if (active) setOffersFailed(true);
         if (active)
           globalToast.show(
             explainError(cause, "No se pudo comprobar qué tiendas lo venden. Inténtalo de nuevo."),
@@ -272,7 +275,7 @@ export function ProductDetail(
   const restock = useRestockAlert(
     productId,
     variantId,
-    Boolean(product && variantId && !loading && !offersLoading && !inStock),
+    Boolean(product && variantId && !loading && !offersLoading && !offersFailed && !inStock),
   );
   // A store that only shows its catalog takes orders by WhatsApp instead of the cart (AG-80).
   const orderStore = useStoreDirectory().get(selectedOffer?.seller.id ?? "");
@@ -408,6 +411,8 @@ export function ProductDetail(
       </View>
       {offersLoading ? (
         <View style={[styles.badgeSkeleton, { backgroundColor: color.placeholder }]} />
+      ) : offersFailed ? (
+        <StatusBadge label="Disponibilidad sin confirmar" tone="warning" icon="alert" />
       ) : choosing ? null : !inStock ? (
         <StatusBadge label="Agotado" tone="error" icon="alert" />
       ) : units.note ? null : (
@@ -517,7 +522,7 @@ export function ProductDetail(
           </Text>
         ) : null}
         <View style={styles.purchaseRow}>
-          {restock.offered ? null : (
+          {restock.offered || offersFailed ? null : (
             <Stepper
               value={quantity}
               onChange={setQuantity}
@@ -525,7 +530,13 @@ export function ProductDetail(
               max={units.max === undefined ? undefined : Math.max(1, units.max)}
             />
           )}
-          {restock.offered ? (
+          {offersFailed ? (
+            <Button
+              title="Volver a consultar disponibilidad"
+              onPress={() => refreshOffers((value) => value + 1)}
+              style={styles.addButton}
+            />
+          ) : restock.offered ? (
             <Button
               title={
                 restock.isWaiting ? `${RESTOCK_COPY.waiting} · Quitar aviso` : RESTOCK_COPY.ask
