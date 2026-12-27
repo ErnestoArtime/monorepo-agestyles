@@ -576,7 +576,8 @@ export default function HomeScreen() {
           key={`grid-${columns}`}
           keyExtractor={(item) => item.id}
           numColumns={columns}
-          columnWrapperStyle={[styles.row, isWideWeb && styles.wide]}
+          // The list fails, and the page stays blank, with this style and a single column (AG-202).
+          columnWrapperStyle={columns > 1 ? [styles.row, isWideWeb && styles.wide] : undefined}
           initialNumToRender={6}
           maxToRenderPerBatch={6}
           windowSize={5}

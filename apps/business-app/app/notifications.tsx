@@ -12,7 +12,7 @@ export default function NotificationsScreen() {
   // Wait for the stored session to be read: a page reload must not bounce to the start screen.
   if (!ready) return null;
   // An administrator without a store has another inbox.
-  if (!seller) return <Redirect href={(admin ? "/admin/avisos" : "/") as Href} />;
+  if (!seller) return <Redirect href={(admin ? "/admin/avisos" : "/entrada") as Href} />;
   return (
     <ScreenFrame title="Notificaciones">
       <NotificationInbox

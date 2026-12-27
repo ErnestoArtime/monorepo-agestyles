@@ -628,7 +628,7 @@ export function WebSidebar({
           onPress={async () => {
             onNavigate?.();
             await logout();
-            router.replace("/");
+            router.replace("/entrada" as Href);
           }}
           accessibilityRole="button"
           accessibilityLabel={collapsed ? "Cerrar sesión" : undefined}

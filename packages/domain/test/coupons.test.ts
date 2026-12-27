@@ -38,6 +38,13 @@ const full = parseCouponInput({
   per_buyer: 2,
 });
 assert.equal(full.value, 2.5);
+// A day is a whole day in La Habana (UTC−5 in winter, UTC−4 in summer), not a midnight in UTC.
+assert.equal(full.starts_at, "2026-12-01T05:00:00.000Z");
+assert.equal(full.ends_at, "2027-01-01T04:59:59.000Z");
+assert.equal(
+  parseCouponInput({ code: "JULIO", kind: "fixed", value: 1, ends_at: "2026-07-31" }).ends_at,
+  "2026-08-01T03:59:59.000Z",
+);
 assert.equal(full.per_buyer, 2);
 assert.equal(full.max_uses, 50);
 

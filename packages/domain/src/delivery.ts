@@ -93,6 +93,12 @@ function parseTariff(body: Record<string, unknown>): DeliveryTariff {
   };
 }
 
+/** Whether a tariff has amounts for a way of pricing. */
+const pricesMode = (mode: DeliveryMode, tariff: DeliveryTariff) =>
+  mode === "municipality"
+    ? Object.keys(tariff.municipality_fees).length > 0
+    : mode !== "distance" || Boolean(tariff.distance.base || tariff.distance.per_km);
+
 /** A mode must come with the amounts it needs, or buyers could not get any delivery. */
 function requireUsable(mode: DeliveryMode, tariff: DeliveryTariff) {
   if (mode === "municipality" && !Object.keys(tariff.municipality_fees).length) {
@@ -124,12 +130,18 @@ export function parseStoreDelivery(body: unknown, mode: DeliveryMode): StoreDeli
   return store;
 }
 
-/** The amounts that apply to a store: its own when allowed and chosen, else the marketplace's. */
+/**
+ * The amounts that apply to a store: its own when allowed and chosen, else the marketplace's. Its
+ * own only count if they price the current mode: after the marketplace changed it, a store without
+ * amounts for the new one was delivering for free (AG-202).
+ */
 export function effectiveTariff(
   settings: DeliverySettings,
   store?: StoreDelivery | null,
 ): DeliveryTariff {
-  return settings.allow_store_prices && store?.use_own ? store : settings;
+  return settings.allow_store_prices && store?.use_own && pricesMode(settings.mode, store)
+    ? store
+    : settings;
 }
 
 /**

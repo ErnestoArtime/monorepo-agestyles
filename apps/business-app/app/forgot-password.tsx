@@ -1,5 +1,5 @@
 import { Button } from "@agestyles/ui-native";
-import { useRouter } from "expo-router";
+import { useRouter, type Href } from "expo-router";
 import { useState } from "react";
 import { AuthInput, AuthNotice, AuthScreen } from "../components/auth-screen";
 import { requestPasswordReset } from "../context/business-context";
@@ -67,7 +67,7 @@ export default function ForgotPasswordScreen() {
       <Button
         title="Volver a iniciar sesión"
         variant="secondary"
-        onPress={() => router.replace("/")}
+        onPress={() => router.replace("/entrada" as Href)}
       />
     </AuthScreen>
   );

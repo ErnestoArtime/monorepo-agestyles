@@ -1,6 +1,6 @@
 import { UpdatePreferences } from "@agestyles/app-updates";
 import { NotificationPreferences } from "@agestyles/features-notifications";
-import { Redirect } from "expo-router";
+import { Redirect, type Href } from "expo-router";
 import { ScrollView } from "react-native";
 import { ScreenFrame } from "../components/screen-frame";
 import { useBusiness } from "../context/business-context";
@@ -9,7 +9,7 @@ export default function NotificationPreferencesScreen() {
   const { seller, ready } = useBusiness();
   // Wait for the stored session to be read: a page reload must not bounce to the start screen.
   if (!ready) return null;
-  if (!seller) return <Redirect href="/" />;
+  if (!seller) return <Redirect href={"/entrada" as Href} />;
   return (
     <ScreenFrame title="Avisos">
       <ScrollView keyboardShouldPersistTaps="handled">

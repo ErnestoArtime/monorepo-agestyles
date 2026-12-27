@@ -1,11 +1,12 @@
 import { BusinessHeader } from "../../components/business-header";
 
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { Tabs } from "expo-router";
+import { Redirect, Tabs, type Href } from "expo-router";
 import { Icon, IconName } from "@agestyles/icons";
 import { Platform, Text, useWindowDimensions } from "react-native";
 
 import { hasPermission } from "../../components/operation-list";
+import { useAdmin } from "../../context/admin-context";
 import { useBusiness } from "../../context/business-context";
 import { useBusinessTheme } from "../../hooks/use-business-theme";
 import { useResponsive } from "../../hooks/use-responsive";
@@ -26,12 +27,15 @@ const labels: Record<string, string> = {
 };
 
 export default function BusinessTabs() {
-  const { member } = useBusiness();
+  const { member, ready, seller } = useBusiness();
+  const { admin } = useAdmin();
   const { bottom } = useSafeAreaInsets();
   const largeText = useWindowDimensions().fontScale >= 1.2;
   const theme = useBusinessTheme();
 
   const { isWideWeb } = useResponsive();
+  // The tabs are one store's: without it there is nothing to show here.
+  if (ready && !seller) return <Redirect href={(admin ? "/admin" : "/entrada") as Href} />;
   return (
     <Tabs
       screenOptions={({ route }) => ({

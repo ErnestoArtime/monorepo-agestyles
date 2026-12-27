@@ -21,6 +21,10 @@ export type CatalogCard = {
   currency_code: string | null;
   /** Some variant or store costs more: the card says «desde». */
   price_from?: true;
+  /** The offer that price belongs to. */
+  price_offer?: { id: string; seller_id: string } | null;
+  /** Only sold by WhatsApp: the card opens the product instead of adding it to the cart. */
+  catalog_only?: true;
   categories: { id: string; name: string }[];
   colors: string[];
   /** Sizes offered (variant-axis attributes named «Talla…»: codifiers of AG-42 or the product's own). */
@@ -53,7 +57,9 @@ type StoreOffer = {
   product_id: string;
   variant_id: string;
   seller_id: string;
-  seller?: { id: string; name: string } | null;
+  seller?: { id: string; name: string; metadata?: Record<string, unknown> | null } | null;
+  /** The store takes its orders by WhatsApp: nothing of it goes to the cart (AG-80). */
+  catalog_only?: boolean;
   in_stock?: boolean;
   calculated_price?: { calculated_amount: number; currency_code: string } | null;
   prices?: { amount: number; currency_code: string }[] | null;
@@ -156,11 +162,14 @@ export function stillSold(
 
 function offerDetails(productOffers: StoreOffer[], soldOut: boolean, variantsCount: number) {
   const prices = productOffers
-    .map((offer) => offer.calculated_price ?? offer.prices?.[0])
-    .filter(Boolean)
-    .map((price) => ({
-      amount: Number("calculated_amount" in price! ? price.calculated_amount : price!.amount),
-      currency: price!.currency_code,
+    .flatMap((offer) => {
+      const price = offer.calculated_price ?? offer.prices?.[0];
+      return price ? [{ offer, price }] : [];
+    })
+    .map(({ offer, price }) => ({
+      offer,
+      amount: Number("calculated_amount" in price ? price.calculated_amount : price.amount),
+      currency: price.currency_code,
     }));
   const cheapest = prices.sort((a, b) => a.amount - b.amount)[0];
   const sellers = new Map(
@@ -172,12 +181,21 @@ function offerDetails(productOffers: StoreOffer[], soldOut: boolean, variantsCou
   return {
     price: cheapest?.amount ?? null,
     currency_code: cheapest?.currency ?? null,
-    ...(cheapest && prices[prices.length - 1]!.amount > cheapest.amount ? { price_from: true as const } : {}),
+    ...(cheapest && prices[prices.length - 1]!.amount > cheapest.amount
+      ? { price_from: true as const }
+      : {}),
+    // Its store may have its own rate, or a fixed price in CUP: the card has to show that one.
+    price_offer: cheapest ? { id: cheapest.offer.id, seller_id: cheapest.offer.seller_id } : null,
     sellers: [...sellers.values()],
-
+    ...(productOffers.every((offer) => offer.catalog_only) ? { catalog_only: true as const } : {}),
     offers_count: productOffers.length,
     direct_offer_id:
-      !soldOut && variantsCount === 1 && productOffers.length === 1 ? productOffers[0].id : null,
+      !soldOut &&
+      variantsCount === 1 &&
+      productOffers.length === 1 &&
+      !productOffers[0].catalog_only
+        ? productOffers[0].id
+        : null,
     ...(soldOut ? { sold_out: true as const } : {}),
   };
 }
@@ -208,6 +226,9 @@ async function buildIndex(regionId: string, publishableKey: string): Promise<Ind
       variant_id: offer.variant_id,
       seller_id: offer.seller_id,
       seller: offer.seller ? { id: offer.seller.id, name: offer.seller.name } : null,
+      catalog_only:
+        (offer.seller?.metadata?.agestyles_sales as { mode?: string } | undefined)?.mode ===
+        "catalog_whatsapp",
       calculated_price: offer.calculated_price,
       prices: offer.prices?.slice(0, 1),
     });

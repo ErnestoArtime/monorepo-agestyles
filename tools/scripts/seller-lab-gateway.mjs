@@ -52,6 +52,9 @@ function logFailedLogin(client, path, status) {
 const rules = [
   ["POST", /^\/auth\/member\/emailpass$/],
   ["POST", /^\/auth\/customer\/emailpass$/],
+  // Accept an invitation to a store's team (AG-202): the invitation itself is the permission.
+  ["POST", /^\/auth\/member\/emailpass\/register$/],
+  ["POST", /^\/vendor\/members\/invites\/accept$/],
   // Choose a new password from the emailed link (AG-19); the token travels as a bearer.
   ["POST", /^\/auth\/(member|customer)\/emailpass\/(reset-password|update)$/],
   ["GET", /^\/store\/regions$/],
@@ -139,6 +142,8 @@ const rules = [
   ["DELETE", /^\/vendor\/agestyles\/devices\/adevice_[a-z0-9]+$/i],
   ["GET POST", /^\/vendor\/agestyles\/notification-preferences$/],
   ["GET POST", /^\/vendor\/sellers\/sel_[a-z0-9]+\/members$/i],
+  // Before the rule for one member, which would also match it.
+  ["GET", /^\/vendor\/sellers\/sel_[a-z0-9]+\/members\/invites$/i],
   ["POST DELETE", /^\/vendor\/sellers\/sel_[a-z0-9]+\/members\/[a-z0-9_-]+$/i],
 ];
 
@@ -228,15 +233,10 @@ createServer({ requestTimeout: 30_000, headersTimeout: 10_000 }, (incoming, outg
     }
     authAttempts.set(client, attempts + 1);
   }
-  if (/^\/auth\/(member|customer)\/emailpass\/(reset-password|update)$/.test(path)) {
+  if (/^\/auth\/(member|customer)\/emailpass\/(reset-password|update|register)$/.test(path)) {
     const resets = resetAttempts.get(client) ?? 0;
     if (resets >= 5)
-      return reply(
-        outgoing,
-        429,
-        "Too many password-reset attempts. Retry in a minute.",
-        corsHeaders,
-      );
+      return reply(outgoing, 429, "Too many attempts. Retry in a minute.", corsHeaders);
     resetAttempts.set(client, resets + 1);
   }
 

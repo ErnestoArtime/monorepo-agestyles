@@ -77,9 +77,13 @@ export const ProductCard = React.memo(function ProductCard({
   ].slice(0, 12);
   const amount = product.variants?.[0]?.calculated_price?.calculated_amount ?? undefined;
   const currency = selectedRegion?.currency_code;
-  // Cards use the platform's rate: a product can be sold by several stores (the exact one by store
-  // shows in the product page and at checkout).
-  const lines = (currency ?? "").toLowerCase() === "usd" ? money.lines(amount) : null;
+  // The price shown is one store's offer, with that store's rate or fixed CUP price, as its page.
+  const priced = product.metadata?.price_offer as { id: string; seller_id: string } | undefined;
+  const lines =
+    (currency ?? "").toLowerCase() === "usd"
+      ? money.lines(amount, priced?.seller_id, priced?.id)
+      : null;
+  const byWhatsapp = product.metadata?.catalog_only === true;
   async function addDirect(offerId: string) {
     setAdding("busy");
     try {
@@ -254,7 +258,9 @@ export const ProductCard = React.memo(function ProductCard({
               accessibilityLabel={
                 soldOut
                   ? `Avísame cuando vuelva ${product.title ?? "el producto"}`
-                  : `Agregar ${product.title ?? "producto"} al carrito`
+                  : byWhatsapp
+                    ? `Ver ${product.title ?? "producto"} y pedir por WhatsApp`
+                    : `Agregar ${product.title ?? "producto"} al carrito`
               }
               style={({ pressed }: { pressed: boolean }) => [
                 styles.add,
@@ -289,7 +295,9 @@ export const ProductCard = React.memo(function ProductCard({
                       ? "No se pudo"
                       : soldOut
                         ? "Avísame"
-                        : "Agregar"}
+                        : byWhatsapp
+                          ? "Pedir"
+                          : "Agregar"}
               </Text>
             </PressScale>
           )}

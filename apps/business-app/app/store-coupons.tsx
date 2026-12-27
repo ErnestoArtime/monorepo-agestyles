@@ -33,7 +33,15 @@ const EMPTY = {
   per_buyer: "1",
 };
 
-const day = (iso: string | null) => (iso ? iso.slice(0, 10) : null);
+const DAY = new Intl.DateTimeFormat("sv-SE", { timeZone: "America/Havana" });
+/** The day a coupon ends, as the store typed it: in La Habana. */
+const day = (iso: string | null) => (iso ? DAY.format(new Date(iso)) : null);
+const finished = (coupon: Coupon) =>
+  coupon.ends_at && new Date(coupon.ends_at) < new Date()
+    ? " · vencido"
+    : coupon.max_uses !== null && coupon.used >= coupon.max_uses
+      ? " · agotado"
+      : "";
 
 /**
  * «Cupones» (AG-80): discount codes of this store. A coupon only discounts this store's own
@@ -67,6 +75,10 @@ export default function StoreCouponsScreen() {
   }, [load]);
 
   async function create() {
+    if (draft.ends_at.trim() && draft.ends_at.trim() < DAY.format(new Date())) {
+      setError("La fecha de fin ya pasó. Escribe otra o déjala vacía.");
+      return;
+    }
     setSaving(true);
     setError("");
     try {
@@ -153,7 +165,7 @@ export default function StoreCouponsScreen() {
                     <View style={styles.couponText}>
                       <Text style={styles.label}>
                         {coupon.code}
-                        {coupon.active ? "" : " · en pausa"}
+                        {coupon.active ? finished(coupon) : " · en pausa"}
                       </Text>
                       <Text style={styles.hint}>
                         {couponLabel(coupon)}

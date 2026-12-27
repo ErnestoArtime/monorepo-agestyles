@@ -19,6 +19,7 @@ import {
 } from "@mercurjs/core/workflows";
 import { MercurModules } from "@mercurjs/types";
 import { saleTitle } from "./sale-title";
+import { ensureStoreWarehouse } from "./store-warehouse";
 import { recordInventoryMovementWorkflow } from "../workflows/record-inventory-movement";
 import {
   availableByLocation,
@@ -197,18 +198,12 @@ async function createOffer(
 ) {
   const container = scope as MedusaContainer;
   const graph = graphOf(scope);
-  const [{ data: profiles }, { data: locations }] = await Promise.all([
+  const [{ data: profiles }, location] = await Promise.all([
     graph.graph({ entity: "shipping_profile", fields: ["id", "type"] }),
-    graph.graph({
-      entity: "stock_location_seller",
-      fields: ["stock_location_id", "stock_location.name"],
-      filters: { seller_id: actor.sellerId },
-    }),
+    ensureStoreWarehouse(scope, actor.sellerId),
   ]);
   const profile = profiles.find((row) => row.type === "default") ?? profiles[0];
-  const location = locations[0];
-  if (!profile || !location)
-    invalid("Tu tienda aún no tiene almacén. Pide a AgeStyles que lo active para poder vender.");
+  if (!profile) invalid("AgeStyles aún no tiene configurados los envíos. Escríbenos.");
   const existing = variant.item;
   const sku = variant.sku?.trim() || `AS-${variant.id.slice(-8).toUpperCase()}`;
   // Inventory SKUs are unique across stores: two shops with «001» must not block each other.
@@ -234,7 +229,7 @@ async function createOffer(
               : {
                   sku: itemSku,
                   title: product.title,
-                  stock_levels: [{ location_id: location.stock_location_id, stocked_quantity: 0 }],
+                  stock_levels: [{ location_id: location.id, stocked_quantity: 0 }],
                 },
           ],
         } as never,
@@ -278,7 +273,7 @@ async function createOffer(
       scope,
       actor,
       { id: itemId, title: saleTitle(product.title, variant.title), sku: itemSku },
-      { id: location.stock_location_id, name: location.stock_location?.name ?? null },
+      location,
       input.stock,
     );
 }

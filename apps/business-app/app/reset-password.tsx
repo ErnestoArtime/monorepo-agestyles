@@ -1,5 +1,5 @@
 import { Button } from "@agestyles/ui-native";
-import { useLocalSearchParams, useRouter } from "expo-router";
+import { useLocalSearchParams, useRouter, type Href } from "expo-router";
 import { useState } from "react";
 import { AuthInput, AuthNotice, AuthScreen } from "../components/auth-screen";
 import { completePasswordReset, PasswordResetError } from "../context/business-context";
@@ -47,7 +47,7 @@ export default function ResetPasswordScreen() {
         <Button
           title="Volver a iniciar sesión"
           variant="secondary"
-          onPress={() => router.replace("/")}
+          onPress={() => router.replace("/entrada" as Href)}
         />
       </AuthScreen>
     );
@@ -60,7 +60,7 @@ export default function ResetPasswordScreen() {
         subtitle="Ya puedes entrar con tu contraseña nueva."
       >
         <AuthNotice tone="success">Tu contraseña se ha cambiado correctamente.</AuthNotice>
-        <Button title="Iniciar sesión" onPress={() => router.replace("/")} />
+        <Button title="Iniciar sesión" onPress={() => router.replace("/entrada" as Href)} />
       </AuthScreen>
     );
   }

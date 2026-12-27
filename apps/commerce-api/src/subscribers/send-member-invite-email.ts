@@ -43,7 +43,7 @@ async function sendMemberInviteEmail({ event, container }: SubscriberArgs<Member
       logger.warn("Team invitation email held back for one address: too many in the last day.");
       continue;
     }
-    const acceptUrl = `${base}/aceptar-invitacion?${new URLSearchParams({ token }).toString()}`;
+    const acceptUrl = `${base}/aceptar-equipo?${new URLSearchParams({ token }).toString()}`;
     const idempotencyKey = `member-invite:${createHash("sha256").update(token).digest("hex").slice(0, 32)}`;
     await notifications.createNotifications({
       to: email,

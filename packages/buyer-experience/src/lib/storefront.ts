@@ -13,6 +13,9 @@ export type CatalogCard = {
   currency_code: string | null;
   /** Some variant or store costs more: the card says «desde». */
   price_from?: boolean;
+  /** The offer that price belongs to: its store may have its own rate or a fixed CUP price. */
+  price_offer?: { id: string; seller_id: string } | null;
+  catalog_only?: boolean;
   categories: { id: string; name: string }[];
   colors: string[];
   sizes?: string[];
@@ -143,6 +146,8 @@ export function cardAsProduct(card: CatalogCard, showStore = true): HttpTypes.St
       store_label: showStore ? storeLabel(card.sellers) : null,
       ...(card.sold_out ? { sold_out: true } : {}),
       ...(card.price_from ? { price_from: true } : {}),
+      ...(card.price_offer ? { price_offer: card.price_offer } : {}),
+      ...(card.catalog_only ? { catalog_only: true } : {}),
     },
     variants: [
       { calculated_price: { calculated_amount: card.price, currency_code: card.currency_code } },

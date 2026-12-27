@@ -2,7 +2,7 @@ import { StoreAvatar } from "../../components/store-avatar";
 import { palette, colors } from "@agestyles/design-tokens";
 import { useEffect, useState } from "react";
 import { useOptionalNotifications } from "@agestyles/features-notifications";
-import { useRouter } from "expo-router";
+import { useRouter, type Href } from "expo-router";
 import { useToast } from "@agestyles/ui-native";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { Icon } from "@agestyles/icons";
@@ -80,7 +80,7 @@ export default function MoreScreen() {
   }
   async function signOut() {
     await logout();
-    router.replace("/");
+    router.replace("/entrada" as Href);
   }
   const role = memberRoleLabel(member);
   return (
@@ -153,14 +153,16 @@ export default function MoreScreen() {
             action={() => router.push("/pos")}
           />
         ) : null}
-        <Row
-          title="Análisis"
-          {...gated(
-            "analytics",
-            "Ventas, más vendidos, stock por agotarse y pedidos por atender.",
-            "/analytics",
-          )}
-        />
+        {member?.is_owner || hasPermission(member, "orders") ? (
+          <Row
+            title="Análisis"
+            {...gated(
+              "analytics",
+              "Ventas, más vendidos, stock por agotarse y pedidos por atender.",
+              "/analytics",
+            )}
+          />
+        ) : null}
         {hasPermission(member, "products") ? (
           <Row
             title="Agotados y avisos"

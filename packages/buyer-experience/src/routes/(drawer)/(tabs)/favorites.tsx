@@ -192,7 +192,8 @@ function FavoriteProducts() {
         key={`favorites-${columns}`}
         keyExtractor={(product) => product.id}
         numColumns={columns}
-        columnWrapperStyle={[styles.row, isWideWeb && styles.wide]}
+        // The list fails, and the page stays blank, with this style and a single column (AG-202).
+        columnWrapperStyle={columns > 1 ? [styles.row, isWideWeb && styles.wide] : undefined}
         contentContainerStyle={products.length ? styles.list : styles.emptyList}
         ListEmptyComponent={
           <View style={[styles.emptyState, isWideWeb && styles.wide]}>

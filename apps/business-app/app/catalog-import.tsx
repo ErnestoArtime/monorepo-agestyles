@@ -266,8 +266,10 @@ export default function CatalogImportScreen() {
         </>
       ) : null}
       <Text style={styles.subtitle}>
-        Elige tu archivo de Excel (.xlsx) o CSV, o pega las celdas copiadas de Excel. Usa una fila
-        por producto; cada alta debe incluir un SKU único.
+        {Platform.OS === "web"
+          ? "Elige tu archivo de Excel (.xlsx) o CSV, o pega las celdas copiadas de Excel."
+          : "Copia las filas de tu hoja de cálculo y pégalas aquí. Para subir el archivo, entra en negocio.eav-labs.com desde un navegador."}{" "}
+        Usa una fila por producto; cada alta debe incluir un SKU único.
       </Text>
 
       {!plan.has("catalog_import") ? (
@@ -327,7 +329,11 @@ export default function CatalogImportScreen() {
           editable={canEdit && !applying}
           autoCapitalize="none"
           autoCorrect={false}
-          placeholder="Elige un archivo o pega aquí el contenido (también puedes copiar las celdas de Excel)"
+          placeholder={
+            Platform.OS === "web"
+              ? "Elige un archivo o pega aquí el contenido (también puedes copiar las celdas de Excel)"
+              : "Pega aquí las filas copiadas de tu hoja de cálculo"
+          }
           placeholderTextColor={theme.muted}
           style={styles.input}
         />
@@ -407,7 +413,7 @@ const createStyles = (theme: ReturnType<typeof useBusinessTheme>) =>
     subtitle: { color: theme.muted, fontSize: 15, lineHeight: 22 },
     body: { color: theme.text, fontSize: 14, lineHeight: 21 },
     pad: { paddingHorizontal: 14, paddingTop: 14 },
-    fileRow: { gap: 8, alignItems: "flex-start" },
+    fileRow: { gap: 8, alignItems: "flex-start", paddingHorizontal: 14, paddingTop: 14 },
     link: { color: theme.action, fontSize: 14, fontWeight: "600" },
     template: {
       color: theme.text,
@@ -416,7 +422,13 @@ const createStyles = (theme: ReturnType<typeof useBusinessTheme>) =>
       borderRadius: 10,
       fontFamily: "monospace",
     },
-    input: { ...theme.field, minHeight: 190, textAlignVertical: "top", fontFamily: "monospace" },
+    input: {
+      ...theme.field,
+      minHeight: 190,
+      margin: 14,
+      textAlignVertical: "top",
+      fontFamily: "monospace",
+    },
     button: {
       minHeight: 48,
       borderRadius: 12,

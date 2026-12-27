@@ -48,8 +48,41 @@ function optionalNumber(value: unknown, label: string): number | null {
   return number;
 }
 
-function optionalDate(value: unknown, label: string): string | null {
+/** Minutes La Habana is ahead of UTC on a given moment (negative: -300, or -240 in summer). */
+function havanaOffset(at: Date): number {
+  const parts = Object.fromEntries(
+    new Intl.DateTimeFormat("en-US", {
+      timeZone: "America/Havana",
+      hourCycle: "h23",
+      year: "numeric",
+      month: "numeric",
+      day: "numeric",
+      hour: "numeric",
+      minute: "numeric",
+      second: "numeric",
+    })
+      .formatToParts(at)
+      .map(({ type, value }) => [type, Number(value)]),
+  );
+  const local = Date.UTC(
+    parts.year,
+    parts.month - 1,
+    parts.day,
+    parts.hour,
+    parts.minute,
+    parts.second,
+  );
+  return Math.round((local - at.getTime()) / 60_000);
+}
+
+/** A day typed without time is a whole day in La Habana: until its last second, or from its first. */
+function optionalDate(value: unknown, label: string, end = false): string | null {
   if (value === undefined || value === null || value === "") return null;
+  if (/^\d{4}-\d{2}-\d{2}$/.test(String(value).trim())) {
+    const wall = new Date(`${String(value).trim()}T${end ? "23:59:59" : "00:00:00"}.000Z`);
+    if (Number.isNaN(wall.getTime())) throw new CouponError(`${label} no es una fecha válida.`);
+    return new Date(wall.getTime() - havanaOffset(wall) * 60_000).toISOString();
+  }
   const date = new Date(String(value));
   if (Number.isNaN(date.getTime())) throw new CouponError(`${label} no es una fecha válida.`);
   return date.toISOString();
@@ -75,7 +108,7 @@ export function parseCouponInput(body: unknown): CouponInput {
     throw new CouponError("Los usos por comprador deben ser un entero de 1 a 100.");
   }
   const startsAt = optionalDate(raw.starts_at, "La fecha de inicio");
-  const endsAt = optionalDate(raw.ends_at, "La fecha de fin");
+  const endsAt = optionalDate(raw.ends_at, "La fecha de fin", true);
   if (startsAt && endsAt && endsAt <= startsAt) {
     throw new CouponError("La fecha de fin debe ser posterior a la de inicio.");
   }

@@ -88,17 +88,18 @@ export default function InventoryScreen() {
             id: string;
             sku?: string;
             product_id: string;
+            product?: { title?: string };
             product_variant?: { title?: string };
           }>(
             request,
-            `/store/offers?region_id=${regions[0]?.id ?? ""}&seller_id=${seller.id}`,
+            `/store/offers?region_id=${regions[0]?.id ?? ""}&seller_id=${seller.id}&fields=id,sku,product_id,product.title,product_variant.title`,
             "offers",
           ),
           fetchAll<{ id: string; title?: string }>(
             request,
             "/vendor/products?fields=id,title",
             "products",
-          ),
+          ).catch(() => ({ rows: [] as { id: string; title?: string }[] })),
         ]);
         const productTitles = new Map(
           productData.rows.map((product) => [product.id, product.title ?? ""]),
@@ -108,7 +109,7 @@ export default function InventoryScreen() {
             offerData.rows
               .filter((offer) => offer.sku)
               .map((offer) => {
-                const product = productTitles.get(offer.product_id) || "";
+                const product = productTitles.get(offer.product_id) || offer.product?.title || "";
                 const variant = offer.product_variant?.title;
                 return [
                   offer.sku as string,

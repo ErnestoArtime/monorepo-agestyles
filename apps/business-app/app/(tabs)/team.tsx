@@ -20,6 +20,7 @@ type SellerMember = {
   };
 };
 
+type Invite = { id: string; email: string; role_id: string; expires_at?: string | null };
 type SellerMembersResponse = { seller_members: SellerMember[] };
 
 const roles = [
@@ -54,6 +55,7 @@ export default function TeamScreen() {
   const split = available >= 760 * fontScale;
   const [inviting, setInviting] = useState(false);
   const [selected, setSelected] = useState<string | null>(null);
+  const [invites, setInvites] = useState<Invite[]>([]);
   const [search, setSearch] = useState("");
   const query = normalizeSearch(search.trim());
 
@@ -86,6 +88,7 @@ export default function TeamScreen() {
   const loadMembers = useCallback(async () => {
     if (!membersPath || !canManageMembers) {
       setMembers([]);
+      setInvites([]);
       setLoading(false);
       return;
     }
@@ -96,6 +99,11 @@ export default function TeamScreen() {
         `${membersPath}?limit=50&fields=id,is_owner,role_id,member.id,member.email,member.first_name,member.last_name`,
       );
       setMembers(result.seller_members ?? []);
+      // Without them, someone invited who has not accepted looked like never invited (AG-202).
+      const pending = await request<{ member_invites?: Invite[] }>(
+        `${membersPath}/invites?limit=50&fields=id,email,role_id,expires_at`,
+      ).catch(() => ({ member_invites: [] }));
+      setInvites(pending.member_invites ?? []);
     } catch (cause) {
       setError(explainError(cause, "No se pudo cargar el equipo de la tienda."));
     } finally {
@@ -121,7 +129,7 @@ export default function TeamScreen() {
       setEmail("");
       setInviting(false);
       setSearch("");
-      setNotice("La invitación se creó correctamente.");
+      setNotice("Invitación enviada por correo. Aparecerá en el equipo cuando la acepte.");
       await loadMembers();
     } catch (cause) {
       setError(explainError(cause, "No se pudo invitar a la persona."));
@@ -270,6 +278,19 @@ export default function TeamScreen() {
             )}
           </View>
           {!split && inviting && <View style={{ marginBottom: 20 }}>{invitation}</View>}
+          {invites.length ? (
+            <View style={styles.pendingInvites}>
+              <Text style={styles.title}>Invitaciones sin aceptar · {invites.length}</Text>
+              {invites.map((invite) => (
+                <Text key={invite.id} style={styles.empty}>
+                  {invite.email} · {roleName(invite.role_id)}
+                  {invite.expires_at && new Date(invite.expires_at) < new Date()
+                    ? " · caducada: invítale otra vez"
+                    : ""}
+                </Text>
+              ))}
+            </View>
+          ) : null}
           <View style={styles.search}>
             <Icon name="search" size={18} color={theme.muted} />
             <TextInput
@@ -450,6 +471,7 @@ const createStyles = (theme: ReturnType<typeof useBusinessTheme>) =>
       marginBottom: 12,
     },
     title: { color: theme.text, fontWeight: "700", fontSize: 20, letterSpacing: -0.3 },
+    pendingInvites: { gap: 4, marginBottom: 16 },
     inviteToggle: {
       backgroundColor: theme.action,
       paddingHorizontal: 14,

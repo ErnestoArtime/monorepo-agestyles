@@ -41,6 +41,13 @@ assert.equal(
   3.5,
 );
 assert.equal(effectiveTariff(settings, { ...own, use_own: false }).municipality_fees.Playa, 3.5);
+// Its own prices by municipality do not price a marketplace that now charges by distance: with them
+// the delivery cost nothing.
+const byDistance = { ...settings, mode: "distance" as const };
+assert.equal(
+  effectiveTariff(byDistance, { ...own, distance: { base: 0, per_km: 0, max_km: null } }),
+  byDistance,
+);
 invalid(() => parseStoreDelivery({ use_own: true }, "municipality"), /al menos un municipio/);
 
 // Quotes

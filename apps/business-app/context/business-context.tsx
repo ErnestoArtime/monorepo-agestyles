@@ -119,6 +119,36 @@ export async function completePasswordReset(token: string, password: string): Pr
   }
 }
 
+/**
+ * Accepts an invitation to a store's team. Who already works in another store signs in with their
+ * password; anyone else gets their account with the one they choose.
+ */
+export async function acceptTeamInvite(input: {
+  token: string;
+  email: string;
+  password: string;
+  firstName: string;
+  lastName: string;
+}) {
+  const credentials = { email: input.email, password: input.password };
+  const access = async (path: string) =>
+    ((await sdk.client.fetch(path, { method: "POST", body: credentials })) as { token: string })
+      .token;
+  const token = await access("/auth/member/emailpass").catch((cause) => {
+    if (!isRejected(cause)) throw cause;
+    return access("/auth/member/emailpass/register");
+  });
+  await sdk.client.fetch("/vendor/members/invites/accept", {
+    method: "POST",
+    headers: { authorization: `Bearer ${token}` },
+    body: {
+      invite_token: input.token,
+      first_name: input.firstName,
+      last_name: input.lastName || undefined,
+    },
+  });
+}
+
 async function unwrap<T>(result: any): Promise<T> {
   return (result?.data ?? result) as T;
 }
@@ -354,6 +384,11 @@ export function BusinessProvider({ children }: { children: React.ReactNode }) {
             });
           if (buyer) throw new Error("NO_STAFF_ACCESS");
           throw business;
+        }
+        // The password is right but there is nothing to open: say it instead of staying the same.
+        if (!choices.length && !isAdmin) {
+          await sdk.client.clearToken();
+          throw new Error("NO_STAFF_ACCESS");
         }
         setSeller(null);
         setMember(null);

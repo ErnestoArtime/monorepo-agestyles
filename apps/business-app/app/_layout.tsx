@@ -27,12 +27,20 @@ import * as SecureStore from "expo-secure-store";
 
 configurePushStorage(SecureStore);
 
-const AUTH_PATHS = ["/forgot-password", "/reset-password", "/aceptar-invitacion", "/alta-negocio"];
+const AUTH_PATHS = [
+  "/forgot-password",
+  "/reset-password",
+  "/aceptar-invitacion",
+  "/aceptar-equipo",
+  "/alta-negocio",
+];
 /** What can be opened without a session: the entry, the account pages and the Tienda. */
 const isPublicPath = (path: string) =>
   path === "" ||
   path === "/" ||
-  [...AUTH_PATHS, "/tienda"].some((open) => path === open || path.startsWith(`${open}/`));
+  [...AUTH_PATHS, "/entrada", "/tienda"].some(
+    (open) => path === open || path.startsWith(`${open}/`),
+  );
 
 /** Wide browsers with a store selected get a fixed side menu next to the pages (web layout). */
 function Shell() {
@@ -48,7 +56,7 @@ function Shell() {
   // way in instead of a page that cannot load anything (AG-196).
   const lost = ready && adminReady && !seller && !admin && !isPublicPath(pathname);
   useEffect(() => {
-    if (lost) router.replace("/");
+    if (lost) router.replace("/entrada");
   }, [lost, router]);
 
   // Phones and narrow browsers: every page after sign-in gets the app header (menu button,
@@ -70,6 +78,8 @@ function Shell() {
       <Stack.Screen name="tienda" options={{ headerShown: false }} />
       <Stack.Screen name="(buyer)" options={{ headerShown: false }} />
       <Stack.Screen name="index" options={{ headerShown: false }} />
+      <Stack.Screen name="entrada" options={{ headerShown: false }} />
+      <Stack.Screen name="aceptar-equipo" options={{ headerShown: false }} />
       <Stack.Screen name="forgot-password" options={{ headerShown: false }} />
       <Stack.Screen name="reset-password" options={{ headerShown: false }} />
       <Stack.Screen name="aceptar-invitacion" options={{ headerShown: false }} />
@@ -108,7 +118,7 @@ function Shell() {
   const inStore = pathname === "/tienda" || pathname.startsWith("/tienda/");
   // On the entry screen («/» before a store is chosen) the menu waits: while signing in or
   // choosing a store, a menu next to the form looked half loaded and invited to leave it.
-  const choosing = !seller && (pathname === "/" || pathname === "");
+  const choosing = !seller && ["/", "", "/entrada"].includes(pathname);
   const sidebar =
     isWideWeb &&
     (!!seller || !!admin) &&
