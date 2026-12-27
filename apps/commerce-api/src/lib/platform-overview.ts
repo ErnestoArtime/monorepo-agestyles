@@ -2,12 +2,14 @@
  * «Resumen del marketplace» (administración): ventas, pedidos y tiendas de toda la plataforma
  * en un período. Función pura para poder probarla sin base de datos.
  */
+import { lineAmount } from "./analytics";
+
 export type OverviewOrder = {
   seller_id: string;
   status: string;
   currency_code: string;
   created_at: string | Date;
-  items: { quantity: number; unit_price: number }[];
+  items: Parameters<typeof lineAmount>[0][];
 };
 export type OverviewSeller = { id: string; name: string; status: string };
 
@@ -31,7 +33,7 @@ export function buildPlatformOverview(input: {
     return at >= previousFrom && at < from;
   });
   const total = (order: OverviewOrder) =>
-    order.items.reduce((sum, item) => sum + Number(item.quantity) * Number(item.unit_price), 0);
+    order.items.reduce((sum, item) => sum + lineAmount(item), 0);
   const byCurrency = (orders: OverviewOrder[]) => {
     const totals: Record<string, number> = {};
     for (const order of orders) {

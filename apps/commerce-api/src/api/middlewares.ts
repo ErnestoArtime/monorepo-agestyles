@@ -1,11 +1,14 @@
 import {
   authenticate,
   defineMiddlewares,
+  type AuthenticatedMedusaRequest,
   type MedusaNextFunction,
   type MedusaRequest,
   type MedusaResponse,
 } from "@medusajs/framework/http";
+import { renewableInvite } from "../lib/member-invites";
 import { memberLimit, planModuleGate, productCreateLimit, productUpdateLimit } from "../lib/plans";
+import { administratorExists } from "../lib/people";
 import { assertOfferCanBeCarted } from "../lib/sales-mode";
 
 /** Stores that take orders by WhatsApp (AG-80) cannot receive cart lines. */
@@ -21,8 +24,31 @@ async function catalogOnlyGate(req: MedusaRequest, _res: MedusaResponse, next: M
   }
 }
 
+/**
+ * A session lasts a day and Medusa does not check that its administrator still is one: whoever
+ * lost the administration kept it until the token expired (AG-203).
+ */
+async function currentAdministratorGate(
+  req: MedusaRequest,
+  res: MedusaResponse,
+  next: MedusaNextFunction,
+) {
+  try {
+    const { actor_id: actorId, actor_type: actorType } =
+      (req as Partial<AuthenticatedMedusaRequest>).auth_context ?? {};
+    if (actorType === "user" && actorId && !(await administratorExists(req.scope, actorId))) {
+      res.status(401).json({ message: "Ya no tienes acceso a la administración." });
+      return;
+    }
+    next();
+  } catch (error) {
+    next(error);
+  }
+}
+
 export default defineMiddlewares({
   routes: [
+    { matcher: "/admin/*", middlewares: [currentAdministratorGate] },
     {
       matcher: "/store/agestyles/store-application",
       methods: ["GET", "POST"],
@@ -70,7 +96,11 @@ export default defineMiddlewares({
       method: "POST",
       middlewares: [productUpdateLimit],
     },
-    { matcher: "/vendor/sellers/:id/members", method: "POST", middlewares: [memberLimit] },
+    {
+      matcher: "/vendor/sellers/:id/members",
+      method: "POST",
+      middlewares: [renewableInvite, memberLimit],
+    },
     {
       matcher: "/store/orders/:id/manual-payments",
       method: "POST",

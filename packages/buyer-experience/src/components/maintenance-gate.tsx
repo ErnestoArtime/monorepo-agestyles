@@ -1,6 +1,6 @@
 import { Icon } from "@agestyles/icons";
 import React, { useEffect, useState } from "react";
-import { AppState, StyleSheet, Text, View } from "react-native";
+import { AppState, Modal, StyleSheet, Text, View } from "react-native";
 import { buyerExit, sdk } from "../config";
 import { Colors } from "../constants/theme";
 import { useColorScheme } from "../hooks/use-color-scheme";
@@ -51,41 +51,41 @@ export function MaintenanceGate() {
   }
 
   return (
-    <View
-      accessibilityViewIsModal
-      style={[StyleSheet.absoluteFill, styles.page, { backgroundColor: colors.background }]}
-    >
-      <View
-        style={[
-          styles.card,
-          { backgroundColor: colors.cardBackground, borderColor: colors.border },
-        ]}
-      >
-        <BrandLockup />
+    // A window of its own: a screen reader still went through the shop behind it (AG-203).
+    <Modal visible animationType="none" onRequestClose={() => undefined}>
+      <View style={[styles.page, { backgroundColor: colors.background }]}>
         <View
-          style={{
-            alignSelf: "center",
-            padding: 14,
-            backgroundColor: colors.surfaceMuted,
-            borderRadius: 18,
-          }}
+          style={[
+            styles.card,
+            { backgroundColor: colors.cardBackground, borderColor: colors.border },
+          ]}
         >
-          <Icon name="settings" size={26} color={colors.tint} />
+          <BrandLockup />
+          <View
+            style={{
+              alignSelf: "center",
+              padding: 14,
+              backgroundColor: colors.surfaceMuted,
+              borderRadius: 18,
+            }}
+          >
+            <Icon name="settings" size={26} color={colors.tint} />
+          </View>
+          <Text accessibilityRole="header" style={[styles.title, { color: colors.text }]}>
+            {state.title}
+          </Text>
+          <Text style={[styles.message, { color: colors.icon }]}>{state.message}</Text>
+          {state.back_at ? (
+            <Text style={[styles.back, { color: colors.text }]}>Volvemos {state.back_at}.</Text>
+          ) : null}
         </View>
-        <Text accessibilityRole="header" style={[styles.title, { color: colors.text }]}>
-          {state.title}
-        </Text>
-        <Text style={[styles.message, { color: colors.icon }]}>{state.message}</Text>
-        {state.back_at ? (
-          <Text style={[styles.back, { color: colors.text }]}>Volvemos {state.back_at}.</Text>
-        ) : null}
       </View>
-    </View>
+    </Modal>
   );
 }
 
 const styles = StyleSheet.create({
-  page: { zIndex: 1000, alignItems: "center", justifyContent: "center", padding: 20 },
+  page: { flex: 1, alignItems: "center", justifyContent: "center", padding: 20 },
   card: {
     width: "100%",
     maxWidth: 480,

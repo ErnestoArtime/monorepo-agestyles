@@ -2,7 +2,7 @@ import type { AuthenticatedMedusaRequest, MedusaResponse } from "@medusajs/frame
 import type { MedusaContainer } from "@medusajs/framework/types";
 import { ContainerRegistrationKeys, Modules } from "@medusajs/framework/utils";
 import { z } from "zod";
-import { createUserAccountWorkflow, removeUserAccountWorkflow } from "@medusajs/medusa/core-flows";
+import { createUsersWorkflow, removeUserAccountWorkflow } from "@medusajs/medusa/core-flows";
 import {
   acceptMemberInviteWorkflow,
   addSellerMemberWorkflow,
@@ -35,6 +35,10 @@ type Auth = {
   retrieveAuthIdentity(
     id: string,
   ): Promise<{ id: string; app_metadata: Record<string, unknown> | null }>;
+  updateAuthIdentities(input: {
+    id: string;
+    app_metadata: Record<string, unknown>;
+  }): Promise<unknown>;
 };
 
 async function loadPeople(scope: MedusaContainer) {
@@ -133,16 +137,29 @@ export async function POST(req: AuthenticatedMedusaRequest, res: MedusaResponse)
       if (person.user_id) return fail(409, "Ya es administradora del marketplace.");
       const account = await identity();
       if (!account) return fail(409, noPassword);
-      await createUserAccountWorkflow(req.scope).run({
+      // Not Medusa's account workflow: it refuses an identity that was an administrator before,
+      // because taking it away leaves `user_id: null` behind (AG-203).
+      const { result: users } = await createUsersWorkflow(req.scope).run({
         input: {
-          authIdentityId: account.id,
-          userData: {
-            email: person.email,
-            first_name: person.first_name ?? undefined,
-            last_name: person.last_name ?? undefined,
-          },
+          users: [
+            {
+              email: person.email,
+              first_name: person.first_name ?? undefined,
+              last_name: person.last_name ?? undefined,
+            },
+          ],
         },
       });
+      try {
+        await auth.updateAuthIdentities({
+          id: account.id,
+          app_metadata: { ...(account.app_metadata ?? {}), user_id: users[0].id },
+        });
+      } catch (error) {
+        // Without its identity the user could not sign in, and would look like an administrator.
+        await req.scope.resolve(Modules.USER).deleteUsers([users[0].id]);
+        throw error;
+      }
       break;
     }
     case "revoke_admin": {

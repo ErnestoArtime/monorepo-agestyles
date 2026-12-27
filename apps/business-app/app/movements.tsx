@@ -119,7 +119,7 @@ function StoreMovements() {
       subtitle={
         params.title
           ? `Historial de ${params.title}.`
-          : "Altas, bajas, ventas y ajustes del inventario de tu tienda."
+          : "Altas, bajas, ventas y ajustes que registra tu equipo. Los pedidos en línea también descuentan existencias, pero se consultan en Pedidos."
       }
       loading={loading && !movements.length}
       error={error}

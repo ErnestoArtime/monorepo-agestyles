@@ -102,7 +102,10 @@ export default function DeliveryScreen() {
             icon: "truck",
             title: "¿Aplicar estas reglas a todas las tiendas?",
             message:
-              "Todas las entregas a domicilio pasarán a calcularse con ellas. Las opciones de recogida no cambian.",
+              "Todas las entregas a domicilio pasarán a calcularse con ellas. Las opciones de recogida no cambian." +
+              (data?.settings.mode === "distance"
+                ? " Las tiendas que no han marcado su ubicación en el mapa dejarán de ofrecer entrega a domicilio hasta que lo hagan."
+                : ""),
             confirmLabel: "Aplicar reglas",
           }
         : {

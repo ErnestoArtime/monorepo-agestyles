@@ -1,6 +1,14 @@
 import type { MedusaContainer } from "@medusajs/framework/types";
 import { ContainerRegistrationKeys, MedusaError } from "@medusajs/framework/utils";
 import { updateProductsWorkflow } from "@medusajs/medusa/core-flows";
+import {
+  MERCHANT_ONBOARDING_MODULE,
+  type MerchantOnboardingService,
+} from "@agestyles/merchant-onboarding";
+import {
+  AGESTYLES_SALES_COMMISSIONS_MODULE,
+  type SalesCommissionsService,
+} from "@agestyles/sales-commissions";
 import { deleteOffersWorkflow, deleteSellersWorkflow } from "@mercurjs/core/workflows";
 
 /**
@@ -49,15 +57,22 @@ export async function storeRemovalCheck(scope: Scope, sellerId: string) {
     filters: { seller_id: sellerId },
     pagination: { take: 5000 },
   });
+  const [, sales] = await scope
+    .resolve<SalesCommissionsService>(AGESTYLES_SALES_COMMISSIONS_MODULE)
+    .listAndCountAgentSales({ seller_id: sellerId }, { take: 1 });
+  const history = [
+    orders.length ? `${orders.length} ${orders.length === 1 ? "pedido" : "pedidos"}` : null,
+    sales ? `${sales} ${sales === 1 ? "venta registrada" : "ventas registradas"}` : null,
+  ].filter(Boolean);
   return {
     store: { id: String(seller.id), name: String(seller.name ?? ""), status: seller.status },
     orders: orders.length,
     offers: offers.length,
-    can_delete: orders.length === 0,
+    can_delete: !history.length,
     reason:
-      orders.length === 0
+      history.length === 0
         ? null
-        : `Tiene ${orders.length} ${orders.length === 1 ? "pedido" : "pedidos"}: si se elimina se pierde su historial. Ciérrala definitivamente.`,
+        : `Tiene ${history.join(" y ")}: si se elimina se pierde su historial. Ciérrala definitivamente.`,
   };
 }
 
@@ -131,6 +146,12 @@ export async function deleteStore(scope: Scope, sellerId: string, body: unknown)
 
   // 3. The store itself.
   await deleteSellersWorkflow(scope as MedusaContainer).run({ input: { ids: [sellerId] } });
+
+  // 4. Its owner may apply again: the request stayed as sent, for a store that is gone (AG-203).
+  const onboarding = scope.resolve<MerchantOnboardingService>(MERCHANT_ONBOARDING_MODULE);
+  const applications = await onboarding.listStoreApplications({ seller_id: sellerId });
+  for (const { id } of applications)
+    await onboarding.updateStoreApplications({ id, seller_id: null });
   return {
     deleted: true,
     name: check.store.name,

@@ -67,6 +67,14 @@ function Inbox({ onOpenTarget }: { onOpenTarget: (target: NotificationTarget) =>
     void load("initial");
   }, [load]);
 
+  // One more arrived while the list was open: the bell counted it and the list did not (AG-203).
+  const seen = useRef(unreadCount);
+  useEffect(() => {
+    const more = unreadCount > seen.current;
+    seen.current = unreadCount;
+    if (more && phase === "ready") void load("refresh");
+  }, [load, phase, unreadCount]);
+
   async function loadMore() {
     if (loadingMore || refreshing || markingAll || items.length >= total) return;
     const ticket = latest.current;

@@ -1,6 +1,12 @@
 import assert from "node:assert/strict";
+import { registerHooks } from "node:module";
 import { test } from "node:test";
-import { buildCupSummary } from "../src/lib/analytics-cup.ts";
+
+registerHooks({
+  resolve: (specifier, context, next) =>
+    next(specifier === "./analytics" ? "./analytics.ts" : specifier, context),
+});
+const { buildCupSummary } = await import("../src/lib/analytics-cup.ts");
 
 const frozen = (m) => (m?.agestyles_settlement ? m.agestyles_settlement : null);
 const toCup = (usd, rate, step) => Math.round((usd * rate) / step) * step;

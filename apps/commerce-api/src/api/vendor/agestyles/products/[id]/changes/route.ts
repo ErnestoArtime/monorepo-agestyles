@@ -1,8 +1,12 @@
 import type { AuthenticatedMedusaRequest, MedusaResponse } from "@medusajs/framework/http";
+import type { MedusaContainer } from "@medusajs/framework/types";
 import { ContainerRegistrationKeys, MedusaError } from "@medusajs/framework/utils";
 import { isProductVisibleToSeller } from "@mercurjs/core/api/vendor/products/helpers";
 import { sanitizeNullableRichText } from "@mercurjs/core/utils/sanitize-rich-text";
-import { stageProductChangeWorkflow } from "@mercurjs/core/workflows";
+import {
+  stageProductChangeWorkflow,
+  updateProductAttributesOnProductWorkflow,
+} from "@mercurjs/core/workflows";
 import { z } from "zod";
 import { productChangeActions, type CurrentProduct } from "../../../../../../lib/product-changes";
 import { productAccess } from "../../../../../../lib/product-ownership";
@@ -127,6 +131,79 @@ async function hasPending(query: Graph, sellerId: string, productId: string) {
   return data.length > 0;
 }
 
+/**
+ * A product only accepts the sizes chosen when it was created, so «L» could not be added to one
+ * sold in S and M (AG-203). The missing ones are taken from the marketplace's own size list.
+ */
+async function allowOptionValues(
+  scope: MedusaContainer,
+  productId: string,
+  added: { options?: Record<string, string> }[],
+) {
+  const wanted = added.flatMap(({ options }) => Object.entries(options ?? {}));
+  if (!wanted.length) return;
+  const query = scope.resolve(ContainerRegistrationKeys.QUERY) as unknown as Graph;
+  const {
+    data: [product],
+  } = await query.graph({
+    entity: "product",
+    fields: [
+      "options.id",
+      "options.title",
+      "variants.options.value",
+      "variants.options.option.title",
+      "product_attribute_values.id",
+    ],
+    filters: { id: productId },
+  });
+  const current = product as unknown as {
+    options?: { id: string; title: string }[];
+    variants?: { options?: { value: string; option?: { title?: string } }[] }[];
+    product_attribute_values?: { id: string }[];
+  };
+  const used = new Set(
+    (current?.variants ?? []).flatMap(({ options }) =>
+      (options ?? []).map(({ option, value }) => JSON.stringify([option?.title, value])),
+    ),
+  );
+  const missing = wanted.filter((entry) => !used.has(JSON.stringify(entry)));
+  const optionIds = (current?.options ?? []).map(({ id }) => id);
+  if (!missing.length || !optionIds.length) return;
+  const { data: attributes } = await query.graph({
+    entity: "product_attribute",
+    fields: ["id", "product_id", "product_option_id", "values.id", "values.name"],
+    filters: { product_option_id: optionIds, is_variant_axis: true },
+  });
+  const linked = new Set((current.product_attribute_values ?? []).map(({ id }) => id));
+  const add = new Map<string, Set<string>>();
+  for (const [title, value] of missing) {
+    const option = current.options?.find((entry) => entry.title === title);
+    const attribute = (
+      attributes as unknown as {
+        id: string;
+        product_id: string | null;
+        product_option_id: string;
+        values?: { id: string; name: string }[];
+      }[]
+    ).find((entry) => !entry.product_id && entry.product_option_id === option?.id);
+    const found = attribute?.values?.find(({ name: known }) => known === value);
+    if (!attribute || !found)
+      throw new MedusaError(
+        MedusaError.Types.INVALID_DATA,
+        `«${value}» no está en la lista de ${title} de AgeStyles.`,
+      );
+    if (!linked.has(found.id))
+      add.set(attribute.id, (add.get(attribute.id) ?? new Set()).add(found.id));
+  }
+  if (add.size)
+    await updateProductAttributesOnProductWorkflow(scope).run({
+      input: {
+        product_id: productId,
+        update: [...add].map(([id, values]) => ({ id, add: [...values] })),
+      },
+    });
+}
+
 /** Whether a request of this store is still waiting for AgeStyles: only one fits at a time. */
 export async function GET(req: ProductRequest, res: MedusaResponse) {
   const { sellerId, query } = await authorize(req, ["view", "edit", "manage"]);
@@ -226,6 +303,7 @@ export async function POST(req: ProductRequest, res: MedusaResponse) {
 
   let status: string | null = null;
   if (actions.length) {
+    await allowOptionValues(req.scope, productId, variants?.add ?? []);
     const { result } = await stageProductChangeWorkflow(req.scope).run({
       input: {
         product_id: productId,

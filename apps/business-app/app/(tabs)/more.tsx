@@ -1,3 +1,4 @@
+import { useCommissionAccess } from "../../hooks/use-commission-access";
 import { StoreAvatar } from "../../components/store-avatar";
 import { palette, colors } from "@agestyles/design-tokens";
 import { useEffect, useState } from "react";
@@ -42,6 +43,7 @@ export default function MoreScreen() {
   const [posSeller, setPosSeller] = useState<string | null>(null);
   const [expanded, setExpanded] = useState<Record<string, boolean>>({ operation: true });
   const plan = usePlan();
+  const commissions = useCommissionAccess();
   const disclosure = (group: string, detail: string) => ({
     detail,
     expanded: expanded[group] ?? false,
@@ -177,14 +179,16 @@ export default function MoreScreen() {
             action={() => router.push("/purchases" as never)}
           />
         ) : null}
-        <Row
-          title="Comisiones"
-          {...gated(
-            "sales_agents",
-            "Gestores de venta, ventas registradas, saldo y retiros.",
-            "/commissions",
-          )}
-        />
+        {commissions ? (
+          <Row
+            title="Comisiones"
+            {...gated(
+              "sales_agents",
+              "Gestores de venta, ventas registradas, saldo y retiros.",
+              "/commissions",
+            )}
+          />
+        ) : null}
       </Section>
       <Section
         icon="settings"

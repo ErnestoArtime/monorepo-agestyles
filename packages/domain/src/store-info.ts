@@ -119,11 +119,13 @@ export function normalizePhone(value: unknown, label = "El teléfono"): string |
   return `${raw.startsWith("+") ? "+" : ""}${digits}`;
 }
 
-/** WhatsApp links need the country prefix: at least 8 digits, as the order links require. */
+/** WhatsApp links need the country prefix; the 8 digits of a Cuban mobile get theirs. */
 function normalizeWhatsapp(value: unknown): string | null {
   const phone = normalizePhone(value, "El WhatsApp");
-  if (phone && phone.replace(/\D/g, "").length < 8)
+  const digits = phone?.replace(/\D/g, "") ?? "";
+  if (phone && digits.length < 8)
     throw new StoreInfoError("El WhatsApp debe incluir el prefijo del país (de 8 a 15 cifras).");
+  if (digits.length === 8) return `+53${digits}`;
   return phone;
 }
 

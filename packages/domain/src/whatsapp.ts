@@ -23,7 +23,9 @@ export type WhatsAppOrder = {
 export function normalizeWhatsAppPhone(phone: string | null | undefined): string | null {
   if (!phone) return null;
   const digits = phone.replace(/[^\d]/g, "");
-  return digits.length >= 8 && digits.length <= 15 ? digits : null;
+  // Eight digits are a Cuban mobile typed without its prefix, which wa.me does not open (AG-203).
+  if (digits.length === 8) return `53${digits}`;
+  return digits.length > 8 && digits.length <= 15 ? digits : null;
 }
 
 function money(amount: number, currencyCode: string) {

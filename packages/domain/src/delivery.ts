@@ -94,7 +94,7 @@ function parseTariff(body: Record<string, unknown>): DeliveryTariff {
 }
 
 /** Whether a tariff has amounts for a way of pricing. */
-const pricesMode = (mode: DeliveryMode, tariff: DeliveryTariff) =>
+export const pricesMode = (mode: DeliveryMode, tariff: DeliveryTariff) =>
   mode === "municipality"
     ? Object.keys(tariff.municipality_fees).length > 0
     : mode !== "distance" || Boolean(tariff.distance.base || tariff.distance.per_km);

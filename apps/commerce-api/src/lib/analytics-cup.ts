@@ -3,9 +3,11 @@
  * frozen rate and amount; every other order is only an «equivalent» at today's rate. The two are
  * kept apart and never presented as one figure of the same kind.
  */
+import { lineAmount } from "./analytics";
+
 type CupOrder = {
   status?: string | null;
-  items?: { unit_price?: number | string | null; quantity?: number | string | null }[];
+  items?: Parameters<typeof lineAmount>[0][];
   metadata?: Record<string, unknown> | null;
 };
 
@@ -16,10 +18,6 @@ export type CupSummary = {
   equivalent: { count: number; usd: number; cup: number | null };
 };
 
-const num = (value: unknown) => {
-  const parsed = Number(value);
-  return Number.isFinite(parsed) ? parsed : 0;
-};
 const round = (value: number) => Math.round(value * 100) / 100;
 
 export function buildCupSummary(
@@ -37,10 +35,7 @@ export function buildCupSummary(
   };
   for (const order of orders) {
     if (order.status === "canceled" || order.status === "draft") continue;
-    const usd = (order.items ?? []).reduce(
-      (sum, item) => sum + num(item.unit_price) * num(item.quantity),
-      0,
-    );
+    const usd = (order.items ?? []).reduce((sum, item) => sum + lineAmount(item), 0);
     const frozen = readSettlement(order.metadata);
     if (frozen) {
       summary.paid.count += 1;

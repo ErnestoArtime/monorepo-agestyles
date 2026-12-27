@@ -5,6 +5,7 @@ import { useBusinessTheme } from "../hooks/use-business-theme";
 import { money, ORDER_STATUS, shortDate } from "../lib/admin";
 import {
   deliveryLines,
+  isPickup,
   orderDeliveryStatus,
   orderPaymentStatus,
   type BusinessOrder,
@@ -24,6 +25,7 @@ export function OrderDetails({
   const theme = useBusinessTheme();
   const delivery = orderDeliveryStatus(order);
   const payment = orderPaymentStatus(order.payment_status, order.proof, order.status);
+  const pickup = isPickup(order);
   const address = order.shipping_address;
   const name = [address?.first_name, address?.last_name].filter(Boolean).join(" ");
   const addressText = [
@@ -42,8 +44,8 @@ export function OrderDetails({
     .flatMap((fulfillment, index) =>
       [
         [fulfillment.created_at, "Preparación iniciada"],
-        [fulfillment.packed_at, "Listo para envío"],
-        [fulfillment.shipped_at, "Despachado"],
+        [fulfillment.packed_at, pickup ? "Preparado" : "Listo para envío"],
+        [fulfillment.shipped_at, pickup ? "Listo para recoger" : "Despachado"],
         [fulfillment.delivered_at, "Entregado"],
         [fulfillment.canceled_at, "Cancelado"],
       ].flatMap(([date, label]) =>
@@ -124,7 +126,7 @@ export function OrderDetails({
         {order.shipping_methods?.map((method) => (
           <Row key={method.id} title={method.name ?? "Método de entrega"} />
         ))}
-        {addressText ? <Row title="Dirección de entrega" detail={addressText} /> : null}
+        {addressText && !pickup ? <Row title="Dirección de entrega" detail={addressText} /> : null}
       </Section>
       <Section title="Importes del pedido">
         {totals.map(([label, amount]) =>
@@ -143,7 +145,7 @@ export function OrderDetails({
             <Row
               key={`${id}-${label}`}
               title={label}
-              detail={`Envío ${index + 1} · ${shortDate(date)}`}
+              detail={pickup ? shortDate(date) : `Envío ${index + 1} · ${shortDate(date)}`}
             />
           ))}
         </Section>

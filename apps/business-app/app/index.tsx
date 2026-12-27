@@ -17,7 +17,7 @@ import { Icon } from "@agestyles/icons";
 import { AuthFrame } from "../components/auth-frame";
 import { PasswordInput } from "../components/password-input";
 import { useAdmin } from "../context/admin-context";
-import { Seller, useBusiness } from "../context/business-context";
+import { isStoreBlocked, Seller, useBusiness } from "../context/business-context";
 import { useBusinessTheme } from "../hooks/use-business-theme";
 
 export default function EntryScreen() {
@@ -25,8 +25,18 @@ export default function EntryScreen() {
   const tracking = useAndroidTracking();
   const styles = createStyles(theme, tracking);
   const router = useRouter();
-  const { ready, loading, error, sellers, seller, login, selectSeller, unreachable, retrySession } =
-    useBusiness();
+  const {
+    ready,
+    loading,
+    error,
+    sellers,
+    seller,
+    login,
+    logout,
+    selectSeller,
+    unreachable,
+    retrySession,
+  } = useBusiness();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const passwordField = useRef<TextInput>(null);
@@ -37,8 +47,8 @@ export default function EntryScreen() {
   useEffect(() => {
     if (seller) router.replace("/(tabs)");
     // An administrator without stores goes straight to the administration (AG-32).
-    else if (admin && ready && !loading && sellers.length === 0) router.replace("/admin");
-  }, [admin, loading, ready, seller, sellers.length, router]);
+    else if (admin && ready && !loading && sellers.every(isStoreBlocked)) router.replace("/admin");
+  }, [admin, loading, ready, seller, sellers, router]);
 
   async function onLogin() {
     // The answer is written under the button, where the keyboard is.
@@ -116,7 +126,7 @@ export default function EntryScreen() {
         sellers.map((item) => (
           <Pressable
             key={item.id}
-            disabled={loading}
+            disabled={loading || isStoreBlocked(item)}
             onPress={() => void onSelect(item)}
             style={({ pressed }) => [styles.seller, pressed && styles.pressed]}
             accessibilityRole="button"
@@ -127,8 +137,21 @@ export default function EntryScreen() {
               <Text style={styles.muted}>
                 {item.handle ? `@${item.handle}` : "Tienda AgeStyles"}
               </Text>
+              {isStoreBlocked(item) ? (
+                <Text style={styles.error}>
+                  {item.status === "suspended"
+                    ? "AgeStyles ha suspendido esta tienda y no se puede abrir."
+                    : "AgeStyles ha cerrado esta tienda."}
+                  {item.status_reason ? ` Motivo: ${item.status_reason}` : ""} Escribe a la
+                  administración para resolverlo.
+                </Text>
+              ) : item.status === "pending_approval" ? (
+                <Text style={styles.muted}>Pendiente de aprobación</Text>
+              ) : null}
             </View>
-            <Icon name="chevronRight" size={20} color={theme.muted} />
+            {isStoreBlocked(item) ? null : (
+              <Icon name="chevronRight" size={20} color={theme.muted} />
+            )}
           </Pressable>
         ))
       ) : (
@@ -194,6 +217,9 @@ export default function EntryScreen() {
         <Text accessibilityRole="alert" style={styles.error}>
           {localError || error}
         </Text>
+      ) : null}
+      {sellers.length > 0 ? (
+        <Button title="Cerrar sesión" variant="secondary" onPress={() => void logout()} />
       ) : null}
       {loading && sellers.length > 0 ? (
         <ActivityIndicator style={{ marginTop: 18 }} color={theme.action} />

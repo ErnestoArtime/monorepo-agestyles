@@ -272,7 +272,7 @@ export function HomeEditor({
       title={title}
       subtitle={subtitle}
       loading={loading}
-      error={error}
+      error={editing ? "" : error}
       empty=""
       isEmpty={false}
       onRefresh={() => void load()}
@@ -514,6 +514,11 @@ export function HomeEditor({
               loading={uploading}
               onPress={() => void pickImage()}
             />
+            {error ? (
+              <Text accessibilityRole="alert" style={{ color: theme.error, fontSize: 14 }}>
+                {error}
+              </Text>
+            ) : null}
             <Field
               label="Título"
               value={editing.title}

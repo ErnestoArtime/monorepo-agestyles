@@ -94,6 +94,7 @@ assert.deepEqual(graphCalls.at(-1).filters, {
   customer_id: "cus_owner",
 });
 assert.deepEqual(response.body, {
+  pickup: false,
   tracking: {
     order_id: order.id,
     status: "shipped",

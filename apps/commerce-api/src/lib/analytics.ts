@@ -19,6 +19,7 @@ export type AnalyticsOrder = {
     thumbnail?: string | null;
     quantity?: number | string | null;
     unit_price?: number | string | null;
+    adjustments?: { amount?: number | string | null }[] | null;
   }[];
   fulfillments?: {
     packed_at?: string | Date | null;
@@ -100,16 +101,25 @@ const num = (value: unknown) => {
 const dayKey = (date: Date) => date.toISOString().slice(0, 10);
 const round = (value: number) => Math.round(value * 100) / 100;
 
+type SoldLine = {
+  unit_price?: number | string | null;
+  quantity?: number | string | null;
+  adjustments?: { amount?: number | string | null }[] | null;
+};
+/** What a line really sold for: its coupon discount was counted as income (AG-203). */
+export const lineAmount = (line: SoldLine) =>
+  (line.adjustments ?? []).reduce(
+    (left, { amount }) => left - num(amount),
+    num(line.unit_price) * num(line.quantity),
+  );
+
 const liveOrder = (order: AnalyticsOrder) =>
   order.status !== "canceled" && order.status !== "draft";
 const countedSale = (sale: AnalyticsAgentSale) =>
   sale.source === "manual" && sale.status !== "reversed" && sale.status !== "canceled";
 
 function orderAmount(order: AnalyticsOrder) {
-  return (order.items ?? []).reduce(
-    (sum, item) => sum + num(item.unit_price) * num(item.quantity),
-    0,
-  );
+  return (order.items ?? []).reduce((sum, item) => sum + lineAmount(item), 0);
 }
 function orderUnits(order: AnalyticsOrder) {
   return (order.items ?? []).reduce((sum, item) => sum + num(item.quantity), 0);
@@ -205,7 +215,7 @@ export function buildAnalytics(input: AnalyticsInput) {
         item.product_title ?? item.title,
         item.thumbnail,
         num(item.quantity),
-        num(item.unit_price) * num(item.quantity),
+        lineAmount(item),
       );
   for (const sale of input.agentSales.filter(countedSale))
     for (const line of sale.lines ?? [])

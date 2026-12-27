@@ -1,3 +1,4 @@
+import { havanaDay } from "@agestyles/api-client/havana";
 import {
   LIMIT_KEYS,
   LIMIT_LABEL,
@@ -262,7 +263,7 @@ export default function PlansScreen() {
         images_per_product: asText(row.assignment?.limits.images_per_product),
         members: asText(row.assignment?.limits.members),
       },
-      ends_at: row.assignment?.ends_at?.slice(0, 10) ?? "",
+      ends_at: row.assignment?.ends_at ? havanaDay(row.assignment.ends_at) : "",
       note: row.assignment?.note ?? "",
     });
   }
@@ -278,12 +279,12 @@ export default function PlansScreen() {
     const limits: Partial<Record<LimitKey, string>> = {};
     for (const key of LIMIT_KEYS)
       if (assignDraft.limits[key] !== "") limits[key] = assignDraft.limits[key];
-    if (assignDraft.ends_at && assignDraft.ends_at < new Date().toISOString().slice(0, 10)) {
+    if (assignDraft.ends_at && assignDraft.ends_at < havanaDay()) {
       const accepted = await dialog.confirm({
         tone: "warning",
         icon: "creditCard",
         title: "Esa fecha ya pasó",
-        message: `Con fin el ${shortDate(assignDraft.ends_at)}, el plan de ${assignDraft.name} vencerá al guardarlo y sus productos de más se ocultarán.`,
+        message: `Con fin el ${shortDate(`${assignDraft.ends_at}T12:00:00`)}, el plan de ${assignDraft.name} vencerá al guardarlo y sus productos de más se ocultarán.`,
         confirmLabel: "Guardar vencido",
         cancelLabel: "Corregir la fecha",
       });

@@ -1,5 +1,5 @@
 import { useDialog } from "@agestyles/ui-native";
-import { explainError } from "@agestyles/api-client/error-cause";
+import { apiMessage, explainError } from "@agestyles/api-client/error-cause";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useNotice } from "../../hooks/use-notice";
 import { Pressable, StyleSheet, Text, TextInput, View, useWindowDimensions } from "react-native";
@@ -132,7 +132,37 @@ export default function TeamScreen() {
       setNotice("Invitación enviada por correo. Aparecerá en el equipo cuando la acepte.");
       await loadMembers();
     } catch (cause) {
-      setError(explainError(cause, "No se pudo invitar a la persona."));
+      setError(apiMessage(cause) ?? explainError(cause, "No se pudo invitar a la persona."));
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  /** Sends an open invitation again, or withdraws it. */
+  async function answerInvite(invite: Invite, method: "POST" | "DELETE") {
+    if (method === "DELETE") {
+      const accepted = await dialog.confirm({
+        tone: "danger",
+        icon: "user",
+        title: `¿Retirar la invitación a ${invite.email}?`,
+        message: "El enlace que recibió dejará de funcionar.",
+        confirmLabel: "Retirar invitación",
+      });
+      if (!accepted) return;
+    }
+    setSaving(true);
+    setError("");
+    setNotice("");
+    try {
+      await request(`/vendor/agestyles/member-invites/${invite.id}`, method);
+      setNotice(
+        method === "POST"
+          ? `Invitación reenviada a ${invite.email}. El enlace anterior ya no sirve.`
+          : `Invitación a ${invite.email} retirada.`,
+      );
+      await loadMembers();
+    } catch (cause) {
+      setError(explainError(cause, "No se pudo cambiar la invitación."));
     } finally {
       setSaving(false);
     }
@@ -282,12 +312,34 @@ export default function TeamScreen() {
             <View style={styles.pendingInvites}>
               <Text style={styles.title}>Invitaciones sin aceptar · {invites.length}</Text>
               {invites.map((invite) => (
-                <Text key={invite.id} style={styles.empty}>
-                  {invite.email} · {roleName(invite.role_id)}
-                  {invite.expires_at && new Date(invite.expires_at) < new Date()
-                    ? " · caducada: invítale otra vez"
-                    : ""}
-                </Text>
+                <View key={invite.id}>
+                  <Text style={styles.empty}>
+                    {invite.email} · {roleName(invite.role_id)}
+                    {invite.expires_at && new Date(invite.expires_at) < new Date()
+                      ? " · caducada"
+                      : ""}
+                  </Text>
+                  <View style={styles.inviteActions}>
+                    <Pressable
+                      onPress={() => void answerInvite(invite, "POST")}
+                      disabled={saving}
+                      accessibilityRole="button"
+                      accessibilityLabel={`Reenviar la invitación a ${invite.email}`}
+                      style={styles.secondaryButton}
+                    >
+                      <Text style={styles.secondaryText}>Reenviar</Text>
+                    </Pressable>
+                    <Pressable
+                      onPress={() => void answerInvite(invite, "DELETE")}
+                      disabled={saving}
+                      accessibilityRole="button"
+                      accessibilityLabel={`Retirar la invitación a ${invite.email}`}
+                      style={styles.revokeButton}
+                    >
+                      <Text style={styles.revokeText}>Retirar</Text>
+                    </Pressable>
+                  </View>
+                </View>
               ))}
             </View>
           ) : null}
@@ -471,6 +523,7 @@ const createStyles = (theme: ReturnType<typeof useBusinessTheme>) =>
       marginBottom: 12,
     },
     title: { color: theme.text, fontWeight: "700", fontSize: 20, letterSpacing: -0.3 },
+    inviteActions: { flexDirection: "row", gap: 9, paddingHorizontal: 15 },
     pendingInvites: { gap: 4, marginBottom: 16 },
     inviteToggle: {
       backgroundColor: theme.action,

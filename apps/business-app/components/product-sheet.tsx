@@ -1,3 +1,4 @@
+import { activeValues, ATTRIBUTE_FIELDS, isGlobal, type Attribute } from "../lib/codifiers";
 import { explainError } from "@agestyles/api-client/error-cause";
 import { Icon, type IconName } from "@agestyles/icons";
 import {
@@ -36,6 +37,7 @@ import {
   canAddDefaultVariant,
   deriveVariantAxes,
   hasEveryCombination,
+  withListedValues,
   hasVariantCombination,
   type VariantAxis,
 } from "../lib/variant-options";
@@ -650,12 +652,28 @@ function AddVariant({
     setLoading(true);
     setError("");
     try {
-      const { variants = [] } = await request<{ variants?: SellerVariant[] }>(
-        `/vendor/products/${item.id}/variants?limit=100&fields=id,title,sku,options.value,options.option.title`,
+      const [{ variants = [] }, { product_attributes: lists = [] }] = await Promise.all([
+        request<{ variants?: SellerVariant[] }>(
+          `/vendor/products/${item.id}/variants?limit=100&fields=id,title,sku,options.value,options.option.title`,
+        ),
+        // Every size of the list, not only the ones already on sale (AG-203).
+        request<{ product_attributes?: Attribute[] }>(
+          `/vendor/product-attributes?limit=200&fields=${ATTRIBUTE_FIELDS}`,
+        ).catch(() => ({ product_attributes: [] as Attribute[] })),
+      ]);
+      const found = withListedValues(
+        deriveVariantAxes(variants),
+        lists
+          .filter((list) => list.is_variant_axis && isGlobal(list))
+          .map((list) => ({
+            title: list.name,
+            values: activeValues(list).map(({ name }) => name),
+          })),
       );
-      const found = deriveVariantAxes(variants);
       if (!found.length && !(canAddDefaultVariant(variants) && !added.length)) {
-        setError("Este producto no tiene opciones, como talla o color, para añadir otra variante.");
+        setError(
+          "Este producto se creó sin tallas ni colores, así que tiene una sola variante. Para venderlo por tallas, crea un producto nuevo y elígelas allí.",
+        );
         return;
       }
       if (hasEveryCombination(variants, found)) {

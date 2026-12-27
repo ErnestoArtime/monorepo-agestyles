@@ -26,5 +26,8 @@ const ROUTES: Record<string, string> = {
 
 /** Screen a notification leads to, or null when the target is missing or unknown. */
 export function routeForTarget(target: NotificationTarget): string | null {
-  return (target && ROUTES[target.screen]) || null;
+  const route = target && ROUTES[target.screen];
+  if (!route) return null;
+  const id = target.params?.id;
+  return target.screen === "orders" && id ? `${route}?pedido=${encodeURIComponent(id)}` : route;
 }

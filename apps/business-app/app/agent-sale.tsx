@@ -69,7 +69,11 @@ function SaleForm() {
         ),
         request<{ stock_locations: { id: string; name?: string }[] }>(
           "/vendor/stock-locations?limit=50&fields=id,name",
-        ),
+        ).catch((cause: { status?: number }) => {
+          // A sales agent's role may not read the warehouses; the products say where they are.
+          if (cause.status !== 403) throw cause;
+          return null;
+        }),
       ]);
       if (sequence !== version.current) return;
       if (!catalog.offers) throw new Error();
@@ -79,7 +83,13 @@ function SaleForm() {
           : [],
       );
       setOffers(catalog.offers);
-      const locations = locationData.stock_locations ?? [];
+      const known = [...new Set(catalog.offers.flatMap(({ available }) => Object.keys(available)))];
+      const locations: { id: string; name?: string }[] =
+        locationData?.stock_locations ??
+        known.map((id, index) => ({
+          id,
+          name: known.length > 1 ? `Almacén ${index + 1}` : "Almacén",
+        }));
       setLocations(locations);
       setLocationId((current) =>
         locations.some((loc) => loc.id === current) ? current : (locations[0]?.id ?? ""),

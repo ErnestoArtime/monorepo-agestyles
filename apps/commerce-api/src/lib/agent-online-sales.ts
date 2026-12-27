@@ -26,7 +26,13 @@ import { settleAgentSaleWorkflow } from "../workflows/settle-agent-sale";
 
 type Scope = Pick<MedusaContainer, "resolve">;
 
-type AgentRecord = { id: string; seller_id: string; code: string; active: boolean };
+type AgentRecord = {
+  id: string;
+  seller_id: string;
+  member_id: string;
+  code: string;
+  active: boolean;
+};
 type SaleRecord = {
   id: string;
   seller_id: string;
@@ -86,7 +92,13 @@ export async function agentForCode(
     active: true,
   })) as unknown as AgentRecord[];
   if (!agent || (sellerId && agent.seller_id !== sellerId)) return null;
-  return agent;
+  // Whoever left the team kept earning with their code (AG-203).
+  const { data } = await query(scope).graph({
+    entity: "seller_member",
+    fields: ["id"],
+    filters: { seller_id: agent.seller_id, member_id: agent.member_id },
+  });
+  return data.length ? agent : null;
 }
 
 /**

@@ -163,3 +163,14 @@ export function parsePeopleAction(body: unknown): PeopleAction {
       throw new PeopleError("Acción no reconocida.");
   }
 }
+
+/** Whether that administrator still has an account, asked on every administration request. */
+export async function administratorExists(
+  scope: { resolve(name: string): unknown },
+  userId: string,
+): Promise<boolean> {
+  const users = scope.resolve("user") as {
+    listUsers(filters: { id: string }, config: { select: string[] }): Promise<unknown[]>;
+  };
+  return (await users.listUsers({ id: userId }, { select: ["id"] })).length > 0;
+}

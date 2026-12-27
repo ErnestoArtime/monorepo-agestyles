@@ -1,5 +1,5 @@
 import type { AuthenticatedMedusaRequest, MedusaResponse } from "@medusajs/framework/http";
-import { MedusaError } from "@medusajs/framework/utils";
+import { MedusaError, Modules } from "@medusajs/framework/utils";
 import { createProductCategoriesWorkflow } from "@medusajs/medusa/core-flows";
 import {
   categoryHandle,
@@ -32,6 +32,13 @@ function tellStore(
  * a parent, point the store to an existing one, or reject it with a reason.
  */
 export async function POST(req: AuthenticatedMedusaRequest<unknown>, res: MedusaResponse) {
+  // One decision at a time: two at once created the category twice (AG-203).
+  await req.scope
+    .resolve(Modules.LOCKING)
+    .execute("agestyles-category-requests", () => decide(req, res), { timeout: 15 });
+}
+
+async function decide(req: AuthenticatedMedusaRequest<unknown>, res: MedusaResponse) {
   const service = categoryRequestsService(req.scope);
   const request = await service.retrievePending(req.params.id);
   let decision;

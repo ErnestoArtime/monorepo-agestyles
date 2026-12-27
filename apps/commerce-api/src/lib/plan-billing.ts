@@ -1,5 +1,5 @@
-import type { MedusaContainer } from "@medusajs/framework/types";
-import { ContainerRegistrationKeys, MedusaError } from "@medusajs/framework/utils";
+import type { ILockingModule, MedusaContainer } from "@medusajs/framework/types";
+import { ContainerRegistrationKeys, MedusaError, Modules } from "@medusajs/framework/utils";
 import { updateProductsWorkflow, updateStoresWorkflow } from "@medusajs/medusa/core-flows";
 import { updateSellersWorkflow } from "@mercurjs/core/workflows";
 import { AGESTYLES_PRODUCT_EVENTS_MODULE } from "@agestyles/product-events";
@@ -10,6 +10,7 @@ import type {
   VisibilityCandidate,
 } from "@agestyles/domain/plans" with { "resolution-mode": "import" };
 import { readExchangeRate } from "./exchange-rate";
+import { HIDDEN_FLAG } from "./plans";
 import { notifyAdmins, notifySafely, notifySellerMembers } from "./notifications";
 
 /**
@@ -33,8 +34,6 @@ const CREDIT_KEY = "agestyles_plan_credit";
 const NOTICES_KEY = "agestyles_plan_notices";
 const BILLING_KEY = "agestyles_plan_billing";
 const REFERRAL_KEY = "agestyles_referral";
-/** Marks a product the plan hid, so only those come back when the store pays. */
-const HIDDEN_FLAG = "agestyles_hidden_by_plan";
 const SCAN_LIMIT = 2000;
 const MAX_PAYMENTS = 24;
 const VIEWS_DAYS = 90;
@@ -97,9 +96,12 @@ async function patchSeller(scope: Scope, sellerId: string, patch: Record<string,
 
 const dateLabel = (iso: string | null) =>
   iso
-    ? new Intl.DateTimeFormat("es-ES", { day: "numeric", month: "short", year: "numeric" }).format(
-        new Date(iso),
-      )
+    ? new Intl.DateTimeFormat("es-ES", {
+        day: "numeric",
+        month: "short",
+        year: "numeric",
+        timeZone: "America/Havana",
+      }).format(new Date(iso))
     : "";
 
 async function cupRate(scope: Scope): Promise<number | null> {
@@ -295,7 +297,16 @@ export async function listPendingPayments(scope: Scope) {
  * Approves (extends the plan, rewards the inviter on the store's first payment, shows hidden
  * products again) or rejects (with a reason the store reads) one reported payment.
  */
+/** One decision at a time: approving the same payment twice at once gave two periods (AG-203). */
 export async function decidePayment(scope: Scope, sellerId: string, body: unknown) {
+  return (scope.resolve(Modules.LOCKING) as ILockingModule).execute(
+    `agestyles-plan-payment:${sellerId}`,
+    () => decidePaymentAlone(scope, sellerId, body),
+    { timeout: 20 },
+  );
+}
+
+async function decidePaymentAlone(scope: Scope, sellerId: string, body: unknown) {
   const { readPayments, readAssignment, extendAssignment, PERIOD_MONTHS, readPlans } =
     await loadRules();
   const raw = (body ?? {}) as { payment_id?: unknown; decision?: unknown; reason?: unknown };
@@ -548,10 +559,12 @@ export async function syncProductVisibility(scope: Scope, sellerId: string, now 
       status: "draft" as const,
       metadata: { ...(product.metadata ?? {}), [HIDDEN_FLAG]: { at: now.toISOString() } },
     })),
-    ...toShow.map((product) => {
-      const { [HIDDEN_FLAG]: _hidden, ...rest } = product.metadata ?? {};
-      return { id: product.id, status: "published" as const, metadata: rest };
-    }),
+    // Medusa merges the metadata it receives: a key left out stays, an empty one is removed.
+    ...toShow.map((product) => ({
+      id: product.id,
+      status: "published" as const,
+      metadata: { ...(product.metadata ?? {}), [HIDDEN_FLAG]: "" },
+    })),
   ];
   if (updates.length) {
     await updateProductsWorkflow(scope as MedusaContainer).run({ input: { products: updates } });

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { buildAnalytics, orderStage } from "../src/lib/analytics.ts";
+import { buildAnalytics, lineAmount, orderStage } from "../src/lib/analytics.ts";
 
 const now = new Date("2026-11-19T12:00:00Z");
 const daysAgo = (n) => new Date(now.getTime() - n * 86_400_000);
@@ -191,4 +191,9 @@ test("agents are hidden without the right", () => {
   });
   assert.equal(result.agents, null);
   assert.equal(result.sales.change.amount, null);
+});
+
+test("a coupon's discount is not counted as income", () => {
+  const line = { unit_price: 20, quantity: 2, adjustments: [{ amount: 4 }] };
+  assert.equal(lineAmount(line), 36);
 });

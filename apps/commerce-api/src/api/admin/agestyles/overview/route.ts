@@ -39,6 +39,7 @@ export async function GET(req: AuthenticatedMedusaRequest, res: MedusaResponse) 
         "order.created_at",
         "order.items.quantity",
         "order.items.unit_price",
+        "order.items.adjustments.amount",
       ],
       pagination: { take: 20_000 },
     }),
@@ -58,7 +59,7 @@ export async function GET(req: AuthenticatedMedusaRequest, res: MedusaResponse) 
         status: string;
         currency_code: string;
         created_at: string;
-        items?: { quantity: number; unit_price: number }[];
+        items?: OverviewOrder["items"];
       } | null;
     }[]
   )

@@ -36,7 +36,8 @@ export function deriveVariantAxes(variants: VariantOptionSource[]): VariantAxis[
     for (const option of variant.options ?? []) {
       const title = option.option?.title?.trim();
       const value = option.value?.trim();
-      if (!title || !value) continue;
+      // Mercur gives a product without sizes an internal option with this name.
+      if (!title || !value || title === "__default__") continue;
       const values = valuesByAxis.get(title) ?? new Set<string>();
       values.add(value);
       valuesByAxis.set(title, values);
@@ -49,6 +50,14 @@ export function deriveVariantAxes(variants: VariantOptionSource[]): VariantAxis[
       title,
       values: [...values].sort(compareValues),
     }));
+}
+
+/** The product's axes with every value of their marketplace list, in the list's order. */
+export function withListedValues(axes: VariantAxis[], lists: VariantAxis[]): VariantAxis[] {
+  return axes.map((axis) => {
+    const list = lists.find(({ title }) => title === axis.title);
+    return list ? { ...axis, values: [...new Set([...list.values, ...axis.values])] } : axis;
+  });
 }
 
 function combinationKey(options: Record<string, string>): string {

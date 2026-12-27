@@ -36,6 +36,8 @@ type Graph = {
     pagination?: { take?: number };
   }): Promise<{ data: Row[] }>;
 };
+/** Marks a product the plan hid, so only those come back when the store pays. */
+export const HIDDEN_FLAG = "agestyles_hidden_by_plan";
 const graphOf = (scope: Scope) =>
   scope.resolve(ContainerRegistrationKeys.QUERY) as unknown as Graph;
 
@@ -206,13 +208,24 @@ async function countProducts(scope: Scope, sellerId: string): Promise<number> {
   return new Set(data.map((row) => row.product_id).filter(Boolean)).size;
 }
 
+/** The team plus who was invited and can still accept: they skipped the limit on accepting. */
 async function countMembers(scope: Scope, sellerId: string): Promise<number> {
-  const { data } = await graphOf(scope).graph({
-    entity: "seller_member",
-    fields: ["id"],
-    filters: { seller_id: sellerId },
-  });
-  return data.length;
+  const [members, invites] = await Promise.all([
+    graphOf(scope).graph({
+      entity: "seller_member",
+      fields: ["id"],
+      filters: { seller_id: sellerId },
+    }),
+    graphOf(scope).graph({
+      entity: "member_invite",
+      fields: ["id", "accepted", "expires_at"],
+      filters: { seller_id: sellerId },
+    }),
+  ]);
+  const waiting = invites.data.filter(
+    ({ accepted, expires_at }) => !accepted && new Date(expires_at) > new Date(),
+  );
+  return members.data.length + waiting.length;
 }
 
 async function enforceLimit(scope: Scope, sellerId: string, key: LimitKey, current: number) {
@@ -266,6 +279,22 @@ export async function productCreateLimit(
   }
 }
 
+/** A product the plan hid comes back when the store pays, not when it is published by hand. */
+async function requireNotHidden(req: SellerRequest) {
+  const body = req.body as { publish?: unknown; status?: unknown } | undefined;
+  if (body?.publish !== true && body?.status !== "published") return;
+  const { data } = await graphOf(req.scope).graph({
+    entity: "product",
+    fields: ["metadata"],
+    filters: { id: req.params.id },
+  });
+  if (!data[0]?.metadata?.[HIDDEN_FLAG]) return;
+  throw new MedusaError(
+    MedusaError.Types.NOT_ALLOWED,
+    "Este producto está oculto porque tu plan terminó. Volverá a verse al renovarlo en Mi plan.",
+  );
+}
+
 /** `POST /vendor/products/:id`: the photos of an edited product must fit the plan. */
 export async function productUpdateLimit(
   req: SellerRequest,
@@ -273,6 +302,7 @@ export async function productUpdateLimit(
   next: MedusaNextFunction,
 ) {
   try {
+    await requireNotHidden(req);
     await enforceImages(req.scope, selectedSeller(req), req.body);
     next();
   } catch (error) {

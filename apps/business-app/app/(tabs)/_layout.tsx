@@ -82,7 +82,13 @@ export default function BusinessTabs() {
         name="products"
         options={{ title: "Productos", href: hasPermission(member, "products") ? undefined : null }}
       />
-      <Tabs.Screen name="inventory" options={{ title: "Inventario" }} />
+      <Tabs.Screen
+        name="inventory"
+        options={{
+          title: "Inventario",
+          href: hasPermission(member, "inventory_items") ? undefined : null,
+        }}
+      />
       <Tabs.Screen
         name="orders"
         options={{ title: "Pedidos", href: hasPermission(member, "orders") ? undefined : null }}

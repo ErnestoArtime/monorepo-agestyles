@@ -145,6 +145,8 @@ const rules = [
   // Before the rule for one member, which would also match it.
   ["GET", /^\/vendor\/sellers\/sel_[a-z0-9]+\/members\/invites$/i],
   ["POST DELETE", /^\/vendor\/sellers\/sel_[a-z0-9]+\/members\/[a-z0-9_-]+$/i],
+  // Send again or withdraw an open invitation (AG-203).
+  ["POST DELETE", /^\/vendor\/agestyles\/member-invites\/[a-z0-9_-]+$/i],
 ];
 
 function reply(response, status, message, headers = {}) {

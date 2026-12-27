@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import {
   ActivityIndicator,
   Pressable,
@@ -8,7 +8,8 @@ import {
   View,
 } from "react-native";
 import { palette, colors } from "@agestyles/design-tokens";
-import { useRouter } from "expo-router";
+import { useFocusEffect, useRouter } from "expo-router";
+import { Button } from "@agestyles/ui-native";
 import { Icon, type IconName } from "@agestyles/icons";
 import { OperationList, Section, hasPermission } from "../../components/operation-list";
 import { useBusiness } from "../../context/business-context";
@@ -49,7 +50,7 @@ export default function OverviewScreen() {
   const styles = createStyles(theme);
   const { fontScale, width } = useWindowDimensions();
   const router = useRouter();
-  const { seller, member, request } = useBusiness();
+  const { seller, sellers, member, request, reloadSellers } = useBusiness();
   const [summary, setSummary] = useState<DashboardData>(EMPTY);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -128,9 +129,22 @@ export default function OverviewScreen() {
     setLoading(false);
   }, [canInventory, canOrders, canProducts, request, seller]);
 
-  useEffect(() => {
-    void load();
-  }, [load]);
+  // Again on coming back: after cancelling an order it still counted it (AG-203).
+  useFocusEffect(
+    useCallback(() => {
+      void load();
+    }, [load]),
+  );
+
+  // A store waiting for approval learns here that it was approved.
+  const status = sellers.find(({ id }) => id === seller?.id)?.status;
+  const pending = status === "pending_approval";
+  useFocusEffect(
+    useCallback(() => {
+      if (pending) void reloadSellers().catch(() => undefined);
+    }, [pending, reloadSellers]),
+  );
+  const starting = !loading && !error && member?.is_owner && summary.products === 0;
 
   const alerts = useMemo(() => {
     const items: { title: string; detail: string; icon: IconName; action: () => void }[] = [];
@@ -157,7 +171,7 @@ export default function OverviewScreen() {
   // Android reports 1.3 as 1.2999…: the same step as the rest of the app.
   const stack = width < 360 || fontScale >= 1.2;
   const links: { title: string; icon: IconName; action: () => void }[] = [];
-  if (hasPermission(member, "analytics"))
+  if (hasPermission(member, "orders"))
     links.push({
       title: "Análisis de ventas",
       icon: "chart",
@@ -227,6 +241,21 @@ export default function OverviewScreen() {
           </View>
         ) : null}
       </View>
+      {pending || starting ? (
+        <View style={styles.welcome}>
+          <Text style={styles.alertTitle}>
+            {pending ? "Tu tienda está pendiente de aprobación" : "Prepara tu tienda para vender"}
+          </Text>
+          <Text style={styles.alertDetail}>
+            {pending
+              ? "AgeStyles la está revisando. Los compradores la verán cuando se apruebe; mientras tanto puedes dejarla lista."
+              : "Completa el perfil, el contacto y la entrega, y añade tu primer producto."}
+          </Text>
+          {member?.is_owner ? (
+            <Button title="Ver los pasos" onPress={() => router.push("/store-setup")} />
+          ) : null}
+        </View>
+      ) : null}
       {loading ? (
         <View style={styles.loadingState} accessibilityLiveRegion="polite">
           <ActivityIndicator size="small" color={theme.action} />
@@ -275,7 +304,12 @@ export default function OverviewScreen() {
                   ))}
                 </View>
               </Section>
-            ) : !loading && !error && !summary.partial && (canOrders || canInventory) ? (
+            ) : !loading &&
+              !error &&
+              !summary.partial &&
+              !pending &&
+              !starting &&
+              (canOrders || canInventory) ? (
               <View style={styles.calmNotice}>
                 <Icon name="check" size={18} color={theme.successText} />
                 <Text style={styles.calmText}>No hay avisos urgentes para esta tienda.</Text>
@@ -464,6 +498,15 @@ const createStyles = (theme: BusinessTheme) =>
       flexDirection: "row",
       alignItems: "center",
       gap: 9,
+    },
+    welcome: {
+      gap: 10,
+      padding: 16,
+      borderRadius: 16,
+      borderWidth: 1,
+      borderColor: theme.border,
+      backgroundColor: theme.quietSurface,
+      marginBottom: 14,
     },
     calmText: { color: theme.muted, flex: 1, fontSize: 13 },
     pressed: { opacity: 0.72 },

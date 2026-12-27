@@ -1,4 +1,9 @@
-import type { DeliveryMode, DeliverySettings, StoreDelivery } from "@agestyles/api-client/delivery";
+import {
+  pricesMode,
+  type DeliveryMode,
+  type DeliverySettings,
+  type StoreDelivery,
+} from "@agestyles/api-client/delivery";
 import { AppSwitch, Button } from "@agestyles/ui-native";
 import { Link, Stack } from "expo-router";
 import { useCallback, useEffect, useState } from "react";
@@ -149,6 +154,13 @@ export default function StoreDeliveryScreen() {
                       }}
                     />
                   </View>
+                ) : null}
+                {editable && useOwn && !pricesMode(mode, data.store) ? (
+                  <Text style={styles.warning}>
+                    Todavía no has guardado precios{" "}
+                    {mode === "distance" ? "por distancia" : "por municipio"}: mientras tanto se
+                    cobran los del marketplace.
+                  </Text>
                 ) : null}
                 <DeliveryTariffEditor
                   mode={mode}

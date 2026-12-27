@@ -1,3 +1,4 @@
+import { StatusBar } from "expo-status-bar";
 import { Icon } from "@agestyles/icons";
 import { BottomSheet, Button } from "@agestyles/ui-native";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
@@ -215,6 +216,8 @@ export function ManagementPanel({
   if (Platform.OS !== "web" && fullScreen) {
     return (
       <Modal visible onRequestClose={onClose} animationType="slide">
+        {/* The app's own bar is dark; over this light page its hour could not be read (AG-203). */}
+        <StatusBar style={theme.statusBarStyle} />
         <SafeAreaView style={{ flex: 1, backgroundColor: theme.surface }}>
           <View
             style={{

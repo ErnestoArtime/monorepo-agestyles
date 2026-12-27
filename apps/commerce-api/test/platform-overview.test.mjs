@@ -1,6 +1,12 @@
 import assert from "node:assert/strict";
+import { registerHooks } from "node:module";
 import { test } from "node:test";
-import { buildPlatformOverview } from "../src/lib/platform-overview.ts";
+
+registerHooks({
+  resolve: (specifier, context, next) =>
+    next(specifier === "./analytics" ? "./analytics.ts" : specifier, context),
+});
+const { buildPlatformOverview } = await import("../src/lib/platform-overview.ts");
 
 const now = new Date("2026-11-27T12:00:00Z");
 const day = 86_400_000;

@@ -95,7 +95,7 @@ export function ManualOrders({
               <Row
                 key={sale.id}
                 title={sale.lines
-                  .map((line) => line.quantity + " × " + (line.sku || line.title || "Artículo"))
+                  .map((line) => line.quantity + " × " + (line.title || line.sku || "Artículo"))
                   .join(" · ")}
                 detail={[
                   labels.get(sale.agent_id) ??

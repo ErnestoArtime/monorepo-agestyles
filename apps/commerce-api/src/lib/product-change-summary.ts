@@ -79,6 +79,8 @@ export function changeSummary(
         },
       ];
     }
+    // The whole sheet is shown instead of a line about it.
+    if (action === "PRODUCT_ADD") return [];
     if (action === "VARIANT_REMOVE") return [{ label: "Se retira la variante", before: variant }];
     return [{ label: "Otro cambio", after: text(action) }];
   });

@@ -73,8 +73,8 @@ const ACTION_COPY: Record<Lifecycle, { title: string; message: string; done: str
   },
   unterminate: {
     title: "Reabrir tienda",
-    message: "La tienda vuelve a estar disponible para su equipo.",
-    done: "Tienda reabierta.",
+    message: "La tienda queda suspendida. Reactívala después para que su equipo entre y venda.",
+    done: "Tienda reabierta, todavía suspendida. Reactívala para que vuelva a vender.",
   },
 };
 
@@ -98,6 +98,8 @@ export default function AdminStoresScreen() {
   const [inviteEmail, setInviteEmail] = useState("");
   const [inviteRole, setInviteRole] = useState(STORE_ROLES[0].value);
   const [busy, setBusy] = useState(false);
+  const [reason, setReason] = useState("");
+  useEffect(() => setReason(""), [action]);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -152,11 +154,22 @@ export default function AdminStoresScreen() {
     setBusy(true);
     setError("");
     try {
-      await adminRequest(`/admin/sellers/${current.store.id}/${current.kind}`, "POST", {});
+      const why = reason.trim();
+      const change = (kind: Lifecycle) =>
+        adminRequest(
+          `/admin/sellers/${current.store.id}/${kind}`,
+          "POST",
+          why && (kind === "suspend" || kind === "terminate") ? { reason: why } : {},
+        );
+      // Mercur only closes a store that is not open, so an open one is suspended first (AG-203).
+      if (current.kind === "terminate" && current.store.status === "open") await change("suspend");
+      await change(current.kind);
       setNotice(ACTION_COPY[current.kind].done);
       setOpen(null);
       await load();
     } catch (cause) {
+      // Closing takes two steps: the list shows which one was reached.
+      await load();
       setError(adminError(cause, "No se pudo cambiar el estado de la tienda."));
     } finally {
       setBusy(false);
@@ -555,6 +568,18 @@ export default function AdminStoresScreen() {
             <Text style={styles.muted}>
               {action.store.name}: {ACTION_COPY[action.kind].message}
             </Text>
+            {action.kind === "suspend" || action.kind === "terminate" ? (
+              <TextInput
+                value={reason}
+                onChangeText={setReason}
+                maxLength={300}
+                multiline
+                placeholder="Motivo (lo verá el equipo de la tienda)"
+                placeholderTextColor={theme.muted}
+                accessibilityLabel="Motivo, lo verá el equipo de la tienda"
+                style={styles.input}
+              />
+            ) : null}
             <View style={styles.actions}>
               <Button title="Cancelar" variant="secondary" onPress={() => setAction(null)} />
               <Button title="Confirmar" onPress={() => void runAction()} />

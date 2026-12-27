@@ -32,6 +32,7 @@ import { useBusinessTheme, type BusinessTheme } from "../hooks/use-business-them
 import { ADMIN_BAR } from "../lib/admin-bar";
 import { hasPermission } from "../lib/permissions";
 import { memberDisplayName, memberRoleLabel } from "../lib/roles";
+import { useCommissionAccess } from "../hooks/use-commission-access";
 import { usePlan } from "../hooks/use-plan";
 import type { ModuleKey } from "@agestyles/api-client/plans";
 
@@ -66,6 +67,7 @@ export function WebSidebar({
   const pathname = usePathname();
   const { seller, sellers, member, logout } = useBusiness();
   const plan = usePlan();
+  const commissions = useCommissionAccess();
   const unread = useOptionalNotifications()?.unreadCount ?? 0;
   const { admin } = useAdmin();
   const isDrawer = variant === "drawer";
@@ -121,12 +123,16 @@ export function WebSidebar({
               },
             ]
           : []),
-        {
-          label: "Inventario",
-          icon: "warehouse",
-          href: "/(tabs)/inventory",
-          match: (p) => p.startsWith("/inventory"),
-        },
+        ...(hasPermission(member, "inventory_items")
+          ? [
+              {
+                label: "Inventario",
+                icon: "warehouse" as IconName,
+                href: "/(tabs)/inventory",
+                match: (p: string) => p.startsWith("/inventory"),
+              },
+            ]
+          : []),
         ...(hasPermission(member, "products")
           ? [
               {
@@ -164,13 +170,17 @@ export function WebSidebar({
               },
             ]
           : []),
-        {
-          label: "Comisiones",
-          module: "sales_agents" as ModuleKey,
-          icon: "creditCard",
-          href: "/commissions",
-          match: (p) => p.startsWith("/commissions") || p.startsWith("/agent-sale"),
-        },
+        ...(commissions
+          ? [
+              {
+                label: "Comisiones",
+                module: "sales_agents" as ModuleKey,
+                icon: "creditCard" as IconName,
+                href: "/commissions",
+                match: (p: string) => p.startsWith("/commissions") || p.startsWith("/agent-sale"),
+              },
+            ]
+          : []),
       ],
     },
     {

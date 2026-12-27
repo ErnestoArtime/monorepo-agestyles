@@ -9,6 +9,8 @@
  * (the platform as it was before plans), so introducing plans never takes anything away by itself.
  */
 
+import { havanaMoment } from "@agestyles/domain/havana";
+
 export class PlanError extends Error {}
 
 export type ModuleGroup = "vender" | "atraer" | "gestionar" | "aspecto";
@@ -369,10 +371,10 @@ export type PlanAssignment = {
   updated_at: string | null;
 };
 
-function optionalDate(value: unknown, label: string): string | null {
+function optionalDate(value: unknown, label: string, end = false): string | null {
   if (value === undefined || value === null || value === "") return null;
-  const date = new Date(String(value));
-  if (Number.isNaN(date.getTime())) throw new PlanError(`${label} no es una fecha válida.`);
+  const date = havanaMoment(value, end);
+  if (!date) throw new PlanError(`${label} no es una fecha válida.`);
   return date.toISOString();
 }
 
@@ -386,7 +388,7 @@ export function parseAssignment(body: unknown, plans: readonly Plan[]): PlanAssi
   const add = parseModules(raw.add).filter((key) => !plan.modules.includes(key));
   const remove = parseModules(raw.remove).filter((key) => plan.modules.includes(key));
   const startsAt = optionalDate(raw.starts_at, "La fecha de inicio");
-  const endsAt = optionalDate(raw.ends_at, "La fecha de fin");
+  const endsAt = optionalDate(raw.ends_at, "La fecha de fin", true);
   if (startsAt && endsAt && endsAt <= startsAt) {
     throw new PlanError("La fecha de fin debe ser posterior a la de inicio.");
   }

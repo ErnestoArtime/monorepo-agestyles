@@ -1,8 +1,10 @@
 import type { AuthenticatedMedusaRequest, MedusaResponse } from "@medusajs/framework/http";
-import { ContainerRegistrationKeys, MedusaError } from "@medusajs/framework/utils";
+import { ContainerRegistrationKeys, MedusaError, Modules } from "@medusajs/framework/utils";
 import {
   cancelProductChangeWorkflow,
   confirmProductChangeWorkflow,
+  confirmProductsWorkflow,
+  rejectProductWorkflow,
 } from "@mercurjs/core/workflows";
 import { MercurModules } from "@mercurjs/types";
 import { notifySafely, notifySellerMembers } from "../../../../../lib/notifications";
@@ -95,22 +97,16 @@ export async function POST(req: AuthenticatedMedusaRequest, res: MedusaResponse)
     throw new MedusaError(MedusaError.Types.INVALID_DATA, "Decisión no válida.");
   if (body.decision === "reject" && !reason)
     throw new MedusaError(MedusaError.Types.INVALID_DATA, "Escribe por qué no se aprueba.");
-  const { query, change } = await findChange(req);
-  const actor = req.auth_context.actor_id;
-  if (body.decision === "approve") {
-    await confirmProductChangeWorkflow(req.scope).run({
-      input: { ids: [change.id], confirmed_by: actor },
-    });
-  } else {
-    await cancelProductChangeWorkflow(req.scope).run({
-      input: { id: change.id, canceled_by: actor },
-    });
-    await (
-      req.scope.resolve(MercurModules.PRODUCT_EDIT) as unknown as {
-        updateProductChanges(input: { id: string; external_note: string }): Promise<unknown>;
-      }
-    ).updateProductChanges({ id: change.id, external_note: reason });
-  }
+  // Two administrators deciding at once: the second one finds it already decided (AG-203).
+  const { query, change } = await req.scope
+    .resolve(Modules.LOCKING)
+    .execute(
+      `agestyles-product-change:${req.params.id}`,
+      () => decide(req, body.decision, reason),
+      {
+        timeout: 15,
+      },
+    );
   const {
     data: [product],
   } = await query.graph({
@@ -135,4 +131,54 @@ export async function POST(req: AuthenticatedMedusaRequest, res: MedusaResponse)
     );
   }
   res.json({ id: change.id, status: body.decision === "approve" ? "confirmed" : "canceled" });
+}
+
+async function decide(req: AuthenticatedMedusaRequest, decision: unknown, reason: string) {
+  const found = await findChange(req);
+  const { query, change } = found;
+  const actor = req.auth_context.actor_id;
+  if (change.status !== "pending") {
+    // A new product is not a staged change: Mercur records it as already confirmed and what waits
+    // is the product itself, so approving the «change» failed and nobody could publish it (AG-203).
+    const {
+      data: [product],
+    } = await query.graph({
+      entity: "product",
+      fields: ["status"],
+      filters: { id: change.product_id },
+    });
+    if (
+      product?.status !== "proposed" ||
+      !change.actions?.some(({ action }) => action === "PRODUCT_ADD")
+    )
+      throw new MedusaError(
+        MedusaError.Types.NOT_ALLOWED,
+        "Otra persona ya decidió sobre esta solicitud. Actualiza la lista.",
+      );
+    if (decision === "approve") {
+      await confirmProductsWorkflow(req.scope).run({
+        input: { product_ids: [change.product_id], actor_id: actor },
+      });
+    } else {
+      await rejectProductWorkflow(req.scope).run({
+        input: { product_id: change.product_id, message: reason, actor_id: actor },
+      });
+    }
+    return found;
+  }
+  if (decision === "approve") {
+    await confirmProductChangeWorkflow(req.scope).run({
+      input: { ids: [change.id], confirmed_by: actor },
+    });
+  } else {
+    await cancelProductChangeWorkflow(req.scope).run({
+      input: { id: change.id, canceled_by: actor },
+    });
+    await (
+      req.scope.resolve(MercurModules.PRODUCT_EDIT) as unknown as {
+        updateProductChanges(input: { id: string; external_note: string }): Promise<unknown>;
+      }
+    ).updateProductChanges({ id: change.id, external_note: reason });
+  }
+  return found;
 }

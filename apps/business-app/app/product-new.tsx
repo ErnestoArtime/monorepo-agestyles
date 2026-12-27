@@ -1196,7 +1196,7 @@ export default function NewProductScreen() {
             </>
           ) : (
             <Text style={styles.hint}>
-              Si vendes tallas o colores, podrás gestionar las variantes desde Productos.
+              Todavía no hay tipos de talla. Este producto tendrá una sola variante.
             </Text>
           )}
           <View style={styles.row}>

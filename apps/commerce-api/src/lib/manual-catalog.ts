@@ -117,11 +117,12 @@ export async function saleItems(query: Query, sellerId: string, ids?: string[]) 
             "sku",
             "inventory_item_link.inventory_item_id",
             "inventory_item_link.required_quantity",
+            // A sale is recorded with the product's name, not only its size (AG-203).
+            "product.title",
+            "product_variant.title",
             ...(!ids
               ? [
-                  "product.title",
                   "product.thumbnail",
-                  "product_variant.title",
                   "prices.id",
                   "prices.amount",
                   "prices.min_quantity",

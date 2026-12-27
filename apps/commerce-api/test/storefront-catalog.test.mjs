@@ -90,6 +90,7 @@ test("public catalog indexes photos but does not add products without a buyable 
         ],
       });
     }
+    if (url.pathname === "/store/sellers") return Response.json({ sellers: [] });
     assert.equal(url.pathname, "/store/offers");
     return Response.json({
       offers: [
@@ -104,7 +105,7 @@ test("public catalog indexes photos but does not add products without a buyable 
     });
   });
   const rows = await catalogIndex("region_test_gallery", "pk_test_gallery");
-  assert.equal(mock.mock.callCount(), 2);
+  assert.equal(mock.mock.callCount(), 3);
   assert.deepEqual(
     rows.map(({ id, images }) => ({ id, images })),
     [{ id: "buyable", images: [cover, side] }],

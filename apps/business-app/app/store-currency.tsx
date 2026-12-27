@@ -152,8 +152,9 @@ export default function StoreCurrencyScreen() {
                   <View style={styles.switchText}>
                     <Text style={styles.label}>Fijar mi propia tasa</Text>
                     <Text style={styles.hint}>
-                      Si no, tu tienda sigue la de la plataforma. Debe estar entre {low} y {high}{" "}
-                      CUP (±{band} %).
+                      {platform
+                        ? `Si no, tu tienda sigue la de la plataforma. Debe estar entre ${low} y ${high} CUP (±${band} %).`
+                        : "Podrás fijarla cuando la plataforma tenga su tasa, que marca entre qué valores puede estar."}
                     </Text>
                   </View>
                   <AppSwitch

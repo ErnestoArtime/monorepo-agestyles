@@ -77,6 +77,8 @@ export const ORDER_PROGRESS_FIELDS = [
   "fulfillments.canceled_at",
   "fulfillments.items.line_item_id",
   "fulfillments.items.quantity",
+  "shipping_methods.id",
+  "shipping_methods.name",
 ].join(",");
 
 export const ORDER_DETAIL_FIELDS = [
@@ -98,9 +100,11 @@ export const ORDER_DETAIL_FIELDS = [
   "shipping_address.city",
   "shipping_address.province",
   "shipping_address.postal_code",
-  "shipping_methods.id",
-  "shipping_methods.name",
 ].join(",");
+
+/** The buyer comes for it: nothing is sent, so «envío» and «despachado» would confuse (AG-203). */
+export const isPickup = (order?: BusinessOrder | null) =>
+  Boolean(order?.shipping_methods?.some(({ name }) => /recogida/i.test(name ?? "")));
 
 export type DeliveryStage =
   "pending" | "preparing" | "ready" | "dispatched" | "partial" | "delivered" | "other";
@@ -154,9 +158,17 @@ export function orderDeliveryStatus(order: BusinessOrder): DeliveryStatus {
     active.some((fulfillment) => fulfillment.shipped_at) ||
     ["shipped", "partially_shipped"].includes(order.fulfillment_status ?? "")
   )
-    return { stage: "dispatched", label: "Despachada", tone: "neutral" };
+    return {
+      stage: "dispatched",
+      label: isPickup(order) ? "Lista para recoger" : "Despachada",
+      tone: "neutral",
+    };
   if (active.some((fulfillment) => fulfillment.packed_at))
-    return { stage: "ready", label: "Lista para envío", tone: "neutral" };
+    return {
+      stage: "ready",
+      label: isPickup(order) ? "Preparada" : "Lista para envío",
+      tone: "neutral",
+    };
   if (
     active.length ||
     ["fulfilled", "partially_fulfilled"].includes(order.fulfillment_status ?? "")

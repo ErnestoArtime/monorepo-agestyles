@@ -42,6 +42,7 @@ const ORDER_FIELDS = [
   "items.thumbnail",
   "items.quantity",
   "items.unit_price",
+  "items.adjustments.amount",
   "fulfillments.packed_at",
   "fulfillments.shipped_at",
   "fulfillments.delivered_at",

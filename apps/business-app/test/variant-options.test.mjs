@@ -3,6 +3,7 @@ import test from "node:test";
 import {
   canAddDefaultVariant,
   deriveVariantAxes,
+  withListedValues,
   hasEveryCombination,
   hasVariantCombination,
 } from "../lib/variant-options.ts";
@@ -56,4 +57,13 @@ test("sizes go from small to large and a full product offers no combination", ()
   assert.deepEqual(axes[0].values, ["S", "M", "L", "XL"]);
   assert.equal(hasEveryCombination(variants, axes), true);
   assert.equal(hasEveryCombination(variants.slice(1), axes), false);
+});
+
+test("a new size can be one of the list that the product does not sell yet", () => {
+  const axes = [{ title: "Talla", values: ["S", "M"] }];
+  const lists = [{ title: "Talla", values: ["XS", "S", "M", "L"] }];
+  assert.deepEqual(withListedValues(axes, lists), [
+    { title: "Talla", values: ["XS", "S", "M", "L"] },
+  ]);
+  assert.deepEqual(withListedValues(axes, []), axes);
 });

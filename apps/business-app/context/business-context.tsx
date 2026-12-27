@@ -23,7 +23,12 @@ export type Seller = {
   handle: string;
   role_id?: string;
   logo?: string | null;
+  status?: string;
+  status_reason?: string | null;
 };
+/** Suspended or closed: the server answers nothing about it, so it cannot be opened (AG-203). */
+export const isStoreBlocked = ({ status }: Seller) =>
+  status === "suspended" || status === "terminated";
 type Permission = "view" | "edit" | "manage" | "none";
 type Member = {
   id: string;
@@ -179,6 +184,25 @@ export function BusinessProvider({ children }: { children: React.ReactNode }) {
     }
   }, [toast]);
 
+  const reloadSellers = useCallback(async () => {
+    const result: any = await withNetworkRetry(() => sdk.client.fetch("/vendor/sellers?limit=50"));
+    const data = result?.data ?? result;
+    const memberships = data?.seller_members ?? data?.members ?? [];
+    const choices = memberships
+      .map((entry: any) => ({
+        id: entry.seller?.id ?? entry.seller_id,
+        name: entry.seller?.name ?? entry.seller?.handle ?? "Tienda",
+        handle: entry.seller?.handle ?? "",
+        logo: entry.seller?.logo ?? null,
+        role_id: entry.role_id,
+        status: entry.seller?.status,
+        status_reason: entry.seller?.status_reason ?? null,
+      }))
+      .filter((entry: Seller) => Boolean(entry.id));
+    setSellers(choices);
+    return choices;
+  }, []);
+
   const request = useCallback(
     async <T,>(path: string, method = "GET", body?: unknown) => {
       if (!seller && path !== "/vendor/sellers")
@@ -202,10 +226,16 @@ export function BusinessProvider({ children }: { children: React.ReactNode }) {
         if (isNetworkError(cause)) setOffline(true);
         else setOffline(false);
         if (isRejected(cause)) void closeIfRejected();
+        // Suspended or closed while it was open: back to the list, which says why (AG-203).
+        if (/seller account is (suspended|terminated)/i.test((cause as Error)?.message ?? "")) {
+          await reloadSellers().catch(() => undefined);
+          setSeller(null);
+          setMember(null);
+        }
         throw cause;
       }
     },
-    [closeIfRejected, seller],
+    [closeIfRejected, reloadSellers, seller],
   );
 
   const checkConnection = useCallback(async () => {
@@ -262,23 +292,6 @@ export function BusinessProvider({ children }: { children: React.ReactNode }) {
     },
     [seller],
   );
-
-  const reloadSellers = useCallback(async () => {
-    const result: any = await withNetworkRetry(() => sdk.client.fetch("/vendor/sellers?limit=50"));
-    const data = result?.data ?? result;
-    const memberships = data?.seller_members ?? data?.members ?? [];
-    const choices = memberships
-      .map((entry: any) => ({
-        id: entry.seller?.id ?? entry.seller_id,
-        name: entry.seller?.name ?? entry.seller?.handle ?? "Tienda",
-        handle: entry.seller?.handle ?? "",
-        logo: entry.seller?.logo ?? null,
-        role_id: entry.role_id,
-      }))
-      .filter((entry: Seller) => Boolean(entry.id));
-    setSellers(choices);
-    return choices;
-  }, []);
 
   const [selection] = useState(sellerSelectionQueue);
   const selectSeller = useCallback(
@@ -401,7 +414,7 @@ export function BusinessProvider({ children }: { children: React.ReactNode }) {
           return;
         }
         setReady(true);
-        if (choices.length === 1) await selectSeller(choices[0]);
+        if (choices.length === 1 && !isStoreBlocked(choices[0])) await selectSeller(choices[0]);
       } catch (cause) {
         setError(
           cause instanceof Error && cause.message === "NO_STAFF_ACCESS"
@@ -443,7 +456,7 @@ export function BusinessProvider({ children }: { children: React.ReactNode }) {
     const choice =
       choices.find((entry) => entry.id === saved) ??
       (choices.length === 1 ? choices[0] : undefined);
-    if (choice) await selectSeller(choice).catch(() => undefined);
+    if (choice && !isStoreBlocked(choice)) await selectSeller(choice).catch(() => undefined);
     setSessionUnreachable(false);
     return true;
   }, [reloadSellers, selectSeller]);

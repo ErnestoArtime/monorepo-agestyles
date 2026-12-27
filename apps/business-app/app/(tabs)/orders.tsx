@@ -5,6 +5,7 @@ import { ManagementPager, ManagementPanel } from "../../components/management-li
 import { useNotice } from "../../hooks/use-notice";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { OrderDirectory } from "../../components/order-directory";
+import { useLocalSearchParams, useRouter } from "expo-router";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { Icon } from "@agestyles/icons";
 import { hasPermission, OperationList, Row, Section } from "../../components/operation-list";
@@ -15,6 +16,7 @@ import { useResponsive } from "../../hooks/use-responsive";
 import {
   canCancelOrder,
   deliveryLines,
+  isPickup,
   orderDeliveryStatus,
   orderTitle,
   ORDER_DETAIL_FIELDS,
@@ -23,7 +25,7 @@ import {
   type PaymentProof,
   type DeliveryStage as Stage,
 } from "../../lib/order-details";
-import { Button, ConfirmDialog, useToast } from "@agestyles/ui-native";
+import { Button, ConfirmDialog, useDialog, useToast } from "@agestyles/ui-native";
 import { variantLabel } from "../../lib/variants";
 
 const PAGE_SIZE = 20;
@@ -41,6 +43,7 @@ const STAGE_FILTERS: { value: Stage | "all"; label: string }[] = [
 ];
 
 export default function OrdersScreen() {
+  const router = useRouter();
   const theme = useBusinessTheme();
   const styles = createStyles(theme);
   const { isWideWeb } = useResponsive();
@@ -58,6 +61,7 @@ export default function OrdersScreen() {
   const [confirmCancel, setConfirmCancel] = useState(false);
   const [canceling, setCanceling] = useState(false);
   const toast = useToast();
+  const dialog = useDialog();
   const [error, setError] = useState("");
   const [notice, setNotice] = useNotice();
   const [selectedOrder, setSelectedOrder] = useState<Order | null>(null);
@@ -180,6 +184,16 @@ export default function OrdersScreen() {
     }
   }
 
+  // From a notification: straight to its order (AG-203).
+  const { pedido } = useLocalSearchParams<{ pedido?: string }>();
+  const openLinked = useRef(openOrder);
+  openLinked.current = openOrder;
+  useEffect(() => {
+    if (!pedido || !sellerId) return;
+    void openLinked.current({ id: pedido } as Order);
+    router.setParams({ pedido: undefined } as never);
+  }, [pedido, router, sellerId]);
+
   async function refreshAfterChange(order: Order) {
     try {
       const detail = await fetchDetail(order.id);
@@ -223,6 +237,19 @@ export default function OrdersScreen() {
     }
   }
 
+  async function confirmPreparation() {
+    // A single touch took the stock out and there was no way back (AG-203).
+    const accepted = await dialog.confirm({
+      tone: "info",
+      icon: "package",
+      title: "¿Empezar a preparar el pedido?",
+      message:
+        "Se descontarán las existencias y ya no podrás cancelar el pedido desde aquí. Hazlo cuando esté confirmado con el comprador.",
+      confirmLabel: "Iniciar preparación",
+    });
+    if (accepted) await prepareOrder();
+  }
+
   async function prepareOrder() {
     if (
       !canOperate ||
@@ -255,6 +282,7 @@ export default function OrdersScreen() {
     }
   }
 
+  const pickup = isPickup(selectedOrder);
   const activeFulfillment = [...(selectedOrder?.fulfillments ?? [])]
     .reverse()
     .find((fulfillment) => !fulfillment.canceled_at && !fulfillment.delivered_at);
@@ -279,7 +307,9 @@ export default function OrdersScreen() {
       if (storeScope.current !== sellerId) return;
       const labels = {
         ready: "Preparación del envío completada.",
-        dispatch: "Despacho del envío registrado.",
+        dispatch: pickup
+          ? "El comprador ya ve que puede recogerlo."
+          : "Despacho del envío registrado.",
         deliver: "Entrega del envío registrada.",
       };
       setNotice(labels[action]);
@@ -437,7 +467,7 @@ export default function OrdersScreen() {
                     )}
                     <Button
                       title="Iniciar preparación"
-                      onPress={() => void prepareOrder()}
+                      onPress={() => void confirmPreparation()}
                       loading={fulfilling}
                       disabled={!locationId || !locations.length || canceling}
                     />
@@ -448,9 +478,13 @@ export default function OrdersScreen() {
                     <Text style={styles.panelTitle}>
                       Etapa actual:{" "}
                       {activeFulfillment.shipped_at
-                        ? "Despachado"
+                        ? pickup
+                          ? "Listo para recoger"
+                          : "Despachado"
                         : activeFulfillment.packed_at
-                          ? "Listo para envío"
+                          ? pickup
+                            ? "Preparado"
+                            : "Listo para envío"
                           : "En preparación"}
                     </Text>
                     <Button
@@ -458,7 +492,9 @@ export default function OrdersScreen() {
                         nextAction === "ready"
                           ? "Marcar como listo"
                           : nextAction === "dispatch"
-                            ? "Marcar como despachado"
+                            ? pickup
+                              ? "Avisar de que puede recogerlo"
+                              : "Marcar como despachado"
                             : "Confirmar entrega"
                       }
                       onPress={() => void advanceOrder(nextAction)}
