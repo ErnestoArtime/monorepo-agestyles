@@ -337,19 +337,21 @@ export default function CatalogImportScreen() {
           placeholderTextColor={theme.muted}
           style={styles.input}
         />
-        <Pressable
-          onPress={() => void createPreview()}
-          disabled={!canEdit || !csvText.trim() || previewing || applying}
-          accessibilityRole="button"
-          style={[
-            styles.button,
-            (!canEdit || !csvText.trim() || previewing || applying) && styles.disabled,
-          ]}
-        >
-          <Text style={styles.buttonText}>
-            {previewing ? "Validando…" : "Validar y previsualizar"}
-          </Text>
-        </Pressable>
+        <View style={styles.action}>
+          <Pressable
+            onPress={() => void createPreview()}
+            disabled={!canEdit || !csvText.trim() || previewing || applying}
+            accessibilityRole="button"
+            style={[
+              styles.button,
+              (!canEdit || !csvText.trim() || previewing || applying) && styles.disabled,
+            ]}
+          >
+            <Text style={styles.buttonText}>
+              {previewing ? "Validando…" : "Validar y previsualizar"}
+            </Text>
+          </Pressable>
+        </View>
       </Section>
 
       {validationErrors.length ? (
@@ -413,6 +415,7 @@ const createStyles = (theme: ReturnType<typeof useBusinessTheme>) =>
     subtitle: { color: theme.muted, fontSize: 15, lineHeight: 22 },
     body: { color: theme.text, fontSize: 14, lineHeight: 21 },
     pad: { paddingHorizontal: 14, paddingTop: 14 },
+    action: { paddingHorizontal: 14, paddingBottom: 14 },
     fileRow: { gap: 8, alignItems: "flex-start", paddingHorizontal: 14, paddingTop: 14 },
     link: { color: theme.action, fontSize: 14, fontWeight: "600" },
     template: {

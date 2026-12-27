@@ -165,6 +165,7 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "center",
+    gap: 12,
     padding: 16,
     borderRadius: 14,
     borderWidth: 1,

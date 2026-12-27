@@ -734,8 +734,10 @@ function AddressesSection({
       ) : editing === null && !book.error ? (
         <View style={[styles.card, styles.emptyCard]}>
           <Icon name="mapPin" size={28} color={colors.icon} />
-          <Text style={styles.body}>Aún no has guardado ninguna dirección.</Text>
-          <Text style={styles.muted}>También puedes guardarla al hacer tu próxima compra.</Text>
+          <Text style={[styles.body, styles.centered]}>Aún no has guardado ninguna dirección.</Text>
+          <Text style={[styles.muted, styles.centered]}>
+            También puedes guardarla al hacer tu próxima compra.
+          </Text>
         </View>
       ) : null}
     </View>
@@ -745,6 +747,7 @@ function AddressesSection({
 const createStyles = (colors: Palette) =>
   StyleSheet.create({
     page: { flexGrow: 1, padding: 16, paddingBottom: 40 },
+    centered: { textAlign: "center" },
     signedOutPage: { justifyContent: "center", alignItems: "center" },
     center: { flex: 1, justifyContent: "center", alignItems: "center", gap: 12 },
     columns: { gap: 20, width: "100%", maxWidth: 1000, alignSelf: "center" },

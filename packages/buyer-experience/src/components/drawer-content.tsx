@@ -263,7 +263,8 @@ export function DrawerContent(props: DrawerContentComponentProps) {
   return (
     <View style={styles.root} onLayout={(e) => setPanelWidth(e.nativeEvent.layout.width)}>
       <View
-        style={{ flex: 1, paddingBottom: bottom }}
+        // The room for the clock is outside the list, so nothing scrolls under it.
+        style={{ flex: 1, paddingTop: insets.top, paddingBottom: bottom }}
         pointerEvents={categoriesOpen ? "none" : "auto"}
         accessibilityElementsHidden={categoriesOpen}
         importantForAccessibility={categoriesOpen ? "no-hide-descendants" : "auto"}
@@ -273,9 +274,9 @@ export function DrawerContent(props: DrawerContentComponentProps) {
           {...props}
           ref={scroll}
           onLayout={(e) => {
-            menuHeight.current = e.nativeEvent.layout.height - insets.top;
+            menuHeight.current = e.nativeEvent.layout.height;
           }}
-          contentContainerStyle={[styles.fill, styles.listEnd]}
+          contentContainerStyle={[styles.fill, styles.listEnd, { paddingTop: 12 }]}
           keyboardShouldPersistTaps="handled"
         >
           <View ref={content} collapsable={false} style={styles.fill}>

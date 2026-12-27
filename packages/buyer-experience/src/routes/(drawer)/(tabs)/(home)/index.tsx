@@ -296,6 +296,12 @@ export default function HomeScreen() {
   }, [debouncedSearch, filters, menuFilter, section, selectedRegion, literal]);
 
   // Only the latest request may write the list (fast typing, quick filter changes).
+  // Another store or category is another page: it opens at the top, not where the last one was.
+  const list = useRef<FlatList>(null);
+  useEffect(() => {
+    list.current?.scrollToOffset({ offset: 0, animated: false });
+  }, [params.filtro, params.ids, params.tienda]);
+
   const requestId = useRef(0);
   const loadFirstPage = useCallback(async () => {
     if (!query) {
@@ -572,6 +578,7 @@ export default function HomeScreen() {
     <UiAccent pairs={look.accent}>
       <View style={[styles.container, { backgroundColor: colors.background }]}>
         <FlatList
+          ref={list}
           data={products}
           key={`grid-${columns}`}
           keyExtractor={(item) => item.id}

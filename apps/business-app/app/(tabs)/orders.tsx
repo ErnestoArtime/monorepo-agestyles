@@ -24,6 +24,7 @@ import {
   type DeliveryStage as Stage,
 } from "../../lib/order-details";
 import { Button, ConfirmDialog, useToast } from "@agestyles/ui-native";
+import { variantLabel } from "../../lib/variants";
 
 const PAGE_SIZE = 20;
 
@@ -396,8 +397,8 @@ export default function OrdersScreen() {
                       key={item.id}
                       title={item.title ?? "Artículo"}
                       detail={
-                        item.variant_title
-                          ? `${item.variant_title} · ${item.remaining} por preparar`
+                        variantLabel(item.variant_title)
+                          ? `${variantLabel(item.variant_title)} · ${item.remaining} por preparar`
                           : `${item.remaining} por preparar`
                       }
                     />
@@ -473,13 +474,15 @@ export default function OrdersScreen() {
                   Comprueba que no hayas cobrado en efectivo ni por transferencia. La cancelación
                   libera las unidades reservadas.
                 </Text>
-                <Button
-                  title="Cancelar pedido"
-                  variant="danger"
-                  loading={canceling}
-                  disabled={fulfilling}
-                  onPress={() => setConfirmCancel(true)}
-                />
+                <View style={styles.fulfillmentPanel}>
+                  <Button
+                    title="Cancelar pedido"
+                    variant="danger"
+                    loading={canceling}
+                    disabled={fulfilling}
+                    onPress={() => setConfirmCancel(true)}
+                  />
+                </View>
                 <ConfirmDialog
                   visible={confirmCancel}
                   title={`¿Cancelar el pedido #${selectedOrder.display_id ?? selectedOrder.id.slice(-6)}?`}

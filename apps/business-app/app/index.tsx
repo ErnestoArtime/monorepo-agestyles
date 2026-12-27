@@ -185,7 +185,7 @@ export default function EntryScreen() {
           >
             <Text style={styles.linkText}>¿Olvidaste tu contraseña?</Text>
           </Pressable>
-          <Link href="/alta-negocio" style={styles.linkText}>
+          <Link href="/alta-negocio" style={[styles.linkText, { textAlign: "center" }]}>
             Crear mi tienda o consultar mi solicitud
           </Link>
         </View>

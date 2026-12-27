@@ -154,7 +154,8 @@ export default function OverviewScreen() {
   }, [canInventory, canOrders, router, summary.lowStock, summary.openOrders]);
 
   const roleLabel = memberRoleLabel(member);
-  const stack = width < 360 || fontScale >= 1.3;
+  // Android reports 1.3 as 1.2999…: the same step as the rest of the app.
+  const stack = width < 360 || fontScale >= 1.2;
   const links: { title: string; icon: IconName; action: () => void }[] = [];
   if (hasPermission(member, "analytics"))
     links.push({

@@ -28,11 +28,12 @@ html,body,#map{height:100%;margin:0;background:${bg};font-family:system-ui,sans-
 #list li{padding:9px 10px;border-radius:8px;font-size:14px;line-height:1.3;cursor:pointer}
 #list li small{display:block;opacity:.7;font-size:12px}
 #list li:hover,#list li[aria-selected=true]{background:#1f6f4333}
-#msg{position:absolute;z-index:1000;bottom:22px;left:8px;right:8px;text-align:center;font-size:13px;color:${fg};text-shadow:0 0 4px ${bg}}
+#msg{position:absolute;z-index:1000;bottom:22px;left:50%;transform:translateX(-50%);width:max-content;max-width:80%;padding:7px 12px;border-radius:10px;text-align:center;font-size:13px;color:${fg};background:${bg};box-shadow:0 2px 8px #0004}
+#msg:empty{display:none}
 </style></head><body>
 <div id="bar" ${showSearch ? "" : "hidden"}><input id="q" placeholder="Buscar una dirección en La Habana" aria-label="Buscar una dirección" autocomplete="off" role="combobox" aria-controls="list" aria-expanded="false"><button id="go">Buscar</button></div>
 <ul id="list" role="listbox" aria-label="Direcciones encontradas"></ul>
-<div id="map"></div><div id="msg">Toca el mapa para colocar el punto.</div>
+<div id="map"></div><div id="msg">${initial ? "" : "Toca el mapa para colocar el punto."}</div>
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script>
 var hasStart=${initial ? "true" : "false"};
@@ -45,6 +46,7 @@ function send(p){var m=JSON.stringify({type:"agestyles-map",lat:p.lat,lng:p.lng}
 function put(lat,lng,notify){
  if(!marker){marker=L.marker([lat,lng],{draggable:true}).addTo(map);marker.on("dragend",function(){send(marker.getLatLng())});}
  else marker.setLatLng([lat,lng]);
+ document.getElementById("msg").textContent="";
  if(notify)send({lat:lat,lng:lng});}
 if(hasStart)put(${start.lat},${start.lng},false);
 map.on("click",function(e){put(e.latlng.lat,e.latlng.lng,true)});

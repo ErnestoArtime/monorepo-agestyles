@@ -607,8 +607,13 @@ export function AppSwitch(props: Omit<SwitchProps, "trackColor" | "thumbColor">)
   return (
     <Switch
       {...props}
-      trackColor={{ false: color.border, true: color.action }}
-      // Android draws the track translucent: a thumb in the text color of the action vanished on it.
+      // Android: a full-strength thumb on a faded track of the same color, so both are seen in the
+      // two themes. The two at full strength were one blot in light and a hole in dark (AG-203).
+      trackColor={
+        Platform.OS === "android"
+          ? { false: `${color.muted}55`, true: `${color.action}66` }
+          : { false: color.border, true: color.action }
+      }
       thumbColor={
         !props.value ? color.muted : Platform.OS === "android" ? color.action : color.onAction
       }

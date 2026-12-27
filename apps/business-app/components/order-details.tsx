@@ -10,6 +10,7 @@ import {
   type BusinessOrder,
 } from "../lib/order-details";
 import { Row, Section } from "./operation-list";
+import { variantLabel } from "../lib/variants";
 
 export function OrderDetails({
   order,
@@ -89,7 +90,7 @@ export function OrderDetails({
           order.items.map((item) => {
             const line = lines.get(item.id);
             const detail = [
-              item.variant_title,
+              variantLabel(item.variant_title),
               `${item.quantity} ${Number(item.quantity) === 1 ? "unidad" : "unidades"}`,
               line &&
                 `${line.covered} ${line.covered === 1 ? "entregada" : "entregadas"} · ${line.remaining} ${line.remaining === 1 ? "pendiente" : "pendientes"}`,
