@@ -6,6 +6,10 @@ import {
   commissionForLine,
   normalizeAgentCode,
   onlineSaleLines,
+  receivedSaleAdjustment,
+  type OnlineSaleLine,
+  type CreditedLine,
+  type SaleReturn,
   resolveRule,
   reversalEntries,
   roundMoney,
@@ -16,12 +20,12 @@ import {
   type SalesCommissionsService,
 } from "@agestyles/sales-commissions";
 import { orderSellerId } from "./notifications";
-import { settleAgentSaleWorkflow } from "../workflows/settle-agent-sale";
+import { settleAgentSaleWorkflow, type SettleAgentSaleInput } from "../workflows/settle-agent-sale";
 
 /**
  * AG-06 phase 4: online purchases made with a sales agent's code, and reversals.
  * Decisions in docs/design/AG-06-gestores-y-comisiones.md: online sales earn commission
- * when the payment is confirmed; a cancellation (or a manager's reversal) undoes it.
+ * when payment is confirmed. Received returns reverse the corresponding share.
  */
 
 type Scope = Pick<MedusaContainer, "resolve">;
@@ -41,7 +45,8 @@ type SaleRecord = {
   order_id: string | null;
   status: "pending" | "paid" | "reversed";
   currency_code: string;
-  lines: { product_id: string; quantity: number; unit_price: number; [key: string]: unknown }[];
+  lines: OnlineSaleLine[];
+  total: number;
   note: string | null;
 };
 
@@ -112,6 +117,7 @@ export async function recordOnlineAgentSale(scope: Scope, orderId: string) {
       "id",
       "metadata",
       "currency_code",
+      "items.id",
       "items.product_id",
       "items.variant_id",
       "items.title",
@@ -194,7 +200,7 @@ export async function creditOnlineAgentSale(scope: Scope, orderId: string) {
         })) as unknown as CommissionRule[]
       ).map((rule) => ({ ...rule, value: Number(rule.value) }));
       const unitsSold = await unitsSoldByAgent(scope, sale.agent_id);
-      const entries: Record<string, unknown>[] = [];
+      const entries: (LedgerEntry & Record<string, unknown>)[] = [];
       const lines = sale.lines.map((line) => {
         const commission = commissionForLine(
           resolveRule(rules, line.product_id),
@@ -222,17 +228,21 @@ export async function creditOnlineAgentSale(scope: Scope, orderId: string) {
         }
         return { ...line, commission: commission.amount, rule_id: commission.rule_id };
       });
+      // A receipt can precede this payment event. Commit earned and reversed
+      // together so a withdrawal never sees a transient gross balance.
+      const adjustment = await returnedUnits(scope, sale, lines, entries);
+      const next = adjustment?.next ?? { status: "paid", lines };
       const { result } = await settleAgentSaleWorkflow(scope as MedusaContainer).run({
         input: {
           sale_id: sale.id,
-          previous: { status: sale.status, lines: sale.lines },
-          next: { status: "paid", lines },
-          entries,
+          previous: { status: sale.status, lines: sale.lines, total: Number(sale.total) },
+          next,
+          entries: [...entries, ...(adjustment?.entries ?? [])],
         },
       });
       return {
         sale: result.sale,
-        commission: roundMoney(entries.reduce((sum, entry) => sum + Number(entry.amount), 0)),
+        commission: roundMoney(next.lines.reduce((sum, line) => sum + line.commission, 0)),
       };
     },
     { timeout: LOCK_TIMEOUT_SECONDS },
@@ -308,4 +318,106 @@ export async function orderIdForPayment(scope: Scope, paymentId: string): Promis
     // A payment outside an order (or a link this Medusa version does not expose) is not ours.
     return null;
   }
+}
+
+/** Called inside the order lock shared with recordOnlineAgentSale. */
+export async function withReturnAgentLock<T>(
+  scope: Scope,
+  orderId: string,
+  sellerId: string,
+  receive: (saleId: string | null) => Promise<T>,
+) {
+  const sale = await saleForOrder(scope, orderId);
+  if (!sale) return receive(null);
+  if (sale.source !== "online" || sale.seller_id !== sellerId)
+    throw new Error("La venta no pertenece a la tienda del pedido.");
+  return locking(scope).execute(`agestyles-agent:${sale.agent_id}`, () => receive(sale.id), {
+    timeout: LOCK_TIMEOUT_SECONDS,
+  });
+}
+
+type Receipt = { return_id: string; item_id: string; quantity: number };
+
+async function returnedUnits(
+  scope: Scope,
+  sale: SaleRecord,
+  lines: CreditedLine[],
+  ledger: LedgerEntry[],
+  expected?: Receipt,
+) {
+  const { data } = await query(scope).graph({
+    entity: "return",
+    fields: ["id", "status", "items.item_id", "items.received_quantity"],
+    filters: { order_id: sale.order_id },
+  });
+  const receipts = data as SaleReturn[];
+  if (
+    expected &&
+    !receipts.some(
+      (r) =>
+        r.id === expected.return_id &&
+        r.status === "received" &&
+        r.items.some(
+          (i) =>
+            i.item_id === expected.item_id && Number(i.received_quantity) === expected.quantity,
+        ),
+    )
+  )
+    throw new Error("No se pudo confirmar la recepción de las unidades.");
+  if (!receipts.length) return null;
+  let legacyItems: OrderItemInput[] = [];
+  if (lines.some((line) => !line.item_id)) {
+    const { data: orders } = await query(scope).graph({
+      entity: "order",
+      fields: [
+        "items.id",
+        "items.product_id",
+        "items.variant_id",
+        "items.unit_price",
+        "items.quantity",
+      ],
+      filters: { id: sale.order_id },
+    });
+    legacyItems = orders[0]?.items as OrderItemInput[];
+  }
+  const adjustment = receivedSaleAdjustment(lines, receipts, ledger, legacyItems);
+  if (!adjustment) return null;
+  const { entries, ...next } = adjustment;
+  return {
+    next,
+    entries: entries.map((entry) => ({
+      ...entry,
+      seller_id: sale.seller_id,
+      agent_id: sale.agent_id,
+      currency_code: sale.currency_code,
+    })),
+  };
+}
+
+/** Re-read under the agent lock after Mercur has confirmed receipt and adjusted stock. */
+export async function agentReturnSettlement(
+  scope: Scope,
+  input: Receipt & { sale_id: string | null },
+): Promise<SettleAgentSaleInput | null> {
+  if (!input.sale_id) return null;
+  const sale = await saleById(scope, input.sale_id);
+  if (!sale || sale.status !== "paid") return null;
+  const ledger = await commissions(scope).listCommissionEntries({
+    seller_id: sale.seller_id,
+    agent_id: sale.agent_id,
+    sale_id: sale.id,
+  });
+  const adjustment = await returnedUnits(
+    scope,
+    sale,
+    sale.lines as CreditedLine[],
+    ledger as unknown as LedgerEntry[],
+    input,
+  );
+  if (!adjustment) return null;
+  return {
+    sale_id: sale.id,
+    previous: { status: sale.status, lines: sale.lines, total: Number(sale.total) },
+    ...adjustment,
+  };
 }

@@ -9,7 +9,7 @@ import {
   type SalesCommissionsService,
 } from "@agestyles/sales-commissions";
 
-type SaleState = { status: string; lines?: unknown; note?: string | null };
+type SaleState = { status: string; total?: number; lines?: unknown; note?: string | null };
 
 export type SettleAgentSaleInput = {
   sale_id: string;
@@ -56,8 +56,8 @@ const createEntriesStep = createStep(
 );
 
 /**
- * Changes an agent sale's status (pending → paid, or → reversed) together with the
- * ledger entries that change implies, compensating both if either fails. Callers
+ * Changes status and net sale amounts together with the corresponding
+ * ledger entries, compensating both if either fails. Callers
  * hold the agent's lock and re-read the sale inside it.
  */
 export const settleAgentSaleWorkflow = createWorkflow(

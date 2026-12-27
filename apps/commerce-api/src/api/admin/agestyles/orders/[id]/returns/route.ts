@@ -3,7 +3,14 @@ import type {
   MedusaResponse,
 } from "@medusajs/framework/http";
 import { ContainerRegistrationKeys, MedusaError, Modules } from "@medusajs/framework/utils";
-import { createWorkflow, WorkflowResponse, transform } from "@medusajs/framework/workflows-sdk";
+import {
+  createStep,
+  createWorkflow,
+  StepResponse,
+  WorkflowResponse,
+  transform,
+  when,
+} from "@medusajs/framework/workflows-sdk";
 import {
   beginReturnOrderWorkflow,
   requestItemReturnWorkflow,
@@ -13,6 +20,11 @@ import {
 } from "@medusajs/medusa/core-flows";
 import { confirmReturnReceiveWorkflow } from "@mercurjs/core/workflows";
 import { z } from "zod";
+import {
+  agentReturnSettlement,
+  withReturnAgentLock,
+} from "../../../../../../lib/agent-online-sales";
+import { settleAgentSaleWorkflow } from "../../../../../../workflows/settle-agent-sale";
 
 const schema = z
   .object({
@@ -22,7 +34,18 @@ const schema = z
     reason: z.string().trim().min(3).max(300),
   })
   .strict();
-type Input = z.infer<typeof schema> & { order_id: string; location_id: string; created_by: string };
+type Input = z.infer<typeof schema> & {
+  order_id: string;
+  location_id: string;
+  created_by: string;
+  sale_id: string | null;
+};
+
+const prepareSettlement = createStep(
+  "agestyles-prepare-return-settlement",
+  async (input: Parameters<typeof agentReturnSettlement>[1], { container }) =>
+    new StepResponse(await agentReturnSettlement(container, input)),
+);
 
 // Keep Medusa's compensation chain and inventory adjustments together.
 const receive = createWorkflow("agestyles-admin-receive", function (input: Input) {
@@ -47,12 +70,48 @@ const receive = createWorkflow("agestyles-admin-receive", function (input: Input
   confirmReturnReceiveWorkflow.runAsStep({
     input: { return_id: ref, confirmed_by: input.created_by },
   });
+  const settlement = prepareSettlement({
+    sale_id: input.sale_id,
+    item_id: input.item_id,
+    quantity: input.quantity,
+    return_id: ref,
+  });
+  when("settle-received-agent-sale", { settlement }, ({ settlement }) => !!settlement).then(() =>
+    settleAgentSaleWorkflow.runAsStep({ input: settlement! }),
+  );
   return new WorkflowResponse({ id: ref });
 });
 function authorize(req: Request) {
   if (req.auth_context?.actor_type !== "user" || !req.auth_context.actor_id)
     throw new MedusaError(MedusaError.Types.NOT_ALLOWED, "Solo Administración.");
 }
+type OfferStock = {
+  id: string;
+  seller_id: string;
+  inventory_item_link?: {
+    required_quantity?: number;
+    inventory_item?: { id: string; location_levels?: { location_id: string }[] };
+  }[];
+};
+
+// Mercur 2.4.1 skips missing offer links and accepts a location matching only
+// part of a bundle. Require a stock level for each component at the shipping site.
+function canRestock(offer: OfferStock | undefined, sellerId: string, locationId: string) {
+  const links = offer?.inventory_item_link;
+  return (
+    !!offer?.id &&
+    offer.seller_id === sellerId &&
+    Array.isArray(links) &&
+    links.length > 0 &&
+    links.every(
+      (link) =>
+        Number(link.required_quantity ?? 1) > 0 &&
+        link.inventory_item?.id &&
+        link.inventory_item.location_levels?.some((level) => level.location_id === locationId),
+    )
+  );
+}
+
 async function load(req: Request) {
   const query = req.scope.resolve(ContainerRegistrationKeys.QUERY);
   const order_id = req.params.id;
@@ -73,6 +132,11 @@ async function load(req: Request) {
       "items.variant_title",
       "items.quantity",
       "items.detail.delivered_quantity",
+      "items.offer.id",
+      "items.offer.seller_id",
+      "items.offer.inventory_item_link.required_quantity",
+      "items.offer.inventory_item_link.inventory_item.id",
+      "items.offer.inventory_item_link.inventory_item.location_levels.location_id",
       "fulfillments.location_id",
       "fulfillments.canceled_at",
       "fulfillments.delivered_at",
@@ -101,7 +165,8 @@ async function load(req: Request) {
     if (
       !location_id ||
       shipped.some((f) => f?.location_id !== location_id) ||
-      !locations.some((l) => l.stock_location_id === location_id)
+      !locations.some((l) => l.stock_location_id === location_id) ||
+      !canRestock((item as { offer?: OfferStock }).offer, links[0].seller_id, location_id)
     )
       return [];
     const used = returns
@@ -122,6 +187,7 @@ async function load(req: Request) {
       : [];
   });
   return {
+    seller_id: links[0].seller_id,
     lines,
     history: returns.map((r) => ({
       id: r.id,
@@ -133,7 +199,8 @@ async function load(req: Request) {
 }
 export async function GET(req: Request, res: MedusaResponse) {
   authorize(req);
-  res.json(await load(req));
+  const { lines, history } = await load(req);
+  res.json({ lines, history });
 }
 export async function POST(req: Request, res: MedusaResponse) {
   authorize(req);
@@ -143,25 +210,32 @@ export async function POST(req: Request, res: MedusaResponse) {
   const body = parsed.data;
   const order_id = req.params.id;
   const result = await req.scope.resolve(Modules.LOCKING).execute(
-    "admin-return:" + order_id,
+    ["admin-return:" + order_id, "agestyles-agent-order:" + order_id],
     async () => {
-      const { lines } = await load(req);
+      const { lines, seller_id } = await load(req);
       const line = lines.find((l) => l.id === body.item_id);
       if (!line || body.remaining !== line.remaining || body.quantity > line.remaining)
         throw new MedusaError(
           MedusaError.Types.INVALID_DATA,
           "Cantidad no disponible. Actualiza el pedido.",
         );
-      return (
-        await receive(req.scope).run({
-          input: {
-            ...body,
-            location_id: line.location_id,
-            created_by: req.auth_context.actor_id,
-            order_id,
-          },
-        })
-      ).result;
+      return withReturnAgentLock(
+        req.scope,
+        order_id,
+        seller_id,
+        async (sale_id) =>
+          (
+            await receive(req.scope).run({
+              input: {
+                ...body,
+                sale_id,
+                location_id: line.location_id,
+                created_by: req.auth_context.actor_id,
+                order_id,
+              },
+            })
+          ).result,
+      );
     },
     { timeout: 20 },
   );

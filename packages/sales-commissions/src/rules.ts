@@ -4,7 +4,7 @@
  * docs/design/AG-06-gestores-y-comisiones.md:
  * - a product's own rule wins; the store's general rule covers the rest;
  * - a fixed rule may require a cumulative unit threshold (legacy behaviour);
- * - the agent's balance is an append-only ledger and never goes negative.
+ * - the agent's balance is an append-only ledger and can go negative after a reversal.
  */
 
 export const RULE_KINDS = ["percent", "fixed"] as const;

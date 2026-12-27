@@ -129,6 +129,7 @@ export function buildSalesReport(sales: SaleRecord[], topProducts = 10): SalesRe
     agents.set(sale.agent_id, agent);
 
     for (const line of sale.lines ?? []) {
+      if (toNumber(line.quantity) <= 0) continue;
       const product = products.get(line.product_id) ?? {
         title: line.title ?? null,
         sku: line.sku ?? null,
