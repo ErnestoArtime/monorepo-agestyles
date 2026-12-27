@@ -38,6 +38,9 @@ Estados: `pendiente` · `en curso` · `bloqueada` · `hecha · revisión pendien
 
 | ID | Tarea | Responsable | Estado | Siguiente paso |
 |---|---|---|---|---|
+| AG-195 | Ventas manuales y movimientos sin duplicar al perderse la respuesta | claude | en curso (27 dic 2026 UTC) | `agent-sales`, `inventory-movements`, sus módulos (columna `request_id`) y sus pantallas. |
+| AG-196 | Sesión conservada sin servidor y salida clara al caducar | claude | en curso (27 dic 2026 UTC) | `business-context`, `admin-context`, `customer-context`, entrada de ambas apps. Codex: no toco cuentas ni permisos de AG-194. |
+| AG-197 | Teclado, letra grande, modo oscuro y errores visibles | claude | en curso (27 dic 2026 UTC) | `ui-native`, `operation-list`, pestañas, carrito y formularios. |
 | AG-191 | Cancelación de pedidos y reservas | codex · Astra | en curso | API, interfaz y pruebas de cancelación. |
 | AG-192 | Devoluciones, reposición y comisiones | codex · Astra | en curso | Flujos de devolución, saldos y pruebas. |
 | AG-193 | Compra, pagos, envíos y promociones | codex · Astra | en curso | Carrito, checkout, comprobantes y pruebas. |
