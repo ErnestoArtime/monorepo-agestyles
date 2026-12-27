@@ -337,7 +337,8 @@ export function BusinessProvider({ children }: { children: React.ReactNode }) {
     setSeller(null);
     setMember(null);
     setSellers([]);
-    setReady(false);
+    // Still ready: there is no session to read any more, and the sign-in waits for this (AG-202).
+    setReady(true);
   }, [logoutAdmin, request, seller, selection]);
 
   const login = useCallback(
