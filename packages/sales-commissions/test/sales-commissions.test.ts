@@ -134,6 +134,10 @@ const sale = parseAgentSaleInput({
 assert.equal(sale.note, "Cliente de la tienda");
 assert.deepEqual(sale.lines, [{ offer_id: "offer_1", quantity: 2, unit_price: 19.99 }]);
 const saleBase = { location_id: "sloc_1", payment_method: "transfer" };
+const saleWithPrice = (unit_price: string | number) =>
+  parseAgentSaleInput({ ...saleBase, lines: [{ offer_id: "o", quantity: 1, unit_price }] });
+for (const missing of ["", "  "]) invalid(() => saleWithPrice(missing), /precio/);
+for (const zero of [0, "0"]) assert.equal(saleWithPrice(zero).lines[0].unit_price, 0);
 invalid(
   () => parseAgentSaleInput({ ...saleBase, payment_method: "bizum", lines: [] }),
   /efectivo o transferencia/,

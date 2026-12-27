@@ -209,7 +209,10 @@ export function parseAgentSaleInput(body: unknown): AgentSaleInput {
     const row = line as Record<string, unknown>;
     const offerId = typeof row.offer_id === "string" ? row.offer_id.trim() : "";
     const quantity = typeof row.quantity === "string" ? Number(row.quantity) : row.quantity;
-    const price = typeof row.unit_price === "string" ? Number(row.unit_price) : row.unit_price;
+    const price =
+      typeof row.unit_price === "string" && row.unit_price.trim()
+        ? Number(row.unit_price)
+        : row.unit_price;
     if (!offerId) fail("Cada línea necesita un producto.");
     if (
       typeof quantity !== "number" ||
