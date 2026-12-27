@@ -6,7 +6,7 @@ import { useEffect } from "react";
 import { View } from "react-native";
 import { StatusBar } from "expo-status-bar";
 import { configurePushStorage } from "@agestyles/features-notifications";
-import { MobileMenuProvider, useMobileMenuOpen } from "../components/mobile-menu";
+import { MobileMenuProvider } from "../components/mobile-menu";
 import { AdminNav } from "../components/admin-nav";
 import { NotificationsShell } from "../components/notifications-shell";
 import { WebSidebar } from "../components/web-sidebar";
@@ -117,8 +117,7 @@ function Shell() {
     !AUTH_PATHS.some((path) => pathname.startsWith(path));
   // The same tree with or without the menu, so the navigator is never remounted.
   // The administration's bar is dark in both themes, so the clock above it is light.
-  const menuOpen = useMobileMenuOpen();
-  const darkBar = appHeader && !!admin && !menuOpen && pathname.startsWith("/admin");
+  const darkBar = appHeader && !!admin && pathname.startsWith("/admin");
   return (
     <View style={{ flex: 1, flexDirection: "row", backgroundColor: theme.background }}>
       <StatusBar style={darkBar ? "light" : theme.statusBarStyle} />

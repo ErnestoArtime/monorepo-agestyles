@@ -422,6 +422,13 @@ export function WebSidebar({
       role="navigation"
       accessibilityLabel="Menú de Negocio"
     >
+      {isDrawer && inAdmin ? (
+        // The clock stays light while the administration is open: this keeps it readable here.
+        <View
+          pointerEvents="none"
+          style={[styles.clock, { height: insets.top, backgroundColor: ADMIN_BAR.background }]}
+        />
+      ) : null}
       <View style={styles.top}>
         {collapsed ? null : <BrandLockup />}
         {isDrawer ? null : (
@@ -687,6 +694,7 @@ const createStyles = (theme: BusinessTheme) =>
       paddingTop: 16,
       paddingBottom: 12,
     },
+    clock: { position: "absolute", top: 0, left: 0, right: 0 },
     sidebarCollapsed: { width: 72, paddingHorizontal: 8 },
     sidebarDrawer: { width: "100%", flex: 1, borderRightWidth: 0 },
     collapseButton: {

@@ -500,7 +500,9 @@ function CategoriesTab({ categories, onDone, onFail }: TabProps & { categories: 
                 selected.parent_category_id
                   ? `En ${categoryPath(categories, selected.parent_category_id)}`
                   : "Categoría principal",
-                productCount(selected.product_count),
+                childrenOf(selected.id).length
+                  ? `${productCount(branchCount(selected))}, ${selected.product_count} sin subcategoría`
+                  : productCount(selected.product_count),
                 selected.is_active ? "se ve en la Tienda" : "oculta",
               ].join(" · ")}
             </Text>
