@@ -1,14 +1,13 @@
 import { explainError } from "@agestyles/api-client/error-cause";
 import { mediaVariant } from "@agestyles/api-client/media";
 import { useNotice } from "../hooks/use-notice";
-import { Button } from "@agestyles/ui-native";
+import { Button, useDialog } from "@agestyles/ui-native";
 import { Icon } from "@agestyles/icons";
 import { useRouter } from "expo-router";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Image, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import { OperationList, Section } from "../components/operation-list";
 import { useBusiness } from "../context/business-context";
-import { confirmAction } from "../lib/confirm";
 import { useBusinessTheme } from "../hooks/use-business-theme";
 
 type StoreSection = { id: string; name: string; product_ids: string[] };
@@ -32,6 +31,7 @@ function move<T>(list: T[], index: number, delta: number) {
  */
 export default function StoreSectionsScreen() {
   const theme = useBusinessTheme();
+  const dialog = useDialog();
   const styles = createStyles(theme);
   const router = useRouter();
   const { request, seller } = useBusiness();
@@ -209,10 +209,14 @@ export default function StoreSectionsScreen() {
                   icon="trash"
                   label="Eliminar"
                   onPress={() =>
-                    void confirmAction(
-                      `¿Eliminar la sección «${section.name}»? Esta acción no se puede deshacer.`,
-                      "Sí, eliminar",
-                    ).then((ok) => ok && change(sections.filter((s) => s.id !== section.id)))
+                    void dialog
+                      .confirm({
+                        tone: "danger",
+                        title: `¿Eliminar la sección «${section.name}»?`,
+                        message: "Sus productos siguen en tu tienda, solo desaparece la sección.",
+                        confirmLabel: "Eliminar sección",
+                      })
+                      .then((ok) => ok && change(sections.filter((s) => s.id !== section.id)))
                   }
                 />
               </View>

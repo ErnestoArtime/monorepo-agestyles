@@ -3464,3 +3464,18 @@ Android 14 (API 34) con las APK x86_64 de este código y API de laboratorio. Com
 - `47e52ff` impide que la API interprete un precio vacío como cero. Se mantiene la admisión previa de un cero explícito.
 - Pasaron `node --test --test-concurrency=3 apps/{business-app,commerce-api}/test/*.test.mjs` (157), `corepack pnpm --filter @agestyles/sales-commissions` con test, typecheck y build, las 10 pruebas de manual-orders y sale-workflow tras recompilar, typecheck de Negocio, `node_modules/.bin/tsc --noEmit -p apps/commerce-api` y ESLint de los archivos cambiados.
 - Pendientes CI y revisión cruzada. Sin despliegue, migraciones, datos de producción ni prueba física. No se cambiaron cancelaciones ni comisiones por devoluciones.
+
+## 27 dic 2026 — AG-182 a AG-185 (claude), sin publicar
+
+- **Avisos propios (AG-182).** `DialogProvider`/`useDialog` en `@agestyles/ui-native`: `confirm()` pregunta y
+  `notify()` informa, con cinco tipos (`info`, `success`, `warning`, `error`, `danger`). Se ha retirado
+  `lib/confirm.ts`; ninguna app usa ya `Alert.alert` ni `window.confirm`. No hace falta librería nueva.
+- **Codificadores (AG-183).** Filas sin iconos sueltos: tocar una abre sus opciones con texto. Categorías con
+  ramas plegables y buscador, formularios en hoja, y pregunta antes de ocultar, borrar o dejar de ofrecer.
+- **Agotados y avisos por tienda (AG-184).** Ahora es `/vendor/agestyles/restock-alerts` y solo alcanza productos
+  con oferta de la tienda seleccionada (ver con `products: view`, cambiar con `edit`). La ruta y la pantalla de
+  administración desaparecen. Migración aditiva `Migration20261227120000` (`seller_id` en
+  `agestyles_restock_watch`); lo elegido antes por la administración cuenta para las tiendas que venden el
+  producto hasta que una lo desactive. **Al publicar: API con migración y las dos pasarelas.**
+- **Menú (AG-185).** Con tienda y administración, el menú enseña una de las dos y lo dice arriba; en el móvil la
+  barra de administración es azul noche y la de tienda lleva el nombre de la tienda.

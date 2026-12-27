@@ -91,30 +91,60 @@ export async function cancelResponse(scope: Scope, customerId: string, variantId
   return pendingResponse(scope, customerId);
 }
 
-export async function setWatchedResponse(scope: Scope, userId: string | null, body: unknown) {
+/** The products a store sells: the only ones it can see or change here. */
+async function offeredVariants(scope: Scope, sellerId: string, productId?: string) {
+  const query = scope.resolve(ContainerRegistrationKeys.QUERY) as unknown as {
+    graph(input: {
+      entity: string;
+      fields: string[];
+      filters: Record<string, unknown>;
+    }): Promise<{ data: { product_id: string; variant_id: string }[] }>;
+  };
+  const { data } = await query.graph({
+    entity: "offer",
+    fields: ["product_id", "variant_id"],
+    filters: { seller_id: sellerId, ...(productId ? { product_id: productId } : {}) },
+  });
+  const offered = new Map<string, Set<string>>();
+  for (const row of data)
+    offered.set(row.product_id, (offered.get(row.product_id) ?? new Set()).add(row.variant_id));
+  return offered;
+}
+
+/** A store turns «Avísame cuando vuelva» on or off for one of its own products (AG-184). */
+export async function setWatchedResponse(
+  scope: Scope,
+  sellerId: string,
+  memberId: string | null,
+  body: unknown,
+) {
   const input = asInvalidData(() => parseWatchInput(body));
-  const [product] = await findProducts(scope, { id: input.product_id });
-  if (!product) throw new MedusaError(MedusaError.Types.NOT_FOUND, "Producto no encontrado.");
-  await restockService(scope).setWatched(input.product_id, input.enabled, userId);
+  if (!(await offeredVariants(scope, sellerId, input.product_id)).size)
+    throw new MedusaError(MedusaError.Types.NOT_FOUND, "Producto no encontrado en esta tienda.");
+  await restockService(scope).setWatched(sellerId, input.product_id, input.enabled, memberId);
   return { product_id: input.product_id, enabled: input.enabled };
 }
 
 /**
- * For the administration: every published product that is sold out, offers the alert or has been
- * asked for, with its demand. `sellable` are the variants some store can sell right now.
+ * For one store: each of its published products that is sold out, offers the alert or has been
+ * asked for, with its demand. `sellable` are the variants this store can sell right now.
  */
-export async function demandResponse(scope: Scope, sellable: Set<string>) {
+export async function demandResponse(scope: Scope, sellerId: string, sellable: Set<string>) {
   const service = restockService(scope);
+  const offered = await offeredVariants(scope, sellerId);
+  if (!offered.size) return { products: [] };
   const [products, watched, requests] = await Promise.all([
-    findProducts(scope, { status: "published" }),
-    service.watchedProductIds(),
+    findProducts(scope, { status: "published", id: [...offered.keys()] }),
+    service.watchedProductIds(sellerId),
     service.everyRequest(),
   ]);
   const offering = new Set(watched);
-  const demand = new Map(summarizeDemand(requests).map((entry) => [entry.product_id, entry]));
+  // Only what this store sells: a size only another store has is not its demand.
+  const own = requests.filter((row) => offered.get(row.product_id)?.has(row.variant_id));
+  const demand = new Map(summarizeDemand(own).map((entry) => [entry.product_id, entry]));
   const rows = products.flatMap((product) => {
     const variants = product.variants ?? [];
-    const soldOut = !variants.some((variant) => sellable.has(variant.id));
+    const soldOut = ![...(offered.get(product.id) ?? [])].some((id) => sellable.has(id));
     const wanted = demand.get(product.id);
     const enabled = offering.has(product.id);
     if (!soldOut && !enabled && !wanted) return [];

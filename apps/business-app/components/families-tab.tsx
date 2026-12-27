@@ -1,11 +1,11 @@
-import { AppSwitch, Button, PillGroup, StatusBadge } from "@agestyles/ui-native";
+import { AppSwitch, BottomSheet, Button, PillGroup, StatusBadge } from "@agestyles/ui-native";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { StyleSheet, Text, TextInput, View } from "react-native";
 import { useAdmin } from "../context/admin-context";
 import { useBusinessTheme } from "../hooks/use-business-theme";
 import { handleFrom } from "../lib/codifiers";
 import { CategoryPicker, categoryPath, type CategoryNode } from "./category-picker";
-import { Section } from "./operation-list";
+import { Row, Section } from "./operation-list";
 
 type FieldType = "text" | "number" | "boolean" | "select" | "multiselect";
 
@@ -133,6 +133,7 @@ export function FamiliesTab({
   const [drafts, setDrafts] = useState<FieldDraft[]>([emptyField()]);
   const [busy, setBusy] = useState(false);
   const [editing, setEditing] = useState(false);
+  const [formError, setFormError] = useState("");
 
   const loadFamilies = useCallback(async () => {
     try {
@@ -150,8 +151,9 @@ export function FamiliesTab({
   const open = useCallback(
     async (family: Family) => {
       setSelected(family.id);
+      setVersions([]);
       setEditing(false);
-      setCreating(false);
+      setFormError("");
       try {
         const result = await adminRequest<{ versions: Version[] }>(
           `/admin/catalog-families/${family.id}`,
@@ -173,11 +175,13 @@ export function FamiliesTab({
 
   function startEditing() {
     setDrafts(published?.fields.length ? published.fields.map(draftFromField) : [emptyField()]);
+    setFormError("");
     setEditing(true);
   }
 
   async function run(action: () => Promise<void>, failure: string) {
     setBusy(true);
+    setFormError("");
     try {
       await action();
     } catch (cause) {
@@ -189,9 +193,9 @@ export function FamiliesTab({
 
   async function createFamily() {
     const parsed = fieldsFromDrafts(drafts);
-    if (!categoryId) return onFail(new Error("Elige la categoría de la familia."), "");
-    if (name.trim().length < 2) return onFail(new Error("Escribe el nombre de la familia."), "");
-    if ("error" in parsed) return onFail(new Error(parsed.error), "");
+    if (!categoryId) return setFormError("Elige la categoría de la familia.");
+    if (name.trim().length < 2) return setFormError("Escribe el nombre de la familia.");
+    if ("error" in parsed) return setFormError(parsed.error);
     await run(async () => {
       const created = await adminRequest<{ family: Family; version: Version }>(
         "/admin/catalog-families",
@@ -220,7 +224,7 @@ export function FamiliesTab({
   async function publishChanges() {
     const parsed = fieldsFromDrafts(drafts);
     if (!family) return;
-    if ("error" in parsed) return onFail(new Error(parsed.error), "");
+    if ("error" in parsed) return setFormError(parsed.error);
     await run(async () => {
       const created = await adminRequest<{ version: Version }>(
         `/admin/catalog-families/${family.id}/versions`,
@@ -242,7 +246,7 @@ export function FamiliesTab({
     setDrafts((current) => current.map((item, i) => (i === index ? { ...item, ...change } : item)));
 
   const editor = (
-    <View style={styles.form}>
+    <View style={styles.fields}>
       {drafts.map((draft, index) => (
         <View key={index} style={styles.fieldBox}>
           <TextInput
@@ -315,87 +319,111 @@ export function FamiliesTab({
     </View>
   );
 
+  const problem = formError ? (
+    <Text accessibilityRole="alert" style={styles.error}>
+      {formError}
+    </Text>
+  ) : null;
+
   return (
     <>
-      <Section title="Familias de características">
-        <View style={styles.pad}>
-          <Text style={styles.muted}>
-            Cada categoría puede tener una familia: las características que comparten sus productos.
-            Con ella funcionan el comparador y los filtros. Al cambiarla se publica una versión
-            nueva; los productos conservan la versión con la que se guardaron.
-          </Text>
-        </View>
+      <Text style={styles.muted}>
+        Las características que comparten los productos de una categoría. Con ellas funcionan los
+        filtros de la Tienda. Los productos ya guardados conservan las suyas al cambiarlas.
+      </Text>
+      <View style={styles.actions}>
+        <Button
+          title="Nueva familia"
+          icon="plus"
+          onPress={() => {
+            setDrafts([emptyField()]);
+            setFormError("");
+            setCreating(true);
+          }}
+        />
+      </View>
+      <Section title={`Familias (${families.length})`}>
         {families.map((item) => (
-          <View key={item.id} style={styles.row}>
-            <View style={styles.flex}>
-              <Text style={styles.rowTitle}>{item.name}</Text>
-              <Text style={styles.muted}>
-                {categoryPath(categories, item.category_id) || "Categoría"}
-              </Text>
-            </View>
-            <Button
-              title={selected === item.id ? "Abierta" : "Ver"}
-              variant="secondary"
-              onPress={() => void open(item)}
-            />
-          </View>
+          <Row
+            key={item.id}
+            title={item.name}
+            detail={categoryPath(categories, item.category_id) || "Categoría"}
+            action={() => void open(item)}
+          />
         ))}
         {!families.length ? (
-          <View style={styles.pad}>
-            <Text style={styles.muted}>Todavía no hay familias. Crea la primera.</Text>
-          </View>
+          <Text style={[styles.muted, styles.pad]}>Todavía no hay familias. Crea la primera.</Text>
         ) : null}
-        <View style={styles.pad}>
-          <Button
-            title={creating ? "Cancelar" : "Nueva familia"}
-            variant="secondary"
-            onPress={() => {
-              setCreating((value) => !value);
-              setSelected(null);
-              setEditing(false);
-            }}
-          />
-        </View>
       </Section>
 
-      {creating ? (
-        <Section title="Nueva familia">
-          <View style={styles.form}>
-            <CategoryPicker
-              label="Categoría"
-              categories={categories.filter((category) => !usedCategories.has(category.id))}
-              value={categoryId}
-              onChange={setCategoryId}
-            />
-            <TextInput
-              value={name}
-              onChangeText={setName}
-              placeholder="Nombre de la familia (p. ej. Calzado)"
-              placeholderTextColor={theme.muted}
-              accessibilityLabel="Nombre de la familia"
-              style={styles.input}
-            />
-          </View>
-          {editor}
-          <View style={styles.pad}>
-            <Button title="Crear y publicar" loading={busy} onPress={() => void createFamily()} />
-          </View>
-        </Section>
-      ) : null}
+      <BottomSheet
+        visible={creating}
+        onClose={() => setCreating(false)}
+        title="Nueva familia"
+        footer={
+          <Button
+            title="Crear y publicar"
+            loading={busy}
+            style={styles.grow}
+            onPress={() => void createFamily()}
+          />
+        }
+      >
+        {problem}
+        <CategoryPicker
+          label="Categoría"
+          categories={categories.filter((category) => !usedCategories.has(category.id))}
+          value={categoryId}
+          onChange={setCategoryId}
+        />
+        <TextInput
+          value={name}
+          onChangeText={setName}
+          placeholder="Nombre de la familia (p. ej. Calzado)"
+          placeholderTextColor={theme.muted}
+          accessibilityLabel="Nombre de la familia"
+          style={styles.input}
+        />
+        {editor}
+      </BottomSheet>
 
-      {family ? (
-        <Section title={family.name}>
-          <View style={styles.pad}>
+      <BottomSheet
+        visible={!!family}
+        onClose={() => setSelected(null)}
+        title={family?.name}
+        footer={
+          editing ? (
+            <>
+              <Button
+                title="Cancelar"
+                variant="secondary"
+                style={styles.grow}
+                onPress={() => setEditing(false)}
+              />
+              <Button
+                title="Publicar"
+                accessibilityLabel="Publicar nueva versión"
+                loading={busy}
+                style={styles.grow}
+                onPress={() => void publishChanges()}
+              />
+            </>
+          ) : (
+            <Button title="Editar características" style={styles.grow} onPress={startEditing} />
+          )
+        }
+      >
+        {family ? (
+          <>
             <StatusBadge
               label={published ? `Versión ${published.version} publicada` : "Sin versión publicada"}
               tone={published ? "success" : "warning"}
             />
-          </View>
-          {!editing ? (
-            <>
-              {(published?.fields ?? []).map((field) => (
-                <View key={field.key} style={styles.row}>
-                  <View style={styles.flex}>
+            {problem}
+            {editing
+              ? editor
+              : (published?.fields ?? []).map((field) => (
+                  <View key={field.key} style={styles.flexCopy}>
                     <Text style={styles.rowTitle}>{field.key}</Text>
                     <Text style={styles.muted}>
                       {TYPE_OPTIONS.find((option) => option.value === field.type)?.label}
@@ -406,27 +434,10 @@ export function FamiliesTab({
                       {field.filterable ? " · filtro" : ""}
                     </Text>
                   </View>
-                </View>
-              ))}
-              <View style={styles.pad}>
-                <Button title="Editar características" variant="secondary" onPress={startEditing} />
-              </View>
-            </>
-          ) : (
-            <>
-              {editor}
-              <View style={styles.pad}>
-                <Button
-                  title="Publicar nueva versión"
-                  loading={busy}
-                  onPress={() => void publishChanges()}
-                />
-                <Button title="Cancelar" variant="secondary" onPress={() => setEditing(false)} />
-              </View>
-            </>
-          )}
-        </Section>
-      ) : null}
+                ))}
+          </>
+        ) : null}
+      </BottomSheet>
     </>
   );
 }
@@ -452,8 +463,11 @@ function Toggle({
 
 const createStyles = (theme: ReturnType<typeof useBusinessTheme>) =>
   StyleSheet.create({
-    pad: { padding: 14, gap: 10 },
-    form: { padding: 14, gap: 12 },
+    pad: { padding: 14 },
+    fields: { gap: 12 },
+    actions: { flexDirection: "row", marginTop: 12 },
+    grow: { flex: 1 },
+    error: { color: theme.error, fontSize: 14, fontWeight: "600" },
     fieldBox: {
       gap: 10,
       padding: 12,
@@ -465,17 +479,7 @@ const createStyles = (theme: ReturnType<typeof useBusinessTheme>) =>
     switches: { flexDirection: "row", flexWrap: "wrap", gap: 16 },
     toggle: { flexDirection: "row", alignItems: "center", gap: 8 },
     toggleLabel: { color: theme.text, fontSize: 14 },
-    row: {
-      minHeight: 60,
-      paddingHorizontal: 14,
-      paddingVertical: 10,
-      flexDirection: "row",
-      alignItems: "center",
-      gap: 12,
-      borderBottomColor: theme.border,
-      borderBottomWidth: StyleSheet.hairlineWidth,
-    },
-    flex: { flex: 1, gap: 3 },
+    flexCopy: { gap: 3 },
     rowTitle: { color: theme.text, fontSize: 15, fontWeight: "600" },
     muted: { color: theme.muted, fontSize: 13, lineHeight: 18 },
   });

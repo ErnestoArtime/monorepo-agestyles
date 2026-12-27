@@ -1,33 +1,72 @@
 import { NotificationBell } from "@agestyles/features-notifications";
+import { Icon } from "@agestyles/icons";
 import { useRouter } from "expo-router";
 import type { ReactNode } from "react";
 import { Platform, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { useAdmin } from "../context/admin-context";
+import { useBusiness } from "../context/business-context";
 import { useBusinessTheme } from "../hooks/use-business-theme";
+import { ADMIN_BAR } from "../lib/admin-bar";
 import { MenuButton } from "./mobile-menu";
 
-export function BusinessHeader({ title, children }: { title?: string; children?: ReactNode }) {
+/**
+ * Bar of every page on phones. Above the title it says where the person is: in one store, or in
+ * the administration of the whole marketplace.
+ */
+export function BusinessHeader({
+  title,
+  zone = "store",
+  children,
+}: {
+  title?: string;
+  zone?: "store" | "admin";
+  children?: ReactNode;
+}) {
   const theme = useBusinessTheme();
   const router = useRouter();
+  const { seller, sellers } = useBusiness();
+  const { admin } = useAdmin();
   const { top, left, right } = useSafeAreaInsets();
+  const inAdmin = zone === "admin";
+  const ink = inAdmin ? ADMIN_BAR.text : theme.text;
+  // With a single store and nothing else to confuse it with, its name would only add noise.
+  const place = inAdmin
+    ? "Administración de AgeStyles"
+    : seller && (admin || sellers.length > 1)
+      ? seller.name
+      : null;
+  const placeInk = inAdmin ? ADMIN_BAR.accent : theme.muted;
   return (
     <View
       style={{
         paddingTop: Platform.OS === "web" ? 0 : top,
         paddingLeft: left,
         paddingRight: right,
-        backgroundColor: theme.surface,
+        backgroundColor: inAdmin ? ADMIN_BAR.background : theme.surface,
       }}
     >
-      <View style={[styles.row, { borderBottomColor: theme.border }]}>
-        <MenuButton />
-        {children ?? (
-          <Text accessibilityRole="header" style={[styles.title, { color: theme.text }]}>
-            {title}
-          </Text>
-        )}
+      <View
+        style={[styles.row, { borderBottomColor: inAdmin ? ADMIN_BAR.background : theme.border }]}
+      >
+        <MenuButton color={ink} />
+        <View style={styles.copy}>
+          {place ? (
+            <View style={styles.place}>
+              <Icon name={inAdmin ? "shieldCheck" : "store"} size={13} color={placeInk} />
+              <Text style={[styles.placeText, { color: placeInk }]} numberOfLines={1}>
+                {place}
+              </Text>
+            </View>
+          ) : null}
+          {children ?? (
+            <Text accessibilityRole="header" style={[styles.title, { color: ink }]}>
+              {title}
+            </Text>
+          )}
+        </View>
         <View style={styles.bell}>
-          <NotificationBell onPress={() => router.navigate("/notifications")} />
+          <NotificationBell ink={ink} onPress={() => router.navigate("/notifications")} />
         </View>
       </View>
     </View>
@@ -41,6 +80,9 @@ const styles = StyleSheet.create({
     paddingVertical: 5,
     borderBottomWidth: StyleSheet.hairlineWidth,
   },
-  title: { flex: 1, paddingHorizontal: 8, fontSize: 20, fontWeight: "600" },
+  copy: { flex: 1, minWidth: 0, paddingHorizontal: 8 },
+  place: { flexDirection: "row", alignItems: "center", gap: 5 },
+  placeText: { flexShrink: 1, fontSize: 12, fontWeight: "600" },
+  title: { fontSize: 20, fontWeight: "600" },
   bell: { width: 56, alignItems: "center" },
 });

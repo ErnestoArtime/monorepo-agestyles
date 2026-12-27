@@ -10,6 +10,7 @@ import { OperationList, Row, Section } from "../../components/operation-list";
 import { Seller, useBusiness } from "../../context/business-context";
 import { useAdmin } from "../../context/admin-context";
 import { useBusinessTheme } from "../../hooks/use-business-theme";
+import { hasPermission } from "../../lib/permissions";
 import { memberDisplayName, memberRoleLabel } from "../../lib/roles";
 import { usePlan } from "../../hooks/use-plan";
 import type { ModuleKey } from "@agestyles/api-client/plans";
@@ -124,11 +125,11 @@ export default function MoreScreen() {
         </Section>
       ) : null}
       {admin ? (
-        <Section title="Administración">
+        <Section title="Administración de AgeStyles">
           <Row
             icon="shieldCheck"
-            title="Administrar marketplace"
-            detail="Usuarios, tiendas, pedidos y revisión de productos."
+            title="Entrar en Administración"
+            detail="Todas las tiendas: usuarios, pedidos, planes y revisión de productos."
             action={() => router.push("/admin/resumen")}
           />
         </Section>
@@ -160,6 +161,13 @@ export default function MoreScreen() {
             "/analytics",
           )}
         />
+        {hasPermission(member, "products") ? (
+          <Row
+            title="Agotados y avisos"
+            detail="Qué se sigue viendo al agotarse y cuánta gente lo espera."
+            action={() => router.push("/store-restock")}
+          />
+        ) : null}
         {seller && purchasesSeller === seller.id && member?.is_owner ? (
           <Row
             title="Compras y proveedores"

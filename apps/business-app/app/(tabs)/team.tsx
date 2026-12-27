@@ -1,3 +1,4 @@
+import { useDialog } from "@agestyles/ui-native";
 import { explainError } from "@agestyles/api-client/error-cause";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useNotice } from "../../hooks/use-notice";
@@ -5,7 +6,6 @@ import { Pressable, StyleSheet, Text, TextInput, View, useWindowDimensions } fro
 import { Icon } from "@agestyles/icons";
 import { OperationList, Section } from "../../components/operation-list";
 import { useBusiness } from "../../context/business-context";
-import { confirmAction } from "../../lib/confirm";
 import { useBusinessTheme } from "../../hooks/use-business-theme";
 
 type SellerMember = {
@@ -48,6 +48,7 @@ function memberName(member: SellerMember) {
 
 export default function TeamScreen() {
   const theme = useBusinessTheme();
+  const dialog = useDialog();
   const { fontScale } = useWindowDimensions();
   const [available, setAvailable] = useState(0);
   const split = available >= 760 * fontScale;
@@ -149,22 +150,27 @@ export default function TeamScreen() {
 
   function revokeMember(target: SellerMember) {
     if (!membersPath || target.is_owner) return;
-    void confirmAction(
-      `¿Quitar a ${memberName(target)} de ${seller?.name ?? "esta tienda"}? Perderá el acceso.`,
-      "Revocar",
-    ).then((accepted) => {
-      if (!accepted) return;
-      setSaving(true);
-      setError("");
-      setNotice("");
-      void request(`${membersPath}/${target.id}`, "DELETE")
-        .then(async () => {
-          setNotice(`Se revocó el acceso de ${memberName(target)}.`);
-          await loadMembers();
-        })
-        .catch(() => setError("No se pudo revocar el acceso."))
-        .finally(() => setSaving(false));
-    });
+    void dialog
+      .confirm({
+        tone: "danger",
+        icon: "user",
+        title: `¿Quitar a ${memberName(target)} del equipo?`,
+        message: `Perderá el acceso a ${seller?.name ?? "esta tienda"} desde ahora.`,
+        confirmLabel: "Quitar del equipo",
+      })
+      .then((accepted) => {
+        if (!accepted) return;
+        setSaving(true);
+        setError("");
+        setNotice("");
+        void request(`${membersPath}/${target.id}`, "DELETE")
+          .then(async () => {
+            setNotice(`Se revocó el acceso de ${memberName(target)}.`);
+            await loadMembers();
+          })
+          .catch(() => setError("No se pudo revocar el acceso."))
+          .finally(() => setSaving(false));
+      });
   }
 
   if (!canManageMembers) {

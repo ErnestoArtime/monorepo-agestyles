@@ -3,7 +3,7 @@ import RestockRequest from "./models/restock-request";
 import RestockWatch from "./models/restock-watch";
 import { MAX_PENDING_PER_CUSTOMER, type RestockRequestRecord } from "./rules";
 
-type WatchRecord = { id: string; product_id: string };
+type WatchRecord = { id: string; product_id: string; seller_id: string | null };
 
 const PAGE = 500;
 const PENDING = { notified_at: null, canceled_at: null };
@@ -13,16 +13,25 @@ const PENDING = { notified_at: null, canceled_at: null };
  * by `customer_id`, which the route takes from the session, never from the request.
  */
 class RestockAlertsService extends MedusaService({ RestockWatch, RestockRequest }) {
-  async watchedProductIds(): Promise<string[]> {
-    const ids: string[] = [];
+  private async watches(filters: Record<string, unknown>): Promise<WatchRecord[]> {
+    const all: WatchRecord[] = [];
     for (let skip = 0; ; skip += PAGE) {
-      const rows = (await this.listRestockWatches(
-        {},
-        { take: PAGE, skip, order: { created_at: "ASC" } },
-      )) as unknown as WatchRecord[];
-      ids.push(...rows.map((row) => row.product_id));
-      if (rows.length < PAGE) return ids;
+      const rows = (await this.listRestockWatches(filters, {
+        take: PAGE,
+        skip,
+        order: { created_at: "ASC", id: "ASC" },
+      })) as unknown as WatchRecord[];
+      all.push(...rows);
+      if (rows.length < PAGE) return all;
     }
+  }
+
+  /** Every product some store keeps on show; with a store, only the ones that count for it. */
+  async watchedProductIds(sellerId?: string): Promise<string[]> {
+    const rows = (await this.watches({})).filter(
+      (row) => !sellerId || row.seller_id === sellerId || row.seller_id === null,
+    );
+    return [...new Set(rows.map((row) => row.product_id))];
   }
 
   async isWatched(productId: string): Promise<boolean> {
@@ -30,22 +39,34 @@ class RestockAlertsService extends MedusaService({ RestockWatch, RestockRequest 
     return rows.length > 0;
   }
 
-  /** Idempotent. Turning it off keeps the waiting customers: they are still told. */
-  async setWatched(productId: string, enabled: boolean, userId: string | null): Promise<void> {
-    const rows = (await this.listRestockWatches(
-      { product_id: productId },
-      { take: 1 },
-    )) as unknown as WatchRecord[];
+  /**
+   * The choice of one store. Idempotent. Turning it off keeps the waiting customers (they are
+   * still told) and also drops the choice the administration had made before AG-184.
+   */
+  async setWatched(
+    sellerId: string,
+    productId: string,
+    enabled: boolean,
+    memberId: string | null,
+  ): Promise<void> {
+    const rows = (await this.watches({ product_id: productId })).filter(
+      (row) => row.seller_id === sellerId || row.seller_id === null,
+    );
     if (!enabled) {
       if (rows.length) await this.deleteRestockWatches(rows.map((row) => row.id));
       return;
     }
     if (rows.length) return;
     try {
-      await this.createRestockWatches({ product_id: productId, created_by: userId });
+      await this.createRestockWatches({
+        product_id: productId,
+        seller_id: sellerId,
+        created_by: memberId,
+      });
     } catch (error) {
       // Two clicks at once: the unique index let one through.
-      if (!(await this.isWatched(productId))) throw error;
+      const saved = await this.watches({ product_id: productId, seller_id: sellerId });
+      if (!saved.length) throw error;
     }
   }
 

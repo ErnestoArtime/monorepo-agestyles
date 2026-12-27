@@ -241,6 +241,7 @@ export async function catalogWithSoldOut(
  */
 export async function sellableVariants(
   scope: Pick<MedusaContainer, "resolve">,
+  sellerId?: string,
 ): Promise<Set<string>> {
   const query = scope.resolve("query") as unknown as {
     graph(input: {
@@ -266,7 +267,11 @@ export async function sellableVariants(
       fields: "+in_stock,+calculated_price",
     });
     for (const offer of offers)
-      if (offer.in_stock !== false && (offer.calculated_price || offer.prices?.length))
+      if (
+        (!sellerId || offer.seller_id === sellerId) &&
+        offer.in_stock !== false &&
+        (offer.calculated_price || offer.prices?.length)
+      )
         variants.add(offer.variant_id);
   }
   return variants;

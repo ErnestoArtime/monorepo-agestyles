@@ -1,5 +1,5 @@
 import type { DeliveryMode, DeliverySettings } from "@agestyles/api-client/delivery";
-import { AppSwitch, Button, PillGroup } from "@agestyles/ui-native";
+import { AppSwitch, Button, PillGroup, useDialog } from "@agestyles/ui-native";
 import { useCallback, useEffect, useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import {
@@ -13,7 +13,6 @@ import { useAdmin } from "../../context/admin-context";
 import { useNotice } from "../../hooks/use-notice";
 import { useBusinessTheme } from "../../hooks/use-business-theme";
 import { adminError, serverMessage } from "../../lib/admin";
-import { confirmAction } from "../../lib/confirm";
 
 type Options = { total: number; calculated: number; fixed: number };
 type Response = { settings: DeliverySettings; options: Options };
@@ -38,6 +37,7 @@ const MODE_HELP: Record<DeliveryMode, string> = {
  */
 export default function DeliveryScreen() {
   const theme = useBusinessTheme();
+  const dialog = useDialog();
   const styles = createStyles(theme);
   const { adminRequest } = useAdmin();
   const [data, setData] = useState<Response | null>(null);
@@ -95,11 +95,23 @@ export default function DeliveryScreen() {
   }
 
   async function switchOptions(action: "apply" | "restore") {
-    const ok = await confirmAction(
+    const ok = await dialog.confirm(
       action === "apply"
-        ? "Todas las entregas a domicilio de las tiendas pasarán a calcularse con estas reglas. Las opciones de recogida no cambian. ¿Continuar?"
-        : "Las entregas a domicilio vuelven a su precio fijo de siempre. ¿Continuar?",
-      "Sí, continuar",
+        ? {
+            tone: "warning",
+            icon: "truck",
+            title: "¿Aplicar estas reglas a todas las tiendas?",
+            message:
+              "Todas las entregas a domicilio pasarán a calcularse con ellas. Las opciones de recogida no cambian.",
+            confirmLabel: "Aplicar reglas",
+          }
+        : {
+            tone: "warning",
+            icon: "truck",
+            title: "¿Volver al precio fijo?",
+            message: "Las entregas a domicilio vuelven a su precio fijo de siempre.",
+            confirmLabel: "Volver al precio fijo",
+          },
     );
     if (!ok) return;
     setSaving(true);

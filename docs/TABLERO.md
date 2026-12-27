@@ -39,10 +39,10 @@ Estados: `pendiente` · `en curso` · `bloqueada` · `hecha · revisión pendien
 | ID | Tarea | Responsable | Estado | Siguiente paso |
 |---|---|---|---|---|
 | AG-181 | Auditoría de productos, inventario y ventas manuales | codex | en curso · CI y revisión cruzada pendientes (27 dic 2026 UTC) | `9256a5b` y `47e52ff`. Compensación al fallar comisiones, existencias por almacén, variantes sin oferta, precios y ediciones desactualizadas. Pasan 157 pruebas de Negocio y API, pruebas de comisiones, tipos y lint locales. Sin publicar. |
-| AG-182 | Avisos y confirmaciones propios en vez del diálogo gris de Android | claude | en curso (27 dic 2026 UTC) | `packages/ui-native` (diálogos) y las confirmaciones de Negocio. |
-| AG-183 | Rediseñar Codificadores para el móvil | claude | en curso (27 dic 2026 UTC) | `apps/business-app/app/admin/codificadores.tsx`. |
-| AG-184 | «Agotados y avisos» en cada tienda, solo con sus productos | claude | en curso (27 dic 2026 UTC) | `restock-alerts` en la API, pasarela y pantalla de Negocio. |
-| AG-185 | Distinguir en el menú la tienda de la administración | claude | en curso (27 dic 2026 UTC) | `web-sidebar`, `business-header`, `admin-nav`, `more`. |
+| AG-182 | Avisos y confirmaciones propios en vez del diálogo gris de Android | claude | hecha, sin publicar (27 dic 2026 UTC); recorrido en Android con AG-186 | `packages/ui-native` (diálogos) y las confirmaciones de Negocio. |
+| AG-183 | Rediseñar Codificadores para el móvil | claude | hecha, sin publicar (27 dic 2026 UTC); recorrido en Android con AG-186 | `apps/business-app/app/admin/codificadores.tsx`. |
+| AG-184 | «Agotados y avisos» en cada tienda, solo con sus productos | claude | hecha, sin publicar (27 dic 2026 UTC); recorrido en Android con AG-186 | `restock-alerts` en la API, pasarela y pantalla de Negocio. |
+| AG-185 | Distinguir en el menú la tienda de la administración | claude | hecha, sin publicar (27 dic 2026 UTC); recorrido en Android con AG-186 | `web-sidebar`, `business-header`, `admin-nav`, `more`. |
 | AG-186 | Recorrido amplio de las dos apps con varios emuladores | claude | en curso (27 dic 2026 UTC) | Solo laboratorio aislado (`agestyles-testers`); los fallos de productos, inventario y venta manual se pasan a AG-181. |
 | AG-180 | Precio, existencias iniciales y publicación desde la ficha de Negocio | claude | hecha · sin publicar (27 dic 2026 UTC) | Antes ninguna pantalla creaba la oferta: un producto nuevo no se podía vender ni cambiar de precio. Probada en laboratorio, incluida la forma de los borradores de AG-169. Revisión cruzada pendiente: dinero y stock. |
 | AG-179 | Corregir los fallos del recorrido y mejorar compra, venta manual y animaciones | claude | hecha · sin publicar (27 dic 2026 UTC) | Autorizado por Ernesto, sin publicar. `predictiveBackGestureEnabled: false` en Negocio obliga a otra APK (1.6.1). Decide el usuario: cancelar pedidos y comisión tras una devolución. |

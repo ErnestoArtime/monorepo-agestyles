@@ -9,12 +9,14 @@ import {
 } from "../src/lib/restock-alerts.ts";
 import { parseCatalogQuery, queryCatalog } from "../src/lib/storefront-catalog.ts";
 
-/** AG-164: server flow with in-memory stand-ins for the query graph, the module and the avisos. */
+/** AG-164/AG-184: server flow with in-memory stand-ins for the query graph, the module and the avisos. */
 const SHIRT = "prod_01SHIRT0001";
 const HAT = "prod_01HAT000001";
 const S = "variant_01SIZES001";
 const M = "variant_01SIZEM001";
 const ONE = "variant_01HATONE01";
+const OWN = "sel_own";
+const OTHER = "sel_other";
 
 function world() {
   const products = [
@@ -29,14 +31,26 @@ function world() {
     },
     { id: HAT, title: "Sombrero", status: "published", variants: [{ id: ONE, title: "Default" }] },
   ];
-  const watched = new Set();
+  // The first store sells both; the other one, only the shirt in S.
+  const offers = [
+    { seller_id: OWN, product_id: SHIRT, variant_id: S },
+    { seller_id: OWN, product_id: SHIRT, variant_id: M },
+    { seller_id: OWN, product_id: HAT, variant_id: ONE },
+    { seller_id: OTHER, product_id: SHIRT, variant_id: S },
+  ];
+  const watched = [];
   const requests = [];
   const sent = [];
   const open = (row) => !row.notified_at && !row.canceled_at;
   const service = {
-    isWatched: async (id) => watched.has(id),
-    watchedProductIds: async () => [...watched],
-    setWatched: async (id, on) => void (on ? watched.add(id) : watched.delete(id)),
+    isWatched: async (id) => watched.some(([, product]) => product === id),
+    watchedProductIds: async (seller) =>
+      watched.filter(([owner]) => !seller || owner === seller).map(([, product]) => product),
+    setWatched: async (seller, id, on) => {
+      const at = watched.findIndex(([owner, product]) => owner === seller && product === id);
+      if (on && at < 0) watched.push([seller, id]);
+      if (!on && at >= 0) watched.splice(at, 1);
+    },
     pendingOf: async (customer) => requests.filter((r) => r.customer_id === customer && open(r)),
     request: async (customer_id, product_id, variant_id) => {
       if (
@@ -69,9 +83,9 @@ function world() {
       if (name === "agestylesNotifications")
         return { notify: async (input) => void sent.push(input) };
       return {
-        graph: async ({ filters }) => ({
-          data: products.filter((p) =>
-            filters.id ? [filters.id].flat().includes(p.id) : p.status === filters.status,
+        graph: async ({ entity, filters }) => ({
+          data: (entity === "offer" ? offers : products).filter((row) =>
+            Object.entries(filters).every(([field, value]) => [value].flat().includes(row[field])),
           ),
         }),
       };
@@ -80,11 +94,11 @@ function world() {
   return { scope, products, sent, requests };
 }
 
-test("only products chosen by the administration accept requests", async () => {
+test("only products chosen by a store accept requests", async () => {
   const { scope } = world();
   const ask = () => requestResponse(scope, "cus_ana", { product_id: SHIRT, variant_id: M });
   await assert.rejects(ask, /no ofrece avisos/);
-  await setWatchedResponse(scope, "user_1", { product_id: SHIRT, enabled: true });
+  await setWatchedResponse(scope, OWN, "mem_1", { product_id: SHIRT, enabled: true });
   assert.deepEqual((await ask()).requests, [{ product_id: SHIRT, variant_id: M }]);
   assert.equal((await ask()).requests.length, 1);
   await assert.rejects(
@@ -92,7 +106,7 @@ test("only products chosen by the administration accept requests", async () => {
     /no ofrece/,
   );
   await assert.rejects(
-    setWatchedResponse(scope, "user_1", { product_id: "prod_01NOEXISTE", enabled: true }),
+    setWatchedResponse(scope, OWN, "mem_1", { product_id: "prod_01NOEXISTE", enabled: true }),
     /no encontrado/,
   );
 });
@@ -100,7 +114,7 @@ test("only products chosen by the administration accept requests", async () => {
 test("each customer is told once, and only about the option that came back", async () => {
   const { scope, sent, products } = world();
   for (const id of [SHIRT, HAT])
-    await setWatchedResponse(scope, null, { product_id: id, enabled: true });
+    await setWatchedResponse(scope, OWN, null, { product_id: id, enabled: true });
   await requestResponse(scope, "cus_ana", { product_id: SHIRT, variant_id: S });
   await requestResponse(scope, "cus_luis", { product_id: SHIRT, variant_id: M });
   await requestResponse(scope, "cus_eva", { product_id: SHIRT, variant_id: M });
@@ -122,13 +136,13 @@ test("each customer is told once, and only about the option that came back", asy
   );
 });
 
-test("the administration sees what is sold out and how much it is wanted", async () => {
+test("a store sees what is sold out and how much it is wanted", async () => {
   const { scope } = world();
-  assert.deepEqual((await demandResponse(scope, new Set([S, ONE]))).products, []);
-  await setWatchedResponse(scope, null, { product_id: HAT, enabled: true });
+  assert.deepEqual((await demandResponse(scope, OWN, new Set([S, ONE]))).products, []);
+  await setWatchedResponse(scope, OWN, null, { product_id: HAT, enabled: true });
   for (const customer of ["cus_ana", "cus_luis"])
     await requestResponse(scope, customer, { product_id: HAT, variant_id: ONE });
-  const { products } = await demandResponse(scope, new Set());
+  const { products } = await demandResponse(scope, OWN, new Set());
   assert.deepEqual(
     products.map((p) => [p.title, p.sold_out, p.enabled, p.waiting]),
     [
@@ -136,6 +150,30 @@ test("the administration sees what is sold out and how much it is wanted", async
       ["Camisa", true, false, 0],
     ],
   );
+});
+
+test("each store manages only its own products", async () => {
+  const { scope } = world();
+  await assert.rejects(
+    setWatchedResponse(scope, OTHER, null, { product_id: HAT, enabled: true }),
+    /no encontrado/,
+  );
+  for (const seller of [OWN, OTHER])
+    await setWatchedResponse(scope, seller, null, { product_id: SHIRT, enabled: true });
+  await requestResponse(scope, "cus_ana", { product_id: SHIRT, variant_id: M });
+  await requestResponse(scope, "cus_luis", { product_id: SHIRT, variant_id: S });
+  const seen = async (seller) =>
+    (await demandResponse(scope, seller, new Set())).products.map((p) => [p.title, p.waiting]);
+  assert.deepEqual(await seen(OWN), [
+    ["Camisa", 2],
+    ["Sombrero", 0],
+  ]);
+  assert.deepEqual(await seen(OTHER), [["Camisa", 1]]);
+  assert.deepEqual(await seen("sel_nueva"), []);
+  // One store turning it off does not hide what the other one keeps.
+  await setWatchedResponse(scope, OTHER, null, { product_id: SHIRT, enabled: false });
+  const { products } = await demandResponse(scope, OWN, new Set());
+  assert.equal(products.find((p) => p.title === "Camisa").enabled, true);
 });
 
 test("sold-out products go last in the catalog, whatever the order", () => {

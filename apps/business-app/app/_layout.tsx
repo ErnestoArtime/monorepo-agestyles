@@ -14,6 +14,7 @@ import { BusinessProvider, useBusiness } from "../context/business-context";
 import { useResponsive } from "../hooks/use-responsive";
 import { useBusinessTheme } from "../hooks/use-business-theme";
 import {
+  DialogProvider,
   useReducedMotion,
   ToastProvider,
   UiThemeProvider,
@@ -65,6 +66,7 @@ function Shell() {
       <Stack.Screen name="category-requests" options={{ title: "Solicitar categoría" }} />
       <Stack.Screen name="commissions" options={{ title: "Comisiones" }} />
       <Stack.Screen name="purchases" options={{ title: "Compras y proveedores" }} />
+      <Stack.Screen name="store-restock" options={{ title: "Agotados y avisos" }} />
       <Stack.Screen name="movements" options={{ title: "Movimientos" }} />
       <Stack.Screen name="product-new" options={{ title: "Nuevo producto" }} />
       <Stack.Screen name="store-home" options={{ title: "Portada de mi tienda" }} />
@@ -99,8 +101,11 @@ function Shell() {
     !inStore &&
     !AUTH_PATHS.some((path) => pathname.startsWith(path));
   // The same tree with or without the menu, so the navigator is never remounted.
+  // The administration's bar is dark in both themes, so the clock above it is light.
+  const darkBar = appHeader && !!admin && pathname.startsWith("/admin");
   return (
     <View style={{ flex: 1, flexDirection: "row", backgroundColor: theme.background }}>
+      <StatusBar style={darkBar ? "light" : theme.statusBarStyle} />
       {sidebar ? <WebSidebar /> : null}
       <View style={{ flex: 1 }}>
         {stack}
@@ -120,12 +125,13 @@ export default function RootLayout() {
       <AdminProvider>
         <BusinessProvider>
           <NotificationsShell>
-            <StatusBar style={theme.statusBarStyle} />
             <ToastProvider bottomOffset={76}>
-              <MobileMenuProvider>
-                <Shell />
-                <UpdateNotice app="business" />
-              </MobileMenuProvider>
+              <DialogProvider>
+                <MobileMenuProvider>
+                  <Shell />
+                  <UpdateNotice app="business" />
+                </MobileMenuProvider>
+              </DialogProvider>
             </ToastProvider>
           </NotificationsShell>
         </BusinessProvider>

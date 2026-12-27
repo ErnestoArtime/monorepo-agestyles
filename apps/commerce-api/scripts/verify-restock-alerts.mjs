@@ -2,22 +2,25 @@ import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 
 /**
- * AG-164 over HTTP on disposable data: who can do what, only chosen products accept requests, one
- * customer never sees another's, and the demand the administration reads. Sending the aviso when
- * stock returns is covered by test/restock-alerts.test.mjs.
+ * AG-164/AG-184 over HTTP on disposable data: each store manages only its own products, only chosen
+ * products accept requests, one customer never sees another's, and the demand the store reads.
+ * Sending the aviso when stock returns is covered by test/restock-alerts.test.mjs.
  */
 const base = process.env.EXPO_PUBLIC_MEDUSA_URL;
 const key = process.env.EXPO_PUBLIC_MEDUSA_PUBLISHABLE_API_KEY;
+const seededPassword = process.env.AGESTYLES_LAB_SEEDED_PASSWORD;
 assert.equal(process.env.AGESTYLES_CI_DISPOSABLE, "true", "Disposable CI data only");
 assert.equal(base, "http://127.0.0.1:19081", "Use the local disposable Mercur API only");
 assert(key?.startsWith("pk_"), "Set the disposable publishable API key");
+assert(seededPassword, "Set the seeded sellers' password");
 
-async function call(path, { method = "GET", token, body, expect = 200 } = {}) {
+async function call(path, { method = "GET", token, seller, body, expect = 200 } = {}) {
   const response = await fetch(`${base}${path}`, {
     method,
     headers: {
       "x-publishable-api-key": key,
       ...(token ? { authorization: `Bearer ${token}` } : {}),
+      ...(seller ? { "x-seller-id": seller } : {}),
       ...(body ? { "content-type": "application/json" } : {}),
     },
     body: body ? JSON.stringify(body) : undefined,
@@ -46,45 +49,59 @@ async function customer(label) {
     .token;
 }
 
-const { token: admin } = await call("/auth/user/emailpass", {
-  method: "POST",
-  body: {
-    email: process.env.AGESTYLES_CI_ADMIN_EMAIL,
-    password: process.env.AGESTYLES_CI_ADMIN_PASSWORD,
-  },
-});
+async function store(handle, email) {
+  const { sellers } = await call("/store/sellers?fields=id,handle");
+  const id = sellers.find((seller) => seller.handle === handle)?.id;
+  assert(id, `The seeded store ${handle} is required`);
+  const { token } = await call("/auth/member/emailpass", {
+    method: "POST",
+    body: { email, password: seededPassword },
+  });
+  return { token, seller: id };
+}
+
+const own = await store("agestyles-lab-a2", "seller@mercur.dev");
+const foreign = await store("agestyles-lab-b2", "kickz@mercur.dev");
 const ana = await customer("ana");
 const luis = await customer("luis");
-const { products } = await call("/store/products?limit=1&fields=id,title,variants.id");
-const product = products[0];
-const body = { product_id: product.id, variant_id: product.variants[0].id };
+const { offers } = await call("/store/offers?limit=100&fields=id,product_id,variant_id,seller_id");
+const offer = offers.find(
+  (item) =>
+    item.seller_id === own.seller &&
+    !offers.some(
+      (other) => other.product_id === item.product_id && other.seller_id === foreign.seller,
+    ),
+);
+assert(offer, "A product only the first store sells is required");
+const product = { id: offer.product_id };
+const body = { product_id: offer.product_id, variant_id: offer.variant_id };
 const path = "/store/agestyles/restock-alerts";
-const adminPath = "/admin/agestyles/restock-alerts";
+const storePath = "/vendor/agestyles/restock-alerts";
 const status = () => call(`/store/agestyles/restock-status/${product.id}`);
+const watch = (session, enabled, expect = 200) =>
+  call(storePath, {
+    method: "POST",
+    ...session,
+    body: { product_id: product.id, enabled },
+    expect,
+  });
+const rowOf = async (session) =>
+  (await call(storePath, session)).products.find((item) => item.id === product.id);
 
 await call(path, { expect: 401 });
 await call(path, { method: "POST", body, expect: 401 });
-await call(adminPath, { expect: 401 });
-await call(adminPath, {
-  method: "POST",
-  token: ana,
-  body: { product_id: product.id, enabled: true },
-  expect: [401, 403],
-});
+await call(storePath, { expect: 401 });
+await watch({ token: ana, seller: own.seller }, true, [401, 403]);
+// Another store: neither with its own session nor pretending to be the first one.
+await watch(foreign, true, 404);
+await watch({ token: foreign.token, seller: own.seller }, true, [401, 403]);
+// The administration no longer has this list.
+await call("/admin/agestyles/restock-alerts", { expect: [401, 404] });
 
 assert.equal((await status()).enabled, false);
 await call(path, { method: "POST", token: ana, body, expect: 404 });
-await call(adminPath, {
-  method: "POST",
-  token: admin,
-  body: { product_id: product.id },
-  expect: 400,
-});
-await call(adminPath, {
-  method: "POST",
-  token: admin,
-  body: { product_id: product.id, enabled: true },
-});
+await watch(own, undefined, 400);
+await watch(own, true);
 assert.equal((await status()).enabled, true);
 
 await call(path, { method: "POST", token: ana, body: { ...body, variant_id: "x" }, expect: 400 });
@@ -97,18 +114,13 @@ assert.deepEqual(
 );
 await call(path, { method: "POST", token: luis, body });
 
-const row = (await call(adminPath, { token: admin })).products.find(
-  (item) => item.id === product.id,
-);
+const row = await rowOf(own);
 assert.deepEqual([row.enabled, row.waiting, row.total], [true, 2, 2]);
+assert.equal(await rowOf(foreign), undefined);
 assert.deepEqual(
   (await call(`${path}/${body.variant_id}`, { method: "DELETE", token: ana })).requests,
   [],
 );
-await call(adminPath, {
-  method: "POST",
-  token: admin,
-  body: { product_id: product.id, enabled: false },
-});
+await watch(own, false);
 assert.equal((await status()).enabled, false);
 console.log("restock alerts over HTTP: ok");

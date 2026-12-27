@@ -600,8 +600,8 @@ export function HomeEditor({
       </BottomSheet>
       <ConfirmDialog
         visible={!!removing}
-        tone="warning"
-        title={removing?.kind === "banner" ? "Eliminar banner" : "Quitar destacado"}
+        tone="danger"
+        title={removing?.kind === "banner" ? "¿Eliminar el banner?" : "¿Quitar de destacados?"}
         message={
           removing?.kind === "banner"
             ? "El banner dejará de mostrarse en la portada. Esta acción no se puede deshacer."

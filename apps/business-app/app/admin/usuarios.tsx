@@ -1,13 +1,12 @@
 import { ManagementPanel } from "../../components/management-list";
 import { useNotice } from "../../hooks/use-notice";
 import { Icon } from "@agestyles/icons";
-import { Button, PillGroup, SearchField, StatusBadge } from "@agestyles/ui-native";
+import { Button, PillGroup, SearchField, StatusBadge, useDialog } from "@agestyles/ui-native";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Platform, Pressable, Share, StyleSheet, Text, TextInput, View } from "react-native";
 import { OperationList, Section } from "../../components/operation-list";
 import { useAdmin } from "../../context/admin-context";
 import { useBusinessTheme } from "../../hooks/use-business-theme";
-import { confirmAction } from "../../lib/confirm";
 import { adminError, inviteLink, personName, shortDate, STORE_ROLES } from "../../lib/admin";
 import { memberRoleLabel } from "../../lib/roles";
 import { UserDirectoryTable, type UserSort } from "../../components/admin-user-directory";
@@ -86,6 +85,7 @@ function actionError(cause: unknown, fallback: string) {
  */
 export default function AdminUsersScreen() {
   const theme = useBusinessTheme();
+  const dialog = useDialog();
   const styles = createStyles(theme);
   const { adminRequest, admin } = useAdmin();
   const [filter, setFilter] = useState<Filter>("all");
@@ -184,8 +184,12 @@ export default function AdminUsersScreen() {
     setPage(0);
   }
 
-  async function act(body: Record<string, unknown>, done: string, confirm?: string) {
-    if (confirm && !(await confirmAction(confirm))) return;
+  async function act(
+    body: Record<string, unknown>,
+    done: string,
+    question?: Parameters<typeof dialog.confirm>[0],
+  ) {
+    if (question && !(await dialog.confirm(question))) return;
     setBusy(true);
     setError("");
     setNotice("");
@@ -243,7 +247,13 @@ export default function AdminUsersScreen() {
   }
 
   async function revoke(item: Invite) {
-    if (!(await confirmAction(`¿Retirar la invitación para ${item.email}?`, "Sí, retirar"))) return;
+    const accepted = await dialog.confirm({
+      tone: "danger",
+      title: "¿Retirar la invitación?",
+      message: `El enlace enviado a ${item.email} dejará de servir.`,
+      confirmLabel: "Retirar invitación",
+    });
+    if (!accepted) return;
     setBusy(true);
     try {
       await adminRequest(`/admin/invites/${item.id}`, "DELETE");
@@ -295,7 +305,14 @@ export default function AdminUsersScreen() {
                   void act(
                     { action: "revoke_admin", email: person.email },
                     `${name} ya no administra el marketplace.`,
-                    `¿Quitar la administración del marketplace a ${name}?`,
+                    {
+                      tone: "danger",
+                      icon: "shieldCheck",
+                      title: `¿Quitar la administración a ${name}?`,
+                      message:
+                        "Dejará de ver y cambiar las secciones de administración. Sus tiendas no cambian.",
+                      confirmLabel: "Quitar administración",
+                    },
                   )
                 }
               />
@@ -309,7 +326,14 @@ export default function AdminUsersScreen() {
                 void act(
                   { action: "grant_admin", email: person.email },
                   `${name} ya administra el marketplace.`,
-                  `¿Dar a ${name} acceso completo a la administración del marketplace?`,
+                  {
+                    tone: "warning",
+                    icon: "shieldCheck",
+                    title: `¿Hacer administrador a ${name}?`,
+                    message:
+                      "Podrá ver y cambiar todas las tiendas, los usuarios, los pedidos y los pagos.",
+                    confirmLabel: "Dar administración",
+                  },
                 )
               }
             />
@@ -343,7 +367,13 @@ export default function AdminUsersScreen() {
                           seller_member_id: store.seller_member_id,
                         },
                         `${name} ya no está en el equipo de ${store.seller_name}.`,
-                        `¿Quitar a ${name} del equipo de ${store.seller_name}?`,
+                        {
+                          tone: "danger",
+                          icon: "user",
+                          title: `¿Quitar a ${name} de ${store.seller_name}?`,
+                          message: "Perderá el acceso a esta tienda desde ahora.",
+                          confirmLabel: "Quitar de la tienda",
+                        },
                       )
                     }
                   >

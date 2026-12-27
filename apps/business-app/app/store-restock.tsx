@@ -1,11 +1,12 @@
 import { AppSwitch, PillGroup, StatusBadge } from "@agestyles/ui-native";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
-import { OperationList, Section } from "../../components/operation-list";
-import { useAdmin } from "../../context/admin-context";
-import { useBusinessTheme } from "../../hooks/use-business-theme";
-import { useNotice } from "../../hooks/use-notice";
-import { adminError, shortDate } from "../../lib/admin";
+import { OperationList, Section } from "../components/operation-list";
+import { useBusiness } from "../context/business-context";
+import { useBusinessTheme } from "../hooks/use-business-theme";
+import { useNotice } from "../hooks/use-notice";
+import { serverMessage, shortDate } from "../lib/admin";
+import { hasPermission } from "../lib/permissions";
 
 type Row = {
   id: string;
@@ -24,13 +25,15 @@ type Filter = "sold_out" | "enabled" | "wanted";
 const people = (count: number) => `${count} ${count === 1 ? "persona" : "personas"}`;
 
 /**
- * Administración → «Agotados y avisos» (AG-164): which sold-out products stay on show with
- * «Avísame cuando vuelva», and how many people want each one, to decide what to restock.
+ * «Agotados y avisos» (AG-164, of each store since AG-184): which of the store's sold-out products
+ * stay on show with «Avísame cuando vuelva», and how many people want each, to decide what to
+ * restock.
  */
-export default function RestockScreen() {
+export default function StoreRestockScreen() {
   const theme = useBusinessTheme();
   const styles = createStyles(theme);
-  const { adminRequest } = useAdmin();
+  const { request, seller, member } = useBusiness();
+  const mayEdit = hasPermission(member, "products", "edit");
   const [rows, setRows] = useState<Row[]>([]);
   const [filter, setFilter] = useState<Filter>("sold_out");
   const [loading, setLoading] = useState(true);
@@ -42,25 +45,24 @@ export default function RestockScreen() {
     setLoading(true);
     setError("");
     try {
-      setRows(
-        (await adminRequest<{ products: Row[] }>("/admin/agestyles/restock-alerts")).products,
-      );
+      setRows((await request<{ products: Row[] }>("/vendor/agestyles/restock-alerts")).products);
     } catch (cause) {
-      setError(adminError(cause, "No se pudieron cargar los productos agotados."));
+      setError(serverMessage(cause, "No se pudieron cargar los productos agotados."));
     } finally {
       setLoading(false);
     }
-  }, [adminRequest]);
+  }, [request]);
 
   useEffect(() => {
+    setRows([]);
     void load();
-  }, [load]);
+  }, [load, seller?.id]);
 
   async function change(row: Row, enabled: boolean) {
     setSaving(row.id);
     setError("");
     try {
-      await adminRequest("/admin/agestyles/restock-alerts", "POST", {
+      await request("/vendor/agestyles/restock-alerts", "POST", {
         product_id: row.id,
         enabled,
       });
@@ -73,7 +75,7 @@ export default function RestockScreen() {
           : `«${row.title}» ya no se verá en la Tienda mientras esté agotado.`,
       );
     } catch (cause) {
-      setError(adminError(cause, "No se pudo guardar el cambio."));
+      setError(serverMessage(cause, "No se pudo guardar el cambio."));
     } finally {
       setSaving(null);
     }
@@ -90,7 +92,7 @@ export default function RestockScreen() {
   return (
     <OperationList
       title="Agotados y avisos"
-      subtitle="Elige qué productos agotados se siguen viendo en la Tienda con «Avísame cuando vuelva» y mira cuánta gente los espera."
+      subtitle="Elige cuáles de tus productos agotados se siguen viendo en la Tienda y mira cuánta gente los espera."
       loading={loading}
       error={error}
       onRefresh={() => void load()}
@@ -100,6 +102,10 @@ export default function RestockScreen() {
           {notice}
         </Text>
       ) : null}
+      <Text style={[styles.muted, styles.intro]}>
+        Al activar un producto, sigue a la vista cuando se agota y quien lo quiera puede tocar
+        «Avísame cuando vuelva». AgeStyles le avisa cuando repongas.
+      </Text>
       <PillGroup<Filter>
         accessibilityLabel="Mostrar"
         value={filter}
@@ -148,7 +154,7 @@ export default function RestockScreen() {
               <AppSwitch
                 value={row.enabled}
                 onValueChange={(enabled: boolean) => void change(row, enabled)}
-                disabled={saving === row.id}
+                disabled={!mayEdit || saving === row.id}
                 accessibilityLabel={`Mostrar ${row.title} agotado con «Avísame cuando vuelva»`}
               />
             </View>
@@ -156,10 +162,10 @@ export default function RestockScreen() {
         ) : (
           <Text style={[styles.muted, styles.empty]}>
             {filter === "sold_out"
-              ? "Ahora mismo no hay productos agotados."
+              ? "Ahora mismo no tienes productos agotados."
               : filter === "enabled"
                 ? "Todavía no has activado el aviso en ningún producto."
-                : "Todavía nadie ha pedido un aviso."}
+                : "Todavía nadie ha pedido un aviso de tus productos."}
           </Text>
         )}
       </Section>
@@ -183,4 +189,5 @@ const createStyles = (theme: ReturnType<typeof useBusinessTheme>) =>
     badges: { flexDirection: "row", flexWrap: "wrap", gap: 6 },
     muted: { color: theme.muted, fontSize: 13, lineHeight: 19 },
     empty: { padding: 14 },
+    intro: { marginBottom: 12 },
   });

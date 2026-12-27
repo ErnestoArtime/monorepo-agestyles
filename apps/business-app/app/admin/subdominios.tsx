@@ -1,4 +1,4 @@
-import { Button } from "@agestyles/ui-native";
+import { Button, useDialog } from "@agestyles/ui-native";
 import { useCallback, useEffect, useState } from "react";
 import { StyleSheet, Text, TextInput, View } from "react-native";
 import { OperationList, Section } from "../../components/operation-list";
@@ -6,7 +6,6 @@ import { useAdmin } from "../../context/admin-context";
 import { useBusinessTheme, type BusinessTheme } from "../../hooks/use-business-theme";
 import { useNotice } from "../../hooks/use-notice";
 import { adminError, serverMessage } from "../../lib/admin";
-import { confirmAction } from "../../lib/confirm";
 
 type Request = {
   seller_id: string;
@@ -28,6 +27,7 @@ type Response = { requests: Request[]; domain: string | null };
  */
 export default function SubdomainsScreen() {
   const theme = useBusinessTheme();
+  const dialog = useDialog();
   const styles = createStyles(theme);
   const { adminRequest } = useAdmin();
   const [data, setData] = useState<Response | null>(null);
@@ -59,11 +59,21 @@ export default function SubdomainsScreen() {
       setError("Escribe el motivo del rechazo para que la tienda lo lea.");
       return;
     }
-    const ok = await confirmAction(
+    const ok = await dialog.confirm(
       decision === "approve"
-        ? `¿Aprobar «${row.requested}» para ${row.store}?`
-        : `¿Rechazar «${row.requested}» de ${row.store}?`,
-      decision === "approve" ? "Sí, aprobar" : "Sí, rechazar",
+        ? {
+            tone: "success",
+            title: `¿Aprobar «${row.requested}»?`,
+            message: `Será la dirección web de ${row.store}.`,
+            confirmLabel: "Aprobar",
+          }
+        : {
+            tone: "danger",
+            icon: "close",
+            title: `¿Rechazar «${row.requested}»?`,
+            message: `${row.store} tendrá que pedir otra dirección.`,
+            confirmLabel: "Rechazar",
+          },
     );
     if (!ok) return;
     setBusy(row.seller_id);

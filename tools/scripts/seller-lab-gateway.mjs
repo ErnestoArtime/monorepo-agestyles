@@ -116,6 +116,8 @@ const rules = [
   ["GET POST", /^\/vendor\/agestyles\/products\/prod_[A-Za-z0-9]+\/specifications$/],
   // Everything edited on the product sheet in one request (AG-177).
   ["GET POST", /^\/vendor\/agestyles\/products\/prod_[A-Za-z0-9]+\/changes$/],
+  // Sold-out products of the store kept on show, and who waits for them (AG-184).
+  ["GET POST", /^\/vendor\/agestyles\/restock-alerts$/],
   ["GET POST", /^\/vendor\/agestyles\/procurement$/],
   ["GET POST", /^\/vendor\/agestyles\/inventory-movements$/],
   ["GET", /^\/vendor\/agestyles\/inventory-movements\/export$/],

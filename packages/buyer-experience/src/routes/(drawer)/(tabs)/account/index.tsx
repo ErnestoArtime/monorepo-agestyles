@@ -579,8 +579,8 @@ function AddressesSection({
     <View style={styles.stack}>
       <ConfirmDialog
         visible={!!deleting}
-        title="Eliminar dirección"
-        tone="warning"
+        title="¿Eliminar la dirección?"
+        tone="danger"
         message={
           "Se quitará de tu cuenta la dirección «" +
           (deleting?.address_name || deleting?.address_1 || "") +

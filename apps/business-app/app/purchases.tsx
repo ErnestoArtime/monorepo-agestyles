@@ -483,7 +483,8 @@ function Workspace() {
       ) : null}
       <ConfirmDialog
         visible={!!decision}
-        tone="warning"
+        tone={cancelling ? "danger" : "warning"}
+        icon={cancelling ? "close" : undefined}
         title={cancelling ? "¿Cancelar la orden?" : "¿Confirmar la compra?"}
         message={
           decision

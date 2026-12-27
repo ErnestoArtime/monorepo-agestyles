@@ -1,15 +1,23 @@
 import { mediaVariant } from "@agestyles/api-client/media";
 import { useNotice } from "../../hooks/use-notice";
-import { Icon } from "@agestyles/icons";
-import { Button, PillGroup, StatusBadge } from "@agestyles/ui-native";
+import { Icon, type IconName } from "@agestyles/icons";
+import {
+  AppSwitch,
+  BottomSheet,
+  Button,
+  PillGroup,
+  SearchField,
+  StatusBadge,
+  useDialog,
+} from "@agestyles/ui-native";
 import { manipulateAsync, SaveFormat } from "expo-image-manipulator";
 import * as ImagePicker from "expo-image-picker";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Image, Platform, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import { ALL_PRESET_BRANDS } from "../../lib/brand-presets";
-import { CategoryPicker, type CategoryNode } from "../../components/category-picker";
+import { CategoryPicker, categoryPath, type CategoryNode } from "../../components/category-picker";
 import { FamiliesTab } from "../../components/families-tab";
-import { OperationList, Section } from "../../components/operation-list";
+import { OperationList, Row, Section } from "../../components/operation-list";
 import { useAdmin } from "../../context/admin-context";
 import { useBusinessTheme } from "../../hooks/use-business-theme";
 import { adminError } from "../../lib/admin";
@@ -58,6 +66,7 @@ function message(cause: unknown, fallback: string) {
  */
 export default function CodifiersScreen() {
   const theme = useBusinessTheme();
+  const dialog = useDialog();
   const styles = createStyles(theme);
   const { adminRequest } = useAdmin();
   const [tab, setTab] = useState<Tab>("categories");
@@ -95,10 +104,18 @@ export default function CodifiersScreen() {
     setError("");
     await load();
   };
-  const fail = (cause: unknown, fallback: string) => {
-    setNotice("");
-    setError(message(cause, fallback));
-  };
+  // In its own window: under an open sheet, a line on the page would not be seen.
+  const fail = useCallback(
+    (cause: unknown, fallback: string) => {
+      setNotice("");
+      void dialog.notify({
+        tone: "error",
+        title: "No se pudo completar",
+        message: message(cause, fallback),
+      });
+    },
+    [dialog, setNotice],
+  );
 
   return (
     <OperationList
@@ -140,57 +157,90 @@ type TabProps = {
 
 // Categorías ------------------------------------------------------------------
 
+const plain = (text: string) => text.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
+const productCount = (count: number) => `${count} ${count === 1 ? "producto" : "productos"}`;
+
 function CategoriesTab({ categories, onDone, onFail }: TabProps & { categories: Category[] }) {
   const theme = useBusinessTheme();
   const styles = createStyles(theme);
   const { adminRequest } = useAdmin();
+  const dialog = useDialog();
+  const [query, setQuery] = useState("");
+  const [open, setOpen] = useState<Set<string>>(new Set());
+  const [chosen, setChosen] = useState<string | null>(null);
   const [editing, setEditing] = useState<(Partial<Category> & { id?: string }) | null>(null);
+  const [formError, setFormError] = useState("");
   const [busy, setBusy] = useState(false);
-  const [confirmDelete, setConfirmDelete] = useState<string | null>(null);
 
-  // Depth-first tree: each category followed by its subcategories, in their order.
-  const tree = useMemo(() => {
-    const byParent = new Map<string | null, Category[]>();
+  const byParent = useMemo(() => {
+    const known = new Set(categories.map((category) => category.id));
+    const groups = new Map<string | null, Category[]>();
     for (const category of categories) {
-      const key = category.parent_category_id ?? null;
-      byParent.set(key, [...(byParent.get(key) ?? []), category]);
+      const parent = category.parent_category_id;
+      const key = parent && known.has(parent) ? parent : null;
+      groups.set(key, [...(groups.get(key) ?? []), category]);
     }
-    const rows: { category: Category; depth: number; siblings: Category[] }[] = [];
+    return groups;
+  }, [categories]);
+  const childrenOf = (id: string) => byParent.get(id) ?? [];
+
+  // The open branches, each category followed by its subcategories; a search shows every match
+  // with its path instead, so nothing found stays hidden inside a closed branch.
+  const search = plain(query.trim());
+  const rows = useMemo(() => {
+    if (search)
+      return categories
+        .filter((category) => plain(category.name).includes(search))
+        .map((category) => ({ category, depth: 0 }));
+    const out: { category: Category; depth: number }[] = [];
     const walk = (parent: string | null, depth: number) => {
-      const siblings = byParent.get(parent) ?? [];
-      for (const category of siblings) {
-        rows.push({ category, depth, siblings });
-        if (depth < 6) walk(category.id, depth + 1);
+      for (const category of byParent.get(parent) ?? []) {
+        out.push({ category, depth });
+        if (open.has(category.id) && depth < 6) walk(category.id, depth + 1);
       }
     };
     walk(null, 0);
-    return rows;
-  }, [categories]);
+    return out;
+  }, [byParent, categories, open, search]);
+
+  const selected = categories.find((category) => category.id === chosen) ?? null;
+  const siblings = selected
+    ? ([...byParent.values()].find((group) => group.some((item) => item.id === selected.id)) ?? [])
+    : [];
+  const position = siblings.findIndex((item) => item.id === chosen);
 
   const descendants = (id: string): Set<string> => {
     const out = new Set<string>([id]);
-    let grew = true;
-    while (grew) {
-      grew = false;
-      for (const c of categories)
-        if (c.parent_category_id && out.has(c.parent_category_id) && !out.has(c.id)) {
-          out.add(c.id);
-          grew = true;
-        }
-    }
+    for (const parent of out) for (const child of childrenOf(parent)) out.add(child.id);
     return out;
   };
+
+  function toggleBranch(id: string) {
+    setOpen((current) => {
+      const next = new Set(current);
+      if (!next.delete(id)) next.add(id);
+      return next;
+    });
+  }
+
+  function edit(category: Partial<Category>) {
+    setChosen(null);
+    setFormError("");
+    setEditing(category);
+  }
 
   async function save() {
     if (!editing) return;
     const name = (editing.name ?? "").trim();
-    if (name.length < 2) return onFail(new Error("Escribe el nombre de la categoría."), "");
+    if (name.length < 2) return setFormError("Escribe el nombre de la categoría.");
     setBusy(true);
+    setFormError("");
     try {
+      const parent = editing.parent_category_id ?? null;
       const body = {
         name,
         description: (editing.description ?? "").trim() || undefined,
-        parent_category_id: editing.parent_category_id ?? null,
+        parent_category_id: parent,
         is_active: editing.is_active !== false,
         metadata: {
           ...(editing.metadata ?? {}),
@@ -207,38 +257,55 @@ function CategoriesTab({ categories, onDone, onFail }: TabProps & { categories: 
           is_internal: false,
         });
       }
+      // The saved category is in view, wherever it was put.
+      if (parent) setOpen((current) => new Set(current).add(parent));
       setEditing(null);
       await onDone(editing.id ? `«${name}» guardada.` : `«${name}» creada.`);
     } catch (cause) {
-      onFail(cause, "No se pudo guardar la categoría.");
+      setFormError(message(cause, "No se pudo guardar la categoría."));
     } finally {
       setBusy(false);
     }
   }
 
   async function toggle(category: Category) {
+    setChosen(null);
+    if (category.is_active) {
+      const inside = childrenOf(category.id).length > 0;
+      const accepted = await dialog.confirm({
+        tone: "warning",
+        icon: "eyeOff",
+        title: `¿Ocultar «${category.name}»?`,
+        message: `Dejará de verse en la Tienda${inside ? ", con sus subcategorías" : ""}. ${
+          category.product_count
+            ? `Sus ${productCount(category.product_count)} siguen a la venta y se encuentran buscando.`
+            : "Puedes volver a mostrarla cuando quieras."
+        }`,
+        confirmLabel: "Ocultar",
+      });
+      if (!accepted) return;
+    }
     try {
       await adminRequest(`/admin/product-categories/${category.id}`, "POST", {
         is_active: !category.is_active,
       });
       await onDone(
         category.is_active
-          ? `«${category.name}» desactivada: deja de verse en la Tienda.`
-          : `«${category.name}» activada.`,
+          ? `«${category.name}» oculta: deja de verse en la Tienda.`
+          : `«${category.name}» ya se ve en la Tienda.`,
       );
     } catch (cause) {
       onFail(cause, "No se pudo cambiar el estado.");
     }
   }
 
-  async function move(category: Category, siblings: Category[], delta: number) {
-    const index = siblings.findIndex((s) => s.id === category.id);
-    const other = siblings[index + delta];
-    if (!other) return;
+  async function move(delta: number) {
+    if (!siblings[position + delta]) return;
+    setBusy(true);
     try {
       // Ranks are rewritten for the whole level, so the order is always 0, 1, 2…
       const order = [...siblings];
-      [order[index], order[index + delta]] = [order[index + delta]!, order[index]!];
+      [order[position], order[position + delta]] = [order[position + delta]!, order[position]!];
       for (const [rank, entry] of order.entries()) {
         if ((entry.rank ?? -1) !== rank)
           await adminRequest(`/admin/product-categories/${entry.id}`, "POST", { rank });
@@ -246,16 +313,39 @@ function CategoriesTab({ categories, onDone, onFail }: TabProps & { categories: 
       await onDone("Orden guardado.");
     } catch (cause) {
       onFail(cause, "No se pudo cambiar el orden.");
+    } finally {
+      setBusy(false);
     }
   }
 
   async function remove(category: Category) {
+    setChosen(null);
+    const inside = childrenOf(category.id).length;
+    if (inside || category.product_count) {
+      return dialog.notify({
+        tone: "info",
+        title: `«${category.name}» no está vacía`,
+        message: `Antes de borrarla, mueve ${[
+          inside ? `sus ${inside === 1 ? "subcategoría" : `${inside} subcategorías`}` : "",
+          category.product_count
+            ? `${inside ? "" : "sus "}${productCount(category.product_count)}`
+            : "",
+        ]
+          .filter(Boolean)
+          .join(" y ")} a otra categoría. Si solo quieres que no se vea, puedes ocultarla.`,
+      });
+    }
+    const accepted = await dialog.confirm({
+      tone: "danger",
+      title: `¿Borrar «${category.name}»?`,
+      message: "No tiene productos ni subcategorías. No se puede deshacer.",
+      confirmLabel: "Borrar categoría",
+    });
+    if (!accepted) return;
     try {
       await adminRequest(`/admin/agestyles/codifiers/categories/${category.id}`, "DELETE");
-      setConfirmDelete(null);
       await onDone(`«${category.name}» borrada.`);
     } catch (cause) {
-      setConfirmDelete(null);
       onFail(cause, "No se pudo borrar la categoría.");
     }
   }
@@ -264,25 +354,168 @@ function CategoriesTab({ categories, onDone, onFail }: TabProps & { categories: 
 
   return (
     <>
-      <View style={styles.actionsBar}>
+      <View style={styles.searchBar}>
+        <View style={styles.searchField}>
+          <SearchField
+            value={query}
+            onChangeText={setQuery}
+            placeholder="Buscar categoría"
+            accessibilityLabel="Buscar categoría"
+          />
+        </View>
         <Button
-          title="Nueva categoría"
-          variant="secondary"
-          onPress={() => setEditing({ name: "", parent_category_id: null, is_active: true })}
+          title="Nueva"
+          icon="plus"
+          accessibilityLabel="Nueva categoría"
+          onPress={() => edit({ name: "", parent_category_id: null, is_active: true })}
         />
       </View>
-      {editing ? (
-        <Section title={editing.id ? "Editar categoría" : "Nueva categoría"}>
-          <View style={styles.form}>
+      <Section
+        title={
+          search
+            ? `Resultados (${rows.length})`
+            : `Categorías principales (${byParent.get(null)?.length ?? 0})`
+        }
+      >
+        {rows.length ? null : (
+          <Text style={[styles.muted, styles.pad]}>
+            {search ? "Ninguna categoría se llama así." : "Todavía no hay categorías."}
+          </Text>
+        )}
+        {rows.map(({ category, depth }) => {
+          const inside = childrenOf(category.id).length;
+          const expanded = open.has(category.id);
+          return (
+            <View
+              key={category.id}
+              style={[styles.treeRow, { paddingLeft: 4 + Math.min(depth, 4) * 18 }]}
+            >
+              {inside && !search ? (
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={`${expanded ? "Plegar" : "Ver"} las subcategorías de ${category.name}`}
+                  accessibilityState={{ expanded }}
+                  onPress={() => toggleBranch(category.id)}
+                  style={styles.tool}
+                >
+                  <Icon
+                    name={expanded ? "chevronDown" : "chevronRight"}
+                    size={20}
+                    color={theme.action}
+                  />
+                </Pressable>
+              ) : (
+                <View style={search ? styles.searchIndent : styles.tool} />
+              )}
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={`${category.name}: opciones`}
+                onPress={() => setChosen(category.id)}
+                style={({ pressed }) => [styles.treeMain, pressed && styles.pressed]}
+              >
+                <View style={styles.treeCopy}>
+                  {search && category.parent_category_id ? (
+                    <Text style={styles.muted}>
+                      {categoryPath(categories, category.parent_category_id)}
+                    </Text>
+                  ) : null}
+                  <Text style={[styles.rowTitle, !category.is_active && styles.off]}>
+                    {category.name}
+                  </Text>
+                  <Text style={styles.muted}>
+                    {[
+                      productCount(category.product_count),
+                      inside ? `${inside} ${inside === 1 ? "subcategoría" : "subcategorías"}` : "",
+                      category.metadata?.uses_gender ? "usa género" : "",
+                    ]
+                      .filter(Boolean)
+                      .join(" · ")}
+                  </Text>
+                  {!category.is_active || category.is_internal ? (
+                    <View style={styles.inline}>
+                      {!category.is_active ? <StatusBadge label="Oculta" tone="neutral" /> : null}
+                      {category.is_internal ? <StatusBadge label="Interna" tone="neutral" /> : null}
+                    </View>
+                  ) : null}
+                </View>
+                <Icon name="more" size={20} color={theme.muted} />
+              </Pressable>
+            </View>
+          );
+        })}
+      </Section>
+
+      <BottomSheet visible={!!selected} onClose={() => setChosen(null)} title={selected?.name}>
+        {selected ? (
+          <View>
+            <Text style={[styles.muted, styles.sheetNote]}>
+              {[
+                selected.parent_category_id
+                  ? `En ${categoryPath(categories, selected.parent_category_id)}`
+                  : "Categoría principal",
+                productCount(selected.product_count),
+                selected.is_active ? "se ve en la Tienda" : "oculta",
+              ].join(" · ")}
+            </Text>
+            <Action icon="edit" label="Editar" onPress={() => edit(selected)} />
+            <Action
+              icon="plus"
+              label="Añadir una subcategoría"
+              onPress={() => edit({ name: "", parent_category_id: selected.id, is_active: true })}
+            />
+            {siblings.length > 1 ? (
+              <View style={styles.order}>
+                <Text style={[styles.actionText, styles.orderText]}>
+                  Posición {position + 1} de {siblings.length}
+                </Text>
+                <Tool
+                  icon="chevronUp"
+                  label="Subir"
+                  disabled={busy || position === 0}
+                  onPress={() => void move(-1)}
+                />
+                <Tool
+                  icon="chevronDown"
+                  label="Bajar"
+                  disabled={busy || position === siblings.length - 1}
+                  onPress={() => void move(1)}
+                />
+              </View>
+            ) : null}
+            <Action
+              icon={selected.is_active ? "eyeOff" : "eye"}
+              label={selected.is_active ? "Ocultar en la Tienda" : "Mostrar en la Tienda"}
+              onPress={() => void toggle(selected)}
+            />
+            <Action icon="trash" label="Borrar" danger onPress={() => void remove(selected)} />
+          </View>
+        ) : null}
+      </BottomSheet>
+
+      <BottomSheet
+        visible={!!editing}
+        onClose={() => setEditing(null)}
+        title={editing?.id ? "Editar categoría" : "Nueva categoría"}
+        footer={
+          <Button
+            title={editing?.id ? "Guardar cambios" : "Crear categoría"}
+            loading={busy}
+            style={styles.grow}
+            onPress={() => void save()}
+          />
+        }
+      >
+        {editing ? (
+          <>
+            {formError ? (
+              <Text accessibilityRole="alert" style={styles.danger}>
+                {formError}
+              </Text>
+            ) : null}
             <Field
               label="Nombre"
               value={editing.name ?? ""}
               onChange={(name) => setEditing({ ...editing, name })}
-            />
-            <Field
-              label="Descripción (opcional)"
-              value={editing.description ?? ""}
-              onChange={(description) => setEditing({ ...editing, description })}
             />
             <CategoryPicker
               label="Dentro de"
@@ -291,90 +524,29 @@ function CategoriesTab({ categories, onDone, onFail }: TabProps & { categories: 
               onChange={(parent) => setEditing({ ...editing, parent_category_id: parent })}
               rootLabel="Categoría principal"
             />
-            <Pressable
-              accessibilityRole="checkbox"
-              accessibilityState={{ checked: Boolean(editing.metadata?.uses_gender) }}
-              onPress={() =>
-                setEditing({
-                  ...editing,
-                  metadata: {
-                    ...(editing.metadata ?? {}),
-                    uses_gender: !editing.metadata?.uses_gender,
-                  },
-                })
-              }
-              style={styles.check}
-            >
-              <Icon
-                name={editing.metadata?.uses_gender ? "check" : "plus"}
-                size={16}
-                color={theme.action}
-              />
-              <Text style={styles.rowTitle}>Usa género (hombre, mujer, unisex)</Text>
-            </Pressable>
-            <View style={styles.inline}>
-              <Button title="Guardar" loading={busy} onPress={() => void save()} />
-              <Pressable accessibilityRole="button" onPress={() => setEditing(null)}>
-                <Text style={styles.link}>Cancelar</Text>
-              </Pressable>
-            </View>
-          </View>
-        </Section>
-      ) : null}
-      <Section title={`Categorías (${categories.length})`}>
-        {tree.map(({ category, depth, siblings }) => {
-          const index = siblings.findIndex((s) => s.id === category.id);
-          return (
-            <View
-              key={category.id}
-              style={[styles.row, { paddingLeft: 14 + Math.min(depth, 3) * 14 }]}
-            >
-              <View style={styles.flex}>
-                <View style={styles.inline}>
-                  {depth ? <Text style={styles.muted}>↳</Text> : null}
-                  <Text style={styles.rowTitle}>{category.name}</Text>
-                  {!category.is_active ? <StatusBadge label="Inactiva" tone="neutral" /> : null}
-                  {category.is_internal ? <StatusBadge label="Interna" tone="neutral" /> : null}
-                </View>
+            <Field
+              label="Descripción (opcional)"
+              value={editing.description ?? ""}
+              onChange={(description) => setEditing({ ...editing, description })}
+            />
+            <View style={styles.switchRow}>
+              <View style={styles.treeCopy}>
+                <Text style={styles.rowTitle}>Usa género</Text>
                 <Text style={styles.muted}>
-                  {category.product_count} {category.product_count === 1 ? "producto" : "productos"}
-                  {category.metadata?.uses_gender ? " · usa género" : ""}
+                  Al publicar aquí se elige hombre, mujer o unisex, y la Tienda deja filtrar por él.
                 </Text>
-                {confirmDelete === category.id ? (
-                  <View style={styles.inline}>
-                    <Text style={styles.danger}>¿Borrar «{category.name}»?</Text>
-                    <Button title="Borrar" variant="danger" onPress={() => void remove(category)} />
-                    <Pressable accessibilityRole="button" onPress={() => setConfirmDelete(null)}>
-                      <Text style={styles.link}>Cancelar</Text>
-                    </Pressable>
-                  </View>
-                ) : null}
               </View>
-              <View style={styles.tools}>
-                <Tool
-                  icon="chevronUp"
-                  label="Subir"
-                  disabled={index === 0}
-                  onPress={() => void move(category, siblings, -1)}
-                />
-                <Tool
-                  icon="chevronDown"
-                  label="Bajar"
-                  disabled={index === siblings.length - 1}
-                  onPress={() => void move(category, siblings, 1)}
-                />
-                <Tool
-                  icon={category.is_active ? "eye" : "eyeOff"}
-                  label={category.is_active ? "Desactivar" : "Activar"}
-                  onPress={() => void toggle(category)}
-                />
-                <Tool icon="settings" label="Editar" onPress={() => setEditing(category)} />
-                <Tool icon="trash" label="Borrar" onPress={() => setConfirmDelete(category.id)} />
-              </View>
+              <AppSwitch
+                value={Boolean(editing.metadata?.uses_gender)}
+                onValueChange={(uses_gender: boolean) =>
+                  setEditing({ ...editing, metadata: { ...(editing.metadata ?? {}), uses_gender } })
+                }
+                accessibilityLabel="Usa género"
+              />
             </View>
-          );
-        })}
-      </Section>
+          </>
+        ) : null}
+      </BottomSheet>
     </>
   );
 }
@@ -388,6 +560,11 @@ function SizesTab({ attributes, onDone, onFail }: TabProps & { attributes: Attri
   const [busy, setBusy] = useState("");
   const [newType, setNewType] = useState({ name: "", values: "" });
   const [adding, setAdding] = useState<Record<string, string>>({});
+  const [managing, setManaging] = useState<string | null>(null);
+  const [creating, setCreating] = useState(false);
+  const [formError, setFormError] = useState("");
+  const dialog = useDialog();
+  const current = attributes.find((attribute) => attribute.id === managing) ?? null;
   const missing = SIZE_PRESETS.filter(
     (preset) => !attributes.some((attribute) => attribute.metadata?.size_type === preset.type),
   );
@@ -424,14 +601,16 @@ function SizesTab({ attributes, onDone, onFail }: TabProps & { attributes: Attri
       .map((v) => v.trim())
       .filter(Boolean);
     if (name.length < 2 || !values.length)
-      return onFail(new Error("Escribe el nombre del tipo y al menos una talla."), "");
+      return setFormError("Escribe el nombre del tipo y al menos una talla.");
     setBusy("new");
+    setFormError("");
     try {
       await create(name, handleFrom(name), values);
       setNewType({ name: "", values: "" });
+      setCreating(false);
       await onDone(`«${name}» creado.`);
     } catch (cause) {
-      onFail(cause, "No se pudo crear el tipo de talla.");
+      setFormError(message(cause, "No se pudo crear el tipo de talla."));
     } finally {
       setBusy("");
     }
@@ -466,14 +645,25 @@ function SizesTab({ attributes, onDone, onFail }: TabProps & { attributes: Attri
   }
 
   async function toggleValue(attribute: Attribute, value: AttributeValue) {
+    if (value.is_active !== false) {
+      const accepted = await dialog.confirm({
+        tone: "warning",
+        icon: "eyeOff",
+        title: `¿Dejar de ofrecer la talla ${value.name}?`,
+        message:
+          "Las tiendas no podrán elegirla en productos nuevos. Los que ya la usan la conservan.",
+        confirmLabel: "Dejar de ofrecerla",
+      });
+      if (!accepted) return;
+    }
     try {
       await adminRequest(`/admin/product-attributes/${attribute.id}/values/${value.id}`, "POST", {
         is_active: value.is_active === false,
       });
       await onDone(
         value.is_active === false
-          ? `Talla ${value.name} activada.`
-          : `Talla ${value.name} desactivada.`,
+          ? `La talla ${value.name} se vuelve a ofrecer.`
+          : `La talla ${value.name} deja de ofrecerse.`,
       );
     } catch (cause) {
       onFail(cause, "No se pudo cambiar la talla.");
@@ -483,75 +673,121 @@ function SizesTab({ attributes, onDone, onFail }: TabProps & { attributes: Attri
   return (
     <>
       <Text style={[styles.muted, styles.space]}>
-        Las tiendas eligen las tallas de estas listas al dar de alta un producto; cada talla elegida
-        es una variante. Una talla desactivada deja de ofrecerse, pero los productos que la usan la
-        conservan.
+        Las tiendas eligen las tallas de estas listas al dar de alta un producto. Cada talla elegida
+        es una variante.
       </Text>
-      {missing.length ? (
-        <View style={styles.actionsBar}>
+      <View style={styles.actionsBar}>
+        <Button
+          title="Nuevo tipo de talla"
+          icon="plus"
+          onPress={() => {
+            setFormError("");
+            setCreating(true);
+          }}
+        />
+        {missing.length ? (
           <Button
-            title={`Crear los tipos del catálogo anterior (${missing.map((m) => m.name.replace("Talla de ", "")).join(", ")})`}
+            title={`Añadir ${missing.length} ${missing.length === 1 ? "tipo habitual" : "tipos habituales"}`}
+            accessibilityLabel={`Añadir los tipos habituales: ${missing.map((m) => m.name).join(", ")}`}
             variant="secondary"
             loading={busy === "presets"}
             onPress={() => void createPresets()}
           />
-        </View>
-      ) : null}
-      {attributes.map((attribute) => (
-        <Section key={attribute.id} title={attribute.name}>
-          <View style={styles.chips}>
-            {sortedValues(attribute).map((value) => (
-              <Pressable
-                key={value.id}
-                accessibilityRole="button"
-                accessibilityLabel={`${value.name}: ${value.is_active === false ? "desactivada, pulsa para activar" : "activa, pulsa para desactivar"}`}
-                onPress={() => void toggleValue(attribute, value)}
-                style={[styles.chip, value.is_active === false && styles.chipOff]}
-              >
-                <Text style={[styles.chipText, value.is_active === false && styles.chipTextOff]}>
-                  {value.name}
-                </Text>
-              </Pressable>
-            ))}
-          </View>
-          <View style={[styles.inline, styles.pad]}>
-            <TextInput
-              value={adding[attribute.id] ?? ""}
-              onChangeText={(text) => setAdding({ ...adding, [attribute.id]: text })}
-              placeholder="Añadir tallas (separadas por comas)"
-              placeholderTextColor={theme.muted}
-              accessibilityLabel={`Añadir tallas a ${attribute.name}`}
-              style={[styles.input, styles.flex]}
+        ) : null}
+      </View>
+      <Section title={`Tipos de talla (${attributes.length})`}>
+        {attributes.length ? null : (
+          <Text style={[styles.muted, styles.pad]}>Todavía no hay tipos de talla.</Text>
+        )}
+        {attributes.map((attribute) => {
+          const values = sortedValues(attribute);
+          const active = values.filter((value) => value.is_active !== false);
+          return (
+            <Row
+              key={attribute.id}
+              title={attribute.name}
+              detail={`${active.map((value) => value.name).join(" · ") || "Sin tallas"}${
+                active.length < values.length
+                  ? ` · ${values.length - active.length} sin ofrecer`
+                  : ""
+              }`}
+              action={() => setManaging(attribute.id)}
+            />
+          );
+        })}
+      </Section>
+
+      <BottomSheet visible={!!current} onClose={() => setManaging(null)} title={current?.name}>
+        {current ? (
+          <>
+            <View style={styles.sheetList}>
+              {sortedValues(current).map((value) => (
+                <View key={value.id} style={styles.switchRow}>
+                  <Text
+                    style={[
+                      styles.rowTitle,
+                      styles.treeCopy,
+                      value.is_active === false && styles.off,
+                    ]}
+                  >
+                    {value.name}
+                  </Text>
+                  <AppSwitch
+                    value={value.is_active !== false}
+                    onValueChange={() => void toggleValue(current, value)}
+                    accessibilityLabel={`Ofrecer la talla ${value.name}`}
+                  />
+                </View>
+              ))}
+            </View>
+            <Field
+              label="Añadir tallas"
+              value={adding[current.id] ?? ""}
+              placeholder="Separadas por comas: 44, 45"
+              onChange={(text) => setAdding({ ...adding, [current.id]: text })}
             />
             <Button
               title="Añadir"
-              loading={busy === attribute.id}
-              onPress={() => void addValue(attribute)}
+              variant="secondary"
+              disabled={!(adding[current.id] ?? "").trim()}
+              loading={busy === current.id}
+              onPress={() => void addValue(current)}
             />
-          </View>
-        </Section>
-      ))}
-      <Section title="Nuevo tipo de talla">
-        <View style={styles.form}>
-          <Field
-            label="Nombre"
-            value={newType.name}
-            placeholder="Por ejemplo: Talla de anillo"
-            onChange={(name) => setNewType({ ...newType, name })}
-          />
-          <Field
-            label="Tallas (separadas por comas, en orden)"
-            value={newType.values}
-            placeholder="6, 7, 8, 9"
-            onChange={(values) => setNewType({ ...newType, values })}
-          />
+          </>
+        ) : null}
+      </BottomSheet>
+
+      <BottomSheet
+        visible={creating}
+        onClose={() => setCreating(false)}
+        title="Nuevo tipo de talla"
+        footer={
           <Button
             title="Crear tipo de talla"
             loading={busy === "new"}
+            style={styles.grow}
             onPress={() => void createType()}
           />
-        </View>
-      </Section>
+        }
+      >
+        {formError ? (
+          <Text accessibilityRole="alert" style={styles.danger}>
+            {formError}
+          </Text>
+        ) : null}
+        <Field
+          label="Nombre"
+          value={newType.name}
+          placeholder="Por ejemplo: Talla de anillo"
+          onChange={(name) => setNewType({ ...newType, name })}
+        />
+        <Field
+          label="Tallas, separadas por comas y en orden"
+          value={newType.values}
+          placeholder="6, 7, 8, 9"
+          onChange={(values) => setNewType({ ...newType, values })}
+        />
+      </BottomSheet>
     </>
   );
 }
@@ -566,6 +802,18 @@ function BrandsTab({ attribute, onDone, onFail }: TabProps & { attribute: Attrib
   const [name, setName] = useState("");
   const [logo, setLogo] = useState<string | null>(null);
   const [editing, setEditing] = useState<AttributeValue | null>(null);
+  const [formOpen, setFormOpen] = useState(false);
+  const [formError, setFormError] = useState("");
+  const [query, setQuery] = useState("");
+  const dialog = useDialog();
+
+  function openForm(value: AttributeValue | null) {
+    setEditing(value);
+    setName(value?.name ?? "");
+    setLogo(typeof value?.metadata?.logo_url === "string" ? value.metadata.logo_url : null);
+    setFormError("");
+    setFormOpen(true);
+  }
 
   async function enable() {
     setBusy("enable");
@@ -611,7 +859,7 @@ function BrandsTab({ attribute, onDone, onFail }: TabProps & { attribute: Attrib
       const { files } = await adminUpload(form);
       setLogo(files[0]?.url ?? null);
     } catch (cause) {
-      onFail(cause, "No se pudo subir el logo.");
+      setFormError(message(cause, "No se pudo subir el logo."));
     } finally {
       setBusy("");
     }
@@ -620,11 +868,16 @@ function BrandsTab({ attribute, onDone, onFail }: TabProps & { attribute: Attrib
   async function save() {
     if (!attribute) return;
     const clean = name.trim();
-    if (clean.length < 2) return onFail(new Error("Escribe el nombre de la marca."), "");
+    if (clean.length < 2) return setFormError("Escribe el nombre de la marca.");
     const existing = sortedValues(attribute);
-    if (!editing && existing.some((value) => value.name.toLowerCase() === clean.toLowerCase()))
-      return onFail(new Error("Esa marca ya existe."), "");
+    if (
+      existing.some(
+        (value) => value.id !== editing?.id && value.name.toLowerCase() === clean.toLowerCase(),
+      )
+    )
+      return setFormError("Esa marca ya existe.");
     setBusy("save");
+    setFormError("");
     try {
       if (editing) {
         await adminRequest(
@@ -643,12 +896,10 @@ function BrandsTab({ attribute, onDone, onFail }: TabProps & { attribute: Attrib
           ],
         });
       }
-      setName("");
-      setLogo(null);
-      setEditing(null);
+      setFormOpen(false);
       await onDone(editing ? `«${clean}» guardada.` : `«${clean}» añadida.`);
     } catch (cause) {
-      onFail(cause, "No se pudo guardar la marca.");
+      setFormError(message(cause, "No se pudo guardar la marca."));
     } finally {
       setBusy("");
     }
@@ -684,12 +935,26 @@ function BrandsTab({ attribute, onDone, onFail }: TabProps & { attribute: Attrib
 
   async function toggle(value: AttributeValue) {
     if (!attribute) return;
+    setFormOpen(false);
+    if (value.is_active !== false) {
+      const accepted = await dialog.confirm({
+        tone: "warning",
+        icon: "eyeOff",
+        title: `¿Dejar de ofrecer «${value.name}»?`,
+        message:
+          "Las tiendas no podrán elegirla en productos nuevos. Los que ya la usan la conservan.",
+        confirmLabel: "Dejar de ofrecerla",
+      });
+      if (!accepted) return;
+    }
     try {
       await adminRequest(`/admin/product-attributes/${attribute.id}/values/${value.id}`, "POST", {
         is_active: value.is_active === false,
       });
       await onDone(
-        value.is_active === false ? `«${value.name}» activada.` : `«${value.name}» desactivada.`,
+        value.is_active === false
+          ? `«${value.name}» se vuelve a ofrecer.`
+          : `«${value.name}» deja de ofrecerse.`,
       );
     } catch (cause) {
       onFail(cause, "No se pudo cambiar la marca.");
@@ -714,13 +979,33 @@ function BrandsTab({ attribute, onDone, onFail }: TabProps & { attribute: Attrib
     );
   }
 
+  const all = sortedValues(attribute);
+  const search = plain(query.trim());
+  const shown = all.filter((value) => !search || plain(value.name).includes(search));
+
   return (
     <>
+      <View style={styles.searchBar}>
+        <View style={styles.searchField}>
+          <SearchField
+            value={query}
+            onChangeText={setQuery}
+            placeholder="Buscar marca"
+            accessibilityLabel="Buscar marca"
+          />
+        </View>
+        <Button
+          title="Nueva"
+          icon="plus"
+          accessibilityLabel="Nueva marca"
+          onPress={() => openForm(null)}
+        />
+      </View>
       {missingBrands.length ? (
         <Section title="Marcas más usadas">
           <View style={styles.form}>
             <Text style={styles.muted}>
-              {`Hay ${missingBrands.length} marcas frecuentes sin añadir: ropa, calzado, electrónica, electrodomésticos, ferretería, belleza, alimentos y más. Luego puedes desactivar las que no uses.`}
+              {`Hay ${missingBrands.length} marcas frecuentes sin añadir: ropa, calzado, electrónica, electrodomésticos, ferretería, belleza, alimentos y más.`}
             </Text>
             <Button
               title={`Añadir ${missingBrands.length} marcas`}
@@ -731,57 +1016,22 @@ function BrandsTab({ attribute, onDone, onFail }: TabProps & { attribute: Attrib
           </View>
         </Section>
       ) : null}
-      <Section title={editing ? "Editar marca" : "Nueva marca"}>
-        <View style={styles.form}>
-          <Field label="Nombre" value={name} onChange={setName} />
-          <View style={styles.inline}>
-            <View style={styles.logo}>
-              {logo ? (
-                <Image
-                  source={{ uri: mediaVariant(logo, 400) }}
-                  style={StyleSheet.absoluteFill}
-                  resizeMode="contain"
-                />
-              ) : (
-                <Icon name="tag" size={20} color={theme.muted} />
-              )}
-            </View>
-            <Button
-              title={logo ? "Cambiar logo" : "Subir logo (opcional)"}
-              variant="secondary"
-              loading={busy === "logo"}
-              onPress={() => void pickLogo()}
-            />
-          </View>
-          <View style={styles.inline}>
-            <Button
-              title={editing ? "Guardar" : "Añadir marca"}
-              loading={busy === "save"}
-              onPress={() => void save()}
-            />
-            {editing ? (
-              <Pressable
-                accessibilityRole="button"
-                onPress={() => {
-                  setEditing(null);
-                  setName("");
-                  setLogo(null);
-                }}
-              >
-                <Text style={styles.link}>Cancelar</Text>
-              </Pressable>
-            ) : null}
-          </View>
-        </View>
-      </Section>
-      <Section title={`Marcas (${attribute.values?.length ?? 0})`}>
-        {sortedValues(attribute).length ? null : (
-          <Text style={[styles.muted, styles.pad]}>Todavía no hay marcas.</Text>
+      <Section title={search ? `Resultados (${shown.length})` : `Marcas (${all.length})`}>
+        {shown.length ? null : (
+          <Text style={[styles.muted, styles.pad]}>
+            {search ? "Ninguna marca se llama así." : "Todavía no hay marcas."}
+          </Text>
         )}
-        {sortedValues(attribute).map((value) => {
+        {shown.map((value) => {
           const url = typeof value.metadata?.logo_url === "string" ? value.metadata.logo_url : null;
           return (
-            <View key={value.id} style={styles.row}>
+            <Pressable
+              key={value.id}
+              accessibilityRole="button"
+              accessibilityLabel={`${value.name}: editar`}
+              onPress={() => openForm(value)}
+              style={({ pressed }) => [styles.brand, pressed && styles.pressed]}
+            >
               <View style={styles.logo}>
                 {url ? (
                   <Image
@@ -793,30 +1043,66 @@ function BrandsTab({ attribute, onDone, onFail }: TabProps & { attribute: Attrib
                   <Icon name="tag" size={18} color={theme.muted} />
                 )}
               </View>
-              <View style={styles.flex}>
-                <Text style={styles.rowTitle}>{value.name}</Text>
-                {value.is_active === false ? <Text style={styles.muted}>Desactivada</Text> : null}
-              </View>
-              <View style={styles.tools}>
-                <Tool
-                  icon={value.is_active === false ? "eyeOff" : "eye"}
-                  label={value.is_active === false ? "Activar" : "Desactivar"}
-                  onPress={() => void toggle(value)}
-                />
-                <Tool
-                  icon="settings"
-                  label="Editar"
-                  onPress={() => {
-                    setEditing(value);
-                    setName(value.name);
-                    setLogo(url);
-                  }}
-                />
-              </View>
-            </View>
+              <Text
+                style={[styles.rowTitle, styles.treeCopy, value.is_active === false && styles.off]}
+              >
+                {value.name}
+              </Text>
+              {value.is_active === false ? (
+                <StatusBadge label="Sin ofrecer" tone="neutral" />
+              ) : null}
+              <Icon name="chevronRight" size={20} color={theme.muted} />
+            </Pressable>
           );
         })}
       </Section>
+
+      <BottomSheet
+        visible={formOpen}
+        onClose={() => setFormOpen(false)}
+        title={editing ? "Editar marca" : "Nueva marca"}
+        footer={
+          <Button
+            title={editing ? "Guardar cambios" : "Añadir marca"}
+            loading={busy === "save"}
+            style={styles.grow}
+            onPress={() => void save()}
+          />
+        }
+      >
+        {formError ? (
+          <Text accessibilityRole="alert" style={styles.danger}>
+            {formError}
+          </Text>
+        ) : null}
+        <Field label="Nombre" value={name} onChange={setName} />
+        <View style={styles.inline}>
+          <View style={styles.logo}>
+            {logo ? (
+              <Image
+                source={{ uri: mediaVariant(logo, 400) }}
+                style={StyleSheet.absoluteFill}
+                resizeMode="contain"
+              />
+            ) : (
+              <Icon name="tag" size={20} color={theme.muted} />
+            )}
+          </View>
+          <Button
+            title={logo ? "Cambiar logo" : "Subir logo (opcional)"}
+            variant="secondary"
+            loading={busy === "logo"}
+            onPress={() => void pickLogo()}
+          />
+        </View>
+        {editing ? (
+          <Action
+            icon={editing.is_active === false ? "eye" : "eyeOff"}
+            label={editing.is_active === false ? "Volver a ofrecerla" : "Dejar de ofrecerla"}
+            onPress={() => void toggle(editing)}
+          />
+        ) : null}
+      </BottomSheet>
     </>
   );
 }
@@ -851,13 +1137,39 @@ function Field({
   );
 }
 
+/** One option of a sheet: what it does in words, not only an icon. */
+function Action({
+  icon,
+  label,
+  onPress,
+  danger,
+}: {
+  icon: IconName;
+  label: string;
+  onPress: () => void;
+  danger?: boolean;
+}) {
+  const theme = useBusinessTheme();
+  const styles = createStyles(theme);
+  return (
+    <Pressable
+      accessibilityRole="button"
+      onPress={onPress}
+      style={({ pressed }) => [styles.action, pressed && styles.pressed]}
+    >
+      <Icon name={icon} size={20} color={danger ? theme.error : theme.action} />
+      <Text style={[styles.actionText, danger && { color: theme.error }]}>{label}</Text>
+    </Pressable>
+  );
+}
+
 function Tool({
   icon,
   label,
   onPress,
   disabled,
 }: {
-  icon: "chevronUp" | "chevronDown" | "eye" | "eyeOff" | "settings" | "trash";
+  icon: "chevronUp" | "chevronDown";
   label: string;
   onPress: () => void;
   disabled?: boolean;
@@ -873,7 +1185,7 @@ function Tool({
       onPress={onPress}
       style={[styles.tool, disabled && styles.disabled]}
     >
-      <Icon name={icon} size={18} color={icon === "trash" ? theme.error : theme.text} />
+      <Icon name={icon} size={20} color={theme.text} />
     </Pressable>
   );
 }
@@ -882,58 +1194,72 @@ const createStyles = (theme: ReturnType<typeof useBusinessTheme>) =>
   StyleSheet.create({
     toolbar: { marginBottom: 12 },
     notice: { color: theme.successText, fontSize: 14, lineHeight: 20, marginBottom: 12 },
-    actionsBar: { marginBottom: 12, alignItems: "flex-start" },
+    actionsBar: { flexDirection: "row", flexWrap: "wrap", gap: 10 },
     space: { marginBottom: 12 },
     form: { padding: 14, gap: 10 },
     field: { gap: 6 },
     label: { color: theme.text, fontSize: 14, fontWeight: "600" },
     input: theme.field,
-    check: { flexDirection: "row", alignItems: "center", gap: 8, minHeight: 44 },
     inline: { flexDirection: "row", alignItems: "center", gap: 10, flexWrap: "wrap" },
-    row: {
-      minHeight: 60,
-      flexWrap: "wrap",
-      paddingHorizontal: 14,
-      paddingVertical: 10,
+    searchBar: { flexDirection: "row", alignItems: "center", gap: 10 },
+    searchField: { flex: 1, minWidth: 0 },
+    grow: { flex: 1 },
+    treeRow: {
       flexDirection: "row",
       alignItems: "center",
-      gap: 12,
+      minHeight: 60,
       borderBottomColor: theme.border,
       borderBottomWidth: StyleSheet.hairlineWidth,
     },
-    flex: { flexGrow: 1, flexShrink: 1, flexBasis: 156, gap: 3 },
-    tools: {
+    treeMain: {
+      flex: 1,
+      minHeight: 60,
       flexDirection: "row",
-      marginLeft: "auto",
-      flexWrap: "wrap",
-      justifyContent: "flex-end",
-      gap: 2,
-    },
-    tool: {
-      width: 48,
-      height: 48,
-      borderRadius: 24,
       alignItems: "center",
-      justifyContent: "center",
+      gap: 12,
+      paddingVertical: 10,
+      paddingRight: 14,
     },
+    treeCopy: { flex: 1, minWidth: 0, gap: 3 },
+    searchIndent: { width: 10 },
+    pressed: { backgroundColor: theme.quietSurface },
+    off: { color: theme.muted },
+    sheetNote: { marginBottom: 8 },
+    sheetList: { borderTopColor: theme.border, borderTopWidth: StyleSheet.hairlineWidth },
+    action: {
+      minHeight: 52,
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 14,
+      borderRadius: 10,
+      paddingHorizontal: 4,
+    },
+    actionText: { flex: 1, color: theme.text, fontSize: 16, fontWeight: "500" },
+    order: { minHeight: 52, flexDirection: "row", alignItems: "center" },
+    orderText: { paddingLeft: 38 },
+    switchRow: {
+      minHeight: 52,
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 14,
+      paddingVertical: 6,
+    },
+    brand: {
+      minHeight: 64,
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 12,
+      paddingHorizontal: 14,
+      paddingVertical: 10,
+      borderBottomColor: theme.border,
+      borderBottomWidth: StyleSheet.hairlineWidth,
+    },
+    tool: { width: 44, height: 48, alignItems: "center", justifyContent: "center" },
     disabled: { opacity: 0.3 },
     rowTitle: { color: theme.text, fontSize: 15, fontWeight: "600" },
     muted: { color: theme.muted, fontSize: 13, lineHeight: 18 },
-    link: { color: theme.action, fontSize: 14, fontWeight: "600" },
     danger: { color: theme.error, fontSize: 14, fontWeight: "600" },
     pad: { padding: 14 },
-    chips: { flexDirection: "row", flexWrap: "wrap", gap: 8, padding: 14 },
-    chip: {
-      minHeight: 44,
-      paddingHorizontal: 12,
-      borderRadius: 22,
-      borderWidth: 1,
-      borderColor: theme.action,
-      justifyContent: "center",
-    },
-    chipOff: { borderColor: theme.border, borderStyle: "dashed" },
-    chipText: { color: theme.text, fontSize: 14, fontWeight: "600" },
-    chipTextOff: { color: theme.muted, textDecorationLine: "line-through" },
     logo: {
       width: 44,
       height: 44,

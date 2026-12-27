@@ -29,6 +29,7 @@ import { BrandLockup } from "./brand-lockup";
 import { useAdmin } from "../context/admin-context";
 import { useBusiness } from "../context/business-context";
 import { useBusinessTheme, type BusinessTheme } from "../hooks/use-business-theme";
+import { ADMIN_BAR } from "../lib/admin-bar";
 import { hasPermission } from "../lib/permissions";
 import { memberDisplayName, memberRoleLabel } from "../lib/roles";
 import { usePlan } from "../hooks/use-plan";
@@ -126,6 +127,16 @@ export function WebSidebar({
           href: "/(tabs)/inventory",
           match: (p) => p.startsWith("/inventory"),
         },
+        ...(hasPermission(member, "products")
+          ? [
+              {
+                label: "Agotados y avisos",
+                icon: "bell" as IconName,
+                href: "/store-restock",
+                match: (p: string) => p.startsWith("/store-restock"),
+              },
+            ]
+          : []),
         {
           label: "Movimientos",
           icon: "refresh",
@@ -294,8 +305,7 @@ export function WebSidebar({
       ],
     },
   ];
-  const adminGroup: { title?: string; items: Item[] } = {
-    title: "Administración",
+  const adminGroup: { items: Item[] } = {
     items: [
       {
         label: "Resumen",
@@ -364,12 +374,6 @@ export function WebSidebar({
         match: (p) => p.startsWith("/admin/portada"),
       },
       {
-        label: "Agotados y avisos",
-        icon: "bell",
-        href: "/admin/agotados",
-        match: (p) => p.startsWith("/admin/agotados"),
-      },
-      {
         label: "Codificadores",
         icon: "tag",
         href: "/admin/codificadores",
@@ -389,33 +393,16 @@ export function WebSidebar({
       },
     ],
   };
-  // The store sections need a selected store; the administration needs an administrator.
-  // With both, each is a collapsible block: the store's options or the whole marketplace.
+  // The store sections need a selected store; the administration needs an administrator. With both,
+  // the menu shows one at a time and says which: mixed in one list it was not clear whether a
+  // section was about the own store or about the whole marketplace (AG-185).
   const both = Boolean(seller && admin);
-  const sections: {
-    key: "store" | "admin";
-    title?: string;
-    groups: { title?: string; items: Item[] }[];
-  }[] = [
-    ...(seller
-      ? [{ key: "store" as const, title: both ? seller.name : undefined, groups: storeGroups }]
-      : []),
-    ...(admin
-      ? [
-          {
-            key: "admin" as const,
-            title: both ? "Administración" : undefined,
-            groups: both ? [{ items: adminGroup.items }] : [adminGroup],
-          },
-        ]
-      : []),
-  ];
   const inAdmin = pathname.startsWith("/admin");
-  const [open, setOpen] = useState({ store: !inAdmin, admin: inAdmin });
-  // Opening a page shows its block.
-  useEffect(() => {
-    setOpen({ store: !inAdmin, admin: inAdmin });
-  }, [inAdmin]);
+  const [picked, setPicked] = useState<"store" | "admin">(inAdmin ? "admin" : "store");
+  // Opening a page shows its own part of the menu.
+  useEffect(() => setPicked(inAdmin ? "admin" : "store"), [inAdmin]);
+  const zone = both ? picked : admin ? "admin" : "store";
+  const groups = zone === "admin" ? [{ items: adminGroup.items }] : storeGroups;
   const accountName =
     memberDisplayName(member) === "Tu cuenta" && admin
       ? [admin.first_name, admin.last_name].filter(Boolean).join(" ") || admin.email
@@ -453,7 +440,53 @@ export function WebSidebar({
         )}
         {collapsed ? null : <NotificationBell onPress={() => go("/notifications")} />}
       </View>
-      {collapsed ? null : (
+      {both ? (
+        <View
+          accessibilityRole="tablist"
+          style={[styles.zones, collapsed && styles.zonesCollapsed]}
+        >
+          {(["store", "admin"] as const).map((key) => {
+            const selected = zone === key;
+            const label = key === "admin" ? "Administración" : "Mi tienda";
+            const ink = !selected ? theme.muted : key === "admin" ? ADMIN_BAR.text : theme.onAction;
+            return (
+              <Pressable
+                key={key}
+                accessibilityRole="tab"
+                accessibilityState={{ selected }}
+                accessibilityLabel={label}
+                onPress={() => setPicked(key)}
+                style={[
+                  styles.zone,
+                  collapsed && styles.zoneCollapsed,
+                  selected && {
+                    backgroundColor: key === "admin" ? ADMIN_BAR.background : theme.action,
+                  },
+                ]}
+              >
+                <Icon name={key === "admin" ? "shieldCheck" : "store"} size={17} color={ink} />
+                {collapsed ? null : (
+                  <Text style={[styles.zoneText, { color: ink }]} numberOfLines={1}>
+                    {label}
+                  </Text>
+                )}
+              </Pressable>
+            );
+          })}
+        </View>
+      ) : null}
+      {zone === "admin" && !collapsed ? (
+        <View style={styles.adminCard}>
+          <View style={styles.adminMark}>
+            <Icon name="shieldCheck" size={19} color={ADMIN_BAR.background} />
+          </View>
+          <View style={styles.flex}>
+            <Text style={styles.adminName}>Administración de AgeStyles</Text>
+            <Text style={styles.adminNote}>Afecta a todas las tiendas</Text>
+          </View>
+        </View>
+      ) : null}
+      {collapsed || zone === "admin" ? null : (
         <View style={styles.searchWrap}>
           <SearchField
             value={query}
@@ -465,7 +498,7 @@ export function WebSidebar({
           />
         </View>
       )}
-      {seller && !collapsed ? (
+      {seller && zone === "store" && !collapsed ? (
         <Pressable
           onPress={() => go("/(tabs)/more")}
           accessibilityRole="button"
@@ -491,108 +524,64 @@ export function WebSidebar({
         </Pressable>
       ) : null}
       <ScrollView style={styles.flex} contentContainerStyle={styles.groups}>
-        {sections.map((section) => {
-          const expanded = !section.title || open[section.key];
-          return (
-            <View key={section.key} style={styles.section}>
-              {section.title && !collapsed ? (
-                <Pressable
-                  onPress={() =>
-                    // Accordion: opening one block folds the other, so its options are in view.
-                    setOpen(
-                      open[section.key]
-                        ? { ...open, [section.key]: false }
-                        : { store: section.key === "store", admin: section.key === "admin" },
-                    )
-                  }
-                  accessibilityRole="button"
-                  accessibilityState={{ expanded }}
-                  accessibilityLabel={`${section.title}: ${expanded ? "plegar" : "desplegar"}`}
-                  style={({ hovered }: { hovered?: boolean }) => [
-                    styles.sectionHeader,
-                    hovered && { backgroundColor: theme.quietSurface },
-                  ]}
-                >
-                  <Icon
-                    name={section.key === "admin" ? "shieldCheck" : "store"}
-                    size={16}
-                    color={theme.action}
-                  />
-                  <Text style={styles.sectionTitle} numberOfLines={1}>
-                    {section.title}
-                  </Text>
-                  <Icon
-                    name={expanded ? "chevronDown" : "chevronRight"}
-                    size={16}
-                    color={theme.muted}
-                  />
-                </Pressable>
-              ) : null}
-              {expanded
-                ? section.groups.map((group, index) => (
-                    <View key={group.title ?? index} style={styles.group}>
-                      {group.title && !collapsed ? (
-                        <Text style={styles.heading}>{group.title}</Text>
-                      ) : null}
-                      {group.items
-                        .filter((item) => !item.module || plan.has(item.module))
-                        .map((item) => {
-                          const active = item.match(pathname);
-                          const badge = item.badge ?? 0;
-                          return (
-                            <Pressable
-                              key={item.href}
-                              onPress={() => go(item.href)}
-                              accessibilityRole="link"
-                              accessibilityState={{ selected: active }}
-                              accessibilityLabel={
-                                collapsed
-                                  ? badge > 0
-                                    ? `${item.label}, ${badge} sin leer`
-                                    : item.label
-                                  : undefined
-                              }
-                              style={({ hovered }: { hovered?: boolean }) => [
-                                styles.item,
-                                collapsed && styles.itemCollapsed,
-                                active && styles.itemActive,
-                                hovered && !active && { backgroundColor: theme.quietSurface },
-                              ]}
-                            >
-                              <View>
-                                <Icon
-                                  name={item.icon}
-                                  size={18}
-                                  color={active ? theme.action : theme.muted}
-                                />
-                                {collapsed && badge > 0 ? <View style={styles.badgeDot} /> : null}
-                              </View>
-                              {collapsed ? null : (
-                                <>
-                                  <Text
-                                    style={[styles.itemText, active && styles.itemTextActive]}
-                                    numberOfLines={1}
-                                  >
-                                    {item.label}
-                                  </Text>
-                                  {badge > 0 ? (
-                                    <View style={styles.badge}>
-                                      <Text style={styles.badgeText}>
-                                        {badge > 99 ? "99+" : String(badge)}
-                                      </Text>
-                                    </View>
-                                  ) : null}
-                                </>
-                              )}
-                            </Pressable>
-                          );
-                        })}
+        {groups.map((group, index) => (
+          <View key={group.title ?? index} style={styles.group}>
+            {group.title && !collapsed ? <Text style={styles.heading}>{group.title}</Text> : null}
+            {group.items
+              .filter((item) => !item.module || plan.has(item.module))
+              .map((item) => {
+                const active = item.match(pathname);
+                const badge = item.badge ?? 0;
+                return (
+                  <Pressable
+                    key={item.href}
+                    onPress={() => go(item.href)}
+                    accessibilityRole="link"
+                    accessibilityState={{ selected: active }}
+                    accessibilityLabel={
+                      collapsed
+                        ? badge > 0
+                          ? `${item.label}, ${badge} sin leer`
+                          : item.label
+                        : undefined
+                    }
+                    style={({ hovered }: { hovered?: boolean }) => [
+                      styles.item,
+                      collapsed && styles.itemCollapsed,
+                      active && styles.itemActive,
+                      hovered && !active && { backgroundColor: theme.quietSurface },
+                    ]}
+                  >
+                    <View>
+                      <Icon
+                        name={item.icon}
+                        size={18}
+                        color={active ? theme.action : theme.muted}
+                      />
+                      {collapsed && badge > 0 ? <View style={styles.badgeDot} /> : null}
                     </View>
-                  ))
-                : null}
-            </View>
-          );
-        })}
+                    {collapsed ? null : (
+                      <>
+                        <Text
+                          style={[styles.itemText, active && styles.itemTextActive]}
+                          numberOfLines={1}
+                        >
+                          {item.label}
+                        </Text>
+                        {badge > 0 ? (
+                          <View style={styles.badge}>
+                            <Text style={styles.badgeText}>
+                              {badge > 99 ? "99+" : String(badge)}
+                            </Text>
+                          </View>
+                        ) : null}
+                      </>
+                    )}
+                  </Pressable>
+                );
+              })}
+          </View>
+        ))}
         {!collapsed && <AppVersion />}
       </ScrollView>
       <View style={styles.bottom}>
@@ -644,23 +633,47 @@ export function WebSidebar({
 
 const createStyles = (theme: BusinessTheme) =>
   StyleSheet.create({
-    section: { gap: 4 },
-    sectionHeader: {
+    zones: {
+      flexDirection: "row",
+      gap: 4,
+      marginTop: 12,
+      padding: 4,
+      borderRadius: 12,
+      backgroundColor: theme.quietSurface,
+    },
+    zonesCollapsed: { flexDirection: "column" },
+    zone: {
+      flexGrow: 1,
+      minHeight: 44,
       flexDirection: "row",
       alignItems: "center",
-      gap: 8,
-      minHeight: 40,
-      paddingHorizontal: 10,
+      justifyContent: "center",
+      gap: 6,
+      paddingHorizontal: 8,
+      borderRadius: 9,
+    },
+    zoneCollapsed: { paddingHorizontal: 0 },
+    zoneText: { flexShrink: 1, fontSize: 13, fontWeight: "700" },
+    adminCard: {
+      marginTop: 12,
+      marginBottom: 8,
+      padding: 12,
+      borderRadius: 12,
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 10,
+      backgroundColor: ADMIN_BAR.background,
+    },
+    adminMark: {
+      width: 34,
+      height: 34,
       borderRadius: 10,
-      marginTop: 4,
+      alignItems: "center",
+      justifyContent: "center",
+      backgroundColor: ADMIN_BAR.accent,
     },
-    sectionTitle: {
-      flex: 1,
-      color: theme.text,
-      fontSize: 13,
-      fontWeight: "700",
-      letterSpacing: 0.2,
-    },
+    adminName: { color: ADMIN_BAR.text, fontSize: 15, fontWeight: "600" },
+    adminNote: { color: ADMIN_BAR.accent, fontSize: 12, marginTop: 2 },
     sidebar: {
       width: 260,
       backgroundColor: theme.surface,

@@ -100,7 +100,7 @@ function MobileMenuPanel({ visible, onClose }: { visible: boolean; onClose: () =
 }
 
 /** Hamburger for the header of any page: opens the menu. */
-export function MenuButton() {
+export function MenuButton({ color }: { color?: string }) {
   const theme = useBusinessTheme();
   const menu = useContext(MobileMenuContext);
   return (
@@ -111,7 +111,7 @@ export function MenuButton() {
       hitSlop={6}
       style={({ pressed }) => [styles.button, pressed && { opacity: 0.6 }]}
     >
-      <Icon name="menu" size={24} color={theme.text} />
+      <Icon name="menu" size={24} color={color ?? theme.text} />
     </Pressable>
   );
 }

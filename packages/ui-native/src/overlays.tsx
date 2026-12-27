@@ -1,4 +1,4 @@
-import { Icon } from "@agestyles/icons";
+import { Icon, type IconName } from "@agestyles/icons";
 import React from "react";
 import {
   Animated,
@@ -156,20 +156,36 @@ export function BottomSheet({
   );
 }
 
-/** Centred confirmation with a tinted message and up to two actions. */
+export type DialogTone = "info" | "success" | "warning" | "error" | "danger";
+
+const DIALOG_ICON: Record<DialogTone, IconName> = {
+  info: "info",
+  success: "check",
+  warning: "alert",
+  error: "alert",
+  danger: "trash",
+};
+
+/**
+ * Centred message or question with up to two actions. The tone gives it its icon and color, and
+ * `danger` (something is deleted or taken away) also makes the main button red.
+ */
 export function ConfirmDialog({
   visible,
   title,
   message,
   tone = "success",
+  icon,
   primary,
   secondary,
   onClose,
 }: {
   visible: boolean;
   title: string;
-  message: string;
-  tone?: "success" | "error" | "warning";
+  message?: string;
+  tone?: DialogTone;
+  /** Instead of the tone's own icon. */
+  icon?: IconName;
   primary: { label: string; onPress: () => void };
   secondary?: { label: string; onPress: () => void };
   onClose: () => void;
@@ -177,33 +193,59 @@ export function ConfirmDialog({
   const { color } = useUiTheme();
   const reduced = useReducedMotion();
   const palette = {
-    success: { fg: color.success, bg: color.successSoft, icon: "check" as const },
-    error: { fg: color.error, bg: color.errorSoft, icon: "alert" as const },
-    warning: { fg: color.warning, bg: color.warningSoft, icon: "alert" as const },
+    info: { fg: color.action, bg: color.quietSurface },
+    success: { fg: color.success, bg: color.successSoft },
+    warning: { fg: color.warning, bg: color.warningSoft },
+    error: { fg: color.error, bg: color.errorSoft },
+    danger: { fg: color.error, bg: color.errorSoft },
   }[tone];
   return (
     <Modal
       visible={visible}
       transparent
+      statusBarTranslucent
+      navigationBarTranslucent
       animationType={reduced ? "none" : "fade"}
       onRequestClose={onClose}
     >
-      <View style={[styles.center, styles.backdrop]}>
-        <View accessibilityViewIsModal style={[styles.dialog, { backgroundColor: color.surface }]}>
-          <Text accessibilityRole="header" style={[styles.dialogTitle, { color: color.text }]}>
-            {title}
-          </Text>
-          <View
-            accessibilityRole="alert"
-            style={[styles.dialogMessage, { backgroundColor: palette.bg }]}
+      <View style={styles.center}>
+        <Pressable
+          style={[StyleSheet.absoluteFill, styles.backdrop]}
+          onPress={onClose}
+          accessibilityRole="button"
+          accessibilityLabel="Cerrar el mensaje"
+        />
+        <View
+          accessibilityViewIsModal
+          role="alertdialog"
+          aria-label={title}
+          style={[styles.dialog, { backgroundColor: color.surface, borderColor: color.border }]}
+        >
+          <ScrollView
+            style={styles.dialogScroll}
+            contentContainerStyle={styles.dialogBody}
+            alwaysBounceVertical={false}
           >
-            <Text style={[styles.dialogText, { color: palette.fg }]}>{message}</Text>
-            <Icon name={palette.icon} size={18} color={palette.fg} />
+            <View style={[styles.dialogIcon, { backgroundColor: palette.bg }]}>
+              <Icon name={icon ?? DIALOG_ICON[tone]} size={26} color={palette.fg} />
+            </View>
+            <Text accessibilityRole="header" style={[styles.dialogTitle, { color: color.text }]}>
+              {title}
+            </Text>
+            {message ? (
+              <Text style={[styles.dialogText, { color: color.muted }]}>{message}</Text>
+            ) : null}
+          </ScrollView>
+          <View style={styles.dialogActions}>
+            <Button
+              title={primary.label}
+              variant={tone === "danger" ? "danger" : "primary"}
+              onPress={primary.onPress}
+            />
+            {secondary ? (
+              <Button title={secondary.label} variant="secondary" onPress={secondary.onPress} />
+            ) : null}
           </View>
-          <Button title={primary.label} onPress={primary.onPress} />
-          {secondary ? (
-            <Button title={secondary.label} variant="secondary" onPress={secondary.onPress} />
-          ) : null}
         </View>
       </View>
     </Modal>
@@ -242,8 +284,26 @@ const styles = StyleSheet.create({
     borderTopWidth: StyleSheet.hairlineWidth,
   },
   center: { flex: 1, alignItems: "center", justifyContent: "center", padding: 24 },
-  dialog: { width: "100%", maxWidth: 420, borderRadius: 16, padding: 18, gap: 12 },
-  dialogTitle: { fontSize: 18, fontWeight: "700" },
-  dialogMessage: { flexDirection: "row", gap: 10, borderRadius: 12, padding: 14 },
-  dialogText: { flex: 1, fontSize: 14, lineHeight: 20 },
+  dialog: {
+    width: "100%",
+    maxWidth: 400,
+    maxHeight: "90%",
+    borderRadius: 20,
+    borderWidth: StyleSheet.hairlineWidth,
+    padding: 20,
+    gap: 20,
+  },
+  dialogScroll: { flexGrow: 0 },
+  dialogBody: { alignItems: "center", gap: 8 },
+  dialogIcon: {
+    width: 56,
+    height: 56,
+    borderRadius: 28,
+    alignItems: "center",
+    justifyContent: "center",
+    marginBottom: 6,
+  },
+  dialogTitle: { fontSize: 20, lineHeight: 26, fontWeight: "700", textAlign: "center" },
+  dialogText: { fontSize: 15, lineHeight: 22, textAlign: "center" },
+  dialogActions: { gap: 10 },
 });

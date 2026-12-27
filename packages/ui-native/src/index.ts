@@ -14,7 +14,8 @@ export {
   type BadgeTone,
 } from "./components";
 export { CoverPhoto } from "./cover-photo";
-export { BottomSheet, ConfirmDialog } from "./overlays";
+export { BottomSheet, ConfirmDialog, type DialogTone } from "./overlays";
+export { DialogProvider, useDialog } from "./dialog";
 export { ToastProvider, useToast, type ToastAction, type ToastTone } from "./toast";
 export { SkeletonBlock, SkeletonCards, SkeletonRows, SkeletonStats } from "./skeleton";
 export { MapPicker, type MapPickerProps } from "./map-picker";

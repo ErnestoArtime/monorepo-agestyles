@@ -7,6 +7,7 @@ import { Pressable, StyleSheet, Text, View } from "react-native";
 
 import { useBusiness } from "../context/business-context";
 import { useBusinessTheme } from "../hooks/use-business-theme";
+import { ADMIN_BAR } from "../lib/admin-bar";
 import { BusinessHeader } from "./business-header";
 
 const GROUPS = [
@@ -26,7 +27,6 @@ const GROUPS = [
       { icon: "userCircle", path: "/admin/usuarios", title: "Usuarios" },
       { icon: "creditCard", path: "/admin/planes", title: "Planes" },
       { icon: "monitor", path: "/admin/portada", title: "Portada de la Tienda" },
-      { icon: "bell", path: "/admin/agotados", title: "Agotados y avisos" },
       { icon: "list", path: "/admin/codificadores", title: "Codificadores" },
       { icon: "tag", path: "/admin/categorias", title: "Solicitudes de categoría" },
     ],
@@ -63,7 +63,7 @@ export function AdminNav() {
 
   return (
     <>
-      <BusinessHeader>
+      <BusinessHeader zone="admin">
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={`${title}. Secciones de Administración`}
@@ -71,11 +71,15 @@ export function AdminNav() {
           onPress={() => setOpen(true)}
           style={styles.sectionTrigger}
         >
-          <Text style={[styles.title, { color: theme.text }]}>{title}</Text>
-          <Icon name="chevronDown" size={18} color={theme.action} />
+          <Text style={[styles.title, { color: ADMIN_BAR.text }]}>{title}</Text>
+          <Icon name="chevronDown" size={18} color={ADMIN_BAR.accent} />
         </Pressable>
       </BusinessHeader>
-      <BottomSheet visible={open} onClose={() => setOpen(false)} title="Administración">
+      <BottomSheet
+        visible={open}
+        onClose={() => setOpen(false)}
+        title="Administración de AgeStyles"
+      >
         {GROUPS.map((group) => (
           <View key={group.label}>
             <Text accessibilityRole="header" style={[styles.groupTitle, { color: theme.muted }]}>
@@ -125,7 +129,8 @@ export function AdminNav() {
             }}
             style={styles.item}
           >
-            <Text style={[styles.itemTitle, { color: theme.action }]}>Volver a Mi negocio</Text>
+            <Icon name="store" size={19} color={theme.action} />
+            <Text style={[styles.itemTitle, { color: theme.action }]}>Volver a {seller.name}</Text>
           </Pressable>
         ) : null}
       </BottomSheet>
@@ -135,10 +140,8 @@ export function AdminNav() {
 
 const styles = StyleSheet.create({
   sectionTrigger: {
-    flex: 1,
-    minHeight: 48,
-    paddingHorizontal: 8,
-    paddingVertical: 4,
+    minHeight: 40,
+    paddingVertical: 2,
     flexDirection: "row",
     alignItems: "center",
     gap: 8,

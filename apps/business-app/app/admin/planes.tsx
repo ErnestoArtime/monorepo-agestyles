@@ -20,6 +20,7 @@ import {
   SearchField,
   StatusBadge,
   type BadgeTone,
+  useDialog,
 } from "@agestyles/ui-native";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { StyleSheet, Text, TextInput, View } from "react-native";
@@ -35,7 +36,6 @@ import { useBusinessTheme, type BusinessTheme } from "../../hooks/use-business-t
 import { useNotice } from "../../hooks/use-notice";
 import { useResponsive } from "../../hooks/use-responsive";
 import { adminError, serverMessage, shortDate } from "../../lib/admin";
-import { confirmAction } from "../../lib/confirm";
 
 type StoreRow = {
   seller_id: string;
@@ -155,6 +155,7 @@ function planSummary(row: StoreRow): string {
  */
 export default function PlansScreen() {
   const theme = useBusinessTheme();
+  const dialog = useDialog();
   const styles = createStyles(theme);
   const { isWideWeb } = useResponsive();
   const { adminRequest } = useAdmin();
@@ -295,10 +296,13 @@ export default function PlansScreen() {
 
   async function removeAssignment() {
     if (!assignDraft) return;
-    const ok = await confirmAction(
-      `¿Quitar el plan de ${assignDraft.name}? La tienda volverá a tener todas las funciones.`,
-      "Sí, quitar",
-    );
+    const ok = await dialog.confirm({
+      tone: "danger",
+      icon: "creditCard",
+      title: `¿Quitar el plan de ${assignDraft.name}?`,
+      message: "La tienda volverá a tener todas las funciones.",
+      confirmLabel: "Quitar plan",
+    });
     if (!ok) return;
     if (
       await send(
@@ -317,11 +321,22 @@ export default function PlansScreen() {
       setError("Escribe el motivo del rechazo para que la tienda lo lea.");
       return;
     }
-    const ok = await confirmAction(
+    const ok = await dialog.confirm(
       decision === "approve"
-        ? `¿Confirmas que llegó el pago de ${money(openPayment)} de ${openPayment.store}?`
-        : `¿Rechazar el pago de ${money(openPayment)} de ${openPayment.store}?`,
-      decision === "approve" ? "Sí, aprobar" : "Sí, rechazar",
+        ? {
+            tone: "success",
+            icon: "creditCard",
+            title: `¿Llegó el pago de ${money(openPayment)}?`,
+            message: `Se aprobará el pago de ${openPayment.store}.`,
+            confirmLabel: "Sí, aprobar pago",
+          }
+        : {
+            tone: "danger",
+            icon: "creditCard",
+            title: `¿Rechazar el pago de ${money(openPayment)}?`,
+            message: `Se rechazará el pago de ${openPayment.store}.`,
+            confirmLabel: "Rechazar pago",
+          },
     );
     if (!ok) return;
     const done = await send(

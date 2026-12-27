@@ -9,10 +9,10 @@ import {
   PillGroup,
   StatusBadge,
   type BadgeTone,
+  useDialog,
 } from "@agestyles/ui-native";
 import { deliverCsv } from "../lib/inventory-movements";
 import { useBusiness } from "../context/business-context";
-import { confirmAction } from "../lib/confirm";
 import { useBusinessTheme } from "../hooks/use-business-theme";
 import {
   agentLink,
@@ -68,6 +68,7 @@ function shortDay(date: string) {
 
 export default function CommissionsScreen() {
   const theme = useBusinessTheme();
+  const dialog = useDialog();
   const styles = createStyles(theme);
   const router = useRouter();
   const { request, requestText, seller } = useBusiness();
@@ -683,19 +684,23 @@ export default function CommissionsScreen() {
                 <Pressable
                   disabled={!!busy}
                   onPress={() =>
-                    void confirmAction(
-                      "¿Eliminar la comisión de este producto? Esta acción no se puede deshacer.",
-                      "Sí, eliminar",
-                    ).then(
-                      (ok) =>
-                        ok &&
-                        run(
-                          rule.id,
-                          () => request(`${COMMISSIONS.rules}/${rule.id}`, "DELETE"),
-                          "Comisión del producto eliminada.",
-                          "No se pudo eliminar la comisión.",
-                        ),
-                    )
+                    void dialog
+                      .confirm({
+                        tone: "danger",
+                        title: "¿Eliminar la comisión de este producto?",
+                        message: "Las ventas ya registradas conservan la suya.",
+                        confirmLabel: "Eliminar comisión",
+                      })
+                      .then(
+                        (ok) =>
+                          ok &&
+                          run(
+                            rule.id,
+                            () => request(`${COMMISSIONS.rules}/${rule.id}`, "DELETE"),
+                            "Comisión del producto eliminada.",
+                            "No se pudo eliminar la comisión.",
+                          ),
+                      )
                   }
                   accessibilityRole="button"
                   accessibilityLabel="Eliminar comisión del producto"
@@ -792,8 +797,9 @@ export default function CommissionsScreen() {
       ) : null}
       <ConfirmDialog
         visible={!!reversal}
-        tone="warning"
-        title="Anular venta"
+        tone="danger"
+        icon="refresh"
+        title="¿Anular la venta?"
         message={`La comisión de esta venta (${money(
           (reversal?.lines ?? []).reduce((sum, line) => sum + Number(line.commission ?? 0), 0),
         )}) se descontará del saldo del gestor. Si la mercancía vuelve, regístrala como alta en Movimientos.`}
