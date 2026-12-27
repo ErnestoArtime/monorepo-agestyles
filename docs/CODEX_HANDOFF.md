@@ -3434,3 +3434,14 @@ Pendiente de revisión cruzada antes de publicar, especialmente la letra pequeñ
 - `StoreAvatar` (logo o iniciales) en Tiendas del marketplace, elección de tienda, Más y menú web.
 - Probado en el laboratorio de `agestyles-testers` (`.github/workflows/laboratorio.yml`): API real, base propia y tiendas ficticias. Nombre y variante retirada en una solicitud, aprobada y aplicada. Con la ubicación oculta, `/store/sellers`, `store-info` y `store-directory` devuelven solo el municipio. Sin probar: características con familia, subir fotos y cálculo de entrega por distancia con ubicación oculta.
 - Sin despliegue. Orden al publicar: API, pasarela de Negocio, web y OTA de Negocio 1.6.0. Tienda solo cambia por código compartido.
+
+## 27 dic 2026 · Claude · AG-175 · Recorrido de las apps en emulador
+
+Android 14 (API 34) con las APK x86_64 de este código y API de laboratorio. Compra de invitado, venta manual y descuento de stock terminaron bien. Sin corregir, a la espera de Ernesto:
+
+- Negocio: Atrás cierra la app desde pantallas secundarias (Nuevo pedido manual y Perfil de la tienda). `predictiveBackGestureEnabled: true` y `ReactActivity` de RN 0.81.5 solo registra su callback con Android 16 (`isAtLeastTargetSdk36`). La APK 1.6.0 lleva `enableOnBackInvokedCallback`. Tienda lo tiene en `false`. Cambio nativo.
+- Negocio: `inventory.tsx` pide `limit=50` sin paginar y busca solo en esos; el Resumen usa `limit=50` y deja de contar pedidos abiertos y stock bajo al superarlo. Visto en el código, no reproducido.
+- Negocio: `order-details.tsx` muestra `order.subtotal`, que incluye el envío (43 + 3 = 43). Tienda usa `item_subtotal`.
+- Tienda: sin anuncios activos, la portada de repuesto crece sin límite en Android (`heroImage` con `height: 100%`) y oculta el catálogo.
+- Tienda: talla preseleccionada; un único método de pago que hay que tocar con el botón gris sin explicación; sugerencias de dirección bajo el municipio; envío «Por confirmar» tras elegirlo; confirmación con `og_…` mientras la tienda ve «Pedido #1».
+- CI de `e81b7e3`: falló al iniciar contenedores, antes de ejecutar pruebas.
