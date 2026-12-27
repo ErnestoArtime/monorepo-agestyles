@@ -1,3 +1,4 @@
+import { MedusaError } from "@medusajs/framework/utils";
 import type { MedusaResponse } from "@medusajs/framework/http";
 import {
   parseSalesFilters,
@@ -25,10 +26,15 @@ export async function GET(req: CommissionRequest, res: MedusaResponse) {
   const [sales, agents] = await Promise.all([
     service.listAgentSales(salesServiceFilters(actor.sellerId, filters, agentId), {
       order: { created_at: "DESC" },
-      take: MAX_EXPORT_SALES,
+      take: MAX_EXPORT_SALES + 1,
     }),
     service.listSalesAgents({ seller_id: actor.sellerId }),
   ]);
+  if (sales.length > MAX_EXPORT_SALES)
+    throw new MedusaError(
+      MedusaError.Types.INVALID_DATA,
+      "Hay más de 5.000 ventas. Elige un periodo más corto para exportarlas.",
+    );
   const labels = new Map(
     (agents as unknown as { id: string; member_email: string | null; code: string }[]).map(
       (agent) => [agent.id, agent.member_email ?? agent.code],

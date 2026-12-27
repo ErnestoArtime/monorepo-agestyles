@@ -41,11 +41,8 @@ export async function GET(req: CommissionRequest, res: MedusaResponse) {
   const offset = Math.max(Number(req.query.offset) || 0, 0);
   const filters = parseSalesFilters(req.query as Record<string, unknown>);
   const [sales, count] = await commissionsService(req).listAndCountAgentSales(
-    {
-      ...salesServiceFilters(actor.sellerId, filters, agentId),
-      ...(req.query.source === "manual" ? { source: "manual" as const } : {}),
-    },
-    { order: { created_at: "DESC" }, take: limit, skip: offset },
+    salesServiceFilters(actor.sellerId, filters, agentId),
+    { order: { created_at: "DESC", id: "DESC" }, take: limit, skip: offset },
   );
   res.json({ agent_sales: sales, count, limit, offset });
 }

@@ -81,8 +81,9 @@ export function formatMovementDate(value: string) {
   );
 }
 
-/** Saves the CSV on web; on Android/iOS opens the share sheet with its contents. */
+/** Keep one UTF-8 BOM even when Response.text() removed it during decoding. */
 export async function deliverCsv(csv: string, filename: string) {
+  if (!csv.startsWith("\uFEFF")) csv = "\uFEFF" + csv;
   if (Platform.OS === "web" && typeof document !== "undefined") {
     const url = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
     const link = document.createElement("a");
@@ -91,10 +92,31 @@ export async function deliverCsv(csv: string, filename: string) {
     document.body.appendChild(link);
     link.click();
     link.remove();
-    URL.revokeObjectURL(url);
+    setTimeout(() => URL.revokeObjectURL(url), 30000);
     return;
   }
-  await Share.share({ title: filename, message: csv });
+  const sharing = await import("expo-sharing").catch(() => null);
+  if (!sharing || !(await sharing.isAvailableAsync())) {
+    await Share.share({ title: filename, message: csv });
+    return;
+  }
+  const fs = await import("expo-file-system/legacy");
+  if (!fs.cacheDirectory) throw new Error("No se pudo preparar el archivo.");
+  const path = fs.cacheDirectory + Date.now() + "-" + filename;
+  try {
+    await fs.writeAsStringAsync(path, csv);
+    await sharing.shareAsync(path, {
+      mimeType: "text/csv",
+      UTI: "public.comma-separated-values-text",
+      dialogTitle: filename,
+    });
+  } finally {
+    // Android may open the attachment after its chooser has closed.
+    setTimeout(
+      () => void fs.deleteAsync(path, { idempotent: true }).catch(() => undefined),
+      300000,
+    );
+  }
 }
 
 /** API messages are Spanish for validation errors; anything else gets a generic message. */

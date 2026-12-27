@@ -218,3 +218,17 @@ test("manual orders suggest the base price, never bulk or regional prices", asyn
   await GET(req, res);
   assert.equal(res.body.offers[0].price, null);
 });
+
+test("history pagination never lets an agent read another agent's page", async () => {
+  const { req, res, agent } = fixture({ owner: false });
+  agent.member_id = "me";
+  req.query = { agent_id: "other", limit: "20", offset: "100", source: "online" };
+  const commissions = req.scope.resolve("commissions");
+  commissions.listAndCountAgentSales = (filters, options) => {
+    assert.deepEqual(filters, { seller_id: "shop", agent_id: agent.id, source: "online" });
+    assert.deepEqual(options, { order: { created_at: "DESC", id: "DESC" }, take: 20, skip: 100 });
+    return [[{ id: "s101" }], 101];
+  };
+  await GET(req, res);
+  assert.deepEqual(res.body, { agent_sales: [{ id: "s101" }], count: 101, offset: 100, limit: 20 });
+});

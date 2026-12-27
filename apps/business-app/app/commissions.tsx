@@ -67,6 +67,11 @@ function shortDay(date: string) {
 }
 
 export default function CommissionsScreen() {
+  const { seller } = useBusiness();
+  return <StoreCommissions key={seller?.id} />;
+}
+
+function StoreCommissions() {
   const theme = useBusinessTheme();
   const dialog = useDialog();
   const styles = createStyles(theme);
@@ -80,7 +85,7 @@ export default function CommissionsScreen() {
   const [ownAgentId, setOwnAgentId] = useState<string | null>(null);
   const [agents, setAgents] = useState<SalesAgent[]>([]);
   const [rules, setRules] = useState<CommissionRule[]>([]);
-  const [sales, setSales] = useState<AgentSale[]>([]);
+  const [revision, setRevision] = useState(0);
   const [withdrawals, setWithdrawals] = useState<Withdrawal[]>([]);
   const [balance, setBalance] = useState<Balance | null>(null);
   const [members, setMembers] = useState<Member[]>([]);
@@ -97,7 +102,14 @@ export default function CommissionsScreen() {
   const [ruleThreshold, setRuleThreshold] = useState("");
   // Manager report (AG-06 phase 3)
   const [period, setPeriod] = useState<ReportPeriod>("30");
-  const [salesReport, setSalesReport] = useState<SalesReport | null>(null);
+  const [reportData, setReportData] = useState<{
+    report: SalesReport;
+    truncated: boolean;
+    query: string;
+  } | null>(null);
+  const [reportFailed, setReportFailed] = useState(false);
+  const [retry, setRetry] = useState(0);
+  const salesReport = reportData?.report;
   const [exporting, setExporting] = useState(false);
   // Reversal of a sale by the manager (AG-06 phase 4)
   const [reversal, setReversal] = useState<AgentSale | null>(null);
@@ -128,14 +140,13 @@ export default function CommissionsScreen() {
         setError("Esta sección es para gestores de venta y para el titular de la tienda.");
         return;
       }
-      const [ruleData, saleData, withdrawalData, productData] = await Promise.all([
+      const [ruleData, withdrawalData, productData] = await Promise.all([
         request<{ commission_rules: CommissionRule[] }>(COMMISSIONS.rules),
-        request<{ agent_sales: AgentSale[] }>(`${COMMISSIONS.sales}?limit=100`),
         request<{ commission_withdrawals: Withdrawal[] }>(COMMISSIONS.withdrawals),
         request<{ products: Product[] }>("/vendor/products?limit=100&fields=id,title"),
       ]);
       setRules(ruleData.commission_rules);
-      setSales(saleData.agent_sales);
+      setRevision((value) => value + 1);
       setWithdrawals(withdrawalData.commission_withdrawals);
       setProducts(productData.products ?? []);
       setBalance(who.own_agent_id ? await request<Balance>(COMMISSIONS.balance) : null);
@@ -175,7 +186,6 @@ export default function CommissionsScreen() {
     }
   }
 
-  const ownSales = sales.filter((sale) => sale.agent_id === ownAgentId);
   const ownAgent = agents.find((agent) => agent.id === ownAgentId) ?? null;
 
   async function shareAgentLink(code: string) {
@@ -220,19 +230,23 @@ export default function CommissionsScreen() {
   useEffect(() => {
     if (!isManager || !seller) return;
     let current = true;
-    request<{ report: SalesReport }>(`${COMMISSIONS_REPORT}?${periodQuery(period)}`)
-      .then((data) => current && setSalesReport(data.report))
-      .catch(() => current && setSalesReport(null));
+    const query = periodQuery(period);
+    setReportFailed(false);
+    setReportData(null);
+    request<{ report: SalesReport; truncated: boolean }>(`${COMMISSIONS_REPORT}?${query}`)
+      .then((data) => current && setReportData({ ...data, query }))
+      .catch(() => current && setReportFailed(true));
     return () => {
       current = false;
     };
-  }, [isManager, period, request, seller, sales]);
+  }, [isManager, period, request, seller, revision, retry]);
 
   async function exportSales() {
+    if (!reportData) return;
     setExporting(true);
     setError("");
     try {
-      const csv = await requestText(`${COMMISSIONS_EXPORT}?${periodQuery(period)}`);
+      const csv = await requestText(`${COMMISSIONS_EXPORT}?${reportData.query}`);
       await deliverCsv(csv, `ventas-gestores-${new Date().toISOString().slice(0, 10)}.csv`);
     } catch (cause) {
       setError(commissionError(cause, "No se pudo exportar las ventas."));
@@ -342,13 +356,7 @@ export default function CommissionsScreen() {
             </View>
           </Section>
           <Section icon="chart" title="Mis ventas">
-            {ownSales.length ? (
-              ownSales
-                .slice(0, 20)
-                .map((sale) => <SaleRow key={sale.id} sale={sale} styles={styles} />)
-            ) : (
-              <Text style={[styles.muted, styles.pad]}>Aún no has registrado ventas.</Text>
-            )}
+            <SalesHistory key={revision} agentId={ownAgentId} styles={styles} />
           </Section>
           {ownWithdrawals.length ? (
             <Section title="Mis retiros">
@@ -427,25 +435,13 @@ export default function CommissionsScreen() {
           </Section>
 
           <Section title="Ventas de la tienda">
-            {sales.length ? (
-              sales
-                .slice(0, 20)
-                .map((sale) => (
-                  <SaleRow
-                    key={sale.id}
-                    sale={sale}
-                    styles={styles}
-                    agentLabel={
-                      agentEmail.get(sale.agent_id) ??
-                      (sale.agent_id.startsWith("member:") ? "Venta directa" : "Gestor")
-                    }
-                    onReverse={sale.status === "reversed" ? undefined : () => setReversal(sale)}
-                    busy={busy === `reverse-${sale.id}`}
-                  />
-                ))
-            ) : (
-              <Text style={[styles.muted, styles.pad]}>Aún no hay ventas de gestores.</Text>
-            )}
+            <SalesHistory
+              key={revision}
+              styles={styles}
+              labels={agentEmail}
+              onReverse={setReversal}
+              busy={busy}
+            />
           </Section>
 
           <Section title="Informe de ventas">
@@ -471,14 +467,34 @@ export default function CommissionsScreen() {
                     styles={styles}
                   />
                 </View>
+              ) : reportFailed ? (
+                <>
+                  <Text accessibilityRole="alert" style={styles.muted}>
+                    No se pudo cargar el informe.
+                  </Text>
+                  <Button
+                    title="Reintentar"
+                    variant="secondary"
+                    onPress={() => setRetry((value) => value + 1)}
+                  />
+                </>
               ) : (
                 <Text style={styles.muted}>Cargando el informe…</Text>
               )}
+              {reportData?.truncated ? (
+                <Text style={styles.muted}>
+                  Informe parcial de las 10.000 ventas cobradas más recientes.
+                </Text>
+              ) : null}
+              <Text style={styles.muted}>
+                El informe solo suma ventas cobradas. El CSV también incluye las pendientes y
+                anuladas.
+              </Text>
               <Button
                 icon="arrowDown"
                 variant="secondary"
                 title={exporting ? "Exportando…" : "Exportar ventas (CSV)"}
-                disabled={exporting}
+                disabled={exporting || !reportData}
                 onPress={() => void exportSales()}
               />
             </View>
@@ -829,6 +845,98 @@ function Figure({
       <Text style={styles.muted}>{label}</Text>
       <Text style={strong ? styles.figureStrong : styles.rowTitle}>{value}</Text>
     </View>
+  );
+}
+
+function SalesHistory({
+  styles,
+  agentId,
+  labels,
+  onReverse,
+  busy,
+}: {
+  styles: Styles;
+  agentId?: string;
+  labels?: Map<string, string>;
+  onReverse?: (sale: AgentSale) => void;
+  busy?: string;
+}) {
+  const { request } = useBusiness();
+  const [offset, setOffset] = useState(0);
+  const [retry, setRetry] = useState(0);
+  const [failed, setFailed] = useState(false);
+  const [page, setPage] = useState<{ agent_sales: AgentSale[]; count: number } | null>(null);
+  const limit = 20;
+  useEffect(() => {
+    let active = true;
+    setPage(null);
+    setFailed(false);
+    const filter = agentId ? "&agent_id=" + encodeURIComponent(agentId) : "";
+    request<{ agent_sales: AgentSale[]; count: number }>(
+      `${COMMISSIONS.sales}?limit=${limit}&offset=${offset}${filter}`,
+    )
+      .then((data) => {
+        if (active) setPage(data);
+      })
+      .catch(() => {
+        if (active) setFailed(true);
+      });
+    return () => {
+      active = false;
+    };
+  }, [request, agentId, offset, retry]);
+  if (failed)
+    return (
+      <View style={styles.block}>
+        <Text accessibilityRole="alert" style={styles.muted}>
+          No se pudieron cargar las ventas.
+        </Text>
+        <Button
+          variant="secondary"
+          title="Reintentar"
+          onPress={() => setRetry((value) => value + 1)}
+        />
+      </View>
+    );
+  if (!page) return <Text style={[styles.muted, styles.pad]}>Cargando ventas…</Text>;
+  return (
+    <>
+      {page.agent_sales.map((sale) => (
+        <SaleRow
+          key={sale.id}
+          sale={sale}
+          styles={styles}
+          agentLabel={
+            labels &&
+            (labels.get(sale.agent_id) ??
+              (sale.agent_id.startsWith("member:") ? "Venta directa" : "Gestor"))
+          }
+          onReverse={onReverse && sale.status !== "reversed" ? () => onReverse(sale) : undefined}
+          busy={busy === `reverse-${sale.id}`}
+        />
+      ))}
+      {!page.agent_sales.length ? (
+        <Text style={[styles.muted, styles.pad]}>No hay ventas para mostrar.</Text>
+      ) : null}
+      {offset > 0 || page.count > limit ? (
+        <View style={styles.block}>
+          {offset > 0 ? (
+            <Button
+              title="Ventas más recientes"
+              variant="secondary"
+              onPress={() => setOffset(offset - limit)}
+            />
+          ) : null}
+          {offset + limit < page.count ? (
+            <Button
+              title="Ventas anteriores"
+              variant="secondary"
+              onPress={() => setOffset(offset + limit)}
+            />
+          ) : null}
+        </View>
+      ) : null}
+    </>
   );
 }
 

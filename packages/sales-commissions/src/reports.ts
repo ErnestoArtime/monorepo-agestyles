@@ -22,6 +22,7 @@ export type SaleRecord = {
 };
 
 export type SalesFilters = {
+  source?: "manual" | "online";
   from?: Date;
   to?: Date;
   payment_method?: "cash" | "transfer" | "online";
@@ -34,7 +35,9 @@ export function parseSalesFilters(query: Record<string, unknown>): SalesFilters 
   const day = (value: unknown, endOfDay: boolean) => {
     if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return undefined;
     const date = new Date(`${value}T${endOfDay ? "23:59:59.999" : "00:00:00.000"}Z`);
-    return Number.isNaN(date.getTime()) ? undefined : date;
+    return Number.isNaN(date.getTime()) || date.toISOString().slice(0, 10) !== value
+      ? undefined
+      : date;
   };
   const filters: SalesFilters = {};
   const from = day(query.from, false);
@@ -51,6 +54,7 @@ export function parseSalesFilters(query: Record<string, unknown>): SalesFilters 
   ) {
     filters.payment_method = query.payment_method;
   }
+  if (query.source === "manual" || query.source === "online") filters.source = query.source;
   return filters;
 }
 
@@ -66,6 +70,7 @@ export function salesServiceFilters(
   return {
     seller_id: sellerId,
     ...(agentId ? { agent_id: agentId } : {}),
+    ...(filters.source ? { source: filters.source } : {}),
     ...(filters.payment_method ? { payment_method: filters.payment_method } : {}),
     ...(Object.keys(created).length ? { created_at: created } : {}),
   };
@@ -103,7 +108,7 @@ export function buildSalesReport(sales: SaleRecord[], topProducts = 10): SalesRe
   const totals = { count: 0, total: 0, commission: 0 };
 
   for (const sale of sales) {
-    if (sale.status === "reversed") continue;
+    if (sale.status !== "paid") continue;
     const total = toNumber(sale.total);
     const commission = (sale.lines ?? []).reduce((sum, line) => sum + toNumber(line.commission), 0);
     const date = new Date(sale.created_at).toISOString().slice(0, 10);
@@ -199,7 +204,8 @@ export function salesToCsv(sales: SaleRecord[], agentLabels: Map<string, string>
     const base = [
       new Date(sale.created_at).toISOString().replace("T", " ").slice(0, 19),
       sale.id,
-      agentLabels.get(sale.agent_id) ?? sale.agent_id,
+      agentLabels.get(sale.agent_id) ??
+        (sale.agent_id.startsWith("member:") ? "Venta directa" : "Gestor"),
       PAYMENT_LABELS[sale.payment_method] ?? sale.payment_method,
       STATUS_LABELS[sale.status] ?? sale.status,
     ];

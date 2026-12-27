@@ -225,7 +225,16 @@ invalid(
       lines: [{ product_id: "p1", quantity: 9, unit_price: 11 }],
     },
   ];
-  const report = buildSalesReport(sales);
+  const pending = { ...sales[0], id: "s4", status: "pending", agent_id: "member:private" };
+  const report = buildSalesReport([...sales, pending]);
+  const history = salesToCsv([pending], new Map());
+  assert.match(history, /Venta directa;Efectivo;Pendiente/);
+  assert.doesNotMatch(history, /member:private/);
+  assert.deepEqual(parseSalesFilters({ from: "2026-02-29" }), {});
+  assert.equal(
+    salesServiceFilters("sel", parseSalesFilters({ source: "manual" })).source,
+    "manual",
+  );
   assert.deepEqual(report.totals, { count: 2, total: 42, commission: 2.1 });
   assert.deepEqual(report.days, [{ date: "2026-11-17", count: 2, total: 42 }]);
   assert.equal(report.agents[0].agent_id, "a1");

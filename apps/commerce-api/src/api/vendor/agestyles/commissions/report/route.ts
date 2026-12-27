@@ -9,6 +9,7 @@ import {
 import {
   commissionsService,
   requireManager,
+  scopedAgentId,
   resolveCommissionActor,
   type CommissionRequest,
 } from "../../../../../lib/vendor-commissions";
@@ -25,18 +26,19 @@ export async function GET(req: CommissionRequest, res: MedusaResponse) {
   requireManager(actor);
   const filters = parseSalesFilters(req.query as Record<string, unknown>);
   const to = filters.to ?? new Date();
-  let from = filters.from ?? new Date(to.getTime() - 29 * DAY);
-  if (to.getTime() - from.getTime() > MAX_REPORT_DAYS * DAY) {
-    from = new Date(to.getTime() - MAX_REPORT_DAYS * DAY);
-  }
+  const lastDay = new Date(to).setUTCHours(0, 0, 0, 0);
+  const from = new Date(
+    Math.max(filters.from?.getTime() ?? lastDay - 29 * DAY, lastDay - (MAX_REPORT_DAYS - 1) * DAY),
+  );
+  const agentId = scopedAgentId(actor, req.query.agent_id);
   const sales = await commissionsService(req).listAgentSales(
-    salesServiceFilters(actor.sellerId, { ...filters, from, to }),
-    { order: { created_at: "ASC" }, take: MAX_REPORT_SALES },
+    { ...salesServiceFilters(actor.sellerId, { ...filters, from, to }, agentId), status: "paid" },
+    { order: { created_at: "DESC", id: "DESC" }, take: MAX_REPORT_SALES + 1 },
   );
   res.json({
     from: from.toISOString(),
     to: to.toISOString(),
-    truncated: sales.length >= MAX_REPORT_SALES,
-    report: buildSalesReport(sales as unknown as SaleRecord[]),
+    truncated: sales.length > MAX_REPORT_SALES,
+    report: buildSalesReport(sales.slice(0, MAX_REPORT_SALES) as unknown as SaleRecord[]),
   });
 }
