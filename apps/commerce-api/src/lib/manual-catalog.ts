@@ -1,8 +1,14 @@
+import {
+  availableByLocation,
+  type StockLevel,
+  basePrice,
+  type OfferPrice,
+} from "./product-sale-rules";
 import type { queryGraph } from "./vendor-commissions";
 
 type Query = ReturnType<typeof queryGraph>;
 type Inventory = {
-  location_levels?: { location_id: string; stocked_quantity: number; reserved_quantity: number }[];
+  location_levels?: StockLevel[];
 };
 type InventoryLink = {
   inventory_item_id: string;
@@ -17,11 +23,12 @@ type SaleItem = {
   sku?: string | null;
   product?: { title: string; thumbnail?: string | null };
   product_variant?: { title: string };
-  prices?: { amount: number; currency_code: string }[];
+  prices?: OfferPrice[];
   inventory_item_link?: InventoryLink[] | InventoryLink | null;
 };
 
 const levelFields = ["location_id", "stocked_quantity", "reserved_quantity"];
+// Stable picker ID for unpriced inventory, including sizes left without an offer after publication.
 const draftPrefix = "draft:";
 
 /** AG-169 garments have Medusa inventory by variant, without a Mercur offer or price.
@@ -71,7 +78,7 @@ async function draftItems(
   return variants.flatMap((variant) => {
     const items = variant.inventory_items;
     if (
-      variant.product?.status !== "draft" ||
+      (variant.product?.status !== "draft" && variant.product?.status !== "published") ||
       items?.length !== 1 ||
       !allowed.has(items[0].inventory_item_id)
     )
@@ -97,7 +104,7 @@ export async function saleItems(query: Query, sellerId: string, ids?: string[]) 
     ?.filter((id) => id.startsWith(draftPrefix))
     .map((id) => id.slice(draftPrefix.length));
   const offerIds = ids?.filter((id) => !id.startsWith(draftPrefix));
-  const [{ data }, variants] = await Promise.all([
+  const [{ data }, variants, coverage] = await Promise.all([
     offerIds?.length === 0
       ? { data: [] }
       : query.graph({
@@ -115,7 +122,11 @@ export async function saleItems(query: Query, sellerId: string, ids?: string[]) 
                   "product.title",
                   "product.thumbnail",
                   "product_variant.title",
+                  "prices.id",
                   "prices.amount",
+                  "prices.min_quantity",
+                  "prices.max_quantity",
+                  "prices.price_rules.attribute",
                   "prices.currency_code",
                   ...levelFields.map(
                     (field) => "inventory_item_link.inventory_item.location_levels." + field,
@@ -126,9 +137,17 @@ export async function saleItems(query: Query, sellerId: string, ids?: string[]) 
           filters: { seller_id: sellerId, ...(offerIds ? { id: offerIds } : {}) },
         }),
     drafts?.length === 0 ? ([] as SaleItem[]) : draftItems(query, sellerId, drafts),
+    // POST only fetches selected offers. Check whether a direct selection has since gained one.
+    drafts?.length
+      ? query.graph({
+          entity: "offer",
+          fields: ["variant_id"],
+          filters: { seller_id: sellerId, variant_id: drafts },
+        })
+      : null,
   ]);
   const offers = data as SaleItem[];
-  const covered = new Set(offers.map((row) => row.variant_id));
+  const covered = new Set((coverage?.data ?? offers).map((row) => row.variant_id));
   return [...offers, ...variants.filter((row) => !covered.has(row.variant_id))];
 }
 
@@ -155,15 +174,8 @@ export async function manualCatalog(query: Query, sellerId: string) {
         title: offer.product?.title,
         thumbnail: offer.product?.thumbnail ?? null,
         variant: offer.product_variant?.title,
-        price: offer.prices?.find((price) => price.currency_code === "usd")?.amount ?? null,
-        available: Object.fromEntries(
-          levels
-            .filter((level) => allowed.has(level.location_id))
-            .map((level) => [
-              level.location_id,
-              Math.max(0, Number(level.stocked_quantity) - Number(level.reserved_quantity ?? 0)),
-            ]),
-        ),
+        price: basePrice(offer.prices ?? [])?.amount ?? null,
+        available: availableByLocation(levels, allowed),
       },
     ];
   });

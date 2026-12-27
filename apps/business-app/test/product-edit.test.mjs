@@ -83,7 +83,8 @@ test("prices and first stock leave only when they changed", () => {
 
 test("a wrong price or stock is explained before sending", () => {
   assert.equal(saleProblem([{ variant_id: "a", price: 13 }]), null);
-  for (const price of [0, NaN, -1, 1.999])
+  for (const price of [0, NaN, -1, 1.999, Infinity, 1e-10, 1000001])
     assert.match(saleProblem([{ variant_id: "a", price }]), /precio/);
   assert.match(saleProblem([{ variant_id: "a", price: 1, stock: 1.5 }]), /existencias/);
+  assert.match(saleProblem([{ variant_id: "a", price: 1, stock: 100001 }]), /existencias/);
 });

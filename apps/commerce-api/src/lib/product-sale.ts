@@ -20,6 +20,8 @@ import {
 import { MercurModules } from "@mercurjs/types";
 import { recordInventoryMovementWorkflow } from "../workflows/record-inventory-movement";
 import {
+  availableByLocation,
+  type StockLevel,
   basePrice,
   CURRENCY,
   withBasePrice,
@@ -42,14 +44,13 @@ type Graph = {
     filters?: Record<string, unknown>;
   }): Promise<{ data: Record<string, any>[] }>;
 };
-type Level = { location_id: string; stocked_quantity: number; reserved_quantity: number };
 type SaleVariant = {
   id: string;
   title: string;
   sku: string | null;
   offer: { id: string; sku: string; prices: Price[] } | null;
   /** Inventory item of this store: the offer's, or the one the variant already had. */
-  item: { id: string; levels: Level[] } | null;
+  item: { id: string; levels: StockLevel[] } | null;
 };
 
 const invalid = (message: string): never => {
@@ -127,7 +128,15 @@ async function saleVariants(scope: Scope, sellerId: string, productId: string) {
 
 /** Price and stock of each variant, for the store's own product sheet. */
 export async function readSale(scope: Scope, sellerId: string, productId: string) {
-  const variants = await saleVariants(scope, sellerId, productId);
+  const [variants, { data: locations }] = await Promise.all([
+    saleVariants(scope, sellerId, productId),
+    graphOf(scope).graph({
+      entity: "stock_location_seller",
+      fields: ["stock_location_id"],
+      filters: { seller_id: sellerId },
+    }),
+  ]);
+  const allowed = new Set(locations.map((row) => row.stock_location_id));
   return variants.map((variant) => {
     const price = variant.offer && basePrice(variant.offer.prices);
     return {
@@ -135,9 +144,8 @@ export async function readSale(scope: Scope, sellerId: string, productId: string
       price: price ? Number(price.amount) : null,
       // Null while the variant has no inventory: that is when the first stock can be written.
       available: variant.item
-        ? variant.item.levels.reduce(
-            (sum, level) =>
-              sum + Number(level.stocked_quantity) - Number(level.reserved_quantity ?? 0),
+        ? Object.values(availableByLocation(variant.item.levels, allowed)).reduce(
+            (sum, qty) => sum + qty,
             0,
           )
         : null,
@@ -287,9 +295,16 @@ export async function applySale(
     async () => {
       // Read inside the lock: a second tap must not create a second offer.
       const variants = await saleVariants(scope, actor.sellerId, product.id);
-      for (const row of rows) {
+      const changes = rows.map((row) => {
         const variant = variants.find(({ id }) => id === row.variant_id);
-        if (!variant) continue;
+        if (!variant) return invalid("La variante ya no existe. Actualiza la ficha.");
+        if (row.stock && (variant.item || variant.offer))
+          invalid(
+            "La variante ya tiene inventario. Actualiza la ficha y registra las existencias en Movimientos.",
+          );
+        return { row, variant };
+      });
+      for (const { row, variant } of changes) {
         if (!variant.offer) {
           await createOffer(scope, actor, product, variant, row);
           continue;

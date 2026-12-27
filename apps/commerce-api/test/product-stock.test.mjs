@@ -1,0 +1,76 @@
+import assert from "node:assert/strict";
+import { registerHooks } from "node:module";
+import test from "node:test";
+import { Modules } from "@medusajs/framework/utils";
+
+const hooks = registerHooks({
+  resolve(specifier, context, next) {
+    if (
+      specifier.endsWith("/product-sale-rules") ||
+      specifier.endsWith("/record-inventory-movement")
+    )
+      return next(specifier + ".ts", context);
+    return next(specifier, context);
+  },
+});
+const { readSale, applySale } = await import("../src/lib/product-sale.ts");
+hooks.deregister();
+
+function fixture() {
+  const levels = [
+    { location_id: "own", stocked_quantity: 5, reserved_quantity: 2 },
+    { location_id: "other", stocked_quantity: 90, reserved_quantity: 0 },
+    { location_id: "over", stocked_quantity: 1, reserved_quantity: 2 },
+  ];
+  const data = {
+    product_variant: [
+      {
+        id: "v",
+        inventory_items: [{ inventory_item_id: "i", inventory: { location_levels: levels } }],
+      },
+      { id: "new" },
+    ],
+    inventory_item_seller: [{ inventory_item_id: "i" }],
+    stock_location_seller: [{ stock_location_id: "own" }, { stock_location_id: "over" }],
+    offer: [
+      {
+        id: "o",
+        variant_id: "v",
+        prices: [{ amount: 10, currency_code: "usd" }],
+        inventory_item_link: [
+          { inventory_item_id: "i", inventory_item: { location_levels: levels } },
+        ],
+      },
+    ],
+  };
+  const scope = {
+    resolve: (key) =>
+      key === Modules.LOCKING
+        ? { execute: (_, fn) => fn() }
+        : { graph: ({ entity }) => ({ data: data[entity] }) },
+  };
+  return { scope, data };
+}
+
+test("sheet counts only the store's sellable units before and after creating an offer", async () => {
+  const { scope, data } = fixture();
+  for (const price of [10, null]) {
+    assert.deepEqual(await readSale(scope, "shop", "p"), [
+      { variant_id: "v", price, available: 3 },
+      { variant_id: "new", price: null, available: null },
+    ]);
+    data.offer = [];
+  }
+});
+
+test("stale edits cannot silently lose initial stock or a removed variant", async () => {
+  const { scope } = fixture();
+  for (const variant_id of ["v", "removed"]) {
+    await assert.rejects(
+      applySale(scope, { sellerId: "shop", memberId: "me" }, { id: "p", title: "P" }, [
+        { variant_id, price: 10, stock: 4 },
+      ]),
+      /actualiza/i,
+    );
+  }
+});

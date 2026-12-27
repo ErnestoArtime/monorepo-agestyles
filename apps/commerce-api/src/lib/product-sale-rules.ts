@@ -54,10 +54,34 @@ export function parseSale(raw: SaleInput[], known: { id: string }[]): SaleInput[
     if (!ids.has(variant_id)) invalid("Una de las variantes ya no pertenece a este producto.");
     if (seen.has(variant_id)) invalid("Una variante aparece dos veces.");
     seen.add(variant_id);
-    if (!(price > 0) || price > MAX_PRICE || Math.abs(price * 100 - Math.round(price * 100)) > 1e-6)
-      invalid("El precio debe ser mayor que cero, con dos decimales como máximo.");
+    if (
+      !(price >= 0.01 && price <= MAX_PRICE) ||
+      Math.abs(price * 100 - Math.round(price * 100)) > 1e-6
+    )
+      invalid("El precio debe ser entre 0,01 y 1.000.000, con dos decimales como máximo.");
     if (stock !== undefined && (!Number.isSafeInteger(stock) || stock < 0 || stock > 100_000))
-      invalid("Las existencias deben ser un número entero.");
+      invalid("Las existencias deben ser un número entero entre 0 y 100.000.");
     return { variant_id, price: Math.round(price * 100) / 100, ...(stock ? { stock } : {}) };
   });
+}
+
+export type StockLevel = {
+  location_id: string;
+  stocked_quantity: number;
+  reserved_quantity: number;
+};
+
+/** A reservation in one warehouse cannot consume stock in another. */
+export function availableByLocation(
+  levels: StockLevel[],
+  allowed: ReadonlySet<unknown>,
+): Record<string, number> {
+  return Object.fromEntries(
+    levels
+      .filter((level) => level && allowed.has(level.location_id))
+      .map((level) => [
+        level.location_id,
+        Math.max(0, Number(level.stocked_quantity) - Number(level.reserved_quantity ?? 0)),
+      ]),
+  );
 }

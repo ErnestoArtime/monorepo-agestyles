@@ -43,26 +43,44 @@ const createSaleMovementsStep = createStep(
   },
 );
 
-const createSaleAndEntriesStep = createStep(
+// Medusa can only compensate a completed step. Persist the sale before attempting the ledger.
+const createSaleStep = createStep(
   "agestyles-create-agent-sale",
-  async (input: Pick<AgentSaleWorkflowInput, "sale" | "entries">, { container }) => {
+  async (data: AgentSaleWorkflowInput["sale"], { container }) => {
     const service = container.resolve<SalesCommissionsService>(AGESTYLES_SALES_COMMISSIONS_MODULE);
-    const sale = (await service.createAgentSales(input.sale as never)) as unknown as { id: string };
-    const entries = input.entries.length
+    const sale = (await service.createAgentSales(data as never)) as unknown as { id: string };
+    return new StepResponse(sale, sale.id);
+  },
+  async (id, { container }) => {
+    if (id)
+      await container
+        .resolve<SalesCommissionsService>(AGESTYLES_SALES_COMMISSIONS_MODULE)
+        .deleteAgentSales(id);
+  },
+);
+
+const createEntriesStep = createStep(
+  "agestyles-create-agent-sale-entries",
+  async (
+    { saleId, entries }: { saleId: string; entries: AgentSaleWorkflowInput["entries"] },
+    { container },
+  ) => {
+    const service = container.resolve<SalesCommissionsService>(AGESTYLES_SALES_COMMISSIONS_MODULE);
+    const created = entries.length
       ? ((await service.createCommissionEntries(
-          input.entries.map((entry) => ({ ...entry, sale_id: sale.id })) as never,
+          entries.map((entry) => ({ ...entry, sale_id: saleId })) as never,
         )) as unknown as { id: string }[])
       : [];
     return new StepResponse(
-      { sale, entries },
-      { saleId: sale.id, entryIds: entries.map((entry) => entry.id) },
+      created,
+      created.map((entry) => entry.id),
     );
   },
-  async (created, { container }) => {
-    if (!created) return;
-    const service = container.resolve<SalesCommissionsService>(AGESTYLES_SALES_COMMISSIONS_MODULE);
-    if (created.entryIds.length) await service.deleteCommissionEntries(created.entryIds);
-    await service.deleteAgentSales(created.saleId);
+  async (ids, { container }) => {
+    if (ids?.length)
+      await container
+        .resolve<SalesCommissionsService>(AGESTYLES_SALES_COMMISSIONS_MODULE)
+        .deleteCommissionEntries(ids);
   },
 );
 
@@ -77,7 +95,8 @@ export const recordAgentSaleWorkflow = createWorkflow(
   (input: AgentSaleWorkflowInput) => {
     updateInventoryLevelsStep(input.stock);
     createSaleMovementsStep(input.movements);
-    const result = createSaleAndEntriesStep({ sale: input.sale, entries: input.entries });
-    return new WorkflowResponse(result);
+    const sale = createSaleStep(input.sale);
+    const entries = createEntriesStep({ saleId: sale.id, entries: input.entries });
+    return new WorkflowResponse({ sale, entries });
   },
 );

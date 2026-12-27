@@ -40,6 +40,7 @@ test("only valid prices and stock of the product's own variants are accepted", (
   for (const bad of [
     [{ variant_id: "x", price: 1 }],
     [{ variant_id: "v1", price: 0 }],
+    [{ variant_id: "v1", price: 1e-10 }],
     [{ variant_id: "v1", price: 1.234 }],
     [{ variant_id: "v1", price: Infinity }],
     [{ variant_id: "v1", price: 1, stock: -1 }],

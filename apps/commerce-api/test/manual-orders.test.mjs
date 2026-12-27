@@ -6,7 +6,11 @@ import { ContainerRegistrationKeys, Modules } from "@medusajs/framework/utils";
 // Exercise the route against in-memory services and inspect the compensated workflow input.
 const hooks = registerHooks({
   resolve(specifier, context, next) {
-    if (specifier.endsWith("/vendor-commissions") || specifier.endsWith("/manual-catalog"))
+    if (
+      specifier.endsWith("/product-sale-rules") ||
+      specifier.endsWith("/vendor-commissions") ||
+      specifier.endsWith("/manual-catalog")
+    )
       return next(specifier + ".ts", context);
     if (specifier.endsWith("/record-agent-sale"))
       return {
@@ -19,7 +23,14 @@ const hooks = registerHooks({
 const { POST, GET } = await import("../src/api/vendor/agestyles/agent-sales/route.ts");
 hooks.deregister();
 
-function fixture({ owner = true, active = true, member = true, stock = 4, reserved = 1 } = {}) {
+function fixture({
+  owner = true,
+  active = true,
+  member = true,
+  stock = 4,
+  reserved = 1,
+  status = "draft",
+} = {}) {
   const agent = { id: "sagent_a", seller_id: "shop", member_id: "member_a", code: "ANA1", active };
   const offer = {
     id: "offer",
@@ -53,7 +64,7 @@ function fixture({ owner = true, active = true, member = true, stock = 4, reserv
             {
               id: "draft1",
               product_id: "p",
-              product: { status: "draft", title: "Prenda" },
+              product: { status, title: "Prenda" },
               inventory_items: [
                 {
                   inventory_item_id: "draftitem",
@@ -161,4 +172,49 @@ test("draft garment with stock and no offer is sold by variant without publishin
   assert.equal(writes[0].stock[0].inventory_item_id, "draftitem");
   assert.equal(writes[0].sale.lines[0].offer_id, null);
   assert.equal(writes[0].sale.lines[0].variant_id, "draft1");
+});
+
+test("published sizes without an offer remain sellable, rejected products do not", async () => {
+  for (const status of ["published", "rejected"]) {
+    const { req, res, writes } = fixture({ status });
+    req.query.view = "catalog";
+    await GET(req, res);
+    assert.equal(
+      res.body.offers.some((row) => row.id === "draft:draft1"),
+      status === "published",
+    );
+    req.body.lines[0].offer_id = "draft:draft1";
+    if (status === "published") {
+      await POST(req, res);
+      assert.equal(writes[0].stock[0].inventory_item_id, "draftitem");
+    } else {
+      await assert.rejects(POST(req, res));
+      assert.deepEqual(writes, []);
+    }
+  }
+});
+
+test("a stale picker cannot sell the old inventory after the variant gets an offer", async () => {
+  const { req, res, writes, offer } = fixture();
+  req.query.view = "catalog";
+  await GET(req, res);
+  req.body.lines[0].offer_id = res.body.offers.find((row) => row.id === "draft:draft1").id;
+  offer.variant_id = "draft1";
+  await assert.rejects(POST(req, res), /not found|actualiza/i);
+  assert.deepEqual(writes, []);
+});
+
+test("manual orders suggest the base price, never bulk or regional prices", async () => {
+  const { req, res, offer } = fixture();
+  req.query.view = "catalog";
+  offer.prices = [
+    { currency_code: "usd", amount: 5, min_quantity: 10 },
+    { currency_code: "usd", amount: 7, price_rules: [{ attribute: "region_id", value: "reg" }] },
+    { currency_code: "usd", amount: 10 },
+  ];
+  await GET(req, res);
+  assert.equal(res.body.offers[0].price, 10);
+  offer.prices.pop();
+  await GET(req, res);
+  assert.equal(res.body.offers[0].price, null);
 });

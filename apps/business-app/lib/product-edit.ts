@@ -58,10 +58,13 @@ export function saleRows(item: SellerProduct, edit: ProductEdit, known: VariantS
 /** What is wrong with a typed price or stock, in the words of the sheet; null when it can go. */
 export function saleProblem(rows: ReturnType<typeof saleRows>): string | null {
   for (const { price, stock } of rows) {
-    if (!(price > 0) || Math.abs(price * 100 - Math.round(price * 100)) > 1e-6)
-      return "Escribe un precio mayor que cero, con dos decimales como máximo.";
-    if (stock !== undefined && (!Number.isSafeInteger(stock) || stock < 0))
-      return "Las existencias deben ser un número entero.";
+    if (
+      !(price >= 0.01 && price <= 1_000_000) ||
+      Math.abs(price * 100 - Math.round(price * 100)) > 1e-6
+    )
+      return "Escribe un precio entre 0,01 y 1.000.000, con dos decimales como máximo.";
+    if (stock !== undefined && (!Number.isSafeInteger(stock) || stock < 0 || stock > 100_000))
+      return "Las existencias deben ser un número entero entre 0 y 100.000.";
   }
   return null;
 }
