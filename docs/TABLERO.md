@@ -38,6 +38,10 @@ Estados: `pendiente` · `en curso` · `bloqueada` · `hecha · revisión pendien
 
 | ID | Tarea | Responsable | Estado | Siguiente paso |
 |---|---|---|---|---|
+| AG-191 | Cancelación de pedidos y reservas | codex · Astra | en curso | API, interfaz y pruebas de cancelación. |
+| AG-192 | Devoluciones, reposición y comisiones | codex · Astra | en curso | Flujos de devolución, saldos y pruebas. |
+| AG-193 | Compra, pagos, envíos y promociones | codex · Astra | en curso | Carrito, checkout, comprobantes y pruebas. |
+| AG-194 | Cuentas, permisos, avisos, conectividad, publicación e integración | codex | en curso | Revisión de aplicaciones, reglas de catálogo y preparación de entrega. |
 | AG-190 | Revisar solicitudes y avisos de reposición | codex | hecha · revisión pendiente (27 dic 2026 UTC) | `b312179`. Agotados por tienda y talla, cancelación y reintentos. CI verde #655 con prueba HTTP, sin publicar. |
 | AG-189 | Corregir datos de prueba de avisos de reposición | codex | hecha · CI verde #654 (27 dic 2026 UTC) | `e5cbc52`, `91af70a` y `78a5beb`. A2 tiene una oferta agotada que B2 no vende. Verificados por HTTP permisos, solicitudes de dos clientes, cancelación y desactivación. |
 | AG-188 | Revisar movimientos y retiros de comisiones | codex | hecha · CI verde #654 · revisión pendiente (27 dic 2026 UTC) | `875d821` Historial estable, CSV, saldo del titular gestor, paginación y confirmación de retiros. 167 pruebas locales, tipos, lint y formato. Sin publicar. |
