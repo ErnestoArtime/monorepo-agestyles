@@ -8,6 +8,7 @@ const hooks = registerHooks({
   resolve(specifier, context, next) {
     if (
       specifier.endsWith("/product-sale-rules") ||
+      specifier.endsWith("/sale-title") ||
       specifier.endsWith("/vendor-commissions") ||
       specifier.endsWith("/manual-catalog")
     )

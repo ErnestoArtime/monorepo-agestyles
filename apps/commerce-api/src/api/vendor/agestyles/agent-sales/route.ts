@@ -22,6 +22,7 @@ import {
 } from "../../../../lib/vendor-commissions";
 import { recordAgentSaleWorkflow } from "../../../../workflows/record-agent-sale";
 
+import { saleTitle } from "../../../../lib/sale-title";
 import { manualCatalog, saleItems } from "../../../../lib/manual-catalog";
 type SaleLine = { product_id: string; quantity: number };
 
@@ -207,6 +208,9 @@ export async function POST(req: CommissionRequest, res: MedusaResponse) {
         );
         unitsSold.set(productId, (unitsSold.get(productId) ?? 0) + line.quantity);
         const info = itemInfo.get(line.inventory_item_id);
+        const lineTitle = line.offer.product?.title
+          ? saleTitle(line.offer.product.title, line.offer.product_variant?.title)
+          : (info?.title ?? null);
         stock.push({
           inventory_item_id: line.inventory_item_id,
           location_id: input.location_id,
@@ -223,7 +227,7 @@ export async function POST(req: CommissionRequest, res: MedusaResponse) {
           reason: agent ? `Venta del gestor ${agent.code}` : "Venta directa",
           actor_id: actor.memberId,
           actor_email: actor.agent?.member_email ?? null,
-          title: info?.title ?? null,
+          title: lineTitle,
           sku: info?.sku ?? line.offer.sku ?? null,
           location_name: locationName,
         });
@@ -232,7 +236,7 @@ export async function POST(req: CommissionRequest, res: MedusaResponse) {
           inventory_item_id: line.inventory_item_id,
           product_id: productId,
           variant_id: line.offer.variant_id,
-          title: info?.title ?? null,
+          title: lineTitle,
           sku: info?.sku ?? line.offer.sku ?? null,
           quantity: line.quantity,
           unit_price: line.unit_price,

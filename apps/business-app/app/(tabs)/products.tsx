@@ -5,7 +5,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { CardGrid } from "../../components/card-grid";
 import { useResponsive } from "../../hooks/use-responsive";
 import { Image, Pressable, StyleSheet, Text, View } from "react-native";
-import { router, useLocalSearchParams } from "expo-router";
+import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
 import { Icon } from "@agestyles/icons";
 import { useBusiness } from "../../context/business-context";
 import { hasPermission, OperationList } from "../../components/operation-list";
@@ -103,6 +103,15 @@ export default function ProductsScreen() {
       latest.current = latest.current + 1;
     };
   }, [load]);
+
+  // Coming back from another screen (a new product, a price) shows it without pulling to reload.
+  const seen = useRef(false);
+  useFocusEffect(
+    useCallback(() => {
+      if (seen.current) void load();
+      seen.current = true;
+    }, [load]),
+  );
 
   // ?edit=<id> (from Análisis): opens that product for editing once the list is loaded.
   const [opened, setOpened] = useState<string | null>(null);

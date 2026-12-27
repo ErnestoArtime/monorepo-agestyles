@@ -14,6 +14,7 @@ import {
   toServiceFilters,
   type SellerRequest,
 } from "../../../../lib/vendor-inventory-movements";
+import { saleTitle } from "../../../../lib/sale-title";
 import { recordInventoryMovementWorkflow } from "../../../../workflows/record-inventory-movement";
 
 const MAX_PAGE = 100;
@@ -87,6 +88,19 @@ export async function POST(req: SellerRequest, res: MedusaResponse) {
     );
   }
   const item = items[0] as { title?: string | null; sku?: string | null };
+  // The item's own title is only the variant's; the history has to say which product it was.
+  const { data: offers } = item.sku
+    ? await query.graph({
+        entity: "offer",
+        fields: ["product.title", "product_variant.title"],
+        filters: { seller_id: sellerId, sku: item.sku },
+      })
+    : { data: [] };
+  const offer = offers[0] as
+    { product?: { title?: string }; product_variant?: { title?: string } } | undefined;
+  const title = offer?.product?.title
+    ? saleTitle(offer.product.title, offer.product_variant?.title)
+    : (item.title ?? null);
   const location = locations[0] as { name?: string | null };
   const member = members[0] as { email?: string | null } | undefined;
 
@@ -130,7 +144,7 @@ export async function POST(req: SellerRequest, res: MedusaResponse) {
           reason: input.reason,
           actor_id: actorId,
           actor_email: member?.email ?? null,
-          title: item.title ?? null,
+          title,
           sku: item.sku ?? null,
           location_name: location.name ?? null,
           request_id: input.request_id,

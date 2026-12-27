@@ -1,0 +1,67 @@
+diff --git a/.medusa/server/src/workflows/cart/workflows/complete-cart-with-split-orders.js b/.medusa/server/src/workflows/cart/workflows/complete-cart-with-split-orders.js
+index 2c794e1..0a7bca0 100644
+--- a/.medusa/server/src/workflows/cart/workflows/complete-cart-with-split-orders.js
++++ b/.medusa/server/src/workflows/cart/workflows/complete-cart-with-split-orders.js
+@@ -151,7 +151,7 @@ exports.completeCartWithSplitOrdersWorkflow = (0, workflows_sdk_1.createWorkflow
+             };
+         });
+         const orderStatusResult = setOrderStatus.getResult();
+-        const { ordersToCreate, sellerOrdersMap, offerIdsByOrderId } = (0, workflows_sdk_1.transform)({ cart: cartData.data, shippingOptionsData: shippingOptionsData.data, orderStatusResult, promotionSellerIds }, ({ cart, shippingOptionsData, orderStatusResult, promotionSellerIds }) => {
++        const { ordersToCreate, sellerOrdersMap, offerIdsByLineId } = (0, workflows_sdk_1.transform)({ cart: cartData.data, shippingOptionsData: shippingOptionsData.data, orderStatusResult, promotionSellerIds }, ({ cart, shippingOptionsData, orderStatusResult, promotionSellerIds }) => {
+             const statusResult = orderStatusResult;
+             const sellerIdOfPromotion = (promotionId) => promotionId ? (promotionSellerIds[promotionId] ?? null) : null;
+             const sellerAdjustments = (adjustments, sellerId) => adjustments.filter((adjustment) => (0, utils_2.isAdjustmentInSellerScope)(sellerIdOfPromotion(adjustment.promotion_id), sellerId));
+@@ -166,7 +166,7 @@ exports.completeCartWithSplitOrdersWorkflow = (0, workflows_sdk_1.createWorkflow
+             });
+             const sellerOrdersMap = {};
+             const ordersToCreate = [];
+-            const offerIdsByOrderId = {};
++            const offerIdsByLineId = {};
+             const sellerIds = Array.from(cartSellerIds);
+             const itemsOfSeller = (sellerId) => (cart.items ?? []).filter((item) => item.offer?.seller_id === sellerId);
+             const shippingMethodsOfSeller = (sellerId) => {
+@@ -207,7 +207,13 @@ exports.completeCartWithSplitOrdersWorkflow = (0, workflows_sdk_1.createWorkflow
+                         taxLines: item.tax_lines ?? [],
+                         adjustments: sellerAdjustments(item.adjustments ?? [], sellerId),
+                     };
+-                    return (0, utils_2.prepareLineItemData)(input);
++                    const lineItem = (0, utils_2.prepareLineItemData)(input);
++                    // createOrders returns order.items in no defined order, so pair by
++                    // the line id generated here, not by position (as in 2.5.0).
++                    if (item.offer?.id) {
++                        offerIdsByLineId[lineItem.id] = item.offer.id;
++                    }
++                    return lineItem;
+                 });
+                 const shippingMethods = sellerCartShippingMethods.map((sm) => {
+                     return {
+@@ -269,12 +275,11 @@ exports.completeCartWithSplitOrdersWorkflow = (0, workflows_sdk_1.createWorkflow
+                     })),
+                 });
+                 sellerOrdersMap[sellerId] = orderId;
+-                offerIdsByOrderId[orderId] = sellerCartItems.map((item) => item.offer?.id ?? null);
+             });
+             return {
+                 sellerOrdersMap,
+                 ordersToCreate,
+-                offerIdsByOrderId,
++                offerIdsByLineId,
+             };
+         });
+         const orderGroupData = (0, workflows_sdk_1.transform)({ cart: cartData.data }, ({ cart }) => {
+@@ -288,13 +293,12 @@ exports.completeCartWithSplitOrdersWorkflow = (0, workflows_sdk_1.createWorkflow
+         // an order without one.
+         const createdOrderGroup = (0, order_group_1.createOrderGroupStep)(orderGroupData);
+         const createdOrders = (0, core_flows_1.createOrdersStep)(ordersToCreate);
+-        const orderLineOfferPairs = (0, workflows_sdk_1.transform)({ createdOrders, offerIdsByOrderId }, ({ createdOrders, offerIdsByOrderId }) => {
++        const orderLineOfferPairs = (0, workflows_sdk_1.transform)({ createdOrders, offerIdsByLineId }, ({ createdOrders, offerIdsByLineId }) => {
+             const pairs = [];
+             for (const order of createdOrders) {
+-                const offerIds = offerIdsByOrderId[order.id] ?? [];
+                 const items = order.items ?? [];
+                 for (let i = 0; i < items.length; i++) {
+-                    const offerId = offerIds[i];
++                    const offerId = offerIdsByLineId[items[i].id];
+                     if (offerId) {
+                         pairs.push({
+                             order_line_item_id: items[i].id,

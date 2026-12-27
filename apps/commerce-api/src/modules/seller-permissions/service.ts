@@ -37,6 +37,22 @@ const readOnlyPermissions: PermissionMap = {
   orders: "view",
 };
 
+/** Attends the store's orders; the catalog and the stock, only to know what is being sent. */
+const orderPermissions: PermissionMap = {
+  orders: "edit",
+  products: "view",
+  offers: "view",
+  inventory_items: "view",
+  stock_locations: "view",
+};
+
+/** Reads sales and what was sold, without changing anything. */
+const accountingPermissions: PermissionMap = {
+  orders: "view",
+  products: "view",
+  offers: "view",
+};
+
 export default class SellerPermissionsService implements IPermissionResolver {
   private seller: SellerService;
 
@@ -77,6 +93,8 @@ export default class SellerPermissionsService implements IPermissionResolver {
       return this.fullPermissions(catalog, "vendor");
     }
     if (membership.role_id === SellerRole.INVENTORY_MANAGEMENT) return { ...inventoryPermissions };
+    if (membership.role_id === SellerRole.ORDER_MANAGEMENT) return { ...orderPermissions };
+    if (membership.role_id === SellerRole.ACCOUNTING) return { ...accountingPermissions };
     // Mercur's invitation API accepts a fixed enum. This lab uses SUPPORT for the read-only profile.
     if (membership.role_id === SellerRole.SUPPORT) return { ...readOnlyPermissions };
     return {};

@@ -1,6 +1,7 @@
 import type { MedusaContainer } from "@medusajs/framework/types";
 import { ContainerRegistrationKeys, Modules } from "@medusajs/framework/utils";
 import { notifySellerMembers, queryGraph } from "../lib/notifications";
+import { saleTitle } from "../lib/sale-title";
 
 const PAGE = 200;
 const DEFAULT_THRESHOLD = 3;
@@ -69,15 +70,16 @@ async function productTitles(
   if (!sellerIds.length) return titles;
   const { data } = await queryGraph(container).graph({
     entity: "offer",
-    fields: ["product.title", "inventory_item_link.inventory_item_id"],
+    fields: ["product.title", "product_variant.title", "inventory_item_link.inventory_item_id"],
     filters: { seller_id: sellerIds },
   });
   for (const offer of data as {
     product?: { title?: string | null } | null;
+    product_variant?: { title?: string | null } | null;
     inventory_item_link?: { inventory_item_id?: string | null }[] | null;
   }[]) {
-    const title = offer.product?.title;
-    if (!title) continue;
+    if (!offer.product?.title) continue;
+    const title = saleTitle(offer.product.title, offer.product_variant?.title);
     for (const link of offer.inventory_item_link ?? [])
       if (link.inventory_item_id) titles.set(link.inventory_item_id, title);
   }
@@ -85,8 +87,10 @@ async function productTitles(
 }
 
 function label(item: Item, titles: Map<string, string>): string | undefined {
+  const variant = item.variants?.find((entry) => entry.product?.title);
   const product =
-    titles.get(item.id) ?? item.variants?.find((variant) => variant.product?.title)?.product?.title;
+    titles.get(item.id) ??
+    (variant?.product?.title ? saleTitle(variant.product.title, variant.title) : undefined);
   return (
     product ??
     (item.title && item.title !== "Default" ? item.title : undefined) ??

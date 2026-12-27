@@ -116,6 +116,25 @@ test("read-only support member cannot edit catalog, orders, or inventory", async
   );
 });
 
+test("order and accounting roles reach the orders they are named after, and no more", async () => {
+  const rights = async (role_id) => {
+    const { service } = makeService([
+      { id: "sm_a1", member_id: "mem_a", seller_id: "seller_a1", is_owner: false, role_id },
+    ]);
+    return service.resolvePermissions(
+      makeActor({ actor_id: "mem_a", seller_member_id: "sm_a1" }),
+      catalog,
+    );
+  };
+  const orders = await rights(SellerRole.ORDER_MANAGEMENT);
+  assert.equal(orders.orders, "edit");
+  assert.ok(Object.entries(orders).every(([key, right]) => key === "orders" || right === "view"));
+  const accounting = await rights(SellerRole.ACCOUNTING);
+  assert.equal(accounting.orders, "view");
+  assert.ok(Object.values(accounting).every((right) => right === "view"));
+  assert.equal(accounting.members, undefined);
+});
+
 test("admin user gets the permissions declared for the admin surface without a seller lookup", async () => {
   const { service, calls } = makeService();
   assert.deepEqual(

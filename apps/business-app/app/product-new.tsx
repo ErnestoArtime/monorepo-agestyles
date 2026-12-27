@@ -2,7 +2,7 @@ import { explainError } from "@agestyles/api-client/error-cause";
 import { palette } from "@agestyles/design-tokens";
 import { Icon } from "@agestyles/icons";
 import { buildProductCopyDraft, type ProductCopyTone } from "@agestyles/domain/product-copy";
-import { BottomSheet, Button, Card, LargeTitle, PillGroup } from "@agestyles/ui-native";
+import { BottomSheet, Button, Card, LargeTitle, PillGroup, useToast } from "@agestyles/ui-native";
 import { manipulateAsync, SaveFormat } from "expo-image-manipulator";
 import * as ImagePicker from "expo-image-picker";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -424,6 +424,11 @@ export default function NewProductScreen() {
   const [preparing, setPreparing] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
+  const toast = useToast();
+  // The message is written at the top; the button that causes it is at the bottom.
+  useEffect(() => {
+    if (error) toast.show(error, "error");
+  }, [error, toast]);
 
   async function addPhotos(source: "library" | "camera") {
     setError("");
@@ -546,6 +551,13 @@ export default function NewProductScreen() {
     const name = title.trim();
     if (!name) {
       setError("Escribe el nombre del producto.");
+      return;
+    }
+    const missing = family?.fields.find(
+      (field) => field.required && !(specValues[field.key] ?? "").trim(),
+    );
+    if (missing) {
+      setError(`Falta una característica obligatoria: «${missing.key}».`);
       return;
     }
     setSaving(true);
@@ -858,7 +870,9 @@ export default function NewProductScreen() {
         <View style={styles.field}>
           <Text style={styles.label}>
             Características · {family.name}
-            <Text style={styles.optional}> · opcional</Text>
+            {family.fields.some((field) => field.required) ? null : (
+              <Text style={styles.optional}> · opcional</Text>
+            )}
           </Text>
           <Text style={styles.optional}>
             Ayudan a encontrar y comparar el producto en la Tienda.
@@ -920,19 +934,7 @@ export default function NewProductScreen() {
             />
           </ScrollView>
         </Field>
-      ) : (
-        <Field label="Marca" optional styles={styles}>
-          <TextInput
-            value={brand}
-            onChangeText={setBrand}
-            maxLength={60}
-            placeholder="Ej.: Nike"
-            placeholderTextColor={theme.placeholderText}
-            accessibilityLabel="Marca"
-            style={styles.input}
-          />
-        </Field>
-      )}
+      ) : null}
     </Card>
   );
 

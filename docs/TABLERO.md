@@ -38,6 +38,8 @@ Estados: `pendiente` · `en curso` · `bloqueada` · `hecha · revisión pendien
 
 | ID | Tarea | Responsable | Estado | Siguiente paso |
 |---|---|---|---|---|
+| AG-198 | Pedidos con dos productos de una tienda: reservas cruzadas y despacho imposible | claude | en curso (27 dic 2026 UTC) | Parche de `@mercurjs/core` 2.4.1 con el arreglo de 2.5.0. [Motivo y vuelta atrás](design/AG-198-parche-mercur.md). **Codex:** afecta a AG-191 a AG-193. |
+| AG-199 | Roles de pedidos y contabilidad, nombres de producto y errores en Nuevo producto | claude | en curso (27 dic 2026 UTC) | `seller-permissions`, `sale-title`, avisos de stock, `product-new`. |
 | AG-195 | Ventas manuales y movimientos sin duplicar al perderse la respuesta | claude | en curso (27 dic 2026 UTC) | `agent-sales`, `inventory-movements`, sus módulos (columna `request_id`) y sus pantallas. |
 | AG-196 | Sesión conservada sin servidor y salida clara al caducar | claude | en curso (27 dic 2026 UTC) | `business-context`, `admin-context`, `customer-context`, entrada de ambas apps. Codex: no toco cuentas ni permisos de AG-194. |
 | AG-197 | Teclado, letra grande, modo oscuro y errores visibles | claude | en curso (27 dic 2026 UTC) | `ui-native`, `operation-list`, pestañas, carrito y formularios. |

@@ -189,6 +189,12 @@ export const EVENTS = {
     channels: ["push"],
     render: (p) => {
       const available = Number(p.available);
+      if (available === 0)
+        return {
+          title: "Producto agotado",
+          body: `${quoted(p.product)} se ha quedado sin unidades.`,
+          target: { screen: "inventory" },
+        };
       const units = Number.isFinite(available)
         ? ` (${available} ${available === 1 ? "unidad" : "unidades"})`
         : "";

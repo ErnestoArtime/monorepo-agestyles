@@ -56,7 +56,7 @@ assert.equal(
 );
 assert.equal(
   renderNotification("seller_low_stock", { product: "Camisa", available: 0 }).body,
-  "«Camisa» tiene pocas unidades (0 unidades).",
+  "«Camisa» se ha quedado sin unidades.",
 );
 // Unknown or hostile codes fall back to the generic text
 assert.deepEqual(renderNotification("something_new"), GENERIC_NOTIFICATION);

@@ -287,7 +287,7 @@ export function ProductSheet({
               </Text>
             </View>
           ) : null}
-          {notice && !editing && !pending ? (
+          {notice && !editing ? (
             <Text accessibilityRole="alert" style={styles.hint}>
               {notice}
             </Text>

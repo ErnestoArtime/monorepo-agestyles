@@ -18,6 +18,7 @@ import {
   updateOffersWorkflow,
 } from "@mercurjs/core/workflows";
 import { MercurModules } from "@mercurjs/types";
+import { saleTitle } from "./sale-title";
 import { recordInventoryMovementWorkflow } from "../workflows/record-inventory-movement";
 import {
   availableByLocation,
@@ -276,7 +277,7 @@ async function createOffer(
     await firstStock(
       scope,
       actor,
-      { id: itemId, title: product.title, sku: itemSku },
+      { id: itemId, title: saleTitle(product.title, variant.title), sku: itemSku },
       { id: location.stock_location_id, name: location.stock_location?.name ?? null },
       input.stock,
     );
