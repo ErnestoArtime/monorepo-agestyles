@@ -24,15 +24,19 @@ export async function GET(req: CommissionRequest, res: MedusaResponse) {
   const status = ["requested", "paid", "rejected"].includes(String(req.query.status))
     ? String(req.query.status)
     : undefined;
-  const withdrawals = await commissionsService(req).listCommissionWithdrawals(
+  const limit = Math.min(100, Math.max(1, Math.trunc(Number(req.query.limit)) || 100));
+  const offset = Number.isSafeInteger(Number(req.query.offset))
+    ? Math.max(0, Number(req.query.offset))
+    : 0;
+  const [withdrawals, count] = await commissionsService(req).listAndCountCommissionWithdrawals(
     {
       seller_id: actor.sellerId,
       ...(agentId ? { agent_id: agentId } : {}),
       ...(status ? { status } : {}),
     },
-    { order: { created_at: "DESC" }, take: 100 },
+    { order: { created_at: "DESC", id: "DESC" }, take: limit, skip: offset },
   );
-  res.json({ commission_withdrawals: withdrawals });
+  res.json({ commission_withdrawals: withdrawals, count, limit, offset });
 }
 
 /** The agent asks to withdraw part of the available balance in cash. */

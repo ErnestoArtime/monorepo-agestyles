@@ -1,6 +1,6 @@
 import { useRouter } from "expo-router";
 import { useNotice } from "../hooks/use-notice";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { type ReactNode, useCallback, useEffect, useMemo, useState } from "react";
 import { Platform, Pressable, Share, StyleSheet, Text, TextInput, View } from "react-native";
 import { OperationList, Section } from "../components/operation-list";
 import {
@@ -11,6 +11,7 @@ import {
   type BadgeTone,
   useDialog,
 } from "@agestyles/ui-native";
+import { fetchAll } from "../lib/pages";
 import { deliverCsv } from "../lib/inventory-movements";
 import { useBusiness } from "../context/business-context";
 import { useBusinessTheme } from "../hooks/use-business-theme";
@@ -86,9 +87,9 @@ function StoreCommissions() {
   const [agents, setAgents] = useState<SalesAgent[]>([]);
   const [rules, setRules] = useState<CommissionRule[]>([]);
   const [revision, setRevision] = useState(0);
-  const [withdrawals, setWithdrawals] = useState<Withdrawal[]>([]);
   const [balance, setBalance] = useState<Balance | null>(null);
   const [members, setMembers] = useState<Member[]>([]);
+  const [productsComplete, setProductsComplete] = useState(true);
   const [products, setProducts] = useState<Product[]>([]);
   // Forms
   const [withdrawAmount, setWithdrawAmount] = useState("");
@@ -140,16 +141,26 @@ function StoreCommissions() {
         setError("Esta sección es para gestores de venta y para el titular de la tienda.");
         return;
       }
-      const [ruleData, withdrawalData, productData] = await Promise.all([
+      const [ruleData, productData] = await Promise.all([
         request<{ commission_rules: CommissionRule[] }>(COMMISSIONS.rules),
-        request<{ commission_withdrawals: Withdrawal[] }>(COMMISSIONS.withdrawals),
-        request<{ products: Product[] }>("/vendor/products?limit=100&fields=id,title"),
+        fetchAll<Product>(request, "/vendor/products?fields=id,title", "products").catch(
+          (error) => {
+            if (!who.is_manager && error?.status === 403) return { rows: [], complete: false };
+            throw error;
+          },
+        ),
       ]);
       setRules(ruleData.commission_rules);
       setRevision((value) => value + 1);
-      setWithdrawals(withdrawalData.commission_withdrawals);
-      setProducts(productData.products ?? []);
-      setBalance(who.own_agent_id ? await request<Balance>(COMMISSIONS.balance) : null);
+      setProducts(productData.rows);
+      setProductsComplete(productData.complete);
+      setBalance(
+        who.own_agent_id
+          ? await request<Balance>(
+              `${COMMISSIONS.balance}?agent_id=${encodeURIComponent(who.own_agent_id)}`,
+            )
+          : null,
+      );
       if (who.is_manager) {
         const memberData = await request<{ seller_members: Member[] }>(
           `/vendor/sellers/${seller.id}/members?limit=50&fields=id,member.id,member.email`,
@@ -214,8 +225,23 @@ function StoreCommissions() {
       "No se pudo anular la venta.",
     );
   }
-  const ownWithdrawals = withdrawals.filter((item) => item.agent_id === ownAgentId);
-  const pending = withdrawals.filter((item) => item.status === "requested");
+  async function resolveWithdrawal(item: Withdrawal, status: "paid" | "rejected") {
+    const paid = status === "paid";
+    const person = agentEmail.get(item.agent_id) ?? "Gestor";
+    const ok = await dialog.confirm({
+      title: paid ? "¿Confirmas la entrega en efectivo?" : "¿Rechazar este retiro?",
+      message: `${person} · ${money(item.amount)}. ${paid ? "Confirma solo si ya entregaste el dinero. Se descontará del saldo." : "El importe volverá a estar disponible."}`,
+      confirmLabel: paid ? "Confirmar entrega" : "Rechazar retiro",
+      ...(!paid ? { tone: "danger" as const } : {}),
+    });
+    if (ok)
+      await run(
+        item.id,
+        () => request(`${COMMISSIONS.withdrawals}/${item.id}`, "POST", { status }),
+        paid ? "Entrega en efectivo confirmada." : "Retiro rechazado.",
+        paid ? "No se pudo confirmar la entrega." : "No se pudo rechazar el retiro.",
+      );
+  }
   const productRules = rules.filter((rule) => rule.product_id);
   const memberOptions = members.filter(
     (person) => person.member?.id && !agents.some((agent) => agent.member_id === person.member?.id),
@@ -358,9 +384,9 @@ function StoreCommissions() {
           <Section icon="chart" title="Mis ventas">
             <SalesHistory key={revision} agentId={ownAgentId} styles={styles} />
           </Section>
-          {ownWithdrawals.length ? (
-            <Section title="Mis retiros">
-              {ownWithdrawals.map((item) => (
+          <Section title="Mis retiros">
+            <History key={revision} styles={styles} kind="withdrawals" agentId={ownAgentId}>
+              {(item: Withdrawal) => (
                 <View key={item.id} style={styles.row}>
                   <View style={styles.flex}>
                     <Text style={styles.rowTitle}>{money(item.amount)}</Text>
@@ -371,17 +397,16 @@ function StoreCommissions() {
                     tone={WITHDRAWAL_TONE[item.status]}
                   />
                 </View>
-              ))}
-            </Section>
-          ) : null}
+              )}
+            </History>
+          </Section>
         </>
       ) : null}
-
       {isManager ? (
         <>
-          <Section title={`Retiros pendientes (${pending.length})`}>
-            {pending.length ? (
-              pending.map((item) => (
+          <Section title="Retiros pendientes">
+            <History key={revision} styles={styles} kind="withdrawals">
+              {(item: Withdrawal) => (
                 <View key={item.id} style={styles.row}>
                   <View style={styles.flex}>
                     <Text style={styles.rowTitle}>{money(item.amount)}</Text>
@@ -391,17 +416,7 @@ function StoreCommissions() {
                   </View>
                   <Pressable
                     disabled={!!busy}
-                    onPress={() =>
-                      void run(
-                        item.id,
-                        () =>
-                          request(`${COMMISSIONS.withdrawals}/${item.id}`, "POST", {
-                            status: "paid",
-                          }),
-                        "Entrega en efectivo confirmada.",
-                        "No se pudo confirmar la entrega.",
-                      )
-                    }
+                    onPress={() => void resolveWithdrawal(item, "paid")}
                     accessibilityRole="button"
                     accessibilityLabel={`Confirmar entrega de ${money(item.amount)}`}
                     style={styles.secondary}
@@ -410,17 +425,7 @@ function StoreCommissions() {
                   </Pressable>
                   <Pressable
                     disabled={!!busy}
-                    onPress={() =>
-                      void run(
-                        item.id,
-                        () =>
-                          request(`${COMMISSIONS.withdrawals}/${item.id}`, "POST", {
-                            status: "rejected",
-                          }),
-                        "Retiro rechazado.",
-                        "No se pudo rechazar el retiro.",
-                      )
-                    }
+                    onPress={() => void resolveWithdrawal(item, "rejected")}
                     accessibilityRole="button"
                     accessibilityLabel={`Rechazar retiro de ${money(item.amount)}`}
                     style={styles.secondary}
@@ -428,12 +433,9 @@ function StoreCommissions() {
                     <Text style={styles.danger}>Rechazar</Text>
                   </Pressable>
                 </View>
-              ))
-            ) : (
-              <Text style={[styles.muted, styles.pad]}>No hay retiros pendientes.</Text>
-            )}
+              )}
+            </History>
           </Section>
-
           <Section title="Ventas de la tienda">
             <SalesHistory
               key={revision}
@@ -739,6 +741,14 @@ function StoreCommissions() {
                 placeholderTextColor={theme.placeholderText}
                 style={styles.input}
               />
+              {!productsComplete ? (
+                <Text style={styles.muted}>
+                  La búsqueda incluye los primeros {products.length} productos.
+                </Text>
+              ) : null}
+              {productQuery.trim() && !matchingProducts.length ? (
+                <Text style={styles.muted}>No se encontraron productos con ese nombre.</Text>
+              ) : null}
               {matchingProducts.length ? (
                 <PillGroup
                   accessibilityLabel="Producto"
@@ -861,47 +871,9 @@ function SalesHistory({
   onReverse?: (sale: AgentSale) => void;
   busy?: string;
 }) {
-  const { request } = useBusiness();
-  const [offset, setOffset] = useState(0);
-  const [retry, setRetry] = useState(0);
-  const [failed, setFailed] = useState(false);
-  const [page, setPage] = useState<{ agent_sales: AgentSale[]; count: number } | null>(null);
-  const limit = 20;
-  useEffect(() => {
-    let active = true;
-    setPage(null);
-    setFailed(false);
-    const filter = agentId ? "&agent_id=" + encodeURIComponent(agentId) : "";
-    request<{ agent_sales: AgentSale[]; count: number }>(
-      `${COMMISSIONS.sales}?limit=${limit}&offset=${offset}${filter}`,
-    )
-      .then((data) => {
-        if (active) setPage(data);
-      })
-      .catch(() => {
-        if (active) setFailed(true);
-      });
-    return () => {
-      active = false;
-    };
-  }, [request, agentId, offset, retry]);
-  if (failed)
-    return (
-      <View style={styles.block}>
-        <Text accessibilityRole="alert" style={styles.muted}>
-          No se pudieron cargar las ventas.
-        </Text>
-        <Button
-          variant="secondary"
-          title="Reintentar"
-          onPress={() => setRetry((value) => value + 1)}
-        />
-      </View>
-    );
-  if (!page) return <Text style={[styles.muted, styles.pad]}>Cargando ventas…</Text>;
   return (
-    <>
-      {page.agent_sales.map((sale) => (
+    <History kind="sales" agentId={agentId} styles={styles}>
+      {(sale: AgentSale) => (
         <SaleRow
           key={sale.id}
           sale={sale}
@@ -914,22 +886,95 @@ function SalesHistory({
           onReverse={onReverse && sale.status !== "reversed" ? () => onReverse(sale) : undefined}
           busy={busy === `reverse-${sale.id}`}
         />
-      ))}
-      {!page.agent_sales.length ? (
-        <Text style={[styles.muted, styles.pad]}>No hay ventas para mostrar.</Text>
+      )}
+    </History>
+  );
+}
+
+function History<T extends AgentSale | Withdrawal>({
+  kind,
+  agentId,
+  styles,
+  children,
+}: {
+  kind: "sales" | "withdrawals";
+  agentId?: string;
+  styles: Styles;
+  children: (row: T) => ReactNode;
+}) {
+  const { request } = useBusiness();
+  const noun = kind === "sales" ? "ventas" : "retiros";
+  const [offset, setOffset] = useState(0);
+  const [retry, setRetry] = useState(0);
+  const [failed, setFailed] = useState(false);
+  const [page, setPage] = useState<{ rows: T[]; count: number } | null>(null);
+  const limit = 20;
+  useEffect(() => {
+    let active = true;
+    setPage(null);
+    setFailed(false);
+    const filter = agentId
+      ? "&agent_id=" + encodeURIComponent(agentId)
+      : kind === "withdrawals"
+        ? "&status=requested"
+        : "";
+    request<{ agent_sales?: T[]; commission_withdrawals?: T[]; count: number }>(
+      `${COMMISSIONS[kind]}?limit=${limit}&offset=${offset}${filter}`,
+    )
+      .then((data) => {
+        if (!active) return;
+        if (offset > 0 && offset >= data.count) {
+          setOffset(Math.max(0, Math.ceil(data.count / limit) - 1) * limit);
+          return;
+        }
+        setPage({
+          rows: (kind === "sales" ? data.agent_sales : data.commission_withdrawals) ?? [],
+          count: data.count,
+        });
+      })
+      .catch(() => {
+        if (active) setFailed(true);
+      });
+    return () => {
+      active = false;
+    };
+  }, [request, kind, agentId, offset, retry]);
+  if (failed)
+    return (
+      <View style={styles.block}>
+        <Text accessibilityRole="alert" style={styles.muted}>
+          No se pudieron cargar {kind === "sales" ? "las ventas" : "los retiros"}.
+        </Text>
+        <Button
+          variant="secondary"
+          title="Reintentar"
+          onPress={() => setRetry((value) => value + 1)}
+        />
+      </View>
+    );
+  if (!page) return <Text style={[styles.muted, styles.pad]}>Cargando {noun}…</Text>;
+  return (
+    <>
+      {page.rows.map(children)}
+
+      {!page.rows.length ? (
+        <Text style={[styles.muted, styles.pad]}>No hay {noun} para mostrar.</Text>
       ) : null}
       {offset > 0 || page.count > limit ? (
         <View style={styles.block}>
+          <Text style={styles.muted}>
+            {offset + 1}–{offset + page.rows.length} de {page.count} {noun}
+          </Text>
           {offset > 0 ? (
             <Button
-              title="Ventas más recientes"
+              title="Más recientes"
               variant="secondary"
               onPress={() => setOffset(offset - limit)}
             />
           ) : null}
           {offset + limit < page.count ? (
             <Button
-              title="Ventas anteriores"
+              title="Anteriores"
               variant="secondary"
               onPress={() => setOffset(offset + limit)}
             />

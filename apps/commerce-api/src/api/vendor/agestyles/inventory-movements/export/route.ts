@@ -1,3 +1,4 @@
+import { MedusaError } from "@medusajs/framework/utils";
 import type { MedusaResponse } from "@medusajs/framework/http";
 import {
   AGESTYLES_INVENTORY_MOVEMENTS_MODULE,
@@ -22,9 +23,14 @@ export async function GET(req: SellerRequest, res: MedusaResponse) {
     AGESTYLES_INVENTORY_MOVEMENTS_MODULE,
   );
   const movements = await service.listInventoryMovements(toServiceFilters(sellerId, filters), {
-    order: { created_at: "DESC" },
-    take: MAX_EXPORT_ROWS,
+    order: { created_at: "DESC", id: "DESC" },
+    take: MAX_EXPORT_ROWS + 1,
   });
+  if (movements.length > MAX_EXPORT_ROWS)
+    throw new MedusaError(
+      MedusaError.Types.INVALID_DATA,
+      "Hay más de 5.000 movimientos. Acorta el periodo o añade filtros para exportarlos.",
+    );
   const date = new Date().toISOString().slice(0, 10);
   res.setHeader("content-type", "text/csv; charset=utf-8");
   res.setHeader("content-disposition", `attachment; filename="movimientos-${date}.csv"`);

@@ -50,6 +50,7 @@ export const PERIOD_OPTIONS: { value: Period; label: string }[] = [
 export function movementQuery({
   type,
   period,
+  asOf,
   inventoryItemId,
   actorId,
   limit,
@@ -57,6 +58,7 @@ export function movementQuery({
 }: {
   type?: MovementType;
   period: Period;
+  asOf: number;
   inventoryItemId?: string;
   actorId?: string;
   limit?: number;
@@ -66,8 +68,9 @@ export function movementQuery({
   if (type) params.set("type", type);
   if (inventoryItemId) params.set("inventory_item_id", inventoryItemId);
   if (actorId) params.set("actor_id", actorId);
+  params.set("to", new Date(asOf).toISOString());
   if (period !== "all") {
-    params.set("from", new Date(Date.now() - Number(period) * 24 * 60 * 60 * 1000).toISOString());
+    params.set("from", new Date(asOf - Number(period) * 24 * 60 * 60 * 1000).toISOString());
   }
   if (limit) params.set("limit", String(limit));
   if (offset) params.set("offset", String(offset));

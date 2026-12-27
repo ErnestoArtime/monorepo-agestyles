@@ -22,7 +22,7 @@ import {
  */
 export async function GET(req: CommissionRequest, res: MedusaResponse) {
   const actor = await resolveCommissionActor(req);
-  const agentId = scopedAgentId(actor, req.query.agent_id);
+  const agentId = scopedAgentId(actor, req.query.agent_id) ?? actor.agent?.id;
   if (!agentId) throw new MedusaError(MedusaError.Types.INVALID_DATA, "Indica el gestor.");
   const service = commissionsService(req);
   const [agent] = await service.listSalesAgents({ id: agentId, seller_id: actor.sellerId });
@@ -33,9 +33,13 @@ export async function GET(req: CommissionRequest, res: MedusaResponse) {
       { agent_id: agentId, seller_id: actor.sellerId },
       { order: { created_at: "DESC" } },
     ),
-    service.listCommissionWithdrawals({ agent_id: agentId, status: "requested" }),
+    service.listCommissionWithdrawals({
+      seller_id: actor.sellerId,
+      agent_id: agentId,
+      status: "requested",
+    }),
     service.listCommissionRules({ seller_id: actor.sellerId }),
-    service.listAgentSales({ agent_id: agentId, status: "paid" }),
+    service.listAgentSales({ seller_id: actor.sellerId, agent_id: agentId, status: "paid" }),
   ]);
   const balance = ledgerBalance(
     entries.map((entry) => ({ kind: entry.kind as EntryKind, amount: toNumber(entry.amount) })),

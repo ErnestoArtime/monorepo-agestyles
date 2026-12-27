@@ -29,7 +29,7 @@ export async function GET(req: SellerRequest, res: MedusaResponse) {
   );
   const [movements, count] = await service.listAndCountInventoryMovements(
     toServiceFilters(sellerId, filters),
-    { order: { created_at: "DESC" }, take: limit, skip: offset },
+    { order: { created_at: "DESC", id: "DESC" }, take: limit, skip: offset },
   );
   res.json({ inventory_movements: movements, count, limit, offset });
 }

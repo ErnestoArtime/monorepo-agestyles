@@ -1,6 +1,6 @@
 import { Icon } from "@agestyles/icons";
 import { useLocalSearchParams, useRouter } from "expo-router";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { OperationList, Section } from "../components/operation-list";
 import { Button, PillGroup } from "@agestyles/ui-native";
@@ -23,6 +23,12 @@ import {
 const PAGE_SIZE = 30;
 
 export default function MovementsScreen() {
+  const { seller } = useBusiness();
+  const params = useLocalSearchParams<{ inventory_item_id?: string; title?: string }>();
+  return <StoreMovements key={JSON.stringify([seller?.id, params.inventory_item_id])} />;
+}
+
+function StoreMovements() {
   const theme = useBusinessTheme();
   const styles = createStyles(theme);
   const router = useRouter();
@@ -40,15 +46,26 @@ export default function MovementsScreen() {
   const [exporting, setExporting] = useState(false);
   const [error, setError] = useState("");
 
+  // Keep the time window fixed while paging or exporting the visible history.
+  const snapshot = useRef(0);
+  const latest = useRef<symbol | null>(null);
   const load = useCallback(
     async (offset = 0) => {
       if (!seller) return;
+      const currentRequest = Symbol();
+      latest.current = currentRequest;
+      if (!offset) {
+        snapshot.current = Date.now();
+        setMovements([]);
+        setCount(0);
+      }
       setLoading(true);
       setError("");
       try {
         const data = await request<{ inventory_movements: InventoryMovement[]; count: number }>(
-          `${MOVEMENT_PATH}${movementQuery({ type, period, inventoryItemId, actorId, limit: PAGE_SIZE, offset })}`,
+          `${MOVEMENT_PATH}${movementQuery({ asOf: snapshot.current, type, period, inventoryItemId, actorId, limit: PAGE_SIZE, offset })}`,
         );
+        if (currentRequest !== latest.current) return;
         setMovements((current) =>
           offset ? [...current, ...data.inventory_movements] : data.inventory_movements,
         );
@@ -61,9 +78,10 @@ export default function MovementsScreen() {
           return next.size === current.size ? current : next;
         });
       } catch (cause) {
+        if (currentRequest !== latest.current) return;
         setError(movementErrorMessage(cause, "No se pudo consultar el historial de movimientos."));
       } finally {
-        setLoading(false);
+        if (currentRequest === latest.current) setLoading(false);
       }
     },
     [actorId, inventoryItemId, period, request, seller, type],
@@ -71,23 +89,30 @@ export default function MovementsScreen() {
 
   useEffect(() => {
     void load(0);
+    return () => {
+      latest.current = null;
+    };
   }, [load]);
 
   async function exportCsv() {
+    const currentRequest = latest.current;
     setExporting(true);
     setError("");
     try {
       const csv = await requestText(
-        `${MOVEMENT_PATH}/export${movementQuery({ type, period, inventoryItemId, actorId })}`,
+        `${MOVEMENT_PATH}/export${movementQuery({ asOf: snapshot.current, type, period, inventoryItemId, actorId })}`,
       );
+      if (currentRequest !== latest.current) return;
       await deliverCsv(csv, `movimientos-${new Date().toISOString().slice(0, 10)}.csv`);
     } catch (cause) {
+      if (currentRequest !== latest.current) return;
       setError(movementErrorMessage(cause, "No se pudo exportar el historial."));
     } finally {
       setExporting(false);
     }
   }
 
+  const cannotExport = exporting || loading || !movements.length;
   return (
     <OperationList
       title="Movimientos"
@@ -114,11 +139,11 @@ export default function MovementsScreen() {
         </Pressable>
         <Pressable
           onPress={() => void exportCsv()}
-          disabled={exporting}
+          disabled={cannotExport}
           accessibilityRole="button"
           accessibilityLabel="Exportar movimientos a CSV"
-          accessibilityState={{ busy: exporting, disabled: exporting }}
-          style={[styles.toolbarButton, exporting && styles.disabled]}
+          accessibilityState={{ busy: exporting, disabled: cannotExport }}
+          style={[styles.toolbarButton, cannotExport && styles.disabled]}
         >
           <Icon name="arrowDown" size={18} color={theme.action} />
           <Text style={styles.toolbarText}>{exporting ? "Exportando…" : "Exportar CSV"}</Text>
@@ -151,7 +176,7 @@ export default function MovementsScreen() {
         ) : null}
       </View>
       {movements.length ? (
-        <Section title={`${count} movimientos`}>
+        <Section title={count === 1 ? "1 movimiento" : `${count} movimientos`}>
           {movements.map((movement) => (
             <View key={movement.id} style={styles.row}>
               <View style={styles.rowText}>
@@ -185,6 +210,7 @@ export default function MovementsScreen() {
             <Button
               variant="secondary"
               title="Cargar más"
+              disabled={exporting || loading}
               loading={loading}
               onPress={() => void load(movements.length)}
               style={styles.more}
