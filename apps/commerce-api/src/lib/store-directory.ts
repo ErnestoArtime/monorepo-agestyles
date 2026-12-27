@@ -65,9 +65,27 @@ export async function listPublicDirectory(
     filters: { status: "open" },
     pagination: { take: MAX_STORES },
   });
+  // What the store really offers at checkout, for the ones that never filled in their information.
+  const { data: options } = (await query.graph({
+    entity: "shipping_option",
+    fields: ["name", "type.code", "seller.id"],
+    filters: {},
+    pagination: { take: MAX_STORES * 4 },
+  })) as unknown as {
+    data: { name?: string; type?: { code?: string } | null; seller?: { id?: string } | null }[];
+  };
+  const offers = (sellerId: string, kind: "pickup" | "delivery") =>
+    options.some(
+      (option) =>
+        option.seller?.id === sellerId &&
+        (option.type?.code === kind ||
+          (kind === "pickup" ? /recogida/i : /domicilio/i).test(option.name ?? "")),
+    );
   const { readStoreInfo, storeMunicipality, storeLocation, readSalesMode } = await loadRules();
   return data.map((seller) => {
     const info = readStoreInfo(seller.metadata?.agestyles_info);
+    const { pickup, delivery } = info.fulfillment;
+    const said = pickup || delivery;
     return {
       id: seller.id,
       handle: seller.handle ?? null,
@@ -77,8 +95,8 @@ export async function listPublicDirectory(
       banner: seller.banner ?? null,
       municipality: storeMunicipality(info.address),
       location: storeLocation(info.location),
-      pickup: info.fulfillment.pickup,
-      delivery: info.fulfillment.delivery,
+      pickup: said ? pickup : offers(seller.id, "pickup"),
+      delivery: said ? delivery : offers(seller.id, "delivery"),
       sales_mode: readSalesMode(seller.metadata?.agestyles_sales),
       whatsapp: info.whatsapp ?? legacyWhatsapp(seller.metadata),
     };

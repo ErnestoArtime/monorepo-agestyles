@@ -19,6 +19,8 @@ export type CatalogCard = {
   /** Lowest price among the available offers, in the region's currency. */
   price: number | null;
   currency_code: string | null;
+  /** Some variant or store costs more: the card says «desde». */
+  price_from?: true;
   categories: { id: string; name: string }[];
   colors: string[];
   /** Sizes offered (variant-axis attributes named «Talla…»: codifiers of AG-42 or the product's own). */
@@ -42,7 +44,7 @@ type StoreProduct = {
   created_at?: string | null;
   categories?: { id: string; name: string }[] | null;
   options?: { title?: string | null; values?: { value?: string | null }[] | null }[] | null;
-  variants?: { id: string }[] | null;
+  variants?: { id: string; title?: string | null }[] | null;
   /** Mercur's computed attributes (product-scoped and global ones). */
   attributes?: { name?: string | null; values?: { name?: string | null }[] | null }[] | null;
 };
@@ -132,6 +134,26 @@ export function catalogCardImages(product: Pick<StoreProduct, "thumbnail" | "ima
   return [...images];
 }
 
+/**
+ * Of a product's sizes or colors, the ones that can still be bought: its variants are named after
+ * them («M / Azul»). One that no variant names is kept, because nothing says it is gone.
+ */
+export function stillSold(
+  values: string[],
+  variants: { id: string; title?: string | null }[],
+  available: ReadonlySet<string>,
+): string[] {
+  const named = (id: string, value: string) =>
+    (variants.find((variant) => variant.id === id)?.title ?? "")
+      .split("/")
+      .some((part) => part.trim().toLowerCase() === value.trim().toLowerCase());
+  return values.filter(
+    (value) =>
+      !variants.some((variant) => named(variant.id, value)) ||
+      variants.some((variant) => available.has(variant.id) && named(variant.id, value)),
+  );
+}
+
 function offerDetails(productOffers: StoreOffer[], soldOut: boolean, variantsCount: number) {
   const prices = productOffers
     .map((offer) => offer.calculated_price ?? offer.prices?.[0])
@@ -150,6 +172,7 @@ function offerDetails(productOffers: StoreOffer[], soldOut: boolean, variantsCou
   return {
     price: cheapest?.amount ?? null,
     currency_code: cheapest?.currency ?? null,
+    ...(cheapest && prices[prices.length - 1]!.amount > cheapest.amount ? { price_from: true as const } : {}),
     sellers: [...sellers.values()],
 
     offers_count: productOffers.length,
@@ -164,7 +187,7 @@ async function buildIndex(regionId: string, publishableKey: string): Promise<Ind
     fetchAll<StoreProduct>("/store/products", "products", publishableKey, {
       region_id: regionId,
       fields:
-        "id,title,handle,thumbnail,images.url,created_at,*categories,*options,*options.values,variants.id,*product_attribute_values,product_attribute_values.attribute.name",
+        "id,title,handle,thumbnail,images.url,created_at,*categories,*options,*options.values,variants.id,variants.title,*product_attribute_values,product_attribute_values.attribute.name",
     }),
     fetchAll<StoreOffer>("/store/offers", "offers", publishableKey, {
       region_id: regionId,
@@ -197,6 +220,8 @@ async function buildIndex(regionId: string, publishableKey: string): Promise<Ind
     const productOffers = available.get(product.id) ?? exhausted.get(product.id);
     if (!productOffers?.length) continue;
     const variantsCount = product.variants?.length ?? 0;
+    const sellable = new Set(productOffers.map((offer) => offer.variant_id));
+    const sold = (values: string[]) => stillSold(values, product.variants ?? [], sellable);
     const card: CatalogCard = {
       id: product.id,
       title: product.title,
@@ -209,7 +234,7 @@ async function buildIndex(regionId: string, publishableKey: string): Promise<Ind
         id: category.id,
         name: category.name,
       })),
-      colors: [
+      colors: sold([
         ...new Set(
           [
             ...(product.options ?? [])
@@ -218,8 +243,8 @@ async function buildIndex(regionId: string, publishableKey: string): Promise<Ind
             ...attributeValues(product, /^colou?r$/i),
           ].filter(Boolean),
         ),
-      ],
-      sizes: [...new Set(attributeValues(product, /^talla/i))],
+      ]),
+      sizes: sold([...new Set(attributeValues(product, /^talla/i))]),
       brand: attributeValues(product, /^marca$/i)[0] ?? null,
       variants_count: variantsCount,
       ...offerDetails(productOffers, soldOut, variantsCount),

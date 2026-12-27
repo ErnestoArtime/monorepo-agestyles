@@ -5,13 +5,13 @@ import { useCustomer } from "../../../../context/customer-context";
 import { SessionUnreachable } from "../../../../components/session-unreachable";
 import { SkeletonRows } from "@agestyles/ui-native";
 import { buyerHref, sdk } from "../../../../config";
-import { listBuyerOrderGroups } from "@agestyles/api-client/buyer-orders";
 import type { BuyerOrderGroup } from "@agestyles/api-client/buyer-orders";
 import { useColorScheme } from "../../../../hooks/use-color-scheme";
 import { router } from "expo-router";
 import { useCallback, useEffect, useState } from "react";
 import { RefreshControl, ScrollView, StyleSheet, Text, View } from "react-native";
 import { OrderGroupRow } from "../../../../components/account/order-group-row";
+import { loadOrderGroups } from "../../../../lib/order-groups";
 
 export default function OrdersScreen() {
   const { customer, loading: customerLoading, unreachable, checkSession } = useCustomer();
@@ -28,8 +28,7 @@ export default function OrdersScreen() {
       else setLoading(true);
       setError(null);
       try {
-        const result = await listBuyerOrderGroups(sdk.client);
-        setOrders(result.order_groups);
+        setOrders(await loadOrderGroups());
       } catch (cause) {
         if (errorCause(cause) === "session") void checkSession();
         setError(

@@ -13,8 +13,18 @@ function validateAddress(
     ...(!address.lastName.trim() && { lastName: "Escribe el apellido." }),
     ...(!address.address.trim() && { address: "Escribe la calle y el número o entrecalles." }),
     ...(!isMunicipality(address.city) && { city: "Selecciona un municipio de La Habana." }),
-    ...(!address.phone.trim() && { phone: "Escribe un número de teléfono." }),
+    ...(!address.phone.trim()
+      ? { phone: "Escribe un número de teléfono." }
+      : !validPhone(address.phone) && {
+          phone: "Escribe un teléfono válido, por ejemplo 5 123 4567.",
+        }),
   };
+}
+
+/** Enough digits to call: a Cuban number has 8, an international one up to 15. */
+export function validPhone(phone: string) {
+  const digits = phone.replace(/\D/g, "").length;
+  return /^\+?[\d\s().-]+$/.test(phone.trim()) && digits >= 8 && digits <= 15;
 }
 
 export function validContactEmail(contact: string) {

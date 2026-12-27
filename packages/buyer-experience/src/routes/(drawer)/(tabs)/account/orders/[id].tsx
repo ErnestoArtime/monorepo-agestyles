@@ -5,18 +5,24 @@ import { Colors } from "../../../../../constants/theme";
 import { useCustomer } from "../../../../../context/customer-context";
 import { SessionUnreachable } from "../../../../../components/session-unreachable";
 import { formatPrice, lineAmount } from "../../../../../lib/format-price";
+import { orderNumbers } from "../../../../../lib/order-groups";
 import { fulfillmentStatusView } from "../../../../../lib/order-status";
-import { Button, Card, StatusBadge } from "@agestyles/ui-native";
+import { Button, Card, KeyValueRow, StatusBadge } from "@agestyles/ui-native";
 import { buyerHref, sdk } from "../../../../../config";
-import { getBuyerOrderGroup, BuyerOrderGroupDetail } from "@agestyles/api-client/buyer-orders";
+import {
+  findOrderGroupId,
+  getBuyerOrderGroup,
+  BuyerOrderGroupDetail,
+} from "@agestyles/api-client/buyer-orders";
 import { getOrderTracking, OrderTracking } from "@agestyles/api-client/order-tracking";
 import { useColorScheme } from "../../../../../hooks/use-color-scheme";
-import { router, useLocalSearchParams } from "expo-router";
-import { useEffect, useState } from "react";
+import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,
   Linking,
   Pressable,
+  RefreshControl,
   ScrollView,
   StyleSheet,
   Text,
@@ -37,6 +43,16 @@ export default function PurchaseDetailsScreen() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<"missing" | "failed" | null>(null);
   const [attempt, setAttempt] = useState(0);
+  const [refreshing, setRefreshing] = useState(false);
+  const reload = useCallback(() => setAttempt((value) => value + 1), []);
+  // The store may have moved the order on while this was in the background.
+  const seen = useRef(false);
+  useFocusEffect(
+    useCallback(() => {
+      if (seen.current) reload();
+      seen.current = true;
+    }, [reload]),
+  );
 
   useEffect(() => {
     if (customerLoading || unreachable) return;
@@ -47,10 +63,14 @@ export default function PurchaseDetailsScreen() {
 
     let active = true;
     setError(null);
-    setLoading(true);
-    setTrackingByOrder({});
-    setTrackingLoading(true);
-    getBuyerOrderGroup(sdk.client, id)
+    // Notices name one order; this page shows the whole purchase it belongs to (AG-200).
+    const purchase = id.startsWith("order_")
+      ? findOrderGroupId(sdk.client, id).then((groupId) => {
+          if (!groupId) throw Object.assign(new Error("not found"), { status: 404 });
+          return getBuyerOrderGroup(sdk.client, groupId);
+        })
+      : getBuyerOrderGroup(sdk.client, id);
+    purchase
       .then(async ({ order_group }) => {
         if (!active) return;
         setGroup(order_group);
@@ -75,6 +95,7 @@ export default function PurchaseDetailsScreen() {
         if (active) {
           setTrackingLoading(false);
           setLoading(false);
+          setRefreshing(false);
         }
       });
 
@@ -100,7 +121,7 @@ export default function PurchaseDetailsScreen() {
         <Text style={[styles.muted, { color: colors.icon }]}>
           Revisa tu conexión e inténtalo de nuevo
         </Text>
-        <Button title="Reintentar" onPress={() => setAttempt((value) => value + 1)} />
+        <Button title="Reintentar" onPress={reload} />
       </View>
     );
   }
@@ -121,10 +142,20 @@ export default function PurchaseDetailsScreen() {
     <ScrollView
       style={{ backgroundColor: colors.background }}
       contentContainerStyle={styles.content}
+      refreshControl={
+        <RefreshControl
+          refreshing={refreshing}
+          onRefresh={() => {
+            setRefreshing(true);
+            reload();
+          }}
+          tintColor={colors.tint}
+        />
+      }
     >
       <View style={styles.summary}>
         <Text accessibilityRole="header" style={[styles.title, { color: colors.text }]}>
-          Compra #{group.display_id ?? group.id}
+          {orderNumbers(group.orders)}
         </Text>
         <Text style={{ color: colors.icon }}>
           {new Intl.DateTimeFormat("es-ES", { dateStyle: "long" }).format(
@@ -168,7 +199,7 @@ export default function PurchaseDetailsScreen() {
             }
             colors={colors}
           />
-          <OrderPayment order={order} />
+          <OrderPayment order={order} onRefresh={reload} />
           {order.items.map((item) => (
             <View
               key={item.id}
@@ -182,6 +213,9 @@ export default function PurchaseDetailsScreen() {
               ]}
             >
               <Text style={[styles.itemTitle, { color: colors.text }]}>{item.title}</Text>
+              {item.variant_title && !/^default/i.test(item.variant_title) ? (
+                <Text style={{ color: colors.icon }}>{item.variant_title}</Text>
+              ) : null}
               <Text style={{ color: colors.icon }}>Cant. {item.quantity}</Text>
               <Text style={{ color: colors.text }}>
                 {formatPrice(lineAmount(item, "total"), order.currency_code)}
@@ -206,9 +240,50 @@ export default function PurchaseDetailsScreen() {
               </View>
             </View>
           ))}
+          <OrderBreakdown order={order} colors={colors} />
         </Card>
       ))}
     </ScrollView>
+  );
+}
+
+/** What makes the total besides the products, and where the order goes. */
+function OrderBreakdown({
+  order,
+  colors,
+}: {
+  order: BuyerOrderGroupDetail["orders"][number];
+  colors: ThemeColors;
+}) {
+  const shipping = Number(order.shipping_total ?? 0);
+  const discount =
+    order.item_total === undefined
+      ? 0
+      : Math.round((Number(order.item_total) + shipping - Number(order.total)) * 100) / 100;
+  const address = order.shipping_address;
+  const who = [address?.first_name, address?.last_name].filter(Boolean).join(" ");
+  return (
+    <View
+      style={{
+        gap: 4,
+        paddingTop: 12,
+        borderTopWidth: StyleSheet.hairlineWidth,
+        borderColor: colors.border,
+      }}
+    >
+      {shipping > 0 ? (
+        <KeyValueRow label="Entrega" value={formatPrice(shipping, order.currency_code)} />
+      ) : null}
+      {discount > 0 ? (
+        <KeyValueRow label="Descuento" value={`-${formatPrice(discount, order.currency_code)}`} />
+      ) : null}
+      <KeyValueRow label="Total" value={formatPrice(order.total, order.currency_code)} />
+      {address?.address_1 ? (
+        <Text style={{ color: colors.icon, marginTop: 4 }}>
+          {[who, address.address_1, address.city, address.phone].filter(Boolean).join(" · ")}
+        </Text>
+      ) : null}
+    </View>
   );
 }
 

@@ -1,6 +1,14 @@
 import assert from "node:assert/strict";
-import { GET } from "../src/api/store/orders/[id]/tracking/route.ts";
+import { registerHooks } from "node:module";
 import { ContainerRegistrationKeys, MedusaError } from "@medusajs/framework/utils";
+
+const hooks = registerHooks({
+  resolve: (specifier, context, next) =>
+    next(specifier.endsWith("/lib/order-tracking") ? specifier + ".ts" : specifier, context),
+});
+const { GET } = await import("../src/api/store/orders/[id]/tracking/route.ts");
+const { GET: statuses } = await import("../src/api/store/agestyles/order-status/route.ts");
+hooks.deregister();
 
 const order = {
   id: "order_buyer_1",
@@ -119,3 +127,18 @@ assert.deepEqual(response.body, {
 });
 
 console.log("PASS: tracking route enforces authentication and customer ownership");
+
+// The history asks for several at once: only the customer's own come back, and never unlisted ids.
+const statusRequest = (actorId, ids) => ({ ...makeRequest(actorId), query: { ids } });
+const listed = makeResponse();
+await statuses(statusRequest("cus_owner", order.id), listed);
+assert.deepEqual(listed.body, { orders: [{ id: order.id, status: "shipped" }] });
+const foreign = makeResponse();
+await statuses(statusRequest("cus_other", order.id), foreign);
+assert.deepEqual(foreign.body, { orders: [] });
+for (const ids of ["", "og_1", `${order.id},cus_1`])
+  await assert.rejects(
+    () => statuses(statusRequest("cus_owner", ids), makeResponse()),
+    /no válidos/,
+  );
+await assert.rejects(() => statuses(statusRequest(undefined, order.id), makeResponse()));

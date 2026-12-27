@@ -5,6 +5,7 @@ import { router } from "expo-router";
 import { StyleSheet, Text, View } from "react-native";
 import { buyerPath } from "../../config";
 import { formatPrice } from "../../lib/format-price";
+import { orderNumbers } from "../../lib/order-groups";
 import { groupStatusView } from "../../lib/order-status";
 
 export function formatDate(value: string) {
@@ -22,7 +23,7 @@ export function OrderGroupRow({ group }: { group: BuyerOrderGroup }) {
   );
   return (
     <Card
-      accessibilityLabel={`Compra ${group.display_id ?? group.id}, ${status.label}, ${formatPrice(group.total, currency)}`}
+      accessibilityLabel={`${orderNumbers(group.orders)}, ${status.label}, ${formatPrice(group.total, currency)}`}
       onPress={() =>
         router.push({
           pathname: buyerPath("/(drawer)/(tabs)/account/orders/[id]"),
@@ -31,9 +32,7 @@ export function OrderGroupRow({ group }: { group: BuyerOrderGroup }) {
       }
     >
       <View style={styles.rowHeading}>
-        <Text style={[styles.orderName, { color: color.text }]}>
-          Compra #{group.display_id ?? group.id}
-        </Text>
+        <Text style={[styles.orderName, { color: color.text }]}>{orderNumbers(group.orders)}</Text>
         <StatusBadge label={status.label} tone={status.tone} icon={status.icon} />
       </View>
       <View style={styles.rowLine}>

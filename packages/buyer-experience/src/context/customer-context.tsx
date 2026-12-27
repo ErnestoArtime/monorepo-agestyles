@@ -44,7 +44,7 @@ export function CustomerProvider({ children }: { children: ReactNode }) {
   const toast = useToast();
   const linkedCartId = useRef<string | null>(null);
   const transferInFlight = useRef(false);
-  const { cart, transferCart, clearCart } = useCart();
+  const { cart, transferCart, clearCart, keepCartFor, resumeCartOf } = useCart();
 
   /** True when the server answered, whatever it said about the session. */
   const restore = useCallback(async () => {
@@ -139,14 +139,17 @@ export function CustomerProvider({ children }: { children: ReactNode }) {
       }
 
       const { customer: currentCustomer } = await sdk.store.customer.retrieve();
-      // Linking the guest cart is best effort: the sign-in already succeeded.
-      await linkCurrentCart().catch((error) => {
-        console.warn("Could not link the cart to the customer account:", error);
-      });
+      // Carts are best effort: the sign-in already succeeded. The one left when signing out comes
+      // back; otherwise the guest's becomes the customer's.
+      const resumed = await resumeCartOf(currentCustomer.id).catch(() => false);
+      if (!resumed)
+        await linkCurrentCart().catch((error) => {
+          console.warn("Could not link the cart to the customer account:", error);
+        });
       setCustomer(currentCustomer);
       setUnreachable(false);
     },
-    [linkCurrentCart],
+    [linkCurrentCart, resumeCartOf],
   );
 
   const register = useCallback(
@@ -189,11 +192,12 @@ export function CustomerProvider({ children }: { children: ReactNode }) {
   const logout = useCallback(async () => {
     // The session is still valid here, so the server can stop pushing to this device.
     await unregisterThisDevice(notificationsFetcher, "store").catch(() => undefined);
+    if (customer) await keepCartFor(customer.id).catch(() => undefined);
     await sdk.auth.logout();
     setCustomer(null);
     linkedCartId.current = null;
     await clearCart();
-  }, [clearCart]);
+  }, [clearCart, customer, keepCartFor]);
 
   const updateProfile = useCallback(
     async ({

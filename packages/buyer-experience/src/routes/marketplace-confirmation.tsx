@@ -263,7 +263,10 @@ export default function MarketplaceConfirmation() {
         <View style={styles.actions}>
           {customer && detail && groupId ? <OrderReceiptButton groupId={groupId} /> : null}
           {customer ? (
-            <Button title="Ver mis pedidos" onPress={() => router.replace(buyerHref(ordersPath))} />
+            <Button
+              title="Ver mis pedidos"
+              onPress={() => router.replace(buyerHref(ordersPath), { withAnchor: true })}
+            />
           ) : null}
           <Button
             title={confirmed ? "Seguir comprando" : "Volver al catálogo"}

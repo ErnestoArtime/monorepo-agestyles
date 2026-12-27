@@ -149,7 +149,8 @@ export const ProductCard = React.memo(function ProductCard({
           price={
             amount === undefined
               ? "Consultar precio"
-              : (lines?.primary ?? formatPrice(amount, currency))
+              : (product.metadata?.price_from ? "desde " : "") +
+                (lines?.primary ?? formatPrice(amount, currency))
           }
           secondaryPrice={lines?.secondary ?? null}
           store={

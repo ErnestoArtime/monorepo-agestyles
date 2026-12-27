@@ -72,7 +72,9 @@ export default function CartScreen() {
   // The cart can mix stores with different rates: here the platform's rate is a reference; the
   // exact amount of each store is fixed when the order is placed.
   const totalLines = (currency ?? "").toLowerCase() === "usd" ? money.lines(cart.total) : null;
-  const cup = totalLines?.secondary ?? null;
+  // Everything here is in the store's currency, as when paying; the CUP amount is a reference even
+  // for who browses in CUP. A total in CUP under lines in USD did not add up (AG-200).
+  const cup = (money.display === "cup" ? totalLines?.primary : totalLines?.secondary) ?? null;
   const platform = money.rates?.platform ?? null;
   const cupSource =
     cup && platform
@@ -154,19 +156,19 @@ export default function CartScreen() {
           </Text>
         ) : null}
         {tight ? null : breakdown}
-        <PurchaseTotal value={totalLines?.primary ?? formatPrice(cart.total, currency)} />
+        <PurchaseTotal value={formatPrice(cart.total, currency)} />
         {cup ? (
           cupSource ? (
             <RateInfo text={cupSource}>
               <Text style={[styles.cup, { color: color.muted }]}>
                 {cup}
-                {money.display === "usd" ? " · referencia" : ""}
+                {" · referencia"}
               </Text>
             </RateInfo>
           ) : (
             <Text style={[styles.cup, { color: color.muted }]}>
               {cup}
-              {money.display === "usd" ? " · referencia" : ""}
+              {" · referencia"}
             </Text>
           )
         ) : null}

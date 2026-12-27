@@ -125,6 +125,8 @@ const rules = [
   ["POST DELETE", /^\/store\/customers\/me\/addresses\/cu?addr_[a-z0-9]+$/i],
   ["GET", /^\/store\/order-groups(?:\/og_[a-z0-9]+)?$/i],
   ["GET", /^\/store\/orders\/order_[a-z0-9]+\/tracking$/i],
+  // How far each order of the purchase history is (AG-200).
+  ["GET", /^\/store\/agestyles\/order-status$/],
   // Payment proofs for one of the customer's own orders (P1 fix): the server forces a
   // customer actor (AUTHENTICATE) and only returns proofs of orders that belong to them.
   ["GET POST", /^\/store\/orders\/order_[a-z0-9]+\/manual-payments$/i],

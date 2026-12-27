@@ -30,7 +30,7 @@ const OPTIONS: { value: ManualPaymentMethod; label: string }[] = [
   { value: "other", label: "Otro" },
 ];
 
-export function OrderPayment({ order }: { order: Order }) {
+export function OrderPayment({ order, onRefresh }: { order: Order; onRefresh?: () => void }) {
   const scheme = useColorScheme();
   const colors = Colors[scheme ?? "light"];
   const [proofs, setProofs] = useState<ManualPaymentProof[] | null>(null);
@@ -149,7 +149,11 @@ export function OrderPayment({ order }: { order: Order }) {
   async function sendProof() {
     if (!maySend || submitting.current) return;
     if (!reference.trim()) {
-      setError("Escribe la referencia que te dio el banco o la tienda.");
+      setError(
+        method === "cash"
+          ? "Escribe a quién pagaste y cuándo."
+          : "Escribe la referencia que te dio el banco o la tienda.",
+      );
       referenceInput.current?.focus();
       return;
     }
@@ -255,7 +259,14 @@ export function OrderPayment({ order }: { order: Order }) {
       ) : !proofs ? (
         <Text style={{ color: colors.icon }}>Consultando el estado del pago…</Text>
       ) : proof?.status === "pending" ? (
-        <Button title="Actualizar estado" variant="secondary" onPress={() => void loadProofs()} />
+        <Button
+          title="Actualizar estado"
+          variant="secondary"
+          onPress={() => {
+            void loadProofs();
+            onRefresh?.();
+          }}
+        />
       ) : maySend ? (
         <>
           <Text style={{ color: colors.icon }}>
@@ -281,7 +292,9 @@ export function OrderPayment({ order }: { order: Order }) {
                 value={method}
                 onChange={setMethod}
               />
-              <Text style={{ color: colors.text }}>Referencia del pago</Text>
+              <Text style={{ color: colors.text }}>
+                {method === "cash" ? "A quién pagaste y cuándo" : "Referencia del pago"}
+              </Text>
               <TextInput
                 ref={referenceInput}
                 accessibilityLabel="Referencia del pago"
@@ -303,7 +316,11 @@ export function OrderPayment({ order }: { order: Order }) {
                 autoCorrect={false}
                 autoCapitalize="none"
               />
-              <Text style={{ color: colors.icon }}>Imagen JPG, PNG o WebP de hasta 4 MB.</Text>
+              <Text style={{ color: colors.icon }}>
+                {method === "cash"
+                  ? "Una foto del recibo o del pago: JPG, PNG o WebP de hasta 4 MB."
+                  : "Imagen JPG, PNG o WebP de hasta 4 MB."}
+              </Text>
               <Button
                 title={attachment ? "Cambiar imagen" : "Elegir imagen"}
                 variant="secondary"

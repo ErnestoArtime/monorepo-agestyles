@@ -8,6 +8,7 @@ import type { HttpTypes } from "@medusajs/types";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { sdk } from "../config";
 import { useCustomer } from "../context/customer-context";
+import { validPhone } from "./delivery-validation";
 
 /** The address shape the checkout and «Mi cuenta» forms work with. */
 export type AddressFields = {
@@ -73,6 +74,7 @@ export function missingAddressField(fields: AddressFields): string | null {
   if (!fields.address.trim()) return "Escribe la dirección.";
   if (!findMunicipality(fields.city)) return "Elige el municipio de La Habana.";
   if (!fields.phone.trim()) return "Escribe un teléfono de contacto.";
+  if (!validPhone(fields.phone)) return "Escribe un teléfono válido, por ejemplo 5 123 4567.";
   return null;
 }
 

@@ -12,6 +12,9 @@ import {
   webPageHeaderOption,
 } from "../../../../components/web-page-header";
 
+/** Opened on «Mis pedidos» from another screen, «Mi cuenta» is still under it to go back to. */
+export const unstable_settings = { initialRouteName: "index" };
+
 export default function AccountLayout() {
   const reduced = useReducedMotion();
   const colorScheme = useColorScheme();

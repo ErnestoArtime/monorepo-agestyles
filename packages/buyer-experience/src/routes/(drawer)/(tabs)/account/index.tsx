@@ -3,7 +3,7 @@ import { palette, colors as tokens } from "@agestyles/design-tokens";
 import { useSectionHeader } from "../../../../components/use-section-header";
 import { HAVANA_COUNTRY_CODE } from "@agestyles/api-client/havana";
 import { Icon, type IconName } from "@agestyles/icons";
-import { listBuyerOrderGroups, type BuyerOrderGroup } from "@agestyles/api-client/buyer-orders";
+import type { BuyerOrderGroup } from "@agestyles/api-client/buyer-orders";
 import { unreadLabel } from "@agestyles/api-client/notifications";
 import { useOptionalNotifications } from "@agestyles/features-notifications";
 import {
@@ -19,6 +19,8 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { FormField } from "../../../../components/account/form-field";
 import { OrderGroupRow } from "../../../../components/account/order-group-row";
+import { loadOrderGroups } from "../../../../lib/order-groups";
+import { validPhone } from "../../../../lib/delivery-validation";
 import { AddressForm } from "../../../../components/checkout/address-form";
 import { Button } from "../../../../components/ui/button";
 import { buyerHref, buyerPath, sdk } from "../../../../config";
@@ -323,8 +325,8 @@ function SummarySection({
   useEffect(() => {
     let active = true;
     setFailed(false);
-    listBuyerOrderGroups(sdk.client, { limit: 3 })
-      .then((result) => active && setOrders(result.order_groups ?? []))
+    loadOrderGroups({ limit: 3 })
+      .then((groups) => active && setOrders(groups))
       .catch(() => active && setFailed(true));
     return () => {
       active = false;
@@ -426,6 +428,10 @@ function ProfileSection({ styles }: { styles: ReturnType<typeof createStyles> })
   const save = async () => {
     if (!firstName.trim()) {
       toast.show("Escribe tu nombre.", "error");
+      return;
+    }
+    if (phone.trim() && !validPhone(phone)) {
+      toast.show("Escribe un teléfono válido, por ejemplo 5 123 4567.", "error");
       return;
     }
     setSaving(true);

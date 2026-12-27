@@ -7,6 +7,9 @@ type StatusView = { label: string; tone: BadgeTone; icon: IconName; rank: number
 const FULFILLMENT: Record<string, StatusView> = {
   canceled: { label: "Cancelado", tone: "error", icon: "close", rank: -1 },
   not_fulfilled: { label: "Pendiente", tone: "warning", icon: "package", rank: 0 },
+  preparing: { label: "En preparación", tone: "warning", icon: "package", rank: 1 },
+  partially_prepared: { label: "En preparación", tone: "warning", icon: "package", rank: 1 },
+  ready: { label: "Listo", tone: "neutral", icon: "package", rank: 2 },
   partially_fulfilled: { label: "En preparación", tone: "warning", icon: "package", rank: 1 },
   fulfilled: { label: "Listo para enviar", tone: "neutral", icon: "package", rank: 2 },
   partially_shipped: { label: "Enviado en parte", tone: "neutral", icon: "truck", rank: 3 },

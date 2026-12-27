@@ -31,6 +31,10 @@ interface CartContextType {
   refreshCart: () => Promise<void>;
   transferCart: () => Promise<string>;
   clearCart: () => Promise<void>;
+  /** Remembers this device's cart for a customer who signs out, to give it back later. */
+  keepCartFor: (customerId: string) => Promise<void>;
+  /** Gives back the cart kept for a customer, unless there is already something in this one. */
+  resumeCartOf: (customerId: string) => Promise<boolean>;
   loading: boolean;
   error: string | null;
 }
@@ -38,6 +42,7 @@ interface CartContextType {
 const CartContext = createContext<CartContextType | undefined>(undefined);
 
 const CART_STORAGE_KEY = "cart_id";
+const KEPT_CART_PREFIX = "cart_of_";
 /** Cart handed over by the Catálogo whose lines are still to be copied into this device's cart. */
 const HANDOFF_STORAGE_KEY = "cart_handoff_source";
 // Created on first use: the host app configures the client before any buyer screen renders.
@@ -265,6 +270,30 @@ export function CartProvider({ children }: { children: ReactNode }) {
     setCart(newCart);
   };
 
+  const keepCartFor = useCallback(
+    async (customerId: string) => {
+      const key = KEPT_CART_PREFIX + customerId;
+      if (cart?.items?.length) await AsyncStorage.setItem(key, cart.id);
+      else await AsyncStorage.removeItem(key);
+    },
+    [cart],
+  );
+
+  const resumeCartOf = useCallback(
+    async (customerId: string) => {
+      if (cart?.items?.length) return false;
+      const saved = await AsyncStorage.getItem(KEPT_CART_PREFIX + customerId);
+      if (!saved) return false;
+      const kept = await cartFeature().refresh(saved);
+      await AsyncStorage.removeItem(KEPT_CART_PREFIX + customerId);
+      if (kept.completed_at || !kept.items?.length) return false;
+      await AsyncStorage.setItem(CART_STORAGE_KEY, kept.id);
+      setCart(kept);
+      return true;
+    },
+    [cart],
+  );
+
   return (
     <CartContext.Provider
       value={{
@@ -276,6 +305,8 @@ export function CartProvider({ children }: { children: ReactNode }) {
         refreshCart,
         transferCart,
         clearCart,
+        keepCartFor,
+        resumeCartOf,
         loading,
         error,
       }}

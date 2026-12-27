@@ -33,9 +33,9 @@ import { isCartCompleted, pendingOrders } from "../lib/pending-order-store";
 import { rememberPurchase } from "../lib/purchase-confirmation";
 import { rememberOrderWhatsAppLinks, snapshotCartBySeller } from "../lib/order-whatsapp";
 import type { HttpTypes } from "@medusajs/types";
-import { useRouter } from "expo-router";
+import { useFocusEffect, useRouter } from "expo-router";
 import React, { useCallback, useEffect, useRef, useState } from "react";
-import { StyleSheet, Text, View } from "react-native";
+import { BackHandler, StyleSheet, Text, View } from "react-native";
 
 type CheckoutStep = "delivery" | "shipping" | "payment";
 
@@ -57,6 +57,17 @@ export default function CheckoutScreen() {
   const { customer } = useCustomer();
 
   const [currentStep, setCurrentStep] = useState<CheckoutStep>("delivery");
+  // Android's back goes to the previous step, like «Atrás» on the page, not out of the purchase.
+  useFocusEffect(
+    useCallback(() => {
+      if (currentStep === "delivery") return;
+      const back = BackHandler.addEventListener("hardwareBackPress", () => {
+        setCurrentStep(currentStep === "payment" ? "shipping" : "delivery");
+        return true;
+      });
+      return () => back.remove();
+    }, [currentStep]),
+  );
   const [loading, setLoading] = useState(false);
 
   // Contact & Address state

@@ -11,6 +11,8 @@ export type CatalogCard = {
   created_at: string | null;
   price: number | null;
   currency_code: string | null;
+  /** Some variant or store costs more: the card says «desde». */
+  price_from?: boolean;
   categories: { id: string; name: string }[];
   colors: string[];
   sizes?: string[];
@@ -140,6 +142,7 @@ export function cardAsProduct(card: CatalogCard, showStore = true): HttpTypes.St
     metadata: {
       store_label: showStore ? storeLabel(card.sellers) : null,
       ...(card.sold_out ? { sold_out: true } : {}),
+      ...(card.price_from ? { price_from: true } : {}),
     },
     variants: [
       { calculated_price: { calculated_amount: card.price, currency_code: card.currency_code } },

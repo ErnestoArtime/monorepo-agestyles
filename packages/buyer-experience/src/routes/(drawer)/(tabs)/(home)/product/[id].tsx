@@ -5,7 +5,11 @@ import { Platform } from "react-native";
 
 /** Product page for shared links; the catalog opens the same detail in a bottom sheet. */
 export default function ProductDetailsScreen() {
-  const { id, title } = useLocalSearchParams<{ id: string; title?: string }>();
+  const { id, title, variant } = useLocalSearchParams<{
+    id: string;
+    title?: string;
+    variant?: string;
+  }>();
   const navigation = useNavigation();
 
   useEffect(() => {
@@ -21,6 +25,7 @@ export default function ProductDetailsScreen() {
     <ProductDetail
       productId={id}
       layout="screen"
+      initialVariantId={variant}
       onTitle={Platform.OS === "android" ? undefined : onTitle}
     />
   );

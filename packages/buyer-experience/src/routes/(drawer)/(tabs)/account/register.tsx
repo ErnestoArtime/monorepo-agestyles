@@ -145,6 +145,11 @@ export default function RegisterScreen() {
               onSubmitEditing={handleRegister}
               returnKeyType="go"
             />
+            {password && password.length < 8 ? (
+              <Text style={{ color: colors.icon, fontSize: 13 }}>
+                {`Faltan ${8 - password.length} para llegar a los 8 caracteres.`}
+              </Text>
+            ) : null}
 
             <Button
               title="Crear cuenta"

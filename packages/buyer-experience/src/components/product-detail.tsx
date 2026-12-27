@@ -60,7 +60,12 @@ type Offer = Awaited<ReturnType<typeof listProductOffers>>["offers"][number];
  */
 export function ProductDetail(
   props:
-    | { productId: string; layout: "screen"; onTitle?: (title: string) => void }
+    | {
+        productId: string;
+        layout: "screen";
+        initialVariantId?: string;
+        onTitle?: (title: string) => void;
+      }
     | {
         productId: string | null;
         layout: "sheet";
@@ -76,7 +81,7 @@ export function ProductDetail(
   const { selectedRegion } = useRegion();
   const money = useCurrency();
   const productId = props.productId;
-  const initialVariantId = props.layout === "sheet" ? props.initialVariantId : undefined;
+  const initialVariantId = props.initialVariantId;
   const initialOfferId = props.layout === "sheet" ? props.initialOfferId : undefined;
   const { isWideWeb } = useResponsive();
   // A wide browser shows the product page in two columns, like a web shop, and the
@@ -596,7 +601,7 @@ export function ProductDetail(
           onClose();
           router.push({
             pathname: buyerPath(`/(drawer)/(tabs)/(home)/product/${product.id}`),
-            params: { title: product.title },
+            params: { title: product.title, ...(variantId ? { variant: variantId } : {}) },
           } as unknown as Href);
         }}
         accessibilityRole="link"
