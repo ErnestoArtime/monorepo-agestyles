@@ -74,7 +74,7 @@ function parseTariff(body: Record<string, unknown>): DeliveryTariff {
   for (const [name, value] of Object.entries(record(body.municipality_fees))) {
     const municipality = findMunicipality(name);
     if (!municipality) throw new DeliveryValidationError(`Municipio no válido: ${name}.`);
-    if (value === null || value === "") continue;
+    if (value === null || (typeof value === "string" && !value.trim())) continue;
     fees[municipality] = amount(value, municipality, max);
   }
   const distance = record(body.distance);
@@ -153,7 +153,7 @@ export function tariffToUsd(
   cupPerUsd: number | null,
 ): DeliveryTariff | null {
   if (tariff.currency !== "cup") return tariff;
-  if (!(cupPerUsd && cupPerUsd > 0)) return null;
+  if (!(cupPerUsd && Number.isFinite(cupPerUsd) && cupPerUsd > 0)) return null;
   const usd = (value: number) => Math.round((value / cupPerUsd) * 100) / 100;
   return {
     currency: "usd",
@@ -170,10 +170,10 @@ export function tariffToUsd(
 
 export function validPoint(value: unknown): GeoPoint | null {
   const raw = record(value);
-  const lat = Number(raw.lat);
-  const lng = Number(raw.lng);
-  if (raw.lat === null || raw.lat === undefined || raw.lat === "") return null;
-  if (raw.lng === null || raw.lng === undefined || raw.lng === "") return null;
+  const coordinate = (value: unknown) =>
+    typeof value === "number" || (typeof value === "string" && value.trim()) ? Number(value) : NaN;
+  const lat = coordinate(raw.lat);
+  const lng = coordinate(raw.lng);
   return Number.isFinite(lat) && Number.isFinite(lng) && Math.abs(lat) <= 90 && Math.abs(lng) <= 180
     ? { lat, lng }
     : null;
@@ -220,7 +220,9 @@ export function quoteDelivery(input: {
   origin: GeoPoint | null;
 }): DeliveryQuote {
   if (input.mode === "fixed") {
-    return input.fixedAmount === null
+    return input.fixedAmount === null ||
+      !Number.isFinite(input.fixedAmount) ||
+      input.fixedAmount < 0
       ? { ok: false, reason: "no_price" }
       : { ok: true, amount: input.fixedAmount, detail: null };
   }
@@ -228,7 +230,7 @@ export function quoteDelivery(input: {
     const municipality = findMunicipality(input.municipality);
     if (!municipality) return { ok: false, reason: "no_municipality" };
     const fee = input.tariff.municipality_fees[municipality];
-    return typeof fee === "number"
+    return typeof fee === "number" && Number.isFinite(fee) && fee >= 0
       ? { ok: true, amount: fee, detail: municipality }
       : { ok: false, reason: "municipality_not_covered" };
   }
@@ -237,6 +239,12 @@ export function quoteDelivery(input: {
   // Charged per started tenth of a kilometre, the figure the buyer sees.
   const km = Math.ceil(distanceKm(input.origin, input.destination) * 10) / 10;
   const { base, per_km, max_km } = input.tariff.distance;
+  if (
+    ![base, per_km, km].every((value) => Number.isFinite(value) && value >= 0) ||
+    (!base && !per_km)
+  ) {
+    return { ok: false, reason: "no_price" };
+  }
   if (max_km !== null && km > max_km) return { ok: false, reason: "too_far" };
   return {
     ok: true,

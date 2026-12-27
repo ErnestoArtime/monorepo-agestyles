@@ -49,3 +49,16 @@ test("missing inventory data cannot clear an upstream shortage", () => {
     false,
   );
 });
+
+test("an empty or incomplete inventory projection cannot override a shortage", () => {
+  const item = line("a", "warehouse_a", 8);
+  const check = () => confirmsSellerShippingStock([item], "a", "warehouse_a");
+  item.offer.inventory_items[0].location_levels[0].reserved_quantity = null;
+  assert.equal(check(), false);
+  item.offer.inventory_items[0].location_levels[0].reserved_quantity = 0;
+  item.offer.inventory_item_link.push({ inventory_item_id: "missing", required_quantity: 1 });
+  assert.equal(check(), false);
+  item.offer.inventory_items = [];
+  item.offer.inventory_item_link = [];
+  assert.equal(check(), false);
+});

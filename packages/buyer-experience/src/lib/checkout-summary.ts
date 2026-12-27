@@ -1,3 +1,5 @@
+import type { HttpTypes } from "@medusajs/types";
+
 export function checkoutAmounts(
   cart: {
     item_subtotal?: number | null;
@@ -35,4 +37,44 @@ export function checkoutAmounts(
         ? cart.total
         : undefined,
   };
+}
+
+/** A second tab or an updated promotion can change the cart after the buyer saw the total. */
+export function checkoutSnapshot(cart: HttpTypes.StoreCart) {
+  const address = (value: HttpTypes.StoreCart["shipping_address"]) => [
+    value?.first_name,
+    value?.last_name,
+    value?.phone,
+    value?.address_1,
+    value?.address_2,
+    value?.city,
+    value?.postal_code,
+    value?.country_code,
+    value?.metadata?.location,
+  ];
+  return JSON.stringify([
+    cart.id,
+    cart.email,
+    cart.currency_code,
+    cart.total,
+    cart.shipping_total,
+    cart.discount_total,
+    address(cart.shipping_address),
+    address(cart.billing_address),
+    (cart.items ?? []).map((item) => [item.id, item.quantity, item.unit_price]).sort(),
+    (cart.shipping_methods ?? [])
+      .map((method) => [method.shipping_option_id, method.amount])
+      .sort(),
+    (cart.promotions ?? []).map((promotion) => promotion.code).sort(),
+  ]);
+}
+
+/** A store coupon is stored as «tienda~CÓDIGO». Automatic promotions can appear before it. */
+export function appliedCouponCode(
+  promotions?: { code?: string | null; is_automatic?: boolean | null }[] | null,
+) {
+  const stored = promotions?.find(
+    ({ code, is_automatic }) => !is_automatic && code?.includes("~"),
+  )?.code;
+  return stored ? stored.slice(stored.indexOf("~") + 1) : null;
 }

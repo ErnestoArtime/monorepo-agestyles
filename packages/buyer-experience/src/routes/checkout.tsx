@@ -1,6 +1,7 @@
 import { Icon } from "@agestyles/icons";
 import {
   completeCart,
+  retrieveCart,
   listShippingOptions,
   type ShippingOptions,
 } from "@agestyles/api-client/store";
@@ -12,8 +13,8 @@ import {
   HAVANA_PROVINCE,
 } from "@agestyles/api-client/havana";
 import { Button, useToast } from "@agestyles/ui-native";
-import { checkoutAmounts } from "../lib/checkout-summary";
-import { shippingPlan } from "../lib/shipping-plan";
+import { checkoutAmounts, checkoutSnapshot } from "../lib/checkout-summary";
+import { shippingPlan, shippingMatches } from "../lib/shipping-plan";
 import { CheckoutSummary } from "../components/checkout/checkout-summary";
 import { DeliveryStep } from "../components/checkout/delivery-step";
 import { PaymentStep } from "../components/checkout/payment-step";
@@ -24,12 +25,12 @@ import { useCustomer } from "../context/customer-context";
 import { useColorScheme } from "../hooks/use-color-scheme";
 import { useResponsive } from "../hooks/use-responsive";
 import { buyerPath, sdk } from "../config";
-import { deliveryErrors } from "../lib/delivery-validation";
+import { deliveryErrors, sameContactAddress } from "../lib/delivery-validation";
 import { forgetAgentCode } from "../lib/agent-code";
 import { fieldsFromSaved, isSaved, useSavedAddresses, type AddressFields } from "../lib/addresses";
 import { orderErrorMessage } from "../lib/cart-error";
 import { placeOrder, UnconfirmedOrderError } from "../lib/place-order";
-import { isCartCompleted, pendingOrders } from "../lib/pending-order-store";
+import { pendingOrders } from "../lib/pending-order-store";
 import { rememberPurchase } from "../lib/purchase-confirmation";
 import { rememberOrderWhatsAppLinks, snapshotCartBySeller } from "../lib/order-whatsapp";
 import type { HttpTypes } from "@medusajs/types";
@@ -113,6 +114,10 @@ export default function CheckoutScreen() {
   } | null>(null);
   const quoteRevision = useRef(0);
   const submittingShipping = useRef(false);
+  const submittingDelivery = useRef(false);
+  // StoreCart does not return address metadata by default. Keep the point only for the
+  // exact address just submitted on this cart.
+  const submittedPin = useRef<{ cartId: string; address: AddressFields } | null>(null);
   const cartId = cart?.id;
   const shippingKey = JSON.stringify([
     cartId,
@@ -129,6 +134,7 @@ export default function CheckoutScreen() {
   const [shippingFailed, setShippingFailed] = useState(false);
 
   // Payment step
+  const providerRevision = useRef(0);
   const [paymentFailed, setPaymentFailed] = useState(false);
   const [paymentProviders, setPaymentProviders] = useState<HttpTypes.StorePaymentProvider[]>([]);
   const [selectedPaymentProvider, setSelectedPaymentProvider] = useState<string | null>(null);
@@ -137,6 +143,14 @@ export default function CheckoutScreen() {
   useEffect(() => {
     // Populate form with existing cart data or reset to empty values
     setEmail(cart?.email || "");
+    const pin = submittedPin.current;
+    const savedPoint =
+      pin &&
+      pin.cartId === cart?.id &&
+      pin.address.address === cart.shipping_address?.address_1 &&
+      pin.address.city === cart.shipping_address?.city
+        ? pin.address.location
+        : null;
     setShippingAddress({
       firstName: cart?.shipping_address?.first_name || "",
       lastName: cart?.shipping_address?.last_name || "",
@@ -145,16 +159,15 @@ export default function CheckoutScreen() {
       postalCode: cart?.shipping_address?.postal_code || "",
       countryCode: cart?.shipping_address?.country_code || HAVANA_COUNTRY_CODE,
       phone: cart?.shipping_address?.phone || "",
-      location: validPoint(
-        (cart?.shipping_address?.metadata as { location?: unknown } | null)?.location,
-      ),
+      location:
+        cart?.shipping_address?.metadata === undefined
+          ? savedPoint
+          : validPoint(cart?.shipping_address?.metadata?.location),
     });
 
     // Billing address - check if different from shipping
     const hasDifferentBilling =
-      cart?.billing_address &&
-      (cart.billing_address.address_1 !== cart.shipping_address?.address_1 ||
-        cart.billing_address.city !== cart.shipping_address?.city);
+      cart?.billing_address && !sameContactAddress(cart.billing_address, cart.shipping_address);
 
     setUseSameForBilling(!hasDifferentBilling);
     setBillingAddress({
@@ -227,17 +240,27 @@ export default function CheckoutScreen() {
 
   const fetchPaymentProviders = useCallback(async () => {
     if (!cart) return;
+    const revision = ++providerRevision.current;
 
     try {
       setLoading(true);
       setPaymentFailed(false);
+      setPaymentProviders([]);
       const { payment_providers } = await sdk.store.payment.listPaymentProviders({
         region_id: cart.region_id || "",
       });
+      if (revision !== providerRevision.current) return;
       setPaymentProviders(payment_providers || []);
       // With a single method there is nothing to choose.
-      if (payment_providers?.length === 1) setSelectedPaymentProvider(payment_providers[0].id);
+      setSelectedPaymentProvider((previous) =>
+        payment_providers?.length === 1
+          ? payment_providers[0].id
+          : payment_providers?.some(({ id }) => id === previous)
+            ? previous
+            : null,
+      );
     } catch (err) {
+      if (revision !== providerRevision.current) return;
       console.error("Failed to fetch payment providers:", err);
       setPaymentFailed(true);
       toast.show(
@@ -245,12 +268,13 @@ export default function CheckoutScreen() {
         "error",
       );
     } finally {
-      setLoading(false);
+      if (revision === providerRevision.current) setLoading(false);
     }
   }, [cart, toast]);
 
   useEffect(() => {
     if (currentStep === "shipping") {
+      ++providerRevision.current;
       fetchShippingOptions();
     } else if (currentStep === "payment") {
       fetchPaymentProviders();
@@ -279,6 +303,7 @@ export default function CheckoutScreen() {
   );
 
   const handleDeliveryNext = async () => {
+    if (submittingDelivery.current || loading) return;
     if (validation.first) {
       setDeliveryValidationAttempt((attempt) => attempt + 1);
       return;
@@ -286,6 +311,7 @@ export default function CheckoutScreen() {
 
     if (!cart) return;
 
+    submittingDelivery.current = true;
     try {
       setLoading(true);
       const shippingAddressData = {
@@ -320,6 +346,7 @@ export default function CheckoutScreen() {
         billing_address: billingAddressData,
       });
 
+      submittedPin.current = { cartId: cart.id, address: shippingAddress };
       if (canSaveAddress && saveAddress) {
         // Best effort: a failure to save the address must not stop the purchase.
         await addressBook
@@ -340,6 +367,7 @@ export default function CheckoutScreen() {
         "error",
       );
     } finally {
+      submittingDelivery.current = false;
       setLoading(false);
     }
   };
@@ -387,13 +415,19 @@ export default function CheckoutScreen() {
 
   const placing = useRef(false);
   const handlePlaceOrder = async () => {
-    if (placing.current || loading) return;
-    if (!shippingPlan(shippingQuote, shippingKey, quoteRevision.current, selectedShipping)) {
+    if (placing.current || pendingOrders.isPlacing() || loading) return;
+    const plan = shippingPlan(shippingQuote, shippingKey, quoteRevision.current, selectedShipping);
+    if (!plan) {
       setCurrentStep("shipping");
       toast.show("Revisa las opciones de entrega antes de pagar.", "error");
       return;
     }
-    if (!selectedPaymentProvider || !cart) {
+    if (
+      !cart ||
+      paymentFailed ||
+      !selectedPaymentProvider ||
+      !paymentProviders.some(({ id }) => id === selectedPaymentProvider)
+    ) {
       toast.show("Selecciona un método de pago", "error");
       return;
     }
@@ -408,17 +442,36 @@ export default function CheckoutScreen() {
       unconfirmed = (await pendingOrders.read())?.cartId === cart.id;
 
       const sellerSnapshots = await snapshotCartBySeller(sdk.client, cart.id);
+      const { cart: fresh } = await retrieveCart(sdk.client, cart.id).catch((cause) => {
+        if (unconfirmed) throw new UnconfirmedOrderError();
+        throw cause;
+      });
+      if (
+        !fresh.completed_at &&
+        (checkoutSnapshot(cart) !== checkoutSnapshot(fresh) ||
+          !Number.isFinite(fresh.total) ||
+          !Number.isFinite(fresh.shipping_total) ||
+          !shippingMatches(plan, fresh.shipping_methods))
+      ) {
+        await refreshCart();
+        setCurrentStep("delivery");
+        toast.show(
+          "El carrito ha cambiado. Revisa los productos, la dirección y el importe antes de pagar.",
+          "error",
+        );
+        return;
+      }
       await pendingOrders.save({ cartId: cart.id, customerId: customer?.id ?? null });
       const result = await placeOrder(
         {
-          isCompleted: () => isCartCompleted(cart.id),
+          isCompleted: async () => Boolean(fresh.completed_at),
           pay: () =>
-            sdk.store.payment.initiatePaymentSession(cart, {
+            sdk.store.payment.initiatePaymentSession(fresh, {
               provider_id: selectedPaymentProvider,
             }),
           complete: () => completeCart(sdk.client, cart.id),
         },
-        unconfirmed,
+        unconfirmed || Boolean(fresh.completed_at),
       );
       if (!unconfirmed || result.type === "order_group") await pendingOrders.forget(cart.id);
       if (result.type !== "order_group") {

@@ -5,22 +5,26 @@ import { StyleSheet, Text, TextInput, View } from "react-native";
 import { sdk } from "../config";
 import { useCart } from "../context/cart-context";
 
-/** Medusa keeps each coupon as «tienda~CÓDIGO»; the buyer only knows the part after the «~». */
-export const plainCouponCode = (stored: string) => stored.slice(stored.indexOf("~") + 1);
-
 /**
  * «Código de cupón» (AG-80). The server checks the code against the stores in the cart and
  * discounts only that store's products; the cart then comes back with the new total.
  */
-export function CartCoupon({ appliedCode }: { appliedCode: string | null }) {
+export function CartCoupon({
+  appliedCode,
+  busy,
+  setBusy,
+}: {
+  appliedCode: string | null;
+  busy: boolean;
+  setBusy: (busy: boolean) => void;
+}) {
   const { color } = useUiTheme();
-  const { cart, refreshCart } = useCart();
+  const { cart, refreshCart, loading } = useCart();
   const [code, setCode] = useState("");
-  const [busy, setBusy] = useState(false);
   const toast = useToast();
 
   async function run(method: "POST" | "DELETE") {
-    if (!cart) return;
+    if (!cart || loading || busy) return;
     setBusy(true);
 
     try {
@@ -53,6 +57,7 @@ export function CartCoupon({ appliedCode }: { appliedCode: string | null }) {
         <Text style={[styles.applied, { color: color.text }]}>Cupón {appliedCode}</Text>
         <Button
           title="Quitar"
+          disabled={loading}
           variant="secondary"
           loading={busy}
           onPress={() => void run("DELETE")}
@@ -80,7 +85,7 @@ export function CartCoupon({ appliedCode }: { appliedCode: string | null }) {
           title="Aplicar"
           variant="secondary"
           loading={busy}
-          disabled={!code.trim()}
+          disabled={loading || !code.trim()}
           onPress={() => void run("POST")}
         />
       </View>

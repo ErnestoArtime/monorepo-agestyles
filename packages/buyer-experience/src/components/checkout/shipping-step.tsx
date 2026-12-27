@@ -79,7 +79,7 @@ export function ShippingStep({
                     ? DELIVERY_UNAVAILABLE_LABEL[deliveryIssue]
                     : option.insufficient_inventory === true
                       ? "No hay existencias para esta opción"
-                      : null;
+                      : "No se pudo confirmar el precio de esta opción.";
                   const available = shippingOptionAvailable(option);
                   const selected = available && selectedShipping[sellerId] === option.id;
                   return (
@@ -114,11 +114,9 @@ export function ShippingStep({
                           </Text>
                         ) : (
                           <Text style={[styles.optionPrice, { color: colors.text }]}>
-                            {option.amount == null
-                              ? "Precio por confirmar"
-                              : option.amount === 0
-                                ? "Gratis"
-                                : formatPrice(option.amount, currencyCode)}
+                            {option.amount === 0
+                              ? "Gratis"
+                              : formatPrice(option.amount, currencyCode)}
                             {option.delivery_detail ? ` · ${option.delivery_detail}` : ""}
                           </Text>
                         )}

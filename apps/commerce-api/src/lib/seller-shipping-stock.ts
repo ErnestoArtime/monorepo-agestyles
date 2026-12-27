@@ -31,7 +31,14 @@ export function confirmsSellerShippingStock(
   for (const line of sellerLines) {
     const { offer } = line;
     const quantity = Number(line.quantity);
-    if (!offer?.inventory_items || !Number.isInteger(quantity) || quantity < 1) return false;
+    if (!offer?.inventory_items?.length || !Number.isInteger(quantity) || quantity < 1)
+      return false;
+    if (
+      offer.inventory_item_link?.some(
+        (link) => !offer.inventory_items?.some((item) => item.id === link.inventory_item_id),
+      )
+    )
+      return false;
     for (const item of offer.inventory_items) {
       if (item.requires_shipping === false) continue;
       const level = item.location_levels?.find((level) => level.location_id === locationId);
@@ -39,7 +46,14 @@ export function confirmsSellerShippingStock(
         offer.inventory_item_link?.find((link) => link.inventory_item_id === item.id)
           ?.required_quantity,
       );
-      if (!level || item.requires_shipping !== true || !Number.isInteger(units) || units < 1) {
+      if (
+        level?.stocked_quantity == null ||
+        level.reserved_quantity == null ||
+        Number(level.reserved_quantity) < 0 ||
+        item.requires_shipping !== true ||
+        !Number.isInteger(units) ||
+        units < 1
+      ) {
         return false;
       }
       const available =

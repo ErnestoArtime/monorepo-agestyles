@@ -1,6 +1,10 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { shippingOptionAvailable, shippingPlan } from "../src/lib/shipping-plan.ts";
+import {
+  shippingOptionAvailable,
+  shippingPlan,
+  shippingMatches,
+} from "../src/lib/shipping-plan.ts";
 
 const selected = { a: "a-pickup", b: "b-delivery" };
 const quote = {
@@ -62,4 +66,27 @@ test("a current priced option with insufficient inventory blocks every seller be
     ),
     ["a-pickup", "b-pickup"],
   );
+});
+
+test("a missing or invalid tariff blocks checkout, while free pickup is valid", () => {
+  for (const amount of [null, undefined, -1, NaN, Infinity]) {
+    assert.equal(shippingOptionAvailable({ id: "delivery", amount }), false);
+  }
+  assert.equal(shippingOptionAvailable({ id: "pickup", amount: 0 }), true);
+  assert.equal(
+    shippingPlan({ ...quote, options: { a: quote.options.a, b: quote.options.a } }, quote.key, 1, {
+      a: "a-pickup",
+      b: "a-pickup",
+    }),
+    null,
+  );
+});
+test("shipping cannot be changed or repriced without a new confirmation", () => {
+  const plan = shippingPlan(quote, quote.key, 1, selected)!;
+  const pickup = { shipping_option_id: "a-pickup", amount: 0 };
+  const delivery = { shipping_option_id: "b-delivery", amount: 20 };
+  assert.equal(shippingMatches(plan, [delivery, pickup]), true);
+  assert.equal(shippingMatches(plan, [pickup]), false);
+  assert.equal(shippingMatches(plan, [pickup, { ...delivery, amount: 30 }]), false);
+  assert.equal(shippingMatches(plan, [delivery, delivery]), false);
 });

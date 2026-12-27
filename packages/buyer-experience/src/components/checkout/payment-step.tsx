@@ -132,7 +132,7 @@ export function PaymentStep({
             title="Realizar pedido"
             onPress={onPlaceOrder}
             loading={loading}
-            disabled={!selectedPaymentProvider}
+            disabled={failed || !paymentProviders.some(({ id }) => id === selectedPaymentProvider)}
             style={styles.halfButton}
           />
         </View>

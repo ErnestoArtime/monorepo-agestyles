@@ -1,6 +1,10 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { checkoutAmounts } from "../src/lib/checkout-summary.ts";
+import {
+  checkoutAmounts,
+  checkoutSnapshot,
+  appliedCouponCode,
+} from "../src/lib/checkout-summary.ts";
 
 const cart = { item_subtotal: 100, shipping_total: 20, total: 120 };
 
@@ -38,4 +42,28 @@ test("uses server totals after shipping, including free pickup", () => {
     shipping: 0,
     total: 92,
   });
+});
+
+test("payment requires the same quantities, prices, discounts, contact and totals seen at checkout", () => {
+  const first = { id: "a", quantity: 1, unit_price: 50 };
+  const second = { id: "b", quantity: 2, unit_price: 25 };
+  const current = { ...cart, items: [first, second], shipping_address: { city: "Playa" } };
+  const snapshot = (changes = {}) => checkoutSnapshot({ ...current, ...changes } as never);
+  assert.equal(snapshot(), snapshot({ items: [second, first] }));
+  for (const changes of [
+    { items: [{ ...first, unit_price: 49 }, second] },
+    { items: [{ ...first, quantity: 2 }, second] },
+    { total: 130 },
+    { shipping_total: 30 },
+    { promotions: [{ code: "a~JULIO" }] },
+    { shipping_address: { city: "Cerro" } },
+    { billing_address: { first_name: "Ana" } },
+  ])
+    assert.notEqual(snapshot(), snapshot(changes));
+});
+
+test("automatic promotions never hide the coupon entry or a store coupon", () => {
+  const automatic = { code: "SALE", is_automatic: true };
+  assert.equal(appliedCouponCode([automatic]), null);
+  assert.equal(appliedCouponCode([automatic, { code: "store~HOLA5" }]), "HOLA5");
 });

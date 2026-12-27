@@ -6,7 +6,14 @@ export type QuoteOption = {
 };
 
 export function shippingOptionAvailable(option: QuoteOption) {
-  return !option.delivery_unavailable && option.insufficient_inventory !== true;
+  return (
+    !!option.id &&
+    typeof option.amount === "number" &&
+    Number.isFinite(option.amount) &&
+    option.amount >= 0 &&
+    !option.delivery_unavailable &&
+    option.insufficient_inventory !== true
+  );
 }
 
 export function shippingPlan(
@@ -31,8 +38,23 @@ export function shippingPlan(
     const option = Array.isArray(options)
       ? options.find((item) => item.id === selected[sellerId] && shippingOptionAvailable(item))
       : undefined;
-    if (!option) return null;
+    if (!option || plan.some((selected) => selected.id === option.id)) return null;
     plan.push(option);
   }
   return plan;
+}
+
+/** The charged methods must match every selection, including zero-price pickup. */
+export function shippingMatches(
+  plan: QuoteOption[],
+  methods?: { shipping_option_id?: string | null; amount?: number | null }[] | null,
+) {
+  return (
+    methods?.length === plan.length &&
+    plan.every((option) =>
+      methods.some(
+        (method) => method.shipping_option_id === option.id && method.amount === option.amount,
+      ),
+    )
+  );
 }

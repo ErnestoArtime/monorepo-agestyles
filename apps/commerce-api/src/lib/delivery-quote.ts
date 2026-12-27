@@ -37,11 +37,13 @@ export async function quoteFromLocation(input: {
   const store = input.locationId ? input.delivery?.by_location[input.locationId] : undefined;
   if (!store) return { ok: false, reason: "no_price" };
   const { quoteDelivery, validPoint } = await loadDeliveryRules();
-  const fixed = Number(input.optionData?.fixed_amount);
+  const raw = input.optionData?.fixed_amount;
+  const fixed =
+    typeof raw === "number" || (typeof raw === "string" && raw.trim()) ? Number(raw) : NaN;
   return quoteDelivery({
     mode: store.mode,
     tariff: store.tariff,
-    fixedAmount: Number.isFinite(fixed) ? fixed : null,
+    fixedAmount: Number.isFinite(fixed) && fixed >= 0 ? fixed : null,
     municipality: input.address?.city,
     destination: validPoint(input.address?.metadata?.location),
     origin: store.origin,

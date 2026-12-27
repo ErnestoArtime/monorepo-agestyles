@@ -160,3 +160,45 @@ test("completed carts never return as active and restoring the catalog does not 
   assert.equal(values.has("buyer.cart"), false);
   assert.equal(calls.length, 1);
 });
+
+test("simultaneous initial loads and taps share one cart and one accepted addition", async () => {
+  const cart = { id: "cart_a" };
+  const once = { ...cart, items: [{ quantity: 1 }] };
+  const twice = { ...cart, items: [{ quantity: 2 }] };
+  const { feature, calls } = createFixture([{ cart }, { cart: once }, { cart: twice }]);
+  assert.deepEqual(
+    await Promise.all([feature.loadOrCreate("region"), feature.loadOrCreate("region")]),
+    [cart, cart],
+  );
+  const add = () => feature.addOffer(cart.id, "offer_a", 1);
+  assert.deepEqual(await Promise.all([add(), add()]), [once, once]);
+  assert.deepEqual(await add(), twice);
+  assert.equal(calls.length, 3);
+});
+
+test("a rejected addition can be retried and a delete without parent refreshes the same cart", async () => {
+  const cart = { id: "cart_a", items: [{ id: "other" }] };
+  const { feature, calls } = createFixture([new Error("stock"), { cart }, {}, { cart }]);
+  const add = () => feature.addOffer(cart.id, "offer_a", 1);
+  await assert.rejects(add(), /stock/);
+  assert.deepEqual(await add(), cart);
+  assert.deepEqual(await feature.removeItem(cart.id, "line"), cart);
+  assert.equal(calls[3]?.path, "/store/carts/cart_a");
+});
+
+test("a late restore cannot return a previous session cart", async () => {
+  const { feature, values } = createFixture([{ cart: { id: "old" } }], { "buyer.cart": "old" });
+  const result = feature.restore();
+  values.set("buyer.cart", "new");
+  await assert.rejects(result, /ha cambiado/);
+  assert.equal(values.get("buyer.cart"), "new");
+});
+
+test("loading during checkout cleanup joins the replacement and never revives the old cart", async () => {
+  const cart = { id: "fresh" };
+  const { feature, values, calls } = createFixture([{ cart }], { "buyer.cart": "old" });
+  const result = await Promise.all([feature.clear("region"), feature.loadOrCreate("region")]);
+  assert.deepEqual(result, [cart, cart]);
+  assert.equal(values.get("buyer.cart"), "fresh");
+  assert.equal(calls.length, 1);
+});

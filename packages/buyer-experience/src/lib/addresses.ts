@@ -8,7 +8,7 @@ import type { HttpTypes } from "@medusajs/types";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { sdk } from "../config";
 import { useCustomer } from "../context/customer-context";
-import { validPhone } from "./delivery-validation";
+import { sameContactAddress, validPhone } from "./delivery-validation";
 
 /** The address shape the checkout and «Mi cuenta» forms work with. */
 export type AddressFields = {
@@ -78,18 +78,17 @@ export function missingAddressField(fields: AddressFields): string | null {
   return null;
 }
 
-const same = (a: string, b?: string | null) =>
-  a.trim().toLowerCase() === (b ?? "").trim().toLowerCase();
-
-/** Whether these fields are already one of the saved addresses (to not save twice). */
+/** A new recipient or map point changes the address even on the same street. */
 export function isSaved(fields: AddressFields, saved: SavedAddress[]) {
-  return saved.some(
-    (item) =>
-      same(fields.address, item.address_1) &&
-      same(fields.city, item.city) &&
-      same(fields.firstName, item.first_name) &&
-      same(fields.phone, item.phone),
-  );
+  const address = savedFromFields(fields);
+  return saved.some((item) => {
+    const location = validPoint(item.metadata?.location);
+    return (
+      sameContactAddress(address, item) &&
+      fields.location?.lat === location?.lat &&
+      fields.location?.lng === location?.lng
+    );
+  });
 }
 
 /** The signed-in customer's delivery addresses, default first. Empty when signed out. */

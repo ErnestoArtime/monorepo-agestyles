@@ -60,7 +60,7 @@ assert.equal(validatePaymentMethod("cash"), "cash");
 assert.equal(validateCurrency("usd"), "usd");
 assert.equal(validateRejectionReason("  Sin comprobante  "), "Sin comprobante");
 
-const invalidInputs: Array<[string, Record<string, unknown>]> = [
+const invalidInputs: [string, Record<string, unknown>][] = [
   ["missing order", { ...base, order_id: "" }],
   ["zero amount", { ...base, amount: 0 }],
   ["negative amount", { ...base, amount: -1 }],
@@ -135,6 +135,20 @@ assert.throws(
   "a proof in another currency is rejected",
 );
 
+assert.throws(() => validateRejectionReason("\u200B\u200B\u200B"), ManualPaymentValidationError);
+assert.throws(() => validateRejectionReason("A\u200BB"), ManualPaymentValidationError);
+assert.equal(validateRejectionReason("  No se lee  "), "No se lee");
+for (const check of [assertPaymentMatchesOrder, assertPaymentWithinOrder]) {
+  for (const total of [NaN, Infinity, "n/a", -1, 0]) {
+    assert.throws(() => check(base, { total, currency_code: "eur" }), ManualPaymentValidationError);
+  }
+  for (const amount of [49.901, -1, 0, NaN, Infinity, 1e20]) {
+    assert.throws(
+      () => check({ ...base, amount }, { total: 49.9, currency_code: "eur" }),
+      ManualPaymentValidationError,
+    );
+  }
+}
 console.log(
   "PASS: manual payment input bounds, method/currency/amount rules and order reconciliation",
 );

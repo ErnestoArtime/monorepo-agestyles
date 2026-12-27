@@ -54,7 +54,7 @@ type Graph = {
     entity: string;
     fields: string[];
     filters?: Record<string, unknown>;
-    pagination?: { take?: number };
+    pagination?: { take?: number; skip?: number; order?: Record<string, "ASC" | "DESC"> };
   }): Promise<{ data: Row[] }>;
 };
 const graphOf = (scope: Scope) =>
@@ -219,7 +219,7 @@ async function syncScope(scope: Scope, sellerId: string, promotionId: string) {
   const rule = (data[0]?.application_method?.target_rules as Row[] | undefined)?.find(
     (entry) => entry.attribute === OFFER_ATTRIBUTE,
   );
-  if (!rule) return;
+  if (!rule || !offers.length) throw invalid("El cupón no tiene productos disponibles.");
   const current = new Set((rule.values as Row[]).map((value) => value.value as string));
   if (current.size === offers.length && offers.every((id) => current.has(id))) return;
   await batchPromotionRulesWorkflow(scope as MedusaContainer).run({
@@ -231,19 +231,35 @@ async function syncScope(scope: Scope, sellerId: string, promotionId: string) {
   });
 }
 
-type CartLine = { quantity: number; unit_price: number; offer_id: string | null };
+type CouponCart = {
+  customer_id?: string | null;
+  customer?: { id?: string } | null;
+  email?: string | null;
+  completed_at?: unknown;
+  promotions?: { id?: string; code?: string | null; is_automatic?: boolean | null }[];
+  items?: {
+    quantity: number;
+    unit_price: number;
+    offer?: { seller_id?: string } | null;
+    adjustments?: { code?: string | null; promotion_id?: string | null }[];
+  }[];
+};
 
 async function readCart(scope: Scope, cartId: string, actorId: string | null) {
   const { data } = await graphOf(scope).graph({
     entity: "cart",
     fields: [
       "id",
+      "completed_at",
       "customer_id",
       "customer.has_account",
       "email",
       "items.quantity",
       "items.unit_price",
-      "items.metadata",
+      "items.offer.seller_id",
+      "promotions.id",
+      "promotions.code",
+      "promotions.is_automatic",
     ],
     filters: { id: cartId },
   });
@@ -256,34 +272,76 @@ async function readCart(scope: Scope, cartId: string, actorId: string | null) {
   ) {
     throw new MedusaError(MedusaError.Types.NOT_FOUND, "Cart not found.");
   }
-  const lines: CartLine[] = ((cart.items as Row[]) ?? []).map((item) => ({
-    quantity: Number(item.quantity ?? 0),
-    unit_price: Number(item.unit_price ?? 0),
-    offer_id: typeof item.metadata?.offer_id === "string" ? item.metadata.offer_id : null,
-  }));
-  return { cart, lines };
+  if (cart.completed_at) throw invalid("El carrito ya tiene un pedido.");
+  return cart as CouponCart;
 }
 
-async function buyerUses(scope: Scope, cart: Row, stored: string): Promise<number> {
-  const filters = cart.customer_id
-    ? { customer_id: cart.customer_id }
+async function buyerUses(
+  scope: Scope,
+  cart: CouponCart,
+  stored: string,
+  limit: number,
+): Promise<number> {
+  const customerId = cart.customer_id ?? cart.customer?.id;
+  const filters = customerId
+    ? { customer_id: customerId }
     : cart.email
       ? { email: cart.email }
       : null;
   if (!filters) return 0;
-  const { data } = await graphOf(scope).graph({
-    entity: "order",
-    fields: ["id", "status", "items.adjustments.code"],
-    filters,
-    pagination: { take: 500 },
+  let uses = 0;
+  const take = 100;
+  for (let skip = 0; ; skip += take) {
+    const { data } = await graphOf(scope).graph({
+      entity: "order",
+      fields: ["id", "status", "items.adjustments.code"],
+      filters,
+      pagination: { take, skip, order: { id: "ASC" } },
+    });
+    uses += data.filter(
+      (order) =>
+        order.status !== "canceled" &&
+        ((order.items as Row[]) ?? []).some((item) =>
+          ((item.adjustments as Row[]) ?? []).some((adjustment) => adjustment.code === stored),
+        ),
+    ).length;
+    if (uses >= limit || data.length < take) return uses;
+  }
+}
+
+async function couponProblem(
+  scope: Scope,
+  cart: CouponCart,
+  sellerId: string,
+  record: CouponRecord,
+  stored: string,
+) {
+  const { checkCoupon } = await loadRules();
+  const subtotal = (cart.items ?? [])
+    .filter((line) => line.offer?.seller_id === sellerId)
+    .reduce((sum, line) => sum + Number(line.unit_price) * Number(line.quantity), 0);
+  const {
+    data: [promotion],
+  } = await graphOf(scope).graph({
+    entity: "promotion",
+    fields: ["id", "used", "status", "code"],
+    filters: { id: record.promotion_id },
   });
-  return data.filter(
-    (order) =>
-      order.status !== "canceled" &&
-      ((order.items as Row[]) ?? []).some((item) =>
-        ((item.adjustments as Row[]) ?? []).some((adjustment) => adjustment.code === stored),
-      ),
-  ).length;
+  if (
+    !Number.isFinite(subtotal) ||
+    !promotion ||
+    promotion.code !== stored ||
+    promotion.status !== PromotionStatus.ACTIVE
+  ) {
+    return "El cupón ya no está disponible.";
+  }
+  const verdict = checkCoupon(record, {
+    now: new Date(),
+    subtotal: Math.round(subtotal * 100) / 100,
+    total_uses: Number(promotion.used ?? 0),
+    buyer_uses: await buyerUses(scope, cart, stored, record.per_buyer),
+  });
+  return verdict.ok ? null : verdict.message;
 }
 
 /**
@@ -295,45 +353,23 @@ export async function applyCoupon(
   input: { cart_id: unknown; code: unknown },
   actorId: string | null,
 ) {
-  const { normalizeCouponCode, storedCouponCode, checkCoupon, couponLabel } = await loadRules();
+  const { normalizeCouponCode, storedCouponCode, couponLabel } = await loadRules();
   if (typeof input.cart_id !== "string" || !input.cart_id) throw invalid("Falta el carrito.");
-  const { cart, lines } = await readCart(scope, input.cart_id, actorId);
+  const cart = await readCart(scope, input.cart_id, actorId);
   const code = await guard(() => normalizeCouponCode(input.code));
 
-  const offerIds = [...new Set(lines.map((line) => line.offer_id).filter(Boolean))] as string[];
-  const { data: offers } = offerIds.length
-    ? await graphOf(scope).graph({
-        entity: "offer",
-        fields: ["id", "seller_id"],
-        filters: { id: offerIds },
-      })
-    : { data: [] as Row[] };
-  const sellerOf = new Map(offers.map((offer) => [offer.id as string, offer.seller_id as string]));
-
-  for (const sellerId of new Set(sellerOf.values())) {
+  const sellers = new Set((cart.items ?? []).map((line) => line.offer?.seller_id));
+  for (const sellerId of sellers) {
+    if (!sellerId) continue;
     // A store whose plan no longer has coupons keeps them saved, but they stop applying.
     const seller = await findSeller(scope, sellerId);
     if (!(await sellerHasModule(scope, seller, "coupons"))) continue;
     const record = recordsOf(seller).find((entry) => entry.code === code && entry.active);
     if (!record) continue;
 
-    const subtotal = lines
-      .filter((line) => line.offer_id && sellerOf.get(line.offer_id) === sellerId)
-      .reduce((sum, line) => sum + line.unit_price * line.quantity, 0);
     const stored = storedCouponCode(storeKey(sellerId), code);
-    const { data: promotions } = await graphOf(scope).graph({
-      entity: "promotion",
-      fields: ["id", "used"],
-      filters: { id: record.promotion_id },
-    });
-    const verdict = checkCoupon(record, {
-      now: new Date(),
-      subtotal,
-      total_uses: Number(promotions[0]?.used ?? 0),
-      buyer_uses: await buyerUses(scope, cart, stored),
-    });
-    if (!verdict.ok) throw invalid(verdict.message);
-
+    const problem = await couponProblem(scope, cart, sellerId, record, stored);
+    if (problem) throw invalid(problem);
     await syncScope(scope, sellerId, record.promotion_id);
     await updateCartSellerPromotionsWorkflow(scope as MedusaContainer).run({
       input: {
@@ -348,81 +384,72 @@ export async function applyCoupon(
   throw invalid("Ese cupón no existe o no es de ninguna tienda de tu carrito.");
 }
 
-/**
- * Coupons already in the cart that no longer meet their own rules: Medusa keeps discounting after
- * products are taken out below the minimum, or the coupon ends or is paused (AG-203).
- */
-export async function brokenCoupons(scope: Scope, cartId: string) {
-  const { data } = await graphOf(scope).graph({
-    entity: "cart",
-    fields: [
-      "id",
-      "completed_at",
-      "customer_id",
-      "email",
-      "items.quantity",
-      "items.unit_price",
-      "items.metadata",
-      "promotions.id",
-      "promotions.code",
-    ],
-    filters: { id: cartId },
-  });
-  const cart = data[0];
-  const promotions = ((cart?.promotions as Row[]) ?? []).filter(Boolean);
-  // A completed cart is asked about again when its answer was lost: its coupon was already used.
-  if (!cart || cart.completed_at || !promotions.length) return [];
-  const { checkCoupon } = await loadRules();
-  const items = (cart.items as Row[]) ?? [];
-  const offerIds = [
-    ...new Set(items.map((item) => item.metadata?.offer_id).filter((id) => typeof id === "string")),
-  ];
-  const { data: offers } = offerIds.length
-    ? await graphOf(scope).graph({
-        entity: "offer",
-        fields: ["id", "seller_id"],
-        filters: { id: offerIds },
-      })
-    : { data: [] as Row[] };
-  const sellerOf = new Map(offers.map((offer) => [offer.id as string, offer.seller_id as string]));
+/** The cart route has promotion codes. Mercur 2.4.1 passes IDs and line adjustments to its
+ * validate hook. Check both so a linked coupon without a current adjustment is still reviewed. */
+export async function brokenCoupons(scope: Scope, cart: CouponCart) {
   const broken: { stored: string; code: string; message: string }[] = [];
-  for (const sellerId of new Set(sellerOf.values())) {
-    const records = recordsOf(await findSeller(scope, sellerId));
-    for (const promotion of promotions) {
-      const record = records.find((entry) => entry.promotion_id === promotion.id);
-      if (!record) continue;
-      const { data: used } = await graphOf(scope).graph({
-        entity: "promotion",
-        fields: ["id", "used"],
-        filters: { id: record.promotion_id },
-      });
-      const verdict = checkCoupon(record, {
-        now: new Date(),
-        subtotal: items
-          .filter((item) => sellerOf.get(item.metadata?.offer_id) === sellerId)
-          .reduce(
-            (sum, item) => sum + Number(item.unit_price ?? 0) * Number(item.quantity ?? 0),
-            0,
-          ),
-        total_uses: Number(used[0]?.used ?? 0),
-        buyer_uses: await buyerUses(scope, cart, promotion.code as string),
-      });
-      if (!verdict.ok || !record.active)
-        broken.push({
-          stored: promotion.code as string,
-          code: record.code,
-          message: verdict.ok ? "La tienda ha pausado este cupón." : verdict.message,
-        });
+  if (cart.completed_at) return broken;
+  const coupons = new Map<string, string>();
+  for (const line of cart.items ?? []) {
+    for (const { code, promotion_id } of line.adjustments ?? []) {
+      if (!code?.includes("~")) continue;
+      const sellerId = line.offer?.seller_id;
+      if (!sellerId || !promotion_id || !code.startsWith(storeKey(sellerId) + "~")) {
+        throw invalid("El cupón no corresponde a esta tienda. Quítalo del carrito para continuar.");
+      }
+      coupons.set(promotion_id, code);
+    }
+  }
+  const missing: string[] = [];
+  for (const { id, code, is_automatic } of cart.promotions ?? []) {
+    if (!id || is_automatic || coupons.has(id)) continue;
+    if (!code) missing.push(id);
+    else if (code.includes("~")) coupons.set(id, code);
+  }
+  if (missing.length) {
+    const { data } = await graphOf(scope).graph({
+      entity: "promotion",
+      fields: ["id", "code", "is_automatic"],
+      filters: { id: missing },
+    });
+    for (const { id, code, is_automatic } of data) {
+      if (!is_automatic && code?.includes("~")) coupons.set(id, code);
+    }
+  }
+  const sellers = new Set((cart.items ?? []).map((line) => line.offer?.seller_id));
+  for (const [id, stored] of coupons) {
+    const [key, code] = stored.split("~");
+    const sellerId = [...sellers].find((seller) => seller && storeKey(seller) === key);
+    const seller = sellerId && (await findSeller(scope, sellerId));
+    const record =
+      seller && recordsOf(seller).find((entry) => entry.promotion_id === id && entry.code === code);
+    if (!sellerId || !seller || !record || !(await sellerHasModule(scope, seller, "coupons"))) {
+      broken.push({ stored, code, message: "El cupón ya no está disponible." });
+    } else if (!record.active) {
+      broken.push({ stored, code, message: "La tienda ha pausado este cupón." });
+    } else {
+      const message = await couponProblem(scope, cart, sellerId, record, stored);
+      if (message) broken.push({ stored, code, message });
     }
   }
   return broken;
 }
 
+/** Mercur holds the cart lock. A retry of a completed order must still return its order group. */
+export async function validateCheckoutCoupons(scope: Scope, cart: CouponCart) {
+  const [broken] = await brokenCoupons(scope, cart);
+  if (broken) {
+    throw invalid(
+      `El cupón ${broken.code} ya no se puede usar en esta compra. ${broken.message} Quítalo del carrito para continuar.`,
+    );
+  }
+}
+
 /** Takes off the cart the coupons that no longer apply and says why. */
 export async function recheckCoupons(scope: Scope, cartId: unknown, actorId: string | null) {
   if (typeof cartId !== "string" || !cartId) throw invalid("Falta el carrito.");
-  await readCart(scope, cartId, actorId);
-  const broken = await brokenCoupons(scope, cartId);
+  const cart = await readCart(scope, cartId, actorId);
+  const broken = await brokenCoupons(scope, cart);
   if (broken.length)
     await updateCartSellerPromotionsWorkflow(scope as MedusaContainer).run({
       input: {
@@ -438,12 +465,16 @@ export async function recheckCoupons(scope: Scope, cartId: unknown, actorId: str
 /** Takes every coupon off the cart. */
 export async function removeCoupons(scope: Scope, cartId: unknown, actorId: string | null) {
   if (typeof cartId !== "string" || !cartId) throw invalid("Falta el carrito.");
-  await readCart(scope, cartId, actorId);
+  const cart = await readCart(scope, cartId, actorId);
+  const codes = (cart.promotions ?? []).flatMap(({ code, is_automatic }) =>
+    !is_automatic && code?.includes("~") ? [code] : [],
+  );
+  if (!codes.length) return { applied: null };
   await updateCartSellerPromotionsWorkflow(scope as MedusaContainer).run({
     input: {
       cart_id: cartId,
-      promo_codes: [],
-      action: PromotionActions.REPLACE,
+      promo_codes: codes,
+      action: PromotionActions.REMOVE,
       force_refresh_payment_collection: true,
     },
   });

@@ -18,6 +18,7 @@ import React, {
   useCallback,
   useContext,
   useEffect,
+  useRef,
   useState,
 } from "react";
 import { useRegion } from "./region-context";
@@ -92,7 +93,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
   const [error, setError] = useState<string | null>(null);
   const { selectedRegion } = useRegion();
 
-  const loadCart = useCallback(async () => {
+  const load = useCallback(async () => {
     if (!selectedRegion) return null;
 
     try {
@@ -139,6 +140,15 @@ export function CartProvider({ children }: { children: ReactNode }) {
       setLoading(false);
     }
   }, [selectedRegion]);
+
+  // A concurrent load must also share the handoff, otherwise both copy the same lines.
+  const inFlight = useRef<ReturnType<typeof load> | null>(null);
+  const loadCart = useCallback(() => {
+    inFlight.current ??= load().finally(() => {
+      inFlight.current = null;
+    });
+    return inFlight.current;
+  }, [load]);
 
   // Load cart on mount
   useEffect(() => {

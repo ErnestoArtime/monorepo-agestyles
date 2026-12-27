@@ -1,7 +1,8 @@
 import { PurchaseTotal } from "../../../../components/purchase-total";
 import { ProductDetail } from "../../../../components/product-detail";
 import { CartItem } from "../../../../components/cart-item";
-import { CartCoupon, plainCouponCode } from "../../../../components/cart-coupon";
+import { appliedCouponCode } from "../../../../lib/checkout-summary";
+import { CartCoupon } from "../../../../components/cart-coupon";
 import { Loading } from "../../../../components/loading";
 import { useCart } from "../../../../context/cart-context";
 import { useCurrency } from "../../../../hooks/use-currency";
@@ -34,6 +35,7 @@ export default function CartScreen() {
   const router = useRouter();
   const { cart, updateItemQuantity, removeItem, loading, error, retryCart } = useCart();
   const money = useCurrency();
+  const [couponBusy, setCouponBusy] = React.useState(false);
 
   if (loading && !cart) return <Loading message="Cargando carrito…" />;
 
@@ -80,14 +82,12 @@ export default function CartScreen() {
     cup && platform
       ? rateSourceLine({ base_currency: "usd", currency_code: "cup", ...platform })
       : null;
-  const appliedCoupon = cart.promotions?.[0]?.code
-    ? plainCouponCode(cart.promotions[0].code)
-    : null;
+  const appliedCoupon = appliedCouponCode(cart.promotions);
   const units = cart.items.reduce((sum, item) => sum + item.quantity, 0);
 
   const breakdown = (
     <>
-      <CartCoupon appliedCode={appliedCoupon} />
+      <CartCoupon appliedCode={appliedCoupon} busy={couponBusy} setBusy={setCouponBusy} />
       <KeyValueRow label="Subtotal" value={formatPrice(cart.item_subtotal, currency)} />
       {cart.discount_total ? (
         <KeyValueRow label="Descuento" value={`-${formatPrice(cart.discount_total, currency)}`} />
@@ -181,6 +181,7 @@ export default function CartScreen() {
           />
           <Button
             title="Ir a pagar"
+            disabled={couponBusy}
             onPress={() => router.push(buyerHref("/checkout"))}
             loading={loading}
             style={styles.action}

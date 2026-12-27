@@ -59,7 +59,10 @@ export function validateAmount(value: unknown): number {
     fail("amount must be a positive finite number.");
   }
   // Two decimals: the API must not store sub-cent precision.
-  if (Math.round(amount * 100) / 100 !== amount) {
+  if (
+    !Number.isSafeInteger(Math.round(amount * 100)) ||
+    Math.round(amount * 100) / 100 !== amount
+  ) {
     fail("amount cannot have more than two decimals.");
   }
   return amount;
@@ -130,10 +133,12 @@ export function validateManualPaymentInput(raw: unknown): ManualPaymentInput {
 }
 
 export function validateRejectionReason(value: unknown): string {
-  if (typeof value !== "string" || value.trim().length < 3 || value.length > MAX_REJECTION_REASON) {
+  const reason =
+    typeof value === "string" ? value.replace(/[\u200B-\u200F\u2060\uFEFF]/g, "").trim() : "";
+  if (reason.length < 3 || reason.length > MAX_REJECTION_REASON) {
     fail(`A rejection reason of 3 to ${MAX_REJECTION_REASON} characters is required.`);
   }
-  return value.trim();
+  return reason;
 }
 
 /**
@@ -143,8 +148,9 @@ export function assertPaymentMatchesOrder(
   payment: { amount: number | string; currency_code: string },
   order: { total: number | string; currency_code: string },
 ): void {
-  const amount = Number(payment.amount);
+  const amount = validateAmount(Number(payment.amount));
   const total = Number(order.total);
+  if (!Number.isFinite(total) || total <= 0) fail("The order total is invalid.");
   if (payment.currency_code !== order.currency_code) {
     fail(
       `The proof currency ${payment.currency_code} does not match the order currency ${order.currency_code}.`,
@@ -163,8 +169,9 @@ export function assertPaymentWithinOrder(
   payment: { amount: number | string; currency_code: string },
   order: { total: number | string; currency_code: string },
 ): void {
-  const amount = Number(payment.amount);
+  const amount = validateAmount(Number(payment.amount));
   const total = Number(order.total);
+  if (!Number.isFinite(total) || total <= 0) fail("The order total is invalid.");
   if (payment.currency_code !== order.currency_code) {
     fail(
       `The proof currency ${payment.currency_code} does not match the order currency ${order.currency_code}.`,

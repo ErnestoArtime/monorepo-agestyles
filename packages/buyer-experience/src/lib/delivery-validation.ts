@@ -57,3 +57,28 @@ export function deliveryErrors(
         : undefined;
   return { first, emailError, shippingErrors, billingErrors };
 }
+
+type ContactAddress = {
+  first_name?: string | null;
+  last_name?: string | null;
+  address_1?: string | null;
+  city?: string | null;
+  postal_code?: string | null;
+  country_code?: string | null;
+  phone?: string | null;
+};
+
+export function sameContactAddress(a?: ContactAddress | null, b?: ContactAddress | null) {
+  const fields: (keyof ContactAddress)[] = [
+    "first_name",
+    "last_name",
+    "address_1",
+    "city",
+    "postal_code",
+    "country_code",
+    "phone",
+  ];
+  return fields.every(
+    (key) => (a?.[key] ?? "").trim().toLowerCase() === (b?.[key] ?? "").trim().toLowerCase(),
+  );
+}

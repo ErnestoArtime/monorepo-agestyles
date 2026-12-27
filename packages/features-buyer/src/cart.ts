@@ -26,7 +26,11 @@ export function createBuyerCartFeature(
     if (!saved) return null;
     try {
       const { cart } = await retrieveCart(client, saved);
-      if (!cart.completed_at) return cart;
+      if (!cart.completed_at) {
+        if ((await storage.getItem(storageKey)) !== saved)
+          throw new Error("El carrito ha cambiado. Vuelve a intentarlo.");
+        return cart;
+      }
     } catch (error) {
       const status = (error as { status?: number } | null)?.status;
       if (status !== 404 && status !== 410) throw error;
@@ -38,7 +42,18 @@ export function createBuyerCartFeature(
     return null;
   }
 
-  async function loadOrCreate(regionId: string): Promise<HttpTypes.StoreCart> {
+  // Mount, sign-in and the first tap on Add can all request a cart before storage is ready.
+  let loading: Promise<HttpTypes.StoreCart> | null = null;
+  let clearing: Promise<HttpTypes.StoreCart | null> | null = null;
+  function loadOrCreate(regionId: string): Promise<HttpTypes.StoreCart> {
+    if (clearing) return clearing.then((cart) => cart ?? loadOrCreate(regionId));
+    loading ??= load(regionId).finally(() => {
+      loading = null;
+    });
+    return loading;
+  }
+
+  async function load(regionId: string): Promise<HttpTypes.StoreCart> {
     const current = await restore();
     if (current) return current;
 
@@ -47,7 +62,16 @@ export function createBuyerCartFeature(
     return cart;
   }
 
-  async function clear(regionId?: string): Promise<HttpTypes.StoreCart | null> {
+  function clear(regionId?: string): Promise<HttpTypes.StoreCart | null> {
+    clearing ??= replace(regionId).finally(() => {
+      clearing = null;
+    });
+    return clearing;
+  }
+
+  async function replace(regionId?: string): Promise<HttpTypes.StoreCart | null> {
+    // A late creation must not overwrite the replacement cart.
+    await loading?.catch(() => undefined);
     await storage.removeItem(storageKey);
     if (!regionId) return null;
     const { cart } = await createCart(client, regionId);
@@ -55,17 +79,30 @@ export function createBuyerCartFeature(
     return cart;
   }
 
+  // Coalesce only identical taps while their request is still in flight.
+  const adding = new Map<string, Promise<HttpTypes.StoreCart>>();
+  function addOnce(cartId: string, offerId: string, quantity: number) {
+    const key = JSON.stringify([cartId, offerId, quantity]);
+    const pending = adding.get(key);
+    if (pending) return pending;
+    const request = addOffer(client, cartId, offerId, quantity)
+      .then(({ cart }) => cart)
+      .finally(() => adding.delete(key));
+    adding.set(key, request);
+    return request;
+  }
+
   return {
     restore,
     loadOrCreate,
     updateRegion: async (cartId: string, regionId: string) =>
       (await updateCartRegion(client, cartId, regionId)).cart,
-    addOffer: async (cartId: string, offerId: string, quantity: number) =>
-      (await addOffer(client, cartId, offerId, quantity)).cart,
+    addOffer: addOnce,
     updateItemQuantity: async (cartId: string, itemId: string, quantity: number) =>
       (await updateCartLineItem(client, cartId, itemId, quantity)).cart,
     removeItem: async (cartId: string, itemId: string) =>
-      (await deleteCartLineItem(client, cartId, itemId)).parent ?? null,
+      (await deleteCartLineItem(client, cartId, itemId)).parent ??
+      (await retrieveCart(client, cartId)).cart,
     refresh: async (cartId: string) => (await retrieveCart(client, cartId)).cart,
     transfer: async (cartId: string) => {
       const { cart } = await transferCart(client, cartId);

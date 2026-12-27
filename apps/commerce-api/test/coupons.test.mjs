@@ -1,6 +1,13 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { applyCoupon, removeCoupons, storeKey } from "../src/lib/coupons.ts";
+import {
+  applyCoupon,
+  brokenCoupons,
+  recheckCoupons,
+  removeCoupons,
+  storeKey,
+  validateCheckoutCoupons,
+} from "../src/lib/coupons.ts";
 
 /** Only the rejections run here: they happen before Medusa's workflows, which need a real API. */
 const record = (extra = {}) => ({
@@ -23,6 +30,9 @@ function scopeWith({
   lines,
   orders = [],
   used = 0,
+  completed_at = null,
+  status = "active",
+  promotions = [],
   customer_id = "cus_1",
   customer = { has_account: true },
 }) {
@@ -32,17 +42,31 @@ function scopeWith({
   };
   return {
     resolve: () => ({
-      graph: async ({ entity, filters }) => {
+      graph: async ({ entity, filters, pagination }) => {
         if (entity === "cart") {
-          return { data: [{ id: "cart_1", customer_id, customer, email: null, items: lines }] };
+          return {
+            data: [
+              {
+                id: "cart_1",
+                customer_id,
+                customer,
+                completed_at,
+                promotions,
+                email: null,
+                items: lines,
+              },
+            ],
+          };
         }
         if (entity === "offer") {
           const owner = { offer_a: "sel_shop", offer_b: "sel_other" };
           return { data: filters.id.map((id) => ({ id, seller_id: owner[id] })) };
         }
         if (entity === "seller") return { data: [sellers[filters.id]] };
-        if (entity === "promotion") return { data: [{ id: "promo_1", used }] };
-        if (entity === "order") return { data: orders };
+        if (entity === "promotion")
+          return { data: [{ id: "promo_1", used, status, code: stored }] };
+        if (entity === "order")
+          return { data: orders.slice(pagination.skip, pagination.skip + pagination.take) };
         return { data: [] };
       },
     }),
@@ -52,6 +76,7 @@ const line = (offer_id, unit_price, quantity = 1) => ({
   quantity,
   unit_price,
   metadata: { offer_id },
+  offer: { seller_id: offer_id === "offer_a" ? "sel_shop" : "sel_other" },
 });
 const apply = (scope, code = "hola5") => applyCoupon(scope, { cart_id: "cart_1", code }, "cus_1");
 const rejects = (promise, pattern) =>
@@ -112,6 +137,7 @@ test("coupon operations require the owner for an account cart", async () => {
       hiddenCart,
     );
     await assert.rejects(removeCoupons(scope, "cart_1", actorId), hiddenCart);
+    await assert.rejects(recheckCoupons(scope, "cart_1", actorId), hiddenCart);
   }
 });
 
@@ -131,4 +157,74 @@ test("guest carts with or without an email profile reach the coupon rules", asyn
       /no es de ninguna tienda/,
     );
   }
+});
+
+const discounted = (price, offer = "offer_a") => ({
+  ...line(offer, price),
+  adjustments: [{ code: stored, promotion_id: "promo_1" }],
+});
+const checkout = (items, scope = {}, cart = {}) =>
+  validateCheckoutCoupons(scopeWith(scope), { customer: { id: "cus_1" }, items, ...cart });
+
+test("checkout rechecks the issuing store minimum after changing quantities", async () => {
+  await rejects(checkout([discounted(12), line("offer_b", 100)]), /compra mínima/);
+  await checkout([discounted(12), discounted(8)]);
+  await rejects(checkout([discounted(30), discounted(10, "offer_b")]), /no corresponde/);
+});
+
+test("checkout rejects expired, inactive and exhausted coupons and checks the final buyer", async () => {
+  const items = [discounted(30)];
+  await rejects(
+    checkout(items, { coupons: [record({ ends_at: "2020-01-01T00:00:00.000Z" })] }),
+    /venció/,
+  );
+  await rejects(checkout(items, { status: "inactive" }), /disponible/);
+  await rejects(checkout(items, { coupons: [record({ active: false })] }), /pausado/);
+  await rejects(checkout(items, { coupons: [record({ max_uses: 1 })], used: 1 }), /agotó/);
+  const orders = [
+    ...Array(501).fill({ status: "completed", items: [] }),
+    { status: "completed", items },
+  ];
+  await rejects(checkout(items, { orders }), /Ya usaste/);
+  await rejects(
+    checkout(items, { orders }, { customer: null, email: "buyer@example.com" }),
+    /Ya usaste/,
+  );
+});
+
+test("ordinary promotions and retries of a completed order do not need coupon checks", async () => {
+  await checkout([{ adjustments: [{ code: "AUTOMATIC" }] }]);
+  await checkout([discounted(1)], {}, { completed_at: "2026-01-01" });
+  await rejects(apply(scopeWith({ completed_at: "2026-01-01", lines: [] })), /ya tiene/);
+  await rejects(
+    removeCoupons(scopeWith({ completed_at: "2026-01-01", lines: [] }), "cart_1", "cus_1"),
+    /ya tiene/,
+  );
+});
+
+test("removing a coupon leaves ordinary and automatic promotions untouched", async () => {
+  const promotions = [{ code: "SALE" }, { code: "SALE~AUTO", is_automatic: true }];
+  assert.deepEqual(await removeCoupons(scopeWith({ lines: [], promotions }), "cart_1", "cus_1"), {
+    applied: null,
+  });
+});
+
+test("cart edits and checkout check linked coupons even when the discount line disappears", async () => {
+  const promotions = [{ id: "promo_1", code: stored }];
+  const scope = scopeWith({ lines: [line("offer_a", 20)], promotions });
+  const items = [line("offer_a", 12), line("offer_b", 100)];
+  const [broken] = await brokenCoupons(scope, { items, promotions });
+  assert.equal(broken.code, "HOLA5");
+  assert.match(broken.message, /compra mínima/);
+  await rejects(checkout(items, {}, { promotions: [{ id: "promo_1" }] }), /compra mínima/);
+  assert.deepEqual(await recheckCoupons(scope, "cart_1", "cus_1"), { removed: [] });
+  const removedStore = await brokenCoupons(scope, { items: [line("offer_b", 100)], promotions });
+  assert.equal(removedStore[0].stored, stored);
+  assert.deepEqual(
+    await brokenCoupons(scope, {
+      items,
+      promotions: [{ id: "promo_1", code: stored, is_automatic: true }],
+    }),
+    [],
+  );
 });

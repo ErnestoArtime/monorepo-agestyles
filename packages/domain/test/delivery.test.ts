@@ -135,3 +135,26 @@ console.log("PASS: tarifas de entrega por municipio y distancia");
     /entre 0 y/,
   );
 }
+
+for (const value of ["   ", false, [], {}]) {
+  assert.equal(validPoint({ lat: value, lng: "-82" }), null);
+  assert.equal(validPoint({ lat: 23, lng: value }), null);
+}
+invalid(
+  () => parseDeliverySettings({ mode: "municipality", municipality_fees: { Playa: "  " } }),
+  /al menos un municipio/,
+);
+assert.deepEqual(
+  quoteDelivery({
+    ...base,
+    mode: "distance",
+    tariff: DEFAULT_DELIVERY_SETTINGS,
+    origin: capitol,
+    destination: miramar,
+  }),
+  { ok: false, reason: "no_price" },
+);
+assert.deepEqual(quoteDelivery({ ...base, mode: "fixed", fixedAmount: -1 }), {
+  ok: false,
+  reason: "no_price",
+});

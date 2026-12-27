@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { deliveryErrors } from "../src/lib/delivery-validation.ts";
+import { sameContactAddress, deliveryErrors } from "../src/lib/delivery-validation.ts";
 
 const address = {
   firstName: "Ana",
@@ -42,4 +42,18 @@ test("focuses the first unresolved delivery field, then the separate billing fie
     deliveryErrors(" ana@example.test ", address, billing, true, municipality).first,
     undefined,
   );
+});
+
+test("same street can have distinct recipients, billing phones or postal codes", () => {
+  const home = {
+    first_name: "Ana",
+    last_name: "Sol",
+    address_1: "Calle 1",
+    city: "Playa",
+    phone: "123",
+  };
+  assert.ok(sameContactAddress(home, { ...home, first_name: " ana ", postal_code: null }));
+  for (const changes of [{ last_name: "Vega" }, { phone: "456" }, { postal_code: "100" }]) {
+    assert.equal(sameContactAddress(home, { ...home, ...changes }), false);
+  }
 });
