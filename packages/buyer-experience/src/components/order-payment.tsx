@@ -19,6 +19,7 @@ import { sdk } from "../config";
 import { Colors } from "../constants/theme";
 import { useColorScheme } from "../hooks/use-color-scheme";
 import { formatPrice } from "../lib/format-price";
+import { preparePaymentProof } from "../lib/order-payment";
 
 type Order = BuyerOrderGroupDetail["orders"][number];
 
@@ -156,19 +157,12 @@ export function OrderPayment({
   }
 
   async function sendProof() {
-    if (!maySend || submitting.current) return;
+    if (!maySend || submitting.current || choosing) return;
     // What is missing is said under the button, where the keyboard is.
     Keyboard.dismiss();
-    if (!reference.trim()) {
-      setError(
-        method === "cash"
-          ? "Escribe a quién pagaste y cuándo."
-          : "Escribe la referencia que te dio el banco o la tienda.",
-      );
-      return;
-    }
-    if (!attachment) {
-      setError("Adjunta una imagen del comprobante.");
+    const body = preparePaymentProof(order, settlement, method, reference, attachment?.image);
+    if ("error" in body) {
+      setError(body.error);
       return;
     }
 
@@ -176,15 +170,7 @@ export function OrderPayment({
     setSending(true);
     setError("");
     try {
-      const { manual_payment } = await submitOrderPayment(sdk.client, order.id, {
-        reference: reference.trim(),
-        method,
-        amount: (
-          Math.round((settlement ? settlement.amount : Number(order.total)) * 100) / 100
-        ).toFixed(2),
-        currency_code: settlement ? "cup" : order.currency_code,
-        receipt_image_base64: attachment.image,
-      });
+      const { manual_payment } = await submitOrderPayment(sdk.client, order.id, body);
       setProofs((previous) => [manual_payment, ...(previous ?? [])]);
       setReference("");
       setAttachment(null);
@@ -281,7 +267,7 @@ export function OrderPayment({
         <>
           <Text style={{ color: colors.icon }}>
             {whatsapp
-              ? "Confirma con esta tienda cómo pagar. Después, adjunta aquí el comprobante del importe indicado."
+              ? "Acuerda con la tienda cómo pagar. Después de pagar el importe indicado, envía los datos del pago para su revisión."
               : "Esta tienda no tiene WhatsApp publicado. Acuerda cómo pagar directamente con ella antes de enviar el comprobante."}
           </Text>
           {whatsapp ? (
@@ -300,14 +286,19 @@ export function OrderPayment({
                 accessibilityLabel="Método de pago"
                 options={OPTIONS.map((option) => ({ ...option, disabled: sending }))}
                 value={method}
-                onChange={setMethod}
+                onChange={(value) => {
+                  setMethod(value);
+                  setError("");
+                }}
               />
               <Text style={{ color: colors.text }}>
                 {method === "cash" ? "A quién pagaste y cuándo" : "Referencia del pago"}
               </Text>
               <TextInput
                 ref={referenceInput}
-                accessibilityLabel="Referencia del pago"
+                accessibilityLabel={
+                  method === "cash" ? "A quién pagaste y cuándo" : "Referencia del pago"
+                }
                 style={[
                   styles.input,
                   {
@@ -328,7 +319,7 @@ export function OrderPayment({
               />
               <Text style={{ color: colors.icon }}>
                 {method === "cash"
-                  ? "Una foto del recibo o del pago: JPG, PNG o WebP de hasta 4 MB."
+                  ? "La foto del recibo es opcional. Administración revisará el pago. Si adjuntas una imagen, usa JPG, PNG o WebP de hasta 4 MB."
                   : "Imagen JPG, PNG o WebP de hasta 4 MB."}
               </Text>
               <Button
@@ -338,15 +329,24 @@ export function OrderPayment({
                 onPress={() => void pickImage()}
               />
               {attachment ? <Text style={{ color: colors.text }}>{attachment.name}</Text> : null}
+              {attachment && method === "cash" ? (
+                <Button
+                  title="Quitar imagen"
+                  variant="secondary"
+                  disabled={sending}
+                  onPress={() => setAttachment(null)}
+                />
+              ) : null}
               <Button
                 title="Enviar comprobante"
+                disabled={choosing}
                 loading={sending}
                 onPress={() => void sendProof()}
               />
             </>
           ) : (
             <Button
-              title={proof ? "Enviar otro comprobante" : "Adjuntar comprobante"}
+              title={proof ? "Enviar otro comprobante" : "Informar del pago"}
               onPress={() => setEditing(true)}
             />
           )}

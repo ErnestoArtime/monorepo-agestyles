@@ -2,6 +2,15 @@ import type { StoreClient } from "./transport";
 
 export type ManualPaymentMethod = "transfer" | "deposit" | "cash" | "other";
 
+export type ManualPaymentSubmission = {
+  amount: string;
+  currency_code: string;
+  reference: string;
+} & (
+  | { method: "cash"; receipt_image_base64?: string }
+  | { method: Exclude<ManualPaymentMethod, "cash">; receipt_image_base64: string }
+);
+
 export type ManualPaymentProof = {
   id: string;
   status: "pending" | "verified" | "rejected";
@@ -18,13 +27,7 @@ export function listOrderPayments(client: StoreClient, orderId: string) {
 export function submitOrderPayment(
   client: StoreClient,
   orderId: string,
-  body: {
-    amount: string;
-    currency_code: string;
-    method: ManualPaymentMethod;
-    reference: string;
-    receipt_image_base64: string;
-  },
+  body: ManualPaymentSubmission,
 ) {
   return client.fetch<{ manual_payment: ManualPaymentProof }>(orderPaymentsPath(orderId), {
     method: "POST",
