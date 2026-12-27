@@ -9,7 +9,7 @@ import { router, useLocalSearchParams } from "expo-router";
 import { Icon } from "@agestyles/icons";
 import { useBusiness } from "../../context/business-context";
 import { hasPermission, OperationList } from "../../components/operation-list";
-import { BottomSheet, Button, Card, SearchField, StatusBadge } from "@agestyles/ui-native";
+import { Reveal, BottomSheet, Button, Card, SearchField, StatusBadge } from "@agestyles/ui-native";
 import { useBusinessTheme } from "../../hooks/use-business-theme";
 import { productStatusLabel } from "../../lib/status-labels";
 import { ProductSheet, STATUS_TONE } from "../../components/product-sheet";

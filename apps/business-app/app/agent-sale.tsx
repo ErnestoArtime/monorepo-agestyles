@@ -21,6 +21,11 @@ type StoreOffer = {
 };
 type Line = { offerId: string; quantity: number; price: string };
 
+const titleOf = ({ title, variant }: StoreOffer) =>
+  [title || "Producto", variant && !/^default( variant)?$/i.test(variant) ? variant : null]
+    .filter(Boolean)
+    .join(" · ");
+
 export default function AgentSaleScreen() {
   const { seller } = useBusiness();
   return seller ? <SaleForm key={seller.id} /> : null;
@@ -90,12 +95,6 @@ function SaleForm() {
     void load();
   }, [load]);
 
-  const isDefault = (offer: StoreOffer) =>
-    !offer.variant || /^default( variant)?$/i.test(offer.variant);
-  const titleOf = (offer: StoreOffer) =>
-    [offer.title || "Producto", isDefault(offer) ? null : offer.variant]
-      .filter(Boolean)
-      .join(" · ");
   const stockOf = (offer?: StoreOffer) => offer?.available[locationId] ?? 0;
   const chosen = lines.flatMap((line) => {
     const offer = offers.find(({ id }) => id === line.offerId);
