@@ -38,6 +38,7 @@ Estados: `pendiente` · `en curso` · `bloqueada` · `hecha · revisión pendien
 
 | ID | Tarea | Responsable | Estado | Siguiente paso |
 |---|---|---|---|---|
+| AG-172 | Variantes, fotos y pedidos manuales de tienda | codex | en curso (27 dic 2026 UTC) | Negocio, cliente API, rutas y pruebas de pedidos. |
 | AG-171 | Fotos de modelo en las prendas con stock | codex | hecha · revisión cruzada pendiente | 48 borradores con portada original y segunda foto. Revisar estampados antes de publicar. Combinaciones aplazadas. |
 | AG-170 | Foto secundaria con modelo para Disappear | codex | hecha · revisión cruzada pendiente | API de vendedor confirma portada y modelo en orden, sin cambio de stock. |
 | AG-169 | Recuento físico de ropa con fotos por talla | codex | parcial · revisión cruzada pendiente | Stock en borrador verificado por API. Pendiente confirmar tonos, duplicados y cantidades sin cifra antes de publicar. |
