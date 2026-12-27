@@ -3501,3 +3501,26 @@ Android 14 (API 34) con las APK x86_64 de este código y API de laboratorio. Com
 - La ficha de Tienda distingue el fallo al consultar disponibilidad de un agotado. El cliente y la API comprueban que una tienda con avisos activos venda la variante solicitada. Se mantiene la posibilidad de cancelar solicitudes previas desde la ficha de una opción agotada. El trabajo de avisos usa el bloqueo por cliente de Medusa, comprueba cada solicitud antes de enviarla y continúa con las demás si alguna falla. La disponibilidad para notificar sigue siendo la de la variante en el mercado.
 - Pruebas locales con `node --test --test-concurrency=3 apps/{commerce-api,business-app}/test/*.test.mjs` (170), buyer-experience (47), api-client y restock-alerts. Tras el último ajuste pasaron otra vez las 16 pruebas específicas de catálogo y reposición. Pasaron typecheck de commerce-api, business-app, buyer-experience, api-client y restock-alerts, Prettier, ESLint y git diff --check. En la CI #655 pasó la prueba HTTP con dos tiendas y dos clientes. Sin despliegue, escrituras en producción ni prueba de recepción en un teléfono.
 - [CI #655 completa en verde](https://github.com/ErnestoArtime/monorepo-agestyles/actions/runs/52070103834). Pendiente revisión cruzada.
+
+## 27 dic 2026 — AG-186 y AG-195 a AG-201 (claude), sin publicar
+
+Recorrido de las dos apps con varios emuladores contra la API de laboratorio. Corregido y en `main`:
+
+- **AG-198.** Pedidos con dos productos de una tienda: Mercur 2.4.1 emparejaba línea y oferta por posición. Parche
+  `patches/@mercurjs__core@2.4.1.patch` ([motivo y vuelta atrás](design/AG-198-parche-mercur.md)). Consulta de solo
+  lectura en producción: 7 pedidos, ninguno afectado.
+- **AG-195.** `request_id` en `agent-sales` e `inventory-movements`: repetir un intento devuelve lo ya registrado.
+- **AG-196.** Sin servidor la sesión se conserva y se recupera sola; con 401 se cierra y se dice.
+- **AG-197.** `KeyboardArea` en `ui-native` (Android ya no encoge la ventana), errores visibles con el formulario
+  desplazado y pregunta antes de recargar con cambios sin guardar.
+- **AG-199.** Permisos de los roles de pedidos (`orders: edit`) y contabilidad (solo lectura). Contabilidad no se ha
+  probado en la app.
+- **AG-200.** `store/agestyles/order-status` para el historial; los avisos con `order_…` abren su compra.
+- **AG-201.** `admin/agestyles/product-changes/:id` enseña qué cambia, guarda el motivo y avisa a la tienda;
+  `admin/agestyles/order-payments`; confirmación al activar el mantenimiento (sin probar en pantalla).
+
+**Al publicar:** API con tres migraciones aditivas (`restock-alerts` 20261227120000, `inventory-movements`
+20261227150000, `sales-commissions` 20261227151000), las tres pasarelas, webs, OTA de Tienda y APK de Negocio 1.6.1.
+Las migraciones de módulos distintos no pueden llamarse igual: Medusa salta la segunda.
+
+**Pendiente de Ernesto:** imagen obligatoria al pagar en efectivo, exigir contacto para vender y borrar la cuenta.
