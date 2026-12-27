@@ -57,7 +57,7 @@ type StoreOffer = {
   product_id: string;
   variant_id: string;
   seller_id: string;
-  seller?: { id: string; name: string; metadata?: Record<string, unknown> | null } | null;
+  seller?: { id: string; name: string } | null;
   /** The store takes its orders by WhatsApp: nothing of it goes to the cart (AG-80). */
   catalog_only?: boolean;
   in_stock?: boolean;
@@ -201,7 +201,7 @@ function offerDetails(productOffers: StoreOffer[], soldOut: boolean, variantsCou
 }
 
 async function buildIndex(regionId: string, publishableKey: string): Promise<Index> {
-  const [products, offers] = await Promise.all([
+  const [products, offers, sellers] = await Promise.all([
     fetchAll<StoreProduct>("/store/products", "products", publishableKey, {
       region_id: regionId,
       fields:
@@ -211,7 +211,22 @@ async function buildIndex(regionId: string, publishableKey: string): Promise<Ind
       region_id: regionId,
       fields: "+in_stock,+calculated_price,*seller",
     }),
+    // The offers never say how their store sells, only the public list of stores does (AG-203).
+    fetchAll<{ id: string; metadata?: Record<string, unknown> | null }>(
+      "/store/sellers",
+      "sellers",
+      publishableKey,
+      { fields: "id,metadata" },
+    ).catch(() => []),
   ]);
+  const catalogOnly = new Set(
+    sellers
+      .filter(
+        ({ metadata }) =>
+          (metadata?.agestyles_sales as { mode?: string } | undefined)?.mode === "catalog_whatsapp",
+      )
+      .map(({ id }) => id),
+  );
   const available = new Map<string, StoreOffer[]>();
   const exhausted = new Map<string, StoreOffer[]>();
   for (const offer of offers) {
@@ -226,9 +241,7 @@ async function buildIndex(regionId: string, publishableKey: string): Promise<Ind
       variant_id: offer.variant_id,
       seller_id: offer.seller_id,
       seller: offer.seller ? { id: offer.seller.id, name: offer.seller.name } : null,
-      catalog_only:
-        (offer.seller?.metadata?.agestyles_sales as { mode?: string } | undefined)?.mode ===
-        "catalog_whatsapp",
+      catalog_only: catalogOnly.has(offer.seller_id),
       calculated_price: offer.calculated_price,
       prices: offer.prices?.slice(0, 1),
     });

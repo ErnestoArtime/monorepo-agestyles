@@ -15,6 +15,7 @@ import { AppState } from "react-native";
 import { keepTrying } from "@agestyles/api-client/keep-trying";
 import { useToast } from "@agestyles/ui-native";
 import { useCart } from "./cart-context";
+import { useFavorites } from "./favorites-context";
 
 type CustomerContextValue = {
   customer: HttpTypes.StoreCustomer | null;
@@ -91,6 +92,12 @@ export function CustomerProvider({ children }: { children: ReactNode }) {
       opened.remove();
     };
   }, [restore, unreachable]);
+
+  const { ready: favoritesReady, setOwner } = useFavorites();
+  useEffect(() => {
+    // Without connection it is not known who is there: the last person's stay.
+    if (favoritesReady && !loading && !unreachable) setOwner(customer?.id ?? null);
+  }, [customer?.id, favoritesReady, loading, setOwner, unreachable]);
 
   const checkSession = useCallback(async () => {
     await restore();

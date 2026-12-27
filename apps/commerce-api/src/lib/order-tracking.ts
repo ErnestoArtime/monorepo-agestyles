@@ -7,6 +7,7 @@ import type { OrderTracking } from "@agestyles/domain/tracking" with {
 type OrderDetail = {
   id: string;
   status?: string;
+  shipping_methods?: { name?: string | null }[] | null;
   items?: { id: string; title: string; quantity: number }[];
   fulfillments?: {
     id: string;
@@ -42,6 +43,7 @@ const fields = [
   "fulfillments.items.quantity",
   "fulfillments.labels.tracking_number",
   "fulfillments.labels.tracking_url",
+  "shipping_methods.name",
 ];
 
 /**
@@ -80,7 +82,7 @@ export async function customerTracking(
   scope: Pick<MedusaContainer, "resolve">,
   customerId: string,
   orderIds: string | string[],
-): Promise<OrderTracking[]> {
+): Promise<{ tracking: OrderTracking; pickup: boolean }[]> {
   const query = scope.resolve(ContainerRegistrationKeys.QUERY) as unknown as QueryGraph;
   const { data } = await query.graph({
     entity: "order",
@@ -88,8 +90,9 @@ export async function customerTracking(
     filters: { id: orderIds, is_draft_order: false, customer_id: customerId },
   });
   const { buildOrderTracking } = await loadTrackingRules();
-  return data.map((order) =>
-    buildOrderTracking({
+  return data.map((order) => ({
+    pickup: Boolean(order.shipping_methods?.some(({ name }) => /recogida/i.test(name ?? ""))),
+    tracking: buildOrderTracking({
       id: order.id,
       status: order.status,
       items: (order.items ?? []).map((item) => ({
@@ -117,5 +120,5 @@ export async function customerTracking(
           })),
         })),
     }),
-  );
+  }));
 }

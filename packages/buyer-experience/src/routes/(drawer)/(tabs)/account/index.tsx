@@ -14,8 +14,8 @@ import {
   SkeletonCards,
   SkeletonRows,
 } from "@agestyles/ui-native";
-import { router, useLocalSearchParams } from "expo-router";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { FormField } from "../../../../components/account/form-field";
 import { OrderGroupRow } from "../../../../components/account/order-group-row";
@@ -322,6 +322,13 @@ function SummarySection({
   const [attempt, retry] = useState(0);
   const [failed, setFailed] = useState(false);
   const [orders, setOrders] = useState<BuyerOrderGroup[] | null>(null);
+  const seen = useRef(false);
+  useFocusEffect(
+    useCallback(() => {
+      if (seen.current) retry((value) => value + 1);
+      seen.current = true;
+    }, []),
+  );
   useEffect(() => {
     let active = true;
     setFailed(false);

@@ -5,7 +5,7 @@ import { router } from "expo-router";
 import { StyleSheet, Text, View } from "react-native";
 import { buyerPath } from "../../config";
 import { formatPrice } from "../../lib/format-price";
-import { orderNumbers } from "../../lib/order-groups";
+import { activeTotal, orderNumbers } from "../../lib/order-groups";
 import { groupStatusView } from "../../lib/order-status";
 
 export function formatDate(value: string) {
@@ -23,7 +23,7 @@ export function OrderGroupRow({ group }: { group: BuyerOrderGroup }) {
   );
   return (
     <Card
-      accessibilityLabel={`${orderNumbers(group.orders)}, ${status.label}, ${formatPrice(group.total, currency)}`}
+      accessibilityLabel={`${orderNumbers(group.orders)}, ${status.label}, ${formatPrice(activeTotal(group), currency)}`}
       onPress={() =>
         router.push({
           pathname: buyerPath("/(drawer)/(tabs)/account/orders/[id]"),
@@ -38,14 +38,20 @@ export function OrderGroupRow({ group }: { group: BuyerOrderGroup }) {
       <View style={styles.rowLine}>
         <Icon name="store" size={16} color={color.muted} />
         <Text style={{ color: color.text, flexShrink: 1 }} numberOfLines={2}>
-          {group.orders.map((order) => order.seller?.name ?? "Tienda").join(" · ")}
+          {group.orders
+            .map(
+              (order) =>
+                (order.seller?.name ?? "Tienda") +
+                (order.status === "canceled" && group.orders.length > 1 ? " (cancelado)" : ""),
+            )
+            .join(" · ")}
         </Text>
       </View>
       <View style={[styles.rowHeading, styles.footer, { borderColor: color.border }]}>
         <Text style={{ color: color.muted, fontSize: 13 }}>{formatDate(group.created_at)}</Text>
         <View style={styles.rowLine}>
           <Text style={[styles.total, { color: color.text }]}>
-            {formatPrice(group.total, currency)}
+            {formatPrice(activeTotal(group), currency)}
           </Text>
           <Icon name="chevronRight" color={color.action} size={16} />
         </View>

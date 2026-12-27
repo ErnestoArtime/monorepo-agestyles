@@ -11,12 +11,29 @@ import React, {
 } from "react";
 
 const FAVORITES_STORAGE_KEY = "agestyles_favorite_product_ids";
+/** Last person signed in, so their favourites are there from the start and without connection. */
+const OWNER_KEY = "agestyles_favorites_owner";
+const keyOf = (owner: string | null) =>
+  owner ? `${FAVORITES_STORAGE_KEY}:${owner}` : FAVORITES_STORAGE_KEY;
+
+async function read(owner: string | null): Promise<string[]> {
+  try {
+    const parsed: unknown = JSON.parse((await AsyncStorage.getItem(keyOf(owner))) ?? "[]");
+    return Array.isArray(parsed)
+      ? [...new Set(parsed.filter((id): id is string => typeof id === "string"))]
+      : [];
+  } catch {
+    return [];
+  }
+}
 
 interface FavoritesContextValue {
   favoriteIds: string[];
   isFavorite: (productId: string) => boolean;
   toggleFavorite: (productId: string) => Promise<void>;
   ready: boolean;
+  /** Whose favourites are shown; null, the ones of a phone without a session (AG-203). */
+  setOwner: (customerId: string | null) => void;
 }
 
 const FavoritesContext = createContext<FavoritesContextValue | undefined>(undefined);
@@ -27,36 +44,39 @@ export function FavoritesProvider({ children }: { children: ReactNode }) {
   const favoriteIdsRef = useRef<string[]>([]);
   const [ready, setReady] = useState(false);
 
-  useEffect(() => {
-    let active = true;
-    AsyncStorage.getItem(FAVORITES_STORAGE_KEY)
-      .then((stored) => {
-        if (!active || !stored) return;
-        try {
-          const parsed: unknown = JSON.parse(stored);
-          if (Array.isArray(parsed)) {
-            const ids = [...new Set(parsed.filter((id): id is string => typeof id === "string"))];
-            favoriteIdsRef.current = ids;
-            setFavoriteIds(ids);
-          }
-        } catch {
-          favoriteIdsRef.current = [];
-          setFavoriteIds([]);
-        }
-      })
-      .catch(() => {
-        if (!active) return;
-        favoriteIdsRef.current = [];
-        setFavoriteIds([]);
-      })
-      .finally(() => {
-        if (active) setReady(true);
-      });
-
-    return () => {
-      active = false;
-    };
+  const owner = useRef<string | null>(null);
+  const show = useCallback((ids: string[]) => {
+    favoriteIdsRef.current = ids;
+    setFavoriteIds(ids);
   }, []);
+
+  useEffect(() => {
+    void (async () => {
+      owner.current = await AsyncStorage.getItem(OWNER_KEY).catch(() => null);
+      show(await read(owner.current));
+      setReady(true);
+    })();
+  }, [show]);
+
+  const setOwner = useCallback(
+    (next: string | null) => {
+      if (owner.current === next) return;
+      owner.current = next;
+      void (async () => {
+        // What was marked before signing in belongs to who signs in, and leaves nothing behind.
+        const [own, guest] = await Promise.all([read(next), next ? read(null) : []]);
+        if (owner.current !== next) return;
+        const ids = [...new Set([...own, ...guest])];
+        show(ids);
+        if (next) {
+          await AsyncStorage.setItem(OWNER_KEY, next);
+          await AsyncStorage.setItem(keyOf(next), JSON.stringify(ids));
+          await AsyncStorage.removeItem(keyOf(null));
+        } else await AsyncStorage.removeItem(OWNER_KEY);
+      })().catch(() => undefined);
+    },
+    [show],
+  );
 
   const isFavorite = useCallback(
     (productId: string) => favoriteIds.includes(productId),
@@ -72,7 +92,7 @@ export function FavoritesProvider({ children }: { children: ReactNode }) {
       favoriteIdsRef.current = next;
       setFavoriteIds(next);
       try {
-        await AsyncStorage.setItem(FAVORITES_STORAGE_KEY, JSON.stringify(next));
+        await AsyncStorage.setItem(keyOf(owner.current), JSON.stringify(next));
         toast.show(current.includes(productId) ? "Quitado de favoritos" : "Añadido a favoritos");
       } catch (error) {
         toast.show("No se pudo guardar el cambio en favoritos", "error");
@@ -87,7 +107,7 @@ export function FavoritesProvider({ children }: { children: ReactNode }) {
   );
 
   return (
-    <FavoritesContext.Provider value={{ favoriteIds, isFavorite, toggleFavorite, ready }}>
+    <FavoritesContext.Provider value={{ favoriteIds, isFavorite, toggleFavorite, ready, setOwner }}>
       {children}
     </FavoritesContext.Provider>
   );

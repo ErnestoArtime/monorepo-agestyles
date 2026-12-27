@@ -13,7 +13,7 @@ import { buildWhatsAppOrderUrl, listSellerContacts } from "@agestyles/api-client
 import { Button, KeyValueRow, PillGroup, StatusBadge } from "@agestyles/ui-native";
 import * as ImagePicker from "expo-image-picker";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Linking, StyleSheet, Text, TextInput, View } from "react-native";
+import { Keyboard, Linking, StyleSheet, Text, TextInput, View } from "react-native";
 
 import { sdk } from "../config";
 import { Colors } from "../constants/theme";
@@ -30,7 +30,16 @@ const OPTIONS: { value: ManualPaymentMethod; label: string }[] = [
   { value: "other", label: "Otro" },
 ];
 
-export function OrderPayment({ order, onRefresh }: { order: Order; onRefresh?: () => void }) {
+export function OrderPayment({
+  order,
+  onRefresh,
+  revision = 0,
+}: {
+  order: Order;
+  onRefresh?: () => void;
+  /** Changes when the page is reloaded, so the state of the payment is asked for again. */
+  revision?: number;
+}) {
   const scheme = useColorScheme();
   const colors = Colors[scheme ?? "light"];
   const [proofs, setProofs] = useState<ManualPaymentProof[] | null>(null);
@@ -69,7 +78,7 @@ export function OrderPayment({ order, onRefresh }: { order: Order; onRefresh?: (
 
   useEffect(() => {
     void loadProofs();
-  }, [loadProofs]);
+  }, [loadProofs, revision]);
 
   useEffect(() => {
     void getOrderSettlement(sdk.client, order.id)
@@ -148,13 +157,14 @@ export function OrderPayment({ order, onRefresh }: { order: Order; onRefresh?: (
 
   async function sendProof() {
     if (!maySend || submitting.current) return;
+    // What is missing is said under the button, where the keyboard is.
+    Keyboard.dismiss();
     if (!reference.trim()) {
       setError(
         method === "cash"
           ? "Escribe a quién pagaste y cuándo."
           : "Escribe la referencia que te dio el banco o la tienda.",
       );
-      referenceInput.current?.focus();
       return;
     }
     if (!attachment) {

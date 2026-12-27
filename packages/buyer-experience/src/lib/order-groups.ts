@@ -18,6 +18,17 @@ export async function loadOrderGroups(page?: { offset?: number; limit?: number }
   }));
 }
 
+/** What is still to be paid or received: a store that cancelled its part no longer counts. */
+export const activeTotal = (group: {
+  total: number;
+  orders: { status: string; total: number }[];
+}) =>
+  group.orders.some(({ status }) => status === "canceled")
+    ? group.orders
+        .filter(({ status }) => status !== "canceled")
+        .reduce((sum, order) => sum + Number(order.total), 0)
+    : group.total;
+
 /** «Pedido #4» or «Pedidos #5 y #6»: the numbers the stores know, not the purchase's own. */
 export function orderNumbers(orders: { display_id: number }[]) {
   const numbers = orders.map(({ display_id }) => `#${display_id}`);

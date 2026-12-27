@@ -80,7 +80,8 @@ function PriceField({
   const { color } = useUiTheme();
   // Steppers move by 1 USD, as in the legacy catalog; the field accepts cents typed by hand.
   const step = (delta: number) => {
-    const current = parsePrice(value) ?? 0;
+    // From what the field shows: «máximo» empty shows the dearest price, not zero.
+    const current = parsePrice(value) ?? parsePrice(placeholder) ?? 0;
     const next = Math.max(0, Math.round((current + delta) * 100) / 100);
     onChange(next ? String(next) : "");
   };

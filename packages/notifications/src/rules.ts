@@ -130,7 +130,7 @@ export const EVENTS = {
     channels: ["push", "email"],
     render: (p) => ({
       title: "Pedido cancelado",
-      body: "Se ha cancelado uno de tus pedidos. Consulta los detalles en Mis pedidos.",
+      body: `Se ha cancelado tu pedido de ${storeLower(p)}. Consulta los detalles en Mis pedidos.`,
       target: orderTarget(p),
     }),
   },
@@ -498,8 +498,17 @@ export const EVENTS = {
       const option = text(p.option);
       return {
         title: "¡Ya está de vuelta!",
-        body: `${quoted(p.product)}${option ? ` (${option})` : ""} vuelve a estar disponible.`,
-        target: productId ? { screen: "product", params: { id: productId } } : { screen: "stores" },
+        // The option goes first: a long name is cut before it.
+        body: `${option ? `${option} de ` : ""}${quoted(p.product)} vuelve a estar disponible.`,
+        target: productId
+          ? {
+              screen: "product",
+              params: {
+                id: productId,
+                ...(text(p.variant_id) ? { variant: text(p.variant_id) } : {}),
+              },
+            }
+          : { screen: "stores" },
       };
     },
   },

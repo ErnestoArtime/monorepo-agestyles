@@ -201,6 +201,23 @@ export function CartProvider({ children }: { children: ReactNode }) {
     }
   };
 
+  /** Taking products out may leave a coupon below its minimum: it comes off, saying why (AG-203). */
+  const withValidCoupons = async (changed: HttpTypes.StoreCart) => {
+    if (!changed.promotions?.length) return changed;
+    try {
+      const { removed } = await sdk.client.fetch<{ removed: { code: string; message: string }[] }>(
+        "/store/agestyles/cart-coupon",
+        { method: "POST", body: { cart_id: changed.id, recheck: true } },
+      );
+      if (!removed.length) return changed;
+      toast.show(`Hemos quitado el cupón ${removed[0].code}. ${removed[0].message}`, "info");
+      return await cartFeature().refresh(changed.id);
+    } catch {
+      // The server checks it again before the purchase.
+      return changed;
+    }
+  };
+
   const updateItemQuantity = async (itemId: string, quantity: number) => {
     if (!cart) return;
 
@@ -209,7 +226,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
       setError(null);
 
       const updatedCart = await cartFeature().updateItemQuantity(cart.id, itemId, quantity);
-      setCart(updatedCart);
+      setCart(await withValidCoupons(updatedCart));
     } catch (err) {
       toast.show(quantityErrorMessage(err), "error");
       throw err;
@@ -226,7 +243,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
       setError(null);
 
       const updatedCart = await cartFeature().removeItem(cart.id, itemId);
-      setCart(updatedCart);
+      setCart(updatedCart && (await withValidCoupons(updatedCart)));
       toast.show("Quitado del carrito");
     } catch (err) {
       const message = explainError(

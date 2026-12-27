@@ -5,7 +5,7 @@ import { Colors } from "../../../../../constants/theme";
 import { useCustomer } from "../../../../../context/customer-context";
 import { SessionUnreachable } from "../../../../../components/session-unreachable";
 import { formatPrice, lineAmount } from "../../../../../lib/format-price";
-import { orderNumbers } from "../../../../../lib/order-groups";
+import { activeTotal, orderNumbers } from "../../../../../lib/order-groups";
 import { fulfillmentStatusView } from "../../../../../lib/order-status";
 import { Button, Card, KeyValueRow, StatusBadge } from "@agestyles/ui-native";
 import { buyerHref, sdk } from "../../../../../config";
@@ -38,7 +38,9 @@ export default function PurchaseDetailsScreen() {
   const colorScheme = useColorScheme();
   const colors = Colors[colorScheme ?? "light"];
   const [group, setGroup] = useState<BuyerOrderGroupDetail | null>(null);
-  const [trackingByOrder, setTrackingByOrder] = useState<Record<string, OrderTracking | null>>({});
+  const [trackingByOrder, setTrackingByOrder] = useState<
+    Record<string, (OrderTracking & { pickup?: boolean }) | null>
+  >({});
   const [trackingLoading, setTrackingLoading] = useState(true);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<"missing" | "failed" | null>(null);
@@ -57,7 +59,9 @@ export default function PurchaseDetailsScreen() {
   useEffect(() => {
     if (customerLoading || unreachable) return;
     if (!customer) {
-      router.replace(buyerHref("/(drawer)/(tabs)/account/login"));
+      router.replace(
+        buyerHref({ pathname: "/(drawer)/(tabs)/account/login", params: { pedido: id } }),
+      );
       return;
     }
 
@@ -77,8 +81,8 @@ export default function PurchaseDetailsScreen() {
         const entries = await Promise.all(
           order_group.orders.map(async (order) => {
             try {
-              const { tracking } = await getOrderTracking(sdk.client, order.id);
-              return [order.id, tracking] as const;
+              const { tracking, pickup } = await getOrderTracking(sdk.client, order.id);
+              return [order.id, { ...tracking, pickup }] as const;
             } catch {
               return [order.id, null] as const;
             }
@@ -162,7 +166,7 @@ export default function PurchaseDetailsScreen() {
             new Date(group.created_at),
           )}
         </Text>
-        <PurchaseTotal value={formatPrice(group.total, currency)} />
+        <PurchaseTotal value={formatPrice(activeTotal(group), currency)} />
         <OrderReceiptButton groupId={group.id} />
       </View>
 
@@ -197,9 +201,10 @@ export default function PurchaseDetailsScreen() {
             fallback={
               order.status === "canceled" ? "canceled" : (order.fulfillment_status ?? order.status)
             }
+            pickup={trackingByOrder[order.id]?.pickup === true}
             colors={colors}
           />
-          <OrderPayment order={order} onRefresh={reload} />
+          <OrderPayment order={order} onRefresh={reload} revision={attempt} />
           {order.items.map((item) => (
             <View
               key={item.id}
@@ -240,7 +245,11 @@ export default function PurchaseDetailsScreen() {
               </View>
             </View>
           ))}
-          <OrderBreakdown order={order} colors={colors} />
+          <OrderBreakdown
+            order={order}
+            pickup={trackingByOrder[order.id]?.pickup === true}
+            colors={colors}
+          />
         </Card>
       ))}
     </ScrollView>
@@ -250,8 +259,10 @@ export default function PurchaseDetailsScreen() {
 /** What makes the total besides the products, and where the order goes. */
 function OrderBreakdown({
   order,
+  pickup,
   colors,
 }: {
+  pickup: boolean;
   order: BuyerOrderGroupDetail["orders"][number];
   colors: ThemeColors;
 }) {
@@ -278,8 +289,13 @@ function OrderBreakdown({
         <KeyValueRow label="Descuento" value={`-${formatPrice(discount, order.currency_code)}`} />
       ) : null}
       <KeyValueRow label="Total" value={formatPrice(order.total, order.currency_code)} />
-      {address?.address_1 ? (
+      {pickup ? (
         <Text style={{ color: colors.icon, marginTop: 4 }}>
+          Recogida en la tienda. La dirección y el horario están en su página.
+        </Text>
+      ) : address?.address_1 ? (
+        <Text style={{ color: colors.icon, marginTop: 4 }}>
+          Entrega a domicilio ·{" "}
           {[who, address.address_1, address.city, address.phone].filter(Boolean).join(" · ")}
         </Text>
       ) : null}
@@ -293,6 +309,20 @@ const NEXT_HINT = [
   "La tienda está preparando tus artículos.",
   "Tu pedido está listo; la tienda lo despachará pronto.",
   "Tu pedido va en camino. Confirma la recepción con la tienda.",
+  "",
+];
+const PICKUP_STEPS = [
+  "Pedido recibido",
+  "En preparación",
+  "Listo para recoger",
+  "Listo para recoger",
+  "Recogido",
+] as const;
+const PICKUP_HINT = [
+  "La tienda empezará a preparar tu pedido.",
+  "La tienda está preparando tus artículos.",
+  "Ya puedes pasar a recogerlo por la tienda.",
+  "Ya puedes pasar a recogerlo por la tienda.",
   "",
 ];
 /** How far along (0–4) a tracking/fulfillment status is. */
@@ -314,8 +344,10 @@ const STEP_OF: Record<string, number> = {
 function OrderSteps({
   statuses,
   fallback,
+  pickup,
   colors,
 }: {
+  pickup: boolean;
   statuses: string[];
   fallback: string;
   colors: ThemeColors;
@@ -323,14 +355,16 @@ function OrderSteps({
   if (fallback === "canceled" || statuses.includes("canceled")) return null;
   const known = (statuses.length ? statuses : [fallback]).map((status) => STEP_OF[status] ?? 0);
   const current = Math.min(...known);
+  const steps = pickup ? PICKUP_STEPS : STEPS;
+  const hint = pickup ? PICKUP_HINT : NEXT_HINT;
   return (
     <View
       style={[styles.steps, { backgroundColor: colors.surfaceMuted }]}
       accessible
-      accessibilityLabel={`Seguimiento: ${STEPS[current]}, paso ${current + 1} de ${STEPS.length}. ${NEXT_HINT[current]}`}
+      accessibilityLabel={`Seguimiento: ${steps[current]}, paso ${current + 1} de ${STEPS.length}. ${hint[current]}`}
     >
       <View style={styles.sellerHeading}>
-        <Text style={{ fontWeight: "700", color: colors.text }}>{STEPS[current]}</Text>
+        <Text style={{ fontWeight: "700", color: colors.text }}>{steps[current]}</Text>
         <Text style={{ fontSize: 13, color: colors.icon }}>
           Paso {current + 1} de {STEPS.length}
         </Text>
@@ -347,7 +381,7 @@ function OrderSteps({
         ))}
       </View>
       {current < STEPS.length - 1 ? (
-        <Text style={{ color: colors.icon, fontSize: 13 }}>{NEXT_HINT[current]}</Text>
+        <Text style={{ color: colors.icon, fontSize: 13 }}>{hint[current]}</Text>
       ) : null}
     </View>
   );

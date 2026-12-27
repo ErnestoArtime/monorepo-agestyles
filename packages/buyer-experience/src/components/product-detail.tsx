@@ -109,6 +109,7 @@ export function ProductDetail(
   const [purchaseError, setPurchaseError] = useState("");
   const [adding, setAdding] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [gone, setGone] = useState(false);
   // The shared toast (bottom of the screen, above the tab bar), like every other action.
   const globalToast = useToast();
   /** (product, seller) pairs already reported as views in this mount. */
@@ -134,7 +135,13 @@ export function ProductDetail(
       setMissing(false);
       setSelectedOptions(initialSelection(fetched.variants, available, initialVariantId));
     } catch (cause) {
-      setError(explainError(cause, "No se pudo cargar el producto. Inténtalo de nuevo."));
+      const notFound = (cause as { status?: number } | null)?.status === 404;
+      setGone(notFound);
+      setError(
+        notFound
+          ? "Este producto ya no está disponible."
+          : explainError(cause, "No se pudo cargar el producto. Inténtalo de nuevo."),
+      );
     } finally {
       setLoading(false);
     }
@@ -358,7 +365,9 @@ export function ProductDetail(
   ) : error || !product ? (
     <View style={styles.center}>
       <Text style={[styles.error, { color: color.text }]}>{error ?? "Producto no encontrado"}</Text>
-      <Button title="Reintentar" variant="secondary" onPress={() => void fetchProduct()} />
+      {gone ? null : (
+        <Button title="Reintentar" variant="secondary" onPress={() => void fetchProduct()} />
+      )}
     </View>
   ) : null;
 
@@ -424,9 +433,6 @@ export function ProductDetail(
         // With few units left, the note next to the quantity says how many.
         <StatusBadge label="Disponible" tone="success" icon="check" />
       )}
-      {product.description ? (
-        <Text style={[styles.description, { color: color.muted }]}>{product.description}</Text>
-      ) : null}
       {showOptions
         ? product.options?.map((option) => (
             <View key={option.id} style={styles.group}>
@@ -500,6 +506,10 @@ export function ProductDetail(
       ) : (
         storeRow
       )}
+      {/* After the choices: a long text pushed color and size out of sight (AG-203). */}
+      {product.description ? (
+        <Text style={[styles.description, { color: color.muted }]}>{product.description}</Text>
+      ) : null}
     </>
   ) : null;
 

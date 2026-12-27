@@ -233,7 +233,12 @@ export async function notifyRestocked(scope: Scope, sellable: Set<string>): Prom
           event_code: "product_back_in_stock",
           recipient_type: "customer",
           recipient_id: row.customer_id,
-          params: { product: product.title, option, product_id: product.id },
+          params: {
+            product: product.title,
+            option,
+            product_id: product.id,
+            variant_id: row.variant_id,
+          },
           dedupe_key: dedupeKey("product_back_in_stock", row.id, row.customer_id),
         });
         await service.markNotified(row.id);

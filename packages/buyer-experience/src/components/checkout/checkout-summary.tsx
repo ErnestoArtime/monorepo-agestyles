@@ -52,7 +52,7 @@ export function CheckoutSummary({
               {variant ? <Text style={{ color: colors.text }}>{variant}</Text> : null}
             </View>
             <Text style={[styles.amount, { color: colors.text }]}>
-              {formatPrice(lineAmount(item, "total"), currency)}
+              {formatPrice(lineAmount(item), currency)}
             </Text>
           </View>
         );

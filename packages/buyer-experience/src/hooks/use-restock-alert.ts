@@ -66,7 +66,9 @@ export function useRestockAlert(
     if (!customerId) {
       toast.show(RESTOCK_COPY.signedOut, "info");
       beforeLeaving?.();
-      router.push(buyerHref("/(drawer)/(tabs)/account/login"));
+      router.push(
+        buyerHref({ pathname: "/(drawer)/(tabs)/account/login", params: { volver: "1" } }),
+      );
       return;
     }
     const current = generation.current;

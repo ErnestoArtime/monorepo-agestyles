@@ -7,11 +7,14 @@ import { SkeletonRows } from "@agestyles/ui-native";
 import { buyerHref, sdk } from "../../../../config";
 import type { BuyerOrderGroup } from "@agestyles/api-client/buyer-orders";
 import { useColorScheme } from "../../../../hooks/use-color-scheme";
-import { router } from "expo-router";
-import { useCallback, useEffect, useState } from "react";
+import { router, useFocusEffect } from "expo-router";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { RefreshControl, ScrollView, StyleSheet, Text, View } from "react-native";
 import { OrderGroupRow } from "../../../../components/account/order-group-row";
 import { loadOrderGroups } from "../../../../lib/order-groups";
+
+/** Purchases read at once; the order status is asked for at most 100 orders together. */
+const PAGE = 20;
 
 export default function OrdersScreen() {
   const { customer, loading: customerLoading, unreachable, checkSession } = useCustomer();
@@ -21,14 +24,20 @@ export default function OrdersScreen() {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [more, setMore] = useState(false);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const shown = useRef(PAGE);
 
   const loadOrders = useCallback(
-    async (refresh = false) => {
-      if (refresh) setRefreshing(true);
-      else setLoading(true);
+    async (how: "first" | "pull" | "quiet" = "first") => {
+      if (how === "pull") setRefreshing(true);
+      else if (how === "first") setLoading(true);
       setError(null);
       try {
-        setOrders(await loadOrderGroups());
+        const limit = shown.current;
+        const groups = await loadOrderGroups({ limit });
+        setOrders(groups);
+        setMore(groups.length === limit);
       } catch (cause) {
         if (errorCause(cause) === "session") void checkSession();
         setError(
@@ -49,6 +58,15 @@ export default function OrdersScreen() {
     if (customer) void loadOrders();
     else if (!customerLoading) setLoading(false);
   }, [customer, customerLoading, loadOrders]);
+
+  // The order may have moved on, or there may be a new one, since the list was read.
+  const seen = useRef(false);
+  useFocusEffect(
+    useCallback(() => {
+      if (seen.current && customer) void loadOrders("quiet");
+      seen.current = true;
+    }, [customer, loadOrders]),
+  );
 
   if (customerLoading || loading) {
     return (
@@ -83,7 +101,7 @@ export default function OrdersScreen() {
       refreshControl={
         <RefreshControl
           refreshing={refreshing}
-          onRefresh={() => loadOrders(true)}
+          onRefresh={() => loadOrders("pull")}
           tintColor={colors.tint}
         />
       }
@@ -116,6 +134,18 @@ export default function OrdersScreen() {
           {orders.map((group) => (
             <OrderGroupRow key={group.id} group={group} />
           ))}
+          {more ? (
+            <Button
+              title="Ver compras anteriores"
+              variant="secondary"
+              loading={loadingMore}
+              onPress={() => {
+                shown.current += PAGE;
+                setLoadingMore(true);
+                void loadOrders("quiet").finally(() => setLoadingMore(false));
+              }}
+            />
+          ) : null}
         </View>
       )}
     </ScrollView>

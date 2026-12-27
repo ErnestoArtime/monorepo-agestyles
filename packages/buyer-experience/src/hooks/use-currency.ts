@@ -6,6 +6,7 @@ import {
   type DisplayCurrency,
 } from "@agestyles/api-client/currency-rates";
 import { useCallback, useEffect, useSyncExternalStore } from "react";
+import { AppState } from "react-native";
 import { sdk } from "../config";
 
 /**
@@ -14,6 +15,7 @@ import { sdk } from "../config";
  * One tiny shared store keeps every price in step without a provider.
  */
 const KEY = "agestyles.display-currency";
+const FRESH_MS = 5 * 60_000;
 type State = { display: DisplayCurrency; rates: CurrencyRates | null };
 let state: State = { display: "usd", rates: null };
 const listeners = new Set<() => void>();
@@ -32,7 +34,23 @@ function start() {
       if (saved === "usd" || saved === "cup") set({ display: saved });
     })
     .catch(() => undefined);
-  getCurrencyRates(sdk.client).then((rates) => set({ rates }));
+  void refreshRates();
+  // The rate changes during the day and phones keep the app open for days: the price in CUP has to
+  // be the one charged (AG-203).
+  setInterval(() => void refreshRates(), FRESH_MS);
+  AppState.addEventListener("change", (state) => {
+    if (state === "active") void refreshRates();
+  });
+}
+
+let askedAt = 0;
+async function refreshRates() {
+  if (Date.now() - askedAt < FRESH_MS - 1000) return;
+  askedAt = Date.now();
+  const rates = await getCurrencyRates(sdk.client);
+  // Without an answer the last rates stay, and the next occasion asks again.
+  if (rates) set({ rates });
+  else askedAt = 0;
 }
 
 const subscribe = (fn: () => void) => {

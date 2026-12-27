@@ -23,10 +23,11 @@ export function openNotificationTarget(
     return;
   }
   if (target?.screen === "product" && target.params?.id) {
-    router.push({
-      pathname: buyerPath("/(drawer)/(tabs)/(home)/product/[id]"),
-      params: { id: target.params.id },
-    });
+    // With the catalog under it: opened alone, the page had no way back and its tab did nothing.
+    router.push(
+      { pathname: buyerPath("/(drawer)/(tabs)/(home)/product/[id]"), params: { ...target.params } },
+      { withAnchor: true },
+    );
     return;
   }
   if (target?.screen === "stores") {

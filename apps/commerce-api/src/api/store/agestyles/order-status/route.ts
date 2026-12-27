@@ -20,5 +20,7 @@ export async function GET(req: AuthenticatedMedusaRequest, res: MedusaResponse) 
   if (!ids.length || ids.length > MAX_ORDERS || ids.some((id) => !/^order_[A-Za-z0-9_]+$/.test(id)))
     throw new MedusaError(MedusaError.Types.INVALID_DATA, "Pedidos no válidos.");
   const tracking = await customerTracking(req.scope, customerId, ids);
-  res.json({ orders: tracking.map(({ order_id, status }) => ({ id: order_id, status })) });
+  res.json({
+    orders: tracking.map(({ tracking: { order_id, status } }) => ({ id: order_id, status })),
+  });
 }

@@ -16,9 +16,9 @@ export async function GET(req: AuthenticatedMedusaRequest, res: MedusaResponse) 
   if (!actorId) {
     throw new MedusaError(MedusaError.Types.UNAUTHORIZED, "Authentication is required.");
   }
-  const [tracking] = await customerTracking(req.scope, actorId, req.params.id);
-  if (!tracking) {
+  const [found] = await customerTracking(req.scope, actorId, req.params.id);
+  if (!found) {
     throw new MedusaError(MedusaError.Types.NOT_FOUND, `Order ${req.params.id} was not found.`);
   }
-  res.json({ tracking });
+  res.json(found);
 }

@@ -36,11 +36,8 @@ const detailFields = [
   "orders.items.variant_title",
   "orders.shipping_total",
   "orders.item_total",
-  "orders.shipping_address.first_name",
-  "orders.shipping_address.last_name",
-  "orders.shipping_address.address_1",
-  "orders.shipping_address.city",
-  "orders.shipping_address.phone",
+  // Whole on purpose: the API drops the address when its fields are asked for one by one.
+  "*orders.shipping_address",
 ].join(",");
 
 // Pass the authenticated customer's Store client. Mercur scopes these reads to that customer.

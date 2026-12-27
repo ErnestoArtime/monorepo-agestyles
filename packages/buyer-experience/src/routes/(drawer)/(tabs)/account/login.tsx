@@ -21,7 +21,11 @@ function signInError(error: unknown) {
 }
 
 export default function LoginScreen() {
-  const { intent } = useLocalSearchParams<{ intent?: string }>();
+  const { intent, pedido, volver } = useLocalSearchParams<{
+    intent?: string;
+    pedido?: string;
+    volver?: string;
+  }>();
   const onboarding = merchantOnboardingHref(intent);
   const { login } = useCustomer();
   const passwordField = useRef<TextInput>(null);
@@ -44,7 +48,14 @@ export default function LoginScreen() {
 
     try {
       await login(normalizedEmail, password);
-      router.replace(onboarding ?? buyerHref("/(drawer)/(tabs)/account"));
+      if (onboarding) router.replace(onboarding);
+      // Back to what asked for the session: a purchase opened by its link, a store to follow…
+      else if (pedido)
+        router.replace(
+          buyerHref({ pathname: "/(drawer)/(tabs)/account/orders/[id]", params: { id: pedido } }),
+        );
+      else if (volver && router.canGoBack()) router.back();
+      else router.replace(buyerHref("/(drawer)/(tabs)/account"));
     } catch (cause) {
       setError(signInError(cause));
     } finally {

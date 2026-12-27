@@ -101,7 +101,7 @@ export function FollowsProvider({ children }: { children: ReactNode }) {
 
   const askToSignIn = useCallback(() => {
     toast.show(FOLLOW_COPY.signedOut, "info");
-    router.push(buyerHref("/(drawer)/(tabs)/account/login"));
+    router.push(buyerHref({ pathname: "/(drawer)/(tabs)/account/login", params: { volver: "1" } }));
   }, [toast]);
 
   const toggleFollow = useCallback(
