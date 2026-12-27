@@ -142,8 +142,10 @@ export default function EntryScreen() {
                   {item.status === "suspended"
                     ? "AgeStyles ha suspendido esta tienda y no se puede abrir."
                     : "AgeStyles ha cerrado esta tienda."}
-                  {item.status_reason ? ` Motivo: ${item.status_reason.trim().replace(/\.$/, "")}.` : ""} Escribe a la
-                  administración para resolverlo.
+                  {item.status_reason
+                    ? ` Motivo: ${item.status_reason.trim().replace(/\.$/, "")}.`
+                    : ""}{" "}
+                  Escribe a la administración para resolverlo.
                 </Text>
               ) : item.status === "pending_approval" ? (
                 <Text style={styles.muted}>Pendiente de aprobación</Text>
