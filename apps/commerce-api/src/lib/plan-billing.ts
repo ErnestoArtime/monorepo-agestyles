@@ -3,12 +3,9 @@ import { ContainerRegistrationKeys, MedusaError, Modules } from "@medusajs/frame
 import { updateProductsWorkflow, updateStoresWorkflow } from "@medusajs/medusa/core-flows";
 import { updateSellersWorkflow } from "@mercurjs/core/workflows";
 import { AGESTYLES_PRODUCT_EVENTS_MODULE } from "@agestyles/product-events";
-import type {
-  PlanAssignment,
-  PlanPayment,
-  StoreAccess,
-  VisibilityCandidate,
-} from "@agestyles/domain/plans" with { "resolution-mode": "import" };
+import type { PlanPayment, StoreAccess, VisibilityCandidate } from "@agestyles/domain/plans" with {
+  "resolution-mode": "import",
+};
 import { readExchangeRate } from "./exchange-rate";
 import { HIDDEN_FLAG } from "./plans";
 import { notifyAdmins, notifySafely, notifySellerMembers } from "./notifications";

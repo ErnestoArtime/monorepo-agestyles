@@ -200,6 +200,8 @@ function offerDetails(productOffers: StoreOffer[], soldOut: boolean, variantsCou
   };
 }
 
+type StoreSeller = { id: string; metadata?: Record<string, unknown> | null };
+
 async function buildIndex(regionId: string, publishableKey: string): Promise<Index> {
   const [products, offers, sellers] = await Promise.all([
     fetchAll<StoreProduct>("/store/products", "products", publishableKey, {
@@ -212,12 +214,9 @@ async function buildIndex(regionId: string, publishableKey: string): Promise<Ind
       fields: "+in_stock,+calculated_price,*seller",
     }),
     // The offers never say how their store sells, only the public list of stores does (AG-203).
-    fetchAll<{ id: string; metadata?: Record<string, unknown> | null }>(
-      "/store/sellers",
-      "sellers",
-      publishableKey,
-      { fields: "id,metadata" },
-    ).catch(() => []),
+    fetchAll<StoreSeller>("/store/sellers", "sellers", publishableKey, {
+      fields: "id,metadata",
+    }).catch((): StoreSeller[] => []),
   ]);
   const catalogOnly = new Set(
     sellers
