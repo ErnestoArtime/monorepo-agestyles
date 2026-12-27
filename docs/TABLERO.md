@@ -38,8 +38,8 @@ Estados: `pendiente` · `en curso` · `bloqueada` · `hecha · revisión pendien
 
 | ID | Tarea | Responsable | Estado | Siguiente paso |
 |---|---|---|---|---|
-| AG-174 | Revisar instalación Android y sincronizar Descargas de Negocio | codex | en curso (27 dic 2026 UTC) | Verificación de APK y controlador de descargas. |
-| AG-173 | Publicar AG-172 y APK de Negocio | codex | publicada · revisión pendiente (27 dic 2026 UTC) | API `0d68d01` y web `c07ec28` verificadas. APK 1.6.0 (17) firmada y verificada por HTTPS. Tarjeta de descargas en GitHub `4b76da7`, pendiente de sincronización. Falta prueba en el teléfono. |
+| AG-174 | Revisar instalación Android y sincronizar Descargas de Negocio | codex, claude | bloqueada · decide: usuario (27 dic 2026 UTC) | Página general sincronizada en `4b76da7` y verificada. La 1.6.0 se instala encima de la 1.5.1 en Android 14 virtual. Falta abrirla en el teléfono de Ernesto: el emulador no puede ejecutar la APK ARM64. |
+| AG-173 | Publicar AG-172 y APK de Negocio | codex | publicada · revisión pendiente (27 dic 2026 UTC) | API `0d68d01` y web `c07ec28` verificadas. APK 1.6.0 (17) firmada y verificada por HTTPS. Tarjeta de descargas `4b76da7` sincronizada (AG-174). Falta prueba en el teléfono. |
 | AG-172 | Variantes, fotos y pedidos manuales de tienda | codex | publicada por AG-173 · revisión cruzada pendiente (27 dic 2026 UTC) | `f48aa95` · 29 pruebas, lint, tipos con TS 5.9.3 y Chromium a 390, 768 y 1280 px. Revisar pedidos cobrados, comisiones y stock antes de publicar. Requiere nueva compilación nativa. |
 | AG-171 | Fotos de modelo en las prendas con stock | codex | hecha · revisión cruzada pendiente | 48 borradores con portada original y segunda foto. Revisar estampados antes de publicar. Combinaciones aplazadas. |
 | AG-170 | Foto secundaria con modelo para Disappear | codex | hecha · revisión cruzada pendiente | API de vendedor confirma portada y modelo en orden, sin cambio de stock. |
