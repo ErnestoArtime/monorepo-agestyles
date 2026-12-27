@@ -11,7 +11,12 @@ export async function photoAction(url: string, action: "download" | "share") {
   const name = "agestyles-" + Date.now() + "." + ext;
 
   if (Platform.OS === "web") {
-    const response = await fetch(url).catch(() => null);
+    // Older immutable image responses were cached without the Negocio CORS header.
+    const asset = new URL(url);
+    if (asset.pathname.startsWith("/agestyles-product-media/") && !asset.search) {
+      asset.searchParams.set("download", "1");
+    }
+    const response = await fetch(asset.href).catch(() => null);
     const blob = response?.ok ? await response.blob() : null;
     if (action === "share") {
       const file = blob && new File([blob], name, { type: blob.type || mime });
