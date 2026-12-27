@@ -3456,3 +3456,11 @@ Android 14 (API 34) con las APK x86_64 de este código y API de laboratorio. Com
 - Batería `agestyles/lab/procesos.mjs` de `agestyles-testers`, por las pasarelas reales: compra en dos tiendas, pagos, entrega, devolución, última unidad, cupones, comisiones, avisos, inventario, revisión, suspensión, permisos y puesta en venta. Todos los procesos pasan en su última ejecución; la segunda pasada completa dio 7 avisos, de los que uno era un fallo real (SKU) y el resto datos repetidos o esperas cortas de la prueba.
 - Sin resolver: ninguna app puede cancelar un pedido, así que su reserva de stock no se libera. La devolución no revierte la comisión del gestor (visto en el código). El titular publica productos nuevos sin revisión, pero sus ediciones sí pasan por ella.
 - Sin despliegue ni migraciones. Orden: API y pasarela de Negocio, webs, OTA de Tienda y APK Negocio 1.6.1.
+
+## 27 dic 2026 UTC · AG-181 · Codex
+
+- `9256a5b` separa la venta y la comisión en pasos compensables de Medusa 2.22.3. Reproduje una venta huérfana al fallar la comisión. La prueba ejecuta el workflow real con servicios en memoria y comprueba que vuelven el stock y el historial y desaparece la venta.
+- Negocio y la API validan límites de precio y existencias iniciales. La ficha y Pedidos calculan disponibilidad por almacén de la tienda descontando reservas. Se rechazan altas de stock obsoletas o variantes que desaparecieron al editar precios. La venta manual conserva tallas propias sin oferta al publicar otras y comprueba de nuevo que sigan sin oferta al cobrar. El precio sugerido excluye tarifas por cantidad o región. No cambia la tienda pública.
+- `47e52ff` impide que la API interprete un precio vacío como cero. Se mantiene la admisión previa de un cero explícito.
+- Pasaron `node --test --test-concurrency=3 apps/{business-app,commerce-api}/test/*.test.mjs` (157), `corepack pnpm --filter @agestyles/sales-commissions` con test, typecheck y build, las 10 pruebas de manual-orders y sale-workflow tras recompilar, typecheck de Negocio, `node_modules/.bin/tsc --noEmit -p apps/commerce-api` y ESLint de los archivos cambiados.
+- Pendientes CI y revisión cruzada. Sin despliegue, migraciones, datos de producción ni prueba física. No se cambiaron cancelaciones ni comisiones por devoluciones.

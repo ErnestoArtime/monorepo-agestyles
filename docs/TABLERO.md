@@ -38,7 +38,7 @@ Estados: `pendiente` · `en curso` · `bloqueada` · `hecha · revisión pendien
 
 | ID | Tarea | Responsable | Estado | Siguiente paso |
 |---|---|---|---|---|
-| AG-181 | Auditoría de productos, inventario y ventas manuales | codex | en curso (27 dic 2026 UTC) | Revisar AG-172 a AG-180 y probar regresiones aisladas en commerce-api, Negocio y comisiones. |
+| AG-181 | Auditoría de productos, inventario y ventas manuales | codex | en curso · CI y revisión cruzada pendientes (27 dic 2026 UTC) | `9256a5b` y `47e52ff`. Compensación al fallar comisiones, existencias por almacén, variantes sin oferta, precios y ediciones desactualizadas. Pasan 157 pruebas de Negocio y API, pruebas de comisiones, tipos y lint locales. Sin publicar. |
 | AG-182 | Avisos y confirmaciones propios en vez del diálogo gris de Android | claude | en curso (27 dic 2026 UTC) | `packages/ui-native` (diálogos) y las confirmaciones de Negocio. |
 | AG-183 | Rediseñar Codificadores para el móvil | claude | en curso (27 dic 2026 UTC) | `apps/business-app/app/admin/codificadores.tsx`. |
 | AG-184 | «Agotados y avisos» en cada tienda, solo con sus productos | claude | en curso (27 dic 2026 UTC) | `restock-alerts` en la API, pasarela y pantalla de Negocio. |
