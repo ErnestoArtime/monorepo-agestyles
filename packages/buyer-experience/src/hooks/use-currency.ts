@@ -1,5 +1,6 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import {
+  fixedCupFor,
   getCurrencyRates,
   priceLines,
   type CurrencyRates,
@@ -71,6 +72,8 @@ export type Currency = {
     usd: number | null | undefined,
     sellerId?: string | null,
     offerId?: string | null,
+    /** The amount is a sale or quantity price (AG-225), not the offer's normal one. */
+    reduced?: boolean,
   ) => { primary: string; secondary: string | null } | null;
 };
 
@@ -97,9 +100,15 @@ export function useCurrency(): Currency {
     [rates],
   );
   const lines = useCallback<Currency["lines"]>(
-    (usd, sellerId, offerId) => {
+    (usd, sellerId, offerId, reduced = false) => {
       const found = rateFor(sellerId);
-      const fixed = offerId ? rates?.offer_prices?.[offerId] : undefined;
+      const fixed = fixedCupFor(
+        offerId ? rates?.offer_prices?.[offerId] : undefined,
+        usd ?? 0,
+        found?.rate,
+        found?.rounding ?? 1,
+        reduced,
+      );
       return priceLines(usd, display, found?.rate, found?.rounding ?? 1, fixed);
     },
     [rateFor, rates, display],

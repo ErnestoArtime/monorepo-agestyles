@@ -38,9 +38,11 @@ function selectPrice(offer: StoreOffer, currencyCode?: string): Money | null {
     };
   }
   if (!offer.prices?.length) return null;
+  // A quantity price is not what one unit costs.
+  const single = offer.prices.filter((price) => !price.min_quantity);
   const match = currencyCode
-    ? offer.prices.find((price) => price.currency_code === currencyCode)
-    : offer.prices[0];
+    ? single.find((price) => price.currency_code === currencyCode)
+    : single[0];
   if (!match) return null;
   return {
     amount: Number(match.amount),
@@ -76,7 +78,7 @@ export function toProductOffer(
         }
       : null,
     price: selectPrice(offer, currencyCode),
-    compare_at_price: null,
+    compare_at_price: null, // The previous price of a sale comes from `offer-discounts`.
     available_quantity: stock,
     is_active: true,
   };

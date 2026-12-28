@@ -17,6 +17,7 @@ import {
   readSale,
   requireContactToOffer,
 } from "../../../../../../lib/product-sale";
+import { clearCatalogCache } from "../../../../../../lib/storefront-catalog";
 import { parseSale } from "../../../../../../lib/product-sale-rules";
 import {
   prepareSpecifications,
@@ -388,6 +389,7 @@ export async function POST(req: ProductRequest, res: MedusaResponse) {
     { id: productId, title: product.title ?? current.title ?? "Producto" },
     prices,
   );
+  if (prices.length) clearCatalogCache();
   if (publish) await publishProduct(req.scope, sellerId, productId);
   res.status(status === "pending" ? 202 : 200).json({
     status,

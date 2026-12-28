@@ -48,6 +48,7 @@ import {
   hasVariantCombination,
   type VariantAxis,
 } from "../lib/variant-options";
+import { ProductDiscounts } from "./product-discounts";
 import { ProductPhotoEditor } from "./product-photo-editor";
 import { ProductShare } from "./product-share";
 import { ProductSpecifications } from "./product-specifications";
@@ -428,6 +429,17 @@ export function ProductSheet({
               />
             ) : null}
           </SheetSection>
+
+          {/* Applied at once and over the saved price, so not while that price is being edited. */}
+          {!editing && priced ? (
+            <ProductDiscounts
+              key={revision}
+              productId={item.id}
+              variants={variants}
+              canSell={canSell}
+              onChanged={onApplied}
+            />
+          ) : null}
 
           <ProductSpecifications
             key={editing ? "edit-specs" : "view-specs"}

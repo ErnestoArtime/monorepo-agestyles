@@ -17,6 +17,7 @@ import { ProductSheet, STATUS_TONE } from "../../components/product-sheet";
 import type { SellerProduct } from "../../lib/product-edit";
 import { variantSummary } from "../../lib/product-media";
 import { loadOfferIndex, withOfferSkus, type OfferPrice } from "../../lib/offer-skus";
+import { salesByProduct, type ProductSale } from "../../lib/product-discounts";
 import { usePlan } from "../../hooks/use-plan";
 
 type StatusFilter = "all" | "published" | "proposed" | "draft" | "rejected";
@@ -39,6 +40,7 @@ export default function ProductsScreen() {
   const [items, setItems] = useState<SellerProduct[]>([]);
   const [stock, setStock] = useState<Map<string, number>>(new Map());
   const [prices, setPrices] = useState<Map<string, OfferPrice>>(new Map());
+  const [sales, setSales] = useState<Map<string, string>>(new Map());
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [actionsOpen, setActionsOpen] = useState(false);
@@ -78,16 +80,19 @@ export default function ProductsScreen() {
       }
       // Variants have no SKU in production; show the offer SKU instead (AG-29). The same
       // offers give the price used when sharing a product (AG-127).
-      const {
-        skus,
-        prices: offerPrices,
-        stock: offerStock,
-      } = await loadOfferIndex(request, seller.id).catch(() => ({
-        skus: new Map<string, string>(),
-        prices: new Map<string, OfferPrice>(),
-        stock: new Map<string, number>(),
-      }));
+      const [{ skus, prices: offerPrices, stock: offerStock }, reduced] = await Promise.all([
+        loadOfferIndex(request, seller.id).catch(() => ({
+          skus: new Map<string, string>(),
+          prices: new Map<string, OfferPrice>(),
+          stock: new Map<string, number>(),
+        })),
+        // A role without prices, or a failure, only leaves the list without this label.
+        request<{ sales: ProductSale[] }>("/vendor/agestyles/discounts").catch(() => ({
+          sales: [],
+        })),
+      ]);
       if (sequence !== latest.current) return;
+      setSales(salesByProduct(reduced.sales));
       setPrices(offerPrices);
       setStock(offerStock);
       setItems(
@@ -270,13 +275,20 @@ export default function ProductsScreen() {
           {visibleItems.map((item, index) => {
             const price = prices.get(item.id);
             const left = stock.get(item.id);
+            const reducedLabel = sales.get(item.id);
             return (
               <Reveal key={item.id} id={`product-${item.id}`} index={index}>
                 <Card
                   onPress={() => {
                     setOpenId(item.id);
                   }}
-                  accessibilityLabel={`${item.title ?? "Producto"}, ${productStatusLabel(item.status)}`}
+                  accessibilityLabel={[
+                    item.title ?? "Producto",
+                    productStatusLabel(item.status),
+                    reducedLabel,
+                  ]
+                    .filter(Boolean)
+                    .join(", ")}
                 >
                   <View style={styles.cardRow}>
                     <View style={styles.thumb}>
@@ -313,10 +325,15 @@ export default function ProductsScreen() {
                           </Text>
                         )}
                       </View>
-                      <StatusBadge
-                        label={productStatusLabel(item.status)}
-                        tone={STATUS_TONE[(item.status ?? "").toLowerCase()] ?? "neutral"}
-                      />
+                      <View style={styles.badges}>
+                        <StatusBadge
+                          label={productStatusLabel(item.status)}
+                          tone={STATUS_TONE[(item.status ?? "").toLowerCase()] ?? "neutral"}
+                        />
+                        {reducedLabel ? (
+                          <StatusBadge label={reducedLabel} tone="warning" icon="tag" />
+                        ) : null}
+                      </View>
                     </View>
                     <Icon name="chevronRight" size={20} color={theme.muted} />
                   </View>
@@ -384,6 +401,7 @@ const createStyles = (theme: ReturnType<typeof useBusinessTheme>) =>
     },
     cardText: { flex: 1, gap: 4, alignItems: "flex-start" },
     cardTitle: { color: theme.text, fontSize: 15, fontWeight: "600" },
+    badges: { flexDirection: "row", flexWrap: "wrap", gap: 6 },
     cardFacts: { flexDirection: "row", flexWrap: "wrap", alignItems: "baseline", columnGap: 10 },
     cardPrice: { color: theme.text, fontSize: 15, fontWeight: "700" },
     cardDetail: { color: theme.muted, fontSize: 13 },

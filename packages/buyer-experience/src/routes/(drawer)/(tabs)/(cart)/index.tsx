@@ -5,6 +5,8 @@ import { appliedCouponCode } from "../../../../lib/checkout-summary";
 import { CartCoupon } from "../../../../components/cart-coupon";
 import { Loading } from "../../../../components/loading";
 import { useCart } from "../../../../context/cart-context";
+import { useOfferDiscounts } from "../../../../hooks/use-offer-discounts";
+import { lineDiscount } from "../../../../lib/line-discount";
 import { useCurrency } from "../../../../hooks/use-currency";
 import { formatPrice } from "../../../../lib/format-price";
 import { rateSourceLine } from "@agestyles/api-client/exchange-rate";
@@ -35,6 +37,7 @@ export default function CartScreen() {
   const router = useRouter();
   const { cart, updateItemQuantity, removeItem, loading, error, retryCart } = useCart();
   const money = useCurrency();
+  const discounts = useOfferDiscounts(cart?.items);
   const [couponBusy, setCouponBusy] = React.useState(false);
 
   if (loading && !cart) return <Loading message="Cargando carrito…" />;
@@ -120,6 +123,7 @@ export default function CartScreen() {
           return (
             <CartItem
               item={item}
+              discount={lineDiscount(item, discounts)}
               onOpen={
                 id
                   ? () =>

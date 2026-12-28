@@ -28,6 +28,7 @@ export type CatalogFilters = {
   color: string | null;
   size: string | null;
   brand: string | null;
+  onSale: boolean;
   /** Chosen characteristics of the category's family (AG-124). */
   specs: Record<string, string>;
 };
@@ -40,6 +41,7 @@ export const EMPTY_FILTERS: CatalogFilters = {
   color: null,
   size: null,
   brand: null,
+  onSale: false,
   specs: {},
 };
 
@@ -53,6 +55,7 @@ export function activeFilterCount(filters: CatalogFilters): number {
       Boolean(filters.color),
       Boolean(filters.size),
       Boolean(filters.brand),
+      filters.onSale,
     ].filter(Boolean).length + Object.keys(filters.specs ?? {}).length
   );
 }
@@ -134,6 +137,7 @@ export function FilterPanel({
   colors,
   sizes = [],
   brands = [],
+  hasSales = false,
   specifications = [],
   maxPriceHint,
   resultCount,
@@ -147,6 +151,8 @@ export function FilterPanel({
   /** Sizes and brands of the products in view (codificadores, AG-42/43). */
   sizes?: string[];
   brands?: string[];
+  /** Whether something in view is on sale: without any, the filter is not offered. */
+  hasSales?: boolean;
   /** Characteristics of the category's family, only inside a category. */
   specifications?: SpecificationFacet[];
   maxPriceHint: number;
@@ -249,6 +255,21 @@ export function FilterPanel({
                   }
                   options={[{ value: "__all__", label: "Todas" }, ...categories]}
                   wrap
+                />
+              </View>
+            ) : null}
+
+            {hasSales || filters.onSale ? (
+              <View style={styles.section}>
+                <Text style={[styles.heading, { color: color.text }]}>Rebajas</Text>
+                <PillGroup
+                  accessibilityLabel="Rebajas"
+                  value={filters.onSale ? "sale" : "__all__"}
+                  onChange={(value) => set({ onSale: value === "sale" })}
+                  options={[
+                    { value: "__all__", label: "Todos" },
+                    { value: "sale", label: "Rebajados" },
+                  ]}
                 />
               </View>
             ) : null}

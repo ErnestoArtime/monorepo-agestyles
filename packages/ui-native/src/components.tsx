@@ -14,6 +14,7 @@ import {
   type StyleProp,
   type SwitchProps,
   type TextInputProps,
+  type TextStyle,
   type ViewStyle,
 } from "react-native";
 import { useAndroidTracking } from "./use-android-tracking";
@@ -409,10 +410,38 @@ export function KeyValueRow({
   );
 }
 
+const spokenPrice = (previousPrice: string, price: string) =>
+  `Antes ${previousPrice}, ahora ${price}`;
+
+/** A reduced price with the normal one crossed out; read as «Antes 20 USD, ahora 16 USD». */
+export function PriceNow({
+  price,
+  previousPrice,
+  style,
+}: {
+  price: string;
+  previousPrice: string;
+  style?: StyleProp<TextStyle>;
+}) {
+  const { color } = useUiTheme();
+  return (
+    <Text
+      accessibilityLabel={spokenPrice(previousPrice, price)}
+      // A browser reads the text of a paragraph, not its label, unless it has a role.
+      {...(Platform.OS === "web" ? { role: "img" as const } : {})}
+      style={[style, { color: color.text }]}
+    >
+      {price} <Text style={[styles.previousPrice, { color: color.muted }]}>{previousPrice}</Text>
+    </Text>
+  );
+}
+
 /** Square product tile for the 2-column grid: photo on a quiet surface, name and bold price. */
 export function ProductTile({
   title,
   price,
+  previousPrice,
+  priceNote,
   secondaryPrice,
   store,
   imageUrl,
@@ -426,6 +455,10 @@ export function ProductTile({
   store?: string | null;
   title: string;
   price: string;
+  /** Normal price of something on sale, shown crossed out. */
+  previousPrice?: string | null;
+  /** What the sale is, under the price («-20 % · Hasta el 5 ene»). */
+  priceNote?: string | null;
   secondaryPrice?: string | null;
   imageUrl?: string | null;
   /** Interactive media is kept outside the details button (no nested controls). */
@@ -450,7 +483,14 @@ export function ProductTile({
           </Text>
         </View>
       ) : null}
-      <Text style={[styles.tilePrice, { color: color.text }]}>{price}</Text>
+      {previousPrice ? (
+        <PriceNow price={price} previousPrice={previousPrice} style={styles.tilePrice} />
+      ) : (
+        <Text style={[styles.tilePrice, { color: color.text }]}>{price}</Text>
+      )}
+      {priceNote ? (
+        <Text style={[styles.tileNote, { color: color.error }]}>{priceNote}</Text>
+      ) : null}
       {secondaryPrice ? (
         <Text style={[styles.tileSecondary, { color: color.muted }]}>{secondaryPrice}</Text>
       ) : null}
@@ -491,7 +531,11 @@ export function ProductTile({
       scaleTo={0.96}
       hoverScale={wholeTile ? 1.015 : 1}
       accessibilityRole="button"
-      accessibilityLabel={`${title}, ${price}`}
+      accessibilityLabel={
+        previousPrice
+          ? [`${title}. ${spokenPrice(previousPrice, price)}`, priceNote].filter(Boolean).join(". ")
+          : `${title}, ${price}`
+      }
       style={({ pressed }) => [wholeTile && styles.tile, pressed && { opacity: 0.8 }]}
     >
       {contents}
@@ -596,6 +640,8 @@ const styles = StyleSheet.create({
   tileStoreText: { flexShrink: 1, fontSize: 12 },
   tilePrice: { fontSize: 15, fontWeight: "700" },
   tileSecondary: { fontSize: 12 },
+  tileNote: { fontSize: 12, fontWeight: "600" },
+  previousPrice: { fontSize: 13, fontWeight: "400", textDecorationLine: "line-through" },
 });
 
 /**

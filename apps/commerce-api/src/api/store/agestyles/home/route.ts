@@ -1,6 +1,7 @@
 import type { MedusaRequest, MedusaResponse } from "@medusajs/framework/http";
 import { MedusaError } from "@medusajs/framework/utils";
-import { catalogIndex } from "../../../../lib/storefront-catalog";
+import { currentSales } from "../../../../lib/offer-discounts";
+import { catalogIndex, catalogMaxAge } from "../../../../lib/storefront-catalog";
 import { readHomeContent, readSellerHome } from "../../../../lib/storefront-home";
 import { readSections } from "../../../../lib/store-sections";
 
@@ -23,7 +24,7 @@ export async function GET(req: MedusaRequest, res: MedusaResponse) {
       : null;
   const [home, cards, sections] = await Promise.all([
     sellerId ? readSellerHome(req.scope, sellerId) : readHomeContent(req.scope),
-    catalogIndex(regionId, key),
+    catalogIndex(regionId, key, () => currentSales(req.scope)),
     sellerId ? readSections(req.scope, sellerId) : Promise.resolve([]),
   ]);
   const byId = new Map(
@@ -31,7 +32,7 @@ export async function GET(req: MedusaRequest, res: MedusaResponse) {
       .filter((card) => !sellerId || card.sellers.some((seller) => seller.id === sellerId))
       .map((card) => [card.id, card]),
   );
-  res.setHeader("cache-control", "public, max-age=30");
+  res.setHeader("cache-control", `public, max-age=${catalogMaxAge(regionId, key)}`);
   res.json({
     banners: home.banners.filter((banner) => banner.active),
     featured: home.featured_product_ids.map((id) => byId.get(id)).filter(Boolean),

@@ -1,13 +1,15 @@
 import { PurchaseTotal } from "../purchase-total";
 import type { HttpTypes } from "@medusajs/types";
-import { Card, KeyValueRow } from "@agestyles/ui-native";
+import { Card, KeyValueRow, PriceNow } from "@agestyles/ui-native";
 import { mediaVariant } from "@agestyles/api-client/media";
 import { Image } from "expo-image";
 import { useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { Colors } from "../../constants/theme";
 import { useColorScheme } from "../../hooks/use-color-scheme";
+import { useOfferDiscounts } from "../../hooks/use-offer-discounts";
 import { formatPrice, lineAmount } from "../../lib/format-price";
+import { lineDiscount } from "../../lib/line-discount";
 
 import type { checkoutAmounts } from "../../lib/checkout-summary";
 
@@ -25,6 +27,7 @@ export function CheckoutSummary({
   const currency = cart.currency_code;
   const [expanded, setExpanded] = useState(false);
   const items = cart.items ?? [];
+  const discounts = useOfferDiscounts(items);
   const visible = compact && !expanded ? items.slice(0, 1) : items;
   return (
     <Card style={[styles.card, compact ? styles.compact : styles.wide]}>
@@ -35,6 +38,7 @@ export function CheckoutSummary({
         const thumbnail = item.thumbnail || item.variant?.product?.thumbnail;
         const variant =
           item.variant_title && item.variant_title !== "Default" ? item.variant_title : null;
+        const discount = lineDiscount(item, discounts);
         return (
           <View key={item.id} style={styles.line}>
             {thumbnail ? (
@@ -50,10 +54,21 @@ export function CheckoutSummary({
                 {item.quantity} × {item.product_title || item.title}
               </Text>
               {variant ? <Text style={{ color: colors.text }}>{variant}</Text> : null}
+              {discount ? (
+                <Text style={[styles.discount, { color: colors.error }]}>{discount.note}</Text>
+              ) : null}
             </View>
-            <Text style={[styles.amount, { color: colors.text }]}>
-              {formatPrice(lineAmount(item), currency)}
-            </Text>
+            {discount ? (
+              <PriceNow
+                price={formatPrice(lineAmount(item), currency)}
+                previousPrice={formatPrice(discount.before, currency)}
+                style={styles.amount}
+              />
+            ) : (
+              <Text style={[styles.amount, { color: colors.text }]}>
+                {formatPrice(lineAmount(item), currency)}
+              </Text>
+            )}
           </View>
         );
       })}
@@ -101,6 +116,7 @@ const styles = StyleSheet.create({
   title: { fontSize: 18, fontWeight: "700" },
   line: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 12 },
   name: { flex: 1, minWidth: 0 },
+  discount: { fontSize: 13, fontWeight: "600" },
   thumbnail: { width: 36, height: 36, borderRadius: 6 },
   amount: { maxWidth: "35%", textAlign: "right", fontWeight: "600", fontVariant: ["tabular-nums"] },
   more: { minHeight: 44, justifyContent: "center", alignSelf: "flex-start" },

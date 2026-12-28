@@ -64,7 +64,7 @@ export type StoreOffer = {
   variant_id: string;
   seller?: { id: string; name: string; handle?: string | null };
   product_variant?: { id: string; title: string; sku?: string | null };
-  prices?: Array<{ currency_code: string; amount: number }>;
+  prices?: Array<{ currency_code: string; amount: number; min_quantity?: number | null }>;
   /** Only present when the request asks for the inventory projection. */
   in_stock?: boolean;
   /** Units that can be bought now, with the same projection. */

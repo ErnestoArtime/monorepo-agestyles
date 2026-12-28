@@ -23,6 +23,10 @@ export type CatalogCard = {
   price_from?: true;
   /** The offer that price belongs to. */
   price_offer?: { id: string; seller_id: string } | null;
+  /** What that price was before its sale (AG-225), and until when it lasts. */
+  sale?: { before: number; ends_at: string };
+  /** Some offer that can be bought is on sale, even if another one is cheaper. */
+  on_sale?: true;
   /** Only sold by WhatsApp: the card opens the product instead of adding it to the cart. */
   catalog_only?: true;
   categories: { id: string; name: string }[];
@@ -61,17 +65,39 @@ type StoreOffer = {
   /** The store takes its orders by WhatsApp: nothing of it goes to the cart (AG-80). */
   catalog_only?: boolean;
   in_stock?: boolean;
-  calculated_price?: { calculated_amount: number; currency_code: string } | null;
-  prices?: { amount: number; currency_code: string }[] | null;
+  calculated_price?: {
+    calculated_amount: number;
+    /** The normal price, without its sale. */
+    original_amount?: number | null;
+    currency_code: string;
+  } | null;
+  prices?: { amount: number; currency_code: string; min_quantity?: number | null }[] | null;
+  sale?: { before: number; ends_at: string };
 };
+
+/** A store's sale (AG-225), running or still to start; see lib/offer-discounts. */
+export type CatalogSale = {
+  offer_id: string;
+  amount: number;
+  before: number;
+  starts_at: string | null;
+  ends_at: string;
+};
+type LoadSales = () => Promise<CatalogSale[]>;
+const noSales: LoadSales = async () => [];
 
 const TTL_MS = 60_000;
 const PAGE = 100;
 type Index = {
+  /** When the next sale starts or ends: the prices of this index are only right until then. */
+  until: number;
   available: CatalogCard[];
   products: { card: CatalogCard; available: StoreOffer[]; exhausted: StoreOffer[] }[];
 };
-const cache = new Map<string, { at: number; index: Promise<Index> }>();
+const cache = new Map<string, { until: number; index: Promise<Index> }>();
+
+/** A store changed a price or a sale: the next visit reads them again. */
+export const clearCatalogCache = () => cache.clear();
 
 function selfUrl() {
   if (process.env.AGESTYLES_API_SELF_URL)
@@ -186,6 +212,8 @@ function offerDetails(productOffers: StoreOffer[], soldOut: boolean, variantsCou
       : {}),
     // Its store may have its own rate, or a fixed price in CUP: the card has to show that one.
     price_offer: cheapest ? { id: cheapest.offer.id, seller_id: cheapest.offer.seller_id } : null,
+    ...(cheapest?.offer.sale ? { sale: cheapest.offer.sale } : {}),
+    ...(!soldOut && productOffers.some((offer) => offer.sale) ? { on_sale: true as const } : {}),
     sellers: [...sellers.values()],
     ...(productOffers.every((offer) => offer.catalog_only) ? { catalog_only: true as const } : {}),
     offers_count: productOffers.length,
@@ -202,7 +230,26 @@ function offerDetails(productOffers: StoreOffer[], soldOut: boolean, variantsCou
 
 type StoreSeller = { id: string; metadata?: Record<string, unknown> | null };
 
-async function buildIndex(regionId: string, publishableKey: string): Promise<Index> {
+async function buildIndex(
+  regionId: string,
+  publishableKey: string,
+  loadSales: LoadSales,
+): Promise<Index> {
+  const startedAt = Date.now();
+  // Read before the prices: a sale created in between is only missing its label for a minute.
+  const sales = await loadSales().catch((): CatalogSale[] => []);
+  const running = new Map(
+    sales
+      .filter((sale) => !sale.starts_at || Date.parse(sale.starts_at) <= startedAt)
+      .map((sale) => [sale.offer_id, sale]),
+  );
+  const until = Math.min(
+    startedAt + TTL_MS,
+    ...sales
+      .flatMap((sale) => [sale.starts_at, sale.ends_at])
+      .map((at) => (at ? Date.parse(at) : 0))
+      .filter((at) => at > startedAt),
+  );
   const [products, offers, sellers] = await Promise.all([
     fetchAll<StoreProduct>("/store/products", "products", publishableKey, {
       region_id: regionId,
@@ -232,6 +279,15 @@ async function buildIndex(regionId: string, publishableKey: string): Promise<Ind
     const priced = Boolean(offer.calculated_price || offer.prices?.length);
     if (!priced) continue;
     const group = offer.in_stock === false ? exhausted : available;
+    const sale = running.get(offer.id);
+    const before = sale
+      ? Math.min(sale.before, Number(offer.calculated_price?.original_amount ?? sale.before))
+      : 0;
+    // Only when it is the price Medusa charges: a lower normal price leaves the sale out.
+    const applied =
+      sale &&
+      before > sale.amount &&
+      Number(offer.calculated_price?.calculated_amount) === sale.amount;
     // Keep only card data for the regional cache, never whole seller or inventory records.
     const rows = group.get(offer.product_id) ?? [];
     rows.push({
@@ -242,11 +298,12 @@ async function buildIndex(regionId: string, publishableKey: string): Promise<Ind
       seller: offer.seller ? { id: offer.seller.id, name: offer.seller.name } : null,
       catalog_only: catalogOnly.has(offer.seller_id),
       calculated_price: offer.calculated_price,
-      prices: offer.prices?.slice(0, 1),
+      prices: offer.prices?.filter((price) => !price.min_quantity).slice(0, 1),
+      ...(applied ? { sale: { before, ends_at: sale.ends_at } } : {}),
     });
     group.set(offer.product_id, rows);
   }
-  const index: Index = { available: [], products: [] };
+  const index: Index = { until, available: [], products: [] };
   for (const product of products) {
     const soldOut = !available.has(product.id);
     // A sold-out product keeps the price and the store it had.
@@ -293,22 +350,41 @@ async function buildIndex(regionId: string, publishableKey: string): Promise<Ind
 }
 
 /** Cached per region and publishable key for a minute; a failed build is not cached. */
-function cachedIndex(regionId: string, publishableKey: string): Promise<Index> {
+function cachedIndex(
+  regionId: string,
+  publishableKey: string,
+  loadSales: LoadSales,
+): Promise<Index> {
   const key = `${regionId}:${publishableKey}`;
   const hit = cache.get(key);
-  if (hit && Date.now() - hit.at < TTL_MS) return hit.index;
-  const index = buildIndex(regionId, publishableKey);
-  cache.set(key, { at: Date.now(), index });
-  index.catch(() => cache.delete(key));
+  if (hit && Date.now() <= hit.until) return hit.index;
+  const index = buildIndex(regionId, publishableKey, loadSales);
+  const entry = { until: Date.now() + TTL_MS, index };
+  cache.set(key, entry);
+  index.then(
+    (built) => {
+      entry.until = built.until;
+    },
+    () => {
+      if (cache.get(key) === entry) cache.delete(key);
+    },
+  );
   return index;
+}
+
+/** How long a browser may keep a list: never past the start or the end of a sale. */
+export function catalogMaxAge(regionId: string, publishableKey: string) {
+  const until = cache.get(`${regionId}:${publishableKey}`)?.until ?? 0;
+  return Math.max(0, Math.min(30, Math.floor((until - Date.now()) / 1000)));
 }
 
 /** The products that can be bought now. */
 export async function catalogIndex(
   regionId: string,
   publishableKey: string,
+  loadSales: LoadSales = noSales,
 ): Promise<CatalogCard[]> {
-  return (await cachedIndex(regionId, publishableKey)).available;
+  return (await cachedIndex(regionId, publishableKey, loadSales)).available;
 }
 
 /** Apply each shop's restock choice after caching. A shop may be out of stock while another still sells. */
@@ -317,8 +393,9 @@ export async function catalogWithSoldOut(
   publishableKey: string,
   shown: Map<string, Set<string | null>>,
   sellerId?: string,
+  loadSales: LoadSales = noSales,
 ): Promise<CatalogCard[]> {
-  const index = await cachedIndex(regionId, publishableKey);
+  const index = await cachedIndex(regionId, publishableKey, loadSales);
   if (!sellerId && !shown.size) return index.available;
   const cards: CatalogCard[] = [];
   for (const { card, available, exhausted } of index.products) {
@@ -336,7 +413,13 @@ export async function catalogWithSoldOut(
             (sellers?.has(null) || sellers?.has(offer.seller_id)),
         );
     if (offers.length)
-      cards.push({ ...card, ...offerDetails(offers, !local.length, card.variants_count) });
+      cards.push({
+        ...card,
+        // Another store's sale must not stay on the card of this one.
+        sale: undefined,
+        on_sale: undefined,
+        ...offerDetails(offers, !local.length, card.variants_count),
+      });
   }
   return cards;
 }
@@ -402,6 +485,7 @@ export type CatalogQuery = {
   color?: string;
   size?: string;
   brand?: string;
+  on_sale?: boolean;
   /** A store's own section (AG-35), resolved to its product ids by the route. */
   section?: string;
   product_ids?: Set<string>;
@@ -433,6 +517,7 @@ export function parseCatalogQuery(raw: Record<string, unknown>): CatalogQuery {
     color: typeof raw.color === "string" && raw.color ? raw.color : undefined,
     size: typeof raw.size === "string" && raw.size ? raw.size.slice(0, 20) : undefined,
     brand: typeof raw.brand === "string" && raw.brand ? raw.brand.slice(0, 80) : undefined,
+    ...(raw.on_sale === "1" ? { on_sale: true } : {}),
     section:
       typeof raw.section === "string" && /^sec_[a-z0-9]{1,30}$/.test(raw.section)
         ? raw.section
@@ -478,6 +563,7 @@ function matchesOptions(card: CatalogCard, query: CatalogQuery) {
     (!query.color || card.colors.includes(query.color)) &&
     (!query.size || card.sizes.includes(query.size)) &&
     (!query.brand || card.brand === query.brand) &&
+    (!query.on_sale || card.on_sale === true) &&
     (!query.specification_ids || query.specification_ids.has(card.id))
   );
 }
@@ -551,6 +637,7 @@ export function queryCatalog(
     colors: [...new Set(filtered.flatMap((card) => card.colors))].sort((a, b) =>
       a.localeCompare(b, "es"),
     ),
+    on_sale: filtered.some((card) => card.on_sale),
     max_price: Math.max(0, ...filtered.map((card) => card.price ?? 0)),
     sizes: [...new Set(filtered.flatMap((card) => card.sizes))].sort(compareSizes),
     brands: [
