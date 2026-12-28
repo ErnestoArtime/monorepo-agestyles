@@ -265,7 +265,7 @@ Estados: `pendiente` · `en curso` · `bloqueada` · `hecha · revisión pendien
 |---|---|---|---|
 | AG-219 · Sesión móvil | Codex | Claude | Revisar rotación, revocación y bloqueo en `f2336a8` y `43ee304`. |
 | AG-222 · Tallas | Codex | Claude | Revisar opciones exclusivas de productos históricos en `e4136c0`. |
-| AG-233 · Catálogo privado | Codex | Ernesto | Verificar AS-J-009 MX 32 (cantidad) y AS-S-002 US L antes de asignar inventario o talla mexicana. |
+| AG-233 · Catálogo privado | Codex | Ernesto | AS-J-009 MX 32 confirmado con 2 unidades. Solo queda verificar AS-S-002 US L si se requiere talla mexicana. |
 | AG-232 · Marcas | Codex | Claude | Verificar permisos de altas en lista global, ficha exclusiva, pasarela y aplicación de `2a01e6a`. |
 | AG-231 · Administración | Codex | Claude | Revisar formularios, selección explícita de roles y devoluciones en `8d9dea6`. |
 | AG-216 · Portadas | Codex | Claude | Revisar las 11 galerías y la vista previa de estudio en `3410574`. |
