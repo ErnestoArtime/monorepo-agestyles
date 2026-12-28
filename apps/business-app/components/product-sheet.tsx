@@ -1,4 +1,10 @@
-import { activeValues, ATTRIBUTE_FIELDS, isGlobal, type Attribute } from "../lib/codifiers";
+import {
+  activeValues,
+  ATTRIBUTE_FIELDS,
+  isGlobal,
+  isSizeAttribute,
+  type Attribute,
+} from "../lib/codifiers";
 import { explainError } from "@agestyles/api-client/error-cause";
 import { Icon, type IconName } from "@agestyles/icons";
 import {
@@ -36,7 +42,8 @@ import { productStatusLabel } from "../lib/status-labels";
 import {
   canAddDefaultVariant,
   deriveVariantAxes,
-  hasEveryCombination,
+  remainingValues,
+  sizeChoices,
   withListedValues,
   hasVariantCombination,
   type VariantAxis,
@@ -203,7 +210,7 @@ export function ProductSheet({
           ? "Este producto ya tiene cambios en revisión. Podrás enviar otros cuando AgeStyles los revise."
           : /obligatoria|required/i.test(text)
             ? "Faltan características obligatorias."
-            : /^El SKU «|almacén|WhatsApp/.test(text)
+            : /^El SKU «|almacén|WhatsApp|lista de tallas/.test(text)
               ? text
               : explainError(cause, "No se pudieron guardar los cambios. Revisa los datos."),
       );
@@ -647,7 +654,16 @@ function AddVariant({
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [existing, setExisting] = useState<SellerVariant[]>([]);
-  const [axes, setAxes] = useState<VariantAxis[]>([]);
+  const [baseAxes, setAxes] = useState<VariantAxis[]>([]);
+  const [lists, setLists] = useState<ReturnType<typeof sizeChoices>>([]);
+  const [listId, setListId] = useState("");
+  const selectedList = lists.find((l) => l.id === listId);
+  const axes = selectedList
+    ? baseAxes.map((a) => (a.title === "Talla" ? { ...a, values: selectedList.values } : a))
+    : baseAxes;
+  const needsList = lists.length > 0 && !selectedList;
+  const full =
+    axes.length > 0 && !needsList && !remainingValues(axes, 0, {}, existing, added).length;
   const [options, setOptions] = useState<Record<string, string>>({});
   const [title, setTitle] = useState("");
   const [sku, setSku] = useState("");
@@ -663,12 +679,12 @@ function AddVariant({
         // Every size of the list, not only the ones already on sale (AG-203).
         request<{ product_attributes?: Attribute[] }>(
           `/vendor/product-attributes?limit=200&fields=${ATTRIBUTE_FIELDS}`,
-        ).catch(() => ({ product_attributes: [] as Attribute[] })),
+        ),
       ]);
       const found = withListedValues(
         deriveVariantAxes(variants),
         lists
-          .filter((list) => list.is_variant_axis && isGlobal(list))
+          .filter((list) => list.is_variant_axis && list.is_active !== false && isGlobal(list))
           .map((list) => ({
             title: list.name,
             values: activeValues(list).map(({ name }) => name),
@@ -680,11 +696,18 @@ function AddVariant({
         );
         return;
       }
-      if (hasEveryCombination(variants, found)) {
-        const names = found.map((axis) => axis.title.toLocaleLowerCase("es")).join(" y ");
-        setError(`Este producto ya tiene todas sus combinaciones de ${names}.`);
-        return;
-      }
+      const size = found.find((a) => a.title === "Talla");
+      const choices = size
+        ? sizeChoices(
+            size.values,
+            lists
+              .filter((l) => isSizeAttribute(l) && l.is_variant_axis && l.is_active !== false)
+              .map((l) => ({ id: l.id, name: l.name, values: activeValues(l).map((v) => v.name) })),
+          )
+        : [];
+      const previous = added.find((v) => v.sizeListId)?.sizeListId;
+      setLists(previous ? choices.filter((l) => l.id === previous) : choices);
+      setListId(previous ?? (choices.length === 1 ? choices[0].id : ""));
       setExisting(variants);
       setAxes(found);
       setOptions({});
@@ -699,6 +722,7 @@ function AddVariant({
   }
 
   function add() {
+    if (needsList) return setError("Elige el tipo de talla.");
     if (axes.some((axis) => !options[axis.title]))
       return setError("Elige un valor para cada opción.");
     // The options name the variant; a product without them needs one typed.
@@ -712,37 +736,64 @@ function AddVariant({
     setError("");
     onAdd({
       title: name,
+      ...(selectedList ? { sizeListId: selectedList.id } : {}),
       ...(sku.trim() ? { sku: sku.trim() } : {}),
       ...(axes.length ? { options } : {}),
     });
     onOpen(false);
   }
 
+  const blocked =
+    disabled || loading || (open && (needsList || full || axes.some((a) => !options[a.title])));
   return (
     <View style={styles.fields}>
       {open ? (
         <>
-          {axes.map((axis) => (
-            <Field key={axis.title} label={axis.title}>
+          {lists.length ? (
+            <Field label="Tipo de talla">
               <PillGroup
-                accessibilityLabel={axis.title}
-                value={options[axis.title] ?? null}
+                accessibilityLabel="Tipo de talla"
+                value={listId || null}
+                options={lists.map((l) => ({ label: l.name, value: l.id }))}
                 onChange={(value) => {
+                  setListId(value);
+                  setOptions({});
                   setError("");
-                  // Same key order for every combination, so repeated ones compare equal.
-                  setOptions((all) =>
-                    Object.fromEntries(
-                      axes.map(({ title: key }) => [
-                        key,
-                        key === axis.title ? value : (all[key] ?? ""),
-                      ]),
-                    ),
-                  );
                 }}
-                options={axis.values.map((value) => ({ value, label: value }))}
               />
             </Field>
-          ))}
+          ) : null}
+          {full ? (
+            <Text style={styles.hint}>Ya añadiste todas las combinaciones disponibles.</Text>
+          ) : null}
+          {!needsList && !full
+            ? axes.map((axis, index) => {
+                const values = remainingValues(axes, index, options, existing, added);
+                if (!values.length) return null;
+                return (
+                  <Field key={axis.title} label={axis.title}>
+                    <PillGroup
+                      accessibilityLabel={axis.title}
+                      value={options[axis.title] ?? null}
+                      options={values.map((value) => ({ value, label: value }))}
+                      onChange={(value) => {
+                        setError("");
+                        setOptions(
+                          Object.fromEntries(
+                            axes
+                              .slice(0, index + 1)
+                              .map((a) => [
+                                a.title,
+                                a.title === axis.title ? value : options[a.title],
+                              ]),
+                          ),
+                        );
+                      }}
+                    />
+                  </Field>
+                );
+              })
+            : null}
           {axes.length ? null : (
             <Field label="Nombre de la variante">
               <TextInput
@@ -756,19 +807,25 @@ function AddVariant({
               />
             </Field>
           )}
-          <Field label="SKU (opcional)">
-            <TextInput
-              accessibilityLabel="SKU de la nueva variante"
-              value={sku}
-              onChangeText={setSku}
-              maxLength={100}
-              autoCapitalize="characters"
-              placeholder="Sin SKU"
-              placeholderTextColor={theme.placeholderText}
-              style={styles.input}
-            />
-          </Field>
-          <Text style={styles.hint}>Podrás ponerle precio y existencias cuando esté aprobada.</Text>
+          {!needsList && !full ? (
+            <>
+              <Field label="SKU (opcional)">
+                <TextInput
+                  accessibilityLabel="SKU de la nueva variante"
+                  value={sku}
+                  onChangeText={setSku}
+                  maxLength={100}
+                  autoCapitalize="characters"
+                  placeholder="Sin SKU"
+                  placeholderTextColor={theme.placeholderText}
+                  style={styles.input}
+                />
+              </Field>
+              <Text style={styles.hint}>
+                Al guardar podrás asignar precio y existencias cuando la variante esté disponible.
+              </Text>
+            </>
+          ) : null}
         </>
       ) : null}
       {error ? (
@@ -791,13 +848,10 @@ function AddVariant({
         ) : null}
         <Pressable
           onPress={() => (open ? add() : void begin())}
-          disabled={disabled || loading}
+          disabled={blocked}
           accessibilityRole="button"
-          accessibilityState={{ disabled: disabled || loading, busy: loading }}
-          style={({ pressed }) => [
-            styles.textAction,
-            (pressed || disabled || loading) && styles.dim,
-          ]}
+          accessibilityState={{ disabled: blocked, busy: loading }}
+          style={({ pressed }) => [styles.textAction, (pressed || blocked) && styles.dim]}
         >
           <Icon name="plus" size={18} color={theme.action} />
           <Text style={styles.link}>

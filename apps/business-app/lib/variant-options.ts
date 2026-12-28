@@ -85,3 +85,45 @@ export function hasVariantCombination(
 export function canAddDefaultVariant(variants: VariantOptionSource[]): boolean {
   return variants.length === 0;
 }
+
+/** Only show values which can still lead to an unused combination, including staged rows. */
+export function remainingValues(
+  axes: VariantAxis[],
+  index: number,
+  selected: Record<string, string>,
+  existing: VariantOptionSource[],
+  added: { options?: Record<string, string> }[],
+) {
+  const prefix = axes.slice(0, index);
+  if (prefix.some((axis) => !selected[axis.title])) return [];
+  const rows = [
+    ...existing.map((variant) =>
+      Object.fromEntries((variant.options ?? []).map((o) => [o.option?.title, o.value])),
+    ),
+    ...added.map((v) => v.options ?? {}),
+  ];
+  const rest = axes.slice(index + 1);
+  const combinations = rest.reduce((n, a) => n * a.values.length, 1);
+  return axes[index].values.filter((value) => {
+    const used = new Set(
+      rows
+        .filter(
+          (row) =>
+            row[axes[index].title] === value &&
+            prefix.every((a) => row[a.title] === selected[a.title]) &&
+            rest.every((a) => a.values.includes(row[a.title])),
+        )
+        .map((row) => JSON.stringify(rest.map((a) => row[a.title]))),
+    );
+    return used.size < combinations;
+  });
+}
+
+export function sizeChoices(
+  values: string[],
+  lists: { id: string; name: string; values: string[] }[],
+) {
+  return lists.filter(
+    (list) => list.values.length && values.every((value) => list.values.includes(value)),
+  );
+}

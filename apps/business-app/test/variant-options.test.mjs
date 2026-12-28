@@ -3,6 +3,8 @@ import test from "node:test";
 import {
   canAddDefaultVariant,
   deriveVariantAxes,
+  remainingValues,
+  sizeChoices,
   withListedValues,
   hasEveryCombination,
   hasVariantCombination,
@@ -66,4 +68,27 @@ test("a new size can be one of the list that the product does not sell yet", () 
     { title: "Talla", values: ["XS", "S", "M", "L"] },
   ]);
   assert.deepEqual(withListedValues(axes, []), axes);
+});
+
+test("AS-P24-003 shows the compatible size list and excludes L and a staged M", () => {
+  const shirt = { id: "shirt", name: "Talla de camiseta", values: ["S", "M", "L"] };
+  assert.deepEqual(sizeChoices(["L"], [shirt, { id: "pants", name: "Pantalón", values: ["32"] }]), [
+    shirt,
+  ]);
+  const axes = [{ title: "Talla", values: shirt.values }];
+  const current = [{ options: [{ option: { title: "Talla" }, value: "L" }] }];
+  assert.deepEqual(remainingValues(axes, 0, {}, current, []), ["S", "M"]);
+  assert.deepEqual(remainingValues(axes, 0, {}, current, [{ options: { Talla: "M" } }]), ["S"]);
+});
+test("a size already used in another color remains available", () => {
+  const axes = [
+    { title: "Color", values: ["Azul", "Rojo"] },
+    { title: "Talla", values: ["S", "M"] },
+  ];
+  const staged = [
+    { options: { Color: "Azul", Talla: "S" } },
+    { options: { Color: "Azul", Talla: "M" } },
+  ];
+  assert.deepEqual(remainingValues(axes, 0, {}, [], staged), ["Rojo"]);
+  assert.deepEqual(remainingValues(axes, 1, { Color: "Rojo" }, [], staged), ["S", "M"]);
 });

@@ -490,6 +490,7 @@ export default async function seedDemoData({ container }: ExecArgs) {
     { name: "Size", handle: "size", values: FOOTWEAR_SIZES },
     { name: "Color", handle: "color", values: COLOR_VALUES },
     { name: "Condition", handle: "condition", values: CONDITION_VALUES },
+    { name: "Talla de camiseta", handle: "talla-camiseta", values: ["S", "M", "L"] },
   ];
 
   type SeededAttribute = {
@@ -524,6 +525,7 @@ export default async function seedDemoData({ container }: ExecArgs) {
           type: AttributeType.MULTI_SELECT,
           is_variant_axis: true,
           is_filterable: true,
+          ...(attr.handle === "talla-camiseta" ? { metadata: { agestyles_codifier: "size", size_type: "camiseta" } } : {}),
           rank: index,
           values: attr.values.map((name, rank) => ({ name, rank })),
         })),

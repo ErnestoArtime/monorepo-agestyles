@@ -133,6 +133,56 @@ try {
 
   const storeAdminHeaders = await createActor("catalog-admin", SellerRole.SELLER_ADMINISTRATION);
   const publicationPath = "/vendor/agestyles/products";
+  // AG-222: imported garments have an exclusive Talla axis, separate from the shared size list.
+  const { product_attributes } = await expectStatus(
+    "/vendor/product-attributes?limit=200&fields=id,name,metadata,is_variant_axis,product_id,*values",
+    { headers: ownerHeaders },
+    200,
+  );
+  const sizes = product_attributes.find((a) => !a.product_id && a.name === "Talla de camiseta");
+  assert(sizes?.id && sizes.metadata?.agestyles_codifier === "size");
+  const { product: shirt } = await expectStatus(
+    publicationPath,
+    {
+      method: "POST",
+      headers: ownerHeaders,
+      body: {
+        title: "Camiseta AG-222 " + runId,
+        attributes: [
+          { title: "Talla", type: "multi_select", is_variant_axis: true, values: ["L"] },
+        ],
+        variants: [{ title: "L", options: { Talla: "L" } }],
+      },
+    },
+    201,
+  );
+  const addSize = (value, status) =>
+    expectStatus(
+      publicationPath + "/" + shirt.id + "/changes",
+      {
+        method: "POST",
+        headers: ownerHeaders,
+        body: {
+          variants: { size_list_id: sizes.id, add: [{ title: value, options: { Talla: value } }] },
+        },
+      },
+      status,
+    );
+  await addSize("42", 400);
+  const added = await addSize("M", 200);
+  assert.equal(added.status, "applied");
+  const { variants } = await expectStatus(
+    "/vendor/products/" +
+      shirt.id +
+      "/variants?limit=100&fields=id,title,options.value,options.option.title",
+    { headers: ownerHeaders },
+    200,
+  );
+  assert.deepEqual(
+    variants.map((v) => v.options.find((o) => o.option.title === "Talla")?.value).sort(),
+    ["L", "M"],
+  );
+  console.log("PASS: new sizes on imported garments retain the original variant");
   const entry = { title: `Ficha AG-86 ${runId}`, variants: [{ title: "Única" }] };
   for (const headers of [inventoryManagerHeaders, readerHeaders]) {
     await expectStatus(publicationPath, { method: "POST", headers, body: entry }, 403);

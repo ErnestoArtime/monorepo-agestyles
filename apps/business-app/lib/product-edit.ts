@@ -20,7 +20,12 @@ export type VariantDraft = { title: string; sku: string };
 /** What the store charges and has of a variant; both null when it was never put on sale. */
 export type VariantSale = { variant_id: string; price: number | null; available: number | null };
 export type SaleDraft = { price: string; stock: string };
-export type NewVariant = { title: string; sku?: string; options?: Record<string, string> };
+export type NewVariant = {
+  sizeListId?: string;
+  title: string;
+  sku?: string;
+  options?: Record<string, string>;
+};
 export type ProductEdit = {
   title: string;
   description: string;
@@ -83,9 +88,11 @@ export function productEditBody(item: SellerProduct, edit: ProductEdit, known?: 
     };
     return Object.keys(change).length ? [{ id: variant.id, ...change }] : [];
   });
+  const sizeListId = edit.added.find((v) => v.sizeListId)?.sizeListId;
   const variants = {
+    ...(sizeListId ? { size_list_id: sizeListId } : {}),
     ...(update.length ? { update } : {}),
-    ...(edit.added.length ? { add: edit.added } : {}),
+    ...(edit.added.length ? { add: edit.added.map(({ sizeListId: _list, ...row }) => row) } : {}),
     ...(edit.removed.length ? { remove: edit.removed } : {}),
   };
   const title = edit.title.trim();

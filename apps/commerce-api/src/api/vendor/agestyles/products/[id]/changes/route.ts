@@ -9,6 +9,7 @@ import {
 } from "@mercurjs/core/workflows";
 import { z } from "zod";
 import { productChangeActions, type CurrentProduct } from "../../../../../../lib/product-changes";
+import { localSizes, type SizeList } from "../../../../../../lib/variant-size-list";
 import { productAccess } from "../../../../../../lib/product-ownership";
 import {
   applySale,
@@ -45,6 +46,7 @@ const bodySchema = z
     images: z.array(z.object({ id: z.string().optional(), url: z.string().min(1) })).optional(),
     variants: z
       .object({
+        size_list_id: name.optional(),
         update: z
           .array(z.object({ id: z.string(), title: name.optional(), sku: sku.nullish() }).strict())
           .max(100)
@@ -144,6 +146,7 @@ async function allowOptionValues(
   scope: MedusaContainer,
   productId: string,
   added: { options?: Record<string, string> }[],
+  sizeListId?: string,
 ) {
   const wanted = added.flatMap(({ options }) => Object.entries(options ?? {}));
   if (!wanted.length) return;
@@ -176,23 +179,68 @@ async function allowOptionValues(
   if (!missing.length || !optionIds.length) return;
   const { data: attributes } = await query.graph({
     entity: "product_attribute",
-    fields: ["id", "product_id", "product_option_id", "values.id", "values.name"],
+    fields: [
+      "id",
+      "product_id",
+      "product_option_id",
+      "is_active",
+      "values.id",
+      "values.name",
+      "values.is_active",
+    ],
     filters: { product_option_id: optionIds, is_variant_axis: true },
   });
+  const localAxis = attributes.find(
+    (a) =>
+      a.product_id === productId &&
+      a.is_active !== false &&
+      current.options?.some((o) => o.id === a.product_option_id && o.title === "Talla"),
+  );
+  const localWanted = missing.filter(([title]) => title === "Talla").map(([, value]) => value);
+  let localUpdate: { id: string; add: { value: string }[] } | undefined;
+  if (localAxis && localWanted.length) {
+    const invalid = () =>
+      new MedusaError(
+        MedusaError.Types.INVALID_DATA,
+        "Elige una lista de tallas compatible con el producto.",
+      );
+    if (!sizeListId) throw invalid();
+    const {
+      data: [list],
+    } = await query.graph({
+      entity: "product_attribute",
+      fields: [
+        "id",
+        "product_id",
+        "is_active",
+        "is_variant_axis",
+        "metadata",
+        "values.name",
+        "values.is_active",
+      ],
+      filters: { id: sizeListId },
+    });
+    const existing = (localAxis.values as { name: string }[]).map((v) => v.name);
+    const more = localSizes(list as SizeList | undefined, existing, localWanted);
+    if (!more) throw invalid();
+    if (more.length) localUpdate = { id: String(localAxis.id), add: more };
+  }
   const linked = new Set((current.product_attribute_values ?? []).map(({ id }) => id));
   const add = new Map<string, Set<string>>();
   for (const [title, value] of missing) {
+    if (localAxis && title === "Talla") continue;
     const option = current.options?.find((entry) => entry.title === title);
     const attribute = (
       attributes as unknown as {
         id: string;
         product_id: string | null;
         product_option_id: string;
-        values?: { id: string; name: string }[];
+        is_active?: boolean;
+        values?: { id: string; name: string; is_active?: boolean }[];
       }[]
     ).find((entry) => !entry.product_id && entry.product_option_id === option?.id);
     const found = attribute?.values?.find(({ name: known }) => known === value);
-    if (!attribute || !found)
+    if (!attribute || attribute.is_active === false || !found || found.is_active === false)
       throw new MedusaError(
         MedusaError.Types.INVALID_DATA,
         `«${value}» no está en la lista de ${title} de AgeStyles.`,
@@ -200,11 +248,14 @@ async function allowOptionValues(
     if (!linked.has(found.id))
       add.set(attribute.id, (add.get(attribute.id) ?? new Set()).add(found.id));
   }
-  if (add.size)
+  if (add.size || localUpdate)
     await updateProductAttributesOnProductWorkflow(scope).run({
       input: {
         product_id: productId,
-        update: [...add].map(([id, values]) => ({ id, add: [...values] })),
+        update: [
+          ...[...add].map(([id, values]) => ({ id, add: [...values] })),
+          ...(localUpdate ? [localUpdate] : []),
+        ],
       },
     });
 }
@@ -309,7 +360,7 @@ export async function POST(req: ProductRequest, res: MedusaResponse) {
 
   let status: string | null = null;
   if (actions.length) {
-    await allowOptionValues(req.scope, productId, variants?.add ?? []);
+    await allowOptionValues(req.scope, productId, variants?.add ?? [], variants?.size_list_id);
     const { result } = await stageProductChangeWorkflow(req.scope).run({
       input: {
         product_id: productId,

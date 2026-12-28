@@ -88,3 +88,10 @@ test("a wrong price or stock is explained before sending", () => {
   assert.match(saleProblem([{ variant_id: "a", price: 1, stock: 1.5 }]), /existencias/);
   assert.match(saleProblem([{ variant_id: "a", price: 1, stock: 100001 }]), /existencias/);
 });
+
+test("the size list identifies the batch without changing the product option name", () => {
+  const row = { title: "L", options: { Talla: "L" } };
+  assert.deepEqual(productEditBody(item, edit({ added: [{ ...row, sizeListId: "shirt" }] })), {
+    variants: { size_list_id: "shirt", add: [row] },
+  });
+});
