@@ -20,6 +20,7 @@ const bodySchema = z.discriminatedUnion("action", [
       ...reduced,
       starts_on: z.string().optional(),
       ends_on: z.string().optional(),
+      hide_end: z.boolean().optional(),
     })
     .strict(),
   z.object({ action: z.literal("end_sale"), variant_ids }).strict(),

@@ -17,7 +17,7 @@ export type CatalogCard = {
   /** The offer that price belongs to: its store may have its own rate or a fixed CUP price. */
   price_offer?: { id: string; seller_id: string } | null;
   /** What the price was before its sale, and until when it lasts (AG-225). */
-  sale?: { before: number; ends_at: string };
+  sale?: { before: number; ends_at: string; hide_end?: true };
   catalog_only?: boolean;
   categories: { id: string; name: string }[];
   colors: string[];

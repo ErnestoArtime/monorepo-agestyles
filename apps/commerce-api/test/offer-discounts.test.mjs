@@ -121,6 +121,10 @@ test("a change of the store is read at once, and a sale Medusa does not charge i
   assert.equal((await read()).price, 20, "still the copy");
   clearCatalogCache();
   assert.deepEqual((await read()).sale, { before: 20, ends_at: at(9999) });
+  clearCatalogCache();
+  const hidden = await catalogIndex("reg", "pk", async () => [{ ...sale, hide_end: true }]);
+  assert.deepEqual(hidden[0].sale, { before: 20, ends_at: at(9999), hide_end: true });
+  clearCatalogCache();
   const [ofStore] = await catalogWithSoldOut("reg", "pk", new Map(), "s", async () => [sale]);
   assert.deepEqual(ofStore.sale, { before: 20, ends_at: at(9999) });
 });

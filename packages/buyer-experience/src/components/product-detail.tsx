@@ -338,7 +338,7 @@ export function ProductDetail(
   const reducedNote =
     offered?.before == null
       ? null
-      : offered.ends_at
+      : offered.reason === "sale"
         ? saleNote(offered.before, offered.amount, offered.ends_at)
         : "Precio por cantidad";
   // Only the quantities that improve on what one unit costs now.

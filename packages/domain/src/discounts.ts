@@ -21,6 +21,8 @@ export type OfferSale = {
   before: number;
   starts_at: string | null;
   ends_at: string;
+  /** The store chose not to tell buyers when it ends (AG-230); it ends all the same. */
+  hide_end?: true;
 };
 export type OfferDiscount = {
   offer_id: string;
@@ -35,6 +37,7 @@ export type EffectivePrice = {
   /** Price to show crossed out; null when nothing lowers the normal one. */
   before: number | null;
   reason: "sale" | "quantity" | null;
+  /** The end to show; null too when the store keeps it to itself. */
   ends_at: string | null;
 };
 
@@ -60,7 +63,7 @@ export function effectivePrice(
       // Raising the normal price during the sale does not make it look bigger.
       before: Math.min(price, sale.before),
       reason: "sale",
-      ends_at: sale.ends_at,
+      ends_at: sale.hide_end ? null : sale.ends_at,
     };
   if (tier) return { amount: tier.amount, before: price, reason: "quantity", ends_at: null };
   return { amount: price, before: null, reason: null, ends_at: null };
@@ -87,14 +90,14 @@ export const shortDay = (at: string | Date) =>
     .format(new Date(at))
     .replace(/\.$/, "");
 
-/** «-20 % · Hasta el 5 ene». */
-export const saleNote = (before: number, amount: number, endsAt: string) =>
+/** «-20 % · Hasta el 5 ene», or only «-20 %» when the store does not show the end. */
+export const saleNote = (before: number, amount: number, endsAt: string | null) =>
   [
     percentOff(before, amount) ? `-${percentOff(before, amount)} %` : null,
-    `Hasta el ${shortDay(endsAt)}`,
+    endsAt ? `Hasta el ${shortDay(endsAt)}` : null,
   ]
     .filter(Boolean)
-    .join(" · ");
+    .join(" · ") || "Rebajado";
 
 const fail = (message: string): never => {
   throw new DiscountError(message);

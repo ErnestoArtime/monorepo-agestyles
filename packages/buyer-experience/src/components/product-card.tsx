@@ -80,7 +80,8 @@ export const ProductCard = React.memo(function ProductCard({
   ].slice(0, 12);
   const charged = product.variants?.[0]?.calculated_price?.calculated_amount ?? undefined;
   // A list kept on screen (or read from a copy) past the end of a sale goes back to the normal price.
-  const listed = product.metadata?.sale as { before: number; ends_at: string } | undefined;
+  const listed = product.metadata?.sale as
+    { before: number; ends_at: string; hide_end?: true } | undefined;
   const sale = listed && saleIsLive({ starts_at: null, ends_at: listed.ends_at }) ? listed : null;
   const amount = listed && !sale ? listed.before : charged;
   const currency = selectedRegion?.currency_code;
@@ -167,7 +168,9 @@ export const ProductCard = React.memo(function ProductCard({
           }
           previousPrice={before === lines?.primary ? null : before}
           priceNote={
-            sale && amount !== undefined ? saleNote(sale.before, amount, sale.ends_at) : null
+            sale && amount !== undefined
+              ? saleNote(sale.before, amount, sale.hide_end ? null : sale.ends_at)
+              : null
           }
           secondaryPrice={lines?.secondary ?? null}
           store={

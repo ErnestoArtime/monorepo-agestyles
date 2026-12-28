@@ -6,6 +6,7 @@ import {
   parseSalePeriod,
   parseTiers,
   percentOff,
+  saleNote,
   shortDay,
 } from "../src/discounts.ts";
 
@@ -50,6 +51,20 @@ test("a sale starts and ends on its own, and stops counting under a lower normal
 
 test("raising the normal price during a sale does not inflate the crossed-out one", () => {
   assert.equal(effectivePrice({ price: 40, sale, tiers: [] }, 1, now).before, 20);
+});
+
+test("the store may keep the end to itself: it is not shown, and the sale ends all the same", () => {
+  const offer = { price: 20, sale: { ...sale, hide_end: true as const }, tiers: [] };
+  assert.deepEqual(effectivePrice(offer, 1, now), {
+    amount: 16,
+    before: 20,
+    reason: "sale",
+    ends_at: null,
+  });
+  assert.equal(effectivePrice(offer, 1, new Date("2027-01-06T05:00:00Z")).amount, 20);
+  assert.equal(saleNote(20, 16, sale.ends_at), "-20 % · Hasta el 5 ene");
+  assert.equal(saleNote(20, 16, null), "-20 %");
+  assert.equal(saleNote(20, 19.99, null), "Rebajado");
 });
 
 test("percentages round down", () => {

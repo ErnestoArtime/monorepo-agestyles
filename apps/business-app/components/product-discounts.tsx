@@ -1,7 +1,7 @@
 import { havanaDay } from "@agestyles/api-client/havana";
 import { MAX_SALE_DAYS, MAX_TIERS } from "@agestyles/api-client/offer-discounts";
 import { Icon } from "@agestyles/icons";
-import { Button, PillGroup } from "@agestyles/ui-native";
+import { AppSwitch, Button, PillGroup } from "@agestyles/ui-native";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import { useBusiness } from "../context/business-context";
@@ -53,6 +53,8 @@ export function ProductDiscounts({
   const [startsOn, setStartsOn] = useState("");
   const [endsOn, setEndsOn] = useState(() => inDays(7));
   const [otherDates, setOtherDates] = useState(false);
+  /** Null until touched: then a sale that is changed keeps what it had. */
+  const [showEnd, setShowEnd] = useState<boolean | null>(null);
   const [tierKind, setTierKind] = useState<ReducedKind>("amount");
   const [tiers, setTiers] = useState<TierDraft[]>(emptyTiers);
   const [error, setError] = useState("");
@@ -84,6 +86,7 @@ export function ProductDiscounts({
   const chosen = target === ALL ? rows : rows.filter((row) => row.variant_id === target);
   const ids = chosen.map((row) => row.variant_id);
   const reduced = chosen.filter((row) => row.sale);
+  const endShown = showEnd ?? !reduced.some((row) => row.sale!.hide_end);
   const withTiers = rows.filter((row) => row.tiers.length);
 
   /** The saved quantities of one variant are what its fields start from. */
@@ -135,6 +138,7 @@ export function ProductDiscounts({
         ...typed,
         ...(startsOn.trim() ? { starts_on: startsOn.trim() } : {}),
         ends_on: endsOn.trim(),
+        ...(endShown ? {} : { hide_end: true }),
       },
       "Rebaja guardada.",
     );
@@ -187,6 +191,7 @@ export function ProductDiscounts({
           value={target}
           onChange={(next) => {
             setTarget(next);
+            setShowEnd(null);
             setError("");
             if (open === "tiers") fillTiers(next);
           }}
@@ -223,7 +228,7 @@ export function ProductDiscounts({
             {rows.length > 1 ? `${nameOf(row.variant_id)}: ` : ""}
             {money(row.sale!.amount)} en lugar de {money(Math.min(row.price, row.sale!.before))}.{" "}
             {row.sale!.amount < row.price
-              ? `${saleLabel(row.sale!)}.`
+              ? `${saleLabel(row.sale!)}${row.sale!.hide_end ? ", sin enseñar la fecha" : ""}.`
               : "No se aplica: el precio normal ya es menor."}
           </Text>
         ))}
@@ -267,6 +272,22 @@ export function ProductDiscounts({
                 {input("Último día (año-mes-día)", endsOn, setEndsOn, { placeholder: inDays(7) })}
               </>
             ) : null}
+            <View style={styles.switchRow}>
+              <View style={styles.headerText}>
+                <Text style={styles.label}>Enseñar cuándo termina</Text>
+                <Text style={styles.hint}>
+                  {endShown
+                    ? "El comprador ve hasta qué día dura la rebaja."
+                    : "El comprador ve la rebaja, pero no hasta qué día dura."}
+                </Text>
+              </View>
+              <AppSwitch
+                accessibilityLabel="Enseñar cuándo termina"
+                value={endShown}
+                onValueChange={setShowEnd}
+                disabled={!!saving}
+              />
+            </View>
             <Text style={styles.hint}>
               Dura hasta el final de ese día en La Habana, {MAX_SALE_DAYS} días como máximo, y
               termina sola. La Tienda enseña tachado tu precio normal. Los cupones descuentan sobre
@@ -444,6 +465,7 @@ const createStyles = (theme: ReturnType<typeof useBusinessTheme>) =>
     field: { flexGrow: 1, flexBasis: 130, gap: 6 },
     label: { color: theme.text, fontSize: 14, fontWeight: "600" },
     input: theme.field,
+    switchRow: { minHeight: 44, flexDirection: "row", alignItems: "center", gap: 12 },
     // Side by side, or one under the other with large text on a narrow phone.
     tier: { flexDirection: "row", flexWrap: "wrap", gap: 12 },
     add: { minHeight: 44, flexDirection: "row", alignItems: "center", gap: 6 },

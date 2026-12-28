@@ -87,6 +87,7 @@ export async function currentSales(scope: Scope, priceSetIds?: string[]): Promis
         before,
         starts_at: list.starts_at ? iso(list.starts_at) : null,
         ends_at: iso(list.ends_at),
+        ...(list.metadata?.hide_end === true ? { hide_end: true as const } : {}),
       },
     ];
   });
@@ -144,6 +145,7 @@ export async function readDiscounts(
               before: sale.before,
               starts_at: sale.starts_at,
               ends_at: sale.ends_at,
+              ...(sale.hide_end ? { hide_end: true as const } : {}),
             }
           : null,
         tiers: quantityPrices(prices).map((price) => ({
@@ -177,6 +179,7 @@ export type DiscountChange =
       percent?: number;
       starts_on?: string;
       ends_on?: string;
+      hide_end?: boolean;
     }
   | { action: "end_sale"; variant_ids: string[] }
   | {
@@ -230,7 +233,7 @@ export async function changeDiscounts(
                 status: PriceListStatus.ACTIVE,
                 ...(period.starts_at ? { starts_at: period.starts_at } : {}),
                 ends_at: period.ends_at,
-                metadata: { normal_price: normal },
+                metadata: { normal_price: normal, ...(change.hide_end ? { hide_end: true } : {}) },
                 prices: [
                   {
                     variant_id: row.variant_id,

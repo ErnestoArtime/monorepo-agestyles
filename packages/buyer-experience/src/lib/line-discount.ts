@@ -24,13 +24,14 @@ export function lineDiscount(
 ): { before: number; note: string } | null {
   const discount = discounts.get(lineOfferId(item) ?? "");
   if (!discount) return null;
-  const { amount, before, ends_at } = offeredPrice(discount, item.quantity);
+  const { amount, before, reason, ends_at } = offeredPrice(discount, item.quantity);
   if (before === null || amount !== Number(item.unit_price)) return null;
   const off = percentOff(before, amount);
   return {
     before: before * item.quantity,
-    note: ends_at
-      ? saleNote(before, amount, ends_at)
-      : `${off ? `-${off} % · ` : ""}Precio por cantidad`,
+    note:
+      reason === "sale"
+        ? saleNote(before, amount, ends_at)
+        : `${off ? `-${off} % · ` : ""}Precio por cantidad`,
   };
 }

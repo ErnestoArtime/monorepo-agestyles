@@ -319,7 +319,7 @@ export const INITIAL_PLANS: readonly Omit<Plan, "archived">[] = [
       "sales_agents",
       "catalog_import",
     ],
-    limits: { products: 500, images_per_product: 4, members: 4 },
+    limits: { products: 300, images_per_product: 4, members: 4 },
   },
   {
     id: "negocio",
@@ -353,7 +353,7 @@ export const INITIAL_PLANS: readonly Omit<Plan, "archived">[] = [
       "ai_studio",
       "catalog_import",
     ],
-    limits: { products: 500, images_per_product: 4, members: 4 },
+    limits: { products: 300, images_per_product: 4, members: 4 },
   },
 ];
 

@@ -28,7 +28,7 @@ export type CatalogCard = {
   /** The offer that price belongs to. */
   price_offer?: { id: string; seller_id: string } | null;
   /** What that price was before its sale (AG-225), and until when it lasts. */
-  sale?: { before: number; ends_at: string };
+  sale?: { before: number; ends_at: string; hide_end?: true };
   /** Some offer that can be bought is on sale, even if another one is cheaper. */
   on_sale?: true;
   /** Only sold by WhatsApp: the card opens the product instead of adding it to the cart. */
@@ -78,7 +78,7 @@ type StoreOffer = {
     currency_code: string;
   } | null;
   prices?: { amount: number; currency_code: string; min_quantity?: number | null }[] | null;
-  sale?: { before: number; ends_at: string };
+  sale?: { before: number; ends_at: string; hide_end?: true };
 };
 
 const noRatings: LoadRatings = async () => new Map();
@@ -89,6 +89,7 @@ export type CatalogSale = {
   before: number;
   starts_at: string | null;
   ends_at: string;
+  hide_end?: true;
 };
 type LoadSales = () => Promise<CatalogSale[]>;
 const noSales: LoadSales = async () => [];
@@ -308,7 +309,15 @@ async function buildIndex(
       catalog_only: catalogOnly.has(offer.seller_id),
       calculated_price: offer.calculated_price,
       prices: offer.prices?.filter((price) => !price.min_quantity).slice(0, 1),
-      ...(applied ? { sale: { before, ends_at: sale.ends_at } } : {}),
+      ...(applied
+        ? {
+            sale: {
+              before,
+              ends_at: sale.ends_at,
+              ...(sale.hide_end ? { hide_end: true as const } : {}),
+            },
+          }
+        : {}),
     });
     group.set(offer.product_id, rows);
   }

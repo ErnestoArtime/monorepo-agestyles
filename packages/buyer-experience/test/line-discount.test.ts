@@ -30,6 +30,12 @@ test("a cart line explains the price it was charged", () => {
   });
 });
 
+test("a sale whose end the store hides is still a sale", () => {
+  const row = discounts.get("offer_1")!;
+  const hidden = new Map([["offer_1", { ...row, sale: { ...row.sale, hide_end: true as const } }]]);
+  assert.equal(lineDiscount(line(2, 16), hidden)?.note, "-20 %");
+});
+
 test("it says nothing when the cart charges something else", () => {
   assert.equal(lineDiscount(line(2, 20), discounts), null);
   assert.equal(lineDiscount(line(10, 16), discounts), null);
