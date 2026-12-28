@@ -3672,3 +3672,44 @@ leyó antes de publicarlo, sin objeciones; no se ha probado en un teléfono.
 - Reserva `2795b75`, código `e4136c0`. La captura correspondía al formulario anterior a AG-203. En la versión nueva el nombre ya se deduce de los valores, pero el atributo exclusivo «Talla» de los 89 productos AS-P24 no coincide con los nombres de las listas globales. Inspección en producción solo de lectura. Para AS-P24-003 con L, la lista de camiseta devuelve XS, S, M, XL y XXL.
 - Negocio permite escoger el tipo de talla compatible con las tallas existentes y omite combinaciones ocupadas o ya añadidas en la ficha. Las opciones de varios atributos se filtran en orden. El SKU sigue siendo opcional. En la API se valida la lista global activa y se amplía solo la opción propia del producto mediante el flujo de Mercur. No cambia la definición de los ejes existentes ni crea otros nuevos.
 - ESLint, Prettier, tipos y 49 pruebas locales de Negocio y tallas correctas. [CI completa de la tarea](https://github.com/ErnestoArtime/monorepo-agestyles/actions/runs/52234851475) correcta tras repetir por límite de datos del registro de contenedores. En datos desechables, `verify-variant-removal.mjs` creó una camiseta con L, rechazó 42 y añadió M sin perder L. No se modificaron productos ni inventario de producción. Pendiente revisión cruzada y despliegue autorizado de API y Negocio.
+
+## 28 dic 2026 UTC — AG-220 a AG-229 (claude), publicado
+
+Autorizado por Ernesto en la sesión: «Si publica todo lo demas, aunque dejamos nvidia y gemini normal». Incluye AG-219 y AG-222
+de Codex. Los proveedores de IA siguen como estaban, en su nivel gratuito.
+
+**Qué hay nuevo**
+
+- **AG-220 y AG-221.** Portada estática `apps/business-app/public/vender/`; `/` sin sesión lleva a ella y conserva `?ref=`.
+  Los precios salen de `store/agestyles/plans`. No anuncia el punto de venta: sigue apagado (`AGESTYLES_POS_PILOT`).
+- **AG-223.** Módulo `catalog-requests`: la tienda manda archivos y enlaces en `/catalog-request` y Administración los
+  prepara en `/admin/catalogos`.
+- **AG-224.** Módulo `review-details`: opinión solo con pedido entregado, respuesta de la tienda, denuncia y moderación.
+- **AG-225.** Rebaja con fechas y oferta por cantidad (`lib/offer-discounts.ts`, `lib/cart-prices.ts`). **Codex:** revisa el
+  precio fijo en CUP con rebaja en `order-settlement.ts`, es dinero.
+- **AG-226.** Ventas de gestor sin conexión: cola en el teléfono, `/pending-sales` y `agent-sales` con `sold_at`, `sent_at` y
+  `member_id`. Es la venta de gestores, no el punto de venta.
+- **AG-227.** Foto con precio para compartir y módulo `store-customers`. El borrado de cuenta usa sus tablas: migrar antes
+  de desplegar la API.
+- **AG-228.** Borradores desde fotos, texto para anunciar y lectura de catálogos en PDF o foto (30 lecturas al día en
+  Administración, `AGESTYLES_AI_ADMIN_DAILY_LIMIT`).
+
+**Qué se publicó**
+
+- API `sha256:c9aacab6169e…`, de `c2348c5` (CI 52252844706). Migraciones `20261228080223`, `20261228122400` y
+  `20261228122700`, ensayadas antes sobre una copia de producción sin red. Tres pasarelas recreadas.
+- Webs `vps-ag229` desde `5b6c255`, que solo añade la versión 1.6.4 de Negocio.
+- OTA de Tienda 1.7.1 `8db8f85b-a8eb-4362-8a6d-9d226fb921d9` (anterior `157d0ec0-…`), misma huella.
+- Negocio 1.6.4 (21) en APK nueva, huella `7a647750…`, SHA-256 `edbb6628…`: el texto de Face ID de AG-219 en `app.json` cambia la huella aunque sea de iOS, así que
+  la 1.6.3 ya no recibe OTA de `main`.
+- Planes en `store.metadata.agestyles_plans`: Emprendedor y Prueba pasan a 500 productos, 4 personas y `sales_agents`;
+  descripciones de Emprendedor y Negocio. Precios y demás planes sin tocar.
+- Copia `pre-ag229-20261228T083925Z.dump`. Productos, pedidos, ofertas, existencias, reservas, tiendas y clientes: mismas
+  cantidades antes y después.
+
+**Comprobado:** CI completa, laboratorio desechable (bloques 1 a 39) y Android virtual. En producción, catálogo, rutas nuevas
+sin sesión (401), portada y lectura con una tienda demo. **Sin comprobar:** la IA nueva con proveedores reales, avisos push
+reales, biometría y teléfono físico.
+
+**Vuelta atrás:** en `~/.local/share/agestyles-deploy/ag229`: `compose.before`, `old-head` y `plans.before.json`; imágenes
+`rollback-ag229`; OTA con `updates-channel.mjs`. Revertir antes las webs y la OTA que la API. Las tablas nuevas pueden quedarse.
