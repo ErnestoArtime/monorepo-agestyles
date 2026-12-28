@@ -7,6 +7,7 @@ import { useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,
   Keyboard,
+  Platform,
   Pressable,
   StyleSheet,
   Text,
@@ -284,6 +285,15 @@ export default function EntryScreen() {
           <Link href="/alta-negocio" style={[styles.linkText, { textAlign: "center" }]}>
             Crear mi tienda o consultar mi solicitud
           </Link>
+          {Platform.OS === "web" ? (
+            <Pressable
+              accessibilityRole="link"
+              onPress={() => window.location.assign("/vender/")}
+              style={({ pressed }) => [styles.link, pressed && styles.pressed]}
+            >
+              <Text style={styles.linkText}>Planes y cómo funciona</Text>
+            </Pressable>
+          ) : null}
         </View>
       )}
       {error || localError ? (

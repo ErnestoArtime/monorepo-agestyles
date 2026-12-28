@@ -292,7 +292,7 @@ export function upsertPlan(plans: readonly Plan[], plan: Plan): Plan[] {
 }
 
 /**
- * The plans Ernesto approved on 4 dic 2026 (AG-82), as the starting data the administration
+ * The plans Ernesto approved on 4 dic 2026 (AG-82; «Emprendedor» grew on 28 dic, AG-221), as the starting data the administration
  * creates once in «Planes» and may edit afterwards. «Prueba» is what a new store gets for 30 days.
  */
 export const INITIAL_PLANS: readonly Omit<Plan, "archived">[] = [
@@ -307,7 +307,7 @@ export const INITIAL_PLANS: readonly Omit<Plan, "archived">[] = [
   {
     id: "emprendedor",
     name: "Emprendedor",
-    description: "Para vender cada día: entrega propia, cupones, diseño, Excel y análisis.",
+    description: "Para vender cada día: gestores, cupones, entrega propia, Excel y análisis.",
     price_usd: 3,
     modules: [
       "delivery",
@@ -316,14 +316,15 @@ export const INITIAL_PLANS: readonly Omit<Plan, "archived">[] = [
       "referrals",
       "store_design",
       "analytics",
+      "sales_agents",
       "catalog_import",
     ],
-    limits: { products: 300, images_per_product: 4, members: 2 },
+    limits: { products: 500, images_per_product: 4, members: 4 },
   },
   {
     id: "negocio",
     name: "Negocio",
-    description: "Para crecer: dirección propia, punto de venta, agentes de venta e IA.",
+    description: "Para crecer: punto de venta, IA, dirección propia y más productos.",
     price_usd: 6,
     modules: [...MODULE_KEYS],
     limits: { products: 1500, images_per_product: 8, members: 5 },
@@ -348,10 +349,11 @@ export const INITIAL_PLANS: readonly Omit<Plan, "archived">[] = [
       "referrals",
       "store_design",
       "analytics",
+      "sales_agents",
       "ai_studio",
       "catalog_import",
     ],
-    limits: { products: 300, images_per_product: 4, members: 2 },
+    limits: { products: 500, images_per_product: 4, members: 4 },
   },
 ];
 

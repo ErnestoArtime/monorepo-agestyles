@@ -4,6 +4,19 @@
     <meta charset="utf-8" />
     <meta httpEquiv="X-UA-Compatible" content="IE=edge" />
     <meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no" />
+    <script>
+      // Without a session, the bare address explains what this is; «Entrar» leads to /entrada.
+      try {
+        var open = Object.keys(localStorage).some(function (key) {
+          return /^agestyles\.business\.(admin\.)?actor\./.test(key);
+        });
+        var installed = matchMedia("(display-mode: standalone)").matches || navigator.standalone;
+        if (location.pathname === "/" && !open && !installed)
+          location.replace("/vender/" + location.search);
+      } catch (error) {
+        /* Storage blocked: the app itself decides. */
+      }
+    </script>
     <title>%WEB_TITLE%</title>
     <meta name="description" content="Gestiona tu tienda, pedidos e inventario." />
     <meta name="theme-color" media="(prefers-color-scheme: light)" content="#ffffff" />

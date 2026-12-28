@@ -1,5 +1,5 @@
 import { spawnSync } from "node:child_process";
-import { readdirSync, readFileSync } from "node:fs";
+import { readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import path from "node:path";
 
@@ -38,6 +38,16 @@ const result = spawnSync(
 
 if (result.error) throw result.error;
 if (result.status !== 0) process.exit(result.status ?? 1);
+
+// The public page for new stores is plain HTML: it gets the same address and public key (AG-220).
+const landing = path.join(repoRoot, "apps/business-app/dist/vender/index.html");
+const page = readFileSync(landing, "utf8");
+const filled = page.replace(
+  'data-api="" data-key=""',
+  `data-api="${process.env.EXPO_PUBLIC_BUYER_MEDUSA_URL}" data-key="${publishableKey}"`,
+);
+if (filled === page) throw new Error("The public page lost the place of its API settings.");
+writeFileSync(landing, filled);
 
 function readJavaScript(directory) {
   return readdirSync(directory, { withFileTypes: true })
