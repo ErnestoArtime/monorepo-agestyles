@@ -1,11 +1,34 @@
-/* Service worker of AgeStyles Negocio: installable web app, offline page and push notices.
-   Data and prices are never cached, so nothing stale is shown. */
-const OFFLINE = "agestyles-offline-v1";
+/* Service worker of AgeStyles Negocio: installable web app, opening without connection and push
+   notices. Only the app itself is kept, so the till opens without connection (AG-226); answers of
+   the API are never cached here. */
+const CACHE = "agestyles-app-v2";
+const SHELL = "/index.html";
+
+/** Keeps the page together with its scripts and styles: without all of them it would not open. */
+async function keepShell(html) {
+  const cache = await caches.open(CACHE);
+  const files = [
+    ...new Set([...html.matchAll(/(?:src|href)="(\/_expo\/[^"]+)"/g)].map((match) => match[1])),
+  ];
+  if (!files.length) return;
+  const missing = [];
+  for (const file of files) if (!(await cache.match(file))) missing.push(file);
+  await cache.addAll(missing);
+  await cache.put(
+    SHELL,
+    new Response(html, { headers: { "content-type": "text/html; charset=utf-8" } }),
+  );
+  // What belonged to earlier versions.
+  for (const request of await cache.keys()) {
+    const { pathname } = new URL(request.url);
+    if (pathname.startsWith("/_expo/") && !files.includes(pathname)) await cache.delete(request);
+  }
+}
 
 self.addEventListener("install", (event) => {
   event.waitUntil(
     caches
-      .open(OFFLINE)
+      .open(CACHE)
       .then((cache) => cache.addAll(["/offline.html", "/icons/icon-192.png"]))
       .then(() => self.skipWaiting()),
   );
@@ -15,15 +38,46 @@ self.addEventListener("activate", (event) => {
   event.waitUntil(
     caches
       .keys()
-      .then((keys) => Promise.all(keys.filter((k) => k !== OFFLINE).map((k) => caches.delete(k))))
-      .then(() => self.clients.claim()),
+      .then((keys) => Promise.all(keys.filter((k) => k !== CACHE).map((k) => caches.delete(k))))
+      .then(() => self.clients.claim())
+      // The page that installed this was loaded before it could be kept.
+      .then(() => fetch(SHELL))
+      .then(async (response) => response.ok && keepShell(await response.text()))
+      .catch(() => undefined),
   );
 });
 
-// Only page loads are intercepted: the network answers, or the offline page does.
 self.addEventListener("fetch", (event) => {
-  if (event.request.mode !== "navigate") return;
-  event.respondWith(fetch(event.request).catch(() => caches.match("/offline.html")));
+  const { request } = event;
+  const { origin, pathname } = new URL(request.url);
+  if (request.method !== "GET" || origin !== self.location.origin) return;
+  // Page loads: the network answers, or the app kept here does. /vender/ is not the app.
+  if (request.mode === "navigate") {
+    const app = !pathname.startsWith("/vender");
+    event.respondWith(
+      fetch(request)
+        .then((response) => {
+          if (app && response.ok) {
+            const copy = response.clone();
+            event.waitUntil(
+              copy
+                .text()
+                .then(keepShell)
+                .catch(() => undefined),
+            );
+          }
+          return response;
+        })
+        .catch(
+          async () => (app && (await caches.match(SHELL))) || (await caches.match("/offline.html")),
+        ),
+    );
+    return;
+  }
+  // The name of these files changes with their content, so a kept one is always right.
+  if (pathname.startsWith("/_expo/")) {
+    event.respondWith(caches.match(request).then((kept) => kept || fetch(request)));
+  }
 });
 
 self.addEventListener("push", (event) => {

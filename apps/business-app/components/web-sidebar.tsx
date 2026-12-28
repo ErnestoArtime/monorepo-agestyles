@@ -35,6 +35,7 @@ import { memberDisplayName, memberRoleLabel } from "../lib/roles";
 import { useCommissionAccess } from "../hooks/use-commission-access";
 import { useLeavePage } from "../hooks/use-leave-guard";
 import { usePlan } from "../hooks/use-plan";
+import { useSalesQueue } from "../context/sales-queue";
 
 /**
  * Side menu of Negocio in a wide browser, like any web back office: every section is one
@@ -63,6 +64,7 @@ export function WebSidebar({
   const [collapsedState, setCollapsed] = useState(false);
   const collapsed = isDrawer ? false : collapsedState;
   const mayLeave = useLeavePage();
+  const { confirmLeaving } = useSalesQueue();
   const go = async (href: Href | string) => {
     onNavigate?.();
     if (await mayLeave()) router.push(href as Href);
@@ -371,7 +373,7 @@ export function WebSidebar({
         <Pressable
           onPress={async () => {
             onNavigate?.();
-            if (!(await mayLeave())) return;
+            if (!(await mayLeave()) || !(await confirmLeaving("session"))) return;
             await logout();
             router.replace("/entrada" as Href);
           }}

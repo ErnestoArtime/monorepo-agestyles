@@ -154,6 +154,25 @@ invalid(
   /efectivo o transferencia/,
 );
 invalid(() => parseAgentSaleInput({ ...saleBase, lines: [] }), /al menos un producto/);
+
+// Sales made without connection (AG-226)
+{
+  const now = new Date("2026-12-28T12:00:00Z");
+  const at = (sold_at?: string, sent_at?: string) =>
+    parseAgentSaleInput(
+      { ...saleBase, lines: [{ offer_id: "o", quantity: 1, unit_price: 1 }], sold_at, sent_at },
+      now,
+    ).sold_at?.toISOString();
+  assert.equal(at(), undefined);
+  assert.equal(at("2026-12-26T09:30:00Z"), "2026-12-26T09:30:00.000Z");
+  invalid(() => at("2026-12-28T12:05:00Z"), /posterior/);
+  invalid(() => at("2026-12-21T11:59:00Z"), /más de 7 días/);
+  invalid(() => at("ayer"), /no es válida/);
+  // Clock three hours ahead: sold half an hour before sending it.
+  assert.equal(at("2026-12-28T14:30:00Z", "2026-12-28T15:00:00Z"), "2026-12-28T11:30:00.000Z");
+  // Clock corrected between selling and sending: never in the future.
+  assert.equal(at("2026-12-28T15:00:00Z", "2026-12-28T12:00:00Z"), "2026-12-28T12:00:00.000Z");
+}
 invalid(
   () =>
     parseAgentSaleInput({ ...saleBase, lines: [{ offer_id: "o", quantity: 0, unit_price: 1 }] }),

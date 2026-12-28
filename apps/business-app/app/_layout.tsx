@@ -13,6 +13,7 @@ import { NotificationsShell } from "../components/notifications-shell";
 import { WebSidebar } from "../components/web-sidebar";
 import { AdminProvider, useAdmin } from "../context/admin-context";
 import { BusinessProvider, useBusiness } from "../context/business-context";
+import { SalesQueueProvider } from "../context/sales-queue";
 import { useResponsive } from "../hooks/use-responsive";
 import { useBusinessTheme } from "../hooks/use-business-theme";
 import {
@@ -104,6 +105,7 @@ function Shell() {
       <Stack.Screen name="store-subdomain" options={{ title: "Dirección web" }} />
       <Stack.Screen name="my-plan" options={{ title: "Mi plan" }} />
       <Stack.Screen name="agent-sale" options={{ title: "Nuevo pedido manual" }} />
+      <Stack.Screen name="pending-sales" options={{ title: "Ventas por enviar" }} />
       <Stack.Screen name="notifications" options={{ title: "Notificaciones" }} />
       <Stack.Screen name="notification-preferences" options={{ title: "Preferencias de avisos" }} />
       <Stack.Screen
@@ -153,14 +155,16 @@ export default function RootLayout() {
           <DeviceGate>
             <AdminProvider>
               <BusinessProvider>
-                <NotificationsShell>
-                  <MobileMenuProvider>
-                    <KeyboardArea>
-                      <Shell />
-                    </KeyboardArea>
-                    <UpdateNotice app="business" />
-                  </MobileMenuProvider>
-                </NotificationsShell>
+                <SalesQueueProvider>
+                  <NotificationsShell>
+                    <MobileMenuProvider>
+                      <KeyboardArea>
+                        <Shell />
+                      </KeyboardArea>
+                      <UpdateNotice app="business" />
+                    </MobileMenuProvider>
+                  </NotificationsShell>
+                </SalesQueueProvider>
               </BusinessProvider>
             </AdminProvider>
           </DeviceGate>

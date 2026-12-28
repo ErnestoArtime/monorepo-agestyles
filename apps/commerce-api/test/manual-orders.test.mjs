@@ -233,3 +233,61 @@ test("history pagination never lets an agent read another agent's page", async (
   await GET(req, res);
   assert.deepEqual(res.body, { agent_sales: [{ id: "s101" }], count: 101, offset: 100, limit: 20 });
 });
+
+const HOUR = 3600_000;
+test("a sale made without connection keeps its time and price in the sale and the stock history", async () => {
+  const { req, res, writes } = fixture();
+  const sold = new Date(Date.now() - 5 * HOUR);
+  Object.assign(req.body, { request_id: "sin-red-0001", member_id: "me" });
+  req.body.sold_at = sold.toISOString();
+  req.body.lines[0].unit_price = 7.5;
+  await POST(req, res);
+  const [{ sale, movements }] = writes;
+  assert.ok(Math.abs(Date.parse(sale.created_at) - sold.getTime()) < 1000);
+  assert.equal(movements[0].created_at, sale.created_at);
+  assert.match(movements[0].reason, /sin conexión/);
+  assert.equal(sale.lines[0].unit_price, 7.5);
+  assert.equal(sale.request_id, "sin-red-0001");
+});
+
+test("a kept sale is refused for another person, a wrong time or missing stock", async () => {
+  for (const [change, message, options] of [
+    [{ member_id: "somebody" }, /otra persona/],
+    [{ sold_at: new Date(Date.now() + HOUR).toISOString() }, /posterior/],
+    [{ sold_at: new Date(Date.now() - 8 * 24 * HOUR).toISOString() }, /7 días/],
+    [
+      { sold_at: new Date(Date.now() - HOUR).toISOString() },
+      /No hay suficiente stock/,
+      { stock: 1, reserved: 0 },
+    ],
+  ]) {
+    const { req, res, writes } = fixture(options);
+    Object.assign(req.body, change);
+    await assert.rejects(POST(req, res), message);
+    assert.deepEqual(writes, []);
+  }
+});
+
+test("a repeated sale returns the recorded one even if its product or agent is gone", async () => {
+  const { req, res, writes, offer } = fixture();
+  offer.seller_id = "elsewhere";
+  Object.assign(req.body, { request_id: "sin-red-0002", agent_id: "sagent_gone" });
+  const commissions = req.scope.resolve("commissions");
+  const recorded = { id: "asale_1", agent_id: "sagent_gone", lines: [{ commission: 2 }] };
+  commissions.listAgentSales = (filters) => {
+    assert.deepEqual(filters, { seller_id: "shop", request_id: "sin-red-0002" });
+    return [recorded];
+  };
+  await POST(req, res);
+  assert.deepEqual(res.body, { agent_sale: recorded, commission: 2 });
+  assert.deepEqual(writes, []);
+});
+
+test("an agent cannot read somebody else's sale by repeating its attempt", async () => {
+  const { req, res, writes, agent } = fixture({ owner: false });
+  agent.member_id = "me";
+  req.body.request_id = "sin-red-0003";
+  req.scope.resolve("commissions").listAgentSales = () => [{ agent_id: "other", lines: [] }];
+  await assert.rejects(POST(req, res), /Otra persona/);
+  assert.deepEqual(writes, []);
+});

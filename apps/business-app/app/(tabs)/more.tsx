@@ -14,6 +14,7 @@ import { useBusinessTheme } from "../../hooks/use-business-theme";
 import { storeSections } from "../../lib/sections";
 import { memberDisplayName, memberRoleLabel } from "../../lib/roles";
 import { usePlan } from "../../hooks/use-plan";
+import { useSalesQueue } from "../../context/sales-queue";
 
 const SALES = "Existencias y ventas";
 /** What a group holds, for this person: «Movimientos, análisis y comisiones». */
@@ -53,6 +54,7 @@ export default function MoreScreen() {
   const styles = createStyles(theme);
   const router = useRouter();
   const { seller, sellers, member, request, selectSeller, logout, loading } = useBusiness();
+  const { confirmLeaving } = useSalesQueue();
   const unread = useOptionalNotifications()?.unreadCount ?? 0;
   const { admin } = useAdmin();
   const [purchasesSeller, setPurchasesSeller] = useState<string | null>(null);
@@ -99,6 +101,7 @@ export default function MoreScreen() {
     };
   }, [seller, maySell, request]);
   async function switchTo(item: Seller) {
+    if (!(await confirmLeaving("store"))) return;
     try {
       await selectSeller(item);
     } catch {
@@ -106,6 +109,7 @@ export default function MoreScreen() {
     }
   }
   async function signOut() {
+    if (!(await confirmLeaving("session"))) return;
     await logout();
     router.replace("/entrada" as Href);
   }

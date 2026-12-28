@@ -3,6 +3,7 @@ import { router, useFocusEffect } from "expo-router";
 import { useCallback, useState } from "react";
 import { Text, View } from "react-native";
 import { useBusiness } from "../context/business-context";
+import { useSalesQueue } from "../context/sales-queue";
 import { useBusinessTheme } from "../hooks/use-business-theme";
 import {
   COMMISSIONS,
@@ -12,6 +13,7 @@ import {
   type SalesAgent,
   type AgentSale,
 } from "../lib/commissions";
+import { readCopy } from "../lib/offline-store";
 import { ManagementPager } from "./management-list";
 import { Row, Section } from "./operation-list";
 
@@ -24,12 +26,15 @@ export function ManualOrders({
   refreshing: boolean;
   onRetry: () => void;
 }) {
-  const { request } = useBusiness();
+  const { request, offline } = useBusiness();
+  const { owner, sent } = useSalesQueue();
   const theme = useBusinessTheme();
   const [offset, setOffset] = useState(0);
   const [page, setPage] = useState<{ agent_sales: AgentSale[]; count: number }>();
   const [labels, setLabels] = useState<Map<string, string>>();
   const [failed, setFailed] = useState(false);
+  /** The till has what it needs to sell without connection (AG-226). */
+  const [prepared, setPrepared] = useState(false);
   const [loading, setLoading] = useState(false);
   useFocusEffect(
     useCallback(() => {
@@ -61,8 +66,11 @@ export function ManualOrders({
         );
         if (active) setPage(data);
       })()
-        .catch(() => {
-          if (active) setFailed(true);
+        .catch(async () => {
+          const copy = owner && (await readCopy(owner));
+          if (!active) return;
+          setPrepared(!!copy);
+          setFailed(true);
         })
         .finally(() => {
           if (active) setLoading(false);
@@ -70,11 +78,13 @@ export function ManualOrders({
       return () => {
         active = false;
       };
-    }, [request, offset, refreshing]),
+      // `offline` and `sent`: read again when the connection is back or a kept sale goes out.
+      // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [request, offset, refreshing, owner, offline, sent]),
   );
   return (
     <View style={{ gap: 12, marginBottom: 14 }}>
-      {labels && (
+      {(labels || (failed && prepared)) && (
         <Button
           title="Nuevo pedido manual"
           icon="plus"
