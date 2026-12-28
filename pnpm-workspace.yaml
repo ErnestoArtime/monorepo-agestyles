@@ -20,6 +20,8 @@ overrides:
   "plist@<5.0.1": "5.0.1"
   # domutils 4.1.2: auditoría de CI del 25 dic 2026 (AG-160). Solo la rama 4, que usa la API (sanitize-html).
   "domutils@>=4.0.0 <4.1.0": "4.1.2"
+  # node-forge 1.5.0: auditoría de CI del 29 dic 2026. Solo la usa @expo/cli al compilar.
+  "node-forge@<1.5.0": "1.5.0"
   "react-router@>=7.0.0 <7.18.5": "7.18.5"
   "react-router-dom@>=7.0.0 <7.18.5": "7.18.5"
   "tar@>=7.5.22 <8.0.0": "8.0.4"
