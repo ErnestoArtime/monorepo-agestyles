@@ -38,7 +38,7 @@ Estados: `pendiente` · `en curso` · `bloqueada` · `hecha · revisión pendien
 
 | ID | Tarea | Responsable | Estado | Siguiente paso |
 |---|---|---|---|---|
-| AG-233 | Consolidar variantes de AS-J-009 por indicación de Ernesto | codex | en curso (28 dic 2026 UTC) | Solo lote privado de jeans, sin inventario. |
+| AG-233 | Consolidar AS-J-009 y preparar shorts | codex | hecha · revisión pendiente (28 dic 2026 UTC) | Lotes privados. 11 modelos de jeans y 4 shorts, verificación HTML, CSV y ZIP. Sin importar. |
 | AG-232 | Marcas en fichas y preparación local de jeans con tallas MX | codex | hecha · revisión pendiente (28 dic 2026 UTC) | `2a01e6a` · CI 52324983048 correcta. 12 fichas provisionales, 23 fotos. Sin desplegar ni importar. |
 | AG-231 | Selección de datos conocidos en Administración | codex | hecha · revisión pendiente (28 dic 2026 UTC) | `8d9dea6` · 79 pruebas, tipos, lint, exportación web, 7 pantallas y CI 52315173253 correctas. Sin desplegar. |
 | AG-230 | La tienda decide si el comprador ve cuándo termina la rebaja; plan Emprendedor a 300 productos | claude | hecha · revisión pendiente (28 dic 2026 UTC) | `1587a4f` · CI 52313946319 correcta. Los 300 productos ya están en producción; el interruptor, sin desplegar. |
@@ -265,6 +265,7 @@ Estados: `pendiente` · `en curso` · `bloqueada` · `hecha · revisión pendien
 |---|---|---|---|
 | AG-219 · Sesión móvil | Codex | Claude | Revisar rotación, revocación y bloqueo en `f2336a8` y `43ee304`. |
 | AG-222 · Tallas | Codex | Claude | Revisar opciones exclusivas de productos históricos en `e4136c0`. |
+| AG-233 · Catálogo privado | Codex | Ernesto | Verificar AS-J-009 MX 32 (cantidad) y AS-S-002 US L antes de asignar inventario o talla mexicana. |
 | AG-232 · Marcas | Codex | Claude | Verificar permisos de altas en lista global, ficha exclusiva, pasarela y aplicación de `2a01e6a`. |
 | AG-231 · Administración | Codex | Claude | Revisar formularios, selección explícita de roles y devoluciones en `8d9dea6`. |
 | AG-216 · Portadas | Codex | Claude | Revisar las 11 galerías y la vista previa de estudio en `3410574`. |
