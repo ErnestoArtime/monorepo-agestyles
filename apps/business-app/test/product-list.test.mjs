@@ -1,0 +1,90 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import {
+  categoryChoices,
+  filterProducts,
+  kindChoices,
+  NO_FILTERS,
+  optionChoices,
+  searchProducts,
+} from "../lib/product-list.ts";
+
+const ropa = { id: "c1", name: "Ropa" };
+const calzado = { id: "c2", name: "Calzado" };
+const product = (id, title, variants, categories = [ropa]) => ({
+  id,
+  title,
+  categories,
+  variants: variants.map((name, index) => ({
+    id: `${id}-${index}`,
+    title: name,
+    sku: `AS-${id}-${index}`,
+  })),
+});
+const items = [
+  product("1", "Pantalón chino", ["S", "M / Azul"]),
+  product("2", "Pantalones cortos", ["XL", "M / Azul"]),
+  product("3", "Camiseta básica", ["M / Blanco", "L / Blanco"]),
+  product("4", "Camiseta con cuello", ["L / Blanco", "32"]),
+  product("5", "Tenis blancos", ["Default variant"], [calzado]),
+];
+const ids = (list) => list.map(({ id }) => id);
+const facts = {
+  stock: new Map([
+    ["1", 0],
+    ["2", 2],
+    ["3", 9],
+  ]),
+  prices: new Map([
+    ["1", {}],
+    ["2", {}],
+    ["3", {}],
+    ["5", {}],
+  ]),
+  sales: new Map([["3", "Rebajado"]]),
+};
+
+test("the search ignores accents, capitals and the order of the words", () => {
+  assert.deepEqual(ids(searchProducts(items, "PANTALON")), ["1", "2"]);
+  assert.deepEqual(ids(searchProducts(items, " blanco  camiseta ")), ["3", "4"]);
+  assert.deepEqual(ids(searchProducts(items, "calzado")), ["5"]);
+  assert.deepEqual(ids(searchProducts(items, "as-4-1")), ["4"]);
+  assert.deepEqual(ids(searchProducts(items, "camiseta azul")), []);
+  assert.equal(searchProducts(items, "  "), items);
+});
+
+test("categories and kinds are counted, singular and plural together", () => {
+  assert.deepEqual(categoryChoices(items), [
+    { value: "c1", label: "Ropa", count: 4 },
+    { value: "c2", label: "Calzado", count: 1 },
+  ]);
+  assert.deepEqual(
+    kindChoices(items).map(({ label, count }) => [label, count]),
+    [
+      ["Camiseta", 2],
+      ["Pantalón", 2],
+    ],
+  );
+  // One kind that is everything separates nothing.
+  assert.deepEqual(kindChoices(items.slice(0, 2)), []);
+  assert.deepEqual(kindChoices([]), []);
+});
+
+test("sizes come in their order, and only what two products share", () => {
+  assert.deepEqual(
+    optionChoices(items).map(({ label }) => label),
+    ["M", "L", "Azul", "Blanco"],
+  );
+});
+
+test("filters add up, and unknown stock is neither sold out nor low", () => {
+  const filter = (change) => ids(filterProducts(items, { ...NO_FILTERS, ...change }, facts));
+  assert.deepEqual(filter({}), ["1", "2", "3", "4", "5"]);
+  assert.deepEqual(filter({ category: "c1", kind: "pantalon" }), ["1", "2"]);
+  assert.deepEqual(filter({ kind: "camiseta", option: "m" }), ["3"]);
+  assert.deepEqual(filter({ stock: "out" }), ["1"]);
+  assert.deepEqual(filter({ stock: "low" }), ["2"]);
+  assert.deepEqual(filter({ stock: "unpriced" }), ["4"]);
+  assert.deepEqual(filter({ stock: "sale" }), ["3"]);
+  assert.deepEqual(filter({ category: "c2", stock: "out" }), []);
+});

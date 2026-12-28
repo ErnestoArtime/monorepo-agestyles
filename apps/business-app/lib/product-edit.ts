@@ -14,6 +14,7 @@ export type SellerProduct = {
   description?: string | null;
   status?: string;
   thumbnail?: string | null;
+  categories?: { id: string; name: string }[] | null;
   variants?: SellerVariant[];
 };
 export type VariantDraft = { title: string; sku: string };

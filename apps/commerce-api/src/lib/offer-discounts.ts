@@ -159,6 +159,18 @@ export async function readDiscounts(
   });
 }
 
+/** The same of one product, as its store sees it. */
+export async function productDiscounts(scope: Scope, sellerId: string, productId: string) {
+  const rows = await readDiscounts(scope, { product_id: productId, seller_id: sellerId });
+  return rows.map(({ variant_id, offer_id, price, sale, tiers }) => ({
+    variant_id,
+    offer_id,
+    price,
+    sale,
+    tiers,
+  }));
+}
+
 /** What buyers may know: nothing about a sale that has not started, nor its internal ids. */
 export async function publicDiscounts(
   scope: Scope,

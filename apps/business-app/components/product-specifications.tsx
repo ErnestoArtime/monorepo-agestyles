@@ -13,7 +13,7 @@ export type SpecField = {
   unit_symbol?: string;
   unit?: string;
 };
-type Response = {
+export type SpecificationsView = {
   family: { id: string; name: string } | null;
   fields: SpecField[];
   specifications: Record<string, string>;
@@ -27,11 +27,14 @@ type Response = {
  */
 export function ProductSpecifications({
   productId,
+  loaded,
   editing,
   disabled,
   onChange,
 }: {
   productId: string;
+  /** Already read with the sheet; null while it comes. Without it, it asks for its own. */
+  loaded?: SpecificationsView | null;
   editing: boolean;
   disabled: boolean;
   onChange: (values: Record<string, string> | undefined) => void;
@@ -39,15 +42,20 @@ export function ProductSpecifications({
   const theme = useBusinessTheme();
   const styles = createStyles(theme);
   const { request } = useBusiness();
-  const [data, setData] = useState<Response | null>(null);
-  const [values, setValues] = useState<Record<string, string>>({});
+  const [data, setData] = useState<SpecificationsView | null>(loaded ?? null);
+  const [values, setValues] = useState<Record<string, string>>(loaded?.specifications ?? {});
   const [message, setMessage] = useState("");
   const [suggesting, setSuggesting] = useState(false);
   const [suggested, setSuggested] = useState<string[]>([]);
 
   useEffect(() => {
+    if (loaded !== undefined) {
+      setData(loaded);
+      setValues(loaded?.specifications ?? {});
+      return;
+    }
     let current = true;
-    request<Response>(`/vendor/agestyles/products/${productId}/specifications`)
+    request<SpecificationsView>(`/vendor/agestyles/products/${productId}/specifications`)
       .then((result) => {
         if (!current) return;
         setData(result);
@@ -57,7 +65,7 @@ export function ProductSpecifications({
     return () => {
       current = false;
     };
-  }, [request, productId]);
+  }, [request, productId, loaded]);
 
   if (!data?.family || !data.fields.length) return null;
   const { fields, specifications } = data;

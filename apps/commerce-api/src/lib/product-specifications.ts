@@ -1,6 +1,10 @@
 import { productAccess } from "./product-ownership";
 import { MedusaError, Modules } from "@medusajs/framework/utils";
-import { resolveFamilyVersion, validateSpecifications } from "./catalog-family-resolution";
+import {
+  catalogPim,
+  resolveFamilyVersion,
+  validateSpecifications,
+} from "./catalog-family-resolution";
 import {
   queryGraph,
   requireManager,
@@ -48,6 +52,21 @@ export async function readSpecifications(req: SpecificationRequest, productId: s
     (product.categories ?? []).map((category) => category.id),
   );
   return { actor, canEdit: access.direct, products, record, version, load };
+}
+
+/** What the sheet of the product shows: the fields of its family and the values it has. */
+export async function specificationsView(req: SpecificationRequest, productId: string) {
+  const { canEdit, record, version } = await readSpecifications(req, productId);
+  if (!version) return { family: null, fields: [], specifications: {}, can_edit: false };
+  const family = await catalogPim(req.scope).retrieveFamily(version.family_id);
+  return {
+    family: { id: family.id, name: family.name },
+    version_id: version.id,
+    fields: version.fields,
+    specifications:
+      (record.metadata?.catalog_specifications as Record<string, string> | undefined) ?? {},
+    can_edit: canEdit,
+  };
 }
 
 /** Validates the values against the family and returns the function that writes them. */

@@ -14,11 +14,30 @@ import {
   ConfirmDialog,
   PillGroup,
   Reveal,
+  SheetBody,
   StatusBadge,
+  useReducedMotion,
   type BadgeTone,
 } from "@agestyles/ui-native";
-import { useEffect, useRef, useState, type ReactNode } from "react";
-import { Pressable, StyleSheet, Text, TextInput, View } from "react-native";
+import {
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type ReactNode,
+  type RefObject,
+} from "react";
+import {
+  Platform,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+  type NativeScrollEvent,
+  type NativeSyntheticEvent,
+} from "react-native";
 import { useBusiness } from "../context/business-context";
 import { useBusinessTheme } from "../hooks/use-business-theme";
 import { useNotice } from "../hooks/use-notice";
@@ -38,6 +57,7 @@ import {
   type VariantSale,
 } from "../lib/product-edit";
 import { money } from "../lib/admin";
+import type { VariantDiscount } from "../lib/product-discounts";
 import type { ProductMediaUpdate } from "../lib/product-media";
 import { productStatusLabel } from "../lib/status-labels";
 import {
@@ -50,9 +70,9 @@ import {
   type VariantAxis,
 } from "../lib/variant-options";
 import { ProductDiscounts } from "./product-discounts";
-import { ProductPhotoEditor } from "./product-photo-editor";
+import { ProductPhotoEditor, type ProductMedia } from "./product-photo-editor";
 import { ProductShare } from "./product-share";
-import { ProductSpecifications } from "./product-specifications";
+import { ProductSpecifications, type SpecificationsView } from "./product-specifications";
 
 export const STATUS_TONE: Record<string, BadgeTone> = {
   published: "success",
@@ -62,8 +82,11 @@ export const STATUS_TONE: Record<string, BadgeTone> = {
 };
 
 type Props = {
-  item: SellerProduct;
-  price?: OfferPrice;
+  /** The products of the list, in its order: the sheet goes from one to the next. */
+  items: SellerProduct[];
+  openId: string;
+  onMove: (id: string) => void;
+  prices: ReadonlyMap<string, OfferPrice>;
   canEdit: boolean;
   canManage: boolean;
   photoLimit?: number | null;
@@ -74,21 +97,229 @@ type Props = {
   onApplied: () => void;
 };
 
+/** What the frame needs from the product being edited when someone wants to leave. */
+type EditorHandle = { busy: boolean; dirty: boolean; discard: () => void };
+
 /**
- * One product sheet with two modes (AG-177). Reading and editing show the same blocks in the
+ * The sheet of a product and, to its sides, those of the ones before and after in the list
+ * (AG-235). They are already loaded when they come in, by swiping or with the arrows. While one is
+ * being edited it stays put.
+ */
+export function ProductSheet({
+  items,
+  openId,
+  onMove,
+  prices,
+  startEditing,
+  onClose,
+  ...page
+}: Props) {
+  const theme = useBusinessTheme();
+  const styles = createStyles(theme);
+  const reduced = useReducedMotion();
+  const [first] = useState(openId);
+  const [editing, setEditing] = useState(Boolean(startEditing) && page.canEdit);
+  const [discarding, setDiscarding] = useState(false);
+  const [width, setWidth] = useState(0);
+  // The neighbours wait for the product that was opened, which is the one being looked at.
+  const [neighbours, setNeighbours] = useState(false);
+  const editor = useRef<EditorHandle | null>(null);
+  const scroller = useRef<ScrollView>(null);
+  /** Width of the pages last placed. */
+  const placed = useRef(0);
+  /** Where an arrow is taking us: what goes past meanwhile is not a stop. */
+  const heading = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const index = items.findIndex(({ id }) => id === openId);
+  const item = items[index];
+
+  const place = () => {
+    if (width && index >= 0) scroller.current?.scrollTo({ x: index * width, animated: false });
+  };
+  // Only when the pages change size or number; moving between them scrolls by itself.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useLayoutEffect(place, [width, items.length]);
+  useEffect(
+    () => () => {
+      if (heading.current) clearTimeout(heading.current);
+    },
+    [],
+  );
+
+  function go(step: number) {
+    const next = items[index + step];
+    if (!next || !width || editing) return;
+    if (heading.current) clearTimeout(heading.current);
+    heading.current = setTimeout(() => (heading.current = null), 700);
+    scroller.current?.scrollTo({ x: (index + step) * width, animated: !reduced });
+    onMove(next.id);
+  }
+
+  function onScroll({ nativeEvent }: NativeSyntheticEvent<NativeScrollEvent>) {
+    const { contentOffset, layoutMeasurement } = nativeEvent;
+    // While the sheet changes size the offset still belongs to the old one.
+    if (editing || heading.current || Math.abs(layoutMeasurement.width - width) > 1) return;
+    const next = items[Math.round(contentOffset.x / width)];
+    if (next && next.id !== openId) onMove(next.id);
+  }
+
+  function leave() {
+    if (!editing) return onClose();
+    if (editor.current?.busy) return;
+    if (editor.current?.dirty) setDiscarding(true);
+    else editor.current?.discard();
+  }
+
+  if (!item) return null;
+  return (
+    <>
+      <BottomSheet
+        visible
+        fill
+        editor={editing}
+        onClose={leave}
+        title={editing ? "Editar producto" : item.title || "Producto"}
+      >
+        {items.length > 1 && !editing ? (
+          <View style={styles.pager}>
+            <IconAction
+              icon="arrowLeft"
+              label="Producto anterior"
+              color={theme.action}
+              disabled={index === 0}
+              onPress={() => go(-1)}
+            />
+            <Text accessibilityLiveRegion="polite" style={styles.hint}>
+              {index + 1} de {items.length}
+            </Text>
+            <IconAction
+              icon="arrowRight"
+              label="Producto siguiente"
+              color={theme.action}
+              disabled={index === items.length - 1}
+              onPress={() => go(1)}
+            />
+          </View>
+        ) : null}
+        <ScrollView
+          ref={scroller}
+          horizontal
+          pagingEnabled
+          scrollEnabled={!editing}
+          showsHorizontalScrollIndicator={false}
+          keyboardShouldPersistTaps="handled"
+          scrollEventThrottle={16}
+          onLayout={({ nativeEvent }) => setWidth(nativeEvent.layout.width)}
+          // Android only accepts a position once the pages exist.
+          onContentSizeChange={(size) => {
+            if (Math.abs(size - width * items.length) < 2 && placed.current !== size) {
+              placed.current = size;
+              place();
+            }
+          }}
+          onScroll={onScroll}
+          onScrollBeginDrag={() => {
+            if (heading.current) clearTimeout(heading.current);
+            heading.current = null;
+          }}
+          style={styles.flex}
+        >
+          {width
+            ? items.map((product, at) => {
+                const active = at === index;
+                return (
+                  <View
+                    key={product.id}
+                    // Out of sight, but not of the keyboard nor of a screen reader.
+                    aria-hidden={!active}
+                    ref={(node) => setInert(node, !active)}
+                    style={{ width }}
+                  >
+                    {active || (neighbours && Math.abs(at - index) === 1) ? (
+                      <ProductPage
+                        {...page}
+                        item={product}
+                        price={prices.get(product.id)}
+                        active={active}
+                        startEditing={startEditing && product.id === first}
+                        editor={editor}
+                        onLeave={leave}
+                        onEditing={setEditing}
+                        onReady={() => setNeighbours(true)}
+                      />
+                    ) : null}
+                  </View>
+                );
+              })
+            : null}
+        </ScrollView>
+      </BottomSheet>
+      <ConfirmDialog
+        visible={discarding}
+        tone="warning"
+        title="¿Descartar los cambios?"
+        message="Lo que has cambiado en este producto no se guardará."
+        primary={{
+          label: "Seguir editando",
+          onPress: () => setDiscarding(false),
+        }}
+        secondary={{
+          label: "Descartar",
+          onPress: () => {
+            setDiscarding(false);
+            editor.current?.discard();
+          },
+        }}
+        onClose={() => setDiscarding(false)}
+      />
+    </>
+  );
+}
+
+/** In a browser the tab key would otherwise walk into the pages at the sides. */
+function setInert(node: unknown, inert: boolean) {
+  if (Platform.OS === "web") (node as HTMLElement | null)?.toggleAttribute("inert", inert);
+}
+
+/** Everything the sheet shows of a product, read at once (AG-235). */
+type ProductDetails = {
+  brand?: Brand | null;
+  direct_edit?: boolean;
+  pending?: boolean;
+  sale?: VariantSale[] | null;
+  can_sell?: boolean;
+  media?: ProductMedia;
+  discounts?: VariantDiscount[];
+  specifications?: SpecificationsView;
+};
+
+/**
+ * One product with two modes (AG-177). Reading and editing show the same blocks in the
  * same order: photos, information, variants, characteristics. Reading never writes; editing
  * turns each block into fields and everything leaves with a single «Guardar cambios».
  */
-export function ProductSheet({
+function ProductPage({
   item,
   price,
   canEdit,
   canManage,
   photoLimit,
   startEditing = false,
-  onClose,
+  active,
+  editor,
+  onLeave,
+  onEditing,
+  onReady,
   onApplied,
-}: Props) {
+}: Pick<Props, "canEdit" | "canManage" | "photoLimit" | "startEditing" | "onApplied"> & {
+  item: SellerProduct;
+  price?: OfferPrice;
+  /** The one in view; the others only wait loaded at its sides. */
+  active: boolean;
+  editor: RefObject<EditorHandle | null>;
+  onLeave: () => void;
+  onEditing: (editing: boolean) => void;
+  onReady: () => void;
+}) {
   const theme = useBusinessTheme();
   const styles = createStyles(theme);
   const { request } = useBusiness();
@@ -97,7 +328,6 @@ export function ProductSheet({
   const [notice, setNotice] = useNotice();
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
-  const [discarding, setDiscarding] = useState(false);
   const submitting = useRef(false);
 
   const [title, setTitle] = useState(item.title ?? "");
@@ -115,6 +345,9 @@ export function ProductSheet({
   const [saleDrafts, setSaleDrafts] = useState<Record<string, SaleDraft>>({});
   const [publishing, setPublishing] = useState(false);
   const [revision, setRevision] = useState(0);
+  /** Null while it comes; `undefined` parts are read by each block on its own. */
+  const [details, setDetails] = useState<ProductDetails | null>(null);
+  const [reading, setReading] = useState<"loading" | "ready" | "failed">("loading");
 
   const variants = item.variants ?? [];
   const published = item.status === "published";
@@ -138,16 +371,13 @@ export function ProductSheet({
 
   useEffect(() => {
     let current = true;
+    setReading("loading");
     // One request per product waits for AgeStyles at a time: say so before anything is typed.
-    request<{
-      brand?: Brand | null;
-      direct_edit?: boolean;
-      pending?: boolean;
-      sale?: VariantSale[] | null;
-      can_sell?: boolean;
-    }>(`/vendor/agestyles/products/${item.id}/changes`)
+    request<ProductDetails>(`/vendor/agestyles/products/${item.id}/changes?full=1`)
       .then((result) => {
         if (!current) return;
+        setDetails(result);
+        setReading("ready");
         setCurrentBrand(result.brand ?? null);
         setSale(result.sale ?? null);
         setDirectEdit(result.direct_edit === true);
@@ -156,11 +386,25 @@ export function ProductSheet({
         setPending(true);
         setEditing(false);
       })
-      .catch(() => undefined);
+      .catch(() => {
+        if (current) setReading("failed");
+      });
     return () => {
       current = false;
     };
   }, [item.id, request, revision]);
+
+  useEffect(() => {
+    if (active) onEditing(editing);
+  }, [active, editing, onEditing]);
+  useEffect(() => {
+    if (active && reading !== "loading") onReady();
+    // It only announces that the neighbours may start.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [active, reading]);
+  // What each block receives: null while it comes, undefined if it has to ask for it.
+  const part = <K extends "media" | "specifications">(key: K) =>
+    details ? details[key] : reading === "failed" ? undefined : null;
 
   function begin() {
     setBrand(undefined);
@@ -178,11 +422,17 @@ export function ProductSheet({
     setEditing(true);
   }
 
-  function leaveEditor() {
-    if (saving || mediaBusy) return;
-    if (dirty) setDiscarding(true);
-    else setEditing(false);
-  }
+  useEffect(() => {
+    if (!active) return;
+    editor.current = {
+      busy: saving || mediaBusy,
+      dirty,
+      discard: () => {
+        setError("");
+        setEditing(false);
+      },
+    };
+  });
 
   async function save() {
     if (submitting.current || mediaBusy) return;
@@ -260,248 +510,249 @@ export function ProductSheet({
   }
 
   return (
-    <>
-      <BottomSheet
-        visible
-        editor={editing}
-        onClose={editing ? leaveEditor : onClose}
-        title={editing ? "Editar producto" : item.title || "Producto"}
-        footer={
-          editing ? (
-            <View style={styles.footer}>
-              {error ? (
-                <Text accessibilityRole="alert" style={styles.error}>
-                  {error}
-                </Text>
-              ) : null}
-              <View style={styles.footerActions}>
-                <Button
-                  title="Cancelar"
-                  variant="secondary"
-                  disabled={saving || brands.adding || mediaBusy}
-                  onPress={leaveEditor}
-                />
-                <Button
-                  title="Guardar cambios"
-                  loading={saving}
-                  disabled={mediaBusy || brands.adding || !dirty}
-                  onPress={() => void save()}
-                  style={styles.flex}
-                />
-              </View>
+    <SheetBody
+      editor={editing}
+      footer={
+        editing ? (
+          <View style={styles.footer}>
+            {error ? (
+              <Text accessibilityRole="alert" style={styles.error}>
+                {error}
+              </Text>
+            ) : null}
+            <View style={styles.footerActions}>
+              <Button
+                title="Cancelar"
+                variant="secondary"
+                disabled={saving || brands.adding || mediaBusy}
+                onPress={onLeave}
+              />
+              <Button
+                title="Guardar cambios"
+                loading={saving}
+                disabled={mediaBusy || brands.adding || !dirty}
+                onPress={() => void save()}
+                style={styles.flex}
+              />
             </View>
-          ) : canEdit && !pending ? (
-            <Button title="Editar producto" icon="edit" style={styles.flex} onPress={begin} />
-          ) : undefined
-        }
-      >
-        {/* The same blocks fade from reading to editing, so it reads as one sheet. */}
-        <Reveal key={editing ? "editing" : "reading"} style={styles.sheet}>
-          <StatusBadge
-            label={productStatusLabel(item.status)}
-            tone={STATUS_TONE[(item.status ?? "").toLowerCase()] ?? "neutral"}
+          </View>
+        ) : canEdit && !pending ? (
+          <Button
+            title="Editar producto"
+            icon="edit"
+            // What is typed must not be replaced by data still on its way.
+            disabled={reading === "loading"}
+            style={styles.flex}
+            onPress={begin}
           />
+        ) : undefined
+      }
+    >
+      {/* The same blocks fade from reading to editing, so it reads as one sheet. */}
+      <Reveal key={editing ? "editing" : "reading"} style={styles.sheet}>
+        <StatusBadge
+          label={productStatusLabel(item.status)}
+          tone={STATUS_TONE[(item.status ?? "").toLowerCase()] ?? "neutral"}
+        />
+        {editing ? (
+          <Text style={styles.hint}>
+            {published && !directEdit
+              ? "AgeStyles revisa el nombre, las fotos y las variantes antes de publicarlos. Los precios de tu tienda se guardan al momento."
+              : "Los cambios se aplican al guardar."}
+          </Text>
+        ) : pending ? (
+          <View style={styles.pending}>
+            <Icon name="info" size={18} color={theme.warning} />
+            <Text style={[styles.text, styles.flex]}>
+              Hay cambios en revisión. Podrás editar otra vez cuando AgeStyles los revise.
+            </Text>
+          </View>
+        ) : null}
+        {reading === "failed" && !editing ? (
+          <View style={styles.pending}>
+            <Text accessibilityRole="alert" style={[styles.text, styles.flex]}>
+              No se pudieron cargar todos los datos de este producto.
+            </Text>
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => setRevision((count) => count + 1)}
+              style={styles.textAction}
+            >
+              <Text style={styles.link}>Reintentar</Text>
+            </Pressable>
+          </View>
+        ) : null}
+        {notice && !editing ? (
+          <Text accessibilityRole="alert" style={styles.hint}>
+            {notice}
+          </Text>
+        ) : null}
+
+        {!editing && !pending && canEdit && canSell && sale && variants.length && !priced ? (
+          <View style={styles.pending}>
+            <Icon name="info" size={18} color={theme.warning} />
+            <Text style={[styles.text, styles.flex]}>
+              Aún no se vende: pulsa «Editar producto» y pon el precio y las existencias.
+            </Text>
+          </View>
+        ) : null}
+        {!editing && item.status === "draft" && canManage && directEdit && !pending && priced ? (
+          <Button
+            title="Publicar en la Tienda"
+            loading={publishing}
+            onPress={() => void publish()}
+          />
+        ) : null}
+
+        <ProductPhotoEditor
+          key={editing ? "edit" : "view"}
+          id={item.id}
+          preview={!editing}
+          loaded={part("media")}
+          thumbnail={item.thumbnail}
+          limit={photoLimit}
+          disabled={!editing || saving}
+          onChange={setMedia}
+          onBusy={setMediaBusy}
+          onEdit={!editing && canEdit && !pending && reading !== "loading" ? begin : undefined}
+        />
+
+        <SheetSection title="Información">
+          {currentBrand && (!editing || !directEdit) ? (
+            <Text style={styles.text}>Marca · {currentBrand.name}</Text>
+          ) : null}
           {editing ? (
-            <Text style={styles.hint}>
-              {published && !directEdit
-                ? "AgeStyles revisa el nombre, las fotos y las variantes antes de publicarlos. Los precios de tu tienda se guardan al momento."
-                : "Los cambios se aplican al guardar."}
-            </Text>
-          ) : pending ? (
-            <View style={styles.pending}>
-              <Icon name="info" size={18} color={theme.warning} />
-              <Text style={[styles.text, styles.flex]}>
-                Hay cambios en revisión. Podrás editar otra vez cuando AgeStyles los revise.
-              </Text>
-            </View>
-          ) : null}
-          {notice && !editing ? (
-            <Text accessibilityRole="alert" style={styles.hint}>
-              {notice}
-            </Text>
-          ) : null}
-
-          {!editing && !pending && canEdit && canSell && sale && variants.length && !priced ? (
-            <View style={styles.pending}>
-              <Icon name="info" size={18} color={theme.warning} />
-              <Text style={[styles.text, styles.flex]}>
-                Aún no se vende: pulsa «Editar producto» y pon el precio y las existencias.
-              </Text>
-            </View>
-          ) : null}
-          {!editing && item.status === "draft" && canManage && directEdit && !pending && priced ? (
-            <Button
-              title="Publicar en la Tienda"
-              loading={publishing}
-              onPress={() => void publish()}
-            />
-          ) : null}
-
-          <ProductPhotoEditor
-            key={editing ? "edit" : "view"}
-            id={item.id}
-            preview={!editing}
-            thumbnail={item.thumbnail}
-            limit={photoLimit}
-            disabled={!editing || saving}
-            onChange={setMedia}
-            onBusy={setMediaBusy}
-            onEdit={!editing && canEdit && !pending ? begin : undefined}
-          />
-
-          <SheetSection title="Información">
-            {currentBrand && (!editing || !directEdit) ? (
-              <Text style={styles.text}>Marca · {currentBrand.name}</Text>
-            ) : null}
-            {editing ? (
-              <>
-                <Field label="Nombre">
-                  <TextInput
-                    accessibilityLabel="Nombre del producto"
-                    value={title}
-                    onChangeText={setTitle}
-                    editable={!saving}
-                    maxLength={200}
-                    placeholder="Nombre del producto"
-                    placeholderTextColor={theme.placeholderText}
-                    style={styles.input}
+            <>
+              <Field label="Nombre">
+                <TextInput
+                  accessibilityLabel="Nombre del producto"
+                  value={title}
+                  onChangeText={setTitle}
+                  editable={!saving}
+                  maxLength={200}
+                  placeholder="Nombre del producto"
+                  placeholderTextColor={theme.placeholderText}
+                  style={styles.input}
+                />
+              </Field>
+              {directEdit ? (
+                <Field label="Marca">
+                  <BrandPicker
+                    data={brands}
+                    selected={brand === undefined ? currentBrand : brand}
+                    choose={setBrand}
+                    disabled={saving}
+                    canAdd
                   />
                 </Field>
-                {directEdit ? (
-                  <Field label="Marca">
-                    <BrandPicker
-                      data={brands}
-                      selected={brand === undefined ? currentBrand : brand}
-                      choose={setBrand}
-                      disabled={saving}
-                      canAdd
-                    />
-                  </Field>
-                ) : null}
-                <Field label="Descripción">
-                  <TextInput
-                    accessibilityLabel="Descripción del producto"
-                    value={description}
-                    onChangeText={setDescription}
-                    editable={!saving}
-                    multiline
-                    maxLength={5000}
-                    textAlignVertical="top"
-                    placeholder="Describe el producto"
-                    placeholderTextColor={theme.placeholderText}
-                    style={[styles.input, styles.description]}
-                  />
-                </Field>
-              </>
-            ) : (
-              <Text style={item.description ? styles.text : styles.hint}>
-                {item.description || "Sin descripción."}
-              </Text>
-            )}
-          </SheetSection>
+              ) : null}
+              <Field label="Descripción">
+                <TextInput
+                  accessibilityLabel="Descripción del producto"
+                  value={description}
+                  onChangeText={setDescription}
+                  editable={!saving}
+                  multiline
+                  maxLength={5000}
+                  textAlignVertical="top"
+                  placeholder="Describe el producto"
+                  placeholderTextColor={theme.placeholderText}
+                  style={[styles.input, styles.description]}
+                />
+              </Field>
+            </>
+          ) : (
+            <Text style={item.description ? styles.text : styles.hint}>
+              {item.description || "Sin descripción."}
+            </Text>
+          )}
+        </SheetSection>
 
-          <SheetSection
-            title={variants.length > 1 ? `Variantes (${variants.length})` : "Variantes"}
-          >
-            {variants.map((variant) => (
-              <VariantRow
-                key={variant.id}
-                variant={variant}
-                editing={editing}
-                draft={drafts[variant.id]}
-                removed={editing && removed.includes(variant.id)}
-                canRemove={canManage}
-                disabled={saving}
-                sale={sale?.find((row) => row.variant_id === variant.id)}
-                canSell={canSell}
-                saleDraft={saleDrafts[variant.id]}
-                onSale={(draft) => setSaleDrafts((all) => ({ ...all, [variant.id]: draft }))}
-                onDraft={(draft) => setDrafts((all) => ({ ...all, [variant.id]: draft }))}
-                onRemove={(remove) =>
-                  setRemoved((ids) =>
-                    remove ? [...ids, variant.id] : ids.filter((id) => id !== variant.id),
-                  )
-                }
-              />
-            ))}
-            {!variants.length && !added.length ? (
-              <Text style={styles.hint}>Sin variantes.</Text>
-            ) : null}
-            {editing
-              ? added.map((variant, index) => (
-                  <View key={`${variant.title}-${index}`} style={styles.row}>
-                    <View style={styles.flex}>
-                      <Text style={styles.rowTitle}>{variant.title}</Text>
-                      <Text style={styles.hint}>
-                        Nueva · {variant.sku ? `SKU ${variant.sku}` : "Sin SKU"}
-                      </Text>
-                    </View>
-                    <IconAction
-                      icon="trash"
-                      label={`Quitar la variante nueva ${variant.title}`}
-                      color={theme.error}
-                      disabled={saving}
-                      onPress={() => setAdded((all) => all.filter((_, i) => i !== index))}
-                    />
-                  </View>
-                ))
-              : null}
-            {editing ? (
-              <AddVariant
-                item={item}
-                added={added}
-                open={adding}
-                disabled={saving}
-                onOpen={setAdding}
-                onAdd={(variant) => setAdded((all) => [...all, variant])}
-              />
-            ) : null}
-          </SheetSection>
-
-          {/* Applied at once and over the saved price, so not while that price is being edited. */}
-          {!editing && priced ? (
-            <ProductDiscounts
-              key={revision}
-              productId={item.id}
-              variants={variants}
+        <SheetSection title={variants.length > 1 ? `Variantes (${variants.length})` : "Variantes"}>
+          {variants.map((variant) => (
+            <VariantRow
+              key={variant.id}
+              variant={variant}
+              editing={editing}
+              draft={drafts[variant.id]}
+              removed={editing && removed.includes(variant.id)}
+              canRemove={canManage}
+              disabled={saving}
+              sale={sale?.find((row) => row.variant_id === variant.id)}
               canSell={canSell}
-              onChanged={onApplied}
+              saleDraft={saleDrafts[variant.id]}
+              onSale={(draft) => setSaleDrafts((all) => ({ ...all, [variant.id]: draft }))}
+              onDraft={(draft) => setDrafts((all) => ({ ...all, [variant.id]: draft }))}
+              onRemove={(remove) =>
+                setRemoved((ids) =>
+                  remove ? [...ids, variant.id] : ids.filter((id) => id !== variant.id),
+                )
+              }
+            />
+          ))}
+          {!variants.length && !added.length ? (
+            <Text style={styles.hint}>Sin variantes.</Text>
+          ) : null}
+          {editing
+            ? added.map((variant, index) => (
+                <View key={`${variant.title}-${index}`} style={styles.row}>
+                  <View style={styles.flex}>
+                    <Text style={styles.rowTitle}>{variant.title}</Text>
+                    <Text style={styles.hint}>
+                      Nueva · {variant.sku ? `SKU ${variant.sku}` : "Sin SKU"}
+                    </Text>
+                  </View>
+                  <IconAction
+                    icon="trash"
+                    label={`Quitar la variante nueva ${variant.title}`}
+                    color={theme.error}
+                    disabled={saving}
+                    onPress={() => setAdded((all) => all.filter((_, i) => i !== index))}
+                  />
+                </View>
+              ))
+            : null}
+          {editing ? (
+            <AddVariant
+              item={item}
+              added={added}
+              open={adding}
+              disabled={saving}
+              onOpen={setAdding}
+              onAdd={(variant) => setAdded((all) => [...all, variant])}
             />
           ) : null}
+        </SheetSection>
 
-          <ProductSpecifications
-            key={editing ? "edit-specs" : "view-specs"}
+        {/* Applied at once and over the saved price, so not while that price is being edited. */}
+        {!editing && priced ? (
+          <ProductDiscounts
+            key={revision}
             productId={item.id}
-            editing={editing}
-            disabled={saving}
-            onChange={setSpecifications}
+            variants={variants}
+            canSell={canSell}
+            loaded={details?.discounts}
+            onChanged={(discounts) => {
+              setDetails((current) => current && { ...current, discounts });
+              onApplied();
+            }}
           />
+        ) : null}
 
-          {!editing && published ? (
-            <ProductShare product={item} price={price} onNotice={setNotice} />
-          ) : null}
-        </Reveal>
-      </BottomSheet>
-      <ConfirmDialog
-        visible={discarding}
-        tone="warning"
-        title="¿Descartar los cambios?"
-        message="Lo que has cambiado en este producto no se guardará."
-        primary={{
-          label: "Seguir editando",
-          onPress: () => setDiscarding(false),
-        }}
-        secondary={{
-          label: "Descartar",
-          onPress: () => {
-            setDiscarding(false);
-            setError("");
-            setEditing(false);
-          },
-        }}
-        onClose={() => setDiscarding(false)}
-      />
-    </>
+        <ProductSpecifications
+          key={editing ? "edit-specs" : "view-specs"}
+          productId={item.id}
+          loaded={part("specifications")}
+          editing={editing}
+          disabled={saving}
+          onChange={setSpecifications}
+        />
+
+        {!editing && published ? (
+          <ProductShare product={item} price={price} onNotice={setNotice} />
+        ) : null}
+      </Reveal>
+    </SheetBody>
   );
 }
 
@@ -960,6 +1211,12 @@ const createStyles = (theme: ReturnType<typeof useBusinessTheme>) =>
   StyleSheet.create({
     flex: { flex: 1 },
     sheet: { gap: 16 },
+    pager: {
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "space-between",
+      paddingHorizontal: 8,
+    },
     section: {
       gap: 8,
       paddingTop: 14,

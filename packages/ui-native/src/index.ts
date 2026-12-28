@@ -16,7 +16,7 @@ export {
 } from "./components";
 export { KeyboardArea, useKeyboardCover } from "./keyboard";
 export { CoverPhoto } from "./cover-photo";
-export { BottomSheet, ConfirmDialog, type DialogTone } from "./overlays";
+export { BottomSheet, ConfirmDialog, SheetBody, type DialogTone } from "./overlays";
 export { DialogProvider, useDialog } from "./dialog";
 export { ToastProvider, useToast, type ToastAction, type ToastTone } from "./toast";
 export { SkeletonBlock, SkeletonCards, SkeletonRows, SkeletonStats } from "./skeleton";

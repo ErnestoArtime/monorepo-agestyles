@@ -9,7 +9,15 @@ import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
 import { Icon } from "@agestyles/icons";
 import { useBusiness } from "../../context/business-context";
 import { hasPermission, OperationList } from "../../components/operation-list";
-import { Reveal, BottomSheet, Button, Card, SearchField, StatusBadge } from "@agestyles/ui-native";
+import {
+  Reveal,
+  BottomSheet,
+  Button,
+  Card,
+  PillGroup,
+  SearchField,
+  StatusBadge,
+} from "@agestyles/ui-native";
 import { useBusinessTheme } from "../../hooks/use-business-theme";
 import { money } from "../../lib/admin";
 import { productStatusLabel } from "../../lib/status-labels";
@@ -17,6 +25,18 @@ import { MAX_SELECTION } from "@agestyles/domain/product-selection";
 import { ShareProducts } from "../../components/share-products";
 import { ProductSheet, STATUS_TONE } from "../../components/product-sheet";
 import type { SellerProduct } from "../../lib/product-edit";
+import {
+  categoryChoices,
+  filterProducts,
+  inStockFilter,
+  kindChoices,
+  LOW_STOCK,
+  NO_FILTERS,
+  optionChoices,
+  searchProducts,
+  type Choice,
+  type StockFilter,
+} from "../../lib/product-list";
 import { variantSummary } from "../../lib/product-media";
 import { managesStore } from "../../lib/sections";
 import { loadOfferIndex, withOfferSkus, type OfferPrice } from "../../lib/offer-skus";
@@ -31,6 +51,19 @@ const STATUS_FILTERS: { value: StatusFilter; label: string }[] = [
   { value: "proposed", label: "En revisión" },
   { value: "draft", label: "Borradores" },
   { value: "rejected", label: "Rechazados" },
+];
+
+const STOCK_FILTERS: { value: StockFilter; label: string }[] = [
+  { value: "out", label: "Agotados" },
+  { value: "low", label: `Quedan ${LOW_STOCK} o menos` },
+  { value: "unpriced", label: "Sin precio" },
+  { value: "sale", label: "Con rebaja" },
+];
+const ANY = "__any__";
+/** «Todas» first, and pressing it again is how a filter is removed. */
+const pills = (any: string, choices: Choice[]) => [
+  { value: ANY, label: any },
+  ...choices.map(({ value, label, count }) => ({ value, label: `${label} · ${count}` })),
 ];
 
 export default function ProductsScreen() {
@@ -49,7 +82,12 @@ export default function ProductsScreen() {
   const [actionsOpen, setActionsOpen] = useState(false);
   const [query, setQuery] = useState(q ?? "");
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
+  const [filters, setFilters] = useState(NO_FILTERS);
+  const [filtersOpen, setFiltersOpen] = useState(false);
   const [openId, setOpenId] = useState<string | null>(null);
+  // The list as it was when the sheet opened: a change saved there may take a product out of the
+  // filter, and the next one must still be the next one.
+  const [sequence, setSequence] = useState<string[]>([]);
   // Products chosen to share (AG-227), in the order they were marked; null when not choosing.
   const [marked, setMarked] = useState<string[] | null>(null);
   const [sharing, setSharing] = useState(false);
@@ -74,7 +112,7 @@ export default function ProductsScreen() {
       let offset = 0;
       while (true) {
         const page = await request<{ products: SellerProduct[]; count?: number }>(
-          `/vendor/products?limit=100&offset=${offset}&fields=id,title,handle,description,status,thumbnail,variants.id,variants.title,variants.sku`,
+          `/vendor/products?limit=100&offset=${offset}&fields=id,title,handle,description,status,thumbnail,categories.id,categories.name,variants.id,variants.title,variants.sku`,
         );
         if (sequence !== latest.current) return;
         const before = products.size;
@@ -123,6 +161,7 @@ export default function ProductsScreen() {
     setItems([]);
     setMarked(null);
     setSharing(false);
+    setFilters(NO_FILTERS);
     void load();
     return () => {
       latest.current = latest.current + 1;
@@ -146,6 +185,7 @@ export default function ProductsScreen() {
     const item = items.find((product) => product.id === edit);
     if (item) {
       setOpened(edit);
+      setSequence(items.map(({ id }) => id));
       setOpenId(edit);
       setStartEditing(true);
     }
@@ -156,19 +196,44 @@ export default function ProductsScreen() {
     setQuery(q ?? "");
   }, [q]);
 
-  const matches = useMemo(() => {
-    const needle = query.trim().toLowerCase();
-    return items.filter(
-      (item) =>
-        !needle ||
-        item.title?.toLowerCase().includes(needle) ||
-        item.variants?.some((variant) => variant.sku?.toLowerCase().includes(needle)),
+  const matches = useMemo(
+    () => searchProducts(filterProducts(items, filters, { stock, prices, sales }), query),
+    [items, filters, stock, prices, sales, query],
+  );
+  const { categories, kinds, options } = useMemo(() => {
+    const found = categoryChoices(items);
+    const inCategory = filterProducts(
+      items,
+      { ...NO_FILTERS, category: filters.category },
+      { stock: new Map(), prices: new Map(), sales: new Map() },
     );
-  }, [items, query]);
+    return {
+      categories: found.length > 1 ? found : [],
+      // With several categories the kinds wait until one is chosen: two rows at once are a lot.
+      kinds: found.length > 1 && !filters.category ? [] : kindChoices(inCategory),
+      options: optionChoices(items),
+    };
+  }, [items, filters.category]);
+  const stockChoices = STOCK_FILTERS.map((choice) => ({
+    ...choice,
+    count: items.filter((item) => inStockFilter(item, choice.value, { stock, prices, sales }))
+      .length,
+  })).filter(({ count, value }) => count || value === filters.stock);
+  const extraFilters = Number(!!filters.option) + Number(!!filters.stock);
+  const filtered = Boolean(query.trim()) || Object.values(filters).some(Boolean);
+  const hasFilters = options.length > 0 || stockChoices.length > 0;
+  function clearFilters() {
+    setQuery("");
+    setStatusFilter("all");
+    setFilters(NO_FILTERS);
+  }
   const visibleItems = matches.filter(
     (item) => statusFilter === "all" || item.status?.toLowerCase() === statusFilter,
   );
   const openItem = items.find((item) => item.id === openId) ?? null;
+  const openItems = openItem
+    ? sequence.flatMap((id) => items.find((item) => item.id === id) ?? [])
+    : [];
   /** Buyers can only see what is published and has a price. */
   const shareable = (item: SellerProduct) =>
     item.status?.toLowerCase() === "published" && prices.has(item.id);
@@ -241,7 +306,7 @@ export default function ProductsScreen() {
       {items.length ? (
         <OperationSummary
           store={seller?.name}
-          scope={query.trim() ? "Búsqueda" : "Productos cargados"}
+          scope={filtered ? "Resultados" : "Productos cargados"}
           states={matches.map((item) => item.status?.toLowerCase())}
           options={STATUS_FILTERS}
           value={statusFilter}
@@ -294,9 +359,21 @@ export default function ProductsScreen() {
                 <SearchField
                   value={query}
                   onChangeText={setQuery}
-                  placeholder="Buscar por nombre o SKU"
+                  placeholder="Nombre, talla, color o SKU"
                 />
               </View>
+            ) : null}
+            {hasFilters ? (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={extraFilters ? `Filtros, ${extraFilters} en uso` : "Filtros"}
+                accessibilityState={{ expanded: filtersOpen }}
+                onPress={() => setFiltersOpen(true)}
+                style={[styles.actionMenu, extraFilters > 0 && { borderColor: theme.action }]}
+              >
+                <Icon name="sliders" size={20} color={theme.action} />
+                {extraFilters ? <Text style={styles.actionLabel}>{extraFilters}</Text> : null}
+              </Pressable>
             ) : null}
             {(canImport || canBring || canUsePhotos) && !isWideWeb ? (
               <Pressable
@@ -313,8 +390,74 @@ export default function ProductsScreen() {
               </Pressable>
             ) : null}
           </View>
+          {categories.length ? (
+            <PillGroup
+              accessibilityLabel="Categoría"
+              value={filters.category ?? ANY}
+              onChange={(value) =>
+                setFilters({ ...filters, category: value === ANY ? null : value, kind: null })
+              }
+              options={pills("Todas", categories)}
+            />
+          ) : null}
+          {kinds.length ? (
+            <PillGroup
+              accessibilityLabel="Tipo de producto"
+              value={filters.kind ?? ANY}
+              onChange={(value) => setFilters({ ...filters, kind: value === ANY ? null : value })}
+              options={pills("Todos los tipos", kinds)}
+            />
+          ) : null}
         </View>
       ) : null}
+      <BottomSheet
+        visible={filtersOpen}
+        onClose={() => setFiltersOpen(false)}
+        title="Filtros"
+        footer={
+          <Button
+            title={
+              visibleItems.length === 1 ? "Ver 1 producto" : `Ver ${visibleItems.length} productos`
+            }
+            onPress={() => setFiltersOpen(false)}
+            style={styles.grow}
+          />
+        }
+      >
+        {stockChoices.length ? (
+          <View style={styles.filterGroup}>
+            <Text style={styles.filterTitle}>Existencias y precio</Text>
+            <PillGroup
+              wrap
+              accessibilityLabel="Existencias y precio"
+              value={filters.stock ?? ANY}
+              onChange={(value) =>
+                setFilters({ ...filters, stock: value === ANY ? null : (value as StockFilter) })
+              }
+              options={pills("Todos", stockChoices)}
+            />
+          </View>
+        ) : null}
+        {options.length ? (
+          <View style={styles.filterGroup}>
+            <Text style={styles.filterTitle}>Talla o color</Text>
+            <PillGroup
+              wrap
+              accessibilityLabel="Talla o color"
+              value={filters.option ?? ANY}
+              onChange={(value) => setFilters({ ...filters, option: value === ANY ? null : value })}
+              options={pills("Todos", options)}
+            />
+          </View>
+        ) : null}
+        {extraFilters ? (
+          <Button
+            title="Quitar estos filtros"
+            variant="secondary"
+            onPress={() => setFilters({ ...filters, option: null, stock: null })}
+          />
+        ) : null}
+      </BottomSheet>
       {canImport || canBring || canUsePhotos ? (
         <BottomSheet
           visible={actionsOpen}
@@ -380,14 +523,7 @@ export default function ProductsScreen() {
           <Text style={styles.readOnlyNote}>
             Ningún producto coincide con la búsqueda y los filtros.
           </Text>
-          <Button
-            title="Limpiar búsqueda y filtros"
-            variant="secondary"
-            onPress={() => {
-              setQuery("");
-              setStatusFilter("all");
-            }}
-          />
+          <Button title="Limpiar búsqueda y filtros" variant="secondary" onPress={clearFilters} />
         </View>
       ) : null}
       {visibleItems.length ? (
@@ -402,8 +538,10 @@ export default function ProductsScreen() {
               <Reveal key={item.id} id={`product-${item.id}`} index={index}>
                 <Card
                   onPress={() => {
-                    if (!marked) setOpenId(item.id);
-                    else if (!blocked) mark(item.id);
+                    if (!marked) {
+                      setSequence(visibleItems.map(({ id }) => id));
+                      setOpenId(item.id);
+                    } else if (!blocked) mark(item.id);
                   }}
                   accessibilityLabel={[
                     item.title ?? "Producto",
@@ -495,9 +633,10 @@ export default function ProductsScreen() {
       ) : null}
       {openItem ? (
         <ProductSheet
-          key={openItem.id}
-          item={openItem}
-          price={prices.get(openItem.id)}
+          items={openItems}
+          openId={openItem.id}
+          onMove={setOpenId}
+          prices={prices}
           canEdit={canEdit}
           canManage={canManageProducts}
           photoLimit={plan.access?.limits.images_per_product}
@@ -517,6 +656,9 @@ const createStyles = (theme: ReturnType<typeof useBusinessTheme>) =>
   StyleSheet.create({
     toolbar: { gap: 10, marginBottom: 14 },
     searchRow: { flexDirection: "row", alignItems: "center", gap: 8 },
+    filterGroup: { gap: 8 },
+    filterTitle: { color: theme.text, fontSize: 15, fontWeight: "700" },
+    grow: { flex: 1 },
     searchInput: { flex: 1, minWidth: 0 },
     actionMenu: {
       minWidth: 48,

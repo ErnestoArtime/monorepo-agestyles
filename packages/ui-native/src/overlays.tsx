@@ -18,6 +18,45 @@ import { useReducedMotion } from "./motion";
 import { Button } from "./components";
 import { useUiTheme } from "./theme";
 
+/** Room the system buttons take at the bottom of the open sheet. */
+const SheetInset = React.createContext(0);
+
+/** The scrolling content of a sheet and its fixed actions; `BottomSheet` puts one by itself. */
+export function SheetBody({
+  children,
+  editor = false,
+  footer,
+}: {
+  children: React.ReactNode;
+  editor?: boolean;
+  /** Sticky actions under the scrollable content (e.g. «Agregar al carrito»). */
+  footer?: React.ReactNode;
+}) {
+  const { color } = useUiTheme();
+  const bottom = React.useContext(SheetInset);
+  return (
+    <>
+      <ScrollView
+        key={editor ? "editor" : "detail"}
+        keyboardShouldPersistTaps="handled"
+        contentContainerStyle={[styles.sheetContent, !footer && { paddingBottom: 16 + bottom }]}
+      >
+        {children}
+      </ScrollView>
+      {footer ? (
+        <View
+          style={[
+            styles.sheetFooter,
+            { borderTopColor: color.border, paddingBottom: Math.max(24, 12 + bottom) },
+          ]}
+        >
+          {footer}
+        </View>
+      ) : null}
+    </>
+  );
+}
+
 /**
  * Bottom sheet (product detail, order detail, date filter). Closes with the
  * backdrop, the close button or the system back gesture. On wide web screens
@@ -29,14 +68,16 @@ export function BottomSheet({
   title,
   children,
   editor = false,
+  fill = false,
   footer,
 }: {
   visible: boolean;
   onClose: () => void;
   title?: string;
   children: React.ReactNode;
-  /** Sticky actions under the scrollable content (e.g. «Agregar al carrito»). */
   editor?: boolean;
+  /** As tall as it can be, with children that scroll on their own (one `SheetBody` each). */
+  fill?: boolean;
   footer?: React.ReactNode;
 }) {
   const { color } = useUiTheme();
@@ -89,6 +130,7 @@ export function BottomSheet({
           accessibilityViewIsModal
           style={[
             styles.sheet,
+            fill && { height: "92%" },
             editor && { maxWidth: 920, borderRadius: 16, overflow: "hidden" },
             compact && {
               maxHeight: "100%",
@@ -142,23 +184,15 @@ export function BottomSheet({
               </Pressable>
             )}
           </View>
-          <ScrollView
-            key={editor ? "editor" : "detail"}
-            keyboardShouldPersistTaps="handled"
-            contentContainerStyle={[styles.sheetContent, !footer && { paddingBottom: 16 + bottom }]}
-          >
-            {children}
-          </ScrollView>
-          {footer ? (
-            <View
-              style={[
-                styles.sheetFooter,
-                { borderTopColor: color.border, paddingBottom: Math.max(24, 12 + bottom) },
-              ]}
-            >
-              {footer}
-            </View>
-          ) : null}
+          <SheetInset.Provider value={bottom}>
+            {fill ? (
+              <View style={styles.sheetFill}>{children}</View>
+            ) : (
+              <SheetBody editor={editor} footer={footer}>
+                {children}
+              </SheetBody>
+            )}
+          </SheetInset.Provider>
         </Animated.View>
       </View>
     </Modal>
@@ -283,6 +317,7 @@ const styles = StyleSheet.create({
   },
   sheetTitle: { fontSize: 22, fontWeight: "700", flex: 1 },
   close: { width: 44, height: 44, alignItems: "center", justifyContent: "center" },
+  sheetFill: { flex: 1, minHeight: 0 },
   sheetContent: { paddingHorizontal: 16, paddingBottom: 16, gap: 16 },
   sheetFooter: {
     flexDirection: "row",

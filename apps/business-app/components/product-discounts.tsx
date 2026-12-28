@@ -31,20 +31,23 @@ const emptyTiers = (): TierDraft[] => [{ units: "", value: "" }];
  */
 export function ProductDiscounts({
   productId,
+  loaded,
   variants,
   canSell,
   onChanged,
 }: {
   productId: string;
+  /** Already read with the sheet; without them it asks for its own. */
+  loaded?: VariantDiscount[];
   variants: SellerVariant[];
   canSell: boolean;
-  onChanged: () => void;
+  onChanged: (discounts: VariantDiscount[]) => void;
 }) {
   const theme = useBusinessTheme();
   const styles = createStyles(theme);
   const { request } = useBusiness();
   const path = `/vendor/agestyles/products/${productId}/discounts`;
-  const [rows, setRows] = useState<VariantDiscount[] | null>(null);
+  const [rows, setRows] = useState<VariantDiscount[] | null>(loaded ?? null);
   const [failed, setFailed] = useState(false);
   const [open, setOpen] = useState<"sale" | "tiers" | null>(null);
   const [target, setTarget] = useState(ALL);
@@ -68,7 +71,10 @@ export function ProductDiscounts({
       .then(({ discounts }) => setRows(discounts))
       .catch(() => setFailed(true));
   }, [path, request]);
-  useEffect(load, [load]);
+  useEffect(() => {
+    if (loaded) setRows(loaded);
+    else load();
+  }, [load, loaded]);
 
   if (failed)
     return (
@@ -115,7 +121,7 @@ export function ProductDiscounts({
       });
       setRows(discounts);
       setNotice(done);
-      onChanged();
+      onChanged(discounts);
     } catch (cause) {
       setError(serverMessage(cause, "No se pudo guardar. Revisa los datos e inténtalo de nuevo."));
     } finally {

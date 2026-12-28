@@ -1,8 +1,7 @@
 import type { MedusaResponse } from "@medusajs/framework/http";
-import { catalogPim } from "../../../../../../lib/catalog-family-resolution";
 import {
   prepareSpecifications,
-  readSpecifications,
+  specificationsView,
   type SpecificationRequest,
 } from "../../../../../../lib/product-specifications";
 
@@ -12,17 +11,7 @@ import {
  * validan en el servidor contra la versión publicada de la familia.
  */
 export async function GET(req: SpecificationRequest, res: MedusaResponse) {
-  const { canEdit, record, version } = await readSpecifications(req, req.params.id);
-  if (!version) return res.json({ family: null, fields: [], specifications: {}, can_edit: false });
-  const family = await catalogPim(req.scope).retrieveFamily(version.family_id);
-  res.json({
-    family: { id: family.id, name: family.name },
-    version_id: version.id,
-    fields: version.fields,
-    specifications:
-      (record.metadata?.catalog_specifications as Record<string, string> | undefined) ?? {},
-    can_edit: canEdit,
-  });
+  res.json(await specificationsView(req, req.params.id));
 }
 
 export async function POST(req: SpecificationRequest, res: MedusaResponse) {

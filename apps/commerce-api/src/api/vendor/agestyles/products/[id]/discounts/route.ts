@@ -2,7 +2,7 @@ import type { AuthenticatedMedusaRequest, MedusaResponse } from "@medusajs/frame
 import { MedusaError } from "@medusajs/framework/utils";
 import { isProductVisibleToSeller } from "@mercurjs/core/api/vendor/products/helpers";
 import { z } from "zod";
-import { changeDiscounts, readDiscounts } from "../../../../../../lib/offer-discounts";
+import { changeDiscounts, productDiscounts } from "../../../../../../lib/offer-discounts";
 
 type ProductRequest = AuthenticatedMedusaRequest & {
   seller_context?: { seller_id?: string };
@@ -50,16 +50,7 @@ async function authorize(req: ProductRequest, rights: string[]) {
 }
 
 async function respond(req: ProductRequest, res: MedusaResponse, sellerId: string) {
-  const rows = await readDiscounts(req.scope, { product_id: req.params.id, seller_id: sellerId });
-  res.json({
-    discounts: rows.map(({ variant_id, offer_id, price, sale, tiers }) => ({
-      variant_id,
-      offer_id,
-      price,
-      sale,
-      tiers,
-    })),
-  });
+  res.json({ discounts: await productDiscounts(req.scope, sellerId, req.params.id) });
 }
 
 export async function GET(req: ProductRequest, res: MedusaResponse) {

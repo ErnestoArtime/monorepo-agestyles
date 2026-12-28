@@ -26,11 +26,13 @@ import {
   type ProductPhoto,
 } from "../lib/product-media";
 
-type ProductMedia = { images: ProductPhoto[]; thumbnail?: string | null };
+export type ProductMedia = { images: ProductPhoto[]; thumbnail?: string | null };
 
 type Props = {
   id: string;
   preview?: boolean;
+  /** Photos already read with the sheet; null while they come. Without them it asks for its own. */
+  loaded?: ProductMedia | null;
   thumbnail?: string | null;
   disabled: boolean;
   limit?: number | null;
@@ -47,6 +49,7 @@ export function ProductPhotoEditor({
   onChange,
   onBusy,
   preview,
+  loaded,
   thumbnail,
   onEdit,
 }: Props) {
@@ -103,6 +106,11 @@ export function ProductPhotoEditor({
     select("");
     setFailure("");
     if (!preview) onChange({});
+    if (preview && loaded !== undefined && !retry) {
+      setOriginal(loaded);
+      if (loaded) setPhotos(productPhotos(loaded.images, loaded.thumbnail ?? null));
+      return;
+    }
     void request<{ product?: ProductMedia }>(
       `/vendor/products/${encodeURIComponent(id)}?fields=id,thumbnail,*images`,
     )
@@ -119,7 +127,7 @@ export function ProductPhotoEditor({
     return () => {
       generation.current += 1;
     };
-  }, [id, onChange, request, retry, preview]);
+  }, [id, onChange, request, retry, preview, loaded]);
 
   function apply(next: ProductPhoto[]) {
     if (!original) return;

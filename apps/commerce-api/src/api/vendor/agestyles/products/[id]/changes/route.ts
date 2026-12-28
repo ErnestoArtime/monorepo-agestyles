@@ -20,8 +20,10 @@ import {
 } from "../../../../../../lib/product-sale";
 import { clearCatalogCache } from "../../../../../../lib/storefront-catalog";
 import { parseSale } from "../../../../../../lib/product-sale-rules";
+import { productDiscounts } from "../../../../../../lib/offer-discounts";
 import {
   prepareSpecifications,
+  specificationsView,
   type SpecificationRequest,
 } from "../../../../../../lib/product-specifications";
 
@@ -264,6 +266,34 @@ async function allowOptionValues(
 }
 
 /** Whether a request of this store is still waiting for AgeStyles: only one fits at a time. */
+/**
+ * The rest of the sheet in the same answer (AG-235): going from one product to the next would
+ * otherwise ask four times for each. A part that fails is left out and the app asks for it alone.
+ */
+async function sheetData(req: ProductRequest, query: Graph, sellerId: string, prices: boolean) {
+  const optional = <T>(part: Promise<T>) => part.catch(() => undefined);
+  const id = req.params.id;
+  const [media, discounts, specifications] = await Promise.all([
+    optional(
+      query
+        .graph({
+          entity: "product",
+          fields: ["thumbnail", "images.id", "images.url", "images.rank"],
+          filters: { id },
+        })
+        .then(({ data: [product] }) => ({
+          thumbnail: product.thumbnail ?? null,
+          images: ((product.images ?? []) as { id: string; url: string; rank: number }[])
+            .sort((a, b) => a.rank - b.rank)
+            .map(({ id, url }) => ({ id, url })),
+        })),
+    ),
+    prices ? optional(productDiscounts(req.scope, sellerId, id)) : undefined,
+    optional(specificationsView(req as SpecificationRequest, id)),
+  ]);
+  return { media, discounts, specifications };
+}
+
 export async function GET(req: ProductRequest, res: MedusaResponse) {
   const { sellerId, query } = await authorize(req, ["view", "edit", "manage"]);
   const canSell = ["edit", "manage"].includes(req.permissions?.offers ?? "");
@@ -276,6 +306,7 @@ export async function GET(req: ProductRequest, res: MedusaResponse) {
     productBrand(req.scope, req.params.id),
   ]);
   res.json({
+    ...(req.query.full === "1" ? await sheetData(req, query, sellerId, sale !== null) : {}),
     brand,
     pending,
     sale,
