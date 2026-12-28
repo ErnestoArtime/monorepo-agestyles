@@ -25,6 +25,7 @@ const groupDetail = (labels: string[]) => {
   return names.length ? `${names.join(", ")} y ${last}` : (last ?? "");
 };
 const SECTION_DETAIL: Record<string, string> = {
+  "/store-customers": "Quién te compra, cuánto y tus notas privadas.",
   "/movements": "Altas, bajas y ajustes de tus existencias.",
   "/store-restock": "Qué se sigue viendo al agotarse y cuánta gente lo espera.",
   "/analytics": "Ventas, más vendidos, stock por agotarse y pedidos por atender.",
