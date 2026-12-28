@@ -198,7 +198,7 @@ type Option = {
   service_zone?: { fulfillment_set?: { location?: { id?: string } | null } | null } | null;
 };
 
-const isHomeDelivery = (option: Option) =>
+export const isHomeDelivery = (option: Pick<Option, "name" | "type">) =>
   option.type?.code === "delivery" || option.name === "Entrega a domicilio";
 
 async function deliveryOptions(scope: Scope): Promise<Option[]> {

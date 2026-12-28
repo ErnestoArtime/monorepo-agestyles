@@ -6,6 +6,7 @@ import {
   type MedusaRequest,
   type MedusaResponse,
 } from "@medusajs/framework/http";
+import { accountDeleted } from "../lib/account-deletion";
 import { renewableInvite } from "../lib/member-invites";
 import { memberLimit, planModuleGate, productCreateLimit, productUpdateLimit } from "../lib/plans";
 import { administratorExists } from "../lib/people";
@@ -46,9 +47,36 @@ async function currentAdministratorGate(
   }
 }
 
+/** A deleted account answers like an expired session on any other device (AG-215). */
+async function deletedAccountGate(
+  req: MedusaRequest,
+  res: MedusaResponse,
+  next: MedusaNextFunction,
+) {
+  try {
+    const actorId = (req as Partial<AuthenticatedMedusaRequest>).auth_context?.actor_id;
+    if (actorId && (await accountDeleted(req.scope, actorId))) {
+      res.status(401).json({ message: "Esta cuenta se ha borrado." });
+      return;
+    }
+    next();
+  } catch (error) {
+    next(error);
+  }
+}
+
 export default defineMiddlewares({
   routes: [
     { matcher: "/admin/*", middlewares: [currentAdministratorGate] },
+    {
+      matcher: "/store/customers/me*",
+      middlewares: [authenticate("customer", ["session", "bearer"]), deletedAccountGate],
+    },
+    {
+      matcher: "/store/agestyles/account/delete",
+      method: "POST",
+      middlewares: [authenticate("customer", ["bearer"])],
+    },
     {
       matcher: "/store/agestyles/store-application",
       methods: ["GET", "POST"],

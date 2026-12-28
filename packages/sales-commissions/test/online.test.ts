@@ -154,3 +154,37 @@ assert.throws(
   /identificar/,
 );
 console.log("sales-commissions online: ok");
+
+// AG-214: with a coupon the agent earns on what the buyer paid, also after a partial return.
+const [discounted] = onlineSaleLines([
+  {
+    id: "sale",
+    product_id: "p",
+    quantity: 3,
+    unit_price: 10,
+    adjustments: [{ amount: "4" }, { amount: 2 }, null],
+  },
+]);
+assert.equal(discounted.unit_price, 10);
+assert.equal(discounted.discount, 6);
+assert.equal(saleTotal([discounted]), 24);
+const partial = receivedSaleAdjustment(
+  [{ ...discounted, commission: 2.4 }],
+  [receipt("c1", 1, "sale")],
+  [{ kind: "earned", amount: 2.4, product_id: "p", units: 3 }],
+)!;
+assert.equal(partial.total, 16);
+assert.equal(partial.lines[0].commission, 1.6);
+const gone = receivedSaleAdjustment(
+  partial.lines,
+  [receipt("c1", 1, "sale"), receipt("c2", 2, "sale")],
+  [{ kind: "earned", amount: 1.6, product_id: "p", units: 2 }],
+)!;
+assert.equal(gone.total, 0);
+// A discount never exceeds the line, and without one the line keeps its shape.
+const [free, plain] = onlineSaleLines([
+  { product_id: "p", quantity: 1, unit_price: 5, adjustments: [{ amount: 9 }] },
+  { product_id: "p", quantity: 1, unit_price: 5, adjustments: [] },
+]);
+assert.equal(saleTotal([free]), 0);
+assert.equal("discount" in plain, false);

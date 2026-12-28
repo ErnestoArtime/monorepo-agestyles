@@ -14,8 +14,8 @@ import React, {
 import { AppState } from "react-native";
 import { keepTrying } from "@agestyles/api-client/keep-trying";
 import { useToast } from "@agestyles/ui-native";
-import { useCart } from "./cart-context";
-import { useFavorites } from "./favorites-context";
+import { forgetCartOf, useCart } from "./cart-context";
+import { forgetFavorites, useFavorites } from "./favorites-context";
 
 type CustomerContextValue = {
   customer: HttpTypes.StoreCustomer | null;
@@ -32,6 +32,8 @@ type CustomerContextValue = {
     lastName: string;
   }) => Promise<void>;
   logout: () => Promise<void>;
+  /** Deletes the account for good and forgets it on this device (AG-215). */
+  deleteAccount: (password: string) => Promise<void>;
   /** Saves name and phone of the signed-in customer (Mi cuenta). */
   updateProfile: (input: { firstName: string; lastName: string; phone: string }) => Promise<void>;
 };
@@ -206,6 +208,25 @@ export function CustomerProvider({ children }: { children: ReactNode }) {
     await clearCart();
   }, [clearCart, customer, keepCartFor]);
 
+  const deleteAccount = useCallback(
+    async (password: string) => {
+      await sdk.client.fetch("/store/agestyles/account/delete", {
+        method: "POST",
+        body: { password },
+      });
+      // From here it no longer exists: nothing on this device may keep it open.
+      if (customer) {
+        await forgetCartOf(customer.id).catch(() => undefined);
+        await forgetFavorites(customer.id).catch(() => undefined);
+      }
+      await sdk.client.clearToken();
+      setCustomer(null);
+      linkedCartId.current = null;
+      await clearCart().catch(() => undefined);
+    },
+    [clearCart, customer],
+  );
+
   const updateProfile = useCallback(
     async ({
       firstName,
@@ -236,6 +257,7 @@ export function CustomerProvider({ children }: { children: ReactNode }) {
         login,
         register,
         logout,
+        deleteAccount,
         updateProfile,
       }}
     >

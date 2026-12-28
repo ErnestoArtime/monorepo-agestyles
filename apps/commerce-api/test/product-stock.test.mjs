@@ -8,6 +8,7 @@ const hooks = registerHooks({
     if (
       specifier.endsWith("/product-sale-rules") ||
       specifier.endsWith("/sale-title") ||
+      specifier.endsWith("/store-info") ||
       specifier.endsWith("/record-inventory-movement")
     )
       return next(specifier + ".ts", context);
@@ -20,7 +21,7 @@ const hooks = registerHooks({
     return next(specifier, context);
   },
 });
-const { readSale, applySale } = await import("../src/lib/product-sale.ts");
+const { readSale, applySale, requireContactToOffer } = await import("../src/lib/product-sale.ts");
 hooks.deregister();
 
 function fixture() {
@@ -80,4 +81,16 @@ test("stale edits cannot silently lose initial stock or a removed variant", asyn
       /actualiza/i,
     );
   }
+});
+
+test("only a new offer or publishing needs the store's contact", async () => {
+  const { scope, data } = fixture();
+  data.seller = [{ id: "shop", metadata: {} }];
+  const check = (rows, publish = false) => requireContactToOffer(scope, "shop", "p", rows, publish);
+  await check([]);
+  await check([{ variant_id: "v", price: 12 }]);
+  await assert.rejects(check([{ variant_id: "new", price: 12 }]), /WhatsApp o un teléfono/);
+  await assert.rejects(check([], true), /WhatsApp o un teléfono/);
+  data.seller = [{ id: "shop", metadata: { whatsapp_phone: "+5351234567" } }];
+  await check([{ variant_id: "new", price: 12 }], true);
 });

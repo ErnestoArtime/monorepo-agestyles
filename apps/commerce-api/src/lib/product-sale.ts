@@ -19,6 +19,7 @@ import {
 } from "@mercurjs/core/workflows";
 import { MercurModules } from "@mercurjs/types";
 import { saleTitle } from "./sale-title";
+import { requireSalesContact } from "./store-info";
 import { ensureStoreWarehouse } from "./store-warehouse";
 import { recordInventoryMovementWorkflow } from "../workflows/record-inventory-movement";
 import {
@@ -276,6 +277,23 @@ async function createOffer(
       location,
       input.stock,
     );
+}
+
+/** Called before saving anything: a new price or publishing needs a contact (AG-213). */
+export async function requireContactToOffer(
+  scope: Scope,
+  sellerId: string,
+  productId: string,
+  rows: SaleInput[],
+  publish: boolean,
+) {
+  if (!publish) {
+    if (!rows.length) return;
+    const variants = await saleVariants(scope, sellerId, productId);
+    const offered = new Set(variants.filter(({ offer }) => offer).map(({ id }) => id));
+    if (rows.every((row) => offered.has(row.variant_id))) return;
+  }
+  await requireSalesContact(scope, sellerId);
 }
 
 /** Applies prices and first stock. Prices are the store's own and take effect at once. */

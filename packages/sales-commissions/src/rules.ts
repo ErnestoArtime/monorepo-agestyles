@@ -97,6 +97,8 @@ export type CommissionLine = {
   quantity: number;
   /** Unit price actually charged, in the sale currency. */
   unit_price: number;
+  /** Discount of the whole line: a percentage is earned on what the buyer paid. */
+  discount?: number;
 };
 
 export type LineCommission = {
@@ -122,7 +124,8 @@ export function commissionForLine(
   const base = { product_id: line.product_id, rule_id: rule?.id ?? null, units: line.quantity };
   if (!rule) return { ...base, amount: 0 };
   if (rule.kind === "percent") {
-    return { ...base, amount: roundMoney((line.unit_price * line.quantity * rule.value) / 100) };
+    const paid = Math.max(0, line.unit_price * line.quantity - (line.discount ?? 0));
+    return { ...base, amount: roundMoney((paid * rule.value) / 100) };
   }
   if (!rule.unit_threshold) return { ...base, amount: roundMoney(rule.value * line.quantity) };
   const before = Math.max(0, Math.trunc(unitsBefore));

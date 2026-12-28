@@ -44,6 +44,9 @@ const CartContext = createContext<CartContextType | undefined>(undefined);
 
 const CART_STORAGE_KEY = "cart_id";
 const KEPT_CART_PREFIX = "cart_of_";
+/** The cart kept for an account that has been deleted. */
+export const forgetCartOf = (customerId: string) =>
+  AsyncStorage.removeItem(KEPT_CART_PREFIX + customerId);
 /** Cart handed over by the Catálogo whose lines are still to be copied into this device's cart. */
 const HANDOFF_STORAGE_KEY = "cart_handoff_source";
 // Created on first use: the host app configures the client before any buyer screen renders.

@@ -125,6 +125,7 @@ export async function recordOnlineAgentSale(scope: Scope, orderId: string) {
       "items.variant_sku",
       "items.quantity",
       "items.unit_price",
+      "items.adjustments.amount",
     ],
     filters: { id: orderId },
   });
@@ -208,6 +209,7 @@ export async function creditOnlineAgentSale(scope: Scope, orderId: string) {
             product_id: line.product_id,
             quantity: Number(line.quantity),
             unit_price: Number(line.unit_price),
+            discount: Number(line.discount ?? 0),
           },
           unitsSold.get(line.product_id) ?? 0,
         );

@@ -127,7 +127,6 @@ export function storeSections(member: Member | null, commissions: boolean): Sect
         },
         {
           label: "Entrega a domicilio",
-          module: "delivery",
           icon: "truck",
           href: "/store-delivery",
           match: at("/store-delivery"),

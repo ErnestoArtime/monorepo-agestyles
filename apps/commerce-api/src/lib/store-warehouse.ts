@@ -22,10 +22,37 @@ type Graph = {
 };
 
 const COUNTRY = "cu";
-const CURRENCY = "usd";
-const MANUAL_PROVIDER = "manual_manual";
-const alreadyLinked = (error: unknown) =>
+export const CURRENCY = "usd";
+export const MANUAL_PROVIDER = "manual_manual";
+export const alreadyLinked = (error: unknown) =>
   /exist|duplicate|multiple/i.test(String((error as Error)?.message));
+
+const STORE_RULES = [
+  { attribute: "enabled_in_store", value: "true", operator: "eq" as const },
+  { attribute: "is_return", value: "false", operator: "eq" as const },
+];
+
+/** «Entrega a domicilio» with the store's own price, or calculated by the marketplace's rules. */
+export const homeDeliveryOption = (
+  common: { service_zone_id: string; shipping_profile_id: string },
+  prices: Record<string, unknown>[] | null,
+) => ({
+  ...common,
+  rules: STORE_RULES,
+  name: "Entrega a domicilio",
+  type: {
+    code: "delivery",
+    label: "A domicilio",
+    description: "Entrega en tu dirección.",
+  },
+  ...(prices
+    ? { price_type: "flat", provider_id: MANUAL_PROVIDER, prices }
+    : {
+        price_type: "calculated",
+        provider_id: DELIVERY_PROVIDER,
+        data: { id: "agestyles-delivery" },
+      }),
+});
 
 /**
  * The warehouse of a store, with what it needs to sell: delivery area and shipping options.
@@ -33,7 +60,7 @@ const alreadyLinked = (error: unknown) =>
  * the first time it is needed, which also covers the stores approved before.
  *
  * Every store gets «Recogida en tienda». Home delivery is only added while the marketplace
- * calculates it: with fixed prices each store has its own amount, and nobody has decided it yet.
+ * calculates it: with fixed prices each store writes its own in «Entrega a domicilio» (AG-212).
  */
 export async function ensureStoreWarehouse(
   scope: Scope,
@@ -126,12 +153,8 @@ export async function ensureStoreWarehouse(
         input: { id: locationId, add: [channel] },
       });
       const common = {
-        service_zone_id: zones[0].id,
-        shipping_profile_id: profile.id,
-        rules: [
-          { attribute: "enabled_in_store", value: "true", operator: "eq" as const },
-          { attribute: "is_return", value: "false", operator: "eq" as const },
-        ],
+        service_zone_id: zones[0].id as string,
+        shipping_profile_id: profile.id as string,
       };
       await createSellerShippingOptionsWorkflow(container).run({
         input: {
@@ -139,6 +162,7 @@ export async function ensureStoreWarehouse(
           shipping_options: [
             {
               ...common,
+              rules: STORE_RULES,
               name: "Recogida en tienda",
               price_type: "flat",
               provider_id: MANUAL_PROVIDER,
@@ -152,22 +176,7 @@ export async function ensureStoreWarehouse(
                 { region_id: regions[0].id, amount: 0 },
               ],
             },
-            ...(calculated
-              ? [
-                  {
-                    ...common,
-                    name: "Entrega a domicilio",
-                    price_type: "calculated",
-                    provider_id: DELIVERY_PROVIDER,
-                    data: { id: "agestyles-delivery" },
-                    type: {
-                      code: "delivery",
-                      label: "A domicilio",
-                      description: "Entrega en tu dirección.",
-                    },
-                  },
-                ]
-              : []),
+            ...(calculated ? [homeDeliveryOption(common, null)] : []),
           ] as never,
         },
       });

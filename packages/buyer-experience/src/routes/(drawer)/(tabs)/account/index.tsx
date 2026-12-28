@@ -9,6 +9,8 @@ import { useOptionalNotifications } from "@agestyles/features-notifications";
 import {
   useToast,
   AppSwitch,
+  BottomSheet,
+  Button as UiButton,
   ConfirmDialog,
   SkeletonBlock,
   SkeletonCards,
@@ -505,6 +507,98 @@ function ProfileSection({ styles }: { styles: ReturnType<typeof createStyles> })
           <Button title="Guardar cambios" loading={saving} onPress={() => void save()} />
         </View>
       </View>
+      <DeleteAccount styles={styles} />
+    </View>
+  );
+}
+
+/** Deleting the account from the app and from the web, as Google Play asks (AG-215). */
+function DeleteAccount({ styles }: { styles: ReturnType<typeof createStyles> }) {
+  const { deleteAccount } = useCustomer();
+  const toast = useToast();
+  const [open, setOpen] = useState(false);
+  const [password, setPassword] = useState("");
+  const [deleting, setDeleting] = useState(false);
+  const [error, setError] = useState("");
+
+  const close = () => {
+    if (deleting) return;
+    setOpen(false);
+    setPassword("");
+    setError("");
+  };
+  const confirm = async () => {
+    if (!password) return setError("Escribe tu contraseña para confirmar.");
+    setDeleting(true);
+    setError("");
+    try {
+      await deleteAccount(password);
+      toast.show("Tu cuenta se ha borrado");
+    } catch (cause) {
+      const text = cause instanceof Error ? cause.message : "";
+      setError(
+        /contraseña|gestiona una tienda/.test(text)
+          ? text
+          : explainError(cause, "No se pudo borrar la cuenta. Inténtalo de nuevo."),
+      );
+      setDeleting(false);
+    }
+  };
+
+  return (
+    <View style={[styles.card, styles.form]}>
+      <Text style={styles.body}>Borrar la cuenta</Text>
+      <Text style={styles.muted}>
+        Se eliminan tus datos personales, direcciones y avisos. No se puede deshacer.
+      </Text>
+      <View style={styles.actionsRow}>
+        <Button title="Borrar mi cuenta" variant="secondary" onPress={() => setOpen(true)} />
+      </View>
+      <BottomSheet
+        visible={open}
+        onClose={close}
+        title="¿Borrar tu cuenta?"
+        footer={
+          <View style={{ gap: 10 }}>
+            {error ? (
+              <Text accessibilityRole="alert" style={[styles.body, styles.danger]}>
+                {error}
+              </Text>
+            ) : null}
+            <UiButton
+              title="Borrar para siempre"
+              variant="danger"
+              loading={deleting}
+              onPress={() => void confirm()}
+            />
+            <UiButton
+              title="Conservar mi cuenta"
+              variant="secondary"
+              disabled={deleting}
+              onPress={close}
+            />
+          </View>
+        }
+      >
+        <Text style={styles.body}>
+          Se borran tu nombre, correo, teléfono, direcciones, tiendas seguidas y avisos.
+        </Text>
+        <Text style={styles.body}>
+          Las tiendas conservan los pedidos sin tu nombre. Si tienes alguno en camino, guardan los
+          datos de entrega hasta terminarlo, como mucho 60 días.
+        </Text>
+        <FormField
+          label="Contraseña"
+          value={password}
+          onChangeText={(value) => {
+            setPassword(value);
+            setError("");
+          }}
+          secureTextEntry
+          autoCapitalize="none"
+          autoComplete="current-password"
+        />
+      </BottomSheet>
     </View>
   );
 }

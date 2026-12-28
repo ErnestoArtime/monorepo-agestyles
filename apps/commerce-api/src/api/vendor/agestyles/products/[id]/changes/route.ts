@@ -10,7 +10,12 @@ import {
 import { z } from "zod";
 import { productChangeActions, type CurrentProduct } from "../../../../../../lib/product-changes";
 import { productAccess } from "../../../../../../lib/product-ownership";
-import { applySale, publishProduct, readSale } from "../../../../../../lib/product-sale";
+import {
+  applySale,
+  publishProduct,
+  readSale,
+  requireContactToOffer,
+} from "../../../../../../lib/product-sale";
 import { parseSale } from "../../../../../../lib/product-sale-rules";
 import {
   prepareSpecifications,
@@ -273,6 +278,7 @@ export async function POST(req: ProductRequest, res: MedusaResponse) {
   const prices = parseSale(sale ?? [], current.variants ?? []).filter(
     (row) => !variants?.remove?.includes(row.variant_id),
   );
+  await requireContactToOffer(req.scope, sellerId, productId, prices, publish === true);
   let actions;
   try {
     actions = productChangeActions(current, {

@@ -16,7 +16,8 @@ type Profile = {
   handle?: string;
   status?: string;
 };
-type Data = { profile?: Profile; info?: StoreInfo; published?: number };
+type HomeDelivery = { mode: string; offered: boolean; price: number | null; decided: boolean };
+type Data = { profile?: Profile; info?: StoreInfo; published?: number; delivery?: HomeDelivery };
 type Step = { title: string; detail: string; done?: boolean; href: Href };
 
 const CATALOG = "https://catalogo.eav-labs.com";
@@ -62,7 +63,8 @@ function StoreChecklist({ sellerId, name }: { sellerId: string; name: string }) 
       request<{ seller: Profile }>("/vendor/sellers/me?fields=id,name,description,handle,status"),
       request<{ info: StoreInfo }>("/vendor/agestyles/store-info"),
       request<{ count: number }>("/vendor/products?limit=1&fields=id&status[]=published"),
-    ]).then(([profile, info, products]) => {
+      request<HomeDelivery>("/vendor/agestyles/home-delivery"),
+    ]).then(([profile, info, products, delivery]) => {
       if (!current) return;
       const shop =
         profile.status === "fulfilled" && profile.value.seller?.id === sellerId
@@ -72,6 +74,7 @@ function StoreChecklist({ sellerId, name }: { sellerId: string; name: string }) 
       setData({
         profile: shop,
         info: info.status === "fulfilled" ? info.value.info : undefined,
+        delivery: delivery.status === "fulfilled" ? delivery.value : undefined,
         published:
           typeof count === "number" && Number.isInteger(count) && count >= 0 ? count : undefined,
       });
@@ -83,12 +86,8 @@ function StoreChecklist({ sellerId, name }: { sellerId: string; name: string }) 
     };
   }, [focused, request, sellerId, refresh]);
 
-  const { profile, info, published } = data;
-  const hasContact = info && Boolean(info.whatsapp || info.email || info.phones.length);
-  const services =
-    info &&
-    [info.fulfillment.pickup && "Recogida", info.fulfillment.delivery && "Envío"].filter(Boolean);
-
+  const { profile, info, published, delivery } = data;
+  const hasContact = info && Boolean(info.whatsapp || info.phones.length);
   const steps: Step[] = [
     {
       title: "Logo y descripción",
@@ -101,16 +100,24 @@ function StoreChecklist({ sellerId, name }: { sellerId: string; name: string }) 
     {
       title: "Contacto",
       detail: hasContact
-        ? "Ya tienes un medio de contacto visible."
-        : "Añade WhatsApp, un teléfono o un correo.",
+        ? "El comprador ya tiene cómo acordar el pago contigo."
+        : "Añade un WhatsApp o un teléfono: sin él no puedes poner productos a la venta.",
       done: hasContact,
       href: "/store-info",
     },
     {
       title: "Entrega y recogida",
-      detail: services?.length ? services.join(" y ") : "Indica cómo atenderás los pedidos.",
-      done: services && services.length > 0,
-      href: "/store-info",
+      detail: delivery?.offered
+        ? delivery.price === null
+          ? "Recogida y entrega a domicilio."
+          : delivery.price === 0
+            ? "Recogida y entrega a domicilio gratis."
+            : `Recogida y entrega a domicilio por ${delivery.price.toFixed(2).replace(".", ",")} USD.`
+        : delivery?.decided
+          ? "Solo recogida en tu tienda."
+          : "Pon tu precio de domicilio o indica que solo hay recogida.",
+      done: delivery?.decided,
+      href: "/store-delivery",
     },
     {
       title: "Catálogo",

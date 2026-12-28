@@ -203,7 +203,7 @@ export function ProductSheet({
           ? "Este producto ya tiene cambios en revisión. Podrás enviar otros cuando AgeStyles los revise."
           : /obligatoria|required/i.test(text)
             ? "Faltan características obligatorias."
-            : /^El SKU «|almacén/.test(text)
+            : /^El SKU «|almacén|WhatsApp/.test(text)
               ? text
               : explainError(cause, "No se pudieron guardar los cambios. Revisa los datos."),
       );
@@ -225,9 +225,11 @@ export function ProductSheet({
     } catch (cause) {
       const text = cause instanceof Error ? cause.message : "";
       setNotice(
-        /precio/i.test(text)
-          ? "No se publicó: pon antes el precio de al menos una variante."
-          : `No se publicó. ${explainError(cause, "Inténtalo de nuevo.")}`,
+        /WhatsApp/.test(text)
+          ? `No se publicó. ${text}`
+          : /precio/i.test(text)
+            ? "No se publicó: pon antes el precio de al menos una variante."
+            : `No se publicó. ${explainError(cause, "Inténtalo de nuevo.")}`,
       );
     } finally {
       submitting.current = false;

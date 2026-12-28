@@ -136,6 +136,20 @@ function withLegacyWhatsapp(info: StoreInfo, metadata: Record<string, unknown> |
 export const isSellerId = (value: unknown): value is string =>
   typeof value === "string" && /^sel_[A-Za-z0-9]+$/.test(value);
 
+const NO_CONTACT = "Añade un WhatsApp o un teléfono en «Información de la tienda»";
+/** What a buyer can use to agree the payment; the email alone is not enough (AG-213). */
+export const hasSalesContact = (info: Pick<StoreInfo, "whatsapp" | "phones">) =>
+  Boolean(info.whatsapp || info.phones.length);
+
+/** Before a product is offered for the first time. What is already on sale is not touched. */
+export async function requireSalesContact(scope: Scope, sellerId: string) {
+  if (!hasSalesContact(await readSellerInfo(scope, sellerId)))
+    throw new MedusaError(
+      MedusaError.Types.NOT_ALLOWED,
+      `${NO_CONTACT} para poder vender: el comprador lo necesita para acordar el pago.`,
+    );
+}
+
 /** Turns the domain's validation error into a 400 with its Spanish message. */
 export async function parseInfoBody(body: unknown): Promise<StoreInfo> {
   const { parseStoreInfo, StoreInfoError } = await loadRules();
@@ -155,6 +169,19 @@ export async function readSellerInfo(scope: Scope, sellerId: string): Promise<St
   return withLegacyWhatsapp(info, seller.metadata);
 }
 
+async function sells(scope: Scope, sellerId: string) {
+  const query = scope.resolve(ContainerRegistrationKeys.QUERY) as unknown as {
+    graph(input: Record<string, unknown>): Promise<{ data: unknown[] }>;
+  };
+  const { data } = await query.graph({
+    entity: "offer",
+    fields: ["id"],
+    filters: { seller_id: sellerId },
+    pagination: { take: 1 },
+  });
+  return data.length > 0;
+}
+
 export async function writeSellerInfo(
   scope: Scope,
   sellerId: string,
@@ -170,6 +197,15 @@ export async function writeSellerInfo(
     chosen === "undefined" && stored?.location_public === false
       ? { ...parsed, location_public: false }
       : parsed;
+  if (
+    !hasSalesContact(info) &&
+    hasSalesContact(withLegacyWhatsapp(await fullStoreInfo(sellerId, stored), seller.metadata)) &&
+    (await sells(scope, sellerId))
+  )
+    throw new MedusaError(
+      MedusaError.Types.INVALID_DATA,
+      "Deja al menos un WhatsApp o un teléfono: tu tienda tiene productos a la venta.",
+    );
   const metadata: Record<string, unknown> = {
     ...(seller.metadata ?? {}),
     [KEY]: storedStoreInfo(sellerId, info),

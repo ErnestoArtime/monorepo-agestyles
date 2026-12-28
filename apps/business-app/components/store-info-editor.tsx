@@ -261,7 +261,7 @@ export function StoreInfoEditor({ title, subtitle, backLabel, load, save }: Stor
         />
         <ToggleRow
           label="Envío a domicilio"
-          detail="La tienda lleva el pedido a la dirección del cliente."
+          detail="La tienda lleva el pedido a la dirección del cliente. El precio se pone en «Entrega a domicilio»."
           value={draft.delivery}
           onValueChange={(value) => change("delivery", value)}
           editable={common.editable}

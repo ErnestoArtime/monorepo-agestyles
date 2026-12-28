@@ -17,6 +17,7 @@ export type SaleRecord = {
     sku?: string | null;
     quantity: number;
     unit_price: number | string;
+    discount?: number | string;
     commission?: number | string;
   }[];
 };
@@ -81,6 +82,10 @@ const toNumber = (value: unknown) => {
   return Number.isFinite(number) ? number : 0;
 };
 
+/** What the buyer paid for the line. */
+const lineTotal = (line: NonNullable<SaleRecord["lines"]>[number]) =>
+  toNumber(line.quantity) * toNumber(line.unit_price) - toNumber(line.discount);
+
 export type SalesReport = {
   totals: { count: number; total: number; commission: number };
   days: { date: string; count: number; total: number }[];
@@ -137,7 +142,7 @@ export function buildSalesReport(sales: SaleRecord[], topProducts = 10): SalesRe
         total: 0,
       };
       product.units += toNumber(line.quantity);
-      product.total += toNumber(line.quantity) * toNumber(line.unit_price);
+      product.total += lineTotal(line);
       products.set(line.product_id, product);
     }
   }
@@ -218,7 +223,7 @@ export function salesToCsv(sales: SaleRecord[], agentLabels: Map<string, string>
           line.sku ?? "",
           toNumber(line.quantity),
           roundMoney(toNumber(line.unit_price)).toFixed(2),
-          roundMoney(toNumber(line.quantity) * toNumber(line.unit_price)).toFixed(2),
+          roundMoney(lineTotal(line)).toFixed(2),
           roundMoney(toNumber(line.commission)).toFixed(2),
           sale.currency_code.toUpperCase(),
         ]

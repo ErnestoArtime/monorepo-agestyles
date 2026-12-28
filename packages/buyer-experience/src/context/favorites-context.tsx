@@ -27,6 +27,9 @@ async function read(owner: string | null): Promise<string[]> {
   }
 }
 
+/** The favourites of an account that has been deleted. */
+export const forgetFavorites = (owner: string) => AsyncStorage.removeItem(keyOf(owner));
+
 interface FavoritesContextValue {
   favoriteIds: string[];
   isFavorite: (productId: string) => boolean;

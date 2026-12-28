@@ -15,6 +15,7 @@ import { OperationList, Section, hasPermission } from "../../components/operatio
 import { useBusiness } from "../../context/business-context";
 import { useBusinessTheme, type BusinessTheme } from "../../hooks/use-business-theme";
 import { memberRoleLabel } from "../../lib/roles";
+import { managesStore } from "../../lib/sections";
 import { fetchAll } from "../../lib/pages";
 
 type Order = {
@@ -33,6 +34,8 @@ type DashboardData = {
   openOrders: number | null;
   inventoryItems: number | null;
   lowStock: number | null;
+  /** It sells and the buyer has no WhatsApp or phone to agree the payment (AG-213). */
+  noContact: boolean;
   partial: boolean;
 };
 
@@ -42,6 +45,7 @@ const EMPTY: DashboardData = {
   openOrders: null,
   inventoryItems: null,
   lowStock: null,
+  noContact: false,
   partial: false,
 };
 
@@ -57,6 +61,7 @@ export default function OverviewScreen() {
   const canProducts = hasPermission(member, "products");
   const canOrders = hasPermission(member, "orders");
   const canInventory = hasPermission(member, "inventory_items");
+  const manages = managesStore(member);
   const canManageTeam = Boolean(member?.is_owner || member?.permissions?.members === "manage");
 
   const load = useCallback(async () => {
@@ -68,7 +73,7 @@ export default function OverviewScreen() {
     setLoading(true);
     setError("");
 
-    const [productResult, orderResult, stockResult] = await Promise.allSettled([
+    const [productResult, orderResult, stockResult, infoResult] = await Promise.allSettled([
       canProducts
         ? request<{ count?: number; products?: unknown[] }>("/vendor/products?limit=50&fields=id")
         : Promise.resolve(null),
@@ -84,6 +89,11 @@ export default function OverviewScreen() {
             request,
             "/vendor/inventory-items?fields=id,location_levels.stocked_quantity",
             "inventory_items",
+          )
+        : Promise.resolve(null),
+      manages
+        ? request<{ info: { whatsapp: string | null; phones: string[] } }>(
+            "/vendor/agestyles/store-info",
           )
         : Promise.resolve(null),
     ]);
@@ -120,6 +130,10 @@ export default function OverviewScreen() {
       if (!complete) next.partial = true;
     } else if (canInventory) unavailable.push("inventario");
 
+    // Only a reminder: if it cannot be read, nothing is said.
+    const info = infoResult.status === "fulfilled" ? infoResult.value?.info : null;
+    next.noContact = Boolean(info && !info.whatsapp && !info.phones.length);
+
     setSummary(next);
     setError(
       unavailable.length
@@ -127,7 +141,7 @@ export default function OverviewScreen() {
         : "",
     );
     setLoading(false);
-  }, [canInventory, canOrders, canProducts, request, seller]);
+  }, [canInventory, canOrders, canProducts, manages, request, seller]);
 
   // Again on coming back: after cancelling an order it still counted it (AG-203).
   useFocusEffect(
@@ -148,6 +162,15 @@ export default function OverviewScreen() {
 
   const alerts = useMemo(() => {
     const items: { title: string; detail: string; icon: IconName; action: () => void }[] = [];
+    if (summary.noContact && summary.products) {
+      items.push({
+        title: "Tu tienda no tiene WhatsApp ni teléfono",
+        detail:
+          "El comprador no puede acordar el pago contigo. Lo necesitas para poner más productos a la venta.",
+        icon: "bell",
+        action: () => router.push("/store-info"),
+      });
+    }
     if (summary.openOrders && summary.openOrders > 0 && canOrders) {
       items.push({
         title: `${summary.openOrders} ${summary.openOrders === 1 ? "pedido necesita" : "pedidos necesitan"} atención`,
@@ -165,7 +188,15 @@ export default function OverviewScreen() {
       });
     }
     return items;
-  }, [canInventory, canOrders, router, summary.lowStock, summary.openOrders]);
+  }, [
+    canInventory,
+    canOrders,
+    router,
+    summary.lowStock,
+    summary.noContact,
+    summary.openOrders,
+    summary.products,
+  ]);
 
   const roleLabel = memberRoleLabel(member);
   // Android reports 1.3 as 1.2999…: the same step as the rest of the app.

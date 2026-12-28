@@ -4,10 +4,10 @@ import {
   type DeliverySettings,
   type StoreDelivery,
 } from "@agestyles/api-client/delivery";
-import { AppSwitch } from "@agestyles/ui-native";
+import { AppSwitch, Button } from "@agestyles/ui-native";
 import { Link, Stack } from "expo-router";
 import { useCallback, useEffect, useState } from "react";
-import { StyleSheet, Text, View } from "react-native";
+import { StyleSheet, Text, TextInput, View } from "react-native";
 import {
   DeliveryTariffEditor,
   draftToBody,
@@ -21,6 +21,14 @@ import { useNotice } from "../hooks/use-notice";
 import { useUnsaved } from "../hooks/use-unsaved";
 import { serverMessage } from "../lib/admin";
 
+/** Whether the store takes orders home and its fixed price (AG-212). */
+type HomeDelivery = {
+  mode: DeliveryMode;
+  offered: boolean;
+  price: number | null;
+  decided: boolean;
+  can_edit: boolean;
+};
 type Response = {
   settings: DeliverySettings;
   store: StoreDelivery;
@@ -42,7 +50,11 @@ export default function StoreDeliveryScreen() {
   const theme = useBusinessTheme();
   const styles = createStyles(theme);
   const { request } = useBusiness();
+  // Null while the plan does not include the store's own tariffs: the rest still works.
   const [data, setData] = useState<Response | null>(null);
+  const [home, setHome] = useState<HomeDelivery | null>(null);
+  const [offered, setOffered] = useState(false);
+  const [price, setPrice] = useState("");
   const [useOwn, setUseOwn] = useState(false);
   const [tariff, setTariff] = useState<TariffDraft>(tariffToDraft());
   const [loading, setLoading] = useState(true);
@@ -50,12 +62,16 @@ export default function StoreDeliveryScreen() {
   const [error, setError] = useState("");
   const [notice, setNotice] = useNotice();
 
-  const unsaved = useUnsaved([useOwn, tariff], Boolean(data));
+  const unsaved = useUnsaved([offered, price, useOwn, tariff], Boolean(home));
   const { reset } = unsaved;
   const show = useCallback(
-    (response: Response) => {
+    (delivery: HomeDelivery, response: Response | null) => {
+      setHome(delivery);
       setData(response);
       reset();
+      setOffered(delivery.offered);
+      setPrice(delivery.price === null ? "" : String(delivery.price).replace(".", ","));
+      if (!response) return;
       setUseOwn(response.store.use_own);
       setTariff(tariffToDraft(response.store.use_own ? response.store : response.settings));
     },
@@ -66,7 +82,15 @@ export default function StoreDeliveryScreen() {
     setLoading(true);
     setError("");
     try {
-      show(await request<Response>("/vendor/agestyles/delivery"));
+      const delivery = await request<HomeDelivery>("/vendor/agestyles/home-delivery");
+      const response =
+        delivery.mode === "fixed"
+          ? null
+          : await request<Response>("/vendor/agestyles/delivery").catch((cause) => {
+              if ((cause as { status?: number } | null)?.status === 403) return null;
+              throw cause;
+            });
+      show(delivery, response);
     } catch (cause) {
       setError(serverMessage(cause, "No se pudo cargar la entrega a domicilio."));
     } finally {
@@ -78,17 +102,37 @@ export default function StoreDeliveryScreen() {
     void load();
   }, [load]);
 
+  const mode = home?.mode ?? "fixed";
+  const fixed = mode === "fixed";
+  const amount = Number(price.trim().replace(",", "."));
+  const problem =
+    fixed && offered && (!price.trim() || !/^\d{1,4}([.,]\d{1,2})?$/.test(price.trim()))
+      ? "Escribe cuánto cobras por la entrega. Pon 0 si es gratis."
+      : "";
+  const editable = Boolean(offered && data?.can_edit && data.settings.allow_store_prices);
+
   async function save() {
     setSaving(true);
     setError("");
     try {
+      const response = editable
+        ? await request<Response>("/vendor/agestyles/delivery", "POST", {
+            use_own: useOwn,
+            ...draftToBody(tariff),
+          })
+        : data;
       show(
-        await request<Response>("/vendor/agestyles/delivery", "POST", {
-          use_own: useOwn,
-          ...draftToBody(tariff),
+        await request<HomeDelivery>("/vendor/agestyles/home-delivery", "POST", {
+          offered,
+          ...(fixed && offered ? { price: amount } : {}),
         }),
+        response,
       );
-      setNotice("Precios de entrega guardados.");
+      setNotice(
+        offered
+          ? "Guardado. Los compradores ya pueden elegir la entrega a domicilio."
+          : "Guardado. Tu tienda atiende solo con recogida.",
+      );
     } catch (cause) {
       setError(serverMessage(cause, "No se pudieron guardar los precios de entrega."));
     } finally {
@@ -96,17 +140,23 @@ export default function StoreDeliveryScreen() {
     }
   }
 
-  const mode = data?.settings.mode ?? "fixed";
-  const editable = Boolean(data?.can_edit && data.settings.allow_store_prices);
-
   return (
     <OperationList
       title="Entrega a domicilio"
       subtitle="Cuánto cobra tu tienda por llevar los pedidos a domicilio."
-      loading={loading && !data}
+      loading={loading && !home}
       error={error}
       onRefresh={() => void load()}
-      save={editable ? { dirty: unsaved.dirty, saving, onSave: () => void save() } : undefined}
+      save={
+        home?.can_edit
+          ? {
+              dirty: unsaved.dirty,
+              problem,
+              saving,
+              onSave: () => void save(),
+            }
+          : undefined
+      }
     >
       <Stack.Screen options={{ title: "Entrega a domicilio" }} />
       {notice ? (
@@ -114,16 +164,58 @@ export default function StoreDeliveryScreen() {
           {notice}
         </Text>
       ) : null}
-      {data ? (
+      {home ? (
+        <Section icon="truck" title="Tus entregas">
+          <View style={styles.form}>
+            <View style={styles.switchRow}>
+              <View style={styles.switchText}>
+                <Text style={styles.label}>Llevo pedidos a domicilio</Text>
+                <Text style={styles.hint}>
+                  Si no, los compradores solo podrán recoger en tu tienda.
+                </Text>
+              </View>
+              <AppSwitch
+                accessibilityLabel="Llevo pedidos a domicilio"
+                value={offered}
+                disabled={!home.can_edit}
+                onValueChange={setOffered}
+              />
+            </View>
+            {!offered && !home.decided && home.can_edit ? (
+              <Button
+                title="Atiendo solo con recogida"
+                variant="secondary"
+                loading={saving}
+                onPress={() => void save()}
+              />
+            ) : null}
+            {offered && fixed ? (
+              <View style={styles.field}>
+                <Text style={styles.label}>Precio de la entrega (USD)</Text>
+                <TextInput
+                  accessibilityLabel="Precio de la entrega en USD"
+                  value={price}
+                  onChangeText={setPrice}
+                  keyboardType="decimal-pad"
+                  editable={home.can_edit}
+                  maxLength={7}
+                  placeholder="Por ejemplo, 3"
+                  placeholderTextColor={theme.muted}
+                  style={styles.input}
+                />
+                <Text style={styles.hint}>
+                  Es el mismo para todas las direcciones. Pon 0 si es gratis.
+                </Text>
+              </View>
+            ) : null}
+          </View>
+        </Section>
+      ) : null}
+      {data && offered ? (
         <>
           <Section icon="info" title="Cómo se calcula en el marketplace">
             <View style={styles.form}>
               <Text style={styles.label}>La entrega se calcula {MODE_NAME[mode]}.</Text>
-              {mode === "fixed" ? (
-                <Text style={styles.hint}>
-                  Tu entrega a domicilio cuesta lo que indica tu opción de envío.
-                </Text>
-              ) : null}
               {mode === "distance" && !data.has_location ? (
                 <Text accessibilityRole="alert" style={styles.warning}>
                   Tu tienda aún no tiene ubicación en el mapa, así que no se puede calcular la
@@ -195,5 +287,6 @@ const createStyles = (theme: ReturnType<typeof useBusinessTheme>) =>
     link: { color: theme.action, fontWeight: "600" },
     switchRow: { flexDirection: "row", alignItems: "center", gap: 12 },
     switchText: { flex: 1, gap: 2 },
-    actions: { marginVertical: 12, alignItems: "flex-start" },
+    field: { gap: 2 },
+    input: { ...theme.field, paddingVertical: 10, marginVertical: 4, maxWidth: 260 },
   });

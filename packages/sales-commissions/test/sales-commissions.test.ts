@@ -77,6 +77,16 @@ assert.equal(
   commissionForLine(nike, { product_id: "prod_nike", quantity: 2, unit_price: 50 }).amount,
   6,
 );
+// AG-214: a percentage is earned on what the buyer paid; a fixed amount per unit does not change.
+assert.equal(
+  commissionForLine(general, { product_id: "p", quantity: 2, unit_price: 50, discount: 20 }).amount,
+  8,
+);
+assert.equal(
+  commissionForLine(nike, { product_id: "prod_nike", quantity: 2, unit_price: 50, discount: 20 })
+    .amount,
+  6,
+);
 assert.equal(commissionForLine(null, { product_id: "p", quantity: 1, unit_price: 10 }).amount, 0);
 invalid(
   () => commissionForLine(general, { product_id: "p", quantity: 0, unit_price: 10 }),

@@ -27,6 +27,8 @@ export type OrderItemInput = {
   variant_sku?: string | null;
   quantity?: number | string | null;
   unit_price?: number | string | null;
+  /** Coupon and promotion discounts of the whole line. */
+  adjustments?: ({ amount?: number | string | null } | null)[] | null;
 };
 
 export type OnlineSaleLine = {
@@ -37,6 +39,8 @@ export type OnlineSaleLine = {
   sku: string | null;
   quantity: number;
   unit_price: number;
+  /** What the buyer did not pay of this line (AG-214); absent without a discount. */
+  discount?: number;
 };
 
 /** Sale lines from the order items; items without a product (e.g. custom lines) are skipped. */
@@ -47,6 +51,12 @@ export function onlineSaleLines(items: OrderItemInput[]): OnlineSaleLine[] {
     const unitPrice = roundMoney(Number(item.unit_price));
     if (!item.product_id || !Number.isSafeInteger(quantity) || quantity < 1) continue;
     if (!Number.isFinite(unitPrice) || unitPrice < 0) continue;
+    const discount = roundMoney(
+      Math.min(
+        quantity * unitPrice,
+        (item.adjustments ?? []).reduce((sum, row) => sum + (Number(row?.amount) || 0), 0),
+      ),
+    );
     lines.push({
       ...(item.id ? { item_id: item.id } : {}),
       product_id: item.product_id,
@@ -55,13 +65,18 @@ export function onlineSaleLines(items: OrderItemInput[]): OnlineSaleLine[] {
       sku: item.variant_sku ?? null,
       quantity,
       unit_price: unitPrice,
+      ...(discount > 0 ? { discount } : {}),
     });
   }
   return lines;
 }
 
-export function saleTotal(lines: { quantity: number; unit_price: number }[]): number {
-  return roundMoney(lines.reduce((sum, line) => sum + line.quantity * line.unit_price, 0));
+export function saleTotal(
+  lines: { quantity: number; unit_price: number; discount?: number }[],
+): number {
+  return roundMoney(
+    lines.reduce((sum, line) => sum + line.quantity * line.unit_price - (line.discount ?? 0), 0),
+  );
 }
 
 export type LedgerEntry = {
@@ -125,6 +140,7 @@ export type CreditedLine = OnlineSaleLine & {
   commission: number;
   original_quantity?: number;
   original_commission?: number;
+  original_discount?: number;
 };
 
 export type SaleReturn = {
@@ -134,11 +150,11 @@ export type SaleReturn = {
 };
 
 /**
- * Prorate the original award (including threshold awards) across its own units.
+ * Prorate the original award (including threshold awards) or discount across its own units.
  * Round cumulative cents only once, so splitting a receipt cannot create a penny.
  * Never reprice using today's rules or recalculate awards on other sales.
  */
-function remainingCommission(amount: number, quantity: number, received: number) {
+function remainingShare(amount: number, quantity: number, received: number) {
   const cents = Math.round(amount * 100);
   return (cents - Math.round((cents * received) / quantity)) / 100;
 }
@@ -174,6 +190,7 @@ export function receivedSaleAdjustment(
   const net = lines.map((line) => {
     const quantity = line.original_quantity ?? line.quantity;
     const commission = line.original_commission ?? line.commission;
+    const discount = line.original_discount ?? line.discount;
     let itemId = line.item_id;
     if (!itemId) {
       // Sales recorded before AG-192 have no item_id. Never guess between two lines.
@@ -198,7 +215,13 @@ export function receivedSaleAdjustment(
       original_quantity: quantity,
       original_commission: commission,
       quantity: quantity - received,
-      commission: remainingCommission(commission, quantity, received),
+      commission: remainingShare(commission, quantity, received),
+      ...(discount
+        ? {
+            original_discount: discount,
+            discount: remainingShare(discount, quantity, received),
+          }
+        : {}),
     };
   });
   if (!changed.size) return null;
