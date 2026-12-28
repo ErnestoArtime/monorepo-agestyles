@@ -2,6 +2,8 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
   catalogCardImages,
+  catalogGallery,
+  outfitProducts,
   catalogIndex,
   catalogWithSoldOut,
   compareSizes,
@@ -238,4 +240,95 @@ test("one shop's restock switch and price do not leak into another shop's catalo
     ["both", 5, ["b"], true, null],
     ["partial", 8, ["b"], false, "bpartial"],
   ]);
+});
+
+const gallery = (...urls) =>
+  catalogGallery({
+    images: urls.map((url) => ({ url })),
+    metadata: { agestyles_outfit_photos: ["look1", "look2"] },
+  });
+
+test("el conjunto funciona en ambos sentidos, fuera de página y entre categorías", () => {
+  const tee = card("tee", {
+    ...gallery("a", "look2", "look1"),
+    categories: [{ id: "tees", name: "Camisetas" }],
+  });
+  const jeans = card("jeans", {
+    ...gallery("b", "look1", "look2"),
+    categories: [{ id: "pants", name: "Pantalones" }],
+  });
+  const shorts = card("shorts", { ...gallery("c", "look1") });
+  const cards = [tee, ...Array.from({ length: 35 }, (_, i) => card(String(i))), shorts, jeans];
+  assert.deepEqual(outfitProducts(cards, "tee", "sel_1"), [jeans, shorts]);
+  assert.deepEqual(outfitProducts([tee, jeans], "jeans", "sel_1"), [tee]);
+  assert.deepEqual(outfitProducts(cards, "tee", "sel_2"), []);
+  assert.deepEqual(outfitProducts(cards, "unknown", "sel_1"), []);
+});
+test("no recomienda agotados visibles, otras tiendas, portadas ni productos sin precio", () => {
+  const tee = card("tee", { ...gallery("a", "look1") });
+  const jeans = card("jeans", { ...gallery("b", "look1") });
+  const cards = [
+    tee,
+    { ...jeans, sold_out: true },
+    card("cover", { ...gallery("look1", "a") }),
+    card("other", { ...jeans, id: "other", sellers: [{ id: "sel_2" }] }),
+    card("missing", { ...gallery("c", "look1"), price: null }),
+    card("none", { ...gallery("d", "look1"), offers_count: 0 }),
+  ];
+  assert.deepEqual(outfitProducts(cards, "tee", "sel_1"), []);
+  assert.deepEqual(outfitProducts([...cards, jeans], "tee", "sel_1"), [jeans]);
+});
+
+test("las tablas de tallas y las fotos retiradas no vinculan productos", () => {
+  const a = card("a", gallery("portada", "tabla", "look1"));
+  const b = card("b", gallery("otra", "tabla"));
+  const c = card("c", { images: ["otra", "look1"] });
+  assert.deepEqual(outfitProducts([a, b, c], "a", "sel_1"), []);
+  assert.deepEqual(JSON.parse(JSON.stringify(gallery("portada", "look1"))), {
+    images: ["portada", "look1"],
+  });
+});
+
+test("una talla con stock basta y el stock de otra tienda no activa el conjunto", async (t) => {
+  const look = "https://example.test/look.webp";
+  const products = ["tee", "jeans"].map((id) => ({
+    id,
+    title: id,
+    thumbnail: id,
+    images: [{ url: look }],
+    metadata: { agestyles_outfit_photos: [look] },
+    variants: [{ id: "s" }, { id: "m" }],
+  }));
+  const offer = (seller_id, product_id, variant_id, in_stock) => ({
+    id: seller_id + product_id + variant_id,
+    seller_id,
+    product_id,
+    variant_id,
+    in_stock,
+    calculated_price: { calculated_amount: 30, currency_code: "usd" },
+  });
+  t.mock.method(globalThis, "fetch", async (url) => {
+    if (url.pathname === "/store/products") {
+      assert.ok(url.searchParams.get("fields").split(",").includes("metadata"));
+      return Response.json({ products });
+    }
+    if (url.pathname === "/store/sellers") return Response.json({ sellers: [] });
+    return Response.json({
+      offers: [
+        offer("a", "tee", "s", true),
+        offer("b", "tee", "s", true),
+        offer("a", "jeans", "s", false),
+        offer("a", "jeans", "m", true),
+        offer("b", "jeans", "s", false),
+      ],
+    });
+  });
+  const read = async (seller) =>
+    outfitProducts(
+      await catalogWithSoldOut("reg_look", "pk_look", new Map([["jeans", new Set(["b"])]]), seller),
+      "tee",
+      seller,
+    ).map((c) => c.id);
+  assert.deepEqual(await read("a"), ["jeans"]);
+  assert.deepEqual(await read("b"), []);
 });

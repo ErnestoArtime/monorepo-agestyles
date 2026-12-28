@@ -12,7 +12,10 @@ export type Rating = { average: number; count: number };
 /** Reads the averages of every product; called once per index, not per request. */
 type LoadRatings = () => Promise<Map<string, Rating>>;
 
+// Retained when cards are scoped to a seller by spreading, omitted from JSON.
+const outfitPhotos = Symbol("outfitPhotos");
 export type CatalogCard = {
+  [outfitPhotos]?: string[];
   id: string;
   title: string;
   handle: string | null;
@@ -55,6 +58,7 @@ type StoreProduct = {
   handle?: string | null;
   thumbnail?: string | null;
   images?: { url?: string | null }[] | null;
+  metadata?: { agestyles_outfit_photos?: unknown } | null;
   created_at?: string | null;
   categories?: { id: string; name: string }[] | null;
   options?: { title?: string | null; values?: { value?: string | null }[] | null }[] | null;
@@ -160,6 +164,41 @@ export function compareSizes(a: string, b: string) {
   return a.localeCompare(b, "es");
 }
 
+/** Only explicitly marked secondary model photos link products. A shared
+ * size chart, removed photo or cover should never generate recommendations. */
+export function catalogGallery(product: Pick<StoreProduct, "thumbnail" | "images" | "metadata">) {
+  const images = catalogCardImages(product);
+  const marked = product.metadata?.agestyles_outfit_photos;
+  if (!Array.isArray(marked)) return { images };
+  const urls = new Set(marked);
+  return { images, [outfitPhotos]: images.slice(1).filter((url) => urls.has(url)) };
+}
+
+/** A look uses the same secondary photo URL in each participating gallery.
+ * Scan the seller's regional cards before pagination, in gallery order.
+ * Never match covers, titles, filenames or offers from a different seller. */
+export function outfitProducts(cards: CatalogCard[], productId: string, sellerId: string) {
+  const belongs = (card: CatalogCard) => card.sellers.some((s) => s.id === sellerId);
+  const source = cards.find((card) => card.id === productId && belongs(card));
+  if (!source) return [];
+  const photos = source[outfitPhotos] ?? [];
+  if (!photos.length) return [];
+  const matches: CatalogCard[][] = photos.map(() => []);
+  for (const card of cards) {
+    if (
+      card.id === source.id ||
+      card.sold_out ||
+      card.price == null ||
+      !card.offers_count ||
+      !belongs(card)
+    )
+      continue;
+    const index = photos.findIndex((url) => card[outfitPhotos]?.includes(url));
+    if (index >= 0) matches[index]!.push(card);
+  }
+  return matches.flat().slice(0, 12);
+}
+
 export function catalogCardImages(product: Pick<StoreProduct, "thumbnail" | "images">): string[] {
   const images = new Set<string>();
   for (const candidate of [
@@ -263,7 +302,7 @@ async function buildIndex(
     fetchAll<StoreProduct>("/store/products", "products", publishableKey, {
       region_id: regionId,
       fields:
-        "id,title,handle,thumbnail,images.url,created_at,*categories,*options,*options.values,variants.id,variants.title,*product_attribute_values,product_attribute_values.attribute.name",
+        "id,title,handle,thumbnail,images.url,metadata,created_at,*categories,*options,*options.values,variants.id,variants.title,*product_attribute_values,product_attribute_values.attribute.name",
     }),
     fetchAll<StoreOffer>("/store/offers", "offers", publishableKey, {
       region_id: regionId,
@@ -336,7 +375,7 @@ async function buildIndex(
       title: product.title,
       handle: product.handle ?? null,
       thumbnail: product.thumbnail ?? null,
-      images: catalogCardImages(product),
+      ...catalogGallery(product),
       created_at: product.created_at ?? null,
 
       categories: (product.categories ?? []).map((category) => ({

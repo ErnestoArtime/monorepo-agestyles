@@ -43,7 +43,7 @@ export type PublicStoreOffer = {
   variant_id: string;
   seller?: { id: string; name: string; handle?: string };
   product_variant?: { id: string; title: string; sku?: string | null };
-  prices?: Array<{ currency_code: string; amount: number }>;
+  prices?: { currency_code: string; amount: number }[];
 };
 
 type StoreSellerPage = {
@@ -59,7 +59,7 @@ export type PublicProductCategory = {
   handle: string;
   rank?: number;
   parent_category_id?: string | null;
-  products?: Array<{ id: string }>;
+  products?: { id: string }[];
 };
 type StoreCategoryPage = {
   product_categories: PublicProductCategory[];
@@ -587,5 +587,31 @@ async function loadQuickViewData(handle: string): Promise<QuickViewData | undefi
     };
   } catch {
     return undefined;
+  }
+}
+
+type OutfitCard = {
+  id: string;
+  handle: string | null;
+  title: string;
+  thumbnail: string | null;
+  price: number;
+  currency_code: string | null;
+  sold_out?: boolean;
+};
+export async function getProductOutfit(productId: string, sellerId: string): Promise<OutfitCard[]> {
+  if (!sdk) return [];
+  try {
+    const region = await getRegion();
+    if (!region) return [];
+    const page = await sdk.client.fetch<{ outfit?: OutfitCard[] }>("/store/agestyles/catalog", {
+      query: { region_id: region.id, seller_id: sellerId, outfit_for: productId, limit: 1 },
+    });
+    return (page.outfit ?? []).filter(
+      (card) => card.id !== productId && card.handle && !card.sold_out,
+    );
+  } catch {
+    // A recommendation outage must never hide the product itself.
+    return [];
   }
 }

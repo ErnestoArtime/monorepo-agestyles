@@ -2,7 +2,8 @@ import Link from "next/link";
 import { Icon } from "@agestyles/icons";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { getPublicStoreConfig, getQuickViewData } from "@/lib/catalog";
+import { Photo } from "@/components/photo";
+import { getPublicStoreConfig, getQuickViewData, getProductOutfit } from "@/lib/catalog";
 import { formatPrice } from "@/lib/catalog-format";
 import { groupBySeller } from "@/lib/quick-view-model";
 import { ProductComparisonBar, ProductComparisonToggle } from "@/components/product-comparison";
@@ -38,6 +39,11 @@ export default async function ProductPage({ params }: PageProps) {
     ? { apiUrl: storeConfig.apiUrl, publishableKey: storeConfig.publishableKey }
     : null;
   const sellers = groupBySeller(offers);
+  const outfitSeller = sellers.find((s) => s.inStock) ?? sellers[0];
+  const outfit =
+    outfitSeller && product.images.length > 1
+      ? await getProductOutfit(product.id, outfitSeller.id)
+      : [];
   const bestPrice = sellers.find((seller) => seller.inStock)?.fromAmount ?? sellers[0]?.fromAmount;
   const images = product.images.length
     ? product.images
@@ -187,6 +193,34 @@ export default async function ProductPage({ params }: PageProps) {
           AgeStyles está en fase piloto. Los pedidos son reales; si algo falla, avísanos.
         </p>
       </section>
+      {outfit.length ? (
+        <section className="wrap seller-section" aria-label="Completa el conjunto">
+          <div className="section-heading">
+            <h2>Completa el conjunto</h2>
+          </div>
+          <div className="product-grid">
+            {outfit.map((card) => (
+              <Link
+                className="product-card"
+                key={card.id}
+                href={"/productos/" + encodeURIComponent(card.handle!)}
+              >
+                <span className="product-image">
+                  {card.thumbnail ? (
+                    <Photo src={card.thumbnail} alt="" fill sizes="(max-width:760px) 46vw, 23vw" />
+                  ) : (
+                    <span className="image-placeholder" />
+                  )}
+                </span>
+                <span className="product-title">{card.title}</span>
+                <p className="product-price">
+                  {formatPrice(card.price, card.currency_code ?? currency)}
+                </p>
+              </Link>
+            ))}
+          </div>
+        </section>
+      ) : null}
     </main>
   );
 }

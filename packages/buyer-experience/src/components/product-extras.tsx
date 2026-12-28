@@ -59,7 +59,7 @@ export function StoreLink({
 }
 
 /**
- * Below a product page: more from the same store (a swipeable row) and related products
+ * Below a product page: matching garments first, then more from the same store (a swipeable row) and related products
  * from the same categories (a grid). Both come from the server catalog, so only what can be
  * bought now appears.
  */
@@ -74,51 +74,80 @@ export function ProductExtras({
 }) {
   const { selectedRegion } = useRegion();
   const { isWideWeb, columns } = useResponsive();
-  const [sameStore, setSameStore] = useState<CatalogCard[]>([]);
-  const [related, setRelated] = useState<CatalogCard[]>([]);
+  const [storeResults, setStoreResults] = useState<{
+    key: string;
+    outfit: CatalogCard[];
+    more: CatalogCard[];
+  }>();
+  const [relatedResult, setRelated] = useState<{ key: string; cards: CatalogCard[] }>();
   const regionId = selectedRegion?.id;
   const sellerId = seller?.id;
   const categoriesKey = categoryIds.join(",");
 
+  const relatedKey = JSON.stringify([productId, regionId, categoriesKey]);
+  const related = relatedResult?.key === relatedKey ? relatedResult.cards : [];
+  const storeKey = JSON.stringify([productId, regionId, sellerId]);
+  const outfit = storeResults?.key === storeKey ? storeResults.outfit : [];
+  const sameStore = storeResults?.key === storeKey ? storeResults.more : [];
   useEffect(() => {
-    if (!regionId || !sellerId) {
-      setSameStore([]);
-      return;
-    }
+    if (!regionId || !sellerId) return;
     let active = true;
-    fetchCatalog({ regionId, sellerId, sort: "featured", limit: 13 })
+    fetchCatalog({ regionId, sellerId, outfitFor: productId, sort: "featured", limit: 25 })
       .then((page) => {
-        if (active)
-          setSameStore(page.products.filter((card) => card.id !== productId).slice(0, 12));
+        if (!active) return;
+        const outfit = (page.outfit ?? []).filter(
+          (card) => !card.sold_out && card.id !== productId,
+        );
+        const seen = new Set([productId, ...outfit.map((card) => card.id)]);
+        setStoreResults({
+          key: storeKey,
+          outfit,
+          more: page.products.filter((card) => !seen.has(card.id) && !card.sold_out).slice(0, 12),
+        });
       })
-      .catch(() => active && setSameStore([]));
+      .catch(() => {
+        if (active) setStoreResults(undefined);
+      });
     return () => {
       active = false;
     };
-  }, [productId, regionId, sellerId]);
+  }, [regionId, sellerId, productId, storeKey]);
 
   useEffect(() => {
     if (!regionId || !categoriesKey) {
-      setRelated([]);
       return;
     }
     let active = true;
     fetchCatalog({ regionId, categoryIds: categoriesKey.split(","), sort: "featured", limit: 25 })
       .then((page) => {
-        if (active) setRelated(page.products.filter((card) => card.id !== productId).slice(0, 24));
+        if (active)
+          setRelated({
+            key: relatedKey,
+            cards: page.products
+              .filter((card) => card.id !== productId && !card.sold_out)
+              .slice(0, 24),
+          });
       })
-      .catch(() => active && setRelated([]));
+      .catch(() => active && setRelated(undefined));
     return () => {
       active = false;
     };
-  }, [categoriesKey, columns, productId, regionId]);
+  }, [categoriesKey, relatedKey, productId, regionId]);
 
   // Related products do not repeat what the store row already shows.
-  const shown = new Set(sameStore.map((card) => card.id));
+  const shown = new Set([...outfit, ...sameStore].map((card) => card.id));
   const relatedOnly = related.filter((card) => !shown.has(card.id));
-  if (!sameStore.length && !relatedOnly.length) return null;
+  if (!outfit.length && !sameStore.length && !relatedOnly.length) return null;
   return (
     <View style={styles.extras}>
+      {outfit.length ? (
+        <FeaturedRow
+          title="Completa el conjunto"
+          hideStore
+          cards={outfit}
+          tileWidth={isWideWeb ? 230 : 168}
+        />
+      ) : null}
       {seller && sameStore.length ? (
         <FeaturedRow
           title="Más de esta tienda"

@@ -7,6 +7,7 @@ import {
 import { currentSales } from "../../../../lib/offer-discounts";
 import {
   catalogMaxAge,
+  outfitProducts,
   resolveCatalogSearch,
   catalogWithSoldOut,
   parseCatalogQuery,
@@ -57,7 +58,15 @@ export async function GET(req: MedusaRequest, res: MedusaResponse) {
     sellerId ? readSellerHome(req.scope, sellerId) : readHomeContent(req.scope),
     sellerId && query.section ? readSections(req.scope, sellerId) : Promise.resolve([]),
   ]);
-  const cards = selection ? shownCards.filter((card) => !card.sold_out) : shownCards;
+  const outfitFor =
+    sellerId &&
+    typeof req.query.outfit_for === "string" &&
+    /^prod_[A-Za-z0-9]+$/.test(req.query.outfit_for)
+      ? req.query.outfit_for
+      : null;
+  const outfit =
+    outfitFor && sellerId ? outfitProducts(shownCards, outfitFor, sellerId) : undefined;
+  const cards = selection || outfitFor ? shownCards.filter((card) => !card.sold_out) : shownCards;
   if (query.section) {
     const section = sections.find((entry) => entry.id === query.section);
     query.product_ids = new Set(section?.product_ids ?? []);
@@ -75,6 +84,7 @@ export async function GET(req: MedusaRequest, res: MedusaResponse) {
   res.setHeader("cache-control", `public, max-age=${catalogMaxAge(regionId, key)}`);
   res.json({
     ...result,
+    ...(outfit ? { outfit } : {}),
     facets: { ...result.facets, specifications: specifications.facets },
     specification_filters: filters,
   });

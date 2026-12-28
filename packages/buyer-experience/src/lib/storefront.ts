@@ -33,6 +33,7 @@ export type CatalogCard = {
   sold_out?: boolean;
 };
 export type CatalogPage = {
+  outfit?: CatalogCard[];
   search?: {
     featured?: CatalogCard[];
     original: string;
@@ -76,6 +77,7 @@ export type HomeBanner = {
 };
 
 export type CatalogParams = {
+  outfitFor?: string;
   regionId: string;
   q?: string;
   literal?: boolean;
@@ -106,6 +108,7 @@ export function fetchCatalog(params: CatalogParams) {
       ...(params.literal ? { literal: "1" } : {}),
       ...(params.categoryIds?.length ? { category_ids: params.categoryIds.join(",") } : {}),
       ...(params.sellerId ? { seller_id: params.sellerId } : {}),
+      ...(params.sellerId && params.outfitFor ? { outfit_for: params.outfitFor } : {}),
       ...(params.sellerId && params.section ? { section: params.section } : {}),
       ...(params.productIds ? { product_ids: params.productIds } : {}),
       ...(params.minPrice !== undefined ? { min_price: String(params.minPrice) } : {}),
