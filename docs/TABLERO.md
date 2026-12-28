@@ -38,6 +38,7 @@ Estados: `pendiente` · `en curso` · `bloqueada` · `hecha · revisión pendien
 
 | ID | Tarea | Responsable | Estado | Siguiente paso |
 |---|---|---|---|---|
+| AG-232 | Marcas en fichas y preparación local de jeans con tallas MX | codex | en curso (28 dic 2026 UTC) | Negocio, selector de marcas y preparación de catálogo sin publicar. |
 | AG-231 | Selección de datos conocidos en Administración | codex | hecha · revisión pendiente (28 dic 2026 UTC) | `8d9dea6` · 79 pruebas, tipos, lint, exportación web, 7 pantallas y CI 52315173253 correctas. Sin desplegar. |
 | AG-230 | La tienda decide si el comprador ve cuándo termina la rebaja; plan Emprendedor a 300 productos | claude | hecha · revisión pendiente (28 dic 2026 UTC) | `1587a4f` · CI 52313946319 correcta. Los 300 productos ya están en producción; el interruptor, sin desplegar. |
 | AG-229 | Publicar AG-219 a AG-228: API, migraciones, pasarelas, webs, planes y apps | claude | hecha · revisión pendiente (28 dic 2026 UTC) | API de `c2348c5`, resto de `5b6c255`. Tienda 1.7.1 por OTA y Negocio 1.6.4 (21) en Descargas. Falta verlo en el teléfono de Ernesto (AG-174). **Codex:** ya puedes volver a publicar. |
