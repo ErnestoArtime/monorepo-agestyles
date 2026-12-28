@@ -138,6 +138,15 @@ export default function HomeScreen() {
     if (params.filtro === "tienda" && params.tienda) {
       return { kind: "tienda" as const, label: params.nombre ?? "Tienda", seller: params.tienda };
     }
+    // A link a store shared from Negocio (AG-227): only those products, only what it sells now.
+    if (params.filtro === "seleccion" && params.tienda && params.ids) {
+      return {
+        kind: "seleccion" as const,
+        label: params.nombre ? `Selección de ${params.nombre}` : "Selección",
+        seller: params.tienda,
+        productIds: params.ids,
+      };
+    }
     if (params.filtro === "novedades") return { kind: "novedades" as const, label: "Novedades" };
     return null;
   }, [params.filtro, params.ids, params.nombre, params.tienda, tree]);
@@ -146,7 +155,8 @@ export default function HomeScreen() {
   const categoryList = useMemo(() => tree.flatMap((c) => [c, ...c.children]), [tree]);
   const categories = useMemo(() => {
     const labels = new Map(categoryOptions.map((c) => [c.id, c.name]));
-    if (menuFilter?.kind !== "tienda") for (const c of categoryList) labels.set(c.id, c.name);
+    if (menuFilter?.kind !== "tienda" && menuFilter?.kind !== "seleccion")
+      for (const c of categoryList) labels.set(c.id, c.name);
     if (menuFilter?.kind === "categoria" && menuFilter.ids[0])
       labels.set(menuFilter.ids[0], menuFilter.label);
     return Array.from(labels, ([value, label]) => ({ value, label }));
@@ -155,6 +165,7 @@ export default function HomeScreen() {
     if (
       next.category === selectedCategory ||
       menuFilter?.kind === "tienda" ||
+      menuFilter?.kind === "seleccion" ||
       menuFilter?.kind === "novedades"
     ) {
       setFilters(menuFilter?.kind === "categoria" ? { ...next, category: null } : next);
@@ -281,7 +292,11 @@ export default function HomeScreen() {
         : menuFilter?.kind === "categoria"
           ? menuFilter.ids
           : undefined,
-      sellerId: menuFilter?.kind === "tienda" ? menuFilter.seller : undefined,
+      sellerId:
+        menuFilter?.kind === "tienda" || menuFilter?.kind === "seleccion"
+          ? menuFilter.seller
+          : undefined,
+      productIds: menuFilter?.kind === "seleccion" ? menuFilter.productIds : undefined,
       section: menuFilter?.kind === "tienda" && section ? section : undefined,
       minPrice: min ?? undefined,
       maxPrice: max ?? undefined,
@@ -304,7 +319,12 @@ export default function HomeScreen() {
 
   // Another category, store or section is another list: until it arrives its place is kept,
   // instead of showing the products of the previous one as if they were its own (AG-210).
-  const pageKey = JSON.stringify([query?.categoryIds, query?.sellerId, query?.section]);
+  const pageKey = JSON.stringify([
+    query?.categoryIds,
+    query?.sellerId,
+    query?.section,
+    query?.productIds,
+  ]);
   const [shownPage, setShownPage] = useState(pageKey);
   const stale = shownPage !== pageKey;
 
@@ -321,7 +341,12 @@ export default function HomeScreen() {
     setError(null);
     // Searches are not kept: only the lists a buyer comes back to (home, categories, stores).
     const { q: _search, ...listing } = query;
-    const thisPage = JSON.stringify([query.categoryIds, query.sellerId, query.section]);
+    const thisPage = JSON.stringify([
+      query.categoryIds,
+      query.sellerId,
+      query.section,
+      query.productIds,
+    ]);
     const copyKey = _search ? null : `catalog:${JSON.stringify(listing)}`;
     try {
       const page = await fetchCatalog({ ...query, offset: 0 });
