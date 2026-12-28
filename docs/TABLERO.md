@@ -38,7 +38,7 @@ Estados: `pendiente` · `en curso` · `bloqueada` · `hecha · revisión pendien
 
 | ID | Tarea | Responsable | Estado | Siguiente paso |
 |---|---|---|---|---|
-| AG-234 | Priorizar prendas del mismo conjunto disponibles en la ficha | codex | en curso (28 dic 2026 UTC) | Catálogo de tienda y sugerencias de compra. |
+| AG-234 | Priorizar prendas del mismo conjunto disponibles en la ficha | codex | hecha · revisión pendiente (28 dic 2026 UTC) | `bad55c8`, `ce94d25` · CI 52338497494 correcta. Sin desplegar ni cargar galerías. |
 | AG-233 | Consolidar AS-J-009 y preparar shorts | codex | hecha · revisión pendiente (28 dic 2026 UTC) | Lotes privados. 11 modelos de jeans y 4 shorts, verificación HTML, CSV y ZIP. Sin importar. |
 | AG-232 | Marcas en fichas y preparación local de jeans con tallas MX | codex | hecha · revisión pendiente (28 dic 2026 UTC) | `2a01e6a` · CI 52324983048 correcta. 12 fichas provisionales, 23 fotos. Sin desplegar ni importar. |
 | AG-231 | Selección de datos conocidos en Administración | codex | hecha · revisión pendiente (28 dic 2026 UTC) | `8d9dea6` · 79 pruebas, tipos, lint, exportación web, 7 pantallas y CI 52315173253 correctas. Sin desplegar. |
@@ -266,6 +266,7 @@ Estados: `pendiente` · `en curso` · `bloqueada` · `hecha · revisión pendien
 |---|---|---|---|
 | AG-219 · Sesión móvil | Codex | Claude | Revisar rotación, revocación y bloqueo en `f2336a8` y `43ee304`. |
 | AG-222 · Tallas | Codex | Claude | Revisar opciones exclusivas de productos históricos en `e4136c0`. |
+| AG-234 · Completa el conjunto | Codex | Claude | Verificar enlaces de las fotos compartidas, disponibilidad por tienda y cambio de vendedor. Pendiente de publicación autorizada. |
 | AG-233 · Catálogo privado | Codex | Ernesto | AS-J-009 MX 32 confirmado con 2 unidades. Solo queda verificar AS-S-002 US L si se requiere talla mexicana. |
 | AG-232 · Marcas | Codex | Claude | Verificar permisos de altas en lista global, ficha exclusiva, pasarela y aplicación de `2a01e6a`. |
 | AG-231 · Administración | Codex | Claude | Revisar formularios, selección explícita de roles y devoluciones en `8d9dea6`. |
