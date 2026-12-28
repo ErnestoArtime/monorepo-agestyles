@@ -210,6 +210,8 @@ module.exports = withMercur({
   modules: [
     ...(fileModule ? [fileModule] : []),
     { resolve: "./src/modules/seller-permissions", dependencies: [MercurModules.SELLER] },
+    // What Mercur's reviews have no column for (AG-224).
+    { resolve: "./src/modules/review-details" },
     { resolve: "../../packages/quotations" },
     { resolve: "../../packages/catalog-pim" },
     { resolve: "../../packages/manual-payments" },

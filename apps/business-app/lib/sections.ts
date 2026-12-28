@@ -37,6 +37,7 @@ export function storeSections(member: Member | null, commissions: boolean): Sect
   const products = hasPermission(member, "products");
   const orders = hasPermission(member, "orders");
   const inventory = hasPermission(member, "inventory_items");
+  const reviews = hasPermission(member, "reviews");
   const when = (shown: boolean, ...items: AppSection[]) => (shown ? items : []);
   return [
     {
@@ -66,6 +67,12 @@ export function storeSections(member: Member | null, commissions: boolean): Sect
           icon: "warehouse",
           href: "/(tabs)/inventory",
           match: at("/inventory"),
+        }),
+        ...when(reviews, {
+          label: "Opiniones",
+          icon: "star",
+          href: "/store-reviews",
+          match: at("/store-reviews"),
         }),
       ],
     },
@@ -257,6 +264,12 @@ export const ADMIN_SECTIONS: SectionGroup[] = [
         icon: "plus",
         href: "/admin/categorias",
         match: at("/admin/categorias"),
+      },
+      {
+        label: "Opiniones",
+        icon: "star",
+        href: "/admin/opiniones",
+        match: at("/admin/opiniones"),
       },
       { label: "Notificaciones", icon: "bell", href: "/admin/avisos", match: at("/admin/avisos") },
     ],

@@ -1,4 +1,5 @@
 import type { HttpTypes } from "@medusajs/types";
+import type { Rating } from "@agestyles/api-client/reviews";
 import { sdk } from "../config";
 
 /** Card of the server-paginated catalog (AG-34), see commerce-api lib/storefront-catalog. */
@@ -24,6 +25,8 @@ export type CatalogCard = {
   variants_count: number;
   offers_count: number;
   direct_offer_id: string | null;
+  /** Average of its reviews (AG-224); absent when it has none. */
+  rating?: Rating;
   /** Sold out, but kept on show with «Avísame cuando vuelva» (AG-164). */
   sold_out?: boolean;
 };
@@ -145,6 +148,7 @@ export function cardAsProduct(card: CatalogCard, showStore = true): HttpTypes.St
     metadata: {
       store_label: showStore ? storeLabel(card.sellers) : null,
       ...(card.sold_out ? { sold_out: true } : {}),
+      ...(card.rating ? { rating: card.rating } : {}),
       ...(card.price_from ? { price_from: true } : {}),
       ...(card.price_offer ? { price_offer: card.price_offer } : {}),
       ...(card.catalog_only ? { catalog_only: true } : {}),

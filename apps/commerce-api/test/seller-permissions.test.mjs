@@ -112,6 +112,7 @@ test("read-only support member cannot edit catalog, orders, or inventory", async
       products: "view",
       offers: "view",
       orders: "view",
+      reviews: "view",
     },
   );
 });
@@ -128,7 +129,12 @@ test("order and accounting roles reach the orders they are named after, and no m
   };
   const orders = await rights(SellerRole.ORDER_MANAGEMENT);
   assert.equal(orders.orders, "edit");
-  assert.ok(Object.entries(orders).every(([key, right]) => key === "orders" || right === "view"));
+  assert.equal(orders.reviews, "edit");
+  assert.ok(
+    Object.entries(orders).every(
+      ([key, right]) => ["orders", "reviews"].includes(key) || right === "view",
+    ),
+  );
   const accounting = await rights(SellerRole.ACCOUNTING);
   assert.equal(accounting.orders, "view");
   assert.ok(Object.values(accounting).every((right) => right === "view"));

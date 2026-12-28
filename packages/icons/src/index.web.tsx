@@ -40,6 +40,7 @@ import ShieldCheck from "lucide-react/icons/shield-check";
 import ShoppingBag from "lucide-react/icons/shopping-bag";
 import ShoppingCart from "lucide-react/icons/shopping-cart";
 import SlidersHorizontal from "lucide-react/icons/sliders-horizontal";
+import Star from "lucide-react/icons/star";
 import Store from "lucide-react/icons/store";
 import Sun from "lucide-react/icons/sun";
 import Tag from "lucide-react/icons/tag";
@@ -93,6 +94,7 @@ const glyphs = {
   shoppingBag: ShoppingBag,
   shoppingCart: ShoppingCart,
   sliders: SlidersHorizontal,
+  star: Star,
   store: Store,
   sun: Sun,
   tag: Tag,

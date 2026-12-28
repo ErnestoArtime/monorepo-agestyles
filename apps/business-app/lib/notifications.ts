@@ -14,6 +14,7 @@ const ROUTES: Record<string, string> = {
   products: "/(tabs)/products",
   commissions: "/commissions",
   home: "/(tabs)",
+  reviews: "/store-reviews",
   "category-requests": "/category-requests",
   "store-subdomain": "/store-subdomain",
   "admin-stores": "/admin/tiendas",

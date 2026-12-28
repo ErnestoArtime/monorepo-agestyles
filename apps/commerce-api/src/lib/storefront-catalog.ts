@@ -8,6 +8,10 @@ import type { MedusaContainer } from "@medusajs/framework/types";
  * sort and paginate it on the server.
  */
 
+export type Rating = { average: number; count: number };
+/** Reads the averages of every product; called once per index, not per request. */
+type LoadRatings = () => Promise<Map<string, Rating>>;
+
 export type CatalogCard = {
   id: string;
   title: string;
@@ -35,6 +39,8 @@ export type CatalogCard = {
   offers_count: number;
   /** Set when one variant and one available offer: «Agregar» adds it straight away. */
   direct_offer_id: string | null;
+  /** Average of its visible reviews (AG-224); absent when it has none. */
+  rating?: Rating;
   /** Only for sold-out products kept on show with «Avísame cuando vuelva» (AG-164). */
   sold_out?: true;
 };
@@ -65,6 +71,7 @@ type StoreOffer = {
   prices?: { amount: number; currency_code: string }[] | null;
 };
 
+const noRatings: LoadRatings = async () => new Map();
 const TTL_MS = 60_000;
 const PAGE = 100;
 type Index = {
@@ -202,8 +209,12 @@ function offerDetails(productOffers: StoreOffer[], soldOut: boolean, variantsCou
 
 type StoreSeller = { id: string; metadata?: Record<string, unknown> | null };
 
-async function buildIndex(regionId: string, publishableKey: string): Promise<Index> {
-  const [products, offers, sellers] = await Promise.all([
+async function buildIndex(
+  regionId: string,
+  publishableKey: string,
+  loadRatings: LoadRatings,
+): Promise<Index> {
+  const [products, offers, sellers, ratings] = await Promise.all([
     fetchAll<StoreProduct>("/store/products", "products", publishableKey, {
       region_id: regionId,
       fields:
@@ -217,6 +228,7 @@ async function buildIndex(regionId: string, publishableKey: string): Promise<Ind
     fetchAll<StoreSeller>("/store/sellers", "sellers", publishableKey, {
       fields: "id,metadata",
     }).catch((): StoreSeller[] => []),
+    loadRatings().catch(() => new Map<string, Rating>()),
   ]);
   const catalogOnly = new Set(
     sellers
@@ -255,6 +267,7 @@ async function buildIndex(regionId: string, publishableKey: string): Promise<Ind
     const variantsCount = product.variants?.length ?? 0;
     const sellable = new Set(productOffers.map((offer) => offer.variant_id));
     const sold = (values: string[]) => stillSold(values, product.variants ?? [], sellable);
+    const rating = ratings.get(product.id);
     const card: CatalogCard = {
       id: product.id,
       title: product.title,
@@ -280,6 +293,7 @@ async function buildIndex(regionId: string, publishableKey: string): Promise<Ind
       sizes: sold([...new Set(attributeValues(product, /^talla/i))]),
       brand: attributeValues(product, /^marca$/i)[0] ?? null,
       variants_count: variantsCount,
+      ...(rating ? { rating } : {}),
       ...offerDetails(productOffers, soldOut, variantsCount),
     };
     if (!soldOut) index.available.push(card);
@@ -293,11 +307,15 @@ async function buildIndex(regionId: string, publishableKey: string): Promise<Ind
 }
 
 /** Cached per region and publishable key for a minute; a failed build is not cached. */
-function cachedIndex(regionId: string, publishableKey: string): Promise<Index> {
+function cachedIndex(
+  regionId: string,
+  publishableKey: string,
+  loadRatings: LoadRatings,
+): Promise<Index> {
   const key = `${regionId}:${publishableKey}`;
   const hit = cache.get(key);
   if (hit && Date.now() - hit.at < TTL_MS) return hit.index;
-  const index = buildIndex(regionId, publishableKey);
+  const index = buildIndex(regionId, publishableKey, loadRatings);
   cache.set(key, { at: Date.now(), index });
   index.catch(() => cache.delete(key));
   return index;
@@ -307,8 +325,9 @@ function cachedIndex(regionId: string, publishableKey: string): Promise<Index> {
 export async function catalogIndex(
   regionId: string,
   publishableKey: string,
+  loadRatings: LoadRatings = noRatings,
 ): Promise<CatalogCard[]> {
-  return (await cachedIndex(regionId, publishableKey)).available;
+  return (await cachedIndex(regionId, publishableKey, loadRatings)).available;
 }
 
 /** Apply each shop's restock choice after caching. A shop may be out of stock while another still sells. */
@@ -317,8 +336,9 @@ export async function catalogWithSoldOut(
   publishableKey: string,
   shown: Map<string, Set<string | null>>,
   sellerId?: string,
+  loadRatings: LoadRatings = noRatings,
 ): Promise<CatalogCard[]> {
-  const index = await cachedIndex(regionId, publishableKey);
+  const index = await cachedIndex(regionId, publishableKey, loadRatings);
   if (!sellerId && !shown.size) return index.available;
   const cards: CatalogCard[] = [];
   for (const { card, available, exhausted } of index.products) {

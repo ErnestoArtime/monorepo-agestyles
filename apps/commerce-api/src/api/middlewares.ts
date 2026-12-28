@@ -88,6 +88,17 @@ export default defineMiddlewares({
       middlewares: [authenticate("customer", ["bearer"])],
     },
     {
+      matcher: "/store/agestyles/reviews",
+      method: "POST",
+      bodyParser: { sizeLimit: "8kb" },
+      middlewares: [authenticate("customer", ["bearer"]), deletedAccountGate],
+    },
+    {
+      matcher: "/store/agestyles/reviews/orders/:id",
+      method: "GET",
+      middlewares: [authenticate("customer", ["bearer"]), deletedAccountGate],
+    },
+    {
       matcher: "/store/agestyles/store-application",
       methods: ["GET", "POST"],
       middlewares: [authenticate("customer", ["bearer"])],

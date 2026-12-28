@@ -16,6 +16,7 @@ import {
 import { ProductDetail } from "../../../../components/product-detail";
 import { FollowStoreButton, StoreAlertSwitch } from "../../../../components/follow-store-button";
 import { StoreInfoPanel } from "../../../../components/store-info-panel";
+import { StoreReviews } from "../../../../components/reviews";
 import { useFollows } from "../../../../context/follows-context";
 import { OfflineCopyNotice } from "../../../../components/offline-copy-notice";
 import { isNetworkError } from "@agestyles/api-client/network";
@@ -722,6 +723,7 @@ export default function HomeScreen() {
                         ) : null}
                       </View>
                       <StoreInfoPanel sellerId={storeProfile.id} />
+                      <StoreReviews sellerId={storeProfile.id} />
                     </>
                   ) : (
                     <Text

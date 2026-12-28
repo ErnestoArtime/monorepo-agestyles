@@ -22,6 +22,8 @@ import { RateInfo } from "./rate-info";
 import { WebFooter } from "./web-footer";
 import { FollowStoreButton } from "./follow-store-button";
 import { ProductExtras, StoreLink } from "./product-extras";
+import { ProductReviews, RatingSummary } from "./reviews";
+import { useReviews } from "../hooks/use-reviews";
 import { CONTENT_MAX, useResponsive } from "../hooks/use-responsive";
 import { useCart } from "../context/cart-context";
 import { useRegion } from "../context/region-context";
@@ -81,6 +83,7 @@ export function ProductDetail(
   const { selectedRegion } = useRegion();
   const money = useCurrency();
   const productId = props.productId;
+  const reviews = useReviews("product", productId);
   const initialVariantId = props.initialVariantId;
   const initialOfferId = props.layout === "sheet" ? props.initialOfferId : undefined;
   const { isWideWeb } = useResponsive();
@@ -405,6 +408,7 @@ export function ProductDetail(
             variant="button"
           />
         </View>
+        {reviews.data?.summary ? <RatingSummary rating={reviews.data.summary} /> : null}
         <View style={styles.priceBlock}>
           {offersLoading ? (
             <View style={[styles.priceSkeleton, { backgroundColor: color.placeholder }]} />
@@ -595,11 +599,14 @@ export function ProductDetail(
   const storeSeller = selectedOffer?.seller ?? offers[0]?.seller ?? null;
   const extras =
     props.layout === "screen" && product && !loading && !error ? (
-      <ProductExtras
-        productId={product.id}
-        categoryIds={(product.categories ?? []).map((category) => category.id)}
-        seller={storeSeller ? { id: storeSeller.id, name: storeSeller.name } : null}
-      />
+      <>
+        <ProductReviews reviews={reviews} />
+        <ProductExtras
+          productId={product.id}
+          categoryIds={(product.categories ?? []).map((category) => category.id)}
+          seller={storeSeller ? { id: storeSeller.id, name: storeSeller.name } : null}
+        />
+      </>
     ) : null;
 
   if (props.layout === "sheet") {

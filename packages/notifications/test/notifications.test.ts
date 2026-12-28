@@ -50,6 +50,17 @@ assert.deepEqual(renderNotification("order_delivered", { order_id: "order_9" }).
   screen: "order",
   params: { id: "order_9" },
 });
+// Only the notice of the whole order invites to review it (AG-224).
+assert.doesNotMatch(renderNotification("order_delivered", {}).body, /opinión/);
+assert.match(renderNotification("order_delivered", { review: 1 }).body, /Deja tu opinión/);
+assert.equal(
+  renderNotification("seller_review_received", { product: "Camisa", rating: 4 }).body,
+  "Un cliente ha valorado «Camisa» con 4 de 5.",
+);
+assert.equal(
+  renderNotification("seller_review_received", { product: null, rating: 5 }).body,
+  "Un cliente ha valorado tu tienda con 5 de 5.",
+);
 assert.equal(
   renderNotification("seller_low_stock", { product: "Camisa", available: 1 }).body,
   "«Camisa» tiene pocas unidades (1 unidad).",

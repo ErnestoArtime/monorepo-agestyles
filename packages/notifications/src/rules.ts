@@ -120,7 +120,18 @@ export const EVENTS = {
     channels: ["push"],
     render: (p) => ({
       title: "Pedido entregado",
-      body: `Tu pedido de ${storeLower(p)} se ha entregado.`,
+      // The whole order arrived: the same notice invites to review it (AG-224).
+      body: `Tu pedido de ${storeLower(p)} se ha entregado.${p.review ? " ¿Qué te ha parecido? Deja tu opinión." : ""}`,
+      target: orderTarget(p),
+    }),
+  },
+  review_replied: {
+    recipient: "customer",
+    group: "orders",
+    channels: ["push"],
+    render: (p) => ({
+      title: "Respuesta a tu opinión",
+      body: `${store(p)} ha respondido a tu opinión.`,
       target: orderTarget(p),
     }),
   },
@@ -168,6 +179,17 @@ export const EVENTS = {
         screen: "orders",
         ...(text(p.order_id) ? { params: { id: text(p.order_id) } } : {}),
       },
+    }),
+  },
+  seller_review_received: {
+    recipient: "member",
+    group: "orders",
+    audience: "orders",
+    channels: ["push"],
+    render: (p) => ({
+      title: "Opinión nueva",
+      body: `Un cliente ha valorado ${text(p.product) ? quoted(p.product) : "tu tienda"} con ${Number(p.rating)} de 5.`,
+      target: { screen: "reviews" },
     }),
   },
   seller_payment_proof: {

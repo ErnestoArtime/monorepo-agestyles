@@ -99,6 +99,9 @@ const rules = [
   ["POST", /^\/admin\/agestyles\/orders\/order_[A-Za-z0-9_-]+\/advance$/],
   // One rule per path: the first match decides, so a second one for POST would never apply.
   ["GET POST", /^\/admin\/agestyles\/orders\/order_[A-Za-z0-9_-]+\/returns$/],
+  // Reviews (AG-224): the reported ones first; hide or show with a reason.
+  ["GET", /^\/admin\/agestyles\/reviews$/],
+  ["POST", /^\/admin\/agestyles\/reviews\/rev_[A-Za-z0-9]+$/],
   ["GET", /^\/admin\/agestyles\/category-requests$/],
   ["GET", /^\/admin\/agestyles\/notifications$/],
   ["GET POST", /^\/admin\/agestyles\/maintenance$/],

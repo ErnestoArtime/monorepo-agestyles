@@ -421,7 +421,10 @@ export function ProductTile({
   badge,
   accessory,
   edgeToEdge,
+  rating,
 }: {
+  /** Average of its reviews: `text` next to a star, `label` for screen readers. */
+  rating?: { text: string; label: string } | null;
   /** Name of the store that sells it (or «N tiendas»), shown under the title. */
   store?: string | null;
   title: string;
@@ -448,6 +451,12 @@ export function ProductTile({
           <Text numberOfLines={2} style={[styles.tileStoreText, { color: color.muted }]}>
             {store}
           </Text>
+        </View>
+      ) : null}
+      {rating ? (
+        <View style={styles.tileStore}>
+          <Icon name="star" size={13} color={color.warning} fill={color.warning} />
+          <Text style={[styles.tileStoreText, { color: color.muted }]}>{rating.text}</Text>
         </View>
       ) : null}
       <Text style={[styles.tilePrice, { color: color.text }]}>{price}</Text>
@@ -491,7 +500,7 @@ export function ProductTile({
       scaleTo={0.96}
       hoverScale={wholeTile ? 1.015 : 1}
       accessibilityRole="button"
-      accessibilityLabel={`${title}, ${price}`}
+      accessibilityLabel={`${title}, ${price}${rating ? `, ${rating.label}` : ""}`}
       style={({ pressed }) => [wholeTile && styles.tile, pressed && { opacity: 0.8 }]}
     >
       {contents}

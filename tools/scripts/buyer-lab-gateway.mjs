@@ -140,6 +140,10 @@ const rules = [
   ["POST", /^\/store\/agestyles\/devices$/],
   ["DELETE", /^\/store\/agestyles\/devices\/adevice_[a-z0-9]+$/i],
   ["GET POST", /^\/store\/agestyles\/notification-preferences$/],
+  // Reviews of delivered orders (AG-224). Mercur's own /store/reviews stays closed: it does not
+  // check the delivery.
+  ["GET POST", /^\/store\/agestyles\/reviews$/],
+  ["GET", /^\/store\/agestyles\/reviews\/orders\/order_[a-z0-9]+$/i],
   // Followed stores (AG-70): list, follow, unfollow and the new-product alert of the signed-in customer.
   ["GET POST", /^\/store\/agestyles\/store-follows$/],
   // «Avísame cuando vuelva» (AG-164): the public status and the signed-in customer's requests.

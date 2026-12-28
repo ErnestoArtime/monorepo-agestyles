@@ -1,6 +1,7 @@
 import { OrderReceiptButton } from "../../../../../components/order-receipt-button";
 import { PurchaseTotal } from "../../../../../components/purchase-total";
 import { OrderPayment } from "../../../../../components/order-payment";
+import { OrderReviews } from "../../../../../components/order-reviews";
 import { Colors } from "../../../../../constants/theme";
 import { useCustomer } from "../../../../../context/customer-context";
 import { SessionUnreachable } from "../../../../../components/session-unreachable";
@@ -245,6 +246,9 @@ export default function PurchaseDetailsScreen() {
               </View>
             </View>
           ))}
+          {trackingByOrder[order.id]?.status === "delivered" ? (
+            <OrderReviews orderId={order.id} revision={attempt} />
+          ) : null}
           <OrderBreakdown
             order={order}
             pickup={trackingByOrder[order.id]?.pickup === true}
