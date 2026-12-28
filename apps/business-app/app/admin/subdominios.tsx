@@ -96,7 +96,7 @@ export default function SubdomainsScreen() {
 
   return (
     <OperationList
-      title="Direcciones"
+      title="Direcciones web"
       subtitle="Nombres web que piden las tiendas."
       loading={loading && !data}
       error={error}

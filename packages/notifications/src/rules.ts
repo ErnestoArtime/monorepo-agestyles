@@ -139,8 +139,10 @@ export const EVENTS = {
     group: "payments",
     channels: ["push"],
     render: (p) => ({
-      title: "Pago verificado",
-      body: `${store(p)} ha verificado tu comprobante de pago.`,
+      title: text(p.by_store) ? "Pago registrado" : "Pago verificado",
+      body: text(p.by_store)
+        ? `${store(p)} ha registrado que ya pagaste tu pedido.`
+        : `${store(p)} ha verificado tu comprobante de pago.`,
       target: orderTarget(p),
     }),
   },
@@ -328,8 +330,10 @@ export const EVENTS = {
     audience: "orders",
     channels: ["push"],
     render: (p) => ({
-      title: "Pago verificado",
-      body: "AgeStyles ha verificado el pago de un pedido. Ya puedes prepararlo.",
+      title: text(p.by_store) ? "Cobro registrado" : "Pago verificado",
+      body: text(p.by_store)
+        ? "Una persona de tu equipo ha registrado el cobro de un pedido."
+        : "AgeStyles ha verificado el pago de un pedido. Ya puedes prepararlo.",
       target: {
         screen: "orders",
         ...(text(p.order_id) ? { params: { id: text(p.order_id) } } : {}),

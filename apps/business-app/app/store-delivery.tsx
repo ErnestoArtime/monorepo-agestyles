@@ -4,7 +4,7 @@ import {
   type DeliverySettings,
   type StoreDelivery,
 } from "@agestyles/api-client/delivery";
-import { AppSwitch, Button } from "@agestyles/ui-native";
+import { AppSwitch } from "@agestyles/ui-native";
 import { Link, Stack } from "expo-router";
 import { useCallback, useEffect, useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
@@ -18,6 +18,7 @@ import { OperationList, Section } from "../components/operation-list";
 import { useBusiness } from "../context/business-context";
 import { useBusinessTheme } from "../hooks/use-business-theme";
 import { useNotice } from "../hooks/use-notice";
+import { useUnsaved } from "../hooks/use-unsaved";
 import { serverMessage } from "../lib/admin";
 
 type Response = {
@@ -49,11 +50,17 @@ export default function StoreDeliveryScreen() {
   const [error, setError] = useState("");
   const [notice, setNotice] = useNotice();
 
-  const show = useCallback((response: Response) => {
-    setData(response);
-    setUseOwn(response.store.use_own);
-    setTariff(tariffToDraft(response.store.use_own ? response.store : response.settings));
-  }, []);
+  const unsaved = useUnsaved([useOwn, tariff], Boolean(data));
+  const { reset } = unsaved;
+  const show = useCallback(
+    (response: Response) => {
+      setData(response);
+      reset();
+      setUseOwn(response.store.use_own);
+      setTariff(tariffToDraft(response.store.use_own ? response.store : response.settings));
+    },
+    [reset],
+  );
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -99,6 +106,7 @@ export default function StoreDeliveryScreen() {
       loading={loading && !data}
       error={error}
       onRefresh={() => void load()}
+      save={editable ? { dirty: unsaved.dirty, saving, onSave: () => void save() } : undefined}
     >
       <Stack.Screen options={{ title: "Entrega a domicilio" }} />
       {notice ? (
@@ -170,12 +178,6 @@ export default function StoreDeliveryScreen() {
                 />
               </View>
             </Section>
-          ) : null}
-
-          {editable ? (
-            <View style={styles.actions}>
-              <Button title="Guardar" loading={saving} onPress={() => void save()} />
-            </View>
           ) : null}
         </>
       ) : null}

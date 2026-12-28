@@ -32,6 +32,10 @@ type InventoryItem = {
     location?: { name?: string };
   }[];
 };
+/** Which product an item is of, and which of its variants. */
+type ItemName = { product: string; variant: string | null };
+const fullName = (name?: ItemName) =>
+  name?.product ? [name.product, name.variant].filter(Boolean).join(" · ") : "";
 type Level = NonNullable<InventoryItem["location_levels"]>[number];
 
 /** Rows drawn at once: a store can have hundreds, and each one has its own buttons. */
@@ -44,7 +48,7 @@ export default function InventoryScreen() {
   const { request, seller, member } = useBusiness();
   const [items, setItems] = useState<InventoryItem[]>([]);
   // Offer inventory items carry the variant name («Default»); show the product instead.
-  const [names, setNames] = useState<Map<string, string>>(new Map());
+  const [names, setNames] = useState<Map<string, ItemName>>(new Map());
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [truncated, setTruncated] = useState(false);
@@ -53,6 +57,12 @@ export default function InventoryScreen() {
   const attempt = useAttempt();
   const [notice, setNotice] = useNotice();
   const [open, setOpen] = useState("");
+  /** The movement that puts back what the last one changed. */
+  const [undo, setUndo] = useState<{
+    item: InventoryItem;
+    level: Level;
+    movement: { type: MovementType; quantity: number; reason?: string };
+  } | null>(null);
   const [detailKey, setDetailKey] = useState("");
   const [stock, setStock] = useState<"all" | "low" | "empty" | "available" | "unknown">("all");
   const [query, setQuery] = useState("");
@@ -110,10 +120,9 @@ export default function InventoryScreen() {
               .filter((offer) => offer.sku)
               .map((offer) => {
                 const product = productTitles.get(offer.product_id) || offer.product?.title || "";
-                const variant = offer.product_variant?.title;
                 return [
                   offer.sku as string,
-                  variant && variant !== "Default" && product ? `${product} · ${variant}` : product,
+                  { product, variant: variantLabel(offer.product_variant?.title) },
                 ];
               }),
           ),
@@ -140,6 +149,7 @@ export default function InventoryScreen() {
     const key = `${item.id}-${level.location_id}`;
     setSaving(key);
     setNotice("");
+    setUndo(null);
     setError("");
     try {
       await request(
@@ -149,7 +159,20 @@ export default function InventoryScreen() {
       );
       attempt.done();
       setNotice(
-        `Movimiento registrado: ${(item.sku && names.get(item.sku)) || variantLabel(item.title) || item.sku || "artículo"}.`,
+        `Movimiento registrado: ${(item.sku && fullName(names.get(item.sku))) || variantLabel(item.title) || item.sku || "artículo"}.`,
+      );
+      setUndo(
+        movement.type !== "ajuste"
+          ? {
+              item,
+              level,
+              movement: {
+                type: movement.type === "alta" ? "baja" : "alta",
+                quantity: movement.quantity,
+                reason: "Deshacer el movimiento anterior",
+              },
+            }
+          : null,
       );
       await load();
       return true;
@@ -200,7 +223,11 @@ export default function InventoryScreen() {
       item,
       level,
       title:
-        (item.sku && names.get(item.sku)) || variantLabel(item.title) || item.sku || "Artículo",
+        (item.sku && fullName(names.get(item.sku))) ||
+        variantLabel(item.title) ||
+        item.sku ||
+        "Artículo",
+      name: item.sku ? names.get(item.sku) : undefined,
     })),
   );
   const text = query.trim().toLowerCase();
@@ -212,7 +239,16 @@ export default function InventoryScreen() {
     return n == null ? "unknown" : n <= 0 ? "empty" : n <= 2 ? "low" : "available";
   }
   const visible = matches.filter((row) => stock === "all" || stockState(row.level) === stock);
-  const drawn = visible.slice(0, shown);
+  // One card per product with its sizes inside, in the order they come (AG-210).
+  const products = [
+    ...visible
+      .reduce((groups, row) => {
+        const id = row.name?.product || row.key;
+        return groups.set(id, [...(groups.get(id) ?? []), row]);
+      }, new Map<string, typeof visible>())
+      .values(),
+  ];
+  const drawn = products.slice(0, shown);
   const selected = rows.find(({ key }) => key === detailKey);
 
   function renderQuantity(level: Level) {
@@ -229,15 +265,33 @@ export default function InventoryScreen() {
       </Text>
     );
   }
-  function renderLevel({ item, level, key, title }: (typeof rows)[number]) {
+  function renderProduct(group: typeof rows) {
+    const [first] = group;
+    // A product of its own with no other size: the row already says everything.
+    if (!first.name?.product || (group.length === 1 && !first.name.variant))
+      return renderLevel(first);
+    const total = group.reduce((sum, { level }) => sum + Number(level.stocked_quantity ?? 0), 0);
+    return (
+      <View key={first.name.product} style={styles.itemBlock}>
+        <View style={styles.productHeading}>
+          <Text accessibilityRole="header" style={styles.productTitle}>
+            {first.name.product}
+          </Text>
+          <Text style={styles.itemSub}>{total === 1 ? "1 unidad" : `${total} unidades`}</Text>
+        </View>
+        {group.map((row) => renderLevel({ ...row, title: row.name?.variant ?? "Única" }, true))}
+      </View>
+    );
+  }
+  function renderLevel({ item, level, key, title }: (typeof rows)[number], inside = false) {
     const busy = saving === key;
     const help = MOVEMENT_TYPE_OPTIONS.find((option) => option.value === type)?.help;
     return (
-      <Reveal key={key} id={`stock-${key}`} style={styles.itemBlock}>
+      <Reveal key={key} id={`stock-${key}`} style={inside ? undefined : styles.itemBlock}>
         <View style={styles.itemRow}>
           <View style={styles.itemTop}>
             <View style={styles.itemDetails}>
-              <Text style={styles.itemTitle}>{title}</Text>
+              <Text style={[styles.itemTitle, inside && styles.variantTitle]}>{title}</Text>
               <Text style={styles.itemSub}>
                 {item.sku ? `SKU ${item.sku}` : "Sin SKU"}
                 {level.location?.name
@@ -259,7 +313,7 @@ export default function InventoryScreen() {
                   pathname: "/movements",
                   params: {
                     inventory_item_id: item.id,
-                    title,
+                    title: fullName(names.get(item.sku ?? "")) || title,
                   },
                 });
               }}
@@ -400,9 +454,19 @@ export default function InventoryScreen() {
         <Text style={styles.linkText}>Ver todos los movimientos</Text>
       </Pressable>
       {notice ? (
-        <Text accessibilityRole="alert" style={styles.notice}>
-          {notice}
-        </Text>
+        <View style={styles.noticeRow}>
+          <Text accessibilityRole="alert" style={[styles.notice, { flex: 1 }]}>
+            {notice}
+          </Text>
+          {undo ? (
+            <Button
+              title="Deshacer"
+              variant="secondary"
+              disabled={!!saving}
+              onPress={() => void record(undo.item, undo.level, undo.movement)}
+            />
+          ) : null}
+        </View>
       ) : null}
       {items.length ? (
         // The search sits above the list, like the one in Productos, not inside its frame.
@@ -422,7 +486,7 @@ export default function InventoryScreen() {
           {visible.length ? (
             <ResponsiveManagementList
               caption="Inventario por almacén"
-              rows={drawn}
+              rows={drawn.flat()}
               rowKey={(row) => row.key}
               actionLabel={(row) => `Ver inventario de ${row.title}`}
               onOpen={(row) => {
@@ -445,7 +509,7 @@ export default function InventoryScreen() {
                   render: (row) => renderQuantity(row.level),
                 },
               ]}
-              renderCompact={() => drawn.map(renderLevel)}
+              renderCompact={() => drawn.map(renderProduct)}
             />
           ) : (
             <View style={{ padding: 12, gap: 8 }}>
@@ -462,9 +526,9 @@ export default function InventoryScreen() {
           )}
         </Section>
       ) : null}
-      {visible.length > drawn.length ? (
+      {products.length > drawn.length ? (
         <Button
-          title={`Ver más · quedan ${visible.length - drawn.length}`}
+          title={`Ver más · quedan ${products.length - drawn.length}`}
           variant="secondary"
           onPress={() => setShown((count) => count + PAGE)}
         />
@@ -512,6 +576,17 @@ const createStyles = (theme: ReturnType<typeof useBusinessTheme>) =>
     linkText: { color: theme.action, fontSize: 14, fontWeight: "500" },
     inlineLink: { minHeight: 44, justifyContent: "center" },
     search: { marginBottom: 14 },
+    productHeading: {
+      flexDirection: "row",
+      alignItems: "baseline",
+      justifyContent: "space-between",
+      gap: 12,
+      paddingHorizontal: 14,
+      paddingTop: 14,
+    },
+    productTitle: { flex: 1, color: theme.text, fontSize: 16, fontWeight: "700" },
+    variantTitle: { fontWeight: "600" },
+    noticeRow: { flexDirection: "row", alignItems: "center", gap: 12 },
     itemBlock: {
       borderBottomColor: theme.border,
       borderBottomWidth: StyleSheet.hairlineWidth,

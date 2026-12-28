@@ -109,7 +109,7 @@ const rules = [
   ["GET", /^\/vendor\/agestyles\/order-payments$/],
   ["GET", /^\/vendor\/stock-locations$/],
   ["GET POST", /^\/vendor\/agestyles\/pos$/],
-  ["POST", /^\/vendor\/agestyles\/orders\/order_[a-z0-9_-]+\/(?:fulfillments|cancel)$/i],
+  ["POST", /^\/vendor\/agestyles\/orders\/order_[a-z0-9_-]+\/(?:fulfillments|cancel|collect)$/i],
   ["GET POST", /^\/vendor\/products\/[a-z0-9_-]+$/i],
   ["GET POST", /^\/vendor\/products\/[a-z0-9_-]+\/variants$/i],
   ["POST DELETE", /^\/vendor\/products\/[a-z0-9_-]+\/variants\/[a-z0-9_-]+$/i],

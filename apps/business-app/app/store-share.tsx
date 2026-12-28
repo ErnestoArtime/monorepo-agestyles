@@ -199,7 +199,8 @@ export default function StoreShareScreen() {
               })}
               {!mayChangeMode ? (
                 <Text style={styles.hint}>
-                  Cambiar cómo recibes los pedidos no está incluido en tu plan (Más › Mi plan).
+                  Cambiar cómo recibes los pedidos no está incluido en tu plan (Más › Equipo y
+                  cuenta › Mi plan).
                 </Text>
               ) : null}
               {!data.has_whatsapp ? (

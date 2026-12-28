@@ -29,7 +29,7 @@ function preview(text: string): { name: string | null; problem: string } {
 }
 
 /**
- * «Mi dirección web» (AG-80): the store asks for its own name. The administration checks that it
+ * «Dirección web» (AG-80): the store asks for its own name. The administration checks that it
  * is free and approves it; until the platform's domain is ready it is only reserved.
  */
 export default function StoreSubdomainScreen() {
@@ -79,13 +79,13 @@ export default function StoreSubdomainScreen() {
   const current = data?.subdomain;
   return (
     <OperationList
-      title="Mi dirección web"
+      title="Dirección web"
       subtitle="Pide un nombre propio para tu tienda, como lacasita."
       loading={loading && !data}
       error={error}
       onRefresh={() => void load()}
     >
-      <Stack.Screen options={{ title: "Mi dirección web" }} />
+      <Stack.Screen options={{ title: "Dirección web" }} />
       {notice ? (
         <Text accessibilityRole="alert" style={styles.notice}>
           {notice}

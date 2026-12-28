@@ -41,6 +41,8 @@ export type BusinessOrder = {
   /** Last proof the buyer sent for a manual payment, reviewed by the administration. */
   proof?: PaymentProof;
   proofUnavailable?: boolean;
+  /** The store recorded the payment itself (AG-208): who, how and when. */
+  collected?: { by: string; method: string; at: string };
   fulfillment_status?: string;
   created_at?: string;
   currency_code?: string;
@@ -198,6 +200,24 @@ const PROOF_LABELS: Record<PaymentProof, { label: string; tone: BadgeTone }> = {
   verified: { label: "Cobrado", tone: "success" },
   rejected: { label: "Comprobante rechazado", tone: "error" },
 };
+
+const COLLECTION: Record<string, string> = {
+  cash: "en efectivo",
+  transfer: "por transferencia",
+};
+/** «Cobrado en efectivo · lo registró Ana · 28 dic 2026». */
+export const collectionLabel = (
+  { by, method, at }: NonNullable<BusinessOrder["collected"]>,
+  date: (value: string) => string,
+) => [`Cobrado ${COLLECTION[method] ?? ""}`.trim(), `lo registró ${by}`, date(at)].join(" · ");
+
+/** Nothing says this order was paid yet. A proof under review can still be confirmed. */
+export const needsCollection = (order: BusinessOrder) =>
+  order.status !== "canceled" &&
+  !order.proofUnavailable &&
+  order.proof !== "verified" &&
+  Number(order.total) > 0 &&
+  ["not_paid", "awaiting", "authorized"].includes(order.payment_status ?? "");
 
 export function canCancelOrder(order: BusinessOrder) {
   return (

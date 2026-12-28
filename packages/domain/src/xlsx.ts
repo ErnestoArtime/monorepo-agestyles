@@ -5,6 +5,8 @@
  * required. It reads values only: no formulas, styles, macros or links are run or followed.
  */
 
+import { inflateRaw } from "@agestyles/domain/inflate";
+
 export class XlsxError extends Error {}
 
 const MAX_ENTRIES = 2000;
@@ -61,6 +63,14 @@ async function read(bytes: Uint8Array, entry: Entry): Promise<string> {
   if (entry.method === 0) return new TextDecoder().decode(raw);
   if (entry.method !== 8)
     throw new XlsxError("El archivo de Excel usa una compresión no admitida.");
+  // Hermes (the phone app) has no stream decompression.
+  if (typeof DecompressionStream === "undefined") {
+    try {
+      return new TextDecoder().decode(inflateRaw(raw, MAX_UNCOMPRESSED));
+    } catch {
+      throw new XlsxError("El archivo de Excel está dañado o es demasiado grande.");
+    }
+  }
   const stream = new Blob([raw.slice()])
     .stream()
     .pipeThrough(new DecompressionStream("deflate-raw"));

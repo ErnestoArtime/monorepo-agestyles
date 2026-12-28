@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { useBusiness } from "../context/business-context";
 import { COMMISSIONS } from "../lib/commissions";
+import { managesStore } from "../lib/sections";
 
 /** One answer per store and person while the app runs. */
 const known = new Map<string, boolean>();
@@ -11,7 +12,7 @@ const known = new Map<string, boolean>();
  */
 export function useCommissionAccess(): boolean {
   const { seller, member, request } = useBusiness();
-  const manager = Boolean(member?.is_owner || member?.role_id === "role_seller_administration");
+  const manager = managesStore(member);
   const key = seller && member ? `${seller.id}:${member.id}` : null;
   const [agent, setAgent] = useState(false);
   useEffect(() => {

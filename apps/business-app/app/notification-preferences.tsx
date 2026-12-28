@@ -11,7 +11,7 @@ export default function NotificationPreferencesScreen() {
   if (!ready) return null;
   if (!seller) return <Redirect href={"/entrada" as Href} />;
   return (
-    <ScreenFrame title="Avisos">
+    <ScreenFrame title="Preferencias de avisos">
       <ScrollView keyboardShouldPersistTaps="handled">
         <NotificationPreferences app="business" />
         <UpdatePreferences />

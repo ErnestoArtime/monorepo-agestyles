@@ -11,7 +11,18 @@ import {
 } from "@agestyles/ui-native";
 import { useBusinessTheme, type BusinessTheme } from "../hooks/use-business-theme";
 import { CONTENT_MAX, useResponsive } from "../hooks/use-responsive";
+import { useLeaveGuard } from "../hooks/use-leave-guard";
 export { hasPermission } from "../lib/permissions";
+
+export type SaveAction = {
+  dirty: boolean;
+  saving: boolean;
+  onSave: () => void;
+  /** «Guardar» unless the button does something else. */
+  title?: string;
+  /** Why it cannot be saved yet; shown instead of the state. */
+  problem?: string;
+};
 
 export function OperationList({
   title,
@@ -22,7 +33,8 @@ export function OperationList({
   empty,
   isEmpty,
   onRefresh: refresh,
-  dirty = false,
+  dirty: written = false,
+  save,
   skeleton = "rows",
   footer,
   children,
@@ -45,6 +57,11 @@ export function OperationList({
   onRefresh?: () => void;
   /** There is something written and not saved: reloading asks first (AG-197). */
   dirty?: boolean;
+  /**
+   * The page is a form: its button stays at the bottom of the screen, in the same place and with
+   * the same words everywhere, and leaving with changes asks first (AG-210).
+   */
+  save?: SaveAction;
   /** Main action kept at the bottom of the screen, above the tab bar, on phones. */
   footer?: ReactNode;
   children?: ReactNode;
@@ -52,6 +69,8 @@ export function OperationList({
   const theme = useBusinessTheme();
   const styles = createStyles(theme);
   const { isWideWeb } = useResponsive();
+  const dirty = save ? save.dirty : written;
+  useLeaveGuard(dirty);
   // The first load shows the placeholder instead of the content, so a section that is
   // already on screen does not announce «no hay…» before the data arrives (AG-48).
   const [loaded, setLoaded] = useState(!loading);
@@ -143,7 +162,25 @@ export function OperationList({
           </View>
         ) : null}
       </ScrollView>
-      {footer && !isWideWeb ? <View style={styles.footer}>{footer}</View> : null}
+      {save && !firstLoad ? (
+        <View style={styles.footer}>
+          <View style={[styles.saveBar, isWideWeb && styles.saveWide]}>
+            <Text
+              accessibilityLiveRegion="polite"
+              style={[styles.saveNote, dirty && { color: theme.text }]}
+            >
+              {save.problem || (dirty ? "Cambios sin guardar" : "Todo guardado")}
+            </Text>
+            <Button
+              title={save.title ?? "Guardar"}
+              loading={save.saving}
+              disabled={!dirty || !!save.problem || save.saving}
+              onPress={save.onSave}
+            />
+          </View>
+        </View>
+      ) : null}
+      {footer && !save && !isWideWeb ? <View style={styles.footer}>{footer}</View> : null}
     </View>
   );
 }
@@ -292,6 +329,9 @@ const createStyles = (theme: BusinessTheme) =>
       borderTopColor: theme.border,
       borderTopWidth: StyleSheet.hairlineWidth,
     },
+    saveBar: { flexDirection: "row", alignItems: "center", gap: 12 },
+    saveWide: { width: "100%", maxWidth: CONTENT_MAX, alignSelf: "center", paddingHorizontal: 24 },
+    saveNote: { flex: 1, color: theme.muted, fontSize: 14, lineHeight: 19 },
     page: { flex: 1, backgroundColor: theme.background },
     content: { padding: 16, paddingBottom: 42 },
     // Web layout: a centred page with room around it, like a back office.

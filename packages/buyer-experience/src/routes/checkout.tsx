@@ -14,6 +14,13 @@ import {
 } from "@agestyles/api-client/havana";
 import { Button, useToast } from "@agestyles/ui-native";
 import { checkoutAmounts, checkoutSnapshot } from "../lib/checkout-summary";
+import {
+  onlyChoices,
+  optionsFor,
+  PICKUP_ADDRESS,
+  receiveChoices,
+  type Receive,
+} from "../lib/pickup";
 import { shippingPlan, shippingMatches } from "../lib/shipping-plan";
 import { CheckoutSummary } from "../components/checkout/checkout-summary";
 import { DeliveryStep } from "../components/checkout/delivery-step";
@@ -70,6 +77,11 @@ export default function CheckoutScreen() {
     }, [currentStep]),
   );
   const [loading, setLoading] = useState(false);
+  // How the order is received is asked first: picking it up needs no address (AG-210).
+  const [choices, setChoices] = useState<Receive[]>(["delivery"]);
+  const [wanted, setWanted] = useState<Receive>("delivery");
+  const receive = choices.includes(wanted) ? wanted : choices[0];
+  const pickup = receive === "pickup";
 
   // Contact & Address state
   const [email, setEmail] = useState("");
@@ -143,6 +155,8 @@ export default function CheckoutScreen() {
   useEffect(() => {
     // Populate form with existing cart data or reset to empty values
     setEmail(cart?.email || "");
+    const pickedUp = cart?.shipping_address?.address_1 === PICKUP_ADDRESS;
+    if (pickedUp) setWanted("pickup");
     const pin = submittedPin.current;
     const savedPoint =
       pin &&
@@ -154,8 +168,8 @@ export default function CheckoutScreen() {
     setShippingAddress({
       firstName: cart?.shipping_address?.first_name || "",
       lastName: cart?.shipping_address?.last_name || "",
-      address: cart?.shipping_address?.address_1 || "",
-      city: cart?.shipping_address?.city || "",
+      address: pickedUp ? "" : cart?.shipping_address?.address_1 || "",
+      city: pickedUp ? "" : cart?.shipping_address?.city || "",
       postalCode: cart?.shipping_address?.postal_code || "",
       countryCode: cart?.shipping_address?.country_code || HAVANA_COUNTRY_CODE,
       phone: cart?.shipping_address?.phone || "",
@@ -238,6 +252,29 @@ export default function CheckoutScreen() {
     }
   }, [cartId, shippingKey, toast]);
 
+  // Which ways the stores of this cart offer. Only a hint: if it cannot be asked, the address is
+  // requested and the options are chosen in the next step, as before.
+  const itemsKey = (cart?.items ?? []).map((item) => item.id).join();
+  useEffect(() => {
+    if (!cartId || !itemsKey) return;
+    let active = true;
+    void listShippingOptions(sdk.client, cartId)
+      .then(({ shipping_options, required_seller_ids }) => {
+        if (active) setChoices(receiveChoices(required_seller_ids, shipping_options));
+      })
+      .catch(() => undefined);
+    return () => {
+      active = false;
+    };
+  }, [cartId, itemsKey]);
+
+  const offered = optionsFor(receive, shippingOptions);
+  const offeredKey = JSON.stringify(onlyChoices(offered));
+  // Where a store has a single way that fits, it is already chosen.
+  useEffect(() => {
+    setSelectedShipping((current) => ({ ...current, ...JSON.parse(offeredKey) }));
+  }, [offeredKey]);
+
   const fetchPaymentProviders = useCallback(async () => {
     if (!cart) return;
     const revision = ++providerRevision.current;
@@ -300,6 +337,7 @@ export default function CheckoutScreen() {
     billingAddress,
     useSameForBilling,
     findMunicipality,
+    pickup,
   );
 
   const handleDeliveryNext = async () => {
@@ -317,28 +355,29 @@ export default function CheckoutScreen() {
       const shippingAddressData = {
         first_name: shippingAddress.firstName,
         last_name: shippingAddress.lastName,
-        address_1: shippingAddress.address,
-        city: shippingAddress.city,
+        address_1: pickup ? PICKUP_ADDRESS : shippingAddress.address,
+        city: pickup ? HAVANA_PROVINCE : shippingAddress.city,
         postal_code: shippingAddress.postalCode,
         country_code: shippingAddress.countryCode || HAVANA_COUNTRY_CODE,
         province: HAVANA_PROVINCE,
         phone: shippingAddress.phone,
         // The map point travels with the address: stores that price delivery by distance use it.
-        metadata: { location: shippingAddress.location ?? null },
+        metadata: { location: pickup ? null : (shippingAddress.location ?? null) },
       };
 
-      const billingAddressData = useSameForBilling
-        ? shippingAddressData
-        : {
-            first_name: billingAddress.firstName,
-            last_name: billingAddress.lastName,
-            address_1: billingAddress.address,
-            city: billingAddress.city,
-            postal_code: billingAddress.postalCode,
-            country_code: billingAddress.countryCode || HAVANA_COUNTRY_CODE,
-            province: HAVANA_PROVINCE,
-            phone: billingAddress.phone,
-          };
+      const billingAddressData =
+        useSameForBilling || pickup
+          ? shippingAddressData
+          : {
+              first_name: billingAddress.firstName,
+              last_name: billingAddress.lastName,
+              address_1: billingAddress.address,
+              city: billingAddress.city,
+              postal_code: billingAddress.postalCode,
+              country_code: billingAddress.countryCode || HAVANA_COUNTRY_CODE,
+              province: HAVANA_PROVINCE,
+              phone: billingAddress.phone,
+            };
 
       await sdk.store.cart.update(cart.id, {
         email: email.trim(),
@@ -347,7 +386,7 @@ export default function CheckoutScreen() {
       });
 
       submittedPin.current = { cartId: cart.id, address: shippingAddress };
-      if (canSaveAddress && saveAddress) {
+      if (canSaveAddress && saveAddress && !pickup) {
         // Best effort: a failure to save the address must not stop the purchase.
         await addressBook
           .save(shippingAddress, { isDefault: addressBook.addresses.length === 0 })
@@ -488,6 +527,7 @@ export default function CheckoutScreen() {
         result.order_group.orders.length,
         customer?.id ?? null,
         result.order_group.orders,
+        { total: Number(fresh.total), currency: fresh.currency_code, pickup },
       );
       await rememberOrderWhatsAppLinks(
         sdk.client,
@@ -633,7 +673,13 @@ export default function CheckoutScreen() {
                   countryCode: saved.country_code || current.countryCode,
                 }))
               }
-              canSaveAddress={canSaveAddress}
+              canSaveAddress={canSaveAddress && !pickup}
+              receive={receive}
+              receiveChoices={choices}
+              onReceiveChange={(next) => {
+                setWanted(next);
+                setSelectedShipping({});
+              }}
               saveAddress={saveAddress}
               onSaveAddressChange={setSaveAddress}
             />
@@ -642,7 +688,8 @@ export default function CheckoutScreen() {
           {currentStep === "shipping" && (
             <ShippingStep
               summary={mobileSummary}
-              shippingOptions={shippingOptions}
+              pickup={pickup}
+              shippingOptions={offered}
               selectedShipping={selectedShipping}
               shippingComplete={shippingComplete}
               currencyCode={cart.currency_code}

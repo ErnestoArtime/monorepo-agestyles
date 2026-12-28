@@ -1,4 +1,8 @@
-import { getBuyerOrderGroup, type BuyerOrderGroupDetail } from "@agestyles/api-client/buyer-orders";
+import {
+  activeTotal,
+  getBuyerOrderGroup,
+  type BuyerOrderGroupDetail,
+} from "@agestyles/api-client/buyer-orders";
 import { Icon } from "@agestyles/icons";
 import { Button, Card, useReducedMotion, useUiTheme } from "@agestyles/ui-native";
 import { Stack, useLocalSearchParams, useRouter } from "expo-router";
@@ -14,12 +18,15 @@ import {
   View,
 } from "react-native";
 import { BrandLockup } from "../components/brand-lockup";
+import { PurchaseTotal } from "../components/purchase-total";
+import { formatPrice } from "../lib/format-price";
 import { OrderReceiptButton } from "../components/order-receipt-button";
 import { useCustomer } from "../context/customer-context";
 import { buyerHref, sdk } from "../config";
 import { orderSellerNames, orderWhatsAppLinks } from "../lib/order-whatsapp";
 import {
   confirmedOrderNumbers,
+  confirmedSummary,
   confirmedStoreCount,
   orderNumbers,
 } from "../lib/purchase-confirmation";
@@ -143,6 +150,25 @@ export default function MarketplaceConfirmation() {
   // Guest and temporarily offline receipts may include verified contacts in memory, but
   // a missing contact never means the store was absent from the order.
   const knownSellerIds = new Set(knownSellers.map((order) => order.seller?.id));
+  const summary = confirmedSummary(loading ? undefined : groupId, customerId);
+  const pickup = summary?.pickup;
+  const amount = detail ? activeTotal(detail) : summary?.total;
+  const currency = sellerOrders[0]?.currency_code ?? summary?.currency;
+  const total = amount && currency ? formatPrice(amount, currency) : null;
+  const several = (storeCount ?? 1) > 1;
+  const store = several ? "cada tienda" : "la tienda";
+  // Nothing has been paid yet: it is said here, once, and in the order it happens.
+  const steps = [
+    links.length
+      ? `Escribe a ${store} para acordar cómo pagas. Todavía no has pagado nada.`
+      : `Acuerda el pago con ${store}. Todavía no has pagado nada.`,
+    several ? "Cada una prepara su parte del pedido." : "La tienda prepara tu pedido.",
+    pickup === undefined
+      ? "Te avisamos cuando cambie su estado."
+      : pickup
+        ? `Pasa a recogerlo cuando esté listo.${customer ? " En Mis pedidos lo verás como «Listo para recoger»." : ""}`
+        : "Te lo llevan a la dirección que indicaste.",
+  ];
   const localSellers = localStores
     ? orderSellerNames(groupId).filter((seller) => !knownSellerIds.has(seller.id))
     : [];
@@ -189,6 +215,7 @@ export default function MarketplaceConfirmation() {
                 </Text>
               ) : null}
             </View>
+            {total ? <PurchaseTotal value={total} /> : null}
             <View style={styles.stores}>
               <Text accessibilityRole="header" style={[styles.sectionTitle, { color: color.text }]}>
                 {storeCount ? `Tiendas · ${storeCount}` : "Tiendas"}
@@ -233,10 +260,19 @@ export default function MarketplaceConfirmation() {
                 </Text>
               ) : null}
             </View>
-            <Text style={[styles.help, { color: color.muted }]}>
-              Todavía no has pagado: acuerda el pago con la tienda.
-              {customer ? " Consulta los detalles y el estado en Mis pedidos." : ""}
-            </Text>
+            <View style={styles.stores}>
+              <Text accessibilityRole="header" style={[styles.sectionTitle, { color: color.text }]}>
+                Qué hacer ahora
+              </Text>
+              {steps.map((step, index) => (
+                <View key={step} style={styles.step}>
+                  <View style={[styles.stepMark, { backgroundColor: color.quietSurface }]}>
+                    <Text style={[styles.reference, { color: color.text }]}>{index + 1}</Text>
+                  </View>
+                  <Text style={[styles.stepText, { color: color.text }]}>{step}</Text>
+                </View>
+              ))}
+            </View>
             {links.map((link) => (
               <Button
                 key={link.sellerId}
@@ -265,6 +301,7 @@ export default function MarketplaceConfirmation() {
           {customer ? (
             <Button
               title="Ver mis pedidos"
+              variant={links.length ? "secondary" : "primary"}
               onPress={() => router.replace(buyerHref(ordersPath), { withAnchor: true })}
             />
           ) : null}
@@ -303,6 +340,15 @@ const styles = StyleSheet.create({
     borderRadius: 10,
   },
   storeText: { flex: 1, minWidth: 0, gap: 3 },
+  step: { flexDirection: "row", alignItems: "flex-start", gap: 10 },
+  stepMark: {
+    width: 28,
+    height: 28,
+    borderRadius: 14,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  stepText: { flex: 1, fontSize: 15, lineHeight: 21, paddingTop: 3 },
   help: { fontSize: 13, lineHeight: 19 },
   actions: { gap: 8 },
   confettiLayer: { position: "absolute", top: 28, left: "50%" },

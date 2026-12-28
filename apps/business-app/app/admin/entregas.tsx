@@ -140,6 +140,15 @@ export default function DeliveryScreen() {
 
   const pending = data ? data.options.total - data.options.calculated : 0;
 
+  const dirty =
+    Boolean(data) &&
+    JSON.stringify([mode, allowStore, tariff]) !==
+      JSON.stringify([
+        data!.settings.mode,
+        data!.settings.allow_store_prices,
+        tariffToDraft(data!.settings),
+      ]);
+
   return (
     <OperationList
       title="Entregas"
@@ -147,15 +156,7 @@ export default function DeliveryScreen() {
       loading={loading && !data}
       error={error}
       onRefresh={() => void load()}
-      dirty={
-        Boolean(data) &&
-        JSON.stringify([mode, allowStore, tariff]) !==
-          JSON.stringify([
-            data!.settings.mode,
-            data!.settings.allow_store_prices,
-            tariffToDraft(data!.settings),
-          ])
-      }
+      save={{ dirty, saving, onSave: () => void save() }}
     >
       {notice ? (
         <Text accessibilityRole="alert" style={styles.notice}>
@@ -201,10 +202,6 @@ export default function DeliveryScreen() {
               </View>
             </Section>
           ) : null}
-
-          <View style={styles.actions}>
-            <Button title="Guardar" loading={saving} onPress={() => void save()} />
-          </View>
 
           <Section icon="truck" title="Entregas de las tiendas">
             <View style={styles.form}>

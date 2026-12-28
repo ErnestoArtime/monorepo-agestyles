@@ -43,7 +43,9 @@ export default function BusinessTabs() {
         ...(Platform.OS === "web" ? { headerStatusBarHeight: 0 } : {}),
         // In a wide browser the side menu replaces the app header and the tab bar.
         headerShown: !isWideWeb,
-        header: ({ options }) => <BusinessHeader title={options.title} />,
+        header: ({ options }) => (
+          <BusinessHeader title={options.title} back={route.name === "team"} />
+        ),
         tabBarActiveTintColor: theme.action,
         tabBarInactiveTintColor: theme.muted,
         tabBarStyle: {

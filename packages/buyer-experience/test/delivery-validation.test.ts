@@ -57,3 +57,15 @@ test("same street can have distinct recipients, billing phones or postal codes",
     assert.equal(sameContactAddress(home, { ...home, ...changes }), false);
   }
 });
+
+test("picking the order up asks for a name and a phone, not for an address", () => {
+  const nobody = { firstName: "", lastName: "", address: "", city: "", phone: "" };
+  const missing = deliveryErrors("ana@example.test", nobody, nobody, false, municipality, true);
+  assert.deepEqual(Object.keys(missing.shippingErrors), ["firstName", "lastName", "phone"]);
+  assert.deepEqual(missing.billingErrors, {});
+  const ana = { ...address, address: "", city: "" };
+  assert.equal(
+    deliveryErrors("ana@example.test", ana, ana, true, municipality, true).first,
+    undefined,
+  );
+});

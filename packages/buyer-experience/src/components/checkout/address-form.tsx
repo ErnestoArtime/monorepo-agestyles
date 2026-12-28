@@ -38,6 +38,8 @@ interface AddressFormProps {
   validationGroup?: "shipping" | "billing";
   errors?: AddressErrors;
   onInputRef?: (field: AddressField, node: TextInput | View | null) => void;
+  /** Only who receives it: the order is picked up. */
+  personOnly?: boolean;
   /** The form scrolls to the field being written. */
   onFieldFocus?: () => void;
 }
@@ -60,6 +62,7 @@ export function AddressForm({
   validationGroup,
   errors,
   onInputRef,
+  personOnly = false,
   onFieldFocus,
 }: AddressFormProps) {
   const colorScheme = useColorScheme();
@@ -132,48 +135,8 @@ export function AddressForm({
     </Text>
   ) : null;
 
-  const fields = (
+  const street = (
     <>
-      <View style={styles.row}>
-        <View style={styles.halfInput}>
-          <TextInput
-            ref={(node) => onInputRef?.("firstName", node)}
-            {...inputFeedback("firstName")}
-            style={[field, border("firstName")]}
-            {...autofill("given-name")}
-            placeholder="Nombre"
-            accessibilityLabel="Nombre"
-            placeholderTextColor={colors.icon}
-            value={firstName}
-            onFocus={onFieldFocus}
-            onChangeText={onFirstNameChange}
-            returnKeyType="next"
-            onSubmitEditing={() => lastNameRef.current?.focus()}
-          />
-          {feedback("firstName")}
-        </View>
-        <View style={styles.halfInput}>
-          <TextInput
-            ref={(node) => {
-              lastNameRef.current = node;
-              onInputRef?.("lastName", node);
-            }}
-            {...inputFeedback("lastName")}
-            style={[field, border("lastName")]}
-            {...autofill("family-name")}
-            placeholder="Apellido"
-            accessibilityLabel="Apellido"
-            placeholderTextColor={colors.icon}
-            value={lastName}
-            onFocus={onFieldFocus}
-            onChangeText={onLastNameChange}
-            returnKeyType="next"
-            onSubmitEditing={() => addressRef.current?.focus()}
-          />
-          {feedback("lastName")}
-        </View>
-      </View>
-
       <TextInput
         ref={(node) => {
           addressRef.current = node;
@@ -223,6 +186,51 @@ export function AddressForm({
       {feedback("city")}
     </>
   );
+  const fields = (
+    <>
+      <View style={styles.row}>
+        <View style={styles.halfInput}>
+          <TextInput
+            ref={(node) => onInputRef?.("firstName", node)}
+            {...inputFeedback("firstName")}
+            style={[field, border("firstName")]}
+            {...autofill("given-name")}
+            placeholder="Nombre"
+            accessibilityLabel="Nombre"
+            placeholderTextColor={colors.icon}
+            value={firstName}
+            onFocus={onFieldFocus}
+            onChangeText={onFirstNameChange}
+            returnKeyType="next"
+            onSubmitEditing={() => lastNameRef.current?.focus()}
+          />
+          {feedback("firstName")}
+        </View>
+        <View style={styles.halfInput}>
+          <TextInput
+            ref={(node) => {
+              lastNameRef.current = node;
+              onInputRef?.("lastName", node);
+            }}
+            {...inputFeedback("lastName")}
+            style={[field, border("lastName")]}
+            {...autofill("family-name")}
+            placeholder="Apellido"
+            accessibilityLabel="Apellido"
+            placeholderTextColor={colors.icon}
+            value={lastName}
+            onFocus={onFieldFocus}
+            onChangeText={onLastNameChange}
+            returnKeyType="next"
+            onSubmitEditing={() => addressRef.current?.focus()}
+          />
+          {feedback("lastName")}
+        </View>
+      </View>
+
+      {personOnly ? null : street}
+    </>
+  );
   const map = onLocationChange ? (
     <DeliveryLocation
       address={address}
@@ -257,7 +265,7 @@ export function AddressForm({
 
   // Wide browsers: the fields on the left and the map, always open, on the right, so the step
   // fits on the screen without scrolling.
-  if (wide && onLocationChange) {
+  if (wide && onLocationChange && !personOnly) {
     return (
       <View style={styles.wideRow}>
         <View style={styles.wideFields}>
@@ -271,7 +279,7 @@ export function AddressForm({
   return (
     <>
       {fields}
-      {map}
+      {personOnly ? null : map}
       {phoneField}
     </>
   );

@@ -11,6 +11,7 @@ import { useBusiness } from "../../context/business-context";
 import { hasPermission, OperationList } from "../../components/operation-list";
 import { Reveal, BottomSheet, Button, Card, SearchField, StatusBadge } from "@agestyles/ui-native";
 import { useBusinessTheme } from "../../hooks/use-business-theme";
+import { money } from "../../lib/admin";
 import { productStatusLabel } from "../../lib/status-labels";
 import { ProductSheet, STATUS_TONE } from "../../components/product-sheet";
 import type { SellerProduct } from "../../lib/product-edit";
@@ -36,6 +37,7 @@ export default function ProductsScreen() {
   // Búsqueda que llega desde el sidebar: ?q=texto (web-sidebar.tsx).
   const { q, edit } = useLocalSearchParams<{ q?: string; edit?: string }>();
   const [items, setItems] = useState<SellerProduct[]>([]);
+  const [stock, setStock] = useState<Map<string, number>>(new Map());
   const [prices, setPrices] = useState<Map<string, OfferPrice>>(new Map());
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -76,12 +78,18 @@ export default function ProductsScreen() {
       }
       // Variants have no SKU in production; show the offer SKU instead (AG-29). The same
       // offers give the price used when sharing a product (AG-127).
-      const { skus, prices: offerPrices } = await loadOfferIndex(request, seller.id).catch(() => ({
+      const {
+        skus,
+        prices: offerPrices,
+        stock: offerStock,
+      } = await loadOfferIndex(request, seller.id).catch(() => ({
         skus: new Map<string, string>(),
         prices: new Map<string, OfferPrice>(),
+        stock: new Map<string, number>(),
       }));
       if (sequence !== latest.current) return;
       setPrices(offerPrices);
+      setStock(offerStock);
       setItems(
         Array.from(products.values()).map((product) => ({
           ...product,
@@ -260,6 +268,8 @@ export default function ProductsScreen() {
       {visibleItems.length ? (
         <CardGrid>
           {visibleItems.map((item, index) => {
+            const price = prices.get(item.id);
+            const left = stock.get(item.id);
             return (
               <Reveal key={item.id} id={`product-${item.id}`} index={index}>
                 <Card
@@ -286,6 +296,23 @@ export default function ProductsScreen() {
                         {item.title ?? "Producto sin título"}
                       </Text>
                       <Text style={styles.cardDetail}>{variantSummary(item.variants)}</Text>
+                      <View style={styles.cardFacts}>
+                        {price ? (
+                          <Text style={styles.cardPrice}>
+                            {price.from ? "Desde " : ""}
+                            {money(price.amount, price.currency_code)}
+                          </Text>
+                        ) : (
+                          <Text style={[styles.cardDetail, { color: theme.warning }]}>
+                            Sin precio
+                          </Text>
+                        )}
+                        {left == null ? null : (
+                          <Text style={[styles.cardDetail, left <= 2 && { color: theme.error }]}>
+                            {left === 0 ? "Agotado" : left === 1 ? "Queda 1" : `Quedan ${left}`}
+                          </Text>
+                        )}
+                      </View>
                       <StatusBadge
                         label={productStatusLabel(item.status)}
                         tone={STATUS_TONE[(item.status ?? "").toLowerCase()] ?? "neutral"}
@@ -357,6 +384,8 @@ const createStyles = (theme: ReturnType<typeof useBusinessTheme>) =>
     },
     cardText: { flex: 1, gap: 4, alignItems: "flex-start" },
     cardTitle: { color: theme.text, fontSize: 15, fontWeight: "600" },
+    cardFacts: { flexDirection: "row", flexWrap: "wrap", alignItems: "baseline", columnGap: 10 },
+    cardPrice: { color: theme.text, fontSize: 15, fontWeight: "700" },
     cardDetail: { color: theme.muted, fontSize: 13 },
     importButton: { marginBottom: 14 },
     readOnlyNote: { color: theme.muted, fontSize: 13, lineHeight: 19, marginTop: 10 },

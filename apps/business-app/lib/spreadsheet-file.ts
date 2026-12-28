@@ -1,13 +1,12 @@
 import { tableToCsv, xlsxToTable, XlsxError } from "@agestyles/api-client/xlsx";
+import { MAX_SPREADSHEET_BYTES, type PickedSpreadsheet } from "./spreadsheet";
 
 /**
- * Choosing and saving spreadsheet files from the browser (the phone app pastes the text instead).
+ * Choosing and saving spreadsheet files from the browser (the phone has its own file, `.native`).
  * An Excel file (.xlsx) is turned into the same `;` CSV text the importer already reads, so the
  * rules and the preview are the same whatever the file was.
  */
-const MAX_BYTES = 5 * 1024 * 1024;
-
-export type PickedSpreadsheet = { name: string; text: string };
+export type { PickedSpreadsheet };
 
 /** Opens the browser's file chooser; null if the person closes it without choosing. */
 export function pickSpreadsheet(): Promise<PickedSpreadsheet | null> {
@@ -20,7 +19,7 @@ export function pickSpreadsheet(): Promise<PickedSpreadsheet | null> {
       const file = input.files?.[0];
       if (!file) return resolve(null);
       try {
-        if (file.size > MAX_BYTES) throw new Error("El archivo supera los 5 MB.");
+        if (file.size > MAX_SPREADSHEET_BYTES) throw new Error("El archivo supera los 5 MB.");
         if (/\.xls$/i.test(file.name)) {
           throw new Error(
             "Guarda el archivo como «Libro de Excel (.xlsx)» o como CSV y vuelve a elegirlo.",
@@ -43,14 +42,4 @@ export function pickSpreadsheet(): Promise<PickedSpreadsheet | null> {
     input.oncancel = () => resolve(null);
     input.click();
   });
-}
-
-/** Saves text as a file in the browser's downloads (with a BOM so Excel reads the accents). */
-export function downloadText(name: string, text: string): void {
-  const url = URL.createObjectURL(new Blob(["﻿", text], { type: "text/csv;charset=utf-8" }));
-  const link = document.createElement("a");
-  link.href = url;
-  link.download = name;
-  link.click();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
 }

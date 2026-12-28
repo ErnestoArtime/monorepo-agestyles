@@ -8,7 +8,8 @@ import { useBusinessTheme } from "../hooks/use-business-theme";
 import { useResponsive } from "../hooks/use-responsive";
 import { parseCatalogCsv, type CatalogCsvRow } from "../lib/catalog-csv";
 import { loadOfferSkus, withOfferSkus } from "../lib/offer-skus";
-import { downloadText, pickSpreadsheet } from "../lib/spreadsheet-file";
+import { downloadText } from "../lib/spreadsheet";
+import { pickSpreadsheet } from "../lib/spreadsheet-file";
 import { usePlan } from "../hooks/use-plan";
 
 type SellerVariant = { id: string; title?: string; sku?: string | null };
@@ -266,16 +267,14 @@ export default function CatalogImportScreen() {
         </>
       ) : null}
       <Text style={styles.subtitle}>
-        {Platform.OS === "web"
-          ? "Elige tu archivo de Excel (.xlsx) o CSV, o pega las celdas copiadas de Excel."
-          : "Copia las filas de tu hoja de cálculo y pégalas aquí. Para subir el archivo, entra en negocio.eav-labs.com desde un navegador."}{" "}
+        Elige tu archivo de Excel (.xlsx) o CSV, o pega las filas copiadas de tu hoja de cálculo.
         Usa una fila por producto; cada alta debe incluir un SKU único.
       </Text>
 
       {!plan.has("catalog_import") ? (
         <Text style={styles.error}>
           Importar desde Excel no está incluido en el plan de tu tienda. Puedes ver qué incluye en
-          Más › Mi plan.
+          Más › Equipo y cuenta › Mi plan.
         </Text>
       ) : !canEdit ? (
         <Text style={styles.error}>Tu rol no permite importar ni corregir productos.</Text>
@@ -296,25 +295,25 @@ export default function CatalogImportScreen() {
         </Text>
       </Section>
       <Section icon="code" title="Contenido CSV">
-        {Platform.OS === "web" ? (
-          <View style={styles.fileRow}>
-            <Pressable
-              onPress={() => void chooseFile()}
-              disabled={!canEdit || applying}
-              accessibilityRole="button"
-              style={[styles.button, (!canEdit || applying) && styles.disabled]}
-            >
-              <Text style={styles.buttonText}>Elegir archivo de Excel o CSV</Text>
-            </Pressable>
+        <View style={styles.fileRow}>
+          <Pressable
+            onPress={() => void chooseFile()}
+            disabled={!canEdit || applying}
+            accessibilityRole="button"
+            style={[styles.button, (!canEdit || applying) && styles.disabled]}
+          >
+            <Text style={styles.buttonText}>Elegir archivo de Excel o CSV</Text>
+          </Pressable>
+          {Platform.OS === "web" ? (
             <Pressable
               onPress={() => downloadText("plantilla-catalogo.csv", CSV_TEMPLATE)}
               accessibilityRole="button"
             >
               <Text style={styles.link}>Descargar la plantilla</Text>
             </Pressable>
-            {fileName ? <Text style={styles.body}>Archivo: {fileName}</Text> : null}
-          </View>
-        ) : null}
+          ) : null}
+          {fileName ? <Text style={styles.body}>Archivo: {fileName}</Text> : null}
+        </View>
         <TextInput
           accessibilityLabel="Contenido del catálogo CSV"
           value={csvText}

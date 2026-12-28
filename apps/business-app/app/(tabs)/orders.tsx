@@ -1,5 +1,6 @@
 import { ManualOrders } from "../../components/manual-orders";
-import { explainError } from "@agestyles/api-client/error-cause";
+import { apiMessage, explainError } from "@agestyles/api-client/error-cause";
+import { money } from "../../lib/admin";
 import { OperationSummary } from "../../components/operation-summary";
 import { ManagementPager, ManagementPanel } from "../../components/management-list";
 import { useNotice } from "../../hooks/use-notice";
@@ -17,6 +18,7 @@ import {
   canCancelOrder,
   deliveryLines,
   isPickup,
+  needsCollection,
   orderDeliveryStatus,
   orderTitle,
   ORDER_DETAIL_FIELDS,
@@ -25,7 +27,14 @@ import {
   type PaymentProof,
   type DeliveryStage as Stage,
 } from "../../lib/order-details";
-import { Button, ConfirmDialog, useDialog, useToast } from "@agestyles/ui-native";
+import {
+  BottomSheet,
+  Button,
+  ConfirmDialog,
+  PillGroup,
+  useDialog,
+  useToast,
+} from "@agestyles/ui-native";
 import { variantLabel } from "../../lib/variants";
 
 const PAGE_SIZE = 20;
@@ -74,6 +83,9 @@ export default function OrdersScreen() {
     hasPermission(member, "orders", "manage") &&
     selectedOrder &&
     canCancelOrder(selectedOrder);
+  const [collecting, setCollecting] = useState(false);
+  const [savingCollection, setSavingCollection] = useState(false);
+  const [method, setMethod] = useState<"cash" | "transfer" | "other">("cash");
   const [stageFilter, setStageFilter] = useState<Stage | "all">("all");
 
   /** Adds how each payment is going; without it the order still shows Medusa's status. */
@@ -81,15 +93,20 @@ export default function OrdersScreen() {
     async (orders: Order[]): Promise<Order[]> => {
       if (!orders.length) return orders;
       const payments = await request<{
-        order_payments: { order_id: string; status: PaymentProof }[];
+        order_payments: {
+          order_id: string;
+          status: PaymentProof;
+          collected?: Order["collected"];
+        }[];
       }>(`/vendor/agestyles/order-payments?order_id=${orders.map(({ id }) => id).join(",")}`).catch(
         () => null,
       );
       if (!payments) return orders.map((order) => ({ ...order, proofUnavailable: true }));
-      const proofs = new Map(
-        payments.order_payments.map((entry) => [entry.order_id, entry.status]),
-      );
-      return orders.map((order) => ({ ...order, proof: proofs.get(order.id) }));
+      const proofs = new Map(payments.order_payments.map((entry) => [entry.order_id, entry]));
+      return orders.map((order) => {
+        const payment = proofs.get(order.id);
+        return { ...order, proof: payment?.status, collected: payment?.collected };
+      });
     },
     [request],
   );
@@ -131,6 +148,7 @@ export default function OrdersScreen() {
     setDetailLoading(false);
     setFulfilling(false);
     setConfirmCancel(false);
+    setCollecting(false);
     setCanceling(false);
     setStageFilter("all");
   }, [sellerId]);
@@ -238,13 +256,13 @@ export default function OrdersScreen() {
   }
 
   async function confirmPreparation() {
-    // A single touch took the stock out and there was no way back (AG-203).
+    // A single touch takes the stock out (AG-203).
     const accepted = await dialog.confirm({
       tone: "info",
       icon: "package",
       title: "¿Empezar a preparar el pedido?",
       message:
-        "Se descontarán las existencias y ya no podrás cancelar el pedido desde aquí. Hazlo cuando esté confirmado con el comprador.",
+        "Se descontarán las existencias y el comprador verá que lo estás preparando. Podrás cancelarlo hasta que lo despaches.",
       confirmLabel: "Iniciar preparación",
     });
     if (accepted) await prepareOrder();
@@ -322,6 +340,55 @@ export default function OrdersScreen() {
     }
   }
 
+  /** The one thing to do now with this order, kept at the bottom of its page. */
+  const step =
+    !canOperate || !selectedOrder
+      ? null
+      : activeFulfillment && nextAction
+        ? {
+            title:
+              nextAction === "ready"
+                ? "Marcar como listo"
+                : nextAction === "dispatch"
+                  ? pickup
+                    ? "Avisar que está listo"
+                    : "Marcar despachado"
+                  : "Confirmar entrega",
+            disabled: false,
+            onPress: () => void advanceOrder(nextAction),
+          }
+        : outstanding.length
+          ? {
+              title: "Iniciar preparación",
+              disabled: !locationId,
+              onPress: () => void confirmPreparation(),
+            }
+          : null;
+  const collectable = Boolean(canOperate && selectedOrder && needsCollection(selectedOrder));
+
+  async function collect() {
+    if (!selectedOrder || savingCollection) return;
+    setSavingCollection(true);
+    setError("");
+    setNotice("");
+    try {
+      await request(`/vendor/agestyles/orders/${selectedOrder.id}/collect`, "POST", { method });
+      if (storeScope.current !== sellerId) return;
+      setCollecting(false);
+      setNotice("Cobro registrado. Hemos avisado al comprador.");
+      await refreshAfterChange(selectedOrder);
+    } catch (cause) {
+      if (storeScope.current !== sellerId) return;
+      setCollecting(false);
+      setError(
+        apiMessage(cause) ??
+          explainError(cause, "No se pudo registrar el cobro. Actualiza el pedido y repítelo."),
+      );
+    } finally {
+      setSavingCollection(false);
+    }
+  }
+
   const visible = items.filter(
     (order) => stageFilter === "all" || orderDeliveryStatus(order).stage === stageFilter,
   );
@@ -393,6 +460,30 @@ export default function OrdersScreen() {
           wide={isWideWeb}
           fullScreen
           title={orderTitle(selectedOrder)}
+          footer={
+            step || collectable ? (
+              <View style={styles.footer}>
+                {collectable ? (
+                  <Button
+                    title="Registrar cobro"
+                    variant={step ? "secondary" : "primary"}
+                    disabled={fulfilling || canceling}
+                    style={styles.grow}
+                    onPress={() => setCollecting(true)}
+                  />
+                ) : null}
+                {step ? (
+                  <Button
+                    title={step.title}
+                    loading={fulfilling}
+                    disabled={step.disabled || canceling || savingCollection}
+                    style={styles.grow}
+                    onPress={step.onPress}
+                  />
+                ) : null}
+              </View>
+            ) : undefined
+          }
           onClose={() => {
             setConfirmCancel(false);
             setSelectedOrder(null);
@@ -438,7 +529,10 @@ export default function OrdersScreen() {
                     Todos los artículos de este pedido ya tienen preparación registrada.
                   </Text>
                 )}
-                {canOperate && outstanding.length && !activeFulfillment ? (
+                {canOperate &&
+                outstanding.length &&
+                !activeFulfillment &&
+                locations.length !== 1 ? (
                   <View style={styles.fulfillmentPanel}>
                     <Text style={styles.panelTitle}>Ubicación de preparación</Text>
                     {locations.length ? (
@@ -465,12 +559,6 @@ export default function OrdersScreen() {
                     ) : (
                       <Text style={styles.muted}>Esta tienda no tiene almacenes habilitados.</Text>
                     )}
-                    <Button
-                      title="Iniciar preparación"
-                      onPress={() => void confirmPreparation()}
-                      loading={fulfilling}
-                      disabled={!locationId || !locations.length || canceling}
-                    />
                   </View>
                 ) : null}
                 {canOperate && activeFulfillment && nextAction ? (
@@ -487,23 +575,39 @@ export default function OrdersScreen() {
                             : "Listo para envío"
                           : "En preparación"}
                     </Text>
-                    <Button
-                      title={
-                        nextAction === "ready"
-                          ? "Marcar como listo"
-                          : nextAction === "dispatch"
-                            ? pickup
-                              ? "Avisar de que puede recogerlo"
-                              : "Marcar como despachado"
-                            : "Confirmar entrega"
-                      }
-                      onPress={() => void advanceOrder(nextAction)}
-                      loading={fulfilling}
-                    />
                   </View>
                 ) : null}
               </Section>
             ) : null}
+            <BottomSheet
+              visible={collecting}
+              onClose={() => setCollecting(false)}
+              title="¿Cómo te pagaron?"
+              footer={
+                <Button
+                  title={`Registrar ${money(selectedOrder.total, selectedOrder.currency_code)}`}
+                  loading={savingCollection}
+                  onPress={() => void collect()}
+                />
+              }
+            >
+              <View style={styles.collect}>
+                <PillGroup
+                  accessibilityLabel="Forma de pago"
+                  value={method}
+                  onChange={setMethod}
+                  options={[
+                    { value: "cash", label: "Efectivo" },
+                    { value: "transfer", label: "Transferencia" },
+                    { value: "other", label: "Otra" },
+                  ]}
+                />
+                <Text style={styles.collectNote}>
+                  Hazlo solo si ya tienes el dinero completo. Quedará escrito que lo registraste tú,
+                  se avisará al comprador y el pedido ya no se podrá cancelar desde aquí.
+                </Text>
+              </View>
+            </BottomSheet>
             {canCancel ? (
               <Section title="Cancelar pedido">
                 <Text style={styles.muted}>
@@ -562,4 +666,8 @@ const createStyles = (theme: ReturnType<typeof useBusinessTheme>) =>
     locationText: { color: theme.text, fontSize: 14, flex: 1 },
     notice: { color: theme.successText, fontSize: 14, lineHeight: 20, marginBottom: 12 },
     filters: { marginBottom: 12 },
+    footer: { flexDirection: "row", gap: 10 },
+    grow: { flex: 1 },
+    collect: { gap: 14 },
+    collectNote: { color: theme.muted, fontSize: 14, lineHeight: 20 },
   });

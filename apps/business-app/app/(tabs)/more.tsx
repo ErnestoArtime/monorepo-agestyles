@@ -11,10 +11,40 @@ import { OperationList, Row, Section } from "../../components/operation-list";
 import { Seller, useBusiness } from "../../context/business-context";
 import { useAdmin } from "../../context/admin-context";
 import { useBusinessTheme } from "../../hooks/use-business-theme";
-import { hasPermission } from "../../lib/permissions";
+import { storeSections } from "../../lib/sections";
 import { memberDisplayName, memberRoleLabel } from "../../lib/roles";
 import { usePlan } from "../../hooks/use-plan";
-import type { ModuleKey } from "@agestyles/api-client/plans";
+
+const SALES = "Existencias y ventas";
+const GROUP_DETAIL: Record<string, string> = {
+  [SALES]: "Movimientos, análisis, comisiones y cupones",
+  "Configurar tienda": "Contacto, entrega y moneda",
+  "Página pública": "Logo, diseño, portada, secciones y enlace",
+  Catálogo: "Importar productos y pedir categorías",
+  "Equipo y cuenta": "Personas, plan y avisos",
+};
+const SECTION_DETAIL: Record<string, string> = {
+  "/movements": "Altas, bajas y ajustes de tus existencias.",
+  "/store-restock": "Qué se sigue viendo al agotarse y cuánta gente lo espera.",
+  "/analytics": "Ventas, más vendidos, stock por agotarse y pedidos por atender.",
+  "/commissions": "Gestores de venta, ventas registradas, saldo y retiros.",
+  "/store-coupons": "Códigos de descuento para los productos de tu tienda.",
+  "/store-setup": "Qué te falta para empezar a vender.",
+  "/store-info": "Recogida o envío, contacto, dirección, horario y redes.",
+  "/store-delivery": "Cuánto cobra tu tienda por llevar los pedidos.",
+  "/store-currency": "La tasa con la que tu tienda muestra y cobra en CUP.",
+  "/store-profile": "Logo, portada y descripción que ven los compradores.",
+  "/store-template": "Estructura, color, tarjetas y cabecera de tu página.",
+  "/store-home": "Carrusel y productos destacados de tu página.",
+  "/store-sections": "Agrupa tus productos en tu página de la Tienda.",
+  "/store-subdomain": "Pide un nombre propio para tu tienda, como lacasita.",
+  "/store-share": "Tu enlace, tu código QR y cómo recibes los pedidos.",
+  "/catalog-import": "Sube tus productos desde Excel o CSV.",
+  "/category-requests": "Propón una categoría nueva para todo el catálogo.",
+  "/(tabs)/team": "Invita personas y administra su acceso.",
+  "/notifications": "Novedades de los pedidos, pagos e inventario de tu tienda.",
+  "/notification-preferences": "Elige qué avisos recibes y cómo.",
+};
 
 export default function MoreScreen() {
   const toast = useToast();
@@ -41,7 +71,7 @@ export default function MoreScreen() {
     };
   }, [member?.is_owner, request, seller]);
   const [posSeller, setPosSeller] = useState<string | null>(null);
-  const [expanded, setExpanded] = useState<Record<string, boolean>>({ operation: true });
+  const [expanded, setExpanded] = useState<Record<string, boolean>>({ [SALES]: true });
   const plan = usePlan();
   const commissions = useCommissionAccess();
   const disclosure = (group: string, detail: string) => ({
@@ -49,14 +79,8 @@ export default function MoreScreen() {
     expanded: expanded[group] ?? false,
     onToggle: () => setExpanded((current) => ({ ...current, [group]: !current[group] })),
   });
-  /** A module outside the plan stays listed, marked, and opens «Mi plan» instead (AG-82). */
-  const gated = (module: ModuleKey, detail: string, path: string) =>
-    plan.has(module)
-      ? { detail, action: () => router.push(path as never) }
-      : {
-          detail: "No incluido en tu plan · Ver qué incluye",
-          action: () => router.push("/my-plan"),
-        };
+  // The first group is the tab bar itself.
+  const groups = storeSections(member, commissions).slice(1);
   const salesRight = member?.permissions?.orders;
   const maySell = member?.is_owner || salesRight === "edit" || salesRight === "manage";
   useEffect(() => {
@@ -136,178 +160,55 @@ export default function MoreScreen() {
           />
         </Section>
       ) : null}
-      <Section
-        icon="chart"
-        title="Operación"
-        disclosure={disclosure("operation", "Ventas, equipo y análisis")}
-      >
-        {member?.is_owner || member?.permissions?.members === "manage" ? (
-          <Row
-            title="Equipo y permisos"
-            detail="Invita personas y administra su acceso."
-            action={() => router.push("/(tabs)/team")}
-          />
-        ) : null}
-        {maySell && seller && posSeller === seller.id && plan.has("pos") ? (
-          <Row
-            title="Punto de venta"
-            detail="Registra una venta presencial."
-            action={() => router.push("/pos")}
-          />
-        ) : null}
-        {member?.is_owner || hasPermission(member, "orders") ? (
-          <Row
-            title="Análisis"
-            {...gated(
-              "analytics",
-              "Ventas, más vendidos, stock por agotarse y pedidos por atender.",
-              "/analytics",
-            )}
-          />
-        ) : null}
-        {hasPermission(member, "products") ? (
-          <Row
-            title="Agotados y avisos"
-            detail="Qué se sigue viendo al agotarse y cuánta gente lo espera."
-            action={() => router.push("/store-restock")}
-          />
-        ) : null}
-        {seller && purchasesSeller === seller.id && member?.is_owner ? (
-          <Row
-            title="Compras y proveedores"
-            detail="Prepara órdenes y consulta costos."
-            action={() => router.push("/purchases" as never)}
-          />
-        ) : null}
-        {commissions ? (
-          <Row
-            title="Comisiones"
-            {...gated(
-              "sales_agents",
-              "Gestores de venta, ventas registradas, saldo y retiros.",
-              "/commissions",
-            )}
-          />
-        ) : null}
-      </Section>
-      <Section
-        icon="settings"
-        title="Configurar tienda"
-        disclosure={disclosure("store", "Perfil, contacto, entrega y moneda")}
-      >
-        {member?.is_owner ? (
-          <Row
-            title="Configurar mi tienda"
-            detail="Revisa el perfil, contacto, entrega y catálogo."
-            action={() => router.push("/store-setup")}
-          />
-        ) : null}
-        <Row
-          title="Perfil de la tienda"
-          detail="Logo, portada y descripción que ven los compradores."
-          action={() => router.push("/store-profile")}
-        />
-        <Row
-          title="Información de la tienda"
-          detail="Recogida o envío, contacto, dirección, horario y redes."
-          action={() => router.push("/store-info")}
-        />
-        <Row
-          title="Entrega a domicilio"
-          {...gated(
-            "delivery",
-            "Cuánto cobra tu tienda por llevar los pedidos.",
-            "/store-delivery",
-          )}
-        />
-        <Row
-          title="Moneda y tasa"
-          detail="La tasa con la que tu tienda muestra y cobra en CUP."
-          action={() => router.push("/store-currency")}
-        />
-        <Row
-          title="Cupones"
-          {...gated(
-            "coupons",
-            "Códigos de descuento para los productos de tu tienda.",
-            "/store-coupons",
-          )}
-        />
-      </Section>
-      <Section
-        icon="shoppingBag"
-        title="Escaparate y catálogo"
-        disclosure={disclosure("appearance", "Diseño, portada, secciones y enlace público")}
-      >
-        <Row
-          title="Compartir mi tienda"
-          detail="Tu enlace, tu código QR y cómo recibes los pedidos."
-          action={() => router.push("/store-share")}
-        />
-        <Row
-          title="Mi dirección web"
-          {...gated(
-            "subdomain",
-            "Pide un nombre propio para tu tienda, como lacasita.",
-            "/store-subdomain",
-          )}
-        />
-        <Row
-          title="Diseño de mi tienda"
-          {...gated(
-            "store_design",
-            "Estructura, color, tarjetas y cabecera de tu página pública.",
-            "/store-template",
-          )}
-        />
-        <Row
-          title="Portada de mi tienda"
-          detail="Carrusel y productos destacados de tu página en la Tienda."
-          action={() => router.push("/store-home")}
-        />
-        <Row
-          title="Secciones de mi tienda"
-          detail="Agrupa tus productos en tu página de la Tienda."
-          action={() => router.push("/store-sections")}
-        />
-        <Row
-          title="Solicitar categoría"
-          detail="Propón una categoría nueva para todo el catálogo."
-          action={() => router.push("/category-requests")}
-        />
-      </Section>
-      <Section
-        icon="bell"
-        title="Avisos"
-        disclosure={disclosure("notices", "Notificaciones y preferencias")}
-      >
-        <Row
-          title="Notificaciones"
-          detail="Novedades de los pedidos, pagos e inventario de tu tienda."
-          trailing={unread > 0 ? `${unread} sin leer` : undefined}
-          action={() => router.push("/notifications")}
-        />
-        <Row
-          title="Preferencias de avisos"
-          detail="Elige qué avisos recibes y cómo."
-          action={() => router.push("/notification-preferences")}
-        />
-      </Section>
-      <Section
-        icon="userCircle"
-        title="Cuenta"
-        disclosure={disclosure("account", "Plan, sesión y modo comprador")}
-      >
+      {groups.map((group) => (
+        <Section
+          key={group.title}
+          icon={group.icon}
+          title={group.title}
+          disclosure={disclosure(group.title, GROUP_DETAIL[group.title] ?? "")}
+        >
+          {group.items.map((item) => (
+            <Row
+              key={item.href}
+              title={item.label}
+              trailing={
+                item.href === "/notifications" && unread > 0 ? `${unread} sin leer` : undefined
+              }
+              {...(item.module && !plan.has(item.module)
+                ? // A module outside the plan stays listed and opens «Mi plan» instead (AG-82).
+                  {
+                    detail: "No incluido en tu plan · Ver qué incluye",
+                    action: () => router.push("/my-plan"),
+                  }
+                : {
+                    detail:
+                      item.href === "/my-plan" ? plan.access?.plan.name : SECTION_DETAIL[item.href],
+                    action: () => router.push(item.href as Href),
+                  })}
+            />
+          ))}
+          {group.title === SALES && maySell && posSeller === seller?.id && plan.has("pos") ? (
+            <Row
+              title="Punto de venta"
+              detail="Registra una venta presencial."
+              action={() => router.push("/pos")}
+            />
+          ) : null}
+          {group.title === SALES && purchasesSeller === seller?.id && member?.is_owner ? (
+            <Row
+              title="Compras y proveedores"
+              detail="Prepara órdenes y consulta costos."
+              action={() => router.push("/purchases" as never)}
+            />
+          ) : null}
+        </Section>
+      ))}
+      <Section title="Sesión">
         <Row
           title={memberDisplayName(member)}
           detail={[member?.member?.email, role].filter(Boolean).join(" · ")}
         />
-        <Row
-          title="Mi plan"
-          detail={plan.access?.plan.name}
-          action={() => router.push("/my-plan")}
-        />
-        <Row title="Abrir Tienda como cliente" action={() => router.push("/tienda")} />
+        <Row title="Comprar en AgeStyles" action={() => router.push("/tienda")} />
         <Row
           title="Cerrar sesión"
           detail="Salir de la cuenta de negocio"

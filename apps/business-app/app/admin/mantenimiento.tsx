@@ -106,7 +106,11 @@ export default function MaintenanceScreen() {
       loading={loading && !state}
       error={error}
       onRefresh={() => void load()}
-      dirty={dirty}
+      save={{
+        dirty,
+        saving,
+        onSave: () => draft && void save({ ...draft, enabled: Boolean(state?.enabled) }),
+      }}
     >
       {notice ? (
         <Text accessibilityRole="alert" style={styles.notice}>
@@ -173,13 +177,6 @@ export default function MaintenanceScreen() {
                   <Text style={styles.rowTitle}>Volvemos {draft.back_at}.</Text>
                 ) : null}
               </View>
-              <Button
-                title="Guardar texto"
-                variant="secondary"
-                disabled={!dirty}
-                loading={saving}
-                onPress={() => void save({ ...draft, enabled: Boolean(state?.enabled) })}
-              />
             </View>
           </Section>
         </>

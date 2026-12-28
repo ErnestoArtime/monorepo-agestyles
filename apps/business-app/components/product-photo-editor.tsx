@@ -338,9 +338,6 @@ export function ProductPhotoEditor({
           onPress={() => setRetry((n) => n + 1)}
         />
       ) : null}
-      {!current && onEdit ? (
-        <Button title="Editar producto" icon="edit" variant="secondary" onPress={onEdit} />
-      ) : null}
     </View>
   );
 }

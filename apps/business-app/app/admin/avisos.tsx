@@ -20,7 +20,7 @@ export default function AdminNotificationsScreen() {
       enabled={Boolean(admin)}
       identity={admin?.id ?? ""}
     >
-      <ScreenFrame title="Avisos de administración">
+      <ScreenFrame title="Notificaciones">
         <NotificationInbox
           onOpenTarget={(target) => {
             const route = routeForTarget(target);

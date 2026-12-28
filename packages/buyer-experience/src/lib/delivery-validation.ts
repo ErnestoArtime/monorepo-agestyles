@@ -37,6 +37,8 @@ export function deliveryErrors(
   billing: Record<AddressField, string>,
   useSameForBilling: boolean,
   isMunicipality: (city: string) => unknown,
+  /** Whoever picks the order up only says who they are. */
+  pickup = false,
 ) {
   const contact = email.trim();
   const emailError = !contact
@@ -45,7 +47,11 @@ export function deliveryErrors(
       ? "Escribe un correo válido, por ejemplo nombre@ejemplo.com."
       : undefined;
   const shippingErrors = validateAddress(shipping, isMunicipality);
-  const billingErrors = useSameForBilling ? {} : validateAddress(billing, isMunicipality);
+  if (pickup) {
+    delete shippingErrors.address;
+    delete shippingErrors.city;
+  }
+  const billingErrors = useSameForBilling || pickup ? {} : validateAddress(billing, isMunicipality);
   const shippingField = fieldOrder.find((field) => shippingErrors[field]);
   const billingField = fieldOrder.find((field) => billingErrors[field]);
   const first: DeliveryField | undefined = emailError

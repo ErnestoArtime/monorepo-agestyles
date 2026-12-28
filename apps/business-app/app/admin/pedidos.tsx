@@ -106,13 +106,25 @@ export default function AdminOrdersScreen() {
       if (version !== loadVersion.current) return;
       const rows = orderData.orders ?? [];
       const { order_payments: states } = rows.length
-        ? await adminRequest<{ order_payments: { order_id: string; status: PaymentProof }[] }>(
+        ? await adminRequest<{
+            order_payments: {
+              order_id: string;
+              status: PaymentProof;
+              collected?: Order["collected"];
+            }[];
+          }>(
             `/admin/agestyles/order-payments?order_id=${rows.map(({ id }) => id).join(",")}`,
           ).catch(() => ({ order_payments: [] }))
         : { order_payments: [] };
       if (version !== loadVersion.current) return;
-      const proofs = new Map(states.map((state) => [state.order_id, state.status]));
-      setOrders(rows.map((order) => ({ ...order, proof: proofs.get(order.id) })));
+      const proofs = new Map(states.map((state) => [state.order_id, state]));
+      setOrders(
+        rows.map((order) => ({
+          ...order,
+          proof: proofs.get(order.id)?.status,
+          collected: proofs.get(order.id)?.collected,
+        })),
+      );
       setCount(orderData.count ?? orderData.orders?.length ?? 0);
       setPayments(paymentData.manual_payments ?? []);
     } catch (cause) {
@@ -141,7 +153,8 @@ export default function AdminOrdersScreen() {
     )
       .then(({ order }) => {
         if (!order) throw new Error("Pedido no disponible");
-        if (active) setDetail({ ...order, proof: orders.find(({ id }) => id === detailId)?.proof });
+        const listed = orders.find(({ id }) => id === detailId);
+        if (active) setDetail({ ...order, proof: listed?.proof, collected: listed?.collected });
       })
       .catch((cause) => {
         if (active) setDetailError(adminError(cause, "No se pudo abrir el pedido."));
@@ -212,7 +225,7 @@ export default function AdminOrdersScreen() {
 
   return (
     <OperationList
-      title="Pedidos del marketplace"
+      title="Pedidos"
       scope="Marketplace · Todas las tiendas"
       subtitle="Todos los pedidos del marketplace y los pagos por verificar."
       loading={loading}

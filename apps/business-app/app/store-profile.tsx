@@ -24,7 +24,7 @@ type Profile = {
 const EDGE = { logo: 600, banner: 2000 } as const;
 
 /**
- * «Perfil de la tienda»: logo, cover photo and description that buyers see in Tienda
+ * «Logo y descripción»: logo, cover photo and description that buyers see in Tienda
  * (directory of stores and the store's own page). Uses Mercur's `/vendor/sellers/me`,
  * which requires the «store: edit» permission on the server.
  */
@@ -130,12 +130,12 @@ export default function StoreProfileScreen() {
   return (
     <OperationList
       backLabel="Más"
-      title="Perfil de la tienda"
+      title="Logo y descripción"
       subtitle="Logo, portada y descripción que ven los compradores en la Tienda."
       loading={loading}
       error={error}
       onRefresh={() => void load()}
-      dirty={dirty}
+      save={canEdit ? { dirty, saving: Boolean(busy), onSave: () => void save() } : undefined}
     >
       {notice ? (
         <Text accessibilityRole="alert" style={styles.notice}>
@@ -220,12 +220,6 @@ export default function StoreProfileScreen() {
               placeholderTextColor={theme.muted}
               accessibilityLabel="Descripción de la tienda"
               style={[styles.input, styles.multiline]}
-            />
-            <Button
-              title="Guardar perfil"
-              loading={busy === "save"}
-              disabled={!dirty || Boolean(busy)}
-              onPress={() => void save()}
             />
           </View>
         </Section>

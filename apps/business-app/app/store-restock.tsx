@@ -27,7 +27,7 @@ const hasShortage = (row: Row) => row.sold_out || Boolean(row.sold_out_options?.
 const people = (count: number) => `${count} ${count === 1 ? "persona" : "personas"}`;
 
 /**
- * «Agotados y avisos» (AG-164, of each store since AG-184): which of the store's sold-out products
+ * «Agotados y reposición» (AG-164, of each store since AG-184): which of the store's sold-out products
  * stay on show with «Avísame cuando vuelva», and how many people want each, to decide what to
  * restock.
  */
@@ -103,7 +103,7 @@ function StoreRestock() {
 
   return (
     <OperationList
-      title="Agotados y avisos"
+      title="Agotados y reposición"
       subtitle="Elige cuáles de tus productos agotados se siguen viendo en la Tienda y mira cuánta gente los espera."
       loading={loading}
       error={error}

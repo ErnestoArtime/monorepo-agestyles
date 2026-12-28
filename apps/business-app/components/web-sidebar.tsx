@@ -19,7 +19,7 @@ import { AppVersion } from "@agestyles/app-updates";
 // Móvil: este sidebar solo se monta en web ancha (app/_layout.tsx:
 // isWideWeb y vendedor/admin); en móvil Negocio usa la tab bar.
 import { NotificationBell, useOptionalNotifications } from "@agestyles/features-notifications";
-import { Icon, type IconName } from "@agestyles/icons";
+import { Icon } from "@agestyles/icons";
 import { SearchField } from "@agestyles/ui-native";
 import { usePathname, useRouter, type Href } from "expo-router";
 import { useEffect, useMemo, useState } from "react";
@@ -30,22 +30,11 @@ import { useAdmin } from "../context/admin-context";
 import { useBusiness } from "../context/business-context";
 import { useBusinessTheme, type BusinessTheme } from "../hooks/use-business-theme";
 import { ADMIN_BAR } from "../lib/admin-bar";
-import { hasPermission } from "../lib/permissions";
+import { ADMIN_SECTIONS, storeSections } from "../lib/sections";
 import { memberDisplayName, memberRoleLabel } from "../lib/roles";
 import { useCommissionAccess } from "../hooks/use-commission-access";
+import { useLeavePage } from "../hooks/use-leave-guard";
 import { usePlan } from "../hooks/use-plan";
-import type { ModuleKey } from "@agestyles/api-client/plans";
-
-type Item = {
-  label: string;
-  icon: IconName;
-  href: string;
-  match: (path: string) => boolean;
-  /** Solo si hay un contador real detrás. No inventes insignias. */
-  badge?: number;
-  /** Module of the store's plan this entry belongs to (AG-82); hidden when not included. */
-  module?: ModuleKey;
-};
 
 /**
  * Side menu of Negocio in a wide browser, like any web back office: every section is one
@@ -73,9 +62,10 @@ export function WebSidebar({
   const isDrawer = variant === "drawer";
   const [collapsedState, setCollapsed] = useState(false);
   const collapsed = isDrawer ? false : collapsedState;
-  const go = (href: Href | string) => {
+  const mayLeave = useLeavePage();
+  const go = async (href: Href | string) => {
     onNavigate?.();
-    router.push(href as Href);
+    if (await mayLeave()) router.push(href as Href);
   };
   const [query, setQuery] = useState("");
 
@@ -106,303 +96,9 @@ export function WebSidebar({
     // La búsqueda pasa el texto por ruta: Productos lee q con
     // useLocalSearchParams y filtra por título o SKU.
     if (!query.trim()) return;
-    go({ pathname: "/(tabs)/products", params: { q: query.trim() } } as unknown as Href);
+    void go({ pathname: "/(tabs)/products", params: { q: query.trim() } } as unknown as Href);
   };
 
-  const storeGroups: { title?: string; items: Item[] }[] = [
-    {
-      items: [
-        { label: "Resumen", icon: "home", href: "/(tabs)", match: (p) => p === "/" || p === "" },
-        ...(hasPermission(member, "products")
-          ? [
-              {
-                label: "Productos",
-                icon: "package" as IconName,
-                href: "/(tabs)/products",
-                match: (p: string) => p.startsWith("/products") || p.startsWith("/product-new"),
-              },
-            ]
-          : []),
-        ...(hasPermission(member, "inventory_items")
-          ? [
-              {
-                label: "Inventario",
-                icon: "warehouse" as IconName,
-                href: "/(tabs)/inventory",
-                match: (p: string) => p.startsWith("/inventory"),
-              },
-            ]
-          : []),
-        ...(hasPermission(member, "products")
-          ? [
-              {
-                label: "Agotados y avisos",
-                icon: "bell" as IconName,
-                href: "/store-restock",
-                match: (p: string) => p.startsWith("/store-restock"),
-              },
-            ]
-          : []),
-        {
-          label: "Movimientos",
-          icon: "refresh",
-          href: "/movements",
-          match: (p) => p.startsWith("/movements"),
-        },
-        ...(hasPermission(member, "orders")
-          ? [
-              {
-                label: "Pedidos",
-                icon: "list" as IconName,
-                href: "/(tabs)/orders",
-                match: (p: string) => p.startsWith("/orders"),
-              },
-            ]
-          : []),
-        ...(member?.is_owner || hasPermission(member, "orders")
-          ? [
-              {
-                label: "Análisis",
-                module: "analytics" as ModuleKey,
-                icon: "chart" as IconName,
-                href: "/analytics",
-                match: (p: string) => p.startsWith("/analytics"),
-              },
-            ]
-          : []),
-        ...(commissions
-          ? [
-              {
-                label: "Comisiones",
-                module: "sales_agents" as ModuleKey,
-                icon: "creditCard" as IconName,
-                href: "/commissions",
-                match: (p: string) => p.startsWith("/commissions") || p.startsWith("/agent-sale"),
-              },
-            ]
-          : []),
-      ],
-    },
-    {
-      title: "Tienda",
-      items: [
-        ...(member?.is_owner
-          ? [
-              {
-                label: "Configurar mi tienda",
-                icon: "list" as IconName,
-                href: "/store-setup",
-                match: (p: string) => p === "/store-setup",
-              },
-            ]
-          : []),
-        {
-          label: "Mi plan",
-          icon: "creditCard",
-          href: "/my-plan",
-          match: (p) => p.startsWith("/my-plan"),
-        },
-        {
-          label: "Perfil de la tienda",
-          icon: "store",
-          href: "/store-profile",
-          match: (p) => p.startsWith("/store-profile"),
-        },
-        {
-          label: "Información de la tienda",
-          icon: "mapPin",
-          href: "/store-info",
-          match: (p) => p.startsWith("/store-info"),
-        },
-        {
-          label: "Entrega a domicilio",
-          module: "delivery" as ModuleKey,
-          icon: "truck",
-          href: "/store-delivery",
-          match: (p) => p.startsWith("/store-delivery"),
-        },
-        {
-          label: "Moneda y tasa",
-          icon: "creditCard",
-          href: "/store-currency",
-          match: (p) => p.startsWith("/store-currency"),
-        },
-        {
-          label: "Compartir mi tienda",
-          icon: "share",
-          href: "/store-share",
-          match: (p) => p.startsWith("/store-share"),
-        },
-        {
-          label: "Mi dirección web",
-          module: "subdomain" as ModuleKey,
-          icon: "share",
-          href: "/store-subdomain",
-          match: (p) => p.startsWith("/store-subdomain"),
-        },
-        {
-          label: "Cupones",
-          module: "coupons" as ModuleKey,
-          icon: "tag",
-          href: "/store-coupons",
-          match: (p) => p.startsWith("/store-coupons"),
-        },
-        {
-          label: "Diseño de mi tienda",
-          module: "store_design" as ModuleKey,
-          icon: "store",
-          href: "/store-template",
-          match: (p) => p.startsWith("/store-template"),
-        },
-        {
-          label: "Portada de mi tienda",
-          icon: "home",
-          href: "/store-home",
-          match: (p) => p.startsWith("/store-home"),
-        },
-        {
-          label: "Secciones de mi tienda",
-          icon: "list",
-          href: "/store-sections",
-          match: (p) => p.startsWith("/store-sections"),
-        },
-        {
-          label: "Solicitar categoría",
-          icon: "plus",
-          href: "/category-requests",
-          match: (p) => p.startsWith("/category-requests"),
-        },
-        ...(hasPermission(member, "products", "edit")
-          ? [
-              {
-                label: "Importar catálogo",
-                module: "catalog_import" as ModuleKey,
-                icon: "boxes" as IconName,
-                href: "/catalog-import",
-                match: (p: string) => p.startsWith("/catalog-import"),
-              },
-            ]
-          : []),
-        ...(member?.is_owner || member?.permissions?.members === "manage"
-          ? [
-              {
-                label: "Equipo y permisos",
-                icon: "shieldCheck" as IconName,
-                href: "/(tabs)/team",
-                match: (p: string) => p.startsWith("/team"),
-              },
-            ]
-          : []),
-        {
-          label: "Notificaciones",
-          icon: "bell",
-          href: "/notifications",
-          match: (p) => p.startsWith("/notifications"),
-          badge: unread,
-        },
-        {
-          label: "Avisos",
-          icon: "settings",
-          href: "/notification-preferences",
-          match: (p) => p.startsWith("/notification-preferences"),
-        },
-        {
-          label: "Más opciones",
-          icon: "more",
-          href: "/(tabs)/more",
-          match: (p) => p.startsWith("/more"),
-        },
-      ],
-    },
-  ];
-  const adminGroup: { items: Item[] } = {
-    items: [
-      {
-        label: "Resumen",
-        icon: "chart",
-        href: "/admin/resumen",
-        match: (p) => p.startsWith("/admin/resumen"),
-      },
-      {
-        label: "Avisos",
-        icon: "bell",
-        href: "/admin/avisos",
-        match: (p) => p.startsWith("/admin/avisos"),
-      },
-      {
-        label: "Usuarios",
-        icon: "userCircle",
-        href: "/admin/usuarios",
-        match: (p) => p.startsWith("/admin/usuarios"),
-      },
-      {
-        label: "Tiendas",
-        icon: "store",
-        href: "/admin/tiendas",
-        match: (p) => p.startsWith("/admin/tiendas") || p.startsWith("/admin/tienda-info"),
-      },
-      {
-        label: "Pedidos del marketplace",
-        icon: "list",
-        href: "/admin/pedidos",
-        match: (p) => p.startsWith("/admin/pedidos"),
-      },
-      {
-        label: "Direcciones",
-        icon: "share",
-        href: "/admin/subdominios",
-        match: (p) => p.startsWith("/admin/subdominios"),
-      },
-      {
-        label: "Planes",
-        icon: "creditCard",
-        href: "/admin/planes",
-        match: (p) => p.startsWith("/admin/planes"),
-      },
-      {
-        label: "Entregas",
-        icon: "truck",
-        href: "/admin/entregas",
-        match: (p) => p.startsWith("/admin/entregas"),
-      },
-      {
-        label: "Moneda",
-        icon: "creditCard",
-        href: "/admin/moneda",
-        match: (p) => p.startsWith("/admin/moneda"),
-      },
-      {
-        label: "Productos en revisión",
-        icon: "shieldCheck",
-        href: "/admin/revision",
-        match: (p) => p.startsWith("/admin/revision"),
-      },
-      {
-        label: "Portada de la Tienda",
-        icon: "home",
-        href: "/admin/portada",
-        match: (p) => p.startsWith("/admin/portada"),
-      },
-      {
-        label: "Codificadores",
-        icon: "tag",
-        href: "/admin/codificadores",
-        match: (p) => p.startsWith("/admin/codificadores"),
-      },
-      {
-        label: "Solicitudes de categoría",
-        icon: "boxes",
-        href: "/admin/categorias",
-        match: (p) => p.startsWith("/admin/categorias"),
-      },
-      {
-        label: "Mantenimiento",
-        icon: "settings",
-        href: "/admin/mantenimiento",
-        match: (p) => p.startsWith("/admin/mantenimiento"),
-      },
-    ],
-  };
   // The store sections need a selected store; the administration needs an administrator. With both,
   // the menu shows one at a time and says which: mixed in one list it was not clear whether a
   // section was about the own store or about the whole marketplace (AG-185).
@@ -412,7 +108,16 @@ export function WebSidebar({
   // Opening a page shows its own part of the menu.
   useEffect(() => setPicked(inAdmin ? "admin" : "store"), [inAdmin]);
   const zone = both ? picked : admin ? "admin" : "store";
-  const groups = zone === "admin" ? [{ items: adminGroup.items }] : storeGroups;
+  const groups = (zone === "admin" ? ADMIN_SECTIONS : storeSections(member, commissions))
+    .map((group) => ({
+      ...group,
+      items: group.items.filter((item) => !item.module || plan.has(item.module)),
+    }))
+    .filter((group) => group.items.length);
+  // The first group is always open; of the rest, the one of the page on screen (AG-210).
+  const here = groups.find((group) => group.items.some((item) => item.match(pathname)))?.title;
+  const [opened, setOpened] = useState<string | null>(null);
+  useEffect(() => setOpened(null), [here, zone]);
   const accountName =
     memberDisplayName(member) === "Tu cuenta" && admin
       ? [admin.first_name, admin.last_name].filter(Boolean).join(" ") || admin.email
@@ -456,7 +161,7 @@ export function WebSidebar({
           </Pressable>
         )}
         {collapsed || zone === "admin" ? null : (
-          <NotificationBell onPress={() => go("/notifications")} />
+          <NotificationBell onPress={() => void go("/notifications")} />
         )}
       </View>
       {both ? (
@@ -519,7 +224,7 @@ export function WebSidebar({
       )}
       {seller && zone === "store" && !collapsed ? (
         <Pressable
-          onPress={() => go("/(tabs)/more")}
+          onPress={() => void go("/(tabs)/more")}
           accessibilityRole="button"
           accessibilityLabel={
             sellers.length > 1 ? `Tienda ${seller?.name ?? ""}, cambiar de tienda` : "Tu tienda"
@@ -544,65 +249,94 @@ export function WebSidebar({
       ) : null}
       {/* A new list for each part of the menu, so it always opens at the top. */}
       <ScrollView key={zone} style={styles.flex} contentContainerStyle={styles.groups}>
-        {groups.map((group, index) => (
-          <View key={group.title ?? index} style={styles.group}>
-            {group.title && !collapsed ? <Text style={styles.heading}>{group.title}</Text> : null}
-            {group.items
-              .filter((item) => !item.module || plan.has(item.module))
-              .map((item) => {
-                const active = item.match(pathname);
-                const badge = item.badge ?? 0;
-                return (
-                  <Pressable
-                    key={item.href}
-                    onPress={() => go(item.href)}
-                    accessibilityRole="link"
-                    accessibilityState={{ selected: active }}
-                    accessibilityLabel={
-                      collapsed
-                        ? badge > 0
-                          ? `${item.label}, ${badge} sin leer`
-                          : item.label
-                        : undefined
-                    }
-                    style={({ hovered }: { hovered?: boolean }) => [
-                      styles.item,
-                      isDrawer && styles.itemTouch,
-                      collapsed && styles.itemCollapsed,
-                      active && styles.itemActive,
-                      hovered && !active && { backgroundColor: theme.quietSurface },
-                    ]}
-                  >
-                    <View>
-                      <Icon
-                        name={item.icon}
-                        size={18}
-                        color={active ? theme.action : theme.muted}
-                      />
-                      {collapsed && badge > 0 ? <View style={styles.badgeDot} /> : null}
-                    </View>
-                    {collapsed ? null : (
-                      <>
-                        <Text
-                          style={[styles.itemText, active && styles.itemTextActive]}
-                          numberOfLines={1}
-                        >
-                          {item.label}
-                        </Text>
-                        {badge > 0 ? (
-                          <View style={styles.badge}>
-                            <Text style={styles.badgeText}>
-                              {badge > 99 ? "99+" : String(badge)}
-                            </Text>
+        {groups.map((group, index) => {
+          const fixed = index === 0 || collapsed;
+          const expanded =
+            fixed || (opened === null ? group.title === here : opened === group.title);
+          return (
+            <View key={group.title} style={fixed ? styles.group : null}>
+              {fixed ? null : (
+                <Pressable
+                  onPress={() => setOpened(expanded ? "" : group.title)}
+                  accessibilityRole="button"
+                  accessibilityState={{ expanded }}
+                  style={({ hovered }: { hovered?: boolean }) => [
+                    styles.item,
+                    isDrawer && styles.itemTouch,
+                    hovered && { backgroundColor: theme.quietSurface },
+                  ]}
+                >
+                  <Icon name={group.icon} size={18} color={theme.muted} />
+                  <Text style={[styles.itemText, styles.groupText]} numberOfLines={1}>
+                    {group.title}
+                  </Text>
+                  <Icon
+                    name={expanded ? "chevronUp" : "chevronDown"}
+                    size={16}
+                    color={theme.muted}
+                  />
+                </Pressable>
+              )}
+              {expanded
+                ? group.items.map((item) => {
+                    const active = item.match(pathname);
+                    const badge = item.href === "/notifications" ? unread : 0;
+                    return (
+                      <Pressable
+                        key={item.href}
+                        onPress={() => void go(item.href)}
+                        accessibilityRole="link"
+                        accessibilityState={{ selected: active }}
+                        accessibilityLabel={
+                          collapsed
+                            ? badge > 0
+                              ? `${item.label}, ${badge} sin leer`
+                              : item.label
+                            : undefined
+                        }
+                        style={({ hovered }: { hovered?: boolean }) => [
+                          styles.item,
+                          isDrawer && styles.itemTouch,
+                          collapsed && styles.itemCollapsed,
+                          !fixed && styles.itemInside,
+                          active && styles.itemActive,
+                          hovered && !active && { backgroundColor: theme.quietSurface },
+                        ]}
+                      >
+                        {fixed ? (
+                          <View>
+                            <Icon
+                              name={item.icon}
+                              size={18}
+                              color={active ? theme.action : theme.muted}
+                            />
+                            {collapsed && badge > 0 ? <View style={styles.badgeDot} /> : null}
                           </View>
                         ) : null}
-                      </>
-                    )}
-                  </Pressable>
-                );
-              })}
-          </View>
-        ))}
+                        {collapsed ? null : (
+                          <>
+                            <Text
+                              style={[styles.itemText, active && styles.itemTextActive]}
+                              numberOfLines={1}
+                            >
+                              {item.label}
+                            </Text>
+                            {badge > 0 ? (
+                              <View style={styles.badge}>
+                                <Text style={styles.badgeText}>
+                                  {badge > 99 ? "99+" : String(badge)}
+                                </Text>
+                              </View>
+                            ) : null}
+                          </>
+                        )}
+                      </Pressable>
+                    );
+                  })
+                : null}
+            </View>
+          );
+        })}
         {!collapsed && <AppVersion />}
       </ScrollView>
       <View style={styles.bottom}>
@@ -626,7 +360,7 @@ export function WebSidebar({
           )}
         </View>
         <Pressable
-          onPress={() => go("/tienda")}
+          onPress={() => void go("/tienda")}
           accessibilityRole="link"
           accessibilityLabel={collapsed ? "Comprar en AgeStyles" : undefined}
           style={[styles.item, collapsed && styles.itemCollapsed]}
@@ -637,6 +371,7 @@ export function WebSidebar({
         <Pressable
           onPress={async () => {
             onNavigate?.();
+            if (!(await mayLeave())) return;
             await logout();
             router.replace("/entrada" as Href);
           }}
@@ -757,7 +492,9 @@ const createStyles = (theme: BusinessTheme) =>
     storeName: { color: theme.text, fontSize: 15, fontWeight: "600" },
     muted: { color: theme.muted, fontSize: 12, marginTop: 2 },
     flex: { flex: 1 },
-    groups: { gap: 14, paddingVertical: 6 },
+    groupText: { flex: 1, fontWeight: "600" },
+    itemInside: { paddingLeft: 40 },
+    groups: { gap: 6, paddingVertical: 6 },
     group: { gap: 2 },
     heading: {
       color: theme.muted,

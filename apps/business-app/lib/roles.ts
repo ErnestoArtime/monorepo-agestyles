@@ -1,3 +1,5 @@
+export const ADMINISTRATION_ROLE = "role_seller_administration";
+
 /** Spanish name of a store member's role, the same everywhere in Negocio. */
 export function memberRoleLabel(
   member: { is_owner?: boolean; role_id?: string | null } | null | undefined,

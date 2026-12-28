@@ -196,12 +196,15 @@ export function ManagementPanel({
   title,
   wide,
   fullScreen = false,
+  footer,
   onClose,
   children,
 }: {
   title: string;
   wide: boolean;
   fullScreen?: boolean;
+  /** What to do next, always in sight at the bottom (AG-210). */
+  footer?: ReactNode;
   onClose: () => void;
   children: ReactNode;
 }) {
@@ -236,7 +239,19 @@ export function ManagementPanel({
             </Text>
             <Button title="Cerrar" variant="secondary" onPress={onClose} />
           </View>
-          <ScrollView>{children}</ScrollView>
+          <ScrollView style={{ flex: 1 }}>{children}</ScrollView>
+          {footer ? (
+            <View
+              style={{
+                padding: 14,
+                borderTopWidth: 1,
+                borderTopColor: theme.border,
+                backgroundColor: theme.surface,
+              }}
+            >
+              {footer}
+            </View>
+          ) : null}
         </SafeAreaView>
       </Modal>
     );
@@ -244,7 +259,7 @@ export function ManagementPanel({
 
   if (Platform.OS !== "web") {
     return (
-      <BottomSheet visible onClose={onClose} title={title}>
+      <BottomSheet visible onClose={onClose} title={title} footer={footer}>
         {children}
       </BottomSheet>
     );
@@ -266,6 +281,7 @@ export function ManagementPanel({
         .ag-management-panel[data-wide=false][data-fullscreen=true] { width: 100%; height: 100dvh; max-height: 100dvh; border-radius: 0; }
         .ag-management-panel::backdrop { background: rgba(0,0,0,.46); overflow: hidden; overscroll-behavior: contain; }
         .ag-management-panel header { position: sticky; top: 0; z-index: 2; background: ${theme.surface}; display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 12px 18px; border-bottom: 1px solid ${theme.border}; }
+        .ag-management-panel > footer { position: sticky; bottom: 0; z-index: 2; background: ${theme.surface}; padding: 12px 18px; border-top: 1px solid ${theme.border}; }
         .ag-management-panel h1 { font-size: 21px; margin: 0; overflow-wrap: anywhere; }
         .ag-management-panel button.ag-dialog-close { cursor: pointer; color: inherit; font: inherit; display: grid; place-items: center; padding: 0; width: 44px; height: 44px; flex: 0 0 44px; background: ${theme.quietSurface}; border: 0; border-radius: 14px; }
         .ag-management-panel button.ag-dialog-close:focus-visible { outline: 2px solid ${theme.action}; outline-offset: 3px; border-radius: 4px; }
@@ -283,6 +299,7 @@ export function ManagementPanel({
         </button>
       </header>
       {children}
+      {footer ? <footer>{footer}</footer> : null}
     </dialog>
   );
 }

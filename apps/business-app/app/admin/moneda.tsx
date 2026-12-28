@@ -1,10 +1,11 @@
-import { AppSwitch, Button } from "@agestyles/ui-native";
+import { AppSwitch } from "@agestyles/ui-native";
 import { useCallback, useEffect, useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import { OperationList, Section } from "../../components/operation-list";
 import { useAdmin } from "../../context/admin-context";
 import { useBusinessTheme } from "../../hooks/use-business-theme";
 import { useNotice } from "../../hooks/use-notice";
+import { useUnsaved } from "../../hooks/use-unsaved";
 import { adminError, serverMessage } from "../../lib/admin";
 
 type Response = {
@@ -27,10 +28,16 @@ export default function CurrencyAdminScreen() {
   const [error, setError] = useState("");
   const [notice, setNotice] = useNotice();
 
-  const show = useCallback((response: Response) => {
-    setData(response);
-    setAllow(response.settings.allow_store_rates);
-  }, []);
+  const unsaved = useUnsaved([allow], Boolean(data));
+  const { reset } = unsaved;
+  const show = useCallback(
+    (response: Response) => {
+      setData(response);
+      reset();
+      setAllow(response.settings.allow_store_rates);
+    },
+    [reset],
+  );
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -72,6 +79,7 @@ export default function CurrencyAdminScreen() {
       loading={loading && !data}
       error={error}
       onRefresh={() => void load()}
+      save={{ dirty: unsaved.dirty, saving, onSave: () => void save() }}
     >
       {notice ? (
         <Text accessibilityRole="alert" style={styles.notice}>
@@ -121,10 +129,6 @@ export default function CurrencyAdminScreen() {
               </View>
             </View>
           </Section>
-
-          <View style={styles.actions}>
-            <Button title="Guardar" loading={saving} onPress={() => void save()} />
-          </View>
         </>
       ) : null}
     </OperationList>

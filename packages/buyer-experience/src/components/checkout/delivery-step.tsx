@@ -2,6 +2,8 @@ import { AddressForm, DeliveryFieldError } from "./address-form";
 import type { GeoPoint } from "@agestyles/api-client/delivery";
 import { findMunicipality } from "@agestyles/api-client/havana";
 import { AppSwitch } from "@agestyles/ui-native";
+import type { Receive } from "../../lib/pickup";
+import { Icon } from "@agestyles/icons";
 import type { deliveryErrors, DeliveryField } from "../../lib/delivery-validation";
 import { addressSummary, type SavedAddress } from "../../lib/addresses";
 import { Button } from "../ui/button";
@@ -54,6 +56,10 @@ interface DeliveryStepProps {
   canSaveAddress?: boolean;
   saveAddress?: boolean;
   onSaveAddressChange?: (value: boolean) => void;
+  receive: Receive;
+  /** The ways every store of the cart offers. */
+  receiveChoices: Receive[];
+  onReceiveChange: (value: Receive) => void;
 }
 
 export function DeliveryStep({
@@ -76,7 +82,11 @@ export function DeliveryStep({
   canSaveAddress,
   saveAddress,
   onSaveAddressChange,
+  receive,
+  receiveChoices,
+  onReceiveChange,
 }: DeliveryStepProps) {
+  const pickup = receive === "pickup";
   const colorScheme = useColorScheme();
   const colors = Colors[colorScheme ?? "light"];
   const scrollViewRef = useRef<ScrollView>(null);
@@ -87,7 +97,9 @@ export function DeliveryStep({
   const shown = validationAttempt > 0;
   const problems = [
     ...(validation.emailError ? [validation.emailError] : []),
-    ...Object.values(validation.shippingErrors).map((message) => `Entrega: ${message}`),
+    ...Object.values(validation.shippingErrors).map(
+      (message) => `${pickup ? "Recogida" : "Entrega"}: ${message}`,
+    ),
     ...Object.values(validation.billingErrors).map((message) => `Facturación: ${message}`),
   ];
   useEffect(() => {
@@ -195,6 +207,49 @@ export function DeliveryStep({
             style={[styles.section, wide && styles.sectionWide]}
             onLayout={(event) => setWidth(event.nativeEvent.layout.width)}
           >
+            {receiveChoices.length > 1 ? (
+              <>
+                <Text
+                  style={[styles.sectionTitle, wide && styles.titleWide, { color: colors.text }]}
+                >
+                  ¿Cómo lo quieres recibir?
+                </Text>
+                <View accessibilityRole="radiogroup" style={styles.receive}>
+                  {(["delivery", "pickup"] as const).map((way) => {
+                    const selected = way === receive;
+                    return (
+                      <Pressable
+                        key={way}
+                        onPress={() => onReceiveChange(way)}
+                        accessibilityRole="radio"
+                        aria-checked={selected}
+                        accessibilityState={{ checked: selected }}
+                        style={[
+                          styles.way,
+                          {
+                            borderColor: selected ? colors.tint : colors.border,
+                            backgroundColor: selected ? colors.surfaceMuted : colors.cardBackground,
+                          },
+                        ]}
+                      >
+                        <Icon
+                          name={way === "pickup" ? "store" : "truck"}
+                          size={22}
+                          color={selected ? colors.tint : colors.icon}
+                        />
+                        <Text style={[styles.savedName, { color: colors.text }]}>
+                          {way === "pickup" ? "Lo recojo" : "A domicilio"}
+                        </Text>
+                      </Pressable>
+                    );
+                  })}
+                </View>
+              </>
+            ) : pickup ? (
+              <Text style={[styles.pickupOnly, { color: colors.text }]}>
+                Este pedido se recoge en la tienda: no necesitas escribir una dirección.
+              </Text>
+            ) : null}
             <Text style={[styles.sectionTitle, wide && styles.titleWide, { color: colors.text }]}>
               Información de contacto
             </Text>
@@ -240,10 +295,10 @@ export function DeliveryStep({
                 { color: colors.text, marginTop: wide ? 8 : 20 },
               ]}
             >
-              Dirección de envío
+              {pickup ? "Quién lo recoge" : "Dirección de envío"}
             </Text>
 
-            {savedAddresses.length ? (
+            {savedAddresses.length && !pickup ? (
               <View style={styles.saved} accessibilityLabel="Tus direcciones guardadas">
                 {savedAddresses.map((saved) => {
                   const selected = !writingNew && chosen?.id === saved.id;
@@ -300,8 +355,9 @@ export function DeliveryStep({
               </View>
             ) : null}
 
-            {showForm ? (
+            {showForm || pickup ? (
               <AddressForm
+                personOnly={pickup}
                 validationGroup="shipping"
                 onFieldFocus={onFieldFocus}
                 errors={shown ? validation.shippingErrors : undefined}
@@ -337,18 +393,20 @@ export function DeliveryStep({
               </View>
             ) : null}
 
-            <View style={[styles.switchContainer, wide && styles.switchWide]}>
-              <Text style={[styles.switchLabel, { color: colors.text }]}>
-                Usar misma dirección para facturación
-              </Text>
-              <AppSwitch
-                value={useSameForBilling}
-                onValueChange={onUseSameForBillingChange}
-                accessibilityLabel="Usar misma dirección para facturación"
-              />
-            </View>
+            {pickup ? null : (
+              <View style={[styles.switchContainer, wide && styles.switchWide]}>
+                <Text style={[styles.switchLabel, { color: colors.text }]}>
+                  Usar misma dirección para facturación
+                </Text>
+                <AppSwitch
+                  value={useSameForBilling}
+                  onValueChange={onUseSameForBillingChange}
+                  accessibilityLabel="Usar misma dirección para facturación"
+                />
+              </View>
+            )}
 
-            {!useSameForBilling && (
+            {!useSameForBilling && !pickup && (
               <>
                 <Text style={[styles.sectionTitle, { color: colors.text, marginTop: 20 }]}>
                   Dirección de facturación
@@ -403,6 +461,9 @@ export function DeliveryStep({
 }
 
 const styles = StyleSheet.create({
+  receive: { flexDirection: "row", gap: 10, marginBottom: 24 },
+  way: { flex: 1, minHeight: 76, borderWidth: 1.5, borderRadius: 14, padding: 12, gap: 6 },
+  pickupOnly: { fontSize: 15, lineHeight: 21, marginBottom: 20 },
   saved: { gap: 8, marginBottom: 12 },
   savedItem: { borderWidth: 1.5, borderRadius: 10, padding: 12, gap: 2 },
   savedName: { fontSize: 15, fontWeight: "600" },

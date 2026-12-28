@@ -1,7 +1,11 @@
 import type { AuthenticatedMedusaRequest, MedusaResponse } from "@medusajs/framework/http";
-import { MedusaError } from "@medusajs/framework/utils";
+import { ContainerRegistrationKeys, MedusaError } from "@medusajs/framework/utils";
 import type { ManualPaymentsService } from "@agestyles/manual-payments";
-import { orderIds, orderPaymentStates } from "../../../../lib/order-payment-states";
+import {
+  orderIds,
+  orderPaymentStates,
+  withCollectorNames,
+} from "../../../../lib/order-payment-states";
 
 type SellerRequest = AuthenticatedMedusaRequest & {
   seller_context?: { seller_id?: string };
@@ -14,6 +18,7 @@ type SellerRequest = AuthenticatedMedusaRequest & {
  * verified manual payment does not change Medusa's `payment_status`, so without this the store
  * kept reading «Autorizado» after being paid. Only this store's proofs, and only their state:
  * the buyer's reference and receipt stay with the administration.
+ * When the store itself recorded the payment it says who did it and when (AG-208).
  */
 export async function GET(req: SellerRequest, res: MedusaResponse) {
   const sellerId = req.seller_context?.seller_id;
@@ -26,6 +31,9 @@ export async function GET(req: SellerRequest, res: MedusaResponse) {
   }
   const service = req.scope.resolve<ManualPaymentsService>("agestylesManualPayments");
   res.json({
-    order_payments: await orderPaymentStates(service, orderIds(req.query.order_id), sellerId),
+    order_payments: await withCollectorNames(
+      req.scope.resolve(ContainerRegistrationKeys.QUERY) as never,
+      await orderPaymentStates(service, orderIds(req.query.order_id), sellerId),
+    ),
   });
 }

@@ -26,7 +26,7 @@ function move<T>(list: T[], index: number, delta: number) {
 }
 
 /**
- * «Secciones de mi tienda» (AG-35): the store's own categories that organise its page in
+ * «Secciones» (AG-35): the store's own categories that organise its page in
  * Tienda, without approval. Marketplace categories are requested from «Solicitar categoría».
  */
 export default function StoreSectionsScreen() {
@@ -130,33 +130,24 @@ export default function StoreSectionsScreen() {
   return (
     <OperationList
       backLabel="Más"
-      title="Secciones de mi tienda"
+      title="Secciones"
       subtitle="Agrupa tus productos como quieras en tu página de la Tienda. No necesitan aprobación."
       loading={loading}
       error={error}
       onRefresh={() => void load()}
       dirty={dirty}
+      save={canEdit ? { dirty, saving, onSave: () => void save() } : undefined}
     >
       {notice ? (
         <Text accessibilityRole="alert" style={styles.notice}>
           {notice}
         </Text>
       ) : null}
-      <View style={styles.saveBar}>
-        <Text style={styles.muted}>
-          {!canEdit
-            ? "Solo el titular o la administración de la tienda pueden cambiarlas."
-            : dirty
-              ? "Hay cambios sin guardar."
-              : "Todo guardado."}
+      {canEdit || loading ? null : (
+        <Text style={[styles.muted, styles.readOnly]}>
+          Solo el titular o la administración de la tienda pueden cambiarlas.
         </Text>
-        <Button
-          title="Guardar secciones"
-          loading={saving}
-          disabled={!dirty || !canEdit}
-          onPress={() => void save()}
-        />
-      </View>
+      )}
       <Pressable
         accessibilityRole="link"
         onPress={() => router.push("/category-requests")}
@@ -345,13 +336,7 @@ function IconButton({
 const createStyles = (theme: ReturnType<typeof useBusinessTheme>) =>
   StyleSheet.create({
     notice: { color: theme.successText, fontSize: 14, lineHeight: 20, marginBottom: 12 },
-    saveBar: {
-      flexDirection: "row",
-      alignItems: "center",
-      justifyContent: "space-between",
-      gap: 12,
-      marginBottom: 12,
-    },
+    readOnly: { marginBottom: 12 },
     hint: { flexDirection: "row", alignItems: "center", gap: 8, marginBottom: 12 },
     hintText: { color: theme.action, fontSize: 14, fontWeight: "600", flexShrink: 1 },
     pad: { padding: 14 },

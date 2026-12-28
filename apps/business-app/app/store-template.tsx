@@ -15,7 +15,6 @@ import {
   type StoreTemplate,
 } from "@agestyles/api-client/store-template";
 import { palette, storeAccents } from "@agestyles/design-tokens";
-import { Button } from "@agestyles/ui-native";
 import { Stack } from "expo-router";
 import { useCallback, useEffect, useState } from "react";
 import { Pressable, StyleSheet, Text, TextInput, View } from "react-native";
@@ -43,7 +42,7 @@ function brandColorProblem(template: StoreTemplate): string {
 }
 
 /**
- * «Diseño de mi tienda» (AG-80): the store picks one option on each of four axes and sees a
+ * «Diseño» (AG-80): the store picks one option on each of four axes and sees a
  * preview before saving. Every combination is a checked design, so there is nothing to break.
  */
 export default function StoreTemplateScreen() {
@@ -125,6 +124,7 @@ export default function StoreTemplateScreen() {
                 }}
                 style={[styles.chip, selected && styles.chipSelected]}
               >
+                {key === "accent" ? <AccentDot accent={value} color={draft.color} /> : null}
                 <Text style={styles.chipText}>{labels[value]}</Text>
               </Pressable>
             );
@@ -136,13 +136,23 @@ export default function StoreTemplateScreen() {
 
   return (
     <OperationList
-      title="Diseño de mi tienda"
+      title="Diseño"
       subtitle="Elige cómo se ve tu página para tus clientes."
       loading={loading && !saved}
       error={error}
       onRefresh={() => void load()}
+      save={
+        canEdit
+          ? {
+              dirty: changed,
+              saving,
+              onSave: () => void save(draft),
+              problem: colorProblem ? "Revisa el código del color" : undefined,
+            }
+          : undefined
+      }
     >
-      <Stack.Screen options={{ title: "Diseño de mi tienda" }} />
+      <Stack.Screen options={{ title: "Diseño" }} />
       {notice ? (
         <Text accessibilityRole="alert" style={styles.notice}>
           {notice}
@@ -204,22 +214,15 @@ export default function StoreTemplateScreen() {
               ) : null}
               {options("Cabecera", "header", HEADERS, HEADER_LABEL)}
               {canEdit ? (
-                <View style={styles.actions}>
-                  <Button
-                    title={saving ? "Guardando…" : "Guardar diseño"}
-                    disabled={saving || !changed || !!colorProblem}
-                    onPress={() => void save(draft)}
-                  />
-                  {!isDefaultTemplate(draft) ? (
-                    <Pressable
-                      accessibilityRole="button"
-                      onPress={() => setDraft(DEFAULT_TEMPLATE)}
-                      style={styles.toggle}
-                    >
-                      <Text style={styles.toggleText}>Volver al diseño original</Text>
-                    </Pressable>
-                  ) : null}
-                </View>
+                isDefaultTemplate(draft) ? null : (
+                  <Pressable
+                    accessibilityRole="button"
+                    onPress={() => setDraft(DEFAULT_TEMPLATE)}
+                    style={styles.toggle}
+                  >
+                    <Text style={styles.toggleText}>Volver al diseño original</Text>
+                  </Pressable>
+                )
               ) : (
                 <Text style={styles.hint}>
                   Solo el titular o quien gestiona la tienda puede cambiar el diseño.
@@ -230,6 +233,27 @@ export default function StoreTemplateScreen() {
         </>
       ) : null}
     </OperationList>
+  );
+}
+
+/** The color itself next to its name (AG-210): «Granate» alone says little. */
+function AccentDot({ accent, color }: { accent: string; color?: string }) {
+  const theme = useBusinessTheme();
+  let fill: string = BRAND_START;
+  if (accent !== "propio")
+    fill = storeAccents[accent as keyof typeof storeAccents][theme.scheme].action;
+  else if (/^#[0-9a-f]{6}$/i.test(color ?? "")) fill = color!;
+  return (
+    <View
+      style={{
+        width: 20,
+        height: 20,
+        borderRadius: 10,
+        borderWidth: 1,
+        borderColor: theme.border,
+        backgroundColor: fill,
+      }}
+    />
   );
 }
 
@@ -342,7 +366,9 @@ const createStyles = (theme: BusinessTheme) =>
     chips: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
     chip: {
       minHeight: 44,
-      justifyContent: "center",
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 8,
       paddingHorizontal: 14,
       borderRadius: 12,
       borderWidth: 1,
@@ -354,7 +380,6 @@ const createStyles = (theme: BusinessTheme) =>
       backgroundColor: theme.selectedSurface,
     },
     chipText: { color: theme.text, fontSize: 14 },
-    actions: { alignItems: "flex-start", gap: 4 },
     toggle: { paddingVertical: 10, paddingHorizontal: 4 },
     toggleText: { color: theme.action, fontWeight: "600", fontSize: 14 },
     colorRow: { flexDirection: "row", alignItems: "center", gap: 10 },

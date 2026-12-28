@@ -1,11 +1,14 @@
 import type { ReactNode } from "react";
-import { StatusBadge } from "@agestyles/ui-native";
-import { StyleSheet, Text, View } from "react-native";
+import { normalizeWhatsAppPhone } from "@agestyles/api-client/whatsapp";
+import { Button, StatusBadge, useToast } from "@agestyles/ui-native";
+import { Linking, StyleSheet, Text, View } from "react-native";
 import { useBusinessTheme } from "../hooks/use-business-theme";
 import { money, ORDER_STATUS, shortDate } from "../lib/admin";
 import {
+  collectionLabel,
   deliveryLines,
   isPickup,
+  orderTitle,
   orderDeliveryStatus,
   orderPaymentStatus,
   type BusinessOrder,
@@ -26,6 +29,12 @@ export function OrderDetails({
   const delivery = orderDeliveryStatus(order);
   const payment = orderPaymentStatus(order.payment_status, order.proof, order.status);
   const pickup = isPickup(order);
+  const toast = useToast();
+  const whatsapp = normalizeWhatsAppPhone(order.shipping_address?.phone);
+  const open = (url: string) =>
+    void Linking.openURL(url).catch(() =>
+      toast.show("No se pudo abrir la aplicación. El teléfono está en esta misma ficha.", "error"),
+    );
   const address = order.shipping_address;
   const name = [address?.first_name, address?.last_name].filter(Boolean).join(" ");
   const addressText = [
@@ -127,6 +136,32 @@ export function OrderDetails({
           <Row key={method.id} title={method.name ?? "Método de entrega"} />
         ))}
         {addressText && !pickup ? <Row title="Dirección de entrega" detail={addressText} /> : null}
+        {address?.phone ? (
+          <View style={styles.contact}>
+            <Button
+              title="Llamar"
+              icon="phone"
+              variant="secondary"
+              style={styles.grow}
+              onPress={() => open(`tel:${address.phone!.replace(/[^+\d]/g, "")}`)}
+            />
+            {whatsapp ? (
+              <Button
+                title="WhatsApp"
+                icon="send"
+                variant="secondary"
+                style={styles.grow}
+                onPress={() =>
+                  open(
+                    `https://wa.me/${whatsapp}?text=${encodeURIComponent(
+                      `Hola${address.first_name ? `, ${address.first_name}` : ""}. Te escribo de ${storeName ?? "la tienda"} por tu ${orderTitle(order).toLowerCase()}.`,
+                    )}`,
+                  )
+                }
+              />
+            ) : null}
+          </View>
+        ) : null}
       </Section>
       <Section title="Importes del pedido">
         {totals.map(([label, amount]) =>
@@ -134,6 +169,9 @@ export function OrderDetails({
             <Row key={label} title={label} trailing={money(amount, order.currency_code)} />
           ) : null,
         )}
+        {order.collected ? (
+          <Row title="Cobro" detail={collectionLabel(order.collected, shortDate)} />
+        ) : null}
         {totals.every(([, amount]) => amount == null) ? (
           <Row title="Sin información de importes" />
         ) : null}
@@ -158,4 +196,6 @@ const styles = StyleSheet.create({
   body: { padding: 16, gap: 4 },
   statuses: { flexDirection: "row", flexWrap: "wrap", gap: 14 },
   status: { gap: 5, alignItems: "flex-start" },
+  contact: { flexDirection: "row", gap: 10, padding: 14 },
+  grow: { flex: 1 },
 });

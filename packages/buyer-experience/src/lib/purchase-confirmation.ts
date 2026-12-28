@@ -1,11 +1,14 @@
 // A deep link alone is not evidence of a successful checkout. The local receipt supports guests
 // and remains in memory, scoped to the customer (or guest) who completed the purchase.
 type PlacedOrder = { display_id?: number | null; seller?: { id: string } | null };
+/** What the buyer owes and how they get it, for whoever has no account to look it up. */
+export type PurchaseSummary = { total: number; currency: string; pickup: boolean };
 type Receipt = {
   id: string;
   stores: number;
   customerId: string | null;
   numbers: Record<string, number>;
+  summary?: PurchaseSummary;
 };
 let receipt: Receipt | undefined;
 
@@ -22,10 +25,11 @@ export function rememberPurchase(
   stores: number,
   customerId: string | null = null,
   orders: readonly PlacedOrder[] = [],
+  summary?: PurchaseSummary,
 ) {
   receipt =
     id.trim() && Number.isSafeInteger(stores) && stores > 0
-      ? { id, stores, customerId, numbers: orderNumbers(orders) }
+      ? { id, stores, customerId, numbers: orderNumbers(orders), summary }
       : undefined;
 }
 
@@ -38,4 +42,8 @@ export function confirmedStoreCount(id: string | undefined, customerId: string |
 
 export function confirmedOrderNumbers(id: string | undefined, customerId: string | null = null) {
   return receiptOf(id, customerId)?.numbers ?? {};
+}
+
+export function confirmedSummary(id: string | undefined, customerId: string | null = null) {
+  return receiptOf(id, customerId)?.summary;
 }

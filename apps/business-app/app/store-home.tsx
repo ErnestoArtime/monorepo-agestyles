@@ -3,7 +3,7 @@ import { HomeEditor, type HomeContent, type HomeEditorData } from "../components
 import { useBusiness } from "../context/business-context";
 
 /**
- * «Portada de mi tienda» (AG-34): carousel and featured products of this store's own page in
+ * «Portada» (AG-34): carousel and featured products of this store's own page in
  * Tienda. The server only lets the owner or the store's administration change it, and only
  * with this store's products.
  */
@@ -23,7 +23,7 @@ export default function StoreHomeScreen() {
   );
   return (
     <HomeEditor
-      title="Portada de mi tienda"
+      title="Portada"
       subtitle="Carrusel y productos destacados de la página de tu tienda en la Tienda."
       emptyBanners="Sin banners, tu página muestra la portada y el logo de la tienda."
       featuredHelp="Salen en la fila «Destacados» de tu página, encima de tus productos. Solo puedes destacar productos de tu tienda; los que no tengan existencias se ocultan solos."

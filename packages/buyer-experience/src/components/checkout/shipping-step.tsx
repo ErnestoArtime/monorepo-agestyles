@@ -18,6 +18,7 @@ interface ShippingStepProps {
   currencyCode?: string;
   loading: boolean;
   summary?: React.ReactNode;
+  pickup?: boolean;
   onSelectOption: (sellerId: string, optionId: string) => void;
   onBack: () => void;
   onNext: () => void;
@@ -33,6 +34,7 @@ export function ShippingStep({
   currencyCode,
   loading,
   summary,
+  pickup,
   onSelectOption,
   onBack,
   onNext,
@@ -48,7 +50,9 @@ export function ShippingStep({
       <ScrollView style={styles.contentWrapper}>
         <View style={styles.section}>
           {summary}
-          <Text style={[styles.sectionTitle, { color: colors.text }]}>Entrega por tienda</Text>
+          <Text style={[styles.sectionTitle, { color: colors.text }]}>
+            {pickup ? "Dónde lo recoges" : "Entrega por tienda"}
+          </Text>
           {loading ? (
             <Loading />
           ) : failed ? (

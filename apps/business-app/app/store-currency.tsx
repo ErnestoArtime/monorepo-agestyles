@@ -1,4 +1,4 @@
-import { AppSwitch, Button, PillGroup } from "@agestyles/ui-native";
+import { AppSwitch, PillGroup } from "@agestyles/ui-native";
 import { Link, Stack } from "expo-router";
 import { useCallback, useEffect, useState } from "react";
 import { StyleSheet, Text, TextInput, View } from "react-native";
@@ -6,6 +6,7 @@ import { OperationList, Section } from "../components/operation-list";
 import { useBusiness } from "../context/business-context";
 import { useBusinessTheme } from "../hooks/use-business-theme";
 import { useNotice } from "../hooks/use-notice";
+import { useUnsaved } from "../hooks/use-unsaved";
 import { serverMessage } from "../lib/admin";
 
 type Settings = {
@@ -56,13 +57,19 @@ export default function StoreCurrencyScreen() {
   const [error, setError] = useState("");
   const [notice, setNotice] = useNotice();
 
-  const show = useCallback((response: Response) => {
-    setData(response);
-    setOwn(!response.settings.follow_platform);
-    setAdjust(String(response.settings.adjust_pct));
-    setRate(response.settings.cup_per_usd ? String(response.settings.cup_per_usd) : "");
-    setRounding(String(response.settings.rounding));
-  }, []);
+  const unsaved = useUnsaved([own, adjust, rate, rounding], Boolean(data));
+  const { reset } = unsaved;
+  const show = useCallback(
+    (response: Response) => {
+      setData(response);
+      reset();
+      setOwn(!response.settings.follow_platform);
+      setAdjust(String(response.settings.adjust_pct));
+      setRate(response.settings.cup_per_usd ? String(response.settings.cup_per_usd) : "");
+      setRounding(String(response.settings.rounding));
+    },
+    [reset],
+  );
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -114,6 +121,7 @@ export default function StoreCurrencyScreen() {
       loading={loading && !data}
       error={error}
       onRefresh={() => void load()}
+      save={editable ? { dirty: unsaved.dirty, saving, onSave: () => void save() } : undefined}
     >
       <Stack.Screen options={{ title: "Moneda y tasa" }} />
       {notice ? (
@@ -231,12 +239,6 @@ export default function StoreCurrencyScreen() {
               </Link>
             </View>
           </Section>
-
-          {editable ? (
-            <View style={styles.actions}>
-              <Button title="Guardar" loading={saving} onPress={() => void save()} />
-            </View>
-          ) : null}
         </>
       ) : null}
     </OperationList>

@@ -69,7 +69,7 @@ function Shell() {
       screenOptions={{
         ...(reduced ? { animation: "none" as const } : {}),
         headerShown: appHeader,
-        header: ({ options }) => <BusinessHeader title={options.title} />,
+        header: ({ options }) => <BusinessHeader title={options.title} back />,
         contentStyle: { backgroundColor: theme.background },
       }}
     >
@@ -91,20 +91,20 @@ function Shell() {
       <Stack.Screen name="category-requests" options={{ title: "Solicitar categoría" }} />
       <Stack.Screen name="commissions" options={{ title: "Comisiones" }} />
       <Stack.Screen name="purchases" options={{ title: "Compras y proveedores" }} />
-      <Stack.Screen name="store-restock" options={{ title: "Agotados y avisos" }} />
+      <Stack.Screen name="store-restock" options={{ title: "Agotados y reposición" }} />
       <Stack.Screen name="movements" options={{ title: "Movimientos" }} />
       <Stack.Screen name="product-new" options={{ title: "Nuevo producto" }} />
-      <Stack.Screen name="store-home" options={{ title: "Portada de mi tienda" }} />
+      <Stack.Screen name="store-home" options={{ title: "Portada" }} />
       <Stack.Screen name="store-info" options={{ title: "Información de la tienda" }} />
-      <Stack.Screen name="store-setup" options={{ title: "Configurar mi tienda" }} />
-      <Stack.Screen name="store-profile" options={{ title: "Perfil de la tienda" }} />
-      <Stack.Screen name="store-sections" options={{ title: "Secciones de mi tienda" }} />
-      <Stack.Screen name="store-template" options={{ title: "Diseño de mi tienda" }} />
-      <Stack.Screen name="store-subdomain" options={{ title: "Mi dirección web" }} />
+      <Stack.Screen name="store-setup" options={{ title: "Primeros pasos" }} />
+      <Stack.Screen name="store-profile" options={{ title: "Logo y descripción" }} />
+      <Stack.Screen name="store-sections" options={{ title: "Secciones" }} />
+      <Stack.Screen name="store-template" options={{ title: "Diseño" }} />
+      <Stack.Screen name="store-subdomain" options={{ title: "Dirección web" }} />
       <Stack.Screen name="my-plan" options={{ title: "Mi plan" }} />
       <Stack.Screen name="agent-sale" options={{ title: "Nuevo pedido manual" }} />
       <Stack.Screen name="notifications" options={{ title: "Notificaciones" }} />
-      <Stack.Screen name="notification-preferences" options={{ title: "Avisos" }} />
+      <Stack.Screen name="notification-preferences" options={{ title: "Preferencias de avisos" }} />
       <Stack.Screen
         name="admin"
         options={{

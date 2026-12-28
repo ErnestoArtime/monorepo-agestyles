@@ -276,28 +276,18 @@ export function HomeEditor({
       empty=""
       isEmpty={false}
       onRefresh={() => void load()}
-      dirty={dirty}
+      save={canEdit ? { dirty, saving, onSave: () => void save() } : undefined}
     >
       {notice ? (
         <Text accessibilityRole="alert" style={styles.notice}>
           {notice}
         </Text>
       ) : null}
-      <View style={styles.saveBar}>
-        <Text style={styles.muted}>
-          {!canEdit
-            ? "Solo el titular o la administración de la tienda pueden cambiarla."
-            : dirty
-              ? "Hay cambios sin guardar."
-              : "Todo guardado."}
+      {canEdit || loading ? null : (
+        <Text style={[styles.muted, { marginBottom: 12 }]}>
+          Solo el titular o la administración de la tienda pueden cambiarla.
         </Text>
-        <Button
-          title="Guardar portada"
-          loading={saving}
-          disabled={!dirty || !canEdit}
-          onPress={() => void save()}
-        />
-      </View>
+      )}
 
       <Section title={`Banners (${content.banners.length}/${MAX_BANNERS})`}>
         {content.banners.length ? null : (

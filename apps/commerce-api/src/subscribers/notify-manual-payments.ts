@@ -10,7 +10,7 @@ import {
   withNotificationRetries,
 } from "../lib/notifications";
 
-type PaymentEvent = { payment_id: string; order_id: string };
+type PaymentEvent = { payment_id: string; order_id: string; by_store?: boolean };
 
 /**
  * Proof submitted → the administration verifies it and the store is told; verified or
@@ -39,13 +39,15 @@ async function notifyManualPayments({ event, container }: SubscriberArgs<Payment
     return;
   }
 
+  // The store recorded it itself (AG-208): nobody verified a proof.
+  const byStore = event.data.by_store ? "1" : null;
   const verified = event.name === AGESTYLES_EVENTS.PAYMENT_VERIFIED;
   if (sellerId) {
     // The store learns whether it can prepare the order.
     await notifySellerMembers(container, {
       event_code: verified ? "seller_payment_verified" : "seller_payment_rejected",
       seller_id: sellerId,
-      params: { store, order_id: orderId },
+      params: { store, order_id: orderId, by_store: byStore },
       key: [event.name, paymentId, "seller"],
     });
   }
@@ -54,7 +56,7 @@ async function notifyManualPayments({ event, container }: SubscriberArgs<Payment
   await notifyCustomer(container, {
     event_code: verified ? "payment_verified" : "payment_rejected",
     customer_id: customerId,
-    params: { store, order_id: orderId },
+    params: { store, order_id: orderId, by_store: byStore },
     key: [event.name, paymentId],
   });
 }

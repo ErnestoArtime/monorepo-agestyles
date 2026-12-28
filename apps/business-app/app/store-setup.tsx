@@ -25,12 +25,12 @@ export default function StoreSetupScreen() {
   const { seller, member, ready, loading: sessionLoading } = useBusiness();
 
   if (!ready || sessionLoading || (seller && !member)) {
-    return <OperationList title="Configurar mi tienda" subtitle="" loading error="" />;
+    return <OperationList title="Primeros pasos" subtitle="" loading error="" />;
   }
   if (!seller || !member?.is_owner) {
     return (
       <OperationList
-        title="Configurar mi tienda"
+        title="Primeros pasos"
         subtitle=""
         loading={false}
         error="Selecciona una tienda de la que seas titular para abrir el asistente."
@@ -91,7 +91,7 @@ function StoreChecklist({ sellerId, name }: { sellerId: string; name: string }) 
 
   const steps: Step[] = [
     {
-      title: "Perfil de la tienda",
+      title: "Logo y descripción",
       detail: profile?.description?.trim()
         ? "Tu descripción ya está guardada."
         : "Describe qué vendes y añade tu logo si lo tienes.",
@@ -131,7 +131,7 @@ function StoreChecklist({ sellerId, name }: { sellerId: string; name: string }) 
 
   return (
     <OperationList
-      title="Configurar mi tienda"
+      title="Primeros pasos"
       subtitle=""
       loading={loading}
       error=""

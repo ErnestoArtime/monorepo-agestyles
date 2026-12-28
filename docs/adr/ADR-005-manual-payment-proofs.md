@@ -37,3 +37,7 @@ Faking this in `order.metadata` was rejected: the review lifecycle needs status 
 - `packages/manual-payments/test/manual-payments.test.ts`: input bounds, method/currency/amount rules, exact reconciliation and within-order rules.
 - `apps/commerce-api/src/scripts/verify-manual-payments.ts`: deposit accepted, over-total and wrong-currency rejected, foreign order hidden, duplicate pending rejected, rejection requires a reason, resubmit after rejection, verification matches the order, verify idempotent, verified cannot be rejected.
 - `pnpm typecheck`: 11/11 projects.
+
+## Amendment, 28 December 2026 (AG-208)
+
+Ernesto decided that a store records on its own that it was paid for an online order. `POST /vendor/agestyles/orders/:id/collect` (orders: edit or manage) creates the payment for the whole order already verified, or verifies the buyer's pending proof when its amount matches. `reviewed_by` keeps the team member (`mem_…`) and both the store and the administration see who did it, how and when. Decision 7 still holds for the administration's own review; the consequence «the only place where money is confirmed» no longer does. Everything after it (sales agent commission, notices) follows `PAYMENT_VERIFIED` as before.

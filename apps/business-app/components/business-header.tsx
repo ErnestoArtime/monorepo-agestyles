@@ -1,8 +1,8 @@
 import { NotificationBell, NotificationsProvider } from "@agestyles/features-notifications";
 import { Icon } from "@agestyles/icons";
-import { usePathname, useRouter } from "expo-router";
+import { usePathname, useRouter, type Href } from "expo-router";
 import { useMemo, type ReactNode } from "react";
-import { Platform, StyleSheet, Text, View } from "react-native";
+import { Platform, Pressable, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useAdmin } from "../context/admin-context";
 import { useBusiness } from "../context/business-context";
@@ -18,10 +18,13 @@ import { MenuButton } from "./mobile-menu";
 export function BusinessHeader({
   title,
   zone = "store",
+  back = false,
   children,
 }: {
   title?: string;
   zone?: "store" | "admin";
+  /** Pages opened from another one: an arrow to return, and the menu moves to the right (AG-210). */
+  back?: boolean;
   children?: ReactNode;
 }) {
   const theme = useBusinessTheme();
@@ -32,6 +35,7 @@ export function BusinessHeader({
   const fetcher = useMemo(() => toFetcher(adminRequest), [adminRequest]);
   const { top, left, right } = useSafeAreaInsets();
   const inAdmin = zone === "admin";
+  const home = (inAdmin ? "/admin/tiendas" : "/(tabs)") as Href;
   const ink = inAdmin ? ADMIN_BAR.text : theme.text;
   // With a single store and nothing else to confuse it with, its name would only add noise.
   const place = inAdmin
@@ -52,7 +56,19 @@ export function BusinessHeader({
       <View
         style={[styles.row, { borderBottomColor: inAdmin ? ADMIN_BAR.background : theme.border }]}
       >
-        <MenuButton color={ink} />
+        {back ? (
+          <Pressable
+            onPress={() => (router.canGoBack() ? router.back() : router.replace(home))}
+            accessibilityRole="button"
+            accessibilityLabel="Volver"
+            hitSlop={6}
+            style={({ pressed }) => [styles.back, pressed && { opacity: 0.6 }]}
+          >
+            <Icon name="arrowLeft" size={24} color={ink} />
+          </Pressable>
+        ) : (
+          <MenuButton color={ink} />
+        )}
         <View style={styles.copy}>
           {place ? (
             <View style={styles.place}>
@@ -83,6 +99,7 @@ export function BusinessHeader({
             <NotificationBell ink={ink} onPress={() => router.navigate("/notifications")} />
           )}
         </View>
+        {back ? <MenuButton color={ink} /> : null}
       </View>
     </View>
   );
@@ -99,5 +116,6 @@ const styles = StyleSheet.create({
   place: { flexDirection: "row", alignItems: "center", gap: 5 },
   placeText: { flexShrink: 1, fontSize: 12, fontWeight: "600" },
   title: { fontSize: 20, fontWeight: "600" },
+  back: { height: 48, width: 48, alignItems: "center", justifyContent: "center", marginLeft: 4 },
   bell: { width: 56, alignItems: "center" },
 });

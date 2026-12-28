@@ -87,7 +87,7 @@ export default function OverviewScreen() {
   const codes = data ? [...new Set([...currencies, ...Object.keys(data.revenue.previous)])] : [];
   return (
     <OperationList
-      title="Resumen del marketplace"
+      title="Resumen"
       subtitle="Ventas, pedidos y tiendas de toda la plataforma."
       loading={loading && !data}
       skeleton="stats"

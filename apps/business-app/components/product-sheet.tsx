@@ -266,6 +266,8 @@ export function ProductSheet({
                 />
               </View>
             </View>
+          ) : canEdit && !pending ? (
+            <Button title="Editar producto" icon="edit" onPress={begin} />
           ) : undefined
         }
       >
@@ -299,7 +301,7 @@ export function ProductSheet({
             <View style={styles.pending}>
               <Icon name="info" size={18} color={theme.warning} />
               <Text style={[styles.text, styles.flex]}>
-                Aún no se vende: pulsa el lápiz y pon el precio y las existencias.
+                Aún no se vende: pulsa «Editar producto» y pon el precio y las existencias.
               </Text>
             </View>
           ) : null}

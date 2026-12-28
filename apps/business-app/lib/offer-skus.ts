@@ -10,6 +10,7 @@ type Offer = {
   variant_id?: string | null;
   product_id?: string | null;
   product_variant?: { id?: string | null } | null;
+  inventory_quantity?: number | null;
   calculated_price?: { calculated_amount: number; currency_code: string } | null;
 };
 
@@ -31,18 +32,29 @@ export async function loadOfferSkus(
 export async function loadOfferIndex(
   request: Request,
   sellerId: string,
-): Promise<{ skus: Map<string, string>; prices: Map<string, OfferPrice> }> {
+): Promise<{
+  skus: Map<string, string>;
+  prices: Map<string, OfferPrice>;
+  /** Units left of each product, adding its variants. */
+  stock: Map<string, number>;
+}> {
   const { regions } = await request<{ regions: { id: string }[] }>("/store/regions");
   const skus = new Map<string, string>();
   const prices = new Map<string, OfferPrice>();
+  const stock = new Map<string, number>();
   const limit = 100;
   for (let offset = 0; offset < 5000; offset += limit) {
     const page = await request<{ offers?: Offer[]; count?: number }>(
-      `/store/offers?limit=${limit}&offset=${offset}&region_id=${regions[0]?.id ?? ""}&seller_id=${sellerId}`,
+      `/store/offers?limit=${limit}&offset=${offset}&region_id=${regions[0]?.id ?? ""}&seller_id=${sellerId}&fields=%2Binventory_quantity`,
     );
     for (const offer of page.offers ?? []) {
       const variantId = offer.variant_id ?? offer.product_variant?.id;
       if (variantId && offer.sku && !skus.has(variantId)) skus.set(variantId, offer.sku);
+      if (offer.product_id && offer.inventory_quantity != null)
+        stock.set(
+          offer.product_id,
+          (stock.get(offer.product_id) ?? 0) + Math.max(0, Number(offer.inventory_quantity)),
+        );
       const price = offer.calculated_price;
       const amount = Number(price?.calculated_amount);
       if (offer.product_id && price && Number.isFinite(amount)) {
@@ -60,7 +72,7 @@ export async function loadOfferIndex(
     }
     if (!page.offers?.length || offset + limit >= (page.count ?? 0)) break;
   }
-  return { skus, prices };
+  return { skus, prices, stock };
 }
 
 /** Fills empty variant SKUs from the offers map (does not overwrite real variant SKUs). */
