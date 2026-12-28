@@ -38,7 +38,7 @@ Estados: `pendiente` · `en curso` · `bloqueada` · `hecha · revisión pendien
 
 | ID | Tarea | Responsable | Estado | Siguiente paso |
 |---|---|---|---|---|
-| AG-232 | Marcas en fichas y preparación local de jeans con tallas MX | codex | en curso (28 dic 2026 UTC) | Negocio, selector de marcas y preparación de catálogo sin publicar. |
+| AG-232 | Marcas en fichas y preparación local de jeans con tallas MX | codex | hecha · revisión pendiente (28 dic 2026 UTC) | `2a01e6a` · CI 52324983048 correcta. 12 fichas provisionales, 23 fotos. Sin desplegar ni importar. |
 | AG-231 | Selección de datos conocidos en Administración | codex | hecha · revisión pendiente (28 dic 2026 UTC) | `8d9dea6` · 79 pruebas, tipos, lint, exportación web, 7 pantallas y CI 52315173253 correctas. Sin desplegar. |
 | AG-230 | La tienda decide si el comprador ve cuándo termina la rebaja; plan Emprendedor a 300 productos | claude | hecha · revisión pendiente (28 dic 2026 UTC) | `1587a4f` · CI 52313946319 correcta. Los 300 productos ya están en producción; el interruptor, sin desplegar. |
 | AG-229 | Publicar AG-219 a AG-228: API, migraciones, pasarelas, webs, planes y apps | claude | hecha · revisión pendiente (28 dic 2026 UTC) | API de `c2348c5`, resto de `5b6c255`. Tienda 1.7.1 por OTA y Negocio 1.6.4 (21) en Descargas. Falta verlo en el teléfono de Ernesto (AG-174). **Codex:** ya puedes volver a publicar. |
@@ -188,6 +188,7 @@ Estados: `pendiente` · `en curso` · `bloqueada` · `hecha · revisión pendien
 
 | ID | Prioridad | Tarea | Responsable | Depende de | Notas |
 |---|---|---|---|---|---|
+| AG-233 | P2 | Completar variantes y recuento de jeans | codex | AG-232 · Decide usuario | Asociar la etiqueta MX 31 a su modelo, verificar el 2 anotado y la trasera de AS-J-011. |
 | AG-204 | P1 | Validar la recepción de una devolución con stock y saldo de gestor en un laboratorio aislado | codex | AG-192 | Probar devolución parcial con retiro previo y un fallo de liquidación. No usar ventas reales. |
 | AG-205 | P2 | Decidir si una tienda puede declarar un cobro en mano de un pedido en línea | decidida: lo marca la tienda (28 dic 2026) | AG-193 | ADR-005 reserva la confirmación a Administración. Hoy puede declararlo el comprador sin foto. |
 | AG-206 | P2 | Verificar el límite de cupón por cliente en dos carritos simultáneos | codex | AG-193 | El bloqueo por carrito no cubre dos carritos distintos. Probar concurrencia por comprador y promoción. |
@@ -264,6 +265,7 @@ Estados: `pendiente` · `en curso` · `bloqueada` · `hecha · revisión pendien
 |---|---|---|---|
 | AG-219 · Sesión móvil | Codex | Claude | Revisar rotación, revocación y bloqueo en `f2336a8` y `43ee304`. |
 | AG-222 · Tallas | Codex | Claude | Revisar opciones exclusivas de productos históricos en `e4136c0`. |
+| AG-232 · Marcas | Codex | Claude | Verificar permisos de altas en lista global, ficha exclusiva, pasarela y aplicación de `2a01e6a`. |
 | AG-231 · Administración | Codex | Claude | Revisar formularios, selección explícita de roles y devoluciones en `8d9dea6`. |
 | AG-216 · Portadas | Codex | Claude | Revisar las 11 galerías y la vista previa de estudio en `3410574`. |
 | AG-217 · Avisos en CI | Codex | Claude | Revisar el aislamiento de las alertas de stock en `c04d444`. |

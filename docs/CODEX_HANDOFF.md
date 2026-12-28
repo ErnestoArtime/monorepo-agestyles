@@ -3729,3 +3729,11 @@ Pasaron `node --test apps/business-app/test/*.test.mjs` (79), ESLint de los arch
   volver a enseñar, terminar) y con las dos webs construidas, en claro y oscuro. **Sin desplegar.** Orden: API, webs y OTA.
 - En producción solo cambió `store.metadata.agestyles_plans`: Emprendedor y Prueba pasan de 500 a 300 productos. Ninguna tienda
   tenía plan asignado. Valor anterior en `~/.local/share/agestyles-deploy/ag229/plans.300.txt`.
+
+## 28 dic 2026 UTC · AG-232 · Marcas y preparación de jeans
+
+Reserva `6724c15`, código `2a01e6a`. Negocio lee la lista global activa completa con búsqueda y paginación visual en alta y edición. Mercur 2.4.1 mediante query.graph, createProductAttributeValuesWorkflow y updateProductAttributesOnProductWorkflow. Alta inmediata de marcas con bloqueo, solo titular con gestión de productos. Requiere Marcas activadas en Codificadores. Edición solo para el titular con gestión en fichas exclusivas sin revisión pendiente. Revisar esta política antes de desplegar API, pasarela de vendedores y Negocio. Sin migración, despliegue ni escrituras en producción.
+
+Pasaron Prettier, ESLint, 82 pruebas de Negocio y marcas, prueba de pasarela y export web. El TypeScript 6.0.3 local de la API señaló 13 errores en archivos ajenos de devoluciones y middleware. Pasaron ambas aplicaciones con el TypeScript 5.9.3 del repositorio y la [CI completa](https://github.com/ErnestoArtime/monorepo-agestyles/actions/runs/52324983048). Chromium a 390 px con datos simulados eligió la marca 41, añadió Lefties en alta y edición y envió solo brand_value_id al editar. Sin pruebas en dispositivo físico.
+
+Drive Jeans, 37 JPG en `~/.local/share/agestyles-inventory/jeans-232`. Mismo ISNet y composición de AG-216 en contenedor aislado sin red, modelo montado en solo lectura. 23 vistas de 1200 px, 14 fotos de etiquetas y anotaciones. Entregables privados fuera de Git en `../age-revision-232/jeans.{html,pdf,csv,zip}`. Se comprobaron 37 fotos sin JS en 360 y 1280 px, PDF de cuatro páginas e integridad ZIP. Referencias provisionales, sin precios ni cantidades. La etiqueta 025106 es otra talla de un modelo repetido según Ernesto. Queda en variantes-pendientes.csv sin sumar inventario, pendiente de identificar el modelo (AG-233).
