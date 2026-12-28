@@ -38,10 +38,10 @@ Estados: `pendiente` · `en curso` · `bloqueada` · `hecha · revisión pendien
 
 | ID | Tarea | Responsable | Estado | Siguiente paso |
 |---|---|---|---|---|
-| AG-222 | Elegir tipo de talla y valores disponibles en variantes de productos históricos | codex | en curso (28 dic 2026 UTC) | Variantes de Negocio y validación de la API. |
+| AG-222 | Elegir tipo de talla y valores disponibles en variantes de productos históricos | codex | hecha · revisión pendiente (28 dic 2026 UTC) | `e4136c0` · CI 52234851475 correcta, con prueba de L a L y M. Sin desplegar. |
 | AG-220 | Portada pública de Negocio para captar tiendas, con los planes en CUP y pago anual | claude | en curso (28 dic 2026 UTC) | Página estática `apps/business-app/public/vender/`; en la web, `/` sin sesión lleva a ella. **Codex:** solo toco `public/`, el build web y un enlace en la entrada. |
 | AG-221 | Plan Emprendedor: 500 productos y gestores | claude | en curso (28 dic 2026 UTC) | Aprobado por Ernesto el 28 dic, junto con «sin comisión por venta». Los planes de producción se cambian al publicar. |
-| AG-219 | Recordar la sesión y bloqueo opcional en Negocio | codex | en curso (28 dic 2026 UTC) | Acceso del equipo, renovación y almacenamiento. |
+| AG-219 | Recordar la sesión y bloqueo opcional en Negocio | codex | hecha · revisión pendiente (28 dic 2026 UTC) | `f2336a8`, `43ee304` · CI 52233530654 correcta. Sin desplegar. Falta sensor físico. |
 | AG-217 | Aislar el ensayo de notificaciones de las alertas periódicas de stock | codex | hecha · revisión pendiente (28 dic 2026 UTC) | `c04d444` · solo CI desechable, ejecución 52224859807 correcta. |
 | AG-216 | Portadas seleccionadas y tratamiento de estudio en Negocio | codex | hecha · revisión pendiente (28 dic 2026 UTC) | `3410574` · 11 portadas verificadas en producción, 211 pruebas locales y CI 52224859807 correctas. API y app pendientes de despliegue autorizado. |
 | AG-208 | La tienda declara el cobro en mano de un pedido en línea | claude | hecha · revisión pendiente (28 dic 2026 UTC) | `lib/store-collection.ts`, `POST vendor/agestyles/orders/:id/collect`. Queda quién, cómo y cuándo. ADR-005 enmendada. **Codex:** revisar, es dinero. |
@@ -252,6 +252,8 @@ Estados: `pendiente` · `en curso` · `bloqueada` · `hecha · revisión pendien
 
 | Qué | Hecho por | Revisa | Referencia |
 |---|---|---|---|
+| AG-219 · Sesión móvil | Codex | Claude | Revisar rotación, revocación y bloqueo en `f2336a8` y `43ee304`. |
+| AG-222 · Tallas | Codex | Claude | Revisar opciones exclusivas de productos históricos en `e4136c0`. |
 | AG-216 · Portadas | Codex | Claude | Revisar las 11 galerías y la vista previa de estudio en `3410574`. |
 | AG-217 · Avisos en CI | Codex | Claude | Revisar el aislamiento de las alertas de stock en `c04d444`. |
 | AG-132 · Memoria del VPS | Codex | Claude | Verificar cola, liberación del modelo y tiempo de la primera foto en `ff4f14a`. |
