@@ -1,5 +1,8 @@
+import { ChoiceEditor, Suggestions } from "./admin-choices";
+import { chosen, emptyChoices, type Choices } from "../lib/admin-choices";
+import { activeValues, isGlobal, type Attribute } from "../lib/codifiers";
 import { AppSwitch, BottomSheet, Button, PillGroup, StatusBadge } from "@agestyles/ui-native";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState, useRef } from "react";
 import { StyleSheet, Text, TextInput, View } from "react-native";
 import { useAdmin } from "../context/admin-context";
 import { useBusinessTheme } from "../hooks/use-business-theme";
@@ -9,14 +12,14 @@ import { Row, Section } from "./operation-list";
 
 type FieldType = "text" | "number" | "boolean" | "select" | "multiselect";
 
-/** The editable shape of a family field; `options` is a comma separated text while typing. */
+/** The editable shape of a family field. */
 export type FieldDraft = {
   key: string;
   type: FieldType;
   required: boolean;
   comparable: boolean;
   filterable: boolean;
-  options: string;
+  options: Choices;
   unit: string;
 };
 
@@ -59,7 +62,7 @@ const emptyField = (): FieldDraft => ({
   required: false,
   comparable: true,
   filterable: false,
-  options: "",
+  options: emptyChoices(),
   unit: "",
 });
 
@@ -69,7 +72,7 @@ export const draftFromField = (field: FamilyField): FieldDraft => ({
   required: field.required,
   comparable: field.comparable !== false,
   filterable: field.filterable === true,
-  options: field.options.join(", "),
+  options: { values: field.options, pending: "" },
   unit: field.unit_symbol ?? field.unit ?? "",
 });
 
@@ -81,16 +84,16 @@ export function fieldsFromDrafts(
   for (const draft of drafts) {
     const key = draft.key.trim();
     if (!key) return { error: "Cada característica necesita un nombre." };
-    const options = draft.options
-      .split(",")
-      .map((option) => option.trim())
-      .filter(Boolean);
+    const handle = handleFrom(key).replace(/^[^a-z]+/, "a$&");
+    if (fields.some((field) => field.attribute_handle === handle))
+      return { error: "Ya hay otra característica con ese nombre." };
+    const options = chosen(draft.options);
     if ((draft.type === "select" || draft.type === "multiselect") && !options.length) {
-      return { error: `«${key}» necesita al menos una opción separada por comas.` };
+      return { error: `«${key}» necesita al menos una opción.` };
     }
     const unit = draft.type === "number" ? handleFrom(draft.unit).replace(/-/g, "_") : "";
     fields.push({
-      attribute_handle: handleFrom(key).replace(/^[^a-z]+/, "a$&"),
+      attribute_handle: handle,
       key,
       type: draft.type,
       required: draft.required,
@@ -113,10 +116,12 @@ export function fieldsFromDrafts(
  * family publishes a new version; products keep the version they were saved with.
  */
 export function FamiliesTab({
+  attributes,
   categories,
   onDone,
   onFail,
 }: {
+  attributes: Attribute[];
   categories: CategoryNode[];
   onDone: (notice: string) => Promise<void>;
   onFail: (cause: unknown, fallback: string) => void;
@@ -126,6 +131,8 @@ export function FamiliesTab({
   const { adminRequest } = useAdmin();
   const [families, setFamilies] = useState<Family[]>([]);
   const [selected, setSelected] = useState<string | null>(null);
+  const latest = useRef(0);
+  const [loaded, setLoaded] = useState(false);
   const [versions, setVersions] = useState<Version[]>([]);
   const [creating, setCreating] = useState(false);
   const [categoryId, setCategoryId] = useState<string | null>(null);
@@ -150,6 +157,8 @@ export function FamiliesTab({
 
   const open = useCallback(
     async (family: Family) => {
+      const requestId = ++latest.current;
+      setLoaded(false);
       setSelected(family.id);
       setVersions([]);
       setEditing(false);
@@ -158,9 +167,14 @@ export function FamiliesTab({
         const result = await adminRequest<{ versions: Version[] }>(
           `/admin/catalog-families/${family.id}`,
         );
+        if (requestId !== latest.current) return;
         setVersions(result.versions ?? []);
+        setLoaded(true);
       } catch (cause) {
-        onFail(cause, "No se pudo abrir la familia.");
+        if (requestId === latest.current) {
+          setSelected(null);
+          onFail(cause, "No se pudo abrir la familia.");
+        }
       }
     },
     [adminRequest, onFail],
@@ -245,6 +259,13 @@ export function FamiliesTab({
   const patch = (index: number, change: Partial<FieldDraft>) =>
     setDrafts((current) => current.map((item, i) => (i === index ? { ...item, ...change } : item)));
 
+  const available = attributes.filter(
+    (a) =>
+      isGlobal(a) &&
+      a.is_active !== false &&
+      activeValues(a).length &&
+      ["single_select", "multi_select"].includes(a.type),
+  );
   const editor = (
     <View style={styles.fields}>
       {drafts.map((draft, index) => (
@@ -257,6 +278,22 @@ export function FamiliesTab({
             accessibilityLabel={`Nombre de la característica ${index + 1}`}
             style={styles.input}
           />
+          {!draft.key && !chosen(draft.options).length ? (
+            <Suggestions
+              label="Usar lista"
+              items={available
+                .filter((a) => !drafts.some((d) => handleFrom(d.key) === handleFrom(a.name)))
+                .map((a) => a.name)}
+              select={(key) => {
+                const attr = available.find((a) => a.name === key)!;
+                patch(index, {
+                  key,
+                  type: attr.type === "multi_select" ? "multiselect" : "select",
+                  options: { values: [], pending: "" },
+                });
+              }}
+            />
+          ) : null}
           <PillGroup
             accessibilityLabel="Tipo de dato"
             value={draft.type}
@@ -264,24 +301,31 @@ export function FamiliesTab({
             options={TYPE_OPTIONS}
           />
           {draft.type === "select" || draft.type === "multiselect" ? (
-            <TextInput
+            <ChoiceEditor
+              label="Opciones"
               value={draft.options}
-              onChangeText={(options) => patch(index, { options })}
-              placeholder="Opciones separadas por comas"
-              placeholderTextColor={theme.muted}
-              accessibilityLabel="Opciones"
-              style={styles.input}
+              suggestions={available
+                .filter((a) => handleFrom(a.name) === handleFrom(draft.key))
+                .flatMap((a) => activeValues(a).map((v) => v.name))}
+              onChange={(options) => patch(index, { options })}
             />
           ) : null}
           {draft.type === "number" ? (
-            <TextInput
-              value={draft.unit}
-              onChangeText={(unit) => patch(index, { unit })}
-              placeholder="Unidad (V, mm, kg…)"
-              placeholderTextColor={theme.muted}
-              accessibilityLabel="Unidad"
-              style={styles.input}
-            />
+            <>
+              <TextInput
+                value={draft.unit}
+                onChangeText={(unit) => patch(index, { unit })}
+                placeholder="Unidad (V, mm, kg…)"
+                placeholderTextColor={theme.muted}
+                accessibilityLabel="Unidad"
+                style={styles.input}
+              />
+              <Suggestions
+                label="Usar unidad"
+                items={["mm", "cm", "m", "g", "kg", "ml", "L", "V", "W", "GB"]}
+                select={(unit) => patch(index, { unit })}
+              />
+            </>
           ) : null}
           <View style={styles.switches}>
             <Toggle
@@ -336,6 +380,8 @@ export function FamiliesTab({
           title="Nueva familia"
           icon="plus"
           onPress={() => {
+            setCategoryId(null);
+            setName("");
             setDrafts([emptyField()]);
             setFormError("");
             setCreating(true);
@@ -409,7 +455,12 @@ export function FamiliesTab({
               />
             </>
           ) : (
-            <Button title="Editar características" style={styles.grow} onPress={startEditing} />
+            <Button
+              disabled={!loaded}
+              title="Editar características"
+              style={styles.grow}
+              onPress={startEditing}
+            />
           )
         }
       >

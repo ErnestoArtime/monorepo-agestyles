@@ -1,8 +1,9 @@
+import { Suggestions } from "../../components/admin-choices";
 import { mediaVariant } from "@agestyles/api-client/media";
 import { useNotice } from "../../hooks/use-notice";
 import { BottomSheet, Button } from "@agestyles/ui-native";
 import { Icon } from "@agestyles/icons";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState, useRef } from "react";
 import { Image, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import { OperationList, Section } from "../../components/operation-list";
 import { useAdmin } from "../../context/admin-context";
@@ -74,20 +75,27 @@ export default function AdminReviewScreen() {
     void load();
   }, [load]);
 
+  const latest = useRef(0);
   async function open(change: ProductChange) {
+    const version = ++latest.current;
     setChosen(change);
     setDetail(null);
     setDetailError("");
     setDeclining(false);
     setNote("");
     try {
-      setDetail(await adminRequest<ChangeDetail>(`/admin/agestyles/product-changes/${change.id}`));
+      const response = await adminRequest<ChangeDetail>(
+        `/admin/agestyles/product-changes/${change.id}`,
+      );
+      if (latest.current === version) setDetail(response);
     } catch (cause) {
-      setDetailError(adminError(cause, "No se pudo ver qué cambia. Vuelve a intentarlo."));
+      if (version === latest.current)
+        setDetailError(adminError(cause, "No se pudo ver qué cambia. Vuelve a intentarlo."));
     }
   }
 
   async function decide(change: ProductChange, decision: "approve" | "reject") {
+    if (busy || !detail) return;
     if (decision === "reject" && !note.trim()) {
       setDetailError("Escribe por qué no se aprueba: la tienda lo leerá.");
       return;
@@ -97,7 +105,7 @@ export default function AdminReviewScreen() {
     try {
       await adminRequest(`/admin/agestyles/product-changes/${change.id}`, "POST", {
         decision,
-        reason: note.trim(),
+        reason: decision === "reject" ? note.trim() : "",
       });
       setChosen(null);
       setNotice(
@@ -165,7 +173,12 @@ export default function AdminReviewScreen() {
       ) : null}
       <BottomSheet
         visible={!!chosen}
-        onClose={() => setChosen(null)}
+        onClose={() => {
+          if (!busy) {
+            latest.current++;
+            setChosen(null);
+          }
+        }}
         title={chosen?.product_title ?? "Solicitud"}
         footer={
           chosen ? (
@@ -175,7 +188,11 @@ export default function AdminReviewScreen() {
                   title="Volver"
                   variant="secondary"
                   style={styles.grow}
-                  onPress={() => setDeclining(false)}
+                  disabled={!!busy}
+                  onPress={() => {
+                    setNote("");
+                    setDeclining(false);
+                  }}
                 />
                 <Button
                   title="Rechazar"
@@ -190,7 +207,7 @@ export default function AdminReviewScreen() {
                 <Button
                   title="Rechazar"
                   variant="secondary"
-                  disabled={!!busy}
+                  disabled={!!busy || !detail}
                   style={styles.grow}
                   onPress={() => setDeclining(true)}
                 />
@@ -216,6 +233,18 @@ export default function AdminReviewScreen() {
               <Text accessibilityRole="alert" style={styles.danger}>
                 {detailError}
               </Text>
+            ) : null}
+            {declining && !note ? (
+              <Suggestions
+                label="Motivo"
+                disabled={!!busy}
+                items={[
+                  "Faltan fotos del producto",
+                  "Revisa la descripción",
+                  "Revisa las variantes",
+                ]}
+                select={setNote}
+              />
             ) : null}
             {declining ? (
               <TextInput

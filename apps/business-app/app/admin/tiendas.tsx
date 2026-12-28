@@ -1,10 +1,12 @@
+import { DirectorySuggestions } from "../../components/admin-choices";
+import { inviteIssue, type DirectoryEntry } from "../../lib/admin-choices";
 import { StoreAvatar } from "../../components/store-avatar";
 import { ManagementPanel, ResponsiveManagementList } from "../../components/management-list";
 import { useNotice } from "../../hooks/use-notice";
 import { useResponsive } from "../../hooks/use-responsive";
 import { useRouter, type Href } from "expo-router";
 import { Button, Card, PillGroup, SearchField, StatusBadge } from "@agestyles/ui-native";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState, useRef } from "react";
 import { StyleSheet, Text, TextInput, View, useWindowDimensions } from "react-native";
 import { CardGrid } from "../../components/card-grid";
 import { OperationList } from "../../components/operation-list";
@@ -96,7 +98,21 @@ export default function AdminStoresScreen() {
   const [members, setMembers] = useState<StoreMember[]>([]);
   const [action, setAction] = useState<{ store: Store; kind: Lifecycle } | null>(null);
   const [inviteEmail, setInviteEmail] = useState("");
-  const [inviteRole, setInviteRole] = useState(STORE_ROLES[0].value);
+  const [inviteRole, setInviteRole] = useState<string | null>(null);
+  const [directory, setDirectory] = useState<DirectoryEntry[] | null>(null);
+  const [teamState, setTeamState] = useState<"loading" | "ready" | "failed">("loading");
+  const currentTeam = useRef(0);
+  const teamEmails = members.map((m) => m.member?.email ?? "");
+  async function suggestPeople() {
+    if (directory !== null) return;
+    setDirectory([]);
+    try {
+      const result = await adminRequest<{ people: DirectoryEntry[] }>("/admin/agestyles/people");
+      setDirectory(result.people);
+    } catch {
+      setDirectory(null);
+    }
+  }
   const [busy, setBusy] = useState(false);
   const [reason, setReason] = useState("");
   useEffect(() => setReason(""), [action]);
@@ -122,14 +138,23 @@ export default function AdminStoresScreen() {
 
   const openStore = async (store: Store) => {
     setError("");
+    const version = ++currentTeam.current;
+    setTeamState("loading");
+    setInviteEmail("");
+    setInviteRole(null);
+    setNotice("");
     setOpen(store);
     setMembers([]);
     try {
       const data = await adminRequest<{ seller_members: StoreMember[] }>(
         `/admin/sellers/${store.id}/members?fields=id,is_owner,role_id,member.email,member.first_name,member.last_name`,
       );
+      if (version !== currentTeam.current) return;
+      setTeamState("ready");
       setMembers(data.seller_members ?? []);
     } catch (cause) {
+      if (version !== currentTeam.current) return;
+      setTeamState("failed");
       setError(adminError(cause, "No se pudieron cargar los miembros de la tienda."));
     }
   };
@@ -214,10 +239,10 @@ export default function AdminStoresScreen() {
 
   async function inviteMember(store: Store) {
     const email = inviteEmail.trim().toLowerCase();
-    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) {
-      setError("Escribe un correo válido.");
-      return;
-    }
+    if (busy || teamState !== "ready" || !inviteRole || store.status === "terminated") return;
+    const issue = inviteIssue(email, teamEmails);
+    if (issue) return setError(issue);
+    const version = currentTeam.current;
     setBusy(true);
     setError("");
     try {
@@ -225,9 +250,12 @@ export default function AdminStoresScreen() {
         email,
         role_id: inviteRole,
       });
+      if (version !== currentTeam.current) return;
+      setInviteRole(null);
       setInviteEmail("");
       setNotice(`Invitación enviada a ${email} para ${store.name}.`);
     } catch (cause) {
+      if (version !== currentTeam.current) return;
       setError(adminError(cause, "No se pudo invitar a esa persona."));
     } finally {
       setBusy(false);
@@ -461,33 +489,60 @@ export default function AdminStoresScreen() {
                   <StatusBadge label={memberRoleLabel(item)} tone="neutral" />
                 </View>
               ))
+            ) : teamState === "failed" ? (
+              <Button
+                title="Reintentar cargar equipo"
+                variant="secondary"
+                onPress={() => void openStore(open)}
+              />
             ) : (
-              <Text style={styles.muted}>Cargando el equipo…</Text>
+              <Text style={styles.muted}>
+                {teamState === "loading" ? "Cargando el equipo…" : "Sin miembros."}
+              </Text>
             )}
 
-            <Text style={styles.heading}>Invitar a la tienda</Text>
-            <TextInput
-              value={inviteEmail}
-              onChangeText={setInviteEmail}
-              placeholder="correo@ejemplo.com"
-              placeholderTextColor={theme.muted}
-              autoCapitalize="none"
-              keyboardType="email-address"
-              accessibilityLabel="Correo de la persona a invitar"
-              style={styles.input}
-            />
-            <PillGroup
-              accessibilityLabel="Rol en la tienda"
-              value={inviteRole}
-              onChange={setInviteRole}
-              options={STORE_ROLES}
-            />
-            <Button
-              title="Invitar a la tienda"
-              variant="secondary"
-              onPress={() => void inviteMember(open)}
-              loading={busy}
-            />
+            {teamState === "ready" && open.status !== "terminated" ? (
+              <>
+                <Text style={styles.heading}>Invitar a la tienda</Text>
+                <TextInput
+                  value={inviteEmail}
+                  onChangeText={setInviteEmail}
+                  onFocus={() => void suggestPeople()}
+                  editable={!busy}
+                  placeholder="Buscar por nombre o escribir un correo"
+                  placeholderTextColor={theme.muted}
+                  autoCapitalize="none"
+                  keyboardType="email-address"
+                  accessibilityLabel="Correo de la persona a invitar"
+                  style={styles.input}
+                />
+                {directory && !busy ? (
+                  <DirectorySuggestions
+                    query={inviteEmail}
+                    people={directory}
+                    excluded={teamEmails}
+                    select={(email) => {
+                      setInviteEmail(email);
+                      setError("");
+                    }}
+                  />
+                ) : null}
+                <Text style={styles.muted}>Elige el rol que tendrá en {open.name}.</Text>
+                <PillGroup
+                  accessibilityLabel="Rol en la tienda"
+                  value={inviteRole}
+                  onChange={setInviteRole}
+                  options={STORE_ROLES}
+                />
+                <Button
+                  title="Invitar a la tienda"
+                  disabled={!inviteRole || !inviteEmail.trim()}
+                  variant="secondary"
+                  onPress={() => void inviteMember(open)}
+                  loading={busy}
+                />
+              </>
+            ) : null}
           </View>
         </ManagementPanel>
       ) : null}

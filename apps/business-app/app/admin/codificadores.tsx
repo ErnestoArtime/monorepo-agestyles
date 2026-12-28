@@ -1,3 +1,11 @@
+import { ChoiceEditor, Suggestions } from "../../components/admin-choices";
+import {
+  compatibleSizes,
+  chosen,
+  distinct,
+  emptyChoices,
+  type Choices,
+} from "../../lib/admin-choices";
 import { mediaVariant } from "@agestyles/api-client/media";
 import { useNotice } from "../../hooks/use-notice";
 import { Icon, type IconName } from "@agestyles/icons";
@@ -147,7 +155,7 @@ export default function CodifiersScreen() {
       ) : tab === "sizes" ? (
         <SizesTab attributes={attributes.filter(isSizeAttribute)} onDone={done} onFail={fail} />
       ) : tab === "families" ? (
-        <FamiliesTab categories={categories} onDone={done} onFail={fail} />
+        <FamiliesTab attributes={attributes} categories={categories} onDone={done} onFail={fail} />
       ) : (
         <BrandsTab
           attribute={attributes.find(isBrandAttribute) ?? null}
@@ -601,13 +609,6 @@ function CategoriesTab({ categories, onDone, onFail }: TabProps & { categories: 
 }
 
 /** Names typed separated by commas, without blanks or repeated ones. */
-function typedNames(text: string) {
-  const seen = new Set<string>();
-  return text
-    .split(",")
-    .map((name) => name.trim())
-    .filter((name) => name && !seen.has(name.toLowerCase()) && seen.add(name.toLowerCase()));
-}
 
 // Tallas ----------------------------------------------------------------------
 
@@ -616,17 +617,30 @@ function SizesTab({ attributes, onDone, onFail }: TabProps & { attributes: Attri
   const styles = createStyles(theme);
   const { adminRequest } = useAdmin();
   const [busy, setBusy] = useState("");
-  const [newType, setNewType] = useState({ name: "", values: "" });
-  const [adding, setAdding] = useState<Record<string, string>>({});
+  const [newType, setNewType] = useState({ name: "", values: emptyChoices() });
+  const [adding, setAdding] = useState<Record<string, Choices>>({});
   const [managing, setManaging] = useState<string | null>(null);
   const [creating, setCreating] = useState(false);
   const [formError, setFormError] = useState("");
   const dialog = useDialog();
   const current = attributes.find((attribute) => attribute.id === managing) ?? null;
   const missing = SIZE_PRESETS.filter(
-    (preset) => !attributes.some((attribute) => attribute.metadata?.size_type === preset.type),
+    (preset) =>
+      !attributes.some(
+        (attribute) =>
+          attribute.metadata?.size_type === preset.type ||
+          handleFrom(attribute.name) === handleFrom(preset.name),
+      ),
   );
 
+  const suggestions = distinct([
+    ...attributes.flatMap((a) =>
+      sortedValues(a)
+        .filter((v) => v.is_active !== false)
+        .map((v) => v.name),
+    ),
+    ...SIZE_PRESETS.flatMap((p) => p.values),
+  ]);
   async function create(name: string, sizeType: string, values: string[]) {
     await adminRequest("/admin/product-attributes", "POST", {
       name,
@@ -654,14 +668,17 @@ function SizesTab({ attributes, onDone, onFail }: TabProps & { attributes: Attri
 
   async function createType() {
     const name = newType.name.trim();
-    const values = typedNames(newType.values);
+    const values = chosen(newType.values);
+    if (attributes.some((a) => handleFrom(a.name) === handleFrom(name)))
+      return setFormError("Ese tipo de talla ya existe.");
     if (name.length < 2 || !values.length)
       return setFormError("Escribe el nombre del tipo y al menos una talla.");
     setBusy("new");
     setFormError("");
     try {
-      await create(name, handleFrom(name), values);
-      setNewType({ name: "", values: "" });
+      const preset = missing.find((p) => handleFrom(p.name) === handleFrom(name));
+      await create(name, preset?.type ?? handleFrom(name), values);
+      setNewType({ name: "", values: emptyChoices() });
       setCreating(false);
       await onDone(`«${name}» creado.`);
     } catch (cause) {
@@ -673,8 +690,9 @@ function SizesTab({ attributes, onDone, onFail }: TabProps & { attributes: Attri
 
   async function addValue(attribute: Attribute) {
     const existing = sortedValues(attribute);
-    const names = typedNames(adding[attribute.id] ?? "").filter(
-      (name) => !existing.some((value) => value.name.toLowerCase() === name.toLowerCase()),
+    const names = chosen(
+      adding[attribute.id] ?? emptyChoices(),
+      existing.map((v) => v.name),
     );
     if (!names.length)
       return void dialog.notify({
@@ -689,7 +707,7 @@ function SizesTab({ attributes, onDone, onFail }: TabProps & { attributes: Attri
           ...names.map((name, i) => ({ name, rank: existing.length + i })),
         ],
       });
-      setAdding({ ...adding, [attribute.id]: "" });
+      setAdding({ ...adding, [attribute.id]: emptyChoices() });
       await onDone("Tallas añadidas.");
     } catch (cause) {
       onFail(cause, "No se pudieron añadir las tallas.");
@@ -794,16 +812,25 @@ function SizesTab({ attributes, onDone, onFail }: TabProps & { attributes: Attri
                 </View>
               ))}
             </View>
-            <Field
+            <ChoiceEditor
               label="Añadir tallas"
-              value={adding[current.id] ?? ""}
-              placeholder="Separadas por comas: 44, 45"
-              onChange={(text) => setAdding({ ...adding, [current.id]: text })}
+              value={adding[current.id] ?? emptyChoices()}
+              suggestions={compatibleSizes(
+                suggestions,
+                sortedValues(current).map((v) => v.name),
+              )}
+              excluded={sortedValues(current).map((v) => v.name)}
+              onChange={(value) => setAdding({ ...adding, [current.id]: value })}
             />
             <Button
-              title="Añadir"
+              title="Guardar tallas"
               variant="secondary"
-              disabled={!(adding[current.id] ?? "").trim()}
+              disabled={
+                !chosen(
+                  adding[current.id] ?? emptyChoices(),
+                  sortedValues(current).map((v) => v.name),
+                ).length
+              }
               loading={busy === current.id}
               onPress={() => void addValue(current)}
             />
@@ -835,10 +862,24 @@ function SizesTab({ attributes, onDone, onFail }: TabProps & { attributes: Attri
           placeholder="Por ejemplo: Talla de anillo"
           onChange={(name) => setNewType({ ...newType, name })}
         />
-        <Field
-          label="Tallas, separadas por comas y en orden"
+        <Suggestions
+          label="Usar tipo"
+          items={chosen(newType.values).length ? [] : missing.map((p) => p.name)}
+          select={(name) => {
+            const preset = missing.find((p) => p.name === name)!;
+            setNewType({
+              name,
+              values: {
+                values: [...preset.values],
+                pending: "",
+              },
+            });
+          }}
+        />
+        <ChoiceEditor
+          label="Tallas en orden"
           value={newType.values}
-          placeholder="6, 7, 8, 9"
+          suggestions={suggestions}
           onChange={(values) => setNewType({ ...newType, values })}
         />
       </BottomSheet>
@@ -1130,6 +1171,18 @@ function BrandsTab({ attribute, onDone, onFail }: TabProps & { attribute: Attrib
           </Text>
         ) : null}
         <Field label="Nombre" value={name} onChange={setName} />
+        {!editing ? (
+          <Suggestions
+            label="Elegir marca"
+            items={distinct(
+              ALL_PRESET_BRANDS,
+              all.map((v) => v.name),
+            )
+              .filter((brand) => plain(brand).includes(plain(name.trim())) && brand !== name)
+              .slice(0, 8)}
+            select={setName}
+          />
+        ) : null}
         <View style={styles.inline}>
           <View style={styles.logo}>
             {logo ? (

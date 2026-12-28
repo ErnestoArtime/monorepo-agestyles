@@ -1,3 +1,4 @@
+import { Suggestions } from "./admin-choices";
 import { Button, ConfirmDialog, useToast } from "@agestyles/ui-native";
 import { useEffect, useState } from "react";
 import { Text, TextInput, View } from "react-native";
@@ -30,6 +31,10 @@ export function AdminReturns({ id, onReceived }: { id: string; onReceived: () =>
     let active = true;
     setError("");
     setSummary(undefined);
+    select(undefined);
+    setConfirm(false);
+    setReason("");
+    setQuantity("1");
     adminRequest<Summary>(path)
       .then((value) => {
         if (active) setSummary(value);
@@ -42,7 +47,15 @@ export function AdminReturns({ id, onReceived }: { id: string; onReceived: () =>
     };
   }, [open, path, revision, adminRequest]);
   async function submit() {
-    if (!line || busy) return;
+    if (
+      !line ||
+      busy ||
+      !summary?.lines.includes(line) ||
+      !/^[1-9]\d*$/.test(quantity) ||
+      Number(quantity) > line.remaining ||
+      reason.trim().length < 3
+    )
+      return;
     setConfirm(false);
     setBusy(true);
     try {
@@ -53,6 +66,8 @@ export function AdminReturns({ id, onReceived }: { id: string; onReceived: () =>
         reason: reason.trim(),
       });
       toast.show("Devolución recibida. Revisa el reembolso por separado.", "success");
+      select(undefined);
+      reload((r) => r + 1);
       onReceived();
     } catch (e) {
       toast.show(adminError(e, "Comprueba el historial antes de volver a intentarlo."), "info");
@@ -68,7 +83,11 @@ export function AdminReturns({ id, onReceived }: { id: string; onReceived: () =>
         title={open ? "Cerrar devoluciones" : "Devoluciones"}
         variant="secondary"
         disabled={busy}
-        onPress={() => setOpen(!open)}
+        onPress={() => {
+          select(undefined);
+          setConfirm(false);
+          setOpen(!open);
+        }}
       />
       {open && (
         <>
@@ -116,14 +135,40 @@ export function AdminReturns({ id, onReceived }: { id: string; onReceived: () =>
                   <Text style={{ color: theme.text }}>
                     Cantidad recibida de {line.title} (máximo {line.remaining})
                   </Text>
-                  <TextInput
-                    style={theme.field}
-                    editable={!busy}
-                    accessibilityLabel="Cantidad recibida"
-                    keyboardType="number-pad"
-                    value={quantity}
-                    onChangeText={setQuantity}
-                  />
+                  {line.remaining > 1 ? (
+                    <Suggestions
+                      items={
+                        line.remaining <= 6
+                          ? Array.from({ length: line.remaining }, (_, i) => String(i + 1))
+                          : ["1", "2", "3", String(line.remaining)]
+                      }
+                      label="Recibir unidades"
+                      selected={quantity}
+                      disabled={busy}
+                      select={setQuantity}
+                    />
+                  ) : null}
+                  {line.remaining > 6 ? (
+                    <TextInput
+                      style={theme.field}
+                      editable={!busy}
+                      accessibilityLabel="Cantidad recibida"
+                      keyboardType="number-pad"
+                      value={quantity}
+                      onChangeText={setQuantity}
+                    />
+                  ) : null}
+                  <Text style={{ color: theme.text }}>
+                    Unidades seleccionadas · {quantity || "—"}
+                  </Text>
+                  {!reason ? (
+                    <Suggestions
+                      label="Motivo"
+                      items={["Cambio de talla", "Artículo incorrecto", "Cambio de opinión"]}
+                      disabled={busy}
+                      select={setReason}
+                    />
+                  ) : null}
                   <TextInput
                     style={theme.field}
                     editable={!busy}

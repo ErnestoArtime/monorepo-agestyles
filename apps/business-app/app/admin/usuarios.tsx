@@ -1,3 +1,5 @@
+import { DirectorySuggestions } from "../../components/admin-choices";
+import { inviteIssue } from "../../lib/admin-choices";
 import { ManagementPanel } from "../../components/management-list";
 import { useNotice } from "../../hooks/use-notice";
 import { Icon } from "@agestyles/icons";
@@ -107,7 +109,7 @@ export default function AdminUsersScreen() {
   const [busy, setBusy] = useState(false);
   const [inviteEmail, setInviteEmail] = useState("");
   const [addStore, setAddStore] = useState<string | null>(null);
-  const [addRole, setAddRole] = useState<string>(STORE_ROLES[0].value);
+  const [addRole, setAddRole] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -223,10 +225,19 @@ export default function AdminUsersScreen() {
     }
   }
 
+  const admins = people.filter((p) => p.user_id).map((p) => p.email);
+  const pendingEmails = invites
+    .filter((i) => !i.expires_at || Date.parse(i.expires_at) > Date.now())
+    .map((i) => i.email);
   async function invite(emailInput = inviteEmail) {
     const email = emailInput.trim().toLowerCase();
-    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) {
-      setError("Escribe un correo válido.");
+    if (busy) return;
+    const issue = inviteIssue(email, admins, pendingEmails);
+    if (issue) return setError(issue);
+    const known = people.find((p) => p.email.toLowerCase() === email);
+    if (known?.has_password) {
+      setInviting(false);
+      showPerson(known);
       return;
     }
     setBusy(true);
@@ -270,7 +281,7 @@ export default function AdminUsersScreen() {
     setError("");
     setOpen(person.email);
     setAddStore(null);
-    setAddRole(STORE_ROLES[0].value);
+    setAddRole(null);
   }
 
   function renderActions(person: Person) {
@@ -417,7 +428,10 @@ export default function AdminUsersScreen() {
             <PillGroup
               accessibilityLabel="Tienda"
               value={addStore}
-              onChange={setAddStore}
+              onChange={(id) => {
+                setAddStore(id);
+                setAddRole(null);
+              }}
               options={freeStores.map((store) => ({ value: store.id, label: store.name }))}
             />
             {addStore ? (
@@ -431,9 +445,12 @@ export default function AdminUsersScreen() {
                 />
                 <Button
                   title="Añadir al equipo"
+                  disabled={!addRole}
                   loading={busy}
                   onPress={() => {
-                    const store = stores.find((s) => s.id === addStore);
+                    if (!addRole) return;
+                    const store = freeStores.find((s) => s.id === addStore);
+                    if (!store) return;
                     void act(
                       {
                         action: "add_to_store",
@@ -528,6 +545,7 @@ export default function AdminUsersScreen() {
               onPress={() => {
                 setError("");
                 setNotice("");
+                setInviteEmail("");
                 setInviting(true);
               }}
             />
@@ -733,13 +751,25 @@ export default function AdminUsersScreen() {
               onSubmitEditing={() => {
                 if (!busy) void invite();
               }}
-              placeholder="correo@ejemplo.com"
+              placeholder="Buscar por nombre o escribir un correo"
+              editable={!busy}
               placeholderTextColor={theme.muted}
               autoCapitalize="none"
               keyboardType="email-address"
               accessibilityLabel="Correo de la persona a invitar"
               style={styles.input}
             />
+            {!busy ? (
+              <DirectorySuggestions
+                people={people}
+                excluded={[...admins, ...pendingEmails]}
+                query={inviteEmail}
+                select={(email) => {
+                  setInviteEmail(email);
+                  setError("");
+                }}
+              />
+            ) : null}
             {error ? (
               <Text accessibilityRole="alert" style={styles.danger}>
                 {error}
@@ -750,7 +780,21 @@ export default function AdminUsersScreen() {
                 {notice}
               </Text>
             ) : null}
-            <Button title="Crear invitación" onPress={() => void invite()} loading={busy} />
+            <Button
+              title={
+                people.some(
+                  (p) =>
+                    p.has_password &&
+                    !p.user_id &&
+                    p.email.toLowerCase() === inviteEmail.trim().toLowerCase(),
+                )
+                  ? "Revisar permisos de la cuenta"
+                  : "Crear invitación"
+              }
+              disabled={!inviteEmail.trim()}
+              onPress={() => void invite()}
+              loading={busy}
+            />
           </View>
         </ManagementPanel>
       ) : null}

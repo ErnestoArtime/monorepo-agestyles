@@ -1,3 +1,4 @@
+import { Suggestions } from "../../components/admin-choices";
 import { AdminReturns } from "../../components/admin-returns";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useNotice } from "../../hooks/use-notice";
@@ -57,12 +58,17 @@ export default function AdminOrdersScreen() {
   const { pedido } = useLocalSearchParams<{ pedido?: string }>();
   const detailId =
     typeof pedido === "string" && /^order_[a-z0-9_-]+$/i.test(pedido) ? pedido : null;
-  const [detail, setDetail] = useState<Order | null>(null);
+  const [loadedDetail, setDetail] = useState<Order | null>(null);
   const [detailError, setDetailError] = useState("");
   const [reloadDetail, setReloadDetail] = useState(0);
   const [advancing, setAdvancing] = useState(false);
   const [confirmAdvance, setConfirmAdvance] = useState(false);
   const [orders, setOrders] = useState<Order[]>([]);
+  const listed = orders.find((o) => o.id === detailId);
+  const detail =
+    loadedDetail && loadedDetail.id === detailId
+      ? { ...loadedDetail, proof: listed?.proof, collected: listed?.collected }
+      : null;
   const [payments, setPayments] = useState<ManualPayment[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -153,8 +159,7 @@ export default function AdminOrdersScreen() {
     )
       .then(({ order }) => {
         if (!order) throw new Error("Pedido no disponible");
-        const listed = orders.find(({ id }) => id === detailId);
-        if (active) setDetail({ ...order, proof: listed?.proof, collected: listed?.collected });
+        if (active) setDetail(order);
       })
       .catch((cause) => {
         if (active) setDetailError(adminError(cause, "No se pudo abrir el pedido."));
@@ -265,6 +270,18 @@ export default function AdminOrdersScreen() {
                   ) : null}
                   {rejecting?.id === payment.id ? (
                     <View style={styles.reject}>
+                      {!reason ? (
+                        <Suggestions
+                          label="Motivo"
+                          disabled={busy}
+                          items={[
+                            "El importe no coincide",
+                            "No se distingue el comprobante",
+                            "La referencia no coincide",
+                          ]}
+                          select={setReason}
+                        />
+                      ) : null}
                       <TextInput
                         value={reason}
                         onChangeText={setReason}

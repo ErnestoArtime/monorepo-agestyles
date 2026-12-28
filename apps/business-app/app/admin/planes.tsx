@@ -1,3 +1,5 @@
+import { AdminCalendar } from "../../components/admin-calendar";
+import { validDay } from "../../lib/admin-choices";
 import { havanaDay } from "@agestyles/api-client/havana";
 import {
   LIMIT_KEYS,
@@ -271,14 +273,16 @@ export default function PlansScreen() {
   async function saveAssignment() {
     if (!assignDraft || !data) return;
     const plan = data.plans.find((candidate) => candidate.id === assignDraft.plan_id);
-    if (!plan) {
-      setError("Elige un plan.");
+    if (!plan || plan.archived) {
+      setError("Elige un plan activo.");
       return;
     }
     // The switches show what the store will have; the server stores it as changes to the plan.
     const limits: Partial<Record<LimitKey, string>> = {};
     for (const key of LIMIT_KEYS)
       if (assignDraft.limits[key] !== "") limits[key] = assignDraft.limits[key];
+    if (assignDraft.ends_at && !validDay(assignDraft.ends_at))
+      return setError("Elige una fecha válida.");
     if (assignDraft.ends_at && assignDraft.ends_at < havanaDay()) {
       const accepted = await dialog.confirm({
         tone: "warning",
@@ -830,6 +834,11 @@ export default function PlansScreen() {
                         })
                       }
                     />
+                    {!assignable.some((p) => p.id === assignDraft.plan_id) ? (
+                      <Text style={styles.error}>
+                        El plan actual está archivado. Elige un plan activo o quita la asignación.
+                      </Text>
+                    ) : null}
                     <Text style={styles.label}>Funciones de esta tienda</Text>
                     <Text style={styles.hint}>
                       Parten del plan; lo que cambies aquí vale solo para esta tienda.
@@ -848,14 +857,11 @@ export default function PlansScreen() {
                       "Los del plan",
                     )}
                     <View style={styles.field}>
-                      <Text style={styles.label}>Vigente hasta (AAAA-MM-DD, opcional)</Text>
-                      <TextInput
+                      <Text style={styles.label}>Vigente hasta</Text>
+                      <AdminCalendar
                         value={assignDraft.ends_at}
-                        onChangeText={(ends_at) => setAssignDraft({ ...assignDraft, ends_at })}
-                        placeholder="2027-01-31"
-                        placeholderTextColor={theme.muted}
-                        accessibilityLabel="Vigente hasta"
-                        style={styles.input}
+                        today={havanaDay()}
+                        onChange={(ends_at) => setAssignDraft({ ...assignDraft, ends_at })}
                       />
                       <Text style={styles.hint}>
                         Al vencer sin pago, la tienda pasa a Gratis y sus productos de más se
@@ -878,7 +884,7 @@ export default function PlansScreen() {
                 <View style={styles.actions}>
                   <Button
                     title={busy ? "Guardando…" : "Guardar"}
-                    disabled={busy || assignable.length === 0}
+                    disabled={busy || !assignable.some((p) => p.id === assignDraft.plan_id)}
                     onPress={() => void saveAssignment()}
                   />
                   {assignDraft.hasPlan ? (

@@ -1,3 +1,4 @@
+import { Suggestions } from "./admin-choices";
 import {
   DAYS,
   defaultHours,
@@ -330,6 +331,19 @@ export function StoreInfoEditor({ title, subtitle, backLabel, load, save }: Stor
           hint="Con el prefijo del país. También se usa para los avisos de pedidos por WhatsApp."
           onChangeText={(value) => change("whatsapp", value)}
         />
+        {common.editable ? (
+          <Suggestions
+            label="Usar como WhatsApp"
+            items={[
+              ...new Set(
+                draft.phones
+                  .map((phone) => phone.trim())
+                  .filter((phone) => phone && phone !== draft.whatsapp.trim()),
+              ),
+            ]}
+            select={(phone) => change("whatsapp", phone)}
+          />
+        ) : null}
         <Field
           {...common}
           label="Correo electrónico"
@@ -411,17 +425,31 @@ export function StoreInfoEditor({ title, subtitle, backLabel, load, save }: Stor
                 )}
               </View>
             ))}
-            {canEdit ? (
-              <Button
-                title="Copiar el horario del lunes a todos los días"
-                variant="secondary"
-                onPress={() =>
-                  change(
-                    "hours",
-                    draft.hours.map((day) => ({ ...draft.hours[0], day: day.day })),
-                  )
-                }
-              />
+            {common.editable ? (
+              <>
+                <Button
+                  title="Copiar el lunes de martes a viernes"
+                  variant="secondary"
+                  onPress={() =>
+                    change(
+                      "hours",
+                      draft.hours.map((day, i) =>
+                        i > 0 && i < 5 ? { ...draft.hours[0], day: day.day } : day,
+                      ),
+                    )
+                  }
+                />
+                <Button
+                  title="Copiar el horario del lunes a todos los días"
+                  variant="secondary"
+                  onPress={() =>
+                    change(
+                      "hours",
+                      draft.hours.map((day) => ({ ...draft.hours[0], day: day.day })),
+                    )
+                  }
+                />
+              </>
             ) : null}
             <Text style={styles.hint}>
               Formato 24 horas (por ejemplo 20:00). Si cierra después de medianoche, escribe la hora
