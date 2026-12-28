@@ -3575,3 +3575,33 @@ Toma en `e95b7e1`, cambio en `47c3484`. Las APK de Negocio 1.6.0 y 1.6.1 carecí
 Pasaron Prettier, 38 pruebas y typecheck de business-app, [CI #677](https://github.com/ErnestoArtime/monorepo-agestyles/actions/runs/52198627819) y `android-release.py apk business` en copia aislada. Verificados bordes transparentes, figura blanca y tamaños 24, 36, 48, 72 y 96 px tras prebuild. En el APK firmado, `aapt dump xmltree` y `aapt dump --values resources` vinculan los dos metadatos de Expo y Firebase con `drawable/notification_icon` en las cinco densidades.
 
 APK privada en `~/.local/share/agestyles-android/AgeStyles-Negocio-1.6.2/AgeStyles-Negocio-1.6.2-arm64-v8a.apk`, código 19, SHA-256 `4270aec6cffceb575ae49eff94264274f4d0068bf3c8193980e2ab067b4b4b4d`. Sin publicar ni enviar avisos reales. Falta la comprobación en el teléfono de Ernesto.
+
+## 28 dic 2026 UTC — AG-208 a AG-211 (claude), publicado
+
+Autorizado por Ernesto en la sesión: «Luego que hagas todo eso publica todo».
+
+- **AG-208.** Decisión de AG-205: la tienda registra sola que cobró. `lib/store-collection.ts` y
+  `POST vendor/agestyles/orders/:id/collect` (orders: edit o manage) crean un pago manual por el total, ya verificado, o
+  verifican el del comprador si coincide. `reviewed_by` guarda `mem_…` y `order-payments` devuelve quién, cómo y cuándo.
+  La comisión sale por `PAYMENT_VERIFIED`. ADR-005 enmendada. Un pedido cobrado ya no se cancela desde la tienda.
+- **AG-209.** `use-leave-guard` pregunta al salir con cambios, también por el menú. `lib/sections.ts` es la única lista de
+  secciones y oculta las que un rol solo podría mirar. En Android se elige CSV o Excel (`File.pickFileAsync`);
+  `domain/inflate.ts` descomprime sin `DecompressionStream`, que Hermes no tiene.
+- **AG-210.** Las 11 mejoras. `OperationList` recibe `save` y pone la barra de guardar; `BusinessHeader` recibe `back`.
+  Tienda pregunta primero si se recoge (`lib/pickup.ts`): la dirección del pedido es entonces «Recogida en la tienda».
+  El inventario por producto con «Deshacer» es de la vista móvil; la tabla del navegador sigue por talla.
+- **Comprobado** en Android 14 virtual y con `procesos.mjs` 23, 24, 27 y 28 (25 de 25). Selector de archivos probado con
+  el proveedor de Descargas de Android, no con Drive.
+
+**AG-211, producción**, todo desde `64978fd` (CI verde):
+
+- Copia `pre-ag211-20261228T030723Z.dump`. Las migraciones se ensayaron sobre ella en una base desechable: mismas filas.
+  Aplicadas `20261227120000`, `20261227150000` y `20261227151000`.
+- API `sha256:409a44a2c9cc…`, tres pasarelas recreadas desde `agestyles-deploy`, webs `vps-ag211`.
+- OTA de Tienda 1.7.1 `a235c374-86e2-41f6-9506-212e7ddcba1a` (anterior `4f32e73f-7c6e-4ff7-9841-6c3b09bbab54`).
+- Negocio 1.6.3 (20), huella `3578fc21…`, SHA-256 `33ac6253…`. Sustituye a las privadas 1.6.1 y 1.6.2. La 1.6.0 no la
+  recibe por OTA. Versión mínima sin cambios.
+- En producción solo se ha mirado: catálogo, rutas nuevas sin sesión (401) y Negocio web con una cuenta demo.
+- **Vuelta atrás:** OTA con `updates-channel.mjs rollback`; webs `rollback-ag211`; API con
+  `~/.local/share/agestyles-deploy/ag211/compose.before`; pasarelas en el commit de `ag211/old-head`. Las migraciones son
+  aditivas y la API anterior las ignora. Revertir antes las webs y la OTA que la API.
