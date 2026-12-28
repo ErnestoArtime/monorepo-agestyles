@@ -3713,3 +3713,9 @@ reales, biometría y teléfono físico.
 
 **Vuelta atrás:** en `~/.local/share/agestyles-deploy/ag229`: `compose.before`, `old-head` y `plans.before.json`; imágenes
 `rollback-ag229`; OTA con `updates-channel.mjs`. Revertir antes las webs y la OTA que la API. Las tablas nuevas pueden quedarse.
+
+## 28 dic 2026 UTC · AG-231 · Formularios de Administración
+
+Tarea tomada en `3dc8c16`. Cambios en `8d9dea6` de Negocio. Tallas, marcas y familias reutilizan opciones conocidas y admiten valores propios. Planes permite elegir la fecha en calendario. Usuarios y Tiendas permiten buscar personas y exigen elegir el rol de tienda. Se limpian selecciones al cambiar de tienda o reabrir devoluciones y se ignoran detalles de solicitudes anteriores. Hay motivos editables en revisión, pagos y devoluciones, cantidades según lo disponible y atajos de teléfono y horario en la información pública.
+
+Pasaron `node --test apps/business-app/test/*.test.mjs` (79), ESLint de los archivos afectados, `pnpm --filter @agestyles/business-app typecheck`, Expo export web y [CI 52315173253](https://github.com/ErnestoArtime/monorepo-agestyles/actions/runs/52315173253). Chromium a 390 × 844 con API simulada en modo oscuro sin desbordamiento horizontal en Tallas, Familias, Usuarios, Tiendas, Planes, Revisión y Pedidos. Se comprobó el envío simulado de M conservando los identificadores de S y L, el bloqueo sin rol y la limpieza de la devolución. Sin pruebas en dispositivo físico, invitaciones reales, escrituras de producción ni despliegue. Pendiente de revisión cruzada.
