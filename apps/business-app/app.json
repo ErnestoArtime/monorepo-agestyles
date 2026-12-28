@@ -2,7 +2,7 @@
   "expo": {
     "name": "AgeStyles Negocio",
     "slug": "agestyles-business-lab",
-    "version": "1.6.1",
+    "version": "1.6.2",
     "orientation": "portrait",
     "scheme": "agestyles-business-lab",
     "userInterfaceStyle": "automatic",
@@ -12,7 +12,7 @@
     },
     "android": {
       "package": "com.eavlabs.agestyles.businesslab",
-      "versionCode": 18,
+      "versionCode": 19,
       "edgeToEdgeEnabled": true,
       "predictiveBackGestureEnabled": false,
       "adaptiveIcon": {
@@ -23,7 +23,7 @@
     "plugins": [
       "expo-router",
       "../../tools/scripts/with-android-metrics.cjs",
-      "expo-notifications",
+      ["expo-notifications", { "icon": "./assets/images/notification-icon.png" }],
       [
         "expo-location",
         {
