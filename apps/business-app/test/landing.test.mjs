@@ -9,7 +9,8 @@ test("the public page names every plan module", () => {
   const labels = read("vender/vender.js").match(/LABELS = \{([\s\S]*?)\n {2}\}/)[1];
   assert.deepEqual(
     [...labels.matchAll(/^\s+(\w+):/gm)].map(([, key]) => key).sort(),
-    [...MODULE_KEYS].sort(),
+    // «pos» is a pilot that no store can use yet, so the page does not promise it.
+    MODULE_KEYS.filter((key) => key !== "pos").sort(),
   );
 });
 

@@ -324,7 +324,7 @@ export const INITIAL_PLANS: readonly Omit<Plan, "archived">[] = [
   {
     id: "negocio",
     name: "Negocio",
-    description: "Para crecer: punto de venta, IA, dirección propia y más productos.",
+    description: "Para crecer: ayuda con IA, dirección propia y más productos.",
     price_usd: 6,
     modules: [...MODULE_KEYS],
     limits: { products: 1500, images_per_product: 8, members: 5 },

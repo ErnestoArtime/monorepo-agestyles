@@ -9,11 +9,11 @@
     store_design: "Diseño propio de tu tienda",
     subdomain: "Dirección web propia",
     analytics: "Análisis de ventas y visitas",
-    pos: "Punto de venta",
-    sales_agents: "Gestores con comisión",
+    sales_agents: "Gestores y ventas en mano, también sin internet",
     ai_studio: "Fotos y textos con ayuda de IA",
     catalog_import: "Importar desde Excel",
   };
+  // «Punto de venta» is a pilot for one store: not announced until it opens (AG-74).
   const BEST = "negocio";
   const list = document.getElementById("lista");
   const number = (value) => value.toLocaleString("es-ES", { useGrouping: "always" });
