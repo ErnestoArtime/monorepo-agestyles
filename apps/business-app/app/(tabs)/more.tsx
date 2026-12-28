@@ -16,12 +16,13 @@ import { memberDisplayName, memberRoleLabel } from "../../lib/roles";
 import { usePlan } from "../../hooks/use-plan";
 
 const SALES = "Existencias y ventas";
-const GROUP_DETAIL: Record<string, string> = {
-  [SALES]: "Movimientos, análisis, comisiones y cupones",
-  "Configurar tienda": "Contacto, entrega y moneda",
-  "Página pública": "Logo, diseño, portada, secciones y enlace",
-  Catálogo: "Importar productos y pedir categorías",
-  "Equipo y cuenta": "Personas, plan y avisos",
+/** What a group holds, for this person: «Movimientos, análisis y comisiones». */
+const groupDetail = (labels: string[]) => {
+  const names = labels.map((label, index) =>
+    index ? label.charAt(0).toLowerCase() + label.slice(1) : label,
+  );
+  const last = names.pop();
+  return names.length ? `${names.join(", ")} y ${last}` : (last ?? "");
 };
 const SECTION_DETAIL: Record<string, string> = {
   "/movements": "Altas, bajas y ajustes de tus existencias.",
@@ -165,7 +166,7 @@ export default function MoreScreen() {
           key={group.title}
           icon={group.icon}
           title={group.title}
-          disclosure={disclosure(group.title, GROUP_DETAIL[group.title] ?? "")}
+          disclosure={disclosure(group.title, groupDetail(group.items.map(({ label }) => label)))}
         >
           {group.items.map((item) => (
             <Row

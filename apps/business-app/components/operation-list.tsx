@@ -11,6 +11,8 @@ import {
 } from "@agestyles/ui-native";
 import { useBusinessTheme, type BusinessTheme } from "../hooks/use-business-theme";
 import { CONTENT_MAX, useResponsive } from "../hooks/use-responsive";
+import { useSegments } from "expo-router";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useLeaveGuard } from "../hooks/use-leave-guard";
 export { hasPermission } from "../lib/permissions";
 
@@ -69,6 +71,10 @@ export function OperationList({
   const theme = useBusinessTheme();
   const styles = createStyles(theme);
   const { isWideWeb } = useResponsive();
+  // Inside the tabs their bar already keeps clear of Android's own buttons.
+  const inTabs = (useSegments() as string[])[0] === "(tabs)";
+  const insets = useSafeAreaInsets();
+  const bottom = inTabs ? 0 : insets.bottom;
   const dirty = save ? save.dirty : written;
   useLeaveGuard(dirty);
   // The first load shows the placeholder instead of the content, so a section that is
@@ -163,7 +169,7 @@ export function OperationList({
         ) : null}
       </ScrollView>
       {save && !firstLoad ? (
-        <View style={styles.footer}>
+        <View style={[styles.footer, { paddingBottom: 10 + bottom }]}>
           <View style={[styles.saveBar, isWideWeb && styles.saveWide]}>
             <Text
               accessibilityLiveRegion="polite"
@@ -180,7 +186,9 @@ export function OperationList({
           </View>
         </View>
       ) : null}
-      {footer && !save && !isWideWeb ? <View style={styles.footer}>{footer}</View> : null}
+      {footer && !save && !isWideWeb ? (
+        <View style={[styles.footer, { paddingBottom: 10 + bottom }]}>{footer}</View>
+      ) : null}
     </View>
   );
 }

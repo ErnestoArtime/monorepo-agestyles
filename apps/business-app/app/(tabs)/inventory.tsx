@@ -455,7 +455,7 @@ export default function InventoryScreen() {
       </Pressable>
       {notice ? (
         <View style={styles.noticeRow}>
-          <Text accessibilityRole="alert" style={[styles.notice, { flex: 1 }]}>
+          <Text accessibilityRole="alert" style={[styles.notice, { flex: 1, marginBottom: 0 }]}>
             {notice}
           </Text>
           {undo ? (
@@ -586,7 +586,7 @@ const createStyles = (theme: ReturnType<typeof useBusinessTheme>) =>
     },
     productTitle: { flex: 1, color: theme.text, fontSize: 16, fontWeight: "700" },
     variantTitle: { fontWeight: "600" },
-    noticeRow: { flexDirection: "row", alignItems: "center", gap: 12 },
+    noticeRow: { flexDirection: "row", alignItems: "center", gap: 12, marginBottom: 12 },
     itemBlock: {
       borderBottomColor: theme.border,
       borderBottomWidth: StyleSheet.hairlineWidth,

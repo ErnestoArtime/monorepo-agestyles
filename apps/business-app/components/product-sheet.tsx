@@ -267,7 +267,7 @@ export function ProductSheet({
               </View>
             </View>
           ) : canEdit && !pending ? (
-            <Button title="Editar producto" icon="edit" onPress={begin} />
+            <Button title="Editar producto" icon="edit" style={styles.flex} onPress={begin} />
           ) : undefined
         }
       >

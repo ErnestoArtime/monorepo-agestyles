@@ -586,6 +586,7 @@ export default function OrdersScreen() {
               footer={
                 <Button
                   title={`Registrar ${money(selectedOrder.total, selectedOrder.currency_code)}`}
+                  style={styles.grow}
                   loading={savingCollection}
                   onPress={() => void collect()}
                 />
