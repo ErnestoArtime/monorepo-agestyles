@@ -38,6 +38,7 @@ Estados: `pendiente` · `en curso` · `bloqueada` · `hecha · revisión pendien
 
 | ID | Tarea | Responsable | Estado | Siguiente paso |
 |---|---|---|---|---|
+| AG-219 | Recordar la sesión y bloqueo opcional en Negocio | codex | en curso (28 dic 2026 UTC) | Acceso del equipo, renovación y almacenamiento. |
 | AG-217 | Aislar el ensayo de notificaciones de las alertas periódicas de stock | codex | hecha · revisión pendiente (28 dic 2026 UTC) | `c04d444` · solo CI desechable, ejecución 52224859807 correcta. |
 | AG-216 | Portadas seleccionadas y tratamiento de estudio en Negocio | codex | hecha · revisión pendiente (28 dic 2026 UTC) | `3410574` · 11 portadas verificadas en producción, 211 pruebas locales y CI 52224859807 correctas. API y app pendientes de despliegue autorizado. |
 | AG-208 | La tienda declara el cobro en mano de un pedido en línea | claude | hecha · revisión pendiente (28 dic 2026 UTC) | `lib/store-collection.ts`, `POST vendor/agestyles/orders/:id/collect`. Queda quién, cómo y cuándo. ADR-005 enmendada. **Codex:** revisar, es dinero. |
