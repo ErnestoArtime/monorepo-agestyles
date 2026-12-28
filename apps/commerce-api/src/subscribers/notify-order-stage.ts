@@ -8,6 +8,7 @@ import {
   sellerName,
   withNotificationRetries,
 } from "../lib/notifications";
+import { customerTracking } from "../lib/order-tracking";
 
 const STAGES: Record<string, EventCode> = {
   start: "order_preparing",
@@ -29,14 +30,26 @@ async function notifyOrderStage({ event, container }: SubscriberArgs<StageEvent>
   const customerId = await orderCustomerId(container, event.data.order_id);
   if (!customerId) return;
   const sellerId = await orderSellerId(container, event.data.order_id);
+  // An order may arrive in several parcels: only when it is complete does the notice invite to
+  // review it, and then it is keyed by the order, so there is never a second invitation (AG-224).
+  const [order] =
+    code === "order_delivered"
+      ? await customerTracking(container, customerId, event.data.order_id)
+      : [];
+  const complete = order?.tracking.status === "delivered";
   await notifyCustomer(container, {
     event_code: code,
     customer_id: customerId,
     params: {
       store: sellerId ? await sellerName(container, sellerId) : null,
       order_id: event.data.order_id,
+      ...(complete ? { review: 1 } : {}),
     },
-    key: [AGESTYLES_EVENTS.ORDER_STAGE, event.data.fulfillment_id, event.data.action],
+    key: [
+      AGESTYLES_EVENTS.ORDER_STAGE,
+      complete ? event.data.order_id : event.data.fulfillment_id,
+      event.data.action,
+    ],
   });
 }
 

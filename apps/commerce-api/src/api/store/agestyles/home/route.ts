@@ -1,5 +1,6 @@
 import type { MedusaRequest, MedusaResponse } from "@medusajs/framework/http";
 import { MedusaError } from "@medusajs/framework/utils";
+import { readRatings } from "../../../../lib/reviews";
 import { catalogIndex } from "../../../../lib/storefront-catalog";
 import { readHomeContent, readSellerHome } from "../../../../lib/storefront-home";
 import { readSections } from "../../../../lib/store-sections";
@@ -23,7 +24,7 @@ export async function GET(req: MedusaRequest, res: MedusaResponse) {
       : null;
   const [home, cards, sections] = await Promise.all([
     sellerId ? readSellerHome(req.scope, sellerId) : readHomeContent(req.scope),
-    catalogIndex(regionId, key),
+    catalogIndex(regionId, key, () => readRatings(req.scope, "product")),
     sellerId ? readSections(req.scope, sellerId) : Promise.resolve([]),
   ]);
   const byId = new Map(

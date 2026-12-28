@@ -56,6 +56,10 @@ export async function eraseDeletedAccounts(trx: Sql, ids: string[]) {
     where actor_type = 'customer' and actor_id = any(:ids)`);
   await run(`delete from agestyles_order_quote where customer_id = any(:ids)`);
   await run(`delete from agestyles_store_follow where customer_id = any(:ids)`);
+  // Reviews stay, signed «Comprador»: with the name gone nothing else says whose they are (AG-224).
+  await run(`update agestyles_review_detail set anonymous = true, updated_at = now()
+    where not anonymous and review_id in (select review_id from customer_customer_review_review
+      where customer_id = any(:ids))`);
   await run(`delete from agestyles_store_application where customer_id = any(:ids)`);
   // Kept without a person: they measure how much a sold-out product is wanted.
   await run(`update agestyles_restock_request set canceled_at = now(), updated_at = now()

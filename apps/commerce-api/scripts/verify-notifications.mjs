@@ -575,7 +575,8 @@ try {
     ({ event_code }) => event_code === "order_delivered",
   );
   assert(
-    delivered.body.startsWith("Tu pedido de ") && delivered.body.endsWith(" se ha entregado."),
+    delivered.body.startsWith("Tu pedido de ") &&
+      delivered.body.endsWith(" se ha entregado. ¿Qué te ha parecido? Deja tu opinión."),
     delivered.body,
   );
   assert(

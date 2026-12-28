@@ -63,6 +63,14 @@ test("admin gateway: las devoluciones se consultan y se registran; lo demás sig
   for (const method of ["GET", "POST"]) assert.equal((await request(method)).status, 200, method);
   assert.deepEqual(calls, [`GET ${path} Bearer ensayo`, `POST ${path} Bearer ensayo`]);
 
+  // Reviews (AG-224): the administration's own routes, never Mercur's.
+  const reviews = "/admin/agestyles/reviews";
+  assert.equal((await request("GET", `${reviews}?filter=reported`)).status, 200);
+  assert.equal((await request("POST", `${reviews}/rev_01ABC`)).status, 200);
+  assert.equal((await request("DELETE", `${reviews}/rev_01ABC`)).status, 404);
+  assert.equal((await request("GET", "/admin/reviews")).status, 404);
+  calls.length = 2;
+
   assert.equal((await request("DELETE")).status, 404);
   assert.equal((await request("POST", "/admin/returns")).status, 404);
   assert.equal((await request("POST", path + "/x")).status, 404);

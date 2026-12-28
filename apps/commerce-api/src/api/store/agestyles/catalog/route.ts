@@ -11,6 +11,7 @@ import {
   queryCatalog,
 } from "../../../../lib/storefront-catalog";
 import { readHomeContent, readSellerHome } from "../../../../lib/storefront-home";
+import { readRatings } from "../../../../lib/reviews";
 import { restockService } from "../../../../lib/restock-alerts";
 import { readSections } from "../../../../lib/store-sections";
 
@@ -38,7 +39,9 @@ export async function GET(req: MedusaRequest, res: MedusaResponse) {
     .watchScopes()
     .catch(() => new Map<string, Set<string | null>>());
   const [cards, home, sections] = await Promise.all([
-    catalogWithSoldOut(regionId, key, shown, query.seller_id),
+    catalogWithSoldOut(regionId, key, shown, query.seller_id, () =>
+      readRatings(req.scope, "product"),
+    ),
     sellerId ? readSellerHome(req.scope, sellerId) : readHomeContent(req.scope),
     sellerId && query.section ? readSections(req.scope, sellerId) : Promise.resolve([]),
   ]);

@@ -35,11 +35,13 @@ const readOnlyPermissions: PermissionMap = {
   products: "view",
   offers: "view",
   orders: "view",
+  reviews: "view",
 };
 
 /** Attends the store's orders; the catalog and the stock, only to know what is being sent. */
 const orderPermissions: PermissionMap = {
   orders: "edit",
+  reviews: "edit",
   products: "view",
   offers: "view",
   inventory_items: "view",

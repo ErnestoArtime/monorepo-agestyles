@@ -1,4 +1,5 @@
 import { mediaVariant } from "@agestyles/api-client/media";
+import { ratingLabel, ratingNumber, type Rating } from "@agestyles/api-client/reviews";
 import { useCart } from "../context/cart-context";
 import { useFavorites } from "../context/favorites-context";
 import { useRegion } from "../context/region-context";
@@ -66,6 +67,7 @@ export const ProductCard = React.memo(function ProductCard({
   const { isFavorite, toggleFavorite, ready } = useFavorites();
   const favorite = isFavorite(product.id);
   const soldOut = product.metadata?.sold_out === true;
+  const rating = product.metadata?.rating as Rating | undefined;
 
   // Cards are small: the 400 px variant is enough even on dense screens (AG-36).
   const imageUrls = [
@@ -160,6 +162,14 @@ export const ProductCard = React.memo(function ProductCard({
           store={
             !hideStore && typeof product.metadata?.store_label === "string"
               ? product.metadata.store_label
+              : null
+          }
+          rating={
+            rating
+              ? {
+                  text: `${ratingNumber(rating.average)} (${rating.count})`,
+                  label: ratingLabel(rating),
+                }
               : null
           }
           imageUrl={imageUrls[0]}

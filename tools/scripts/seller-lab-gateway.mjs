@@ -136,6 +136,9 @@ const rules = [
   ["POST", /^\/vendor\/agestyles\/agent-sales\/asale_[a-z0-9]+\/reverse$/i],
   ["GET POST", /^\/vendor\/agestyles\/commission-withdrawals$/],
   ["POST", /^\/vendor\/agestyles\/commission-withdrawals\/cwdraw_[a-z0-9]+$/i],
+  // Reviews (AG-224): read, answer and report. Hiding one belongs to the administration.
+  ["GET", /^\/vendor\/agestyles\/reviews$/],
+  ["POST", /^\/vendor\/agestyles\/reviews\/rev_[a-z0-9]+\/(reply|report)$/i],
   // Notifications of the selected store (AG-19); authorization is enforced by the API.
   ["GET", /^\/vendor\/agestyles\/notifications$/],
   ["POST", /^\/vendor\/agestyles\/notifications\/read$/],
