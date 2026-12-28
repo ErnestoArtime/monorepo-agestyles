@@ -20,6 +20,8 @@ import {
 import { isDefaultVariant, type SellerVariant } from "../lib/product-edit";
 
 const ALL = "__all__";
+/** Lengths most sales have; any other is typed. */
+const DURATIONS = [3, 7, 15, 30];
 const inDays = (days: number) => havanaDay(new Date(Date.now() + days * 86_400_000));
 const emptyTiers = (): TierDraft[] => [{ units: "", value: "" }];
 
@@ -50,6 +52,7 @@ export function ProductDiscounts({
   const [value, setValue] = useState("");
   const [startsOn, setStartsOn] = useState("");
   const [endsOn, setEndsOn] = useState(() => inDays(7));
+  const [otherDates, setOtherDates] = useState(false);
   const [tierKind, setTierKind] = useState<ReducedKind>("amount");
   const [tiers, setTiers] = useState<TierDraft[]>(emptyTiers);
   const [error, setError] = useState("");
@@ -124,7 +127,7 @@ export function ProductDiscounts({
       return setError(
         kind === "percent" ? "Escribe el porcentaje de rebaja." : "Escribe el precio rebajado.",
       );
-    if (!endsOn.trim()) return setError("Escribe hasta qué día dura la rebaja.");
+    if (!endsOn.trim()) return setError("Elige cuánto dura la rebaja.");
     void send(
       "sale",
       {
@@ -238,10 +241,32 @@ export function ProductDiscounts({
                 ? { keyboard: "number-pad", placeholder: "20" }
                 : { keyboard: "decimal-pad", placeholder: "0,00" },
             )}
-            {input("Empieza (AAAA-MM-DD, opcional)", startsOn, setStartsOn, {
-              placeholder: "Hoy",
-            })}
-            {input("Último día (AAAA-MM-DD)", endsOn, setEndsOn, { placeholder: inDays(7) })}
+            <View style={styles.field}>
+              <Text style={styles.label}>Cuánto dura</Text>
+              <PillGroup
+                accessibilityLabel="Cuánto dura la rebaja"
+                wrap
+                value={otherDates ? "other" : endsOn}
+                onChange={(next) => {
+                  setOtherDates(next === "other");
+                  if (next === "other") return;
+                  setStartsOn("");
+                  setEndsOn(next);
+                }}
+                options={[
+                  ...DURATIONS.map((days) => ({ value: inDays(days), label: `${days} días` })),
+                  { value: "other", label: "Otras fechas" },
+                ]}
+              />
+            </View>
+            {otherDates ? (
+              <>
+                {input("Empieza (año-mes-día, opcional)", startsOn, setStartsOn, {
+                  placeholder: "Hoy",
+                })}
+                {input("Último día (año-mes-día)", endsOn, setEndsOn, { placeholder: inDays(7) })}
+              </>
+            ) : null}
             <Text style={styles.hint}>
               Dura hasta el final de ese día en La Habana, {MAX_SALE_DAYS} días como máximo, y
               termina sola. La Tienda enseña tachado tu precio normal. Los cupones descuentan sobre

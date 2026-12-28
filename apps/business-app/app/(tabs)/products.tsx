@@ -330,7 +330,6 @@ export default function ProductsScreen() {
                 setActionsOpen(false);
                 router.push("/product-photos");
               }}
-              style={canImport ? styles.importButton : undefined}
             />
           ) : null}
           {canImport ? (
