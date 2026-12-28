@@ -19,6 +19,14 @@ if (!/^(\/[a-z0-9-]+)?$/.test(prefix) || !listenPort || !upstreamPort) {
 const clientRequests = new Map();
 const authAttempts = new Map();
 
+const CATALOG_READER = "/admin/agestyles/catalog-reader";
+
+/** Largest body of each route; what is not listed only carries JSON. */
+const bodyLimits = {
+  "/admin/uploads": 8 * 1024 * 1024,
+  [CATALOG_READER]: 10 * 1024 * 1024,
+};
+
 const reset = setInterval(() => {
   clientRequests.clear();
   authAttempts.clear();
@@ -90,6 +98,8 @@ const rules = [
   // Tarifas de entrega a domicilio (AG-77): ajustes y aplicación a las tiendas.
   ["GET POST", /^\/admin\/agestyles\/delivery$/],
   ["GET POST", /^\/admin\/agestyles\/currency$/],
+  // A price list (PDF or photo, sent as bytes) read into rows for the catalog import (AG-228).
+  ["POST", /^\/admin\/agestyles\/catalog-reader$/],
   // Stores' own web address: requests to review (AG-80).
   ["GET POST", /^\/admin\/agestyles\/subdomains$/],
   // Plans and each store's plan (AG-82).
@@ -140,7 +150,8 @@ function reply(response, status, message, headers = {}) {
   response.end(JSON.stringify({ message }));
 }
 
-createServer({ requestTimeout: 30_000, headersTimeout: 10_000 }, (incoming, outgoing) => {
+// Two minutes to receive a request: 10 MB do not arrive in 30 seconds over a Cuban connection.
+createServer({ requestTimeout: 120_000, headersTimeout: 10_000 }, (incoming, outgoing) => {
   if (incoming.url === "/healthz") {
     outgoing.writeHead(200, {
       "content-type": "text/plain",
@@ -219,8 +230,7 @@ createServer({ requestTimeout: 30_000, headersTimeout: 10_000 }, (incoming, outg
 
   if (
     incoming.headers["transfer-encoding"] ||
-    Number(incoming.headers["content-length"]) >
-      (path === "/admin/uploads" ? 8 * 1024 * 1024 : 65_536)
+    Number(incoming.headers["content-length"]) > (bodyLimits[path] ?? 65_536)
   ) {
     return reply(outgoing, 413, "Request body too large", corsHeaders);
   }
@@ -246,7 +256,8 @@ createServer({ requestTimeout: 30_000, headersTimeout: 10_000 }, (incoming, outg
       method: incoming.method,
       path: path + url.search,
       headers,
-      timeout: 30_000,
+      // The AI takes longer to read a whole document than any other route to answer.
+      timeout: path === CATALOG_READER ? 95_000 : 30_000,
     },
     (response) => {
       if (

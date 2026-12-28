@@ -95,6 +95,7 @@ function Shell() {
       <Stack.Screen name="store-restock" options={{ title: "Agotados y reposición" }} />
       <Stack.Screen name="movements" options={{ title: "Movimientos" }} />
       <Stack.Screen name="product-new" options={{ title: "Nuevo producto" }} />
+      <Stack.Screen name="product-photos" options={{ title: "Productos desde fotos" }} />
       <Stack.Screen name="store-home" options={{ title: "Portada" }} />
       <Stack.Screen name="store-info" options={{ title: "Información de la tienda" }} />
       <Stack.Screen name="store-setup" options={{ title: "Primeros pasos" }} />

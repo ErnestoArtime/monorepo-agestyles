@@ -37,6 +37,14 @@ export type { ResearchFact, ResearchResult, ResearchSource } from "./research";
 export { buildSpecificationPrompt, parseSpecificationSuggestions } from "./specifications";
 export type { SpecificationContext, SuggestibleField } from "./specifications";
 
+export { providersFor } from "./structured";
+export { productFromPhoto } from "./photo-product";
+export type { CategoryOption, PhotoProduct } from "./photo-product";
+export { announceCopy, composeAnnouncement } from "./announce";
+export type { AnnounceItem } from "./announce";
+export { MAX_CATALOG_BYTES, prepareCatalog, readCatalog } from "./catalog-reader";
+export type { CatalogReading, CatalogRow } from "./catalog-reader";
+
 export default Module(AGESTYLES_AI_STUDIO_MODULE, {
   service: AiStudioService,
 });

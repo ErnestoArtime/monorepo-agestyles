@@ -17,6 +17,7 @@ import { ProductSheet, STATUS_TONE } from "../../components/product-sheet";
 import type { SellerProduct } from "../../lib/product-edit";
 import { variantSummary } from "../../lib/product-media";
 import { loadOfferIndex, withOfferSkus, type OfferPrice } from "../../lib/offer-skus";
+import { managesStore } from "../../lib/sections";
 import { usePlan } from "../../hooks/use-plan";
 
 type StatusFilter = "all" | "published" | "proposed" | "draft" | "rejected";
@@ -47,6 +48,8 @@ export default function ProductsScreen() {
   const [openId, setOpenId] = useState<string | null>(null);
   const canEdit = hasPermission(member, "products", "edit");
   const canImport = canEdit && plan.has("catalog_import");
+  // The AI is for the owner and the store's administration; the server checks it again (AG-228).
+  const canUsePhotos = canEdit && managesStore(member) && plan.has("ai_studio");
   const { isWideWeb } = useResponsive();
   const canManageProducts = hasPermission(member, "products", "manage");
 
@@ -193,6 +196,15 @@ export default function ProductsScreen() {
             onPress={() => router.push("/product-new")}
             style={styles.importButton}
           />
+          {canUsePhotos ? (
+            <Button
+              icon="scan"
+              variant="secondary"
+              title="Productos desde fotos"
+              onPress={() => router.push("/product-photos")}
+              style={styles.importButton}
+            />
+          ) : null}
           {canImport ? (
             <Button
               icon="list"
@@ -204,7 +216,7 @@ export default function ProductsScreen() {
           ) : null}
         </View>
       ) : null}
-      {items.length || (canImport && !isWideWeb) ? (
+      {items.length || ((canImport || canUsePhotos) && !isWideWeb) ? (
         <View style={styles.toolbar}>
           <View style={styles.searchRow}>
             {items.length ? (
@@ -216,7 +228,7 @@ export default function ProductsScreen() {
                 />
               </View>
             ) : null}
-            {canImport && !isWideWeb ? (
+            {(canImport || canUsePhotos) && !isWideWeb ? (
               <Pressable
                 accessibilityRole="button"
                 accessibilityLabel="Acciones del catálogo"
@@ -233,21 +245,35 @@ export default function ProductsScreen() {
           </View>
         </View>
       ) : null}
-      {canImport ? (
+      {canImport || canUsePhotos ? (
         <BottomSheet
           visible={actionsOpen}
           onClose={() => setActionsOpen(false)}
           title="Acciones del catálogo"
         >
-          <Button
-            icon="list"
-            variant="secondary"
-            title="Importar o corregir catálogo por CSV"
-            onPress={() => {
-              setActionsOpen(false);
-              router.push("/catalog-import");
-            }}
-          />
+          {canUsePhotos ? (
+            <Button
+              icon="scan"
+              variant="secondary"
+              title="Productos desde fotos"
+              onPress={() => {
+                setActionsOpen(false);
+                router.push("/product-photos");
+              }}
+              style={canImport ? styles.importButton : undefined}
+            />
+          ) : null}
+          {canImport ? (
+            <Button
+              icon="list"
+              variant="secondary"
+              title="Importar o corregir catálogo por CSV"
+              onPress={() => {
+                setActionsOpen(false);
+                router.push("/catalog-import");
+              }}
+            />
+          ) : null}
         </BottomSheet>
       ) : null}
       {items.length && !visibleItems.length ? (

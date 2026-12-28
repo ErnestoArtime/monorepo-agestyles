@@ -18,8 +18,10 @@ test("admin gateway: las devoluciones se consultan y se registran; lo demás sig
   const upstream = createServer((req, res) => {
     calls.push(`${req.method} ${req.url} ${req.headers.authorization ?? "-"}`);
     req.resume();
-    res.setHeader("content-type", "application/json");
-    res.end("{}");
+    req.on("end", () => {
+      res.setHeader("content-type", "application/json");
+      res.end("{}");
+    });
   });
   const upstreamPort = await listen(upstream);
   const reserve = createServer();
@@ -68,4 +70,22 @@ test("admin gateway: las devoluciones se consultan y se registran; lo demás sig
   assert.equal((await request("POST", path + "/x")).status, 404);
   assert.equal((await request("GET", path, { origin: "https://otra.test" })).status, 403);
   assert.equal(calls.length, 2, "nada de lo rechazado llega a la API");
+
+  // Leer un catálogo (AG-228): acepta un archivo de hasta 10 MB, y solo en su ruta.
+  const send = (target, size) =>
+    fetch(`http://127.0.0.1:${port}/admin-app${target}`, {
+      method: "POST",
+      headers: { origin, "content-type": "application/pdf" },
+      body: Buffer.alloc(size),
+    });
+  const reader = "/admin/agestyles/catalog-reader";
+  assert.equal((await send(reader, 9 * 1024 * 1024)).status, 200);
+  assert.equal((await send(reader, 1)).status, 200);
+  assert.equal((await request("GET", reader)).status, 404);
+  assert.equal((await send(path, 70_000).catch(() => ({ status: 413 }))).status, 413);
+  assert.equal(
+    (await send(reader, 10 * 1024 * 1024 + 1).catch(() => ({ status: 413 }))).status,
+    413,
+  );
+  assert.equal(calls.length, 4);
 });

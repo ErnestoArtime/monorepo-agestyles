@@ -3,6 +3,7 @@ import {
   backgroundRemoverUrl,
   mediaBaseUrl,
   monthlyLimit,
+  readsPhotos,
   resolveAiActor,
   searchProviders,
   textProviders,
@@ -17,6 +18,7 @@ export async function GET(req: AiStudioRequest, res: MedusaResponse) {
   res.json({
     allowed: actor.allowed,
     describe: providers.length > 0,
+    photo_products: readsPhotos() && !!mediaBaseUrl(),
     remove_background: !!backgroundRemoverUrl() && !!mediaBaseUrl(),
     studio_photo: !!backgroundRemoverUrl() && !!mediaBaseUrl(),
     research: providers.length > 0 && searchProviders().length > 0,
