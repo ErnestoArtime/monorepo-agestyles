@@ -38,6 +38,7 @@ Estados: `pendiente` · `en curso` · `bloqueada` · `hecha · revisión pendien
 
 | ID | Tarea | Responsable | Estado | Siguiente paso |
 |---|---|---|---|---|
+| AG-222 | Elegir tipo de talla y valores disponibles en variantes de productos históricos | codex | en curso (28 dic 2026 UTC) | Variantes de Negocio y validación de la API. |
 | AG-220 | Portada pública de Negocio para captar tiendas, con los planes en CUP y pago anual | claude | en curso (28 dic 2026 UTC) | Página estática `apps/business-app/public/vender/`; en la web, `/` sin sesión lleva a ella. **Codex:** solo toco `public/`, el build web y un enlace en la entrada. |
 | AG-221 | Plan Emprendedor: 500 productos y gestores | claude | en curso (28 dic 2026 UTC) | Aprobado por Ernesto el 28 dic, junto con «sin comisión por venta». Los planes de producción se cambian al publicar. |
 | AG-219 | Recordar la sesión y bloqueo opcional en Negocio | codex | en curso (28 dic 2026 UTC) | Acceso del equipo, renovación y almacenamiento. |
