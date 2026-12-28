@@ -38,8 +38,8 @@ Estados: `pendiente` · `en curso` · `bloqueada` · `hecha · revisión pendien
 
 | ID | Tarea | Responsable | Estado | Siguiente paso |
 |---|---|---|---|---|
-| AG-217 | Aislar el ensayo de notificaciones de las alertas periódicas de stock | codex | en curso (28 dic 2026 UTC) | Solo entorno desechable de CI. |
-| AG-216 | Portadas seleccionadas y tratamiento de estudio en Negocio | codex | en curso (28 dic 2026 UTC) | 11 referencias de Drive, AI Studio y edición de fotos de producto. |
+| AG-217 | Aislar el ensayo de notificaciones de las alertas periódicas de stock | codex | hecha · revisión pendiente (28 dic 2026 UTC) | `c04d444` · solo CI desechable, ejecución 52224859807 correcta. |
+| AG-216 | Portadas seleccionadas y tratamiento de estudio en Negocio | codex | hecha · revisión pendiente (28 dic 2026 UTC) | `3410574` · 11 portadas verificadas en producción, 211 pruebas locales y CI 52224859807 correctas. API y app pendientes de despliegue autorizado. |
 | AG-208 | La tienda declara el cobro en mano de un pedido en línea | claude | hecha · revisión pendiente (28 dic 2026 UTC) | `lib/store-collection.ts`, `POST vendor/agestyles/orders/:id/collect`. Queda quién, cómo y cuándo. ADR-005 enmendada. **Codex:** revisar, es dinero. |
 | AG-209 | Secciones sin guardar, menú según el rol y archivo CSV en Android | claude | hecha · revisión pendiente (28 dic 2026 UTC) | `use-leave-guard`, `lib/sections.ts`, `spreadsheet-file.native.ts` e `inflate.ts`. CSV y Excel elegidos en Android 14. |
 | AG-210 | Las 11 mejoras visuales elegidas por Ernesto | claude | hecha · revisión pendiente (28 dic 2026 UTC) | Vistas en Android 14 virtual, también en oscuro y con letra 1,3. |
@@ -247,6 +247,8 @@ Estados: `pendiente` · `en curso` · `bloqueada` · `hecha · revisión pendien
 
 | Qué | Hecho por | Revisa | Referencia |
 |---|---|---|---|
+| AG-216 · Portadas | Codex | Claude | Revisar las 11 galerías y la vista previa de estudio en `3410574`. |
+| AG-217 · Avisos en CI | Codex | Claude | Revisar el aislamiento de las alertas de stock en `c04d444`. |
 | AG-132 · Memoria del VPS | Codex | Claude | Verificar cola, liberación del modelo y tiempo de la primera foto en `ff4f14a`. |
 | AG-131 · Pausa del laboratorio | Codex | Claude | Revisar dependencias de clientes antiguos y [reactivación](runbooks/AG-131-servicios-vps.md). |
 | AG-115 · Operación del VPS | Codex | Claude | Validar mediciones y recomendación de capacidad, sin otra purga. |

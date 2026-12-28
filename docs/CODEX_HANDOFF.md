@@ -3627,3 +3627,18 @@ Las cuatro decisiones aceptadas por Ernesto el 28 dic. Código en `569f871`. Sin
   Android virtual, también en oscuro y con letra 1,3. La primera CI (52222512202) no llegó a ejecutar pruebas: falló la
   descarga de una imagen de Docker.
 - **Al publicar:** primero API y pasarelas de Tienda y Negocio, después webs y OTA.
+
+### AG-216 · Portadas de estudio de la tienda oficial (28 dic 2026 UTC)
+
+- Reserva `d796363`, código `3410574`. Autorización explícita de Ernesto para sustituir únicamente las once portadas en producción. Fotos 10, 11, 12, 21, 22, 23, 24, 32, 34, 36 y 37 de la selección, respectivamente AS-P24-016, 017, 018, 027, 034, 035, 037, 060, 064, 065 y 066.
+- Se usaron originales de Drive y tratamiento de AG-168 (ISNet, silueta principal, fondo gris claro, sombras y 1200 × 1200). En 037 se recalculó la máscara con saturación y desenfoque sobre una copia de análisis invertida horizontalmente para recuperar la camiseta completa. Los píxeles de la prenda proceden de la toma original.
+- Antes de escribir se hizo `pg_dump -Fc` y se verificó el índice con `pg_restore -l`. Carga de 11 archivos, comprobación HTTP y visual de los WebP, `updateProductsWorkflow` primero en 016 y después en las diez restantes con validación de identidad, borrador y galería. Comprobación por API Negocio y comparación SQL de las 90 fichas del lote y 207 filas de inventario y reservas. Cambiaron 11 portadas, se conservaron los identificadores, URLs y posiciones de las secundarias. Sin publicar fichas ni modificar precios o stock. Retirado el script temporal del contenedor.
+- Respaldo privado en `~/.local/share/agestyles-inventory/doc-2024/count/ag216`. Para revertir con autorización, comprobar que cada portada sigue siendo la de `after.json` y reponer la URL de `before.json` como miniatura y primera imagen conservando el resto de la galería. Comparativa local en `age-revision-169/portadas-11.{html,pdf}`. Chromium sin JS a 360 y 1280 px mostró 22 imágenes y sin desbordamiento.
+- Negocio permite preparar la portada al crear y elegir otra desde la galería al editar, con vista previa y confirmación. Usa el permiso y cuota de AI Studio y la capacidad opcional `studio_photo`. Conserva el modo transparente. El filtro rechaza recortes pequeños como el original de 037. La corrección especial de esa máscara fue manual. No se desplegó la API ni la aplicación.
+- ESLint y Prettier en los archivos, typecheck de Negocio, `pnpm --filter @agestyles/sales-commissions build` para regenerar tipos locales y `tsc --noEmit -p apps/commerce-api` correctos. `node --test --test-concurrency=2` sobre las suites de Negocio (39) y API (172), todas correctas. Composición local con las once máscaras revisadas y rechazo de la máscara incompleta. Pendiente revisión cruzada y prueba en teléfono tras despliegue autorizado.
+- CI completa de main correcta en [52224859807](https://github.com/ErnestoArtime/monorepo-agestyles/actions/runs/52224859807) tras AG-217.
+
+### AG-217 · Aislar el ensayo de notificaciones (28 dic 2026 UTC)
+
+- Reserva `b608db4`, cambio `c04d444`. El ensayo de pedidos de [52223415537](https://github.com/ErnestoArtime/monorepo-agestyles/actions/runs/52223415537) encontró dos avisos pendientes en lugar de uno entre las 04:29 y las 04:31 UTC. Coincidió con el cron de stock bajo de las 04:30. El log no indica el tipo del aviso adicional.
+- Solo el contenedor desechable de CI usa `AGESTYLES_LOW_STOCK_THRESHOLD=-1` para excluir ese emisor periódico. Se conservaron las aserciones, permisos y comportamiento de producción. Pasaron el ensayo de notificaciones y el resto de [Monorepo checks](https://github.com/ErnestoArtime/monorepo-agestyles/actions/runs/52224859807). Revisar el aislamiento del ensayo.
