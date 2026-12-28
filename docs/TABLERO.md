@@ -38,6 +38,7 @@ Estados: `pendiente` · `en curso` · `bloqueada` · `hecha · revisión pendien
 
 | ID | Tarea | Responsable | Estado | Siguiente paso |
 |---|---|---|---|---|
+| AG-231 | Revisar formularios de Administración y selección de datos conocidos | codex | en curso (28 dic 2026 UTC) | Negocio, formularios y validaciones de administración. |
 | AG-230 | La tienda decide si el comprador ve cuándo termina la rebaja; plan Emprendedor a 300 productos | claude | en curso (28 dic 2026 UTC) | `hide_end` en la lista de precios, ficha de Negocio y precios de Tienda. |
 | AG-229 | Publicar AG-219 a AG-228: API, migraciones, pasarelas, webs, planes y apps | claude | hecha · revisión pendiente (28 dic 2026 UTC) | API de `c2348c5`, resto de `5b6c255`. Tienda 1.7.1 por OTA y Negocio 1.6.4 (21) en Descargas. Falta verlo en el teléfono de Ernesto (AG-174). **Codex:** ya puedes volver a publicar. |
 | AG-223 | «Trae tu catálogo»: la tienda envía varios archivos y enlaces, y Administración los recibe y prepara la tienda | claude | hecha · revisión pendiente (28 dic 2026 UTC) | Módulo nuevo, pantallas en Negocio y Administración. |
