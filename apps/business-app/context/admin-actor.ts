@@ -1,48 +1,12 @@
 import Medusa from "@medusajs/js-sdk";
-import AsyncStorage from "@react-native-async-storage/async-storage";
-import * as SecureStore from "expo-secure-store";
-import { Platform } from "react-native";
+import { actorStorage, adminBaseUrl } from "./device-access";
 
 /**
  * Marketplace administration (AG-32): the `user` actor of Medusa, kept apart from the store
  * member and the customer (ADR-002). It talks to the admin gateway, which only forwards the
  * admin routes Negocio's screens use.
  */
-const ADMIN_SESSION_PREFIX = "agestyles.business.admin.actor.";
-
-/**
- * JWT storage backed by the OS keychain/keystore (expo-secure-store) instead of
- * AsyncStorage, which keeps the token in plaintext. expo-secure-store has no web
- * implementation (its web module is empty), so the web build keeps AsyncStorage
- * (localStorage) as before and only native builds use the keychain. Existing sessions stored in AsyncStorage are not
- * migrated: users sign in once again after this change.
- */
-const secureTokenStorage =
-  Platform.OS === "web"
-    ? AsyncStorage
-    : {
-        getItem: (key: string) => SecureStore.getItemAsync(key),
-        setItem: (key: string, value: string) => SecureStore.setItemAsync(key, value),
-        removeItem: (key: string) => SecureStore.deleteItemAsync(key),
-      };
-
-const storage = {
-  getItem: (key: string) => secureTokenStorage.getItem(`${ADMIN_SESSION_PREFIX}${key}`),
-  setItem: (key: string, value: string) =>
-    secureTokenStorage.setItem(`${ADMIN_SESSION_PREFIX}${key}`, value),
-  removeItem: (key: string) => secureTokenStorage.removeItem(`${ADMIN_SESSION_PREFIX}${key}`),
-};
-
-function adminBaseUrl() {
-  if (process.env.EXPO_PUBLIC_ADMIN_MEDUSA_URL) return process.env.EXPO_PUBLIC_ADMIN_MEDUSA_URL;
-  const api = process.env.EXPO_PUBLIC_MEDUSA_URL || "http://127.0.0.1:19081";
-  try {
-    return `${new URL(api).origin}/admin-app`;
-  } catch {
-    return api;
-  }
-}
-
+const storage = actorStorage("user");
 export const adminSdk: any = new Medusa({
   baseUrl: adminBaseUrl(),
   auth: { type: "jwt", jwtTokenStorageMethod: "custom", storage },

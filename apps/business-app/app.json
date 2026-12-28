@@ -8,7 +8,10 @@
     "userInterfaceStyle": "automatic",
     "newArchEnabled": true,
     "ios": {
-      "supportsTablet": true
+      "supportsTablet": true,
+      "infoPlist": {
+        "NSFaceIDUsageDescription": "Usa Face ID para desbloquear tu sesión de AgeStyles Negocio."
+      }
     },
     "android": {
       "package": "com.eavlabs.agestyles.businesslab",

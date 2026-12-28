@@ -15,6 +15,7 @@ import {
 } from "react-native";
 import { Icon } from "@agestyles/icons";
 import { AuthFrame } from "../components/auth-frame";
+import { biometricAvailable, native } from "../context/device-access";
 import { PasswordInput } from "../components/password-input";
 import { useAdmin } from "../context/admin-context";
 import { isStoreBlocked, Seller, useBusiness } from "../context/business-context";
@@ -39,6 +40,9 @@ export default function EntryScreen() {
   } = useBusiness();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [remember, setRemember] = useState(false);
+  const [biometric, setBiometric] = useState(false);
+  const [canLock] = useState(biometricAvailable);
   const passwordField = useRef<TextInput>(null);
   const [localError, setLocalError] = useState("");
   const [retrying, setRetrying] = useState(false);
@@ -52,18 +56,26 @@ export default function EntryScreen() {
 
   async function onLogin() {
     // The answer is written under the button, where the keyboard is.
+    if (loading) return;
     Keyboard.dismiss();
     setLocalError("");
     try {
-      await login(email.trim(), password);
+      await login(
+        email.trim(),
+        password,
+        remember ? (biometric ? "biometric" : "remember") : "once",
+      );
+      setPassword("");
     } catch (cause) {
       // An existing account without team access gets the context's specific message.
       setLocalError(
-        cause instanceof Error && cause.message === "NO_STAFF_ACCESS"
-          ? ""
-          : errorCause(cause) === "session"
-            ? "El correo y la contraseña no coinciden."
-            : explainError(cause, "No se pudo entrar. Revisa tus datos e inténtalo de nuevo."),
+        cause instanceof Error && cause.message === "REMEMBER_FAILED"
+          ? "No se pudo guardar el acceso. Inténtalo de nuevo o entra sin marcar la casilla."
+          : cause instanceof Error && cause.message === "NO_STAFF_ACCESS"
+            ? ""
+            : errorCause(cause) === "session"
+              ? "El correo y la contraseña no coinciden."
+              : explainError(cause, "No se pudo entrar. Revisa tus datos e inténtalo de nuevo."),
       );
     }
   }
@@ -103,12 +115,14 @@ export default function EntryScreen() {
     );
 
   // With a single store it opens by itself: say so instead of asking to choose.
-  if (loading && sellers.length === 1)
+  if (loading && sellers.length > 0)
     return (
       <AuthFrame>
         <View style={styles.opening} accessibilityLiveRegion="polite">
           <ActivityIndicator color={theme.action} />
-          <Text style={styles.subtitle}>Abriendo {sellers[0].name}…</Text>
+          <Text style={styles.subtitle}>
+            {sellers.length === 1 ? `Abriendo ${sellers[0].name}…` : "Preparando tus tiendas…"}
+          </Text>
         </View>
       </AuthFrame>
     );
@@ -186,6 +200,63 @@ export default function EntryScreen() {
             placeholderTextColor={theme.placeholderText}
             style={styles.input}
           />
+          {native ? (
+            <View style={{ marginTop: 10 }}>
+              {[
+                {
+                  label: "Mantener mi sesión iniciada",
+                  checked: remember,
+                  toggle: () => {
+                    setRemember(!remember);
+                    setBiometric(false);
+                  },
+                },
+                ...(remember && canLock
+                  ? [
+                      {
+                        label: "Pedir huella o reconocimiento facial",
+                        checked: biometric,
+                        toggle: () => setBiometric(!biometric),
+                      },
+                    ]
+                  : []),
+              ].map(({ label, checked, toggle }) => (
+                <Pressable
+                  key={label}
+                  accessibilityRole="checkbox"
+                  accessibilityLabel={label}
+                  accessibilityState={{ checked, disabled: loading }}
+                  disabled={loading}
+                  onPress={toggle}
+                  style={{ flexDirection: "row", alignItems: "center", gap: 12, minHeight: 46 }}
+                >
+                  <View
+                    style={{
+                      borderRadius: 6,
+                      width: 22,
+                      height: 22,
+                      borderWidth: 1.5,
+                      borderColor: checked ? theme.action : theme.muted,
+                      backgroundColor: checked ? theme.action : "transparent",
+                      alignItems: "center",
+                      justifyContent: "center",
+                    }}
+                  >
+                    {checked ? <Icon name="check" color={theme.onAction} size={16} /> : null}
+                  </View>
+                  <Text style={{ flex: 1, fontSize: 15, color: theme.text }}>{label}</Text>
+                </Pressable>
+              ))}
+              {remember ? (
+                <Text style={[styles.noteText, { flex: 0 }]}>
+                  {biometric
+                    ? "Se pedirá al abrir la app o al volver después de un minuto."
+                    : "Úsalo solo en tu teléfono personal."}{" "}
+                  Tras 30 días sin usar la app tendrás que volver a entrar.
+                </Text>
+              ) : null}
+            </View>
+          ) : null}
           <Pressable
             onPress={() => void onLogin()}
             disabled={loading || !email || !password}

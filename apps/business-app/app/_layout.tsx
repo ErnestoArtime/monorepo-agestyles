@@ -1,3 +1,4 @@
+import { DeviceGate } from "../components/device-gate";
 import { BusinessHeader } from "../components/business-header";
 import { ConnectionNotice } from "../components/connection-notice";
 import { UpdateNotice } from "@agestyles/app-updates";
@@ -149,18 +150,20 @@ export default function RootLayout() {
     <UiThemeProvider scheme={theme.scheme}>
       <ToastProvider bottomOffset={76}>
         <DialogProvider>
-          <AdminProvider>
-            <BusinessProvider>
-              <NotificationsShell>
-                <MobileMenuProvider>
-                  <KeyboardArea>
-                    <Shell />
-                  </KeyboardArea>
-                  <UpdateNotice app="business" />
-                </MobileMenuProvider>
-              </NotificationsShell>
-            </BusinessProvider>
-          </AdminProvider>
+          <DeviceGate>
+            <AdminProvider>
+              <BusinessProvider>
+                <NotificationsShell>
+                  <MobileMenuProvider>
+                    <KeyboardArea>
+                      <Shell />
+                    </KeyboardArea>
+                    <UpdateNotice app="business" />
+                  </MobileMenuProvider>
+                </NotificationsShell>
+              </BusinessProvider>
+            </AdminProvider>
+          </DeviceGate>
         </DialogProvider>
       </ToastProvider>
     </UiThemeProvider>

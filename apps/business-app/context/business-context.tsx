@@ -1,9 +1,9 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import Medusa from "@medusajs/js-sdk";
-import * as SecureStore from "expo-secure-store";
+import { actorStorage, forgetAccess, rememberAccess, type LoginMode } from "./device-access";
 import { keepTrying } from "@agestyles/api-client/keep-trying";
 import { useToast } from "@agestyles/ui-native";
-import { AppState, Platform } from "react-native";
+import { AppState } from "react-native";
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 import { sellerSelectionQueue, selectedMembership } from "../lib/seller-selection";
 import { isNetworkError, withNetworkRetry } from "../lib/network";
@@ -49,7 +49,7 @@ type BusinessContextValue = {
   sellers: Seller[];
   seller: Seller | null;
   member: Member | null;
-  login: (email: string, password: string) => Promise<void>;
+  login: (email: string, password: string, mode?: LoginMode) => Promise<void>;
   logout: () => Promise<void>;
   selectSeller: (seller: Seller) => Promise<void>;
   request: <T>(path: string, method?: string, body?: unknown) => Promise<T>;
@@ -66,31 +66,9 @@ type BusinessContextValue = {
 
 const baseUrl = process.env.EXPO_PUBLIC_MEDUSA_URL || "http://127.0.0.1:19081";
 const publishableKey = process.env.EXPO_PUBLIC_MEDUSA_PUBLISHABLE_API_KEY || "";
-const SESSION_PREFIX = "agestyles.business.actor.";
 /** Last store opened, so a reload or a shared link reopens it (AG-41). */
 const SELECTED_SELLER_KEY = "agestyles.business.selected-seller";
-/**
- * JWT storage backed by the OS keychain/keystore (expo-secure-store) instead of
- * AsyncStorage, which keeps the token in plaintext. expo-secure-store has no web
- * implementation (its web module is empty), so the web build keeps AsyncStorage
- * (localStorage) as before and only native builds use the keychain. Existing sessions stored in AsyncStorage are not
- * migrated: users sign in once again after this change. The selected store id
- * is not a credential and stays in AsyncStorage.
- */
-const secureTokenStorage =
-  Platform.OS === "web"
-    ? AsyncStorage
-    : {
-        getItem: (key: string) => SecureStore.getItemAsync(key),
-        setItem: (key: string, value: string) => SecureStore.setItemAsync(key, value),
-        removeItem: (key: string) => SecureStore.deleteItemAsync(key),
-      };
-const storage = {
-  getItem: (key: string) => secureTokenStorage.getItem(`${SESSION_PREFIX}${key}`),
-  setItem: (key: string, value: string) =>
-    secureTokenStorage.setItem(`${SESSION_PREFIX}${key}`, value),
-  removeItem: (key: string) => secureTokenStorage.removeItem(`${SESSION_PREFIX}${key}`),
-};
+const storage = actorStorage("member");
 const sdk: any = new Medusa({
   baseUrl,
   publishableKey,
@@ -175,7 +153,7 @@ export function BusinessProvider({ children }: { children: React.ReactNode }) {
     try {
       await sdk.client.fetch("/vendor/sellers?limit=1");
     } catch (cause) {
-      if (!isRejected(cause) || !(await sdk.client.getToken())) return;
+      if (!isRejected(cause)) return;
       await sdk.client.clearToken();
       setSeller(null);
       setMember(null);
@@ -344,7 +322,8 @@ export function BusinessProvider({ children }: { children: React.ReactNode }) {
         // Signing out must never depend on the push token being removed.
       }
     }
-    await sdk.auth.logout();
+    await forgetAccess();
+    await sdk.client.clearToken();
     await logoutAdmin();
     await AsyncStorage.removeItem(SELECTED_SELLER_KEY).catch(() => undefined);
     setSeller(null);
@@ -355,7 +334,7 @@ export function BusinessProvider({ children }: { children: React.ReactNode }) {
   }, [logoutAdmin, request, seller, selection]);
 
   const login = useCallback(
-    async (email: string, password: string) => {
+    async (email: string, password: string, mode: LoginMode = "once") => {
       setLoading(true);
       setError("");
       try {
@@ -363,11 +342,11 @@ export function BusinessProvider({ children }: { children: React.ReactNode }) {
         // that does not depend on another step runs at once: from Cuba every round trip counts.
         // The buyer actor (the Tienda inside Negocio) is paired in the background; the stores
         // are listed as soon as the team session exists.
+        await forgetAccess();
         let choices: Seller[] = [];
         const [business, isAdmin] = await Promise.all([
           loginBusinessActor(email, password, sdk).then(
             async () => {
-              void pairBuyerActor(email, password, buyerSdk);
               choices = await reloadSellers();
               return null;
             },
@@ -400,10 +379,19 @@ export function BusinessProvider({ children }: { children: React.ReactNode }) {
           throw business;
         }
         // The password is right but there is nothing to open: say it instead of staying the same.
+        if (!choices.length) await sdk.client.clearToken();
         if (!choices.length && !isAdmin) {
-          await sdk.client.clearToken();
           throw new Error("NO_STAFF_ACCESS");
         }
+        try {
+          await rememberAccess(mode);
+        } catch {
+          await forgetAccess().catch(() => undefined);
+          await logoutAdmin();
+          setSellers([]);
+          throw Error("REMEMBER_FAILED");
+        }
+        if (!business) void pairBuyerActor(email, password, buyerSdk);
         setSeller(null);
         setMember(null);
         setSessionUnreachable(false);
@@ -426,18 +414,18 @@ export function BusinessProvider({ children }: { children: React.ReactNode }) {
         setLoading(false);
       }
     },
-    [loginAdmin, reloadSellers, selectSeller],
+    [loginAdmin, logoutAdmin, reloadSellers, selectSeller],
   );
 
   /** True when the server answered, whatever it said about the session. */
   const restore = useCallback(async () => {
     // Without a saved session there is nothing to ask for (AG-159).
-    if (!(await sdk.client.getToken())) {
-      setSessionUnreachable(false);
-      return true;
-    }
     let choices: Seller[];
     try {
+      if (!(await sdk.client.getToken())) {
+        setSessionUnreachable(false);
+        return true;
+      }
       // One request tells both whether the session is alive and which stores it has.
       choices = await reloadSellers();
     } catch (cause) {
