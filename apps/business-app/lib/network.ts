@@ -23,3 +23,15 @@ export async function withNetworkRetry<T>(
     }
   }
 }
+
+/** Stops waiting for an answer: a very weak signal can leave a request open for minutes. */
+export function withTimeout<T>(run: Promise<T>, ms: number): Promise<T> {
+  let timer: ReturnType<typeof setTimeout>;
+  const limit = new Promise<never>((_, reject) => {
+    timer = setTimeout(
+      () => reject(Object.assign(new Error("Request timed out"), { name: "TimeoutError" })),
+      ms,
+    );
+  });
+  return Promise.race([run, limit]).finally(() => clearTimeout(timer));
+}

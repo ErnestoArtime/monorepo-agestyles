@@ -187,6 +187,10 @@ export type AgentSaleInput = {
   note: string | null;
   lines: { offer_id: string; quantity: number; unit_price: number }[];
   request_id: string | null;
+  /** When it was really sold; null in apps that only record at that moment. */
+  sold_at: Date | null;
+  /** Person who made it, when the app sends it later: nobody else may record it as theirs. */
+  member_id: string | null;
 };
 
 export const MAX_SALE_LINES = 50;
@@ -202,7 +206,32 @@ function requestId(value: unknown): string | null {
   return value;
 }
 
-export function parseAgentSaleInput(body: unknown): AgentSaleInput {
+/** How long a sale made without connection can wait on the phone (AG-226). */
+export const MAX_SALE_AGE_DAYS = 7;
+
+/**
+ * The app also says what its clock shows when it sends the sale (`sent_at`): the difference is how
+ * long ago it was sold, right even when that clock is not.
+ */
+function soldAt(raw: Record<string, unknown>, now: Date): Date | null {
+  if (raw.sold_at === undefined || raw.sold_at === null) return null;
+  const time = (value: unknown) => {
+    const parsed = typeof value === "string" ? Date.parse(value) : NaN;
+    if (Number.isNaN(parsed)) fail("La hora de la venta no es válida.");
+    return parsed;
+  };
+  const sold = time(raw.sold_at);
+  let age = now.getTime() - sold;
+  // Negative only when the clock was put back after selling: it was just before.
+  if (raw.sent_at !== undefined && raw.sent_at !== null)
+    age = Math.max(0, time(raw.sent_at) - sold);
+  if (age < -60_000) fail("La hora de la venta no puede ser posterior a la actual.");
+  if (age > MAX_SALE_AGE_DAYS * 24 * 60 * 60 * 1000)
+    fail(`La venta es de hace más de ${MAX_SALE_AGE_DAYS} días y ya no se puede registrar.`);
+  return new Date(now.getTime() - Math.max(0, age));
+}
+
+export function parseAgentSaleInput(body: unknown, now = new Date()): AgentSaleInput {
   if (!body || typeof body !== "object") fail("Faltan los datos de la venta.");
   const raw = body as Record<string, unknown>;
   const locationId = typeof raw.location_id === "string" ? raw.location_id.trim() : "";
@@ -255,5 +284,7 @@ export function parseAgentSaleInput(body: unknown): AgentSaleInput {
     note: note || null,
     lines,
     request_id: requestId(raw.request_id),
+    sold_at: soldAt(raw, now),
+    member_id: typeof raw.member_id === "string" && raw.member_id ? raw.member_id : null,
   };
 }

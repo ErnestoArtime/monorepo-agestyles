@@ -2,25 +2,26 @@ import { useNotice } from "../hooks/use-notice";
 import { mediaVariant } from "@agestyles/api-client/media";
 import { ChipRow, ConfirmDialog, SearchField, Stepper } from "@agestyles/ui-native";
 import { Icon } from "@agestyles/icons";
-import { useRouter } from "expo-router";
+import { priceLines } from "@agestyles/domain/currency";
+import { useLocalSearchParams, useRouter } from "expo-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Image, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import { OperationList, Section } from "../components/operation-list";
 import { useBusiness } from "../context/business-context";
-import { useAttempt } from "../hooks/use-attempt";
+import { useSalesQueue } from "../context/sales-queue";
+import { newAttemptId } from "../hooks/use-attempt";
 import { useBusinessTheme } from "../hooks/use-business-theme";
 import { COMMISSIONS, commissionError, money, type SalesAgent } from "../lib/commissions";
-import { isNetworkError } from "../lib/network";
+import { isNetworkError, withTimeout } from "../lib/network";
+import {
+  readCopy,
+  removeCopy,
+  saveCopy,
+  type SaleOffer as StoreOffer,
+  type TillCopy,
+} from "../lib/offline-store";
+import { isTooOld, outcomeOf, pricesDate, withoutSold, type QueuedSale } from "../lib/sales-queue";
 
-type StoreOffer = {
-  id: string;
-  title?: string;
-  thumbnail?: string | null;
-  variant?: string;
-  sku?: string;
-  price?: number | null;
-  available: Record<string, number>;
-};
 type Line = { offerId: string; quantity: number; price: string };
 
 const titleOf = ({ title, variant }: StoreOffer) =>
@@ -30,39 +31,79 @@ const titleOf = ({ title, variant }: StoreOffer) =>
 
 export default function AgentSaleScreen() {
   const { seller } = useBusiness();
-  return seller ? <SaleForm key={seller.id} /> : null;
+  const { ready, review } = useSalesQueue();
+  /** A sale the server refused, to correct it and send it again (AG-226). */
+  const { venta } = useLocalSearchParams<{ venta?: string }>();
+  if (!seller || (venta && !ready)) return null;
+  return (
+    <SaleForm
+      key={`${seller.id}:${venta ?? ""}`}
+      refused={review.find(({ request_id }) => request_id === venta)}
+    />
+  );
 }
 
-function SaleForm() {
+function SaleForm({ refused }: { refused?: QueuedSale }) {
   const theme = useBusinessTheme();
   const styles = createStyles(theme);
   const router = useRouter();
-  const { request, seller } = useBusiness();
+  const { request, offline } = useBusiness();
+  const { owner, pending, sent, submit: record } = useSalesQueue();
+  // Kept from the start: it leaves the list as soon as it is sent.
+  const [correcting] = useState(refused);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
   const [result, setResult] = useNotice();
-  const [offers, setOffers] = useState<StoreOffer[]>([]);
-  const [agents, setAgents] = useState<SalesAgent[]>([]);
-  const [agentId, setAgentId] = useState("");
+  const [catalog, setCatalog] = useState<StoreOffer[]>([]);
+  // What waits to be sent is already gone from the shelf.
+  const offers = useMemo(() => withoutSold(catalog, pending), [catalog, pending]);
+  const [savedAt, setSavedAt] = useState("");
+  const [currency, setCurrency] = useState<TillCopy["currency"]>(null);
+  const [agents, setAgents] = useState<Pick<SalesAgent, "id" | "member_email" | "code">[]>([]);
+  const [agentId, setAgentId] = useState(correcting?.agent_id ?? "");
   const version = useRef(0);
   const submitting = useRef(false);
-  const attempt = useAttempt();
+  const requestId = useRef("");
   const [locations, setLocations] = useState<{ id: string; name?: string }[]>([]);
-  const [locationId, setLocationId] = useState("");
-  const [payment, setPayment] = useState<"cash" | "transfer">("cash");
+  const [locationId, setLocationId] = useState(correcting?.location_id ?? "");
+  const [payment, setPayment] = useState<"cash" | "transfer">(correcting?.payment_method ?? "cash");
   const [note, setNote] = useState("");
   const [query, setQuery] = useState("");
-  const [lines, setLines] = useState<Line[]>([]);
+  const [lines, setLines] = useState<Line[]>(
+    () =>
+      correcting?.lines.map(({ offer_id, quantity, unit_price }) => ({
+        offerId: offer_id,
+        quantity,
+        price: String(unit_price),
+      })) ?? [],
+  );
   const [confirming, setConfirming] = useState(false);
 
   const load = useCallback(async () => {
-    if (!seller) return;
+    if (!owner) return;
     const sequence = ++version.current;
     setLoading(true);
     setError("");
+    const copy = await readCopy(owner);
+    if (sequence !== version.current) return;
+    const show = (data: Omit<TillCopy, "agents">) => {
+      setCatalog(data.offers);
+      setLocations(data.locations);
+      setCurrency(data.currency);
+      setSavedAt(data.saved_at);
+      setLocationId((current) =>
+        data.locations.some((loc) => loc.id === current) ? current : (data.locations[0]?.id ?? ""),
+      );
+    };
+    const showCopy = (data: TillCopy) => {
+      show(data);
+      setAgents(data.agents.map((agent) => ({ ...agent, member_email: null })));
+      setLoading(false);
+    };
+    if (offline && copy) return showCopy(copy);
     try {
-      const [catalog, who, locationData] = await Promise.all([
+      const answers = Promise.all([
         request<{ offers: StoreOffer[] }>(COMMISSIONS.sales + "?view=catalog"),
         request<{ sales_agents: SalesAgent[]; is_manager: boolean; own_agent_id: string | null }>(
           COMMISSIONS.agents,
@@ -74,15 +115,21 @@ function SaleForm() {
           if (cause.status !== 403) throw cause;
           return null;
         }),
+        // Only for the approximate total: selling does not depend on it.
+        request<{ effective: { rate: number } | null; settings: { rounding: number } }>(
+          "/vendor/agestyles/currency",
+        ).catch(() => null),
       ]);
+      // With a very weak signal, better today's copy than an empty till.
+      const [catalog, who, locationData, rates] = await (copy
+        ? withTimeout(answers, 12_000)
+        : answers);
       if (sequence !== version.current) return;
       if (!catalog.offers) throw new Error();
-      setAgents(
-        who.is_manager
-          ? who.sales_agents.filter((agent) => agent.active && agent.id !== who.own_agent_id)
-          : [],
-      );
-      setOffers(catalog.offers);
+      const team = who.is_manager
+        ? who.sales_agents.filter((agent) => agent.active && agent.id !== who.own_agent_id)
+        : [];
+      setAgents(team);
       const known = [...new Set(catalog.offers.flatMap(({ available }) => Object.keys(available)))];
       const locations: { id: string; name?: string }[] =
         locationData?.stock_locations ??
@@ -90,23 +137,37 @@ function SaleForm() {
           id,
           name: known.length > 1 ? `Almacén ${index + 1}` : "Almacén",
         }));
-      setLocations(locations);
-      setLocationId((current) =>
-        locations.some((loc) => loc.id === current) ? current : (locations[0]?.id ?? ""),
-      );
+      const fresh = {
+        saved_at: new Date().toISOString(),
+        offers: catalog.offers,
+        locations,
+        currency: rates?.effective
+          ? { rate: rates.effective.rate, rounding: rates.settings.rounding }
+          : null,
+      };
+      show(fresh);
+      void saveCopy(owner, { ...fresh, agents: team.map(({ id, code }) => ({ id, code })) });
       if (!locations.length) setError("Configura un almacén para registrar pedidos.");
     } catch (cause) {
       if (sequence !== version.current) return;
-      setOffers([]);
-      setError(commissionError(cause, "No se pudieron cargar los productos de la tienda."));
+      if (copy && outcomeOf(cause) !== "review") return showCopy(copy);
+      // Without access any more, neither with the copy.
+      if ((cause as { status?: number }).status === 403) void removeCopy(owner);
+      setCatalog([]);
+      setError(
+        isNetworkError(cause)
+          ? "La primera vez hace falta internet para guardar aquí tus productos y precios. Después podrás vender sin conexión."
+          : commissionError(cause, "No se pudieron cargar los productos de la tienda."),
+      );
     } finally {
       if (sequence === version.current) setLoading(false);
     }
-  }, [request, seller]);
+  }, [offline, owner, request]);
 
+  // `sent`: a kept sale was recorded, so the stock changed.
   useEffect(() => {
     void load();
-  }, [load]);
+  }, [load, sent]);
 
   const stockOf = (offer?: StoreOffer) => offer?.available[locationId] ?? 0;
   const chosen = lines.flatMap((line) => {
@@ -122,10 +183,20 @@ function SaleForm() {
       .filter((offer) => `${titleOf(offer)} ${offer.sku ?? ""}`.toLowerCase().includes(text))
       .slice(0, 8);
   }, [lines, offers, query, locationId]);
-  const total = lines.reduce(
+  /** Products of the sale being corrected that the store no longer has. */
+  const gone =
+    correcting && savedAt
+      ? correcting.lines.filter(({ offer_id }) => !offers.some(({ id }) => id === offer_id))
+      : [];
+  const total = chosen.reduce(
     (sum, line) => sum + line.quantity * Number(line.price.replace(",", ".") || 0),
     0,
   );
+
+  const cup =
+    total > 0 && currency
+      ? priceLines(total, "usd", currency.rate, currency.rounding)?.secondary
+      : null;
 
   function update(offerId: string, patch: Partial<Line>) {
     setLines((current) =>
@@ -162,44 +233,57 @@ function SaleForm() {
 
   async function submit() {
     setConfirming(false);
-    if (submitting.current) return;
+    if (submitting.current || !owner) return;
     submitting.current = true;
     setSaving(true);
     try {
-      const data = await request<{ commission: number }>(
-        COMMISSIONS.sales,
-        "POST",
-        attempt.mark({
+      const now = new Date();
+      // The same until it is recorded or kept, whatever is corrected in between.
+      requestId.current ||= correcting?.request_id ?? newAttemptId();
+      const data = await record(
+        {
+          ...owner,
+          request_id: requestId.current,
+          sold_at:
+            correcting && !isTooOld(correcting, now) ? correcting.sold_at : now.toISOString(),
           agent_id: agentId || undefined,
           location_id: locationId,
           payment_method: payment,
-          note: note.trim() || undefined,
-          lines: lines.map((line) => ({
-            offer_id: line.offerId,
-            quantity: line.quantity,
-            unit_price: Number(line.price.replace(",", ".")),
+          lines: chosen.map(({ offer, quantity, price }) => ({
+            offer_id: offer.id,
+            title: titleOf(offer),
+            quantity,
+            unit_price: Number(price.replace(",", ".")),
           })),
-        }),
+          status: "pending",
+        },
+        note.trim() || undefined,
       );
-      attempt.done();
+      if (data.state === "refused") {
+        setError(data.reason);
+        return;
+      }
       setResult(
-        data.commission > 0
-          ? `Venta registrada. Comisión generada: ${money(data.commission)}.`
-          : agentId
-            ? "Venta registrada. Esta venta no genera comisión."
-            : "Venta registrada.",
+        data.state === "saved"
+          ? "Guardada en este teléfono. Se enviará sola cuando haya conexión."
+          : data.commission > 0
+            ? `Venta registrada. Comisión generada: ${money(data.commission)}.`
+            : agentId
+              ? "Venta registrada. Esta venta no genera comisión."
+              : "Venta registrada.",
       );
+      if (correcting) {
+        router.back();
+        return;
+      }
+      requestId.current = "";
       setAgentId("");
       setLines([]);
       setQuery("");
       setNote("");
-      await load();
-    } catch (cause) {
-      setError(
-        isNetworkError(cause)
-          ? "No sabemos si la venta quedó registrada. Cuando vuelva la conexión, regístrala otra vez sin cambiar nada: no se cobrará ni descontará dos veces."
-          : commissionError(cause, "No se pudo registrar la venta."),
-      );
+    } catch {
+      // The phone could not even keep it, so it was never sent.
+      setError("No se pudo guardar la venta en este teléfono. Libera espacio y vuelve a probar.");
     } finally {
       submitting.current = false;
       setSaving(false);
@@ -226,6 +310,28 @@ function SaleForm() {
       {result ? (
         <Text accessibilityRole="alert" style={styles.notice}>
           {result}
+        </Text>
+      ) : null}
+      {savedAt ? (
+        <Text style={styles.prices}>
+          {pricesDate(savedAt)}
+          {offline ? ". Sin conexión puedes seguir vendiendo: las ventas se guardan aquí." : ""}
+        </Text>
+      ) : null}
+      {correcting ? (
+        <Text style={styles.text}>
+          Corriges la venta de las{" "}
+          {new Date(correcting.sold_at).toLocaleString("es-ES", {
+            day: "numeric",
+            month: "short",
+            hour: "2-digit",
+            minute: "2-digit",
+          })}
+          . {correcting.reason}
+          {isTooOld(correcting, new Date()) ? " Se registrará con la fecha de hoy." : ""}
+          {gone.length
+            ? ` Ya no está en la tienda y no se incluirá: ${gone.map(({ title }) => title).join(", ")}.`
+            : ""}
         </Text>
       ) : null}
       <View pointerEvents={saving ? "none" : "auto"}>
@@ -396,25 +502,31 @@ function SaleForm() {
               placeholderTextColor={theme.placeholderText}
               style={styles.input}
             />
+            {offline && note.trim() ? (
+              <Text style={styles.muted}>
+                La nota no se guarda en el teléfono: solo llega si no cierras la app.
+              </Text>
+            ) : null}
             <Text style={styles.text}>
               Al confirmar, el pedido quedará cobrado y se descontará el stock del almacén elegido.
             </Text>
             <Text style={styles.total}>
               Total:{" "}
-              {Number.isFinite(total) && lines.every((line) => line.price.trim())
+              {Number.isFinite(total) && chosen.every((line) => line.price.trim())
                 ? money(total)
                 : "Pendiente de precio"}
             </Text>
+            {cup ? <Text style={styles.muted}>{cup}</Text> : null}
             {error && !!lines.length && (
               <Text accessibilityRole="alert" style={{ color: theme.error }}>
                 {error}
               </Text>
             )}
             <Pressable
-              disabled={saving || loading || !lines.length || !locationId}
+              disabled={saving || loading || !chosen.length || !locationId}
               onPress={review}
               accessibilityRole="button"
-              style={[styles.primary, (saving || !lines.length || !locationId) && styles.disabled]}
+              style={[styles.primary, (saving || !chosen.length || !locationId) && styles.disabled]}
             >
               <Text style={styles.primaryText}>
                 {saving ? "Registrando…" : "Confirmar pedido cobrado"}
@@ -469,6 +581,7 @@ const createStyles = (theme: ReturnType<typeof useBusinessTheme>) =>
     block: { padding: 14, gap: 8 },
     flex: { flex: 1 },
     text: { color: theme.text, fontSize: 14 },
+    prices: { color: theme.muted, fontSize: 14, lineHeight: 20 },
     muted: { color: theme.muted, fontSize: 12 },
     total: { color: theme.text, fontSize: 17, fontWeight: "700", marginTop: 6 },
     input: theme.field,

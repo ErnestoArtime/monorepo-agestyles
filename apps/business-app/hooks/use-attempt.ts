@@ -1,5 +1,9 @@
 import { useMemo, useRef } from "react";
 
+/** The mark of one attempt. */
+export const newAttemptId = () =>
+  `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 12).padEnd(10, "0")}`;
+
 /**
  * Marks a write with the attempt it belongs to (AG-195). While the same data is sent again after
  * a failure the mark does not change, so the server recognises it and does not record it twice;
@@ -14,7 +18,7 @@ export function useAttempt() {
         if (current.current?.body !== text)
           current.current = {
             body: text,
-            id: `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 12).padEnd(10, "0")}`,
+            id: newAttemptId(),
           };
         return { ...body, request_id: current.current.id };
       },

@@ -25,6 +25,7 @@ import { recordAgentSaleWorkflow } from "../../../../workflows/record-agent-sale
 import { saleTitle } from "../../../../lib/sale-title";
 import { manualCatalog, saleItems } from "../../../../lib/manual-catalog";
 type SaleLine = { product_id: string; quantity: number };
+type RecordedSale = { agent_id: string; lines: { commission?: unknown }[] };
 
 /**
  * Agents list their own sales; managers list the store's, optionally for one agent.
@@ -51,6 +52,42 @@ export async function GET(req: CommissionRequest, res: MedusaResponse) {
 /** A sale the agent made outside the online store (shop, WhatsApp…), paid in cash or by transfer. */
 export async function POST(req: CommissionRequest, res: MedusaResponse) {
   const actor = await resolveCommissionActor(req);
+  const input = asInvalidData(() => parseAgentSaleInput(req.body));
+  // The phone may have changed hands while the sale waited to be sent (AG-226).
+  if (input.member_id && input.member_id !== actor.memberId) {
+    throw new MedusaError(MedusaError.Types.UNAUTHORIZED, "Esta venta es de otra persona.");
+  }
+  const service = commissionsService(req);
+  // The app repeats an attempt whose answer was lost: give it the sale already recorded, even if
+  // its products or its agent are gone since then.
+  const findRecorded = async () => {
+    if (!input.request_id) return null;
+    const [sale] = (await service.listAgentSales({
+      seller_id: actor.sellerId,
+      request_id: input.request_id,
+    })) as unknown as RecordedSale[];
+    if (!sale) return null;
+    if (
+      !actor.isManager &&
+      sale.agent_id !== actor.agent?.id &&
+      sale.agent_id !== "member:" + actor.memberId
+    ) {
+      throw new MedusaError(
+        MedusaError.Types.NOT_ALLOWED,
+        "Otra persona de la tienda ya registró esta venta.",
+      );
+    }
+    return {
+      sale,
+      commission: roundMoney(
+        (sale.lines ?? []).reduce((sum, line) => sum + toNumber(line.commission), 0),
+      ),
+    };
+  };
+  const recorded = await findRecorded();
+  if (recorded) {
+    return res.status(201).json({ agent_sale: recorded.sale, commission: recorded.commission });
+  }
   const agent = await saleAttribution(
     req,
     actor,
@@ -58,7 +95,6 @@ export async function POST(req: CommissionRequest, res: MedusaResponse) {
   );
   // A direct sale has no agent account or commission balance. Keep the member attribution.
   const agentId = agent?.id ?? "member:" + actor.memberId;
-  const input = asInvalidData(() => parseAgentSaleInput(req.body));
   const query = queryGraph(req);
 
   const [offerRows, { data: ownedLocations }, { data: locations }] = await Promise.all([
@@ -125,34 +161,23 @@ export async function POST(req: CommissionRequest, res: MedusaResponse) {
     ]),
   );
   const locationName = (locations[0] as { name?: string } | undefined)?.name ?? null;
+  // Reports and the stock history go by the time of the sale; `updated_at` keeps when it arrived.
+  const soldAt = input.sold_at ? { created_at: input.sold_at.toISOString() } : {};
+  const waited = !!input.sold_at && Date.now() - input.sold_at.getTime() > 60_000;
 
-  const service = commissionsService(req);
   const inventory = req.scope.resolve(Modules.INVENTORY);
   const locking = req.scope.resolve(Modules.LOCKING);
   const lockKeys = [
     `agestyles-agent:${agentId}`,
+    ...(input.request_id ? [`agestyles-sale:${actor.sellerId}:${input.request_id}`] : []),
     ...lines.map((line) => `agestyles-inventory:${line.inventory_item_id}:${input.location_id}`),
   ];
 
   const result = await locking.execute(
     lockKeys,
     async () => {
-      // The app repeats an attempt whose answer was lost: give it the sale already recorded.
-      if (input.request_id) {
-        const [recorded] = (await service.listAgentSales({
-          seller_id: actor.sellerId,
-          agent_id: agentId,
-          request_id: input.request_id,
-        })) as unknown as { lines: { commission?: unknown }[] }[];
-        if (recorded) {
-          return {
-            sale: recorded,
-            commission: roundMoney(
-              (recorded.lines ?? []).reduce((sum, line) => sum + toNumber(line.commission), 0),
-            ),
-          };
-        }
-      }
+      const already = await findRecorded();
+      if (already) return already;
       const rules = (await service.listCommissionRules({
         seller_id: actor.sellerId,
       })) as unknown as CommissionRule[];
@@ -224,12 +249,15 @@ export async function POST(req: CommissionRequest, res: MedusaResponse) {
           delta: effect.delta,
           quantity_before: effect.before,
           quantity_after: effect.after,
-          reason: agent ? `Venta del gestor ${agent.code}` : "Venta directa",
+          reason:
+            (agent ? `Venta del gestor ${agent.code}` : "Venta directa") +
+            (waited ? " · hecha sin conexión" : ""),
           actor_id: actor.memberId,
           actor_email: actor.agent?.member_email ?? null,
           title: lineTitle,
           sku: info?.sku ?? line.offer.sku ?? null,
           location_name: locationName,
+          ...soldAt,
         });
         saleLines.push({
           offer_id: line.offer.id.startsWith("draft:") ? null : line.offer.id,
@@ -274,6 +302,7 @@ export async function POST(req: CommissionRequest, res: MedusaResponse) {
             lines: saleLines,
             note: input.note,
             request_id: input.request_id,
+            ...soldAt,
           },
           entries,
         },

@@ -4,9 +4,23 @@ import { actorStorage, forgetAccess, rememberAccess, type LoginMode } from "./de
 import { keepTrying } from "@agestyles/api-client/keep-trying";
 import { useToast } from "@agestyles/ui-native";
 import { AppState } from "react-native";
-import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
+import React, {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
+import {
+  forgetOffline,
+  readCopy,
+  readOfflineSession,
+  saveOfflineSession,
+} from "../lib/offline-store";
 import { sellerSelectionQueue, selectedMembership } from "../lib/seller-selection";
-import { isNetworkError, withNetworkRetry } from "../lib/network";
+import { isNetworkError, withNetworkRetry, withTimeout } from "../lib/network";
 import {
   loginBusinessActor,
   pairBuyerActor,
@@ -36,14 +50,22 @@ type Member = {
   role_id?: string;
   permissions?: Record<string, Permission>;
   /** The signed-in person, to show who is using Negocio and with which role. */
-  member?: { email?: string | null; first_name?: string | null; last_name?: string | null };
+  member?: {
+    id?: string;
+    email?: string | null;
+    first_name?: string | null;
+    last_name?: string | null;
+  };
 };
+type OfflineSession = { seller: Seller; member: Member };
 type BusinessContextValue = {
   ready: boolean;
   /** There is a saved session but the server could not be asked about it (AG-196). */
   unreachable: boolean;
   /** Asks the server about the saved session again. */
   retrySession: () => Promise<void>;
+  /** Opens the last store to sell without connection (AG-226); null when it is not prepared. */
+  openOffline: (() => void) | null;
   loading: boolean;
   error: string;
   sellers: Seller[];
@@ -145,6 +167,11 @@ export function BusinessProvider({ children }: { children: React.ReactNode }) {
   const [seller, setSeller] = useState<Seller | null>(null);
   const [member, setMember] = useState<Member | null>(null);
   const [offline, setOffline] = useState(false);
+  const [offlineSession, setOfflineSession] = useState<OfflineSession | null>(null);
+  const openSeller = useRef<string | null>(null);
+  useEffect(() => {
+    openSeller.current = seller?.id ?? null;
+  }, [seller]);
   const { admin, adminUnreachable, loginAdmin, logoutAdmin, refreshAdmin } = useAdmin();
   const toast = useToast();
 
@@ -155,6 +182,7 @@ export function BusinessProvider({ children }: { children: React.ReactNode }) {
     } catch (cause) {
       if (!isRejected(cause)) return;
       await sdk.client.clearToken();
+      await forgetOffline();
       setSeller(null);
       setMember(null);
       setSellers([]);
@@ -285,7 +313,7 @@ export function BusinessProvider({ children }: { children: React.ReactNode }) {
               body: { seller_id: choice.id },
             }),
             sdk.client.fetch(
-              "/vendor/members/me?fields=id,is_owner,role_id,permissions,member.email,member.first_name,member.last_name",
+              "/vendor/members/me?fields=id,is_owner,role_id,permissions,member.id,member.email,member.first_name,member.last_name",
               { headers: { "x-seller-id": choice.id } },
             ),
           );
@@ -295,9 +323,19 @@ export function BusinessProvider({ children }: { children: React.ReactNode }) {
           setSeller(choice);
           const data = result?.data ?? result;
           // Mercur returns { seller_member: {...} }; older shapes are still accepted.
-          setMember(data?.seller_member ?? data?.member ?? data);
+          const membership: Member = data?.seller_member ?? data?.member ?? data;
+          setMember(membership);
+          setSessionUnreachable(false);
+          const { id, is_owner, role_id, permissions } = membership;
+          // Without the person's name or address: it is only to open the till.
+          void saveOfflineSession({
+            seller: choice,
+            member: { id, is_owner, role_id, permissions, member: { id: membership.member?.id } },
+          } satisfies OfflineSession);
         } catch (cause) {
           if (!current()) return;
+          // Without connection the store that was open stays, to keep selling (AG-226).
+          if (isNetworkError(cause) && openSeller.current) throw cause;
           setSeller(null);
           setMember(null);
           setError("No se pudo abrir esta tienda.");
@@ -324,11 +362,13 @@ export function BusinessProvider({ children }: { children: React.ReactNode }) {
     }
     await forgetAccess();
     await sdk.client.clearToken();
+    await forgetOffline();
     await logoutAdmin();
     await AsyncStorage.removeItem(SELECTED_SELLER_KEY).catch(() => undefined);
     setSeller(null);
     setMember(null);
     setSellers([]);
+    setSessionUnreachable(false);
     // Still ready: there is no session to read any more, and the sign-in waits for this (AG-202).
     setReady(true);
   }, [logoutAdmin, request, seller, selection]);
@@ -343,6 +383,7 @@ export function BusinessProvider({ children }: { children: React.ReactNode }) {
         // The buyer actor (the Tienda inside Negocio) is paired in the background; the stores
         // are listed as soon as the team session exists.
         await forgetAccess();
+        await forgetOffline();
         let choices: Seller[] = [];
         const [business, isAdmin] = await Promise.all([
           loginBusinessActor(email, password, sdk).then(
@@ -424,17 +465,33 @@ export function BusinessProvider({ children }: { children: React.ReactNode }) {
     try {
       if (!(await sdk.client.getToken())) {
         setSessionUnreachable(false);
+        setSeller(null);
+        setMember(null);
         return true;
       }
       // One request tells both whether the session is alive and which stores it has.
-      choices = await reloadSellers();
+      choices = await withTimeout(reloadSellers(), 20_000);
+      // Signed out while it was being asked.
+      if (!(await sdk.client.getToken())) {
+        setSellers([]);
+        return true;
+      }
     } catch (cause) {
       // Only the server closes a session: without connection it is still open (AG-196).
       if (!isRejected(cause)) {
+        const last = await readOfflineSession<OfflineSession>();
+        const prepared =
+          last?.seller?.id &&
+          last.member?.member?.id &&
+          (await readCopy({ seller_id: last.seller.id, member_id: last.member.member.id }));
+        setOfflineSession(prepared ? last : null);
         setSessionUnreachable(true);
         return false;
       }
       await sdk.client.clearToken();
+      await forgetOffline();
+      setSeller(null);
+      setMember(null);
       setSessionUnreachable(false);
       return true;
     }
@@ -444,7 +501,16 @@ export function BusinessProvider({ children }: { children: React.ReactNode }) {
     const choice =
       choices.find((entry) => entry.id === saved) ??
       (choices.length === 1 ? choices[0] : undefined);
-    if (choice && !isStoreBlocked(choice)) await selectSeller(choice).catch(() => undefined);
+    if (choice && !isStoreBlocked(choice)) {
+      try {
+        await selectSeller(choice);
+      } catch (cause) {
+        if (isNetworkError(cause) && openSeller.current) return false;
+      }
+    } else {
+      setSeller(null);
+      setMember(null);
+    }
     setSessionUnreachable(false);
     return true;
   }, [reloadSellers, selectSeller]);
@@ -456,12 +522,25 @@ export function BusinessProvider({ children }: { children: React.ReactNode }) {
   }, [restore]);
 
   const unreachable = !seller && !admin && (sessionUnreachable || adminUnreachable);
+  // Selling with the copy of this phone; the session still has to be checked.
+  const openedOffline = !!seller && sessionUnreachable;
+  const openOffline = useMemo(
+    () =>
+      offlineSession
+        ? () => {
+            setSeller(offlineSession.seller);
+            setMember(offlineSession.member);
+            setOffline(true);
+          }
+        : null,
+    [offlineSession],
+  );
   const retrySession = useCallback(async () => {
     await Promise.all([restore(), refreshAdmin()]);
   }, [refreshAdmin, restore]);
   // It recovers by itself when the connection is back or the app is opened again.
   useEffect(() => {
-    if (!unreachable) return;
+    if (!unreachable && !openedOffline) return;
     const stop = keepTrying(async () => {
       await retrySession();
       // Once recovered `unreachable` turns false and this effect stops.
@@ -474,7 +553,7 @@ export function BusinessProvider({ children }: { children: React.ReactNode }) {
       stop();
       opened.remove();
     };
-  }, [retrySession, unreachable]);
+  }, [openedOffline, retrySession, unreachable]);
 
   // The notice of a dropped connection goes away by itself too.
   useEffect(() => (offline ? keepTrying(checkConnection) : undefined), [checkConnection, offline]);
@@ -484,6 +563,7 @@ export function BusinessProvider({ children }: { children: React.ReactNode }) {
       ready,
       unreachable,
       retrySession,
+      openOffline,
       loading,
       error,
       sellers,
@@ -500,6 +580,7 @@ export function BusinessProvider({ children }: { children: React.ReactNode }) {
       checkConnection,
     }),
     [
+      openOffline,
       ready,
       unreachable,
       retrySession,

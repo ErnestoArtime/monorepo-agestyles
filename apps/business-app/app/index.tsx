@@ -38,7 +38,9 @@ export default function EntryScreen() {
     selectSeller,
     unreachable,
     retrySession,
+    openOffline,
   } = useBusiness();
+  const toTill = useRef(false);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [remember, setRemember] = useState(false);
@@ -50,7 +52,11 @@ export default function EntryScreen() {
 
   const { admin } = useAdmin();
   useEffect(() => {
-    if (seller) router.replace("/(tabs)");
+    if (seller) {
+      router.replace("/(tabs)");
+      if (toTill.current) router.push("/agent-sale");
+      toTill.current = false;
+    }
     // An administrator without stores goes straight to the administration (AG-32).
     else if (admin && ready && !loading && sellers.every(isStoreBlocked)) router.replace("/admin");
   }, [admin, loading, ready, seller, sellers, router]);
@@ -112,6 +118,18 @@ export default function EntryScreen() {
             void retrySession().finally(() => setRetrying(false));
           }}
         />
+        {openOffline ? (
+          <Button
+            title="Vender sin conexión"
+            icon="shoppingCart"
+            variant="secondary"
+            style={{ marginTop: 10 }}
+            onPress={() => {
+              toTill.current = true;
+              openOffline();
+            }}
+          />
+        ) : null}
       </AuthFrame>
     );
 

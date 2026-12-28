@@ -1,6 +1,8 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { Icon } from "@agestyles/icons";
+import { isNetworkError } from "@agestyles/api-client/network";
 import { Button, KeyValueRow, PillGroup, SearchField } from "@agestyles/ui-native";
+import { useRouter } from "expo-router";
 import { useEffect, useRef, useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import { OperationList, Row, Section } from "../components/operation-list";
@@ -73,6 +75,9 @@ function Register({
 }) {
   const theme = useBusinessTheme();
   const { request } = useBusiness();
+  const router = useRouter();
+  /** This till asks the server for each amount; manual orders can be kept on the phone (AG-226). */
+  const [unreachable, setUnreachable] = useState(false);
   const [loading, setLoading] = useState(true);
   const [ready, setReady] = useState(false);
   const [error, setError] = useState("");
@@ -116,9 +121,14 @@ function Register({
           })),
         );
         setReady(true);
-      } catch {
-        if (active)
-          setError("El punto de venta no está disponible para esta tienda o para tu rol.");
+      } catch (cause) {
+        if (!active) return;
+        setUnreachable(isNetworkError(cause));
+        setError(
+          isNetworkError(cause)
+            ? "El punto de venta necesita internet. Sin conexión puedes registrar la venta como pedido manual."
+            : "El punto de venta no está disponible para esta tienda o para tu rol.",
+        );
       } finally {
         if (active) setLoading(false);
       }
@@ -237,6 +247,8 @@ function Register({
             ) : null}
           </View>
         </Section>
+      ) : unreachable ? (
+        <Button title="Nuevo pedido manual" onPress={() => router.push("/agent-sale")} />
       ) : ready ? (
         <>
           <Section title="Almacén y pago">
