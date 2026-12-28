@@ -50,6 +50,8 @@ export default function ProductsScreen() {
   const canImport = canEdit && plan.has("catalog_import");
   // AgeStyles prepares it, whatever the plan (AG-223).
   const canBring = managesStore(member);
+  // The AI is for the owner and the store's administration; the server checks it again (AG-228).
+  const canUsePhotos = canEdit && managesStore(member) && plan.has("ai_studio");
   const { isWideWeb } = useResponsive();
   const canManageProducts = hasPermission(member, "products", "manage");
 
@@ -196,6 +198,15 @@ export default function ProductsScreen() {
             onPress={() => router.push("/product-new")}
             style={styles.importButton}
           />
+          {canUsePhotos ? (
+            <Button
+              icon="scan"
+              variant="secondary"
+              title="Productos desde fotos"
+              onPress={() => router.push("/product-photos")}
+              style={styles.importButton}
+            />
+          ) : null}
           {canImport ? (
             <Button
               icon="list"
@@ -216,7 +227,7 @@ export default function ProductsScreen() {
           ) : null}
         </View>
       ) : null}
-      {items.length || ((canImport || canBring) && !isWideWeb) ? (
+      {items.length || ((canImport || canBring || canUsePhotos) && !isWideWeb) ? (
         <View style={styles.toolbar}>
           <View style={styles.searchRow}>
             {items.length ? (
@@ -228,7 +239,7 @@ export default function ProductsScreen() {
                 />
               </View>
             ) : null}
-            {(canImport || canBring) && !isWideWeb ? (
+            {(canImport || canBring || canUsePhotos) && !isWideWeb ? (
               <Pressable
                 accessibilityRole="button"
                 accessibilityLabel="Acciones del catálogo"
@@ -245,12 +256,24 @@ export default function ProductsScreen() {
           </View>
         </View>
       ) : null}
-      {canImport || canBring ? (
+      {canImport || canBring || canUsePhotos ? (
         <BottomSheet
           visible={actionsOpen}
           onClose={() => setActionsOpen(false)}
           title="Acciones del catálogo"
         >
+          {canUsePhotos ? (
+            <Button
+              icon="scan"
+              variant="secondary"
+              title="Productos desde fotos"
+              onPress={() => {
+                setActionsOpen(false);
+                router.push("/product-photos");
+              }}
+              style={canImport ? styles.importButton : undefined}
+            />
+          ) : null}
           {canImport ? (
             <Button
               icon="list"

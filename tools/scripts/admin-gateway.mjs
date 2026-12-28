@@ -19,6 +19,10 @@ if (!/^(\/[a-z0-9-]+)?$/.test(prefix) || !listenPort || !upstreamPort) {
 const clientRequests = new Map();
 const authAttempts = new Map();
 
+/** A price list (PDF or photo) of a store's request, read into rows by AI (AG-228). */
+const CATALOG_READER =
+  /^\/admin\/agestyles\/catalog-requests\/ctreq_[a-z0-9]+\/files\/ctfile_[a-z0-9]+\/read$/i;
+
 const reset = setInterval(() => {
   clientRequests.clear();
   authAttempts.clear();
@@ -107,6 +111,7 @@ const rules = [
   ["GET", /^\/admin\/agestyles\/catalog-requests$/],
   ["GET POST", /^\/admin\/agestyles\/catalog-requests\/ctreq_[a-z0-9]+$/i],
   ["GET", /^\/admin\/agestyles\/catalog-requests\/ctreq_[a-z0-9]+\/files\/ctfile_[a-z0-9]+$/i],
+  ["POST", CATALOG_READER],
   ["POST", /^\/admin\/agestyles\/catalog-requests\/ctreq_[a-z0-9]+\/products$/i],
   ["GET", /^\/admin\/agestyles\/notifications$/],
   ["GET POST", /^\/admin\/agestyles\/maintenance$/],
@@ -254,7 +259,8 @@ createServer({ requestTimeout: 30_000, headersTimeout: 10_000 }, (incoming, outg
       method: incoming.method,
       path: path + url.search,
       headers,
-      timeout: 30_000,
+      // The AI takes longer to read a whole document than any other route to answer.
+      timeout: CATALOG_READER.test(path) ? 95_000 : 30_000,
     },
     (response) => {
       if (

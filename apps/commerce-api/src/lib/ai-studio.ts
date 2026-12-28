@@ -5,6 +5,7 @@ import {
   AiStudioError,
   monthStartUtc,
   providerChain,
+  providersFor,
   ResearchError,
   searchEngines,
   type AiStudioService,
@@ -29,7 +30,7 @@ const ADMINISTRATION_ROLE = "role_seller_administration";
 const MEDIA_KEY = /^(?:agestyles\/)?[a-zA-Z0-9][a-zA-Z0-9_.-]*\.(jpe?g|png|webp)$/;
 const MAX_IMAGE_BYTES = 8 * 1024 * 1024;
 
-export function aiStudioService(req: AiStudioRequest) {
+export function aiStudioService(req: Pick<AiStudioRequest, "scope">) {
   return req.scope.resolve<AiStudioService>(AGESTYLES_AI_STUDIO_MODULE);
 }
 
@@ -106,8 +107,47 @@ export async function reserveAiRequest(
   );
 }
 
+/** Uses of the administration are kept apart from every store's, under this owner. */
+const ADMIN_OWNER = "agestyles_admin";
+
+/**
+ * Reserves one catalog reading of the administration. It has its own daily limit
+ * (`AGESTYLES_AI_ADMIN_DAILY_LIMIT`, 30 by default) and never spends a store's quota.
+ */
+export async function reserveAdminReading(
+  req: AuthenticatedMedusaRequest,
+): Promise<{ id: string; left: number }> {
+  const configured = Number(process.env.AGESTYLES_AI_ADMIN_DAILY_LIMIT || 30);
+  const limit = Number.isInteger(configured) && configured >= 0 ? configured : 30;
+  const today = new Date();
+  today.setUTCHours(0, 0, 0, 0);
+  return req.scope.resolve(Modules.LOCKING).execute(
+    `agestyles-ai-quota:${ADMIN_OWNER}`,
+    async () => {
+      const [, used] = await aiStudioService(req).listAndCountAiRequests(
+        { seller_id: ADMIN_OWNER, created_at: { $gte: today } },
+        { take: 1 },
+      );
+      if (used >= limit) {
+        throw new MedusaError(
+          MedusaError.Types.NOT_ALLOWED,
+          `Hoy ya se han leído ${limit} catálogos. Vuelve a intentarlo mañana.`,
+        );
+      }
+      const created = (await aiStudioService(req).createAiRequests({
+        seller_id: ADMIN_OWNER,
+        member_id: req.auth_context.actor_id,
+        kind: "describe",
+        status: "pending",
+      })) as unknown as { id: string };
+      return { id: created.id, left: limit - used - 1 };
+    },
+    { timeout: 10 },
+  );
+}
+
 export async function finishAiRequest(
-  req: AiStudioRequest,
+  req: Pick<AiStudioRequest, "scope">,
   id: string,
   result: {
     status: "ok" | "failed";
@@ -132,6 +172,11 @@ export function textProviders() {
 /** Product-search engines in the order they are tried (Keenable first, Tavily as backup). */
 export function searchProviders() {
   return searchEngines(process.env);
+}
+
+/** Whether some configured provider reads photos: without one there is nothing to offer. */
+export function readsPhotos() {
+  return providersFor(textProviders(), [{ mimeType: "image/webp" }]).length > 0;
 }
 
 export function backgroundRemoverUrl() {

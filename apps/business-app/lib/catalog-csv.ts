@@ -285,6 +285,53 @@ export function parsePrepareCsv(input: string): { rows: PrepareRow[]; errors: st
   return { rows: ready, errors: problems };
 }
 
+/** What «Leer con IA» answers (AG-228). */
+export type CatalogReading = {
+  rows: {
+    sku: string;
+    titulo: string;
+    descripcion: string;
+    variante: string;
+    precio: number | null;
+    moneda: string | null;
+    aviso: string;
+  }[];
+  truncated: boolean;
+};
+
+/**
+ * The rows read by AI, ready to check. One preparation has one currency: the most common one, and
+ * a price printed in another is left out with a notice instead of being taken for it.
+ */
+export function readingRows(reading: CatalogReading, fallback: "usd" | "cup") {
+  const priced = (code: string) =>
+    reading.rows.filter(({ precio, moneda }) => precio !== null && moneda === code).length;
+  const [usd, cup] = [priced("USD"), priced("CUP")];
+  const currency = usd === cup ? fallback : usd > cup ? "usd" : "cup";
+  const warnings = new Map<number, string>();
+  const rows = reading.rows.map((row, index): PrepareRow => {
+    const rowNumber = index + 1;
+    const other = row.precio !== null && !!row.moneda && row.moneda.toLowerCase() !== currency;
+    const notice = [
+      row.aviso,
+      other ? `Su precio está en otra moneda: ${row.precio} ${row.moneda}.` : "",
+    ]
+      .filter(Boolean)
+      .join(" ");
+    if (notice) warnings.set(rowNumber, notice);
+    return {
+      rowNumber,
+      sku: row.sku,
+      title: row.titulo,
+      description: row.descripcion,
+      variant: row.variante,
+      price: other ? null : row.precio,
+      stock: null,
+    };
+  });
+  return { rows, warnings, currency: currency as "usd" | "cup" };
+}
+
 /** Small groups that fit the size and the time of one request. */
 export function prepareBatches<T>(rows: readonly T[], maxRows = 10, maxBytes = 48_000): T[][] {
   const batches: T[][] = [];

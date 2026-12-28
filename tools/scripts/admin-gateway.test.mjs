@@ -18,8 +18,10 @@ test("admin gateway: las devoluciones se consultan y se registran; lo demás sig
   const upstream = createServer((req, res) => {
     calls.push(`${req.method} ${req.url} ${req.headers.authorization ?? "-"}`);
     req.resume();
-    res.setHeader("content-type", "application/json");
-    res.end("{}");
+    req.on("end", () => {
+      res.setHeader("content-type", "application/json");
+      res.end("{}");
+    });
   });
   const upstreamPort = await listen(upstream);
   const reserve = createServer();
@@ -76,4 +78,16 @@ test("admin gateway: las devoluciones se consultan y se registran; lo demás sig
   assert.equal((await request("POST", path + "/x")).status, 404);
   assert.equal((await request("GET", path, { origin: "https://otra.test" })).status, 403);
   assert.equal(calls.length, 2, "nada de lo rechazado llega a la API");
+
+  // Leer con IA un archivo de una solicitud (AG-228): sin cuerpo, el archivo ya está en el servidor.
+  const reader = "/admin/agestyles/catalog-requests/ctreq_01A/files/ctfile_01B/read";
+  assert.equal((await request("POST", reader)).status, 200);
+  assert.equal((await request("GET", reader)).status, 404);
+  const large = await fetch(`http://127.0.0.1:${port}/admin-app${reader}`, {
+    method: "POST",
+    headers: { origin, "content-type": "application/pdf" },
+    body: Buffer.alloc(70_000),
+  }).catch(() => ({ status: 413 }));
+  assert.equal(large.status, 413);
+  assert.equal(calls.length, 3);
 });

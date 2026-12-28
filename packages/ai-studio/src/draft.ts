@@ -32,7 +32,7 @@ export type ProviderConfig = {
  * Providers that read the product photo. NVIDIA and Cloudflare are backups for text only: with a
  * photo they are skipped, so no call is wasted (and nothing is charged) on a request they refuse.
  */
-const READS_IMAGES: Record<ProviderName, boolean> = {
+export const READS_IMAGES: Record<ProviderName, boolean> = {
   gemini: true,
   openrouter: true,
   groq: true,
@@ -72,7 +72,7 @@ export class AiStudioError extends Error {
   }
 }
 
-type FetchLike = (
+export type FetchLike = (
   url: string,
   init: { method: string; headers: Record<string, string>; body: string; signal?: AbortSignal },
 ) => Promise<{ ok: boolean; status: number; json(): Promise<unknown> }>;
@@ -128,7 +128,7 @@ export function providerChain(env: Record<string, string | undefined>): Provider
     );
 }
 
-function clean(value: string | undefined, max: number) {
+export function clean(value: string | undefined, max: number) {
   return (value ?? "").replace(/\s+/g, " ").trim().slice(0, max);
 }
 
@@ -195,10 +195,11 @@ export function parseDraft(text: string): CopyDraft | null {
   }
 }
 
-function requestFor(
+export function requestFor(
   provider: ProviderConfig,
   prompt: string,
-  image?: DescribeInput["image"],
+  files: { mimeType: string; base64: string }[] = [],
+  temperature = 0.4,
 ): { url: string; headers: Record<string, string>; body: unknown } {
   if (provider.name === "gemini") {
     return {
@@ -210,13 +211,13 @@ function requestFor(
             role: "user",
             parts: [
               { text: prompt },
-              ...(image
-                ? [{ inline_data: { mime_type: image.mimeType, data: image.base64 } }]
-                : []),
+              ...files.map((file) => ({
+                inline_data: { mime_type: file.mimeType, data: file.base64 },
+              })),
             ],
           },
         ],
-        generationConfig: { temperature: 0.4, responseMimeType: "application/json" },
+        generationConfig: { temperature, responseMimeType: "application/json" },
       },
     };
   }
@@ -224,7 +225,7 @@ function requestFor(
     return {
       url: `https://api.cloudflare.com/client/v4/accounts/${provider.accountId}/ai/run/${provider.model}`,
       headers: { "content-type": "application/json", authorization: `Bearer ${provider.apiKey}` },
-      body: { messages: [{ role: "user", content: prompt }], temperature: 0.4, max_tokens: 1500 },
+      body: { messages: [{ role: "user", content: prompt }], temperature, max_tokens: 1500 },
     };
   }
   const url =
@@ -242,17 +243,17 @@ function requestFor(
       ...(provider.name === "nvidia" && provider.model.startsWith("nvidia/nemotron")
         ? { chat_template_kwargs: { enable_thinking: false }, max_tokens: 1500 }
         : {}),
-      temperature: 0.4,
+      temperature,
       messages: [
         {
           role: "user",
-          content: image
+          content: files.length
             ? [
                 { type: "text", text: prompt },
-                {
+                ...files.map((file) => ({
                   type: "image_url",
-                  image_url: { url: `data:${image.mimeType};base64,${image.base64}` },
-                },
+                  image_url: { url: `data:${file.mimeType};base64,${file.base64}` },
+                })),
               ]
             : prompt,
         },
@@ -261,7 +262,7 @@ function requestFor(
   };
 }
 
-function replyText(provider: ProviderName, json: unknown): string {
+export function replyText(provider: ProviderName, json: unknown): string {
   const data = json as Record<string, any>;
   if (provider === "gemini") {
     return (data?.candidates?.[0]?.content?.parts ?? [])
@@ -300,7 +301,7 @@ export async function describeProduct(
     const prompt = buildPrompt(input, withImage);
     for (const provider of providers) {
       if (withImage && !READS_IMAGES[provider.name]) continue;
-      const request = requestFor(provider, prompt, withImage ? input.image : undefined);
+      const request = requestFor(provider, prompt, withImage && input.image ? [input.image] : []);
       const controller = new AbortController();
       const timer = setTimeout(() => controller.abort(), timeoutMs);
       try {

@@ -61,3 +61,37 @@ test("batches fit one request", () => {
   );
   assert.equal(prepareBatches(Array(4).fill("x".repeat(9000))).length, 4);
 });
+
+test("rows read by AI keep one currency and never take a price for another", async () => {
+  const { readingRows } = await import("../lib/catalog-csv.ts");
+  const row = (titulo, precio, moneda, aviso = "") => ({
+    sku: titulo,
+    titulo,
+    descripcion: "",
+    variante: "",
+    precio,
+    moneda,
+    aviso,
+  });
+  const read = readingRows(
+    {
+      truncated: false,
+      rows: [
+        row("Café", 1200, "CUP"),
+        row("Arroz", 600, "CUP"),
+        row("Reloj", 25, "USD"),
+        row("Vela", null, null, "Sin precio legible."),
+        row("Jabón", 300, null),
+      ],
+    },
+    "usd",
+  );
+  assert.equal(read.currency, "cup");
+  assert.deepEqual(
+    read.rows.map(({ price }) => price),
+    [1200, 600, null, null, 300],
+  );
+  assert.match(read.warnings.get(3), /otra moneda: 25 USD/);
+  assert.equal(read.warnings.get(4), "Sin precio legible.");
+  assert.equal(readingRows({ truncated: false, rows: [] }, "usd").currency, "usd");
+});
