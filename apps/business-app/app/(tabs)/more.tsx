@@ -41,6 +41,7 @@ const SECTION_DETAIL: Record<string, string> = {
   "/store-subdomain": "Pide un nombre propio para tu tienda, como lacasita.",
   "/store-share": "Tu enlace, tu código QR y cómo recibes los pedidos.",
   "/catalog-import": "Sube tus productos desde Excel o CSV.",
+  "/catalog-request": "Mándanos tu lista de productos y la preparamos nosotros.",
   "/category-requests": "Propón una categoría nueva para todo el catálogo.",
   "/(tabs)/team": "Invita personas y administra su acceso.",
   "/notifications": "Novedades de los pedidos, pagos e inventario de tu tienda.",

@@ -577,6 +577,24 @@ console.log("notifications expo client: ok");
   console.log("notifications AG-40: ok");
 }
 
+// AG-223: catalogue requests.
+{
+  const { renderNotification: render } = await import("../src/rules.ts");
+  assert.equal(
+    render("admin_catalog_request", { store: "Bodega", request_id: "ctreq_1" }).target?.params?.id,
+    "ctreq_1",
+  );
+  assert.equal(
+    render("seller_catalog_request_updated", { status: "ready" }).title,
+    "Tu catálogo está listo",
+  );
+  assert.equal(render("seller_catalog_request_updated", { message: "¿Tallas?" }).body, "¿Tallas?");
+  assert.ok(
+    render("seller_catalog_request_updated", { status: "needs_info", message: "x".repeat(900) })
+      .body.length <= 160,
+  );
+}
+
 // AG-82: plan notices read naturally in Spanish.
 {
   const { renderNotification: render } = await import("../src/rules.ts");

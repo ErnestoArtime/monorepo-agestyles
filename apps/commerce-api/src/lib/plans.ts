@@ -256,6 +256,13 @@ function selectedSeller(req: SellerRequest): string {
   return sellerId;
 }
 
+/** How many more products fit the store's plan; null without a limit. */
+export async function productsLeft(scope: Scope, sellerId: string): Promise<number | null> {
+  const { limits } = await readStoreAccess(scope, sellerId);
+  if (limits.products === null) return null;
+  return Math.max(0, limits.products - (await countProducts(scope, sellerId)));
+}
+
 /** One more product and its photos must fit the store's plan. */
 export async function requireProductCreationWithinPlan(
   scope: Scope,

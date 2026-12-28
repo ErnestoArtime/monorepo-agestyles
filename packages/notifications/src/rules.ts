@@ -464,6 +464,29 @@ export const EVENTS = {
       };
     },
   },
+  /** AG-223: news about the catalogue AgeStyles is preparing for the store. */
+  seller_catalog_request_updated: {
+    recipient: "member",
+    group: "catalog",
+    audience: "managers",
+    channels: ["push"],
+    render: (p) => {
+      const [title, body] = (
+        {
+          preparing: ["Estamos preparando tu catálogo", "Te avisaremos cuando esté listo."],
+          needs_info: ["Falta información de tu catálogo", "Mira qué necesitamos y respóndenos."],
+          ready: ["Tu catálogo está listo", "Revisa los borradores en Productos y publícalos."],
+          rejected: ["No podemos preparar tu catálogo", "Mira el motivo en la solicitud."],
+        } as Record<string, [string, string]>
+      )[text(p.status)] ?? ["Mensaje sobre tu catálogo", "AgeStyles te ha escrito."];
+      const message = text(p.message);
+      return {
+        title,
+        body: message ? (message.length > 160 ? `${message.slice(0, 159)}…` : message) : body,
+        target: { screen: "catalog-request" },
+      };
+    },
+  },
   agent_commission_earned: {
     recipient: "member",
     group: "commissions",
@@ -564,6 +587,26 @@ export const EVENTS = {
       title: "Solicitud de categoría",
       body: `${store(p)} pide la categoría «${text(p.request) || "nueva"}».`,
       target: { screen: "admin-categories" },
+    }),
+  },
+  admin_catalog_request: {
+    recipient: "user",
+    group: "marketplace",
+    channels: [],
+    render: (p) => ({
+      title: "Catálogo por preparar",
+      body: `${store(p)} ha enviado su catálogo para que se lo prepares.`,
+      target: { screen: "admin-catalogs", params: { id: text(p.request_id) } },
+    }),
+  },
+  admin_catalog_reply: {
+    recipient: "user",
+    group: "marketplace",
+    channels: [],
+    render: (p) => ({
+      title: "Respuesta sobre un catálogo",
+      body: `${store(p)} ha respondido en su solicitud.`,
+      target: { screen: "admin-catalogs", params: { id: text(p.request_id) } },
     }),
   },
 } satisfies Record<string, EventDefinition>;

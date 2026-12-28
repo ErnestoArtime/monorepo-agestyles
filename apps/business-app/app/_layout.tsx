@@ -89,6 +89,7 @@ function Shell() {
       <Stack.Screen name="pos" options={{ title: "Punto de venta" }} />
       <Stack.Screen name="analytics" options={{ title: "Análisis" }} />
       <Stack.Screen name="catalog-import" options={{ title: "Importar catálogo" }} />
+      <Stack.Screen name="catalog-request" options={{ title: "Trae tu catálogo" }} />
       <Stack.Screen name="category-requests" options={{ title: "Solicitar categoría" }} />
       <Stack.Screen name="commissions" options={{ title: "Comisiones" }} />
       <Stack.Screen name="purchases" options={{ title: "Compras y proveedores" }} />

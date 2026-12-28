@@ -9,6 +9,7 @@ import {
   AGESTYLES_SALES_COMMISSIONS_MODULE,
   type SalesCommissionsService,
 } from "@agestyles/sales-commissions";
+import { catalogRequests } from "./catalog-requests";
 import { deleteOffersWorkflow, deleteSellersWorkflow } from "@mercurjs/core/workflows";
 
 /**
@@ -152,6 +153,8 @@ export async function deleteStore(scope: Scope, sellerId: string, body: unknown)
   const applications = await onboarding.listStoreApplications({ seller_id: sellerId });
   for (const { id } of applications)
     await onboarding.updateStoreApplications({ id, seller_id: null });
+  // 5. The catalogue files it sent (AG-223).
+  await catalogRequests(scope).eraseStore(sellerId);
   return {
     deleted: true,
     name: check.store.name,

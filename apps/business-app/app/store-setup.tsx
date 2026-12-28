@@ -193,6 +193,14 @@ function StoreChecklist({ sellerId, name }: { sellerId: string; name: string }) 
             action={() => router.push(step.href)}
           />
         ))}
+        {published === 0 ? (
+          <Row
+            icon="send"
+            title="¿Prefieres que lo preparemos nosotros?"
+            detail="Mándanos tu lista de productos, en el formato que la tengas."
+            action={() => router.push("/catalog-request")}
+          />
+        ) : null}
         {unavailable ? (
           <View style={styles.summary}>
             <Button

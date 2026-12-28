@@ -15,6 +15,7 @@ const ROUTES: Record<string, string> = {
   commissions: "/commissions",
   home: "/(tabs)",
   "category-requests": "/category-requests",
+  "catalog-request": "/catalog-request",
   "store-subdomain": "/store-subdomain",
   "admin-stores": "/admin/tiendas",
   "admin-plans": "/admin/planes",
@@ -22,6 +23,7 @@ const ROUTES: Record<string, string> = {
   "admin-review": "/admin/revision",
   "admin-orders": "/admin/pedidos",
   "admin-categories": "/admin/categorias",
+  "admin-catalogs": "/admin/catalogos",
 };
 
 /** Screen a notification leads to, or null when the target is missing or unknown. */
@@ -29,5 +31,7 @@ export function routeForTarget(target: NotificationTarget): string | null {
   const route = target && ROUTES[target.screen];
   if (!route) return null;
   const id = target.params?.id;
-  return target.screen === "orders" && id ? `${route}?pedido=${encodeURIComponent(id)}` : route;
+  if (!id) return route;
+  if (target.screen === "orders") return `${route}?pedido=${encodeURIComponent(id)}`;
+  return target.screen === "admin-catalogs" ? `${route}?id=${encodeURIComponent(id)}` : route;
 }

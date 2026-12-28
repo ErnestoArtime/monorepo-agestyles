@@ -4,6 +4,7 @@ import {
   AGESTYLES_MANUAL_PAYMENTS_MODULE,
   type ManualPaymentsService,
 } from "@agestyles/manual-payments";
+import { catalogRequests } from "../../../../lib/catalog-requests";
 import {
   buildPlatformOverview,
   type OverviewOrder,
@@ -29,7 +30,7 @@ export async function GET(req: AuthenticatedMedusaRequest, res: MedusaResponse) 
   const days = [7, 30, 90].includes(requested) ? requested : 30;
   const query = req.scope.resolve(ContainerRegistrationKeys.QUERY) as unknown as Graph;
 
-  const [links, sellers, products, pending] = await Promise.all([
+  const [links, sellers, products, pending, catalogs] = await Promise.all([
     query.graph({
       entity: "order_seller",
       fields: [
@@ -49,6 +50,9 @@ export async function GET(req: AuthenticatedMedusaRequest, res: MedusaResponse) 
       .resolve<ManualPaymentsService>(AGESTYLES_MANUAL_PAYMENTS_MODULE)
       .listManualPayments({ status: "pending" })
       .then((rows: unknown[]) => rows.length)
+      .catch(() => 0),
+    catalogRequests(req.scope)
+      .countWaiting()
       .catch(() => 0),
   ]);
 
@@ -75,8 +79,9 @@ export async function GET(req: AuthenticatedMedusaRequest, res: MedusaResponse) 
   for (const product of products.data as { status: string }[]) {
     productsByStatus[product.status] = (productsByStatus[product.status] ?? 0) + 1;
   }
-  res.json(
-    buildPlatformOverview({
+  res.json({
+    pending_catalogs: catalogs,
+    ...buildPlatformOverview({
       orders,
       sellers: (sellers.data as { id: string; name: string; status?: string }[]).map(
         (seller): OverviewSeller => ({
@@ -90,5 +95,5 @@ export async function GET(req: AuthenticatedMedusaRequest, res: MedusaResponse) 
       now: new Date(),
       days,
     }),
-  );
+  });
 }

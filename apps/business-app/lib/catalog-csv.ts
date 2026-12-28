@@ -5,6 +5,9 @@ export type CatalogCsvRow = {
   title: string;
   description: string;
   variantTitle: string;
+  /** Only read when preparing a store (AG-223). */
+  price: string;
+  stock: string;
 };
 
 export type CatalogCsvParseResult = {
@@ -83,7 +86,43 @@ function normalizedHeader(value: string): string {
     .replace(/[\s-]+/g, "_");
 }
 
-export function parseCatalogCsv(input: string): CatalogCsvParseResult {
+type Column = keyof Omit<CatalogCsvRow, "rowNumber">;
+const ALIASES: Record<string, Column> = {
+  product_id: "productId",
+  id_producto: "productId",
+  sku: "sku",
+  titulo: "title",
+  title: "title",
+  descripcion: "description",
+  description: "description",
+  variante: "variantTitle",
+  variant_title: "variantTitle",
+};
+/** The names stores give to the columns of their own lists. */
+const PREPARE_ALIASES: Record<string, Column> = {
+  sku: "sku",
+  codigo: "sku",
+  referencia: "sku",
+  titulo: "title",
+  nombre: "title",
+  producto: "title",
+  articulo: "title",
+  descripcion: "description",
+  variante: "variantTitle",
+  talla: "variantTitle",
+  precio: "price",
+  precio_usd: "price",
+  precio_cup: "price",
+  existencias: "stock",
+  cantidad: "stock",
+  stock: "stock",
+};
+
+/**
+ * `prepare`: a store's list read by the administration (AG-223). It needs a name, not a SKU, and
+ * may bring price and stock.
+ */
+export function parseCatalogCsv(input: string, prepare = false): CatalogCsvParseResult {
   const source = input.replace(/^\uFEFF/, "").replace(/\r\n?/g, "\n");
   const firstHeader = source.split("\n").find((line) => line.trim().length > 0);
   if (!firstHeader) return { rows: [], errors: ["Pega el contenido del CSV antes de continuar."] };
@@ -99,25 +138,19 @@ export function parseCatalogCsv(input: string): CatalogCsvParseResult {
   }
   const headers = records[0]?.values.map(normalizedHeader) ?? [];
 
-  const aliases: Record<string, keyof Omit<CatalogCsvRow, "rowNumber">> = {
-    product_id: "productId",
-    id_producto: "productId",
-    sku: "sku",
-    titulo: "title",
-    title: "title",
-    descripcion: "description",
-    description: "description",
-    variante: "variantTitle",
-    variant_title: "variantTitle",
-  };
-  const columns = headers.map((header) => aliases[header]);
-  const recognizedHeaders = columns.filter(
-    (column): column is keyof Omit<CatalogCsvRow, "rowNumber"> => Boolean(column),
-  );
+  const aliases = prepare ? PREPARE_ALIASES : ALIASES;
+  const columns = headers.map((header): Column | undefined => aliases[header]);
+  const recognizedHeaders = columns.filter((column): column is Column => Boolean(column));
   if (new Set(recognizedHeaders).size !== recognizedHeaders.length) {
     return { rows: [], errors: ["El CSV contiene encabezados duplicados."] };
   }
-  if (!columns.includes("sku") && !columns.includes("productId")) {
+  if (prepare && !columns.includes("title")) {
+    return {
+      rows: [],
+      errors: ["La primera fila debe llevar los encabezados, con una columna «nombre»."],
+    };
+  }
+  if (!prepare && !columns.includes("sku") && !columns.includes("productId")) {
     return {
       rows: [],
       errors: [
@@ -146,17 +179,27 @@ export function parseCatalogCsv(input: string): CatalogCsvParseResult {
       title: "",
       description: "",
       variantTitle: "",
+      price: "",
+      stock: "",
     };
     values.forEach((value, columnIndex) => {
       const key = columns[columnIndex];
       if (key) row[key] = value;
     });
 
-    if (!row.productId && !row.sku) {
+    if (prepare && !row.title) {
+      errors.push(`Fila ${rowNumber}: falta el nombre.`);
+      continue;
+    }
+    if (!prepare && !row.productId && !row.sku) {
       errors.push(`Fila ${rowNumber}: indica product_id o SKU.`);
       continue;
     }
-    const key = row.productId ? `id:${row.productId}` : `sku:${row.sku.toLocaleLowerCase("es-ES")}`;
+    const key = row.productId
+      ? `id:${row.productId}`
+      : row.sku
+        ? `sku:${row.sku.toLocaleLowerCase("es-ES")}`
+        : `title:${row.title}|${row.variantTitle}`.toLocaleLowerCase("es-ES");
     if (seenKeys.has(key)) {
       errors.push(`Fila ${rowNumber}: el identificador aparece más de una vez en el CSV.`);
       continue;
@@ -167,4 +210,96 @@ export function parseCatalogCsv(input: string): CatalogCsvParseResult {
 
   if (!rows.length && !errors.length) errors.push("El CSV no contiene filas de productos.");
   return { rows, errors };
+}
+
+/**
+ * A price as people write it: «1.250,50», «$12», «12 USD». Null when empty. «1.250» may be one
+ * thousand or one and a quarter, so it is refused instead of guessed.
+ */
+export function parsePrice(raw: string): number | null | "invalid" {
+  const text = raw.replace(/\s|\$|usd|cup|mn/gi, "");
+  if (!text) return null;
+  if (!/^\d[\d.,]*$/.test(text)) return "invalid";
+  const decimal = Math.max(text.lastIndexOf("."), text.lastIndexOf(","));
+  const digits = decimal < 0 ? 0 : text.length - decimal - 1;
+  const separators = text.replace(/\d/g, "");
+  if (digits === 3 && separators.length === 1 && !text.startsWith("0")) return "invalid";
+  // The same separator twice only groups thousands: «1.250.000».
+  const thousands = separators.length > 1 && new Set(separators).size === 1;
+  if (thousands && !/^\d{1,3}([.,]\d{3})+$/.test(text)) return "invalid";
+  const value =
+    decimal < 0 || thousands
+      ? Number(text.replace(/[.,]/g, ""))
+      : Number(`${text.slice(0, decimal).replace(/[.,]/g, "")}.${text.slice(decimal + 1)}`);
+  const rounded = Math.round(value * 100) / 100;
+  return Number.isFinite(rounded) && rounded > 0 ? rounded : "invalid";
+}
+
+/** Whole units, or null when empty. */
+export function parseStock(raw: string): number | null | "invalid" {
+  const text = raw.trim().replace(/[.,]0+$/, "");
+  if (!text) return null;
+  const value = Number(text);
+  return /^\d+$/.test(text) && value <= 100_000 ? value : "invalid";
+}
+
+export type PrepareRow = {
+  rowNumber: number;
+  sku: string;
+  title: string;
+  description: string;
+  variant: string;
+  price: number | null;
+  stock: number | null;
+};
+
+/** The rows of a store's list ready to create, or what has to be corrected in the file. */
+export function parsePrepareCsv(input: string): { rows: PrepareRow[]; errors: string[] } {
+  const { rows, errors } = parseCatalogCsv(input, true);
+  const problems = [...errors];
+  const ready = rows.map(({ rowNumber, sku, title, description, variantTitle, ...row }) => {
+    const price = parsePrice(row.price);
+    const stock = parseStock(row.stock);
+    if (price === "invalid")
+      problems.push(`Fila ${rowNumber}: no se entiende el precio «${row.price}». Escribe 1250,50.`);
+    if (stock === "invalid")
+      problems.push(
+        `Fila ${rowNumber}: las existencias «${row.stock}» deben ser un número entero.`,
+      );
+    if (title.length > 200) problems.push(`Fila ${rowNumber}: el nombre pasa de 200 caracteres.`);
+    if (sku.length > 100) problems.push(`Fila ${rowNumber}: el SKU pasa de 100 caracteres.`);
+    if (variantTitle.length > 200)
+      problems.push(`Fila ${rowNumber}: la variante pasa de 200 caracteres.`);
+    if (description.length > 5000)
+      problems.push(`Fila ${rowNumber}: la descripción pasa de 5.000 caracteres.`);
+    return {
+      rowNumber,
+      sku,
+      title,
+      description,
+      variant: variantTitle,
+      price: price === "invalid" ? null : price,
+      stock: stock === "invalid" ? null : stock,
+    };
+  });
+  return { rows: ready, errors: problems };
+}
+
+/** Small groups that fit the size and the time of one request. */
+export function prepareBatches<T>(rows: readonly T[], maxRows = 10, maxBytes = 48_000): T[][] {
+  const batches: T[][] = [];
+  let size = 0;
+  for (const row of rows) {
+    // Three bytes per character is the most a UTF-16 unit takes in UTF-8.
+    const bytes = JSON.stringify(row).length * 3;
+    const last = batches.at(-1);
+    if (!last || last.length >= maxRows || size + bytes > maxBytes) {
+      batches.push([row]);
+      size = bytes;
+    } else {
+      last.push(row);
+      size += bytes;
+    }
+  }
+  return batches;
 }

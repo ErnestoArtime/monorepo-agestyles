@@ -198,6 +198,12 @@ export function storeSections(member: Member | null, commissions: boolean): Sect
           match: at("/catalog-import"),
         }),
         ...when(manager, {
+          label: "Trae tu catálogo",
+          icon: "send",
+          href: "/catalog-request",
+          match: at("/catalog-request"),
+        }),
+        ...when(manager, {
           label: "Solicitar categoría",
           icon: "plus",
           href: "/category-requests",
@@ -257,6 +263,12 @@ export const ADMIN_SECTIONS: SectionGroup[] = [
         icon: "plus",
         href: "/admin/categorias",
         match: at("/admin/categorias"),
+      },
+      {
+        label: "Catálogos por preparar",
+        icon: "boxes",
+        href: "/admin/catalogos",
+        match: at("/admin/catalogos"),
       },
       { label: "Notificaciones", icon: "bell", href: "/admin/avisos", match: at("/admin/avisos") },
     ],

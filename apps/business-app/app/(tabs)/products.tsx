@@ -16,6 +16,7 @@ import { productStatusLabel } from "../../lib/status-labels";
 import { ProductSheet, STATUS_TONE } from "../../components/product-sheet";
 import type { SellerProduct } from "../../lib/product-edit";
 import { variantSummary } from "../../lib/product-media";
+import { managesStore } from "../../lib/sections";
 import { loadOfferIndex, withOfferSkus, type OfferPrice } from "../../lib/offer-skus";
 import { usePlan } from "../../hooks/use-plan";
 
@@ -47,6 +48,8 @@ export default function ProductsScreen() {
   const [openId, setOpenId] = useState<string | null>(null);
   const canEdit = hasPermission(member, "products", "edit");
   const canImport = canEdit && plan.has("catalog_import");
+  // AgeStyles prepares it, whatever the plan (AG-223).
+  const canBring = managesStore(member);
   const { isWideWeb } = useResponsive();
   const canManageProducts = hasPermission(member, "products", "manage");
 
@@ -202,9 +205,18 @@ export default function ProductsScreen() {
               style={styles.importButton}
             />
           ) : null}
+          {canBring ? (
+            <Button
+              icon="send"
+              variant="secondary"
+              title="Trae tu catálogo"
+              onPress={() => router.push("/catalog-request")}
+              style={styles.importButton}
+            />
+          ) : null}
         </View>
       ) : null}
-      {items.length || (canImport && !isWideWeb) ? (
+      {items.length || ((canImport || canBring) && !isWideWeb) ? (
         <View style={styles.toolbar}>
           <View style={styles.searchRow}>
             {items.length ? (
@@ -216,7 +228,7 @@ export default function ProductsScreen() {
                 />
               </View>
             ) : null}
-            {canImport && !isWideWeb ? (
+            {(canImport || canBring) && !isWideWeb ? (
               <Pressable
                 accessibilityRole="button"
                 accessibilityLabel="Acciones del catálogo"
@@ -233,21 +245,34 @@ export default function ProductsScreen() {
           </View>
         </View>
       ) : null}
-      {canImport ? (
+      {canImport || canBring ? (
         <BottomSheet
           visible={actionsOpen}
           onClose={() => setActionsOpen(false)}
           title="Acciones del catálogo"
         >
-          <Button
-            icon="list"
-            variant="secondary"
-            title="Importar o corregir catálogo por CSV"
-            onPress={() => {
-              setActionsOpen(false);
-              router.push("/catalog-import");
-            }}
-          />
+          {canImport ? (
+            <Button
+              icon="list"
+              variant="secondary"
+              title="Importar o corregir catálogo por CSV"
+              onPress={() => {
+                setActionsOpen(false);
+                router.push("/catalog-import");
+              }}
+            />
+          ) : null}
+          {canBring ? (
+            <Button
+              icon="send"
+              variant="secondary"
+              title="Trae tu catálogo"
+              onPress={() => {
+                setActionsOpen(false);
+                router.push("/catalog-request");
+              }}
+            />
+          ) : null}
         </BottomSheet>
       ) : null}
       {items.length && !visibleItems.length ? (
@@ -370,7 +395,13 @@ const createStyles = (theme: ReturnType<typeof useBusinessTheme>) =>
       backgroundColor: theme.surface,
     },
     actionLabel: { color: theme.action, fontSize: 14 },
-    actionsWide: { marginBottom: 12, flexDirection: "row", gap: 12, alignItems: "flex-start" },
+    actionsWide: {
+      marginBottom: 12,
+      flexDirection: "row",
+      flexWrap: "wrap",
+      gap: 12,
+      alignItems: "flex-start",
+    },
 
     cardRow: { flexDirection: "row", alignItems: "center", gap: 12 },
     thumb: {

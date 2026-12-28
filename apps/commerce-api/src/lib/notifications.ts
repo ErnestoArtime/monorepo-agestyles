@@ -28,6 +28,7 @@ export const AGESTYLES_EVENTS = {
   PAYMENT_REJECTED: "agestyles.manual_payment.rejected",
   WITHDRAWAL_REQUESTED: "agestyles.commission_withdrawal.requested",
   WITHDRAWAL_RESOLVED: "agestyles.commission_withdrawal.resolved",
+  CATALOG_REQUEST: "agestyles.catalog_request.changed",
 } as const;
 
 export function notificationsService(scope: Scope) {
