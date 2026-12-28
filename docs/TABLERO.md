@@ -38,6 +38,7 @@ Estados: `pendiente` · `en curso` · `bloqueada` · `hecha · revisión pendien
 
 | ID | Tarea | Responsable | Estado | Siguiente paso |
 |---|---|---|---|---|
+| AG-236 | Límite de peticiones por sesión en las tres pasarelas, no por dirección compartida | claude | en curso (29 dic 2026 UTC) | Pedido por Ernesto. `tools/scripts/*-gateway.mjs`. |
 | AG-235 | Productos en Negocio: búsqueda por categorías y pasar de una ficha a otra deslizando | claude | en curso (29 dic 2026 UTC) | `(tabs)/products.tsx`, `product-sheet.tsx`, `overlays.tsx` (hoja con páginas) y `products/:id/changes`. **Codex:** no toques estos archivos hasta que se cierre. |
 | AG-234 | Priorizar prendas del mismo conjunto disponibles en la ficha | codex | hecha · revisión pendiente (28 dic 2026 UTC) | `bad55c8`, `ce94d25` · CI 52338497494 correcta. Sin desplegar ni cargar galerías. |
 | AG-233 | Consolidar AS-J-009 y preparar shorts | codex | hecha · revisión pendiente (28 dic 2026 UTC) | Lotes privados. 11 modelos de jeans y 4 shorts, verificación HTML, CSV y ZIP. Sin importar. |

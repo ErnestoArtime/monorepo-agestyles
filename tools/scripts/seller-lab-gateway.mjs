@@ -15,7 +15,37 @@ const allowedOrigins = new Set(
 if (!/^(\/[a-z0-9-]+)?$/.test(prefix) || !listenPort || !upstreamPort) {
   throw new Error("Invalid gateway configuration");
 }
+// Requests per minute (AG-236). Many phones in Cuba go out through the same address, so counting
+// only by address made strangers use up each other's allowance: each session has its own, and the
+// address only stops a flood. Counters are per process; there is one replica of each gateway.
+const SESSION_LIMIT = 300;
+const ADDRESS_LIMIT = 3000;
 const clientRequests = new Map();
+
+function overLimit(client, authorization) {
+  const buckets = [[client, ADDRESS_LIMIT]];
+  // The end of a token is its signature: enough to tell sessions apart without keeping them. It
+  // goes first, so a session that is stopped does not go on using up the address of the others.
+  if (authorization) buckets.unshift([`${client} ${authorization.slice(-32)}`, SESSION_LIMIT]);
+  for (const [key, limit] of buckets) {
+    const count = (clientRequests.get(key) ?? 0) + 1;
+    clientRequests.set(key, count);
+    if (count <= limit) continue;
+    // Once a minute for each one, so a flood does not fill the log too.
+    if (count === limit + 1)
+      console.warn(
+        JSON.stringify({
+          event: "rate_limited",
+          ip: client,
+          by: limit === ADDRESS_LIMIT ? "address" : "session",
+          at: new Date().toISOString(),
+        }),
+      );
+    return true;
+  }
+  return false;
+}
+
 const authAttempts = new Map();
 // Password-reset requests (AG-19): a tighter per-IP bucket than sign-in, so the emailed
 // link cannot be used to spam an inbox or to guess reset tokens.
@@ -252,12 +282,12 @@ createServer({ requestTimeout: 300_000, headersTimeout: 10_000 }, (incoming, out
     typeof clientIp === "string" && isIP(clientIp)
       ? clientIp
       : (incoming.socket.remoteAddress ?? "unknown");
-  // Per-IP limits only: the old shared global cap (600/min across all clients) let one
-  // busy IP deny service to everyone. Redis-backed counters shared across gateway
-  // replicas are the follow-up; see the P1 report.
-  const count = clientRequests.get(client) ?? 0;
-  if (count >= 120) return reply(outgoing, 429, "Retry in a minute", corsHeaders);
-  clientRequests.set(client, count + 1);
+  if (overLimit(client, incoming.headers.authorization)) {
+    return reply(outgoing, 429, "Demasiadas consultas seguidas. Espera un minuto.", {
+      ...corsHeaders,
+      "retry-after": "60",
+    });
+  }
 
   if (path === "/auth/member/emailpass" || path === "/auth/customer/emailpass") {
     const attempts = authAttempts.get(client) ?? 0;
