@@ -154,6 +154,7 @@ jobs:
       - name: Start API and verify health and tracking authentication
         run: |
           set -euo pipefail
+          # Keep the half-hourly low-stock job out of the order inbox assertions.
           docker run -d --name agestyles-commerce-api-ci --network host \
             --env DATABASE_URL=postgres://agestyles_lab:0123456789abcdef@127.0.0.1:15472/agestyles_mercur_lab \
             --env REDIS_URL=redis://127.0.0.1:16392 \
@@ -161,6 +162,7 @@ jobs:
             --env COOKIE_SECRET=ci_cookie_0123456789abcdef0123456789abcdef \
             --env AGESTYLES_EXPO_API_URL=http://127.0.0.1:19290/--/api/v2 \
             --env AGESTYLES_NOTIFICATIONS_QUIET_HOURS=off \
+            --env AGESTYLES_LOW_STOCK_THRESHOLD=-1 \
             agestyles/commerce-api:ci
           health_status="000"
           for attempt in $(seq 1 90); do
