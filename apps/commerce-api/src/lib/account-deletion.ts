@@ -1,5 +1,6 @@
 import type { MedusaContainer } from "@medusajs/framework/types";
 import { ContainerRegistrationKeys, MedusaError, Modules } from "@medusajs/framework/utils";
+import { BUYER_KEY } from "./store-customers";
 
 /**
  * Deleting a buyer's account (AG-215). Everything happens in one SQL transaction, so it is never
@@ -92,6 +93,20 @@ export async function eraseDeletedAccounts(trx: Sql, ids: string[]) {
   const { rows: orders } = await run(FINISHED);
   if (orders.length) {
     const finished = orders.map((order) => order.id as string);
+    // What those stores wrote about this buyer (AG-227), found by the phone about to be erased. It
+    // stays while the same buyer has another order on its way there.
+    const buyers = `select link.seller_id, ${BUYER_KEY} as buyer_key
+      from order_order_seller_seller link join "order" o on o.id = link.order_id
+      left join order_address a on a.id = o.shipping_address_id
+      where o.customer_id = any(:ids) and o.email is not null`;
+    await run(
+      `delete from agestyles_store_customer c
+        where exists (select 1 from (${buyers} and o.id = any(:finished)) gone
+          where gone.seller_id = c.seller_id and gone.buyer_key = c.buyer_key)
+        and not exists (select 1 from (${buyers} and not (o.id = any(:finished))) open
+          where open.seller_id = c.seller_id and open.buyer_key = c.buyer_key)`,
+      { finished },
+    );
     await run(
       `update order_address set ${BLANK_ADDRESS} where id = any(:addresses) and not exists (
         select 1 from "order" o where o.email is not null and not (o.id = any(:finished))

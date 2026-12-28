@@ -1,6 +1,7 @@
 import type { MedusaContainer } from "@medusajs/framework/types";
 import { ContainerRegistrationKeys, MedusaError } from "@medusajs/framework/utils";
 import type { AnnounceItem } from "@agestyles/ai-studio";
+import { publicDiscounts } from "./offer-discounts";
 import { lowestPrice } from "./product-aids-rules";
 import type { OfferPrice } from "./product-sale-rules";
 import { readStoreCurrency } from "./store-currency";
@@ -36,7 +37,7 @@ export async function announceItems(
       filters: Record<string, unknown>;
     }): Promise<{ data: unknown[] }>;
   };
-  const [{ data }, currency, { priceLines }] = await Promise.all([
+  const [{ data }, currency, { priceLines }, reduced] = await Promise.all([
     query.graph({
       entity: "offer",
       fields: [
@@ -58,7 +59,14 @@ export async function announceItems(
     }),
     readStoreCurrency(scope, sellerId),
     import("@agestyles/domain/currency"),
+    // What Tienda charges today, also with a sale running (AG-225).
+    Promise.all(productIds.map((id) => publicDiscounts(scope, { product_id: id }))),
   ]);
+  const sales = new Map(
+    reduced
+      .flat()
+      .flatMap(({ offer_id, sale }) => (sale ? [[offer_id, sale.amount] as const] : [])),
+  );
   return productIds.map((id) => {
     const offers = (data as OfferRow[]).filter((offer) => offer.product_id === id);
     const product = offers[0]?.product;
@@ -71,13 +79,16 @@ export async function announceItems(
         `«${product.title}» no está publicado: su enlace no se abriría.`,
       );
     }
-    const lowest = lowestPrice(offers);
+    const lowest = lowestPrice(offers, sales);
     const lines = priceLines(
       lowest?.usd,
       "usd",
       currency.effective?.rate,
       currency.settings.rounding,
-      lowest && currency.settings.cup_prices?.[lowest.offerId],
+      // A fixed CUP price is that of the normal price.
+      lowest && !sales.has(lowest.offerId)
+        ? currency.settings.cup_prices?.[lowest.offerId]
+        : undefined,
     );
     return {
       title: product.title,

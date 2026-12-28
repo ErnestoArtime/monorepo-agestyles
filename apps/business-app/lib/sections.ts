@@ -80,6 +80,12 @@ export function storeSections(member: Member | null, commissions: boolean): Sect
       title: "Existencias y ventas",
       icon: "chart" as const,
       items: [
+        ...when(orders, {
+          label: "Clientes",
+          icon: "user",
+          href: "/store-customers",
+          match: at("/store-customers", "/store-customer"),
+        }),
         ...when(inventory, {
           label: "Movimientos",
           icon: "refresh",

@@ -95,6 +95,8 @@ function Shell() {
       <Stack.Screen name="commissions" options={{ title: "Comisiones" }} />
       <Stack.Screen name="purchases" options={{ title: "Compras y proveedores" }} />
       <Stack.Screen name="store-reviews" options={{ title: "Opiniones" }} />
+      <Stack.Screen name="store-customers" options={{ title: "Clientes" }} />
+      <Stack.Screen name="store-customer" options={{ title: "Cliente" }} />
       <Stack.Screen name="store-restock" options={{ title: "Agotados y reposición" }} />
       <Stack.Screen name="movements" options={{ title: "Movimientos" }} />
       <Stack.Screen name="product-new" options={{ title: "Nuevo producto" }} />

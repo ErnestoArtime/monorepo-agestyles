@@ -438,6 +438,36 @@ export async function catalogWithSoldOut(
   return cards;
 }
 
+/** Public offers of one product in one store, with the price a buyer sees now. Not cached. */
+export async function publicOffers(
+  publishableKey: string,
+  sellerId: string,
+  productId: string,
+): Promise<{ id: string; usd: number }[]> {
+  const [region] = await fetchAll<{ id: string }>("/store/regions", "regions", publishableKey, {});
+  const offers = await fetchAll<StoreOffer>("/store/offers", "offers", publishableKey, {
+    region_id: region?.id ?? "",
+    seller_id: sellerId,
+    product_id: productId,
+    fields: "+in_stock,+calculated_price",
+  });
+  const priced = offers.flatMap((offer) =>
+    offer.seller_id === sellerId &&
+    offer.product_id === productId &&
+    offer.calculated_price?.currency_code === "usd"
+      ? [
+          {
+            id: offer.id,
+            usd: Number(offer.calculated_price.calculated_amount),
+            in_stock: offer.in_stock,
+          },
+        ]
+      : [],
+  );
+  const available = priced.filter((offer) => offer.in_stock !== false);
+  return (available.length ? available : priced).map(({ id, usd }) => ({ id, usd }));
+}
+
 /**
  * Variants some store can sell right now, asked to the public Store API like the catalog, so an
  * alert never says something the buyer would not see. Not cached.
@@ -502,6 +532,7 @@ export type CatalogQuery = {
   on_sale?: boolean;
   /** A store's own section (AG-35), resolved to its product ids by the route. */
   section?: string;
+  /** Those of the section, or the ones chosen in a shared link (AG-227). */
   product_ids?: Set<string>;
   /** Products matching the chosen characteristics (AG-124), resolved by the route. */
   specification_ids?: Set<string>;

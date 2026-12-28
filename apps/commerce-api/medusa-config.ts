@@ -213,6 +213,7 @@ module.exports = withMercur({
     // What Mercur's reviews have no column for (AG-224).
     { resolve: "./src/modules/review-details" },
     { resolve: "./src/modules/catalog-requests" },
+    { resolve: "./src/modules/store-customers" },
     { resolve: "../../packages/quotations" },
     { resolve: "../../packages/catalog-pim" },
     { resolve: "../../packages/manual-payments" },

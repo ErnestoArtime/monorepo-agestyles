@@ -27,11 +27,18 @@ export function categoryOptions(rows: CategoryRow[]): { id: string; path: string
 }
 
 /** The cheapest offer of a product; `from` when its variants have different prices. */
-export function lowestPrice(offers: { id: string; prices?: OfferPrice[] | null }[]) {
+export function lowestPrice(
+  offers: { id: string; prices?: OfferPrice[] | null }[],
+  /** Reduced price of the offers with a sale running. */
+  sales: Map<string, number> = new Map(),
+) {
   const priced = offers
     .map((offer) => ({
       offerId: offer.id,
-      usd: Number(basePrice((offer.prices ?? []).filter(Boolean))?.amount),
+      usd: Math.min(
+        Number(basePrice((offer.prices ?? []).filter(Boolean))?.amount),
+        sales.get(offer.id) ?? Infinity,
+      ),
     }))
     .filter(({ usd }) => usd > 0)
     .sort((a, b) => a.usd - b.usd);

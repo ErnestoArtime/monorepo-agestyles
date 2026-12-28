@@ -8,7 +8,13 @@ import {
 import { AGESTYLES_REVIEW_DETAILS_MODULE } from "../modules/review-details";
 import type ReviewDetailsService from "../modules/review-details/service";
 import type { Sql } from "./account-deletion";
-import { notifyCustomer, notifySafely, notifySellerMembers, queryGraph } from "./notifications";
+import {
+  notifyAdmins,
+  notifyCustomer,
+  notifySafely,
+  notifySellerMembers,
+  queryGraph,
+} from "./notifications";
 import { customerTracking } from "./order-tracking";
 import {
   canReport,
@@ -394,12 +400,22 @@ export async function reportReview(
     max: 500,
     missing: "Explica por qué la denuncias.",
   });
-  await locked(scope, id, async () => {
+  const reported = await locked(scope, id, async () => {
     const row = await findForStore(scope, sellerId, id);
-    if (openReport(row)) return;
+    if (openReport(row)) return null;
     if (!canReport(row)) refuse("AgeStyles ya revisó tu denuncia y decidió mantener la opinión.");
-    await details(scope).save(id, { reported_at: new Date(), report_reason: reason });
+    const at = new Date();
+    await details(scope).save(id, { reported_at: at, report_reason: reason });
+    return { at, store: row.seller_name };
   });
+  if (reported)
+    await notifySafely("admin_review_reported", () =>
+      notifyAdmins(scope, {
+        event_code: "admin_review_reported",
+        params: { store: reported.store },
+        key: ["admin_review_reported", id, reported.at.toISOString()],
+      }),
+    );
   return storeReview((await readRows(scope, "r.id = :id", { id }))[0]!);
 }
 

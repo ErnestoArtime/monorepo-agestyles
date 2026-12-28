@@ -83,6 +83,8 @@ export type CatalogParams = {
   sellerId?: string;
   /** A store's own section (only with `sellerId`). */
   section?: string;
+  /** Products of a shared selection, separated by commas (AG-227). */
+  productIds?: string;
   minPrice?: number;
   maxPrice?: number;
   color?: string | null;
@@ -105,6 +107,7 @@ export function fetchCatalog(params: CatalogParams) {
       ...(params.categoryIds?.length ? { category_ids: params.categoryIds.join(",") } : {}),
       ...(params.sellerId ? { seller_id: params.sellerId } : {}),
       ...(params.sellerId && params.section ? { section: params.section } : {}),
+      ...(params.productIds ? { product_ids: params.productIds } : {}),
       ...(params.minPrice !== undefined ? { min_price: String(params.minPrice) } : {}),
       ...(params.maxPrice !== undefined ? { max_price: String(params.maxPrice) } : {}),
       ...(params.color ? { color: params.color } : {}),

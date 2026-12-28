@@ -611,6 +611,16 @@ export const EVENTS = {
       target: { screen: "admin-categories" },
     }),
   },
+  admin_review_reported: {
+    recipient: "user",
+    group: "marketplace",
+    channels: [],
+    render: (p) => ({
+      title: "Opinión denunciada",
+      body: `${store(p)} pide que revises una opinión.`,
+      target: { screen: "admin-reviews" },
+    }),
+  },
   admin_catalog_request: {
     recipient: "user",
     group: "marketplace",

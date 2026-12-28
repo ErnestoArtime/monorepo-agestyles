@@ -78,6 +78,8 @@ type BusinessContextValue = {
   request: <T>(path: string, method?: string, body?: unknown) => Promise<T>;
   /** Non-JSON downloads (CSV exports) for the selected seller. */
   requestText: (path: string, accept?: string) => Promise<string>;
+  /** An image made by the API for the selected seller, as a `data:` address. */
+  requestImage: (path: string) => Promise<string>;
   /** Multipart upload of product photos to Mercur's `/vendor/uploads` (AG-26). */
   upload: (form: FormData) => Promise<{ files: { id: string; url: string }[] }>;
   /** One file as it is, to a route that takes it raw (AG-223). */
@@ -262,25 +264,39 @@ export function BusinessProvider({ children }: { children: React.ReactNode }) {
     }
   }, []);
 
-  const requestText = useCallback(
-    async (path: string, accept = "text/csv") => {
+  const download = useCallback(
+    async <T,>(path: string, accept: string, read: (response: Response) => Promise<T>) => {
       if (!seller) throw new Error("Selecciona una tienda para continuar.");
       // Without an application/json accept header the SDK returns the raw Response.
       try {
-        const text = await withNetworkRetry(async () => {
-          const response: Response = await sdk.client.fetch(path, {
-            headers: { "x-seller-id": seller.id, accept },
-          });
-          return response.text();
-        });
+        const content = await withNetworkRetry(async () =>
+          read(await sdk.client.fetch(path, { headers: { "x-seller-id": seller.id, accept } })),
+        );
         setOffline(false);
-        return text;
+        return content;
       } catch (cause) {
         setOffline(isNetworkError(cause));
         throw cause;
       }
     },
     [seller],
+  );
+  const requestText = useCallback(
+    (path: string, accept = "text/csv") => download(path, accept, (response) => response.text()),
+    [download],
+  );
+  const requestImage = useCallback(
+    (path: string) =>
+      download(path, "image/jpeg", async (response) => {
+        const blob = await response.blob();
+        return new Promise<string>((resolve, reject) => {
+          const reader = new FileReader();
+          reader.onload = () => resolve(String(reader.result));
+          reader.onerror = () => reject(new Error("No se pudo leer la imagen."));
+          reader.readAsDataURL(blob);
+        });
+      }),
+    [download],
   );
 
   const upload = useCallback(
@@ -613,6 +629,7 @@ export function BusinessProvider({ children }: { children: React.ReactNode }) {
       selectSeller,
       request,
       requestText,
+      requestImage,
       upload,
       uploadFile,
       privateFile,
@@ -635,6 +652,7 @@ export function BusinessProvider({ children }: { children: React.ReactNode }) {
       selectSeller,
       request,
       requestText,
+      requestImage,
       upload,
       uploadFile,
       privateFile,

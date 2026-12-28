@@ -13,6 +13,8 @@ import { Reveal, BottomSheet, Button, Card, SearchField, StatusBadge } from "@ag
 import { useBusinessTheme } from "../../hooks/use-business-theme";
 import { money } from "../../lib/admin";
 import { productStatusLabel } from "../../lib/status-labels";
+import { MAX_SELECTION } from "@agestyles/domain/product-selection";
+import { ShareProducts } from "../../components/share-products";
 import { ProductSheet, STATUS_TONE } from "../../components/product-sheet";
 import type { SellerProduct } from "../../lib/product-edit";
 import { variantSummary } from "../../lib/product-media";
@@ -48,6 +50,9 @@ export default function ProductsScreen() {
   const [query, setQuery] = useState(q ?? "");
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
   const [openId, setOpenId] = useState<string | null>(null);
+  // Products chosen to share (AG-227), in the order they were marked; null when not choosing.
+  const [marked, setMarked] = useState<string[] | null>(null);
+  const [sharing, setSharing] = useState(false);
   const canEdit = hasPermission(member, "products", "edit");
   const canImport = canEdit && plan.has("catalog_import");
   // AgeStyles prepares it, whatever the plan (AG-223).
@@ -116,6 +121,8 @@ export default function ProductsScreen() {
 
   useEffect(() => {
     setItems([]);
+    setMarked(null);
+    setSharing(false);
     void load();
     return () => {
       latest.current = latest.current + 1;
@@ -162,6 +169,51 @@ export default function ProductsScreen() {
     (item) => statusFilter === "all" || item.status?.toLowerCase() === statusFilter,
   );
   const openItem = items.find((item) => item.id === openId) ?? null;
+  /** Buyers can only see what is published and has a price. */
+  const shareable = (item: SellerProduct) =>
+    item.status?.toLowerCase() === "published" && prices.has(item.id);
+  const chosen = (marked ?? []).flatMap((id) => {
+    const item = items.find((product) => product.id === id);
+    const price = prices.get(id);
+    return item && price
+      ? [
+          {
+            id,
+            title: item.title ?? "Producto",
+            price: `${price.from ? "desde " : ""}${money(price.amount, price.currency_code)}`,
+          },
+        ]
+      : [];
+  });
+  function mark(id: string) {
+    setMarked((current) =>
+      !current
+        ? current
+        : current.includes(id)
+          ? current.filter((other) => other !== id)
+          : current.length < MAX_SELECTION
+            ? [...current, id]
+            : current,
+    );
+  }
+  const shareBar = marked ? (
+    <View style={styles.shareBar}>
+      <Text accessibilityLiveRegion="polite" style={styles.shareCount}>
+        {marked.length === MAX_SELECTION
+          ? `${MAX_SELECTION} marcados, el máximo`
+          : marked.length === 1
+            ? "1 marcado"
+            : `${marked.length} marcados`}
+      </Text>
+      <Button title="Cancelar" variant="secondary" onPress={() => setMarked(null)} />
+      <Button
+        icon="share"
+        title="Compartir"
+        disabled={!chosen.length}
+        onPress={() => setSharing(true)}
+      />
+    </View>
+  ) : null;
 
   return (
     <OperationList
@@ -179,7 +231,9 @@ export default function ProductsScreen() {
       onRefresh={() => void load()}
       // On phones «Nuevo producto» stays at the bottom, above the tab bar, always within reach.
       footer={
-        canEdit ? (
+        shareBar ? (
+          shareBar
+        ) : canEdit ? (
           <Button icon="plus" title="Nuevo producto" onPress={() => router.push("/product-new")} />
         ) : undefined
       }
@@ -303,6 +357,25 @@ export default function ProductsScreen() {
           ) : null}
         </BottomSheet>
       ) : null}
+      {items.some(shareable) && !marked ? (
+        <Pressable
+          accessibilityRole="button"
+          onPress={() => setMarked([])}
+          style={styles.shareEntry}
+        >
+          <Icon name="share" size={18} color={theme.action} />
+          <Text style={styles.actionLabel}>Compartir fotos con precio o un enlace</Text>
+        </Pressable>
+      ) : null}
+      {marked ? (
+        <View style={styles.toolbar}>
+          <Text style={styles.readOnlyNote}>
+            Marca los productos que quieres compartir. Solo se pueden marcar los publicados con
+            precio.
+          </Text>
+          {isWideWeb ? shareBar : null}
+        </View>
+      ) : null}
       {items.length && !visibleItems.length ? (
         <View style={styles.toolbar}>
           <Text style={styles.readOnlyNote}>
@@ -324,19 +397,35 @@ export default function ProductsScreen() {
             const price = prices.get(item.id);
             const left = stock.get(item.id);
             const reducedLabel = sales.get(item.id);
+            const selected = marked?.includes(item.id) ?? false;
+            const blocked = Boolean(marked) && !shareable(item);
             return (
               <Reveal key={item.id} id={`product-${item.id}`} index={index}>
                 <Card
                   onPress={() => {
-                    setOpenId(item.id);
+                    if (!marked) setOpenId(item.id);
+                    else if (!blocked) mark(item.id);
                   }}
                   accessibilityLabel={[
                     item.title ?? "Producto",
-                    productStatusLabel(item.status),
+                    !marked
+                      ? productStatusLabel(item.status)
+                      : blocked
+                        ? "no se puede compartir"
+                        : selected
+                          ? "marcado"
+                          : "sin marcar",
                     reducedLabel,
                   ]
                     .filter(Boolean)
                     .join(", ")}
+                  style={[
+                    selected && {
+                      borderColor: theme.action,
+                      backgroundColor: theme.selectedSurface,
+                    },
+                    blocked && { opacity: 0.5 },
+                  ]}
                 >
                   <View style={styles.cardRow}>
                     <View style={styles.thumb}>
@@ -383,7 +472,13 @@ export default function ProductsScreen() {
                         ) : null}
                       </View>
                     </View>
-                    <Icon name="chevronRight" size={20} color={theme.muted} />
+                    {marked ? (
+                      <View style={[styles.mark, selected && styles.markOn]}>
+                        {selected ? <Icon name="check" size={16} color={theme.onAction} /> : null}
+                      </View>
+                    ) : (
+                      <Icon name="chevronRight" size={20} color={theme.muted} />
+                    )}
                   </View>
                 </Card>
               </Reveal>
@@ -395,6 +490,9 @@ export default function ProductsScreen() {
         <Text style={styles.readOnlyNote}>
           Tu rol permite consultar productos, pero no enviar cambios.
         </Text>
+      ) : null}
+      {sharing && chosen.length ? (
+        <ShareProducts products={chosen} onClose={() => setSharing(false)} />
       ) : null}
       {openItem ? (
         <ProductSheet
@@ -442,6 +540,25 @@ const createStyles = (theme: ReturnType<typeof useBusinessTheme>) =>
       gap: 12,
       alignItems: "flex-start",
     },
+    shareEntry: {
+      minHeight: 44,
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 8,
+      marginBottom: 8,
+    },
+    shareBar: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 10 },
+    shareCount: { color: theme.text, fontSize: 14, fontWeight: "600", flexGrow: 1 },
+    mark: {
+      width: 26,
+      height: 26,
+      borderRadius: 13,
+      borderWidth: 2,
+      borderColor: theme.muted,
+      alignItems: "center",
+      justifyContent: "center",
+    },
+    markOn: { borderColor: theme.action, backgroundColor: theme.action },
 
     cardRow: { flexDirection: "row", alignItems: "center", gap: 12 },
     thumb: {

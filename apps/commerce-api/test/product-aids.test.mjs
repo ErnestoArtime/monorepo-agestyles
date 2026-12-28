@@ -175,5 +175,6 @@ test("the announced price is the cheapest unconditional one", () => {
   ];
   assert.deepEqual(lowestPrice(offers), { offerId: "o2", usd: 12, from: true });
   assert.equal(lowestPrice([offers[1]]).from, false);
+  assert.equal(lowestPrice([offers[1]], new Map([["o2", 9]])).usd, 9);
   assert.equal(lowestPrice([offers[2]]), null);
 });

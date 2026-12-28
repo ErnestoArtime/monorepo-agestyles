@@ -24,6 +24,7 @@ const ROUTES: Record<string, string> = {
   "admin-review": "/admin/revision",
   "admin-orders": "/admin/pedidos",
   "admin-categories": "/admin/categorias",
+  "admin-reviews": "/admin/opiniones",
   "admin-catalogs": "/admin/catalogos",
 };
 

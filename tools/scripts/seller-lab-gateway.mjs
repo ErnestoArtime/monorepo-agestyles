@@ -135,6 +135,12 @@ const rules = [
   // Sales with dates and quantity prices (AG-225); the same rights as changing a price.
   ["GET", /^\/vendor\/agestyles\/discounts$/],
   ["GET POST", /^\/vendor\/agestyles\/products\/prod_[A-Za-z0-9]+\/discounts$/],
+  // «Foto con precio» (AG-227): a JPEG made on the spot, only of the store's own offers.
+  ["GET", /^\/vendor\/agestyles\/products\/prod_[A-Za-z0-9]+\/photo$/],
+  // Buyers of the store with its private notes (AG-227); a phone in digits or a customer id.
+  ["GET POST", /^\/vendor\/agestyles\/customers$/],
+  ["GET", /^\/vendor\/agestyles\/customers\/export$/],
+  ["GET POST", /^\/vendor\/agestyles\/customers\/(\d{9,15}|cus_[a-z0-9]+)$/i],
   // Sold-out products of the store kept on show, and who waits for them (AG-184).
   ["GET POST", /^\/vendor\/agestyles\/restock-alerts$/],
   ["GET POST", /^\/vendor\/agestyles\/procurement$/],

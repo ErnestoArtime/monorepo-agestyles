@@ -1,6 +1,12 @@
 import assert from "node:assert/strict";
+import { registerHooks } from "node:module";
 import { test } from "node:test";
-import { deleteOwnAccount } from "../src/lib/account-deletion.ts";
+
+registerHooks({
+  resolve: (specifier, context, next) =>
+    next(/^\.\/store-customers/.test(specifier) ? `${specifier}.ts` : specifier, context),
+});
+const { deleteOwnAccount, eraseDeletedAccounts } = await import("../src/lib/account-deletion.ts");
 
 const setup = (metadata = { customer_id: "cus_1" }, password = "clave-buena") => {
   const statements = [];
@@ -46,4 +52,23 @@ test("a login that also manages a store or the administration is not deleted", a
     await assert.rejects(deleteOwnAccount(scope, input), /gestiona una tienda/);
     assert.equal(statements.length, 0);
   }
+});
+
+test("what a store wrote about the buyer goes before the phone that identifies it", async () => {
+  const statements = [];
+  const trx = {
+    raw: async (sql, bindings) => {
+      statements.push([sql.trim(), bindings]);
+      return {
+        rows: /^select o\.id/.test(sql.trim())
+          ? [{ id: "order_1", shipping_address_id: "addr_1", billing_address_id: null }]
+          : [],
+      };
+    },
+  };
+  assert.equal(await eraseDeletedAccounts(trx, ["cus_1"]), 1);
+  const at = (start) => statements.findIndex(([sql]) => sql.startsWith(start));
+  const note = at("delete from agestyles_store_customer");
+  assert.ok(note >= 0 && note < at("update order_address"));
+  assert.deepEqual(statements[note][1], { ids: ["cus_1"], finished: ["order_1"] });
 });

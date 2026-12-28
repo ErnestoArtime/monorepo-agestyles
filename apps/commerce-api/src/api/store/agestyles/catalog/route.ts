@@ -33,6 +33,11 @@ export async function GET(req: MedusaRequest, res: MedusaResponse) {
     );
   }
   const query = parseCatalogQuery(req.query as Record<string, unknown>);
+  // A shared selection (AG-227): in the store's order, without what can no longer be bought.
+  const selection = req.query.product_ids
+    ? (await import("@agestyles/domain/product-selection")).parseSelectionIds(req.query.product_ids)
+    : null;
+  if (selection) query.product_ids = new Set(selection);
   // On a store's page its own featured products go first, and its sections filter.
   const sellerId =
     query.seller_id && /^sel_[A-Za-z0-9]+$/.test(query.seller_id) ? query.seller_id : null;
@@ -40,7 +45,7 @@ export async function GET(req: MedusaRequest, res: MedusaResponse) {
   const shown = await restockService(req.scope)
     .watchScopes()
     .catch(() => new Map<string, Set<string | null>>());
-  const [cards, home, sections] = await Promise.all([
+  const [shownCards, home, sections] = await Promise.all([
     catalogWithSoldOut(
       regionId,
       key,
@@ -52,6 +57,7 @@ export async function GET(req: MedusaRequest, res: MedusaResponse) {
     sellerId ? readSellerHome(req.scope, sellerId) : readHomeContent(req.scope),
     sellerId && query.section ? readSections(req.scope, sellerId) : Promise.resolve([]),
   ]);
+  const cards = selection ? shownCards.filter((card) => !card.sold_out) : shownCards;
   if (query.section) {
     const section = sections.find((entry) => entry.id === query.section);
     query.product_ids = new Set(section?.product_ids ?? []);
@@ -65,7 +71,7 @@ export async function GET(req: MedusaRequest, res: MedusaResponse) {
     Boolean(query.category_ids?.length),
   );
   if (specifications.matchingIds) query.specification_ids = specifications.matchingIds;
-  const result = queryCatalog(cards, query, home.featured_product_ids, search);
+  const result = queryCatalog(cards, query, selection ?? home.featured_product_ids, search);
   res.setHeader("cache-control", `public, max-age=${catalogMaxAge(regionId, key)}`);
   res.json({
     ...result,
