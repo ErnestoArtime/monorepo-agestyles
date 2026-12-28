@@ -84,7 +84,7 @@ export function ProductExtras({
   const sellerId = seller?.id;
   const categoriesKey = categoryIds.join(",");
 
-  const relatedKey = JSON.stringify([productId, regionId, categoriesKey]);
+  const relatedKey = JSON.stringify([productId, regionId, sellerId, categoriesKey]);
   const related = relatedResult?.key === relatedKey ? relatedResult.cards : [];
   const storeKey = JSON.stringify([productId, regionId, sellerId]);
   const outfit = storeResults?.key === storeKey ? storeResults.outfit : [];
