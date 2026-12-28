@@ -1,3 +1,4 @@
+import { brandUpdate, productBrand } from "../../../../../../lib/product-brands";
 import type { AuthenticatedMedusaRequest, MedusaResponse } from "@medusajs/framework/http";
 import type { MedusaContainer } from "@medusajs/framework/types";
 import { ContainerRegistrationKeys, MedusaError } from "@medusajs/framework/utils";
@@ -41,6 +42,7 @@ const name = z.string().trim().min(1).max(200);
 const sku = z.string().trim().min(1).max(100);
 const bodySchema = z
   .object({
+    brand_value_id: z.string().min(1).max(120).nullable().optional(),
     title: name.optional(),
     description: z.string().max(5000).nullish(),
     thumbnail: z.string().nullish(),
@@ -265,14 +267,16 @@ async function allowOptionValues(
 export async function GET(req: ProductRequest, res: MedusaResponse) {
   const { sellerId, query } = await authorize(req, ["view", "edit", "manage"]);
   const canSell = ["edit", "manage"].includes(req.permissions?.offers ?? "");
-  const [access, pending, sale] = await Promise.all([
+  const [access, pending, sale, brand] = await Promise.all([
     productAccess(req.scope, sellerId, req.auth_context.actor_id, req.params.id),
     hasPending(query, sellerId, req.params.id),
     canSell || req.permissions?.offers === "view"
       ? readSale(req.scope, sellerId, req.params.id)
       : null,
+    productBrand(req.scope, req.params.id),
   ]);
   res.json({
+    brand,
     pending,
     sale,
     can_sell: canSell,
@@ -289,7 +293,8 @@ export async function POST(req: ProductRequest, res: MedusaResponse) {
   if (!parsed.success) {
     throw new MedusaError(MedusaError.Types.INVALID_DATA, "Revisa los datos de la ficha.");
   }
-  const { variants, specifications, description, sale, publish, ...product } = parsed.data;
+  const { variants, specifications, description, sale, publish, brand_value_id, ...product } =
+    parsed.data;
   if (variants?.remove?.length && req.permissions?.products !== "manage") {
     throw new MedusaError(MedusaError.Types.FORBIDDEN, "Tu rol no permite retirar variantes.");
   }
@@ -326,6 +331,13 @@ export async function POST(req: ProductRequest, res: MedusaResponse) {
       "Solo el titular puede publicar borradores exclusivos de su tienda.",
     );
   }
+  if (brand_value_id !== undefined && (!access.direct || req.permissions?.products !== "manage")) {
+    throw new MedusaError(
+      MedusaError.Types.FORBIDDEN,
+      "Solo el titular puede cambiar la marca de un producto exclusivo.",
+    );
+  }
+  const brand = brand_value_id === undefined ? null : await brandUpdate(req.scope, brand_value_id);
   const current = data[0] as CurrentProduct;
   const prices = parseSale(sale ?? [], current.variants ?? []).filter(
     (row) => !variants?.remove?.includes(row.variant_id),
@@ -352,7 +364,7 @@ export async function POST(req: ProductRequest, res: MedusaResponse) {
     specifications === undefined
       ? null
       : await prepareSpecifications(req as SpecificationRequest, productId, specifications);
-  if ((actions.length || publish) && (await hasPending(query, sellerId, productId))) {
+  if ((actions.length || publish || brand) && (await hasPending(query, sellerId, productId))) {
     throw new MedusaError(
       MedusaError.Types.NOT_ALLOWED,
       "Este producto ya tiene cambios en revisión. Podrás enviar otros cuando AgeStyles los revise.",
@@ -381,6 +393,13 @@ export async function POST(req: ProductRequest, res: MedusaResponse) {
       filters: { id: result.id },
     });
     status = changes[0]?.status === "confirmed" ? "applied" : "pending";
+  }
+  if (brand) {
+    await updateProductAttributesOnProductWorkflow(req.scope).run({
+      input: { product_id: productId, update: [brand] },
+    });
+    clearCatalogCache();
+    status ??= "applied";
   }
   await saveSpecifications?.();
   await applySale(

@@ -1,3 +1,4 @@
+import { type Brand, BrandPicker, useBrands } from "./brand-picker";
 import {
   activeValues,
   ATTRIBUTE_FIELDS,
@@ -117,6 +118,10 @@ export function ProductSheet({
 
   const variants = item.variants ?? [];
   const published = item.status === "published";
+  const brands = useBrands(editing && directEdit);
+  const [currentBrand, setCurrentBrand] = useState<Brand | null>(null);
+  const [brand, setBrand] = useState<Brand | null | undefined>();
+  const changedBrand = brand !== undefined && brand?.id !== currentBrand?.id;
   const edit = {
     title,
     description,
@@ -128,13 +133,14 @@ export function ProductSheet({
     sale: saleDrafts,
   };
   const known = sale ?? undefined;
-  const dirty = hasEdits(item, edit, known) || adding;
+  const dirty = changedBrand || hasEdits(item, edit, known) || adding;
   const priced = (sale ?? []).filter((row) => row.price != null).length;
 
   useEffect(() => {
     let current = true;
     // One request per product waits for AgeStyles at a time: say so before anything is typed.
     request<{
+      brand?: Brand | null;
       direct_edit?: boolean;
       pending?: boolean;
       sale?: VariantSale[] | null;
@@ -142,6 +148,7 @@ export function ProductSheet({
     }>(`/vendor/agestyles/products/${item.id}/changes`)
       .then((result) => {
         if (!current) return;
+        setCurrentBrand(result.brand ?? null);
         setSale(result.sale ?? null);
         setDirectEdit(result.direct_edit === true);
         setCanSell(result.can_sell === true);
@@ -156,6 +163,7 @@ export function ProductSheet({
   }, [item.id, request, revision]);
 
   function begin() {
+    setBrand(undefined);
     setTitle(item.title ?? "");
     setDescription(item.description ?? "");
     setMedia({});
@@ -179,6 +187,7 @@ export function ProductSheet({
   async function save() {
     if (submitting.current || mediaBusy) return;
     setError("");
+    if (brands.adding) return;
     if (!title.trim()) return setError("El nombre del producto no puede quedar vacío.");
     if (adding)
       return setError("Termina de añadir la variante nueva o cancélala antes de guardar.");
@@ -193,8 +202,13 @@ export function ProductSheet({
       const { status } = await request<{ status: "pending" | "applied" | null }>(
         `/vendor/agestyles/products/${item.id}/changes`,
         "POST",
-        productEditBody(item, edit, known),
+        {
+          ...productEditBody(item, edit, known),
+          ...(changedBrand ? { brand_value_id: brand?.id ?? null } : {}),
+        },
       );
+      if (brand !== undefined) setCurrentBrand(brand);
+      setBrand(undefined);
       setPending(status === "pending");
       setNotice(
         status === "pending"
@@ -264,13 +278,13 @@ export function ProductSheet({
                 <Button
                   title="Cancelar"
                   variant="secondary"
-                  disabled={saving || mediaBusy}
+                  disabled={saving || brands.adding || mediaBusy}
                   onPress={leaveEditor}
                 />
                 <Button
                   title="Guardar cambios"
                   loading={saving}
-                  disabled={mediaBusy || !dirty}
+                  disabled={mediaBusy || brands.adding || !dirty}
                   onPress={() => void save()}
                   style={styles.flex}
                 />
@@ -336,6 +350,9 @@ export function ProductSheet({
           />
 
           <SheetSection title="Información">
+            {currentBrand && (!editing || !directEdit) ? (
+              <Text style={styles.text}>Marca · {currentBrand.name}</Text>
+            ) : null}
             {editing ? (
               <>
                 <Field label="Nombre">
@@ -350,6 +367,17 @@ export function ProductSheet({
                     style={styles.input}
                   />
                 </Field>
+                {directEdit ? (
+                  <Field label="Marca">
+                    <BrandPicker
+                      data={brands}
+                      selected={brand === undefined ? currentBrand : brand}
+                      choose={setBrand}
+                      disabled={saving}
+                      canAdd
+                    />
+                  </Field>
+                ) : null}
                 <Field label="Descripción">
                   <TextInput
                     accessibilityLabel="Descripción del producto"

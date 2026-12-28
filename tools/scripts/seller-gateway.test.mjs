@@ -68,4 +68,7 @@ test("seller gateway: solo los archivos del catálogo admiten 10 MB y se descarg
   assert.equal(file.headers.get("content-disposition"), 'attachment; filename="lista.pdf"');
   assert.equal(file.headers.get("x-content-type-options"), "nosniff");
   assert.equal(file.headers.get("cache-control"), "no-store");
+  assert.equal(await status("GET", "/vendor/agestyles/brands"), 200);
+  assert.equal(await status("POST", "/vendor/agestyles/brands", 32), 200);
+  assert.equal(await status("DELETE", "/vendor/agestyles/brands"), 404);
 });

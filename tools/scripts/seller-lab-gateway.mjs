@@ -99,6 +99,7 @@ const rules = [
   // Product form (AG-42): marketplace categories, sizes and brands to choose from.
   ["GET", /^\/vendor\/product-categories$/],
   ["GET", /^\/vendor\/product-attributes$/],
+  ["GET POST", /^\/vendor\/agestyles\/brands$/],
   ["POST", /^\/vendor\/sellers\/select$/],
   ["GET", /^\/vendor\/members\/me$/],
   // One rule per path: the first path match decides, so GET and POST must share it.

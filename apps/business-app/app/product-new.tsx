@@ -1,3 +1,4 @@
+import { BrandPicker, useBrands } from "../components/brand-picker";
 import { explainError } from "@agestyles/api-client/error-cause";
 import { palette } from "@agestyles/design-tokens";
 import { Icon } from "@agestyles/icons";
@@ -22,13 +23,7 @@ import {
 import { CategoryPicker, categoryPath, type CategoryNode } from "../components/category-picker";
 import { hasPermission, OperationList } from "../components/operation-list";
 import { SpecificationFields, type SpecField } from "../components/product-specifications";
-import {
-  activeValues,
-  ATTRIBUTE_FIELDS,
-  isBrandAttribute,
-  isSizeAttribute,
-  type Attribute,
-} from "../lib/codifiers";
+import { activeValues, ATTRIBUTE_FIELDS, isSizeAttribute, type Attribute } from "../lib/codifiers";
 import { useBusiness } from "../context/business-context";
 import { useBusinessTheme } from "../hooks/use-business-theme";
 import { useResponsive } from "../hooks/use-responsive";
@@ -137,7 +132,7 @@ export default function NewProductScreen() {
   const [categoryId, setCategoryId] = useState<string | null>(null);
   const [codifiers, setCodifiers] = useState<Attribute[]>([]);
   const [brandValueId, setBrandValueId] = useState<string | null>(null);
-  const [brandQuery, setBrandQuery] = useState("");
+  const brands = useBrands(canEdit);
   const [sizeAttributeId, setSizeAttributeId] = useState<string | null>(null);
   const [sizeValueIds, setSizeValueIds] = useState<string[]>([]);
   // Characteristics of the chosen category's family (AG-124), optional at creation.
@@ -151,8 +146,7 @@ export default function NewProductScreen() {
   const [draftOffer, setDraftOffer] = useState<ProductDraft | null>(null);
   const [draftChecked, setDraftChecked] = useState(false);
   const pendingSpecs = useRef<Record<string, string> | null>(null);
-  const brandAttribute = useMemo(() => codifiers.find(isBrandAttribute) ?? null, [codifiers]);
-  const brandValues = brandAttribute ? activeValues(brandAttribute) : [];
+  const brandAttribute = brands.list;
   const sizeAttributes = useMemo(
     () => codifiers.filter((a) => isSizeAttribute(a) && a.is_active !== false),
     [codifiers],
@@ -207,12 +201,6 @@ export default function NewProductScreen() {
   useEffect(() => {
     if (categoryId) setCategory(categoryPath(categoryOptions, categoryId));
   }, [categoryId, categoryOptions]);
-  useEffect(() => {
-    const value = brandValues.find((v) => v.id === brandValueId);
-    if (value) setBrand(value.name);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [brandValueId]);
-
   useEffect(() => {
     if (!seller) return;
     let active = true;
@@ -553,6 +541,9 @@ export default function NewProductScreen() {
 
   async function submit() {
     const name = title.trim();
+    if (brands.adding) return;
+    if (brandValueId && !brandAttribute?.values.some((v) => v.id === brandValueId))
+      return setError("Revisa la marca seleccionada antes de guardar.");
     if (!name) {
       setError("Escribe el nombre del producto.");
       return;
@@ -914,39 +905,18 @@ export default function NewProductScreen() {
           />
         </View>
       ) : null}
-      {brandValues.length ? (
-        <Field label="Marca" optional styles={styles}>
-          <TextInput
-            value={brandQuery}
-            onChangeText={setBrandQuery}
-            placeholder="Buscar marca"
-            placeholderTextColor={theme.placeholderText}
-            accessibilityLabel="Buscar marca"
-            style={styles.input}
-          />
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.chipsRow}>
-            <PillGroup
-              accessibilityLabel="Marca"
-              value={brandValueId ?? "__none__"}
-              onChange={(value) => {
-                setBrandValueId(value === "__none__" ? null : value);
-                if (value === "__none__") setBrand("");
-              }}
-              options={[
-                { value: "__none__", label: "Sin marca" },
-                ...brandValues
-                  .filter(
-                    (v) =>
-                      !brandQuery.trim() ||
-                      v.name.toLowerCase().includes(brandQuery.trim().toLowerCase()),
-                  )
-                  .slice(0, 30)
-                  .map((v) => ({ value: v.id, label: v.name })),
-              ]}
-            />
-          </ScrollView>
-        </Field>
-      ) : null}
+      <Field label="Marca" optional styles={styles}>
+        <BrandPicker
+          data={brands}
+          canAdd={canPublish}
+          disabled={saving}
+          selected={brandValueId ? { id: brandValueId, name: brand } : null}
+          choose={(v) => {
+            setBrandValueId(v?.id ?? null);
+            setBrand(v?.name ?? "");
+          }}
+        />
+      </Field>
     </Card>
   );
 
@@ -1346,7 +1316,7 @@ export default function NewProductScreen() {
             }
             style={isWideWeb && styles.desktopSubmit}
             loading={saving}
-            disabled={saving || preparing || !title.trim()}
+            disabled={saving || preparing || brands.adding || !title.trim()}
             onPress={() => void submit()}
           />
         </View>
