@@ -38,6 +38,11 @@ Estados: `pendiente` · `en curso` · `bloqueada` · `hecha · revisión pendien
 
 | ID | Tarea | Responsable | Estado | Siguiente paso |
 |---|---|---|---|---|
+| AG-223 | «Trae tu catálogo»: la tienda envía varios archivos y enlaces, y Administración los recibe y prepara la tienda | claude | en curso (28 dic 2026 UTC) | Módulo nuevo, pantallas en Negocio y Administración. |
+| AG-224 | Opiniones de compradores con pedido entregado | claude | en curso (28 dic 2026 UTC) | Módulo de reseñas de Mercur, Tienda, Negocio y Administración. |
+| AG-225 | Precio rebajado con fechas y oferta por cantidad | claude | en curso (28 dic 2026 UTC) | Ofertas y listas de precios, ficha de producto en Negocio y precios en Tienda. |
+| AG-226 | Caja sin internet, con cola en el teléfono y sincronización | claude | en curso (28 dic 2026 UTC) | `pos.tsx`, ventas manuales. |
+| AG-227 | Foto con precio para compartir y sección Clientes | claude | en curso (28 dic 2026 UTC) | Negocio. **Codex:** no toques estas pantallas hasta cerrar AG-223 a AG-227. |
 | AG-222 | Elegir tipo de talla y valores disponibles en variantes de productos históricos | codex | hecha · revisión pendiente (28 dic 2026 UTC) | `e4136c0` · CI 52234851475 correcta, con prueba de L a L y M. Sin desplegar. |
 | AG-220 | Portada pública de Negocio para captar tiendas, con los planes en CUP y pago anual | claude | en curso (28 dic 2026 UTC) | Página estática `apps/business-app/public/vender/`; en la web, `/` sin sesión lleva a ella. **Codex:** solo toco `public/`, el build web y un enlace en la entrada. |
 | AG-221 | Plan Emprendedor: 500 productos y gestores | claude | en curso (28 dic 2026 UTC) | Aprobado por Ernesto el 28 dic, junto con «sin comisión por venta». Los planes de producción se cambian al publicar. |
