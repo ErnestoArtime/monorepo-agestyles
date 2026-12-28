@@ -42,3 +42,11 @@ test("variant labels include numbers, colors and the exact overflow", () => {
   assert.equal(variantSummary(rows.slice(0, 4)), "38 · Azul · M · XL");
   assert.equal(variantSummary(rows), "38 · Azul · M · XL · +2");
 });
+
+test("replacing a studio cover retains the secondary image identity and order", () => {
+  const model = { ...b, id: "img_model" };
+  assert.deepEqual(productMediaUpdate([a, model], a.url, [c, model]), {
+    thumbnail: c.url,
+    images: [c, model],
+  });
+});

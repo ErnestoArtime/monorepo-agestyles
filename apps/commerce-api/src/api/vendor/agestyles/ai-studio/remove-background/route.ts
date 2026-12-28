@@ -1,3 +1,4 @@
+import { studioPhoto } from "../../../../../lib/studio-photo";
 import type { MedusaResponse } from "@medusajs/framework/http";
 import { MedusaError } from "@medusajs/framework/utils";
 import { z } from "zod";
@@ -18,6 +19,7 @@ import {
  */
 const removeBackgroundBodySchema = z.object({
   image_url: z.string().trim().min(1).max(2048),
+  style: z.enum(["transparent", "studio"]).optional(),
 });
 
 function invalidBody(error: z.ZodError): MedusaError {
@@ -52,7 +54,8 @@ export async function POST(req: AiStudioRequest, res: MedusaResponse) {
     });
     if (!response.ok) throw new Error(`remover_http_${response.status}`);
     const png = Buffer.from(await response.arrayBuffer());
-    const file = await saveDerivedImage(req, png);
+    const output = parsed.data.style === "studio" ? await studioPhoto(photo.bytes, png) : png;
+    const file = await saveDerivedImage(req, output);
     await finishAiRequest(req, requestId, { status: "ok", provider: "local" });
     res.json({ original_url: imageUrl, url: file.url });
   } catch (error) {

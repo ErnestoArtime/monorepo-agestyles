@@ -12,6 +12,7 @@ import {
 } from "react-native";
 import { mediaVariant } from "@agestyles/api-client/media";
 import { palette } from "@agestyles/design-tokens";
+import { aiErrorMessage } from "../lib/ai-errors";
 import { photoAction } from "../lib/photo-action";
 import { Icon, type IconName } from "@agestyles/icons";
 import { Button } from "@agestyles/ui-native";
@@ -80,11 +81,24 @@ export function ProductPhotoEditor({
   const picking = useRef(false);
   const max = Math.min(limit ?? 6, 6);
   const canAdd = photos.length < max && !offline;
-  const locked = disabled || busy;
+  const [uses, setUses] = useState(0);
+  const [candidate, setCandidate] = useState<string | null>(null);
+  const locked = disabled || busy || !!candidate;
 
   useEffect(() => {
     const version = ++generation.current;
     setOriginal(null);
+    setCandidate(null);
+    setUses(0);
+    if (!preview)
+      void request<{ allowed: boolean; studio_photo?: boolean; used: number; limit: number }>(
+        "/vendor/agestyles/ai-studio",
+      )
+        .then((status) => {
+          if (version === generation.current && status.allowed && status.studio_photo)
+            setUses(status.limit - status.used);
+        })
+        .catch(() => {});
     setPhotos([]);
     select("");
     setFailure("");
@@ -113,18 +127,18 @@ export function ProductPhotoEditor({
     onChange(productMediaUpdate(original.images, original.thumbnail ?? null, next));
   }
 
-  async function choosePhotos() {
-    if (!canAdd || locked || picking.current) return;
+  async function choosePhotos(studio = false) {
+    if ((studio ? offline || uses <= 0 || max < 1 : !canAdd) || locked || picking.current) return;
     const version = generation.current;
     picking.current = true;
     setBusy(true);
     onBusy(true);
     setFailure("");
     try {
-      const available = max - photos.length;
+      const available = studio ? 1 : max - photos.length;
       const picked = await ImagePicker.launchImageLibraryAsync({
         mediaTypes: ["images"],
-        allowsMultipleSelection: true,
+        allowsMultipleSelection: !studio,
         selectionLimit: available,
         quality: 1,
       });
@@ -158,6 +172,28 @@ export function ProductPhotoEditor({
       if (version !== generation.current) return;
       if (files.length !== resized.length || files.some((file) => !file.url)) {
         throw new Error("missing uploaded photos");
+      }
+      if (studio) {
+        try {
+          const result = await request<{ url: string }>(
+            "/vendor/agestyles/ai-studio/remove-background",
+            "POST",
+            { image_url: files[0].url, style: "studio" },
+          );
+          if (version === generation.current) {
+            setCandidate(result.url);
+            setUses((n) => n - 1);
+          }
+        } catch (error) {
+          if (version === generation.current)
+            setFailure(
+              aiErrorMessage(
+                error,
+                "No se pudo preparar la portada. Prueba con la prenda completa sobre un fondo de otro color.",
+              ),
+            );
+        }
+        return;
       }
       // Upload IDs identify files, not Medusa product-image rows.
       apply(uniqueProductPhotos([...photos, ...files.map(({ url }) => ({ url }))]));
@@ -316,9 +352,41 @@ export function ProductPhotoEditor({
           {offline
             ? "Conéctate para añadir fotos."
             : busy
-              ? "Subiendo fotos…"
+              ? "Preparando fotos…"
               : `${photos.length} de ${max} fotos.`}
         </Text>
+      ) : null}
+      {!preview && original && candidate ? (
+        <View style={styles.section}>
+          <Text style={{ color: theme.text }}>Nueva portada de estudio</Text>
+          <Image
+            source={{ uri: candidate }}
+            resizeMode="contain"
+            accessibilityLabel="Vista previa de la nueva portada"
+            style={[styles.photoBox, { aspectRatio: 1 }]}
+          />
+          <Text style={{ color: theme.muted }}>
+            Revisa los bordes y el estampado. Al guardar se cambiará solo la portada y se
+            conservarán las demás fotos.
+          </Text>
+          <Button
+            title="Usar de portada"
+            disabled={disabled}
+            onPress={() => {
+              apply([{ url: candidate }, ...photos.slice(1)]);
+              select(candidate);
+              setCandidate(null);
+            }}
+          />
+          <Button title="Descartar" variant="secondary" onPress={() => setCandidate(null)} />
+        </View>
+      ) : !preview && original && uses > 0 && max > 0 ? (
+        <Button
+          title="Elegir portada de estudio"
+          variant="secondary"
+          disabled={locked || offline}
+          onPress={() => void choosePhotos(true)}
+        />
       ) : null}
       {message ? (
         <Text accessibilityRole="alert" style={{ color: theme.text }}>

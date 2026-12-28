@@ -56,6 +56,7 @@ type AiStatus = {
   allowed: boolean;
   describe: boolean;
   remove_background: boolean;
+  studio_photo?: boolean;
   /** Web search with visible sources (AG-38); absent on older servers. */
   research?: boolean;
   used: number;
@@ -125,9 +126,12 @@ export default function NewProductScreen() {
   const [review, setReview] = useState<{ rule: string; detail: string }[]>([]);
   const [research, setResearch] = useState<WebResearch | null>(null);
   const [addedFacts, setAddedFacts] = useState<number[]>([]);
-  const [cutout, setCutout] = useState<{ index: number; original: string; url: string } | null>(
-    null,
-  );
+  const [cutout, setCutout] = useState<{
+    index: number;
+    original: string;
+    url: string;
+    studio: boolean;
+  } | null>(null);
   // Codificadores (AG-42): marketplace categories, brands and sizes chosen from lists.
   const [categoryOptions, setCategoryOptions] = useState<CategoryNode[]>([]);
   const [categoryId, setCategoryId] = useState<string | null>(null);
@@ -402,18 +406,18 @@ export default function NewProductScreen() {
     setAddedFacts((current) => [...current, index]);
   }
 
-  async function removeBackground(index: number) {
+  async function removeBackground(index: number, studio = false) {
     const photo = photos[index];
     if (!photo) return;
-    setAiBusy(`cutout-${index}`);
+    setAiBusy(studio ? "studio" : `cutout-${index}`);
     setAiNotice("");
     try {
       const result = await request<{ url: string }>(
         "/vendor/agestyles/ai-studio/remove-background",
         "POST",
-        { image_url: photo.url },
+        { image_url: photo.url, ...(studio ? { style: "studio" } : {}) },
       );
-      setCutout({ index, original: photo.url, url: result.url });
+      setCutout({ studio, index, original: photo.url, url: result.url });
     } catch (cause) {
       setAiNotice(aiErrorMessage(cause, "No se pudo quitar el fondo de esta foto."));
     } finally {
@@ -767,6 +771,14 @@ export default function NewProductScreen() {
           </View>
         </Pressable>
       )}
+      {ai?.studio_photo && canCutout && cover?.url ? (
+        <Button
+          title={aiBusy === "studio" ? "Preparando portada…" : "Fondo de estudio"}
+          variant="secondary"
+          disabled={!!aiBusy || saving || preparing}
+          onPress={() => void removeBackground(0, true)}
+        />
+      ) : null}
       {cover ? (
         <ScrollView horizontal showsHorizontalScrollIndicator={false}>
           <View style={styles.strip}>
@@ -1343,7 +1355,7 @@ export default function NewProductScreen() {
       <BottomSheet
         visible={!!cutout}
         onClose={() => setCutout(null)}
-        title="¿Usar la foto sin fondo?"
+        title={cutout?.studio ? "¿Usar la portada de estudio?" : "¿Usar la foto sin fondo?"}
         footer={
           <View style={styles.row}>
             <Button
@@ -1353,12 +1365,14 @@ export default function NewProductScreen() {
               style={styles.flex}
             />
             <Button
-              title="Usar sin fondo"
+              title={cutout?.studio ? "Usar portada" : "Usar sin fondo"}
               onPress={() => {
                 if (!cutout) return;
                 setPhotos((current) =>
                   current.map((photo, i) =>
-                    i === cutout.index ? { uri: cutout.url, url: cutout.url } : photo,
+                    i === cutout.index && photo.url === cutout.original
+                      ? { uri: cutout.url, url: cutout.url }
+                      : photo,
                   ),
                 );
                 setCutout(null);
@@ -1379,7 +1393,7 @@ export default function NewProductScreen() {
               />
             </View>
             <View style={styles.flex}>
-              <Text style={styles.label}>Sin fondo</Text>
+              <Text style={styles.label}>{cutout.studio ? "Estudio" : "Sin fondo"}</Text>
               <Image
                 source={{ uri: cutout.url }}
                 style={[styles.compareImage, styles.compareCutout]}

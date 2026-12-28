@@ -18,6 +18,7 @@ export async function GET(req: AiStudioRequest, res: MedusaResponse) {
     allowed: actor.allowed,
     describe: providers.length > 0,
     remove_background: !!backgroundRemoverUrl() && !!mediaBaseUrl(),
+    studio_photo: !!backgroundRemoverUrl() && !!mediaBaseUrl(),
     research: providers.length > 0 && searchProviders().length > 0,
     providers: providers.map((provider) => provider.name),
     used: await usedThisMonth(req, actor.sellerId),
