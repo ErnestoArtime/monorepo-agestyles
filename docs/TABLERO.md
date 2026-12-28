@@ -38,6 +38,8 @@ Estados: `pendiente` · `en curso` · `bloqueada` · `hecha · revisión pendien
 
 | ID | Tarea | Responsable | Estado | Siguiente paso |
 |---|---|---|---|---|
+| AG-220 | Portada pública de Negocio para captar tiendas, con los planes en CUP y pago anual | claude | en curso (28 dic 2026 UTC) | Página estática `apps/business-app/public/vender/`; en la web, `/` sin sesión lleva a ella. **Codex:** solo toco `public/`, el build web y un enlace en la entrada. |
+| AG-221 | Plan Emprendedor: 500 productos y gestores | claude | en curso (28 dic 2026 UTC) | Aprobado por Ernesto el 28 dic, junto con «sin comisión por venta». Los planes de producción se cambian al publicar. |
 | AG-219 | Recordar la sesión y bloqueo opcional en Negocio | codex | en curso (28 dic 2026 UTC) | Acceso del equipo, renovación y almacenamiento. |
 | AG-217 | Aislar el ensayo de notificaciones de las alertas periódicas de stock | codex | hecha · revisión pendiente (28 dic 2026 UTC) | `c04d444` · solo CI desechable, ejecución 52224859807 correcta. |
 | AG-216 | Portadas seleccionadas y tratamiento de estudio en Negocio | codex | hecha · revisión pendiente (28 dic 2026 UTC) | `3410574` · 11 portadas verificadas en producción, 211 pruebas locales y CI 52224859807 correctas. API y app pendientes de despliegue autorizado. |
