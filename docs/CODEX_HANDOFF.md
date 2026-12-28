@@ -3605,3 +3605,25 @@ Autorizado por Ernesto en la sesión: «Luego que hagas todo eso publica todo».
 - **Vuelta atrás:** OTA con `updates-channel.mjs rollback`; webs `rollback-ag211`; API con
   `~/.local/share/agestyles-deploy/ag211/compose.before`; pasarelas en el commit de `ag211/old-head`. Las migraciones son
   aditivas y la API anterior las ignora. Revertir antes las webs y la OTA que la API.
+
+## 28 dic 2026 UTC — AG-212 a AG-215 (claude), sin publicar
+
+Las cuatro decisiones aceptadas por Ernesto el 28 dic. Código en `569f871`. Sin migraciones ni dependencias nuevas.
+
+- **AG-212.** `lib/home-delivery.ts`: la tienda ofrece domicilio y, con precio fijo, escribe el suyo (0 es gratis). Al dejar
+  de ofrecerlo la opción se oculta con `enabled_in_store=false`, no se borra. Mantiene igual `fulfillment.delivery` de la
+  información. La ruta no se llama `delivery` porque ese módulo depende del plan.
+- **AG-213.** `requireContactToOffer` exige WhatsApp o teléfono (vale el antiguo `whatsapp_phone`) para la primera oferta de
+  una variante y para publicar. Cambiar precios sigue libre. Una tienda con ofertas no puede quitar su último contacto.
+- **AG-214.** `onlineSaleLines` guarda `discount` por línea, sin tocar `unit_price`. El porcentaje, los totales, los informes
+  y las devoluciones parciales usan lo pagado. La comisión fija por unidad no cambia.
+- **AG-215.** `POST store/agestyles/account/delete` con la contraseña, en una sola transacción SQL. La fila de `customer`
+  queda sin datos y con `agestyles_account_deleted_at`; la identidad se borra. Un pedido en curso conserva la entrega y
+  `anonymize-deleted-accounts` (4:50 UTC) lo limpia al terminar, como mucho a los 60 días. Quien también gestiona una tienda
+  o la administración no puede borrarse solo. También limpia `payment_session.context` (Medusa copia ahí al cliente entero)
+  y las direcciones de carrito huérfanas, **de cualquier cliente**, en cuanto se borre la primera cuenta.
+- **Se conservan** importe y referencia bancaria de los pagos. Las copias de seguridad no se tocan.
+- **Comprobado:** SQL sobre una copia de producción; `procesos.mjs` 6, 12, 17, 19, 24 y 27 a 32 (84 de 84); pantallas en
+  Android virtual, también en oscuro y con letra 1,3. La primera CI (52222512202) no llegó a ejecutar pruebas: falló la
+  descarga de una imagen de Docker.
+- **Al publicar:** primero API y pasarelas de Tienda y Negocio, después webs y OTA.
