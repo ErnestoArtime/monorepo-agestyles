@@ -103,6 +103,11 @@ const rules = [
   ["GET", /^\/admin\/agestyles\/reviews$/],
   ["POST", /^\/admin\/agestyles\/reviews\/rev_[A-Za-z0-9]+$/],
   ["GET", /^\/admin\/agestyles\/category-requests$/],
+  // Catalogues the stores send to be prepared (AG-223).
+  ["GET", /^\/admin\/agestyles\/catalog-requests$/],
+  ["GET POST", /^\/admin\/agestyles\/catalog-requests\/ctreq_[a-z0-9]+$/i],
+  ["GET", /^\/admin\/agestyles\/catalog-requests\/ctreq_[a-z0-9]+\/files\/ctfile_[a-z0-9]+$/i],
+  ["POST", /^\/admin\/agestyles\/catalog-requests\/ctreq_[a-z0-9]+\/products$/i],
   ["GET", /^\/admin\/agestyles\/notifications$/],
   ["GET POST", /^\/admin\/agestyles\/maintenance$/],
   // Codificadores (AG-42): categories through Medusa, sizes and brands as Mercur global
@@ -261,6 +266,10 @@ createServer({ requestTimeout: 30_000, headersTimeout: 10_000 }, (incoming, outg
       outgoing.writeHead(response.statusCode ?? 502, {
         "content-type": response.headers["content-type"] ?? "application/json",
         "cache-control": "no-store",
+        // Files of a catalogue request are always downloads (AG-223).
+        ...(response.headers["content-disposition"]
+          ? { "content-disposition": response.headers["content-disposition"] }
+          : {}),
         ...securityHeaders,
         ...corsHeaders,
       });

@@ -49,6 +49,9 @@ function logFailedLogin(client, path, status) {
   );
 }
 
+/** One file of a store's catalogue: the only route with a large body and time to send it. */
+const CATALOG_UPLOAD = /^\/vendor\/agestyles\/catalog-requests\/ctreq_[a-z0-9]+\/files$/i;
+
 const rules = [
   ["POST", /^\/business-session\/member\/(start|renew|end)$/],
   ["POST", /^\/auth\/member\/emailpass$/],
@@ -80,6 +83,14 @@ const rules = [
     "GET POST",
     /^\/vendor\/agestyles\/(store-home|store-sections|store-info|category-requests|delivery|home-delivery|sales-mode|coupons|referrals|store-template|subdomain|currency|cup-prices)$/,
   ],
+  // «Trae tu catálogo» (AG-223): the request, its files one by one, and the conversation.
+  ["GET POST", /^\/vendor\/agestyles\/catalog-requests$/],
+  ["POST", CATALOG_UPLOAD],
+  [
+    "GET DELETE",
+    /^\/vendor\/agestyles\/catalog-requests\/ctreq_[a-z0-9]+\/files\/ctfile_[a-z0-9]+$/i,
+  ],
+  ["POST", /^\/vendor\/agestyles\/catalog-requests\/ctreq_[a-z0-9]+\/(send|reply|cancel)$/i],
   ["GET", /^\/vendor\/agestyles\/analytics$/],
   // What the store's plan includes (AG-82); every module route is also checked by the API.
   ["GET", /^\/vendor\/agestyles\/plan$/],
@@ -163,7 +174,7 @@ function reply(response, status, message, headers = {}) {
   response.end(JSON.stringify({ message }));
 }
 
-createServer({ requestTimeout: 30_000, headersTimeout: 10_000 }, (incoming, outgoing) => {
+createServer({ requestTimeout: 300_000, headersTimeout: 10_000 }, (incoming, outgoing) => {
   if (incoming.url === "/healthz") {
     outgoing.writeHead(200, {
       "content-type": "text/plain",
@@ -185,6 +196,12 @@ createServer({ requestTimeout: 30_000, headersTimeout: 10_000 }, (incoming, outg
   const path = url.pathname.slice(prefix.length);
   const matchingRule = rules.find(([, pattern]) => pattern.test(path));
   if (!matchingRule) return reply(outgoing, 404, "Route not available in the seller lab");
+
+  // Every other body has 30 s to arrive; 10 MB over a Cuban connection need more.
+  if (!CATALOG_UPLOAD.test(path)) {
+    const deadline = setTimeout(() => incoming.complete || incoming.destroy(), 30_000);
+    outgoing.on("close", () => clearTimeout(deadline));
+  }
 
   const origin = incoming.headers.origin;
   if (typeof origin === "string" && !allowedOrigins.has(origin)) {
@@ -249,7 +266,11 @@ createServer({ requestTimeout: 30_000, headersTimeout: 10_000 }, (incoming, outg
   if (
     incoming.headers["transfer-encoding"] ||
     Number(incoming.headers["content-length"]) >
-      (path === "/vendor/uploads" ? 8 * 1024 * 1024 : 65_536)
+      (path === "/vendor/uploads"
+        ? 8 * 1024 * 1024
+        : CATALOG_UPLOAD.test(path)
+          ? 10 * 1024 * 1024
+          : 65_536)
   ) {
     return reply(outgoing, 413, "Request body too large", corsHeaders);
   }
@@ -289,6 +310,10 @@ createServer({ requestTimeout: 30_000, headersTimeout: 10_000 }, (incoming, outg
       outgoing.writeHead(response.statusCode ?? 502, {
         "content-type": response.headers["content-type"] ?? "application/json",
         "cache-control": "no-store",
+        // Files of a catalogue request are always downloads (AG-223).
+        ...(response.headers["content-disposition"]
+          ? { "content-disposition": response.headers["content-disposition"] }
+          : {}),
         ...securityHeaders,
         ...corsHeaders,
       });

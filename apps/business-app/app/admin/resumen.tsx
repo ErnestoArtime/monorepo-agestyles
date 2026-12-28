@@ -1,6 +1,7 @@
 import { palette, colors } from "@agestyles/design-tokens";
 import { Icon } from "@agestyles/icons";
 import { Card, PillGroup, StatusBadge } from "@agestyles/ui-native";
+import { router } from "expo-router";
 import { useRef, useCallback, useEffect, useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import { OperationList, Section } from "../../components/operation-list";
@@ -15,6 +16,7 @@ type Overview = {
   stores: { total: number; by_status: Record<string, number> };
   products: Record<string, number>;
   pending_payments: number;
+  pending_catalogs?: number;
   top_stores: { id: string; name: string; orders: number; revenue: number }[];
   stores_without_sales: number;
 };
@@ -131,6 +133,17 @@ export default function OverviewScreen() {
                 <Text style={styles.value}>{data.pending_payments}</Text>
               </View>
               <Text style={styles.label}>Pagos por verificar</Text>
+            </Card>
+            <Card
+              style={styles.tile}
+              onPress={() => router.push("/admin/catalogos")}
+              accessibilityLabel={`Catálogos por preparar: ${data.pending_catalogs ?? 0}`}
+            >
+              <View style={styles.heading}>
+                <Icon name="boxes" size={20} color={theme.action} />
+                <Text style={styles.value}>{data.pending_catalogs ?? 0}</Text>
+              </View>
+              <Text style={styles.label}>Catálogos por preparar</Text>
             </Card>
             <Card style={styles.tile}>
               <View style={styles.heading}>

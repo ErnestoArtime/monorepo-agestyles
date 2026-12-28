@@ -3,12 +3,13 @@ import { useState } from "react";
 import { Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { router } from "expo-router";
 import { useBusiness } from "../context/business-context";
-import { hasPermission, Section } from "../components/operation-list";
+import { hasPermission, Row, Section } from "../components/operation-list";
 import { useBusinessTheme } from "../hooks/use-business-theme";
 import { useResponsive } from "../hooks/use-responsive";
 import { parseCatalogCsv, type CatalogCsvRow } from "../lib/catalog-csv";
 import { loadOfferSkus, withOfferSkus } from "../lib/offer-skus";
 import { downloadText } from "../lib/spreadsheet";
+import { managesStore } from "../lib/sections";
 import { pickSpreadsheet } from "../lib/spreadsheet-file";
 import { usePlan } from "../hooks/use-plan";
 
@@ -283,6 +284,15 @@ export default function CatalogImportScreen() {
         <Text accessibilityRole="alert" style={styles.error}>
           {error}
         </Text>
+      ) : null}
+      {managesStore(member) ? (
+        <Section icon="send" title="¿Prefieres que lo preparemos nosotros?">
+          <Row
+            title="Trae tu catálogo"
+            detail="Mándanos tu lista como la tengas: Excel, PDF, fotos o enlaces."
+            action={() => router.push("/catalog-request")}
+          />
+        </Section>
       ) : null}
       <Section icon="list" title="Formato de columnas">
         <Text style={[styles.body, styles.pad]}>

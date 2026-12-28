@@ -1,13 +1,8 @@
 import type { AuthenticatedMedusaRequest, MedusaResponse } from "@medusajs/framework/http";
-import { randomBytes } from "node:crypto";
-import {
-  ContainerRegistrationKeys,
-  MedusaError,
-  ProductStatus,
-  toHandle,
-} from "@medusajs/framework/utils";
+import { MedusaError, ProductStatus } from "@medusajs/framework/utils";
 import { VendorCreateProduct } from "@mercurjs/core/api/vendor/products/validators";
 import { createProductsWorkflow } from "@mercurjs/core/workflows";
+import { freeHandle } from "../../../../lib/product-handle";
 import { isStoreOwner } from "../../../../lib/product-ownership";
 import { requireProductCreationWithinPlan } from "../../../../lib/plans";
 import {
@@ -22,22 +17,6 @@ type ProductRequest = AuthenticatedMedusaRequest & {
 };
 
 const createProductSchema = VendorCreateProduct();
-
-/**
- * The product's public address. Medusa takes it from the name and refuses a repeated one, so a
- * second «Camiseta deportiva», even from another store, could not be created (AG-180).
- */
-async function freeHandle(req: ProductRequest, wanted: string): Promise<string> {
-  const base = toHandle(wanted) || "producto";
-  const query = req.scope.resolve(ContainerRegistrationKeys.QUERY);
-  const { data } = await query.graph({
-    entity: "product",
-    fields: ["id"],
-    filters: { handle: base },
-    withDeleted: true,
-  } as never);
-  return data.length ? `${base}-${randomBytes(3).toString("hex")}` : base;
-}
 
 export async function POST(req: ProductRequest, res: MedusaResponse) {
   const sellerId = req.seller_context?.seller_id;
@@ -86,7 +65,7 @@ export async function POST(req: ProductRequest, res: MedusaResponse) {
 
   const publish =
     right === "manage" && (await isStoreOwner(req.scope, sellerId, req.auth_context.actor_id));
-  const handle = await freeHandle(req, (product as { handle?: string }).handle ?? title);
+  const handle = await freeHandle(req.scope, (product as { handle?: string }).handle ?? title);
   const {
     result: [created],
   } = await createProductsWorkflow(req.scope).run({

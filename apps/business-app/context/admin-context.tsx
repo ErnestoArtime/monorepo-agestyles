@@ -7,6 +7,8 @@ import {
   logoutAdminActor,
   type AdminUser,
 } from "./admin-actor";
+import { adminBaseUrl } from "./device-access";
+import type { PrivateFile } from "../lib/private-file";
 
 type AdminContextValue = {
   /** The signed-in marketplace administrator, or null. */
@@ -21,6 +23,8 @@ type AdminContextValue = {
   adminRequest: <T>(path: string, method?: string, body?: unknown) => Promise<T>;
   /** Multipart upload to `/admin/uploads` (home banners, AG-34). */
   adminUpload: (form: FormData) => Promise<{ files: { id: string; url: string }[] }>;
+  /** A private file, to download with the administration's session (AG-223). */
+  adminFile: (path: string) => Promise<PrivateFile>;
 };
 
 const AdminContext = createContext<AdminContextValue | null>(null);
@@ -87,6 +91,14 @@ export function AdminProvider({ children }: { children: React.ReactNode }) {
     return ((result as any)?.data ?? result) as { files: { id: string; url: string }[] };
   }, []);
 
+  const adminFile = useCallback(
+    async (path: string) => ({
+      url: adminBaseUrl().replace(/\/+$/, "") + path,
+      headers: { authorization: `Bearer ${await adminSdk.client.getToken()}` },
+    }),
+    [],
+  );
+
   const value = useMemo(
     () => ({
       admin,
@@ -97,6 +109,7 @@ export function AdminProvider({ children }: { children: React.ReactNode }) {
       refreshAdmin,
       adminRequest,
       adminUpload,
+      adminFile,
     }),
     [
       admin,
@@ -107,6 +120,7 @@ export function AdminProvider({ children }: { children: React.ReactNode }) {
       refreshAdmin,
       adminRequest,
       adminUpload,
+      adminFile,
     ],
   );
   return <AdminContext.Provider value={value}>{children}</AdminContext.Provider>;

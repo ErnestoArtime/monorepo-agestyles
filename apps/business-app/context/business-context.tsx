@@ -27,6 +27,7 @@ import {
 } from "@agestyles/features-buyer/business-buyer-session";
 import { unregisterThisDevice } from "@agestyles/features-notifications";
 import { toFetcher } from "../lib/notifications";
+import type { PrivateFile } from "../lib/private-file";
 import { isRejected } from "./admin-actor";
 import { useAdmin } from "./admin-context";
 import { buyerSdk } from "./buyer-actor";
@@ -79,6 +80,10 @@ type BusinessContextValue = {
   requestText: (path: string, accept?: string) => Promise<string>;
   /** Multipart upload of product photos to Mercur's `/vendor/uploads` (AG-26). */
   upload: (form: FormData) => Promise<{ files: { id: string; url: string }[] }>;
+  /** One file as it is, to a route that takes it raw (AG-223). */
+  uploadFile: <T>(path: string, bytes: Uint8Array<ArrayBuffer>) => Promise<T>;
+  /** A private file of the selected store, to download with its session. */
+  privateFile: (path: string) => Promise<PrivateFile>;
   reloadSellers: () => Promise<void>;
   /** The last request could not reach the server (AG-126); cleared by the next answer. */
   offline: boolean;
@@ -295,6 +300,40 @@ export function BusinessProvider({ children }: { children: React.ReactNode }) {
         if (isNetworkError(cause)) setOffline(true);
         throw cause;
       }
+    },
+    [seller],
+  );
+
+  const uploadFile = useCallback(
+    async <T,>(path: string, bytes: Uint8Array<ArrayBuffer>) => {
+      if (!seller) throw new Error("Selecciona una tienda para continuar.");
+      try {
+        const result = await sdk.client.fetch(path, {
+          method: "POST",
+          body: bytes,
+          headers: { "x-seller-id": seller.id, "content-type": "application/octet-stream" },
+        });
+        setOffline(false);
+        return unwrap<T>(result);
+      } catch (cause) {
+        if (isNetworkError(cause)) setOffline(true);
+        throw cause;
+      }
+    },
+    [seller],
+  );
+
+  const privateFile = useCallback(
+    async (path: string) => {
+      if (!seller) throw new Error("Selecciona una tienda para continuar.");
+      return {
+        url: baseUrl.replace(/\/+$/, "") + path,
+        headers: {
+          authorization: `Bearer ${await sdk.client.getToken()}`,
+          "x-publishable-api-key": publishableKey,
+          "x-seller-id": seller.id,
+        },
+      };
     },
     [seller],
   );
@@ -575,6 +614,8 @@ export function BusinessProvider({ children }: { children: React.ReactNode }) {
       request,
       requestText,
       upload,
+      uploadFile,
+      privateFile,
       reloadSellers,
       offline,
       checkConnection,
@@ -595,6 +636,8 @@ export function BusinessProvider({ children }: { children: React.ReactNode }) {
       request,
       requestText,
       upload,
+      uploadFile,
+      privateFile,
       reloadSellers,
       offline,
       checkConnection,

@@ -156,11 +156,12 @@ export async function readSale(scope: Scope, sellerId: string, productId: string
   });
 }
 
-type Actor = { sellerId: string; memberId: string };
+/** `label` stands for whoever is not in the store's team, such as the administration. */
+type Actor = { sellerId: string; memberId: string; label?: string };
 
 async function firstStock(
   scope: Scope,
-  { sellerId, memberId }: Actor,
+  { sellerId, memberId, label }: Actor,
   item: { id: string; title: string; sku: string },
   location: { id: string; name: string | null },
   quantity: number,
@@ -182,7 +183,7 @@ async function firstStock(
       quantity_after: quantity,
       reason: "Existencias iniciales",
       actor_id: memberId,
-      actor_email: members[0]?.email ?? null,
+      actor_email: label ?? members[0]?.email ?? null,
       title: item.title,
       sku: item.sku,
       location_name: location.name,
