@@ -289,6 +289,7 @@ export default function HomeScreen() {
       color: filters.color ?? undefined,
       size: filters.size ?? undefined,
       brand: filters.brand ?? undefined,
+      onSale: filters.onSale || undefined,
       specs: filters.specs,
       sort:
         filters.sort === "featured" && menuFilter?.kind === "novedades" ? "newest" : filters.sort,
@@ -1080,6 +1081,7 @@ export default function HomeScreen() {
           colors={facets.colors}
           sizes={facets.sizes ?? []}
           brands={facets.brands ?? []}
+          hasSales={facets.on_sale}
           specifications={facets.specifications ?? []}
           maxPriceHint={facets.max_price}
           resultCount={count}

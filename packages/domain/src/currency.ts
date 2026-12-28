@@ -174,6 +174,22 @@ export function cupToCharge(usd: number, rate: number, rounding: number): number
   return Math.round((usd * rate) / step) * step;
 }
 
+/**
+ * The fixed CUP price of an offer belongs to its normal price. On a reduced one (AG-225) the rate
+ * applies, unless the fixed price is still the cheaper: a sale never costs more than no sale.
+ */
+export function fixedCupFor(
+  fixed: number | null | undefined,
+  usd: number,
+  rate: number | null | undefined,
+  rounding: number,
+  reduced: boolean,
+): number | null {
+  if (!fixed) return null;
+  if (!reduced || !rate) return fixed;
+  return fixed <= (cupToCharge(usd, rate, rounding) ?? Infinity) ? fixed : null;
+}
+
 /** What a card, a cart or a checkout shows: one main amount and the other in grey. */
 export function priceLines(
   usd: number | null | undefined,

@@ -107,13 +107,13 @@ test("public catalog indexes photos but does not add products without a buyable 
   const rating = { average: 4.5, count: 12 };
   let reads = 0;
   const ratings = async () => (reads++, new Map([["buyable", rating]]));
-  const rows = await catalogIndex("region_test_gallery", "pk_test_gallery", ratings);
+  const rows = await catalogIndex("region_test_gallery", "pk_test_gallery", undefined, ratings);
   assert.equal(mock.mock.callCount(), 3);
   assert.deepEqual(
     rows.map(({ id, images, rating }) => ({ id, images, rating })),
     [{ id: "buyable", images: [cover, side], rating }],
   );
-  await catalogIndex("region_test_gallery", "pk_test_gallery", ratings);
+  await catalogIndex("region_test_gallery", "pk_test_gallery", undefined, ratings);
   assert.equal(reads, 1, "the averages are cached with the index, not read per request");
 });
 

@@ -1,4 +1,5 @@
 import { mediaVariant } from "@agestyles/api-client/media";
+import { saleIsLive, saleNote } from "@agestyles/api-client/offer-discounts";
 import { ratingLabel, ratingNumber, type Rating } from "@agestyles/api-client/reviews";
 import { useCart } from "../context/cart-context";
 import { useFavorites } from "../context/favorites-context";
@@ -77,14 +78,20 @@ export const ProductCard = React.memo(function ProductCard({
         .filter((url): url is string => Boolean(url)),
     ),
   ].slice(0, 12);
-  const amount = product.variants?.[0]?.calculated_price?.calculated_amount ?? undefined;
+  const charged = product.variants?.[0]?.calculated_price?.calculated_amount ?? undefined;
+  // A list kept on screen (or read from a copy) past the end of a sale goes back to the normal price.
+  const listed = product.metadata?.sale as { before: number; ends_at: string } | undefined;
+  const sale = listed && saleIsLive({ starts_at: null, ends_at: listed.ends_at }) ? listed : null;
+  const amount = listed && !sale ? listed.before : charged;
   const currency = selectedRegion?.currency_code;
   // The price shown is one store's offer, with that store's rate or fixed CUP price, as its page.
   const priced = product.metadata?.price_offer as { id: string; seller_id: string } | undefined;
-  const lines =
-    (currency ?? "").toLowerCase() === "usd"
-      ? money.lines(amount, priced?.seller_id, priced?.id)
-      : null;
+  const inUsd = (currency ?? "").toLowerCase() === "usd";
+  const lines = inUsd ? money.lines(amount, priced?.seller_id, priced?.id, !!sale) : null;
+  const before = sale
+    ? ((inUsd ? money.lines(sale.before, priced?.seller_id, priced?.id)?.primary : null) ??
+      formatPrice(sale.before, currency))
+    : null;
   const byWhatsapp = product.metadata?.catalog_only === true;
   async function addDirect(offerId: string) {
     setAdding("busy");
@@ -157,6 +164,10 @@ export const ProductCard = React.memo(function ProductCard({
               ? "Consultar precio"
               : (product.metadata?.price_from ? "desde " : "") +
                 (lines?.primary ?? formatPrice(amount, currency))
+          }
+          previousPrice={before === lines?.primary ? null : before}
+          priceNote={
+            sale && amount !== undefined ? saleNote(sale.before, amount, sale.ends_at) : null
           }
           secondaryPrice={lines?.secondary ?? null}
           store={

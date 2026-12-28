@@ -7,6 +7,7 @@ export {
   KeyValueRow,
   LargeTitle,
   PillGroup,
+  PriceNow,
   ProductTile,
   SearchField,
   StatusBadge,

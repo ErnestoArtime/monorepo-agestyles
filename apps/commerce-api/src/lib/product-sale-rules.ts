@@ -28,22 +28,54 @@ export const basePrice = (prices: OfferPrice[]): OfferPrice | undefined =>
       (price.price_rules ?? []).every((rule) => rule.attribute === "offer_id"),
   );
 
+/** Prices «desde N unidades» (AG-225), without other conditions. */
+export const quantityPrices = (prices: OfferPrice[]): OfferPrice[] =>
+  prices
+    .filter(
+      (price) =>
+        price?.currency_code === CURRENCY &&
+        Number(price.min_quantity) > 1 &&
+        !price.max_quantity &&
+        (price.price_rules ?? []).every((rule) => rule.attribute === "offer_id"),
+    )
+    .sort((a, b) => Number(a.min_quantity) - Number(b.min_quantity));
+
+const priceInput = (price: OfferPrice, amount = Number(price.amount)) => ({
+  id: price.id,
+  amount,
+  currency_code: price.currency_code,
+  ...(price.min_quantity ? { min_quantity: Number(price.min_quantity) } : {}),
+  ...(price.max_quantity ? { max_quantity: Number(price.max_quantity) } : {}),
+  rules: Object.fromEntries(
+    (price.price_rules ?? [])
+      .filter((rule) => rule.attribute !== "offer_id")
+      .map((rule) => [rule.attribute, rule.value]),
+  ),
+});
+
 /** The whole list again with the base price changed: Mercur removes the prices it is not given. */
 export function withBasePrice(prices: OfferPrice[], amount: number) {
   const base = basePrice(prices);
-  const kept = prices.filter(Boolean).map((price) => ({
-    id: price.id,
-    amount: price === base ? amount : Number(price.amount),
-    currency_code: price.currency_code,
-    ...(price.min_quantity ? { min_quantity: Number(price.min_quantity) } : {}),
-    ...(price.max_quantity ? { max_quantity: Number(price.max_quantity) } : {}),
-    rules: Object.fromEntries(
-      (price.price_rules ?? [])
-        .filter((rule) => rule.attribute !== "offer_id")
-        .map((rule) => [rule.attribute, rule.value]),
-    ),
-  }));
+  const kept = prices
+    .filter(Boolean)
+    .map((price) => priceInput(price, price === base ? amount : undefined));
   return base ? kept : [...kept, { amount, currency_code: CURRENCY }];
+}
+
+/** The whole list again with other quantity prices; the base and any other price stay. */
+export function withTiers(prices: OfferPrice[], tiers: { min_quantity: number; amount: number }[]) {
+  const current = quantityPrices(prices);
+  return [
+    ...prices
+      .filter((price) => price && !current.includes(price))
+      .map((price) => priceInput(price)),
+    ...tiers.map(({ min_quantity, amount }) => {
+      const same = current.find((price) => Number(price.min_quantity) === min_quantity);
+      return same
+        ? priceInput(same, amount)
+        : { amount, currency_code: CURRENCY, min_quantity, rules: {} };
+    }),
+  ];
 }
 
 /** Checks the whole request before anything is written. */

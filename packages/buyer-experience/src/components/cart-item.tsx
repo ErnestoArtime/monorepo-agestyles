@@ -1,7 +1,7 @@
 import { mediaVariant } from "@agestyles/api-client/media";
 import { formatPrice, lineAmount } from "../lib/format-price";
 import { Icon } from "@agestyles/icons";
-import { Stepper, useUiTheme } from "@agestyles/ui-native";
+import { PriceNow, Stepper, useUiTheme } from "@agestyles/ui-native";
 import type { HttpTypes } from "@medusajs/types";
 import { Image } from "expo-image";
 import React, { useEffect, useRef, useState } from "react";
@@ -9,6 +9,8 @@ import { Pressable, StyleSheet, Text, View } from "react-native";
 
 interface CartItemProps {
   item: HttpTypes.StoreCartLineItem;
+  /** Why this line costs less than normal: a sale or its quantity (AG-225). */
+  discount?: { before: number; note: string } | null;
   currencyCode?: string;
   onOpen?: () => void;
   /** Resolves when the cart has answered, also if it could not change it. */
@@ -19,6 +21,7 @@ interface CartItemProps {
 /** Cart row (reference POS style): thumbnail, name, variant, price and compact stepper. */
 export const CartItem = React.memo(function CartItem({
   item,
+  discount,
   currencyCode,
   onOpen,
   onUpdateQuantity,
@@ -71,10 +74,21 @@ export const CartItem = React.memo(function CartItem({
             <Text style={[styles.title, { color: color.text }]} numberOfLines={2}>
               {title}
             </Text>
-            <Text style={[styles.price, { color: color.text }]}>
-              {formatPrice(lineAmount(item), currencyCode)}
-            </Text>
+            {discount ? (
+              <PriceNow
+                price={formatPrice(lineAmount(item), currencyCode)}
+                previousPrice={formatPrice(discount.before, currencyCode)}
+                style={styles.price}
+              />
+            ) : (
+              <Text style={[styles.price, { color: color.text }]}>
+                {formatPrice(lineAmount(item), currencyCode)}
+              </Text>
+            )}
           </View>
+          {discount ? (
+            <Text style={[styles.discount, { color: color.error }]}>{discount.note}</Text>
+          ) : null}
           {variant || (item.quantity > 1 && item.unit_price != null) ? (
             <Text style={[styles.variant, { color: color.muted }]}>
               {[
@@ -133,6 +147,7 @@ const styles = StyleSheet.create({
   title: { flexGrow: 1, flexBasis: 100, fontSize: 15, fontWeight: "600" },
   price: { fontSize: 16, fontWeight: "700", fontVariant: ["tabular-nums"] },
   variant: { fontSize: 13 },
+  discount: { fontSize: 13, fontWeight: "600" },
   actions: {
     paddingLeft: 76,
     flexDirection: "row",

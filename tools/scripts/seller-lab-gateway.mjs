@@ -132,6 +132,9 @@ const rules = [
   ["GET POST", /^\/vendor\/agestyles\/products\/prod_[A-Za-z0-9]+\/specifications$/],
   // Everything edited on the product sheet in one request (AG-177).
   ["GET POST", /^\/vendor\/agestyles\/products\/prod_[A-Za-z0-9]+\/changes$/],
+  // Sales with dates and quantity prices (AG-225); the same rights as changing a price.
+  ["GET", /^\/vendor\/agestyles\/discounts$/],
+  ["GET POST", /^\/vendor\/agestyles\/products\/prod_[A-Za-z0-9]+\/discounts$/],
   // Sold-out products of the store kept on show, and who waits for them (AG-184).
   ["GET POST", /^\/vendor\/agestyles\/restock-alerts$/],
   ["GET POST", /^\/vendor\/agestyles\/procurement$/],

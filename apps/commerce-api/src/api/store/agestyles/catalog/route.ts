@@ -4,7 +4,9 @@ import {
   loadSpecificationRules,
   specificationFacets,
 } from "../../../../lib/catalog-specifications";
+import { currentSales } from "../../../../lib/offer-discounts";
 import {
+  catalogMaxAge,
   resolveCatalogSearch,
   catalogWithSoldOut,
   parseCatalogQuery,
@@ -39,8 +41,13 @@ export async function GET(req: MedusaRequest, res: MedusaResponse) {
     .watchScopes()
     .catch(() => new Map<string, Set<string | null>>());
   const [cards, home, sections] = await Promise.all([
-    catalogWithSoldOut(regionId, key, shown, query.seller_id, () =>
-      readRatings(req.scope, "product"),
+    catalogWithSoldOut(
+      regionId,
+      key,
+      shown,
+      query.seller_id,
+      () => currentSales(req.scope),
+      () => readRatings(req.scope, "product"),
     ),
     sellerId ? readSellerHome(req.scope, sellerId) : readHomeContent(req.scope),
     sellerId && query.section ? readSections(req.scope, sellerId) : Promise.resolve([]),
@@ -59,7 +66,7 @@ export async function GET(req: MedusaRequest, res: MedusaResponse) {
   );
   if (specifications.matchingIds) query.specification_ids = specifications.matchingIds;
   const result = queryCatalog(cards, query, home.featured_product_ids, search);
-  res.setHeader("cache-control", "public, max-age=30");
+  res.setHeader("cache-control", `public, max-age=${catalogMaxAge(regionId, key)}`);
   res.json({
     ...result,
     facets: { ...result.facets, specifications: specifications.facets },

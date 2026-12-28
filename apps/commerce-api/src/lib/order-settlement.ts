@@ -3,7 +3,7 @@ import { ContainerRegistrationKeys, MedusaError, Modules } from "@medusajs/frame
 import type { SettlementSnapshot } from "@agestyles/domain/currency" with {
   "resolution-mode": "import",
 };
-import { readStoreCurrency } from "./store-currency";
+import { readStoreCurrency, listOfferCupPrices } from "./store-currency";
 
 /**
  * AG-78 phase 2: paying an order in CUP. The amount is calculated once with the store's rate and
@@ -83,6 +83,11 @@ export async function chooseSettlement(
   // Lines whose offer has a fixed CUP price (AG-78) keep it instead of `usd × rate`.
   const fixedPrices = view.settings.cup_prices ?? {};
   const fixed = { usd: 0, cup: 0 };
+  const normal = new Map(
+    Object.keys(fixedPrices).length
+      ? (await listOfferCupPrices(scope, sellerId)).map((row) => [row.offer_id, row.usd])
+      : [],
+  );
   const { data: found } = await (
     scope.resolve(ContainerRegistrationKeys.QUERY) as unknown as {
       graph(input: {
@@ -99,7 +104,10 @@ export async function chooseSettlement(
   for (const item of found[0]?.items ?? []) {
     const offerId = item.metadata?.offer_id;
     const price = typeof offerId === "string" ? fixedPrices[offerId] : undefined;
-    if (!price) continue;
+    const unit = Number(item.unit_price);
+    const reduced = unit < Number(normal.get(offerId as string) ?? 0);
+    const { rate } = view.effective;
+    if (!price || !rules.fixedCupFor(price, unit, rate, view.settings.rounding, reduced)) continue;
     const quantity = Number(item.quantity) || 0;
     fixed.usd += Number(item.unit_price) * quantity;
     fixed.cup += price * quantity;

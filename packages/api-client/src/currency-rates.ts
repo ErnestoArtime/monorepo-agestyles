@@ -1,6 +1,11 @@
 import type { StoreClient } from "./transport";
 
-export { priceLines, cupToCharge, type DisplayCurrency } from "@agestyles/domain/currency";
+export {
+  priceLines,
+  cupToCharge,
+  fixedCupFor,
+  type DisplayCurrency,
+} from "@agestyles/domain/currency";
 
 /** Public rates (AG-78): the platform's and the effective one of stores that have their own. */
 export type CurrencyRates = {

@@ -556,6 +556,8 @@ export default function CheckoutScreen() {
       }
       // A first attempt that the server refused left no order behind.
       if (!unconfirmed) await pendingOrders.forget(cart.id);
+      // A price may have changed (AG-225): the summary shows the new one before trying again.
+      void refreshCart().catch(() => undefined);
       toast.show(orderErrorMessage(err), "error");
     } finally {
       pendingOrders.setPlacing(false);

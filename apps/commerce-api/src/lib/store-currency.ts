@@ -7,6 +7,7 @@ import type { EffectiveRate, SellerCurrencySettings } from "@agestyles/domain/cu
 };
 import { readExchangeRate } from "./exchange-rate";
 import { buildPublicRates } from "./currency-public";
+import { basePrice, type OfferPrice } from "./product-sale-rules";
 
 /**
  * AG-78: two currencies. The platform rate is the one of AG-54; a store may follow it with an
@@ -160,6 +161,9 @@ export async function listOfferCupPrices(scope: Scope, sellerId: string): Promis
         "product_variant.title",
         "prices.amount",
         "prices.currency_code",
+        "prices.min_quantity",
+        "prices.max_quantity",
+        "prices.price_rules.attribute",
       ],
       filters: { seller_id: sellerId },
     }),
@@ -170,10 +174,10 @@ export async function listOfferCupPrices(scope: Scope, sellerId: string): Promis
       id: string;
       product?: { title?: string } | null;
       product_variant?: { title?: string } | null;
-      prices?: { amount: number; currency_code: string }[];
+      prices?: OfferPrice[];
     }[]
   ).map((offer) => {
-    const usd = offer.prices?.find((price) => price.currency_code === "usd");
+    const usd = basePrice(offer.prices ?? []);
     return {
       offer_id: offer.id,
       title: offer.product?.title ?? "Producto",

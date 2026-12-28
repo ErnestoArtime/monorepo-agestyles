@@ -16,6 +16,8 @@ export type CatalogCard = {
   price_from?: boolean;
   /** The offer that price belongs to: its store may have its own rate or a fixed CUP price. */
   price_offer?: { id: string; seller_id: string } | null;
+  /** What the price was before its sale, and until when it lasts (AG-225). */
+  sale?: { before: number; ends_at: string };
   catalog_only?: boolean;
   categories: { id: string; name: string }[];
   colors: string[];
@@ -45,6 +47,8 @@ export type CatalogPage = {
     categories: { id: string; name: string }[];
     colors: string[];
     max_price: number;
+    /** Some product of the list is on sale (AG-225); absent from older API versions. */
+    on_sale?: boolean;
     /** Codificadores (AG-43); absent from older API versions. */
     sizes?: string[];
     brands?: string[];
@@ -84,6 +88,7 @@ export type CatalogParams = {
   color?: string | null;
   size?: string | null;
   brand?: string | null;
+  onSale?: boolean;
   /** Chosen characteristics, e.g. `{ Material: "Cuero" }` (AG-124). */
   specs?: Record<string, string>;
   sort?: string;
@@ -105,6 +110,7 @@ export function fetchCatalog(params: CatalogParams) {
       ...(params.color ? { color: params.color } : {}),
       ...(params.size ? { size: params.size } : {}),
       ...(params.brand ? { brand: params.brand } : {}),
+      ...(params.onSale ? { on_sale: "1" } : {}),
       ...(params.specs && Object.keys(params.specs).length
         ? { specs: JSON.stringify(params.specs) }
         : {}),
@@ -151,6 +157,7 @@ export function cardAsProduct(card: CatalogCard, showStore = true): HttpTypes.St
       ...(card.rating ? { rating: card.rating } : {}),
       ...(card.price_from ? { price_from: true } : {}),
       ...(card.price_offer ? { price_offer: card.price_offer } : {}),
+      ...(card.sale ? { sale: card.sale } : {}),
       ...(card.catalog_only ? { catalog_only: true } : {}),
     },
     variants: [

@@ -36,7 +36,8 @@
     "./referrals": "./src/referrals.ts",
     "./store-template": "./src/store-template.ts",
     "./store-subdomain": "./src/store-subdomain.ts",
-    "./plans": "./src/plans.ts"
+    "./plans": "./src/plans.ts",
+    "./offer-discounts": "./src/offer-discounts.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit",

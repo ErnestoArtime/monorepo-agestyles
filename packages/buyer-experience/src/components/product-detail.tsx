@@ -13,6 +13,7 @@ import {
   BottomSheet,
   Button,
   PillGroup,
+  PriceNow,
   StatusBadge,
   Stepper,
   useUiTheme,
@@ -28,6 +29,12 @@ import { CONTENT_MAX, useResponsive } from "../hooks/use-responsive";
 import { useCart } from "../context/cart-context";
 import { useRegion } from "../context/region-context";
 import { useCurrency } from "../hooks/use-currency";
+import {
+  listOfferDiscounts,
+  offeredPrice,
+  saleNote,
+  type OfferDiscount,
+} from "@agestyles/api-client/offer-discounts";
 import { useRestockAlert } from "../hooks/use-restock-alert";
 import { useStoreDirectory } from "../hooks/use-store-directory";
 import { RESTOCK_COPY } from "@agestyles/api-client/restock-alerts";
@@ -108,6 +115,8 @@ export function ProductDetail(
   const [wanted, setQuantity] = useState(1);
   /** Reads the offers again after the store turned out to have fewer units than shown. */
   const [offersRevision, refreshOffers] = useState(0);
+  /** Sales and quantity prices of the product's offers (AG-225). */
+  const [discounts, setDiscounts] = useState<ReadonlyMap<string, OfferDiscount>>(new Map());
   const [loading, setLoading] = useState(true);
   const [purchaseError, setPurchaseError] = useState("");
   const [adding, setAdding] = useState(false);
@@ -206,6 +215,27 @@ export function ProductDetail(
     };
   }, [product, regionId, variantId, initialVariantId, initialOfferId, globalToast, offersRevision]);
 
+  useEffect(() => {
+    setDiscounts(new Map());
+    if (!productId) return;
+    let active = true;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    listOfferDiscounts(sdk.client, { productId })
+      .then((found) => {
+        if (!active) return;
+        setDiscounts(found.discounts);
+        // A page left open goes back to the normal price when the sale ends.
+        if (found.endsInMs < 86_400_000)
+          timer = setTimeout(() => refreshOffers((value) => value + 1), found.endsInMs + 1000);
+      })
+      // Without them the price is still right, only without its explanation.
+      .catch(() => undefined);
+    return () => {
+      active = false;
+      clearTimeout(timer);
+    };
+  }, [productId, offersRevision]);
+
   // Anonymous view, once per seller that offers this product (AG-59): each
   // store's traffic is its own. Fires when the offers arrive, not on every
   // variant change — the ref keeps a pair from being reported twice.
@@ -252,38 +282,6 @@ export function ProductDetail(
           (a, b) => a.calculated_price!.calculated_amount - b.calculated_price!.calculated_amount,
         )
     : [];
-  const from = priced[0];
-  const range =
-    priced.length > 1 &&
-    priced[priced.length - 1].calculated_price!.calculated_amount !==
-      from.calculated_price!.calculated_amount;
-  const price = from ? from.calculated_price!.calculated_amount : selectedOffer?.price?.amount;
-  const currency =
-    from?.calculated_price?.currency_code ??
-    selectedOffer?.price?.currency_code ??
-    selectedRegion?.currency_code;
-  const priceLines =
-    (currency ?? "").toLowerCase() === "usd"
-      ? money.lines(
-          price,
-          from?.seller_id ?? selectedOffer?.seller.id,
-          from?.id ?? selectedOffer?.id,
-        )
-      : null;
-  const platformRate = money.rates?.platform ?? null;
-  const ownRate = selectedOffer ? money.rates?.stores[selectedOffer.seller.id] : undefined;
-  const cup = priceLines?.secondary ?? null;
-  const fixedCup = Boolean(selectedOffer && money.rates?.offer_prices?.[selectedOffer.id]);
-  const cupSource = !priceLines
-    ? null
-    : fixedCup
-      ? "Precio en CUP fijado por la tienda"
-      : ownRate
-        ? `Tasa de la tienda: ${ownRate.rate} CUP por USD`
-        : platformRate
-          ? rateSourceLine({ base_currency: "usd", currency_code: "cup", ...platformRate })
-          : null;
-
   const inStock = !!selectedOffer;
   const soldOut = (optionId: string) =>
     soldOutValues(product?.variants, allOffers, optionId, selectedOptions);
@@ -295,14 +293,72 @@ export function ProductDetail(
   // A store that only shows its catalog takes orders by WhatsApp instead of the cart (AG-80).
   const orderStore = useStoreDirectory().get(selectedOffer?.seller.id ?? "");
   const byWhatsapp = orderStore?.sales_mode === "catalog_whatsapp";
-  const units = unitsLeft(
-    selectedOffer?.available_quantity,
+  const inCart =
     byWhatsapp || !selectedOffer
       ? 0
-      : cardQuantity(cart?.items, productId ?? "", selectedOffer.id).quantity,
-  );
+      : cardQuantity(cart?.items, productId ?? "", selectedOffer.id).quantity;
+  const units = unitsLeft(selectedOffer?.available_quantity, inCart);
   const allInCart = units.max === 0;
   const quantity = Math.max(1, Math.min(wanted, units.max ?? wanted));
+  const from = priced[0];
+  const range =
+    priced.length > 1 &&
+    priced[priced.length - 1].calculated_price!.calculated_amount !==
+      from.calculated_price!.calculated_amount;
+  // Units already in the cart count too: the cart adds them up to choose the quantity price.
+  const discount = discounts.get(from?.id ?? selectedOffer?.id ?? "");
+  const offered = discount ? offeredPrice(discount, from ? 1 : inCart + quantity) : null;
+  const price =
+    offered?.amount ??
+    (from ? from.calculated_price!.calculated_amount : selectedOffer?.price?.amount);
+  const currency =
+    from?.calculated_price?.currency_code ??
+    selectedOffer?.price?.currency_code ??
+    selectedRegion?.currency_code;
+  const priceLines =
+    (currency ?? "").toLowerCase() === "usd"
+      ? money.lines(
+          price,
+          from?.seller_id ?? selectedOffer?.seller.id,
+          from?.id ?? selectedOffer?.id,
+          offered?.before != null,
+        )
+      : null;
+  const previous =
+    offered?.before == null
+      ? null
+      : (((currency ?? "").toLowerCase() === "usd"
+          ? money.lines(
+              offered.before,
+              from?.seller_id ?? selectedOffer?.seller.id,
+              from?.id ?? selectedOffer?.id,
+            )?.primary
+          : null) ?? formatPrice(offered.before, currency));
+  const priceText = priceLines?.primary ?? formatPrice(price, currency);
+  const reducedNote =
+    offered?.before == null
+      ? null
+      : offered.ends_at
+        ? saleNote(offered.before, offered.amount, offered.ends_at)
+        : "Precio por cantidad";
+  // Only the quantities that improve on what one unit costs now.
+  const oneUnit = discount ? offeredPrice(discount, 1).amount : 0;
+  const tiers = from ? [] : (discount?.tiers ?? []).filter((tier) => tier.amount < oneUnit);
+  const platformRate = money.rates?.platform ?? null;
+  const ownRate = selectedOffer ? money.rates?.stores[selectedOffer.seller.id] : undefined;
+  const cup = priceLines?.secondary ?? null;
+  const fixedCup =
+    offered?.before == null &&
+    Boolean(selectedOffer && money.rates?.offer_prices?.[selectedOffer.id]);
+  const cupSource = !priceLines
+    ? null
+    : fixedCup
+      ? "Precio en CUP fijado por la tienda"
+      : ownRate
+        ? `Tasa de la tienda: ${ownRate.rate} CUP por USD`
+        : platformRate
+          ? rateSourceLine({ base_currency: "usd", currency_code: "cup", ...platformRate })
+          : null;
   const whatsappUrl =
     byWhatsapp && product && selectedOffer
       ? buildCatalogOrderUrl({
@@ -311,7 +367,7 @@ export function ProductDetail(
           productTitle: product.title ?? "",
           variant: showOptions ? Object.values(selectedOptions).join(" / ") : null,
           quantity,
-          unitPrice: selectedOffer.price?.amount,
+          unitPrice: price,
           currencyCode: selectedOffer.price?.currency_code ?? currency,
           productUrl: product.handle
             ? `https://catalogo.eav-labs.com/productos/${product.handle}`
@@ -413,10 +469,14 @@ export function ProductDetail(
           {offersLoading ? (
             <View style={[styles.priceSkeleton, { backgroundColor: color.placeholder }]} />
           ) : price === undefined ? null : (
-            <Text style={[styles.price, { color: color.text }]}>
-              {range ? <Text style={styles.from}>desde </Text> : null}
-              {priceLines?.primary ?? formatPrice(price, currency)}
-            </Text>
+            <>
+              {range ? <Text style={[styles.from, { color: color.text }]}>desde</Text> : null}
+              {previous && previous !== priceText ? (
+                <PriceNow price={priceText} previousPrice={previous} style={styles.price} />
+              ) : (
+                <Text style={[styles.price, { color: color.text }]}>{priceText}</Text>
+              )}
+            </>
           )}
           {cup && cupSource ? (
             <RateInfo text={cupSource}>
@@ -426,6 +486,18 @@ export function ProductDetail(
             <Text style={[styles.cup, { color: color.muted }]}>{cup}</Text>
           ) : null}
         </View>
+        {reducedNote && !offersLoading ? (
+          <Text accessibilityLiveRegion="polite" style={[styles.units, { color: color.error }]}>
+            {reducedNote}
+          </Text>
+        ) : null}
+        {offersLoading
+          ? null
+          : tiers.map((tier) => (
+              <Text key={tier.min_quantity} style={[styles.tier, { color: color.text }]}>
+                {`Desde ${tier.min_quantity} unidades, ${formatPrice(tier.amount, currency)} cada una`}
+              </Text>
+            ))}
       </View>
       {offersLoading ? (
         <View style={[styles.badgeSkeleton, { backgroundColor: color.placeholder }]} />
@@ -757,6 +829,7 @@ export function ProductDetail(
 const styles = StyleSheet.create({
   units: { fontSize: 14, fontWeight: "600" },
   from: { fontSize: 15, fontWeight: "500" },
+  tier: { fontSize: 14, lineHeight: 20 },
   restock: { fontSize: 14, lineHeight: 20 },
   purchase: { flex: 1, minWidth: 0, gap: 8 },
   purchaseRow: { flexDirection: "row", alignItems: "center", gap: 12 },

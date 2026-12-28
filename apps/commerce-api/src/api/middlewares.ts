@@ -6,7 +6,9 @@ import {
   type MedusaRequest,
   type MedusaResponse,
 } from "@medusajs/framework/http";
+import { MedusaError } from "@medusajs/framework/utils";
 import { accountDeleted } from "../lib/account-deletion";
+import { refreshStalePrices } from "../lib/cart-prices";
 import { renewableInvite } from "../lib/member-invites";
 import { memberLimit, planModuleGate, productCreateLimit, productUpdateLimit } from "../lib/plans";
 import { administratorExists } from "../lib/people";
@@ -19,6 +21,27 @@ async function catalogOnlyGate(req: MedusaRequest, _res: MedusaResponse, next: M
       req.scope,
       (req.body as { offer_id?: unknown } | undefined)?.offer_id,
     );
+    next();
+  } catch (error) {
+    next(error);
+  }
+}
+
+/** A cart is always read with today's prices (AG-225); if they cannot be renewed, as it was. */
+async function currentPrices(req: MedusaRequest, _res: MedusaResponse, next: MedusaNextFunction) {
+  await refreshStalePrices(req.scope, req.params.id).catch(() => undefined);
+  next();
+}
+
+/** Nobody pays a price other than the one on screen: if one changed, the buyer looks again. */
+async function agreedPrices(req: MedusaRequest, _res: MedusaResponse, next: MedusaNextFunction) {
+  try {
+    if (await refreshStalePrices(req.scope, req.params.id)) {
+      throw new MedusaError(
+        MedusaError.Types.INVALID_DATA,
+        "No se hizo el pedido: el precio de algún producto ha cambiado. Revisa tu carrito y confirma de nuevo.",
+      );
+    }
     next();
   } catch (error) {
     next(error);
@@ -124,6 +147,8 @@ export default defineMiddlewares({
       method: "POST",
       middlewares: [catalogOnlyGate],
     },
+    { matcher: "/store/carts/:id", method: "GET", middlewares: [currentPrices] },
+    { matcher: "/store/carts/:id/complete", method: "POST", middlewares: [agreedPrices] },
     // Mercur's vendor route would bypass the checks for manual proofs and shared payments.
     {
       matcher: "/vendor/orders/:id/cancel",
