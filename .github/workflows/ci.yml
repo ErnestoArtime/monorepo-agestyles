@@ -215,6 +215,13 @@ jobs:
             agestyles/commerce-api:ci \
             pnpm exec medusa exec ./src/scripts/seed-lab-multistore-offers.ts
 
+      - name: Verify remembered business sessions on disposable data
+        env:
+          EXPO_PUBLIC_MEDUSA_URL: http://127.0.0.1:19081
+          AGESTYLES_CI_DISPOSABLE: "true"
+          AGESTYLES_LAB_SEEDED_PASSWORD: ci_lab_password_0123456789
+        run: node apps/commerce-api/scripts/verify-business-session.mjs
+
       - name: Verify seller roles and cross-store denials over HTTP
         env:
           EXPO_PUBLIC_MEDUSA_URL: http://127.0.0.1:19081

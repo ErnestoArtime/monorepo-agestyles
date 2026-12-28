@@ -67,6 +67,16 @@ async function deletedAccountGate(
 
 export default defineMiddlewares({
   routes: [
+    {
+      matcher: "/business-session/member/start",
+      method: "POST",
+      middlewares: [authenticate("member", ["bearer"])],
+    },
+    {
+      matcher: "/business-session/user/start",
+      method: "POST",
+      middlewares: [authenticate("user", ["bearer"])],
+    },
     { matcher: "/admin/*", middlewares: [currentAdministratorGate] },
     {
       matcher: "/store/customers/me*",

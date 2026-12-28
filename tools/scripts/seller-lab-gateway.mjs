@@ -50,6 +50,7 @@ function logFailedLogin(client, path, status) {
 }
 
 const rules = [
+  ["POST", /^\/business-session\/member\/(start|renew|end)$/],
   ["POST", /^\/auth\/member\/emailpass$/],
   ["POST", /^\/auth\/customer\/emailpass$/],
   // Accept an invitation to a store's team (AG-202): the invitation itself is the permission.

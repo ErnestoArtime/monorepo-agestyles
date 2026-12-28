@@ -49,6 +49,7 @@ function logFailedLogin(client, path, status) {
 const ID = "[a-z0-9_]+";
 const rules = [
   // Sign-in of the `user` actor and who is signed in.
+  ["POST", /^\/business-session\/user\/(start|renew|end)$/],
   ["POST", /^\/auth\/user\/emailpass$/],
   // Accepting an administrator invitation: create the identity, then accept with the token.
   ["POST", /^\/auth\/user\/emailpass\/register$/],
