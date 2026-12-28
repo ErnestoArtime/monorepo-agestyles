@@ -3642,3 +3642,18 @@ Las cuatro decisiones aceptadas por Ernesto el 28 dic. Código en `569f871`. Sin
 
 - Reserva `b608db4`, cambio `c04d444`. El ensayo de pedidos de [52223415537](https://github.com/ErnestoArtime/monorepo-agestyles/actions/runs/52223415537) encontró dos avisos pendientes en lugar de uno entre las 04:29 y las 04:31 UTC. Coincidió con el cron de stock bajo de las 04:30. El log no indica el tipo del aviso adicional.
 - Solo el contenedor desechable de CI usa `AGESTYLES_LOW_STOCK_THRESHOLD=-1` para excluir ese emisor periódico. Se conservaron las aserciones, permisos y comportamiento de producción. Pasaron el ensayo de notificaciones y el resto de [Monorepo checks](https://github.com/ErnestoArtime/monorepo-agestyles/actions/runs/52224859807). Revisar el aislamiento del ensayo.
+
+## 28 dic 2026 UTC — AG-218 (claude), publicado
+
+Autorizado por Ernesto en la sesión: «Pues adelante con la publicación». Incluye AG-212 a AG-216. El código de AG-216 se
+leyó antes de publicarlo, sin objeciones; no se ha probado en un teléfono.
+
+- API `sha256:d1aa1a68994a…`, construida desde `c04d444`. La imagen de `b281e83` falló por el límite de descargas de Docker
+  Hub; entre ambos solo cambia `docs/`. Tres pasarelas recreadas y webs `vps-ag218` desde `b281e83`. Sin migraciones.
+- OTA de Tienda 1.7.1 `157d0ec0-b817-48f4-86cd-ca0382e2dc9f` (anterior `a235c374-…`) y primera de Negocio 1.6.3
+  `f42055af-aee9-4e08-a4d5-ed3421c4f25a`. Huellas iguales a las de las APK publicadas. `ota verify` mira lo que sirve
+  producción: solo pasa después de `promote`.
+- Copia `pre-ag218-20261228T050033Z.dump`. Ofertas, pedidos, clientes y direcciones: mismas cantidades antes y después.
+- En producción solo se ha mirado: catálogo, rutas nuevas sin sesión (401), Negocio web y lectura con tiendas demo.
+- **Vuelta atrás:** en `~/.local/share/agestyles-deploy/ag218`: `compose.before` y `old-head`; imágenes `rollback-ag218`; OTA con
+  `updates-channel.mjs`. Revertir antes las webs y la OTA que la API. Una cuenta borrada no se recupera al revertir.
