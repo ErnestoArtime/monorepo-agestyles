@@ -38,6 +38,7 @@ Estados: `pendiente` · `en curso` · `bloqueada` · `hecha · revisión pendien
 
 | ID | Tarea | Responsable | Estado | Siguiente paso |
 |---|---|---|---|---|
+| AG-216 | Portadas seleccionadas y tratamiento de estudio en Negocio | codex | en curso (28 dic 2026 UTC) | 11 referencias de Drive, AI Studio y edición de fotos de producto. |
 | AG-208 | La tienda declara el cobro en mano de un pedido en línea | claude | hecha · revisión pendiente (28 dic 2026 UTC) | `lib/store-collection.ts`, `POST vendor/agestyles/orders/:id/collect`. Queda quién, cómo y cuándo. ADR-005 enmendada. **Codex:** revisar, es dinero. |
 | AG-209 | Secciones sin guardar, menú según el rol y archivo CSV en Android | claude | hecha · revisión pendiente (28 dic 2026 UTC) | `use-leave-guard`, `lib/sections.ts`, `spreadsheet-file.native.ts` e `inflate.ts`. CSV y Excel elegidos en Android 14. |
 | AG-210 | Las 11 mejoras visuales elegidas por Ernesto | claude | hecha · revisión pendiente (28 dic 2026 UTC) | Vistas en Android 14 virtual, también en oscuro y con letra 1,3. |
