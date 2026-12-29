@@ -27,7 +27,11 @@ test("agreeing in CUP is not collecting: only a confirmed payment is (V5)", () =
 test("orders agreed in CUP keep their frozen amount; the rest is an equivalent", () => {
   const summary = buildCupSummary(
     [
-      { ...item(10), payment: "paid", metadata: { agestyles_settlement: { amount: 3800, usd: 10 } } },
+      {
+        ...item(10),
+        payment: "paid",
+        metadata: { agestyles_settlement: { amount: 3800, usd: 10 } },
+      },
       item(10),
       { ...item(5), status: "canceled" },
     ],

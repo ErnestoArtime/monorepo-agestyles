@@ -4,7 +4,12 @@ import test from "node:test";
 
 const hooks = registerHooks({
   resolve(specifier, context, next) {
-    return next(/\/(vendor-commissions|analytics-period|product-ownership)$/.test(specifier) ? specifier + ".ts" : specifier, context);
+    return next(
+      /\/(vendor-commissions|analytics-period|product-ownership)$/.test(specifier)
+        ? specifier + ".ts"
+        : specifier,
+      context,
+    );
   },
 });
 const { GET: report } = await import("../src/api/vendor/agestyles/commissions/report/route.ts");

@@ -63,7 +63,9 @@ function store({ line = {}, movements = [], level = true, failLedger = false } =
     units: 2,
   });
   const matches = (row, filters) =>
-    Object.entries(filters).every(([key, value]) => typeof value === "object" || row[key] === value);
+    Object.entries(filters).every(
+      ([key, value]) => typeof value === "object" || row[key] === value,
+    );
   const scope = createMedusaContainer();
   scope.register({
     [Modules.LOCKING]: asValue(lock()),

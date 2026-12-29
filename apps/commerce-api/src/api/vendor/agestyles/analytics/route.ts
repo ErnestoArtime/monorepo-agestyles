@@ -269,7 +269,9 @@ export async function GET(req: Request, res: MedusaResponse) {
     previousOrders,
     openOrders: orders,
     agentSales: agentSales.filter((sale) => inRange(sale.created_at, from, to)),
-    previousAgentSales: agentSales.filter((sale) => inRange(sale.created_at, previousFrom, previousTo)),
+    previousAgentSales: agentSales.filter((sale) =>
+      inRange(sale.created_at, previousFrom, previousTo),
+    ),
     recentSales,
     stock,
     pendingPayments,

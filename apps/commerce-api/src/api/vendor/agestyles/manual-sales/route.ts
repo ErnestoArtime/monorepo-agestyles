@@ -18,15 +18,17 @@ export async function GET(req: CommissionRequest, res: MedusaResponse) {
   const names = await agentNames(req, actor);
   res.setHeader("cache-control", "private, no-store");
   res.json({
-    manual_sales: rows.map(({ id, agent_id, created_at, payment_method, status, total, lines }) => ({
-      id,
-      seller: names(agent_id),
-      created_at,
-      payment_method,
-      status,
-      total: Number(total),
-      lines,
-    })),
+    manual_sales: rows.map(
+      ({ id, agent_id, created_at, payment_method, status, total, lines }) => ({
+        id,
+        seller: names(agent_id),
+        created_at,
+        payment_method,
+        status,
+        total: Number(total),
+        lines,
+      }),
+    ),
     count,
     limit,
     offset,

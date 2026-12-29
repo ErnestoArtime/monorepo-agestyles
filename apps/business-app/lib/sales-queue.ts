@@ -16,6 +16,8 @@ export type QueuedSale = SaleOwner & {
   location_id: string;
   payment_method: "cash" | "transfer";
   agent_id?: string;
+  /** Who bought (AG-252): one of the list by its key, or a new one. Gone once it is sent. */
+  customer?: { key: string } | { name: string; phone: string };
   /** `title` is only to recognise the sale here. */
   lines: { offer_id: string; title: string; quantity: number; unit_price: number }[];
   /** `review`: the server refused it and somebody has to correct or discard it. */
@@ -67,6 +69,7 @@ export function saleBody(sale: QueuedSale, now: Date, note?: string) {
     location_id: sale.location_id,
     payment_method: sale.payment_method,
     note,
+    customer: sale.customer,
     lines: sale.lines.map(({ offer_id, quantity, unit_price }) => ({
       offer_id,
       quantity,

@@ -1,5 +1,6 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import type { BusinessOrder } from "./order-details";
+import type { SaleCustomer } from "./customers";
 import { parseSale, saleKey, salesOf, type QueuedSale, type SaleOwner } from "./sales-queue";
 
 export type SaleOffer = {
@@ -20,6 +21,8 @@ export type TillCopy = {
   /** Only their code: the addresses of the team stay out of the phone. */
   agents: { id: string; code: string }[];
   currency: { rate: number; rounding: number } | null;
+  /** To choose who buys (AG-252); absent in older copies. Forgotten with the session, like all. */
+  customers?: SaleCustomer[];
 };
 
 const COPY = "agestyles.caja.copia.";

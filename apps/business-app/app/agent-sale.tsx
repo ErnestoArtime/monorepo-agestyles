@@ -3,15 +3,19 @@ import { mediaVariant } from "@agestyles/api-client/media";
 import { ChipRow, ConfirmDialog, SearchField, Stepper } from "@agestyles/ui-native";
 import { Icon } from "@agestyles/icons";
 import { priceLines } from "@agestyles/domain/currency";
+import { useIsFocused } from "@react-navigation/native";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Image, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import { OperationList, Section } from "../components/operation-list";
+import { SaleCustomerField, type ChosenCustomer } from "../components/sale-customer-field";
 import { useBusiness } from "../context/business-context";
 import { useSalesQueue } from "../context/sales-queue";
 import { newAttemptId } from "../hooks/use-attempt";
+import { useLeaveGuard } from "../hooks/use-leave-guard";
 import { useBusinessTheme } from "../hooks/use-business-theme";
-import { COMMISSIONS, commissionError, money, type SalesAgent } from "../lib/commissions";
+import { commissionError, money, type SalesAgent } from "../lib/commissions";
+import { customerProblem, type SaleCustomer } from "../lib/customers";
 import { isNetworkError, withTimeout } from "../lib/network";
 import {
   readCopy,
@@ -20,6 +24,7 @@ import {
   type SaleOffer as StoreOffer,
   type TillCopy,
 } from "../lib/offline-store";
+import { fetchTill, toCopy } from "../lib/till-copy";
 import { isTooOld, outcomeOf, pricesDate, withoutSold, type QueuedSale } from "../lib/sales-queue";
 
 type Line = { offerId: string; quantity: number; price: string };
@@ -48,7 +53,7 @@ function SaleForm({ refused }: { refused?: QueuedSale }) {
   const styles = createStyles(theme);
   const router = useRouter();
   const { request, offline } = useBusiness();
-  const { owner, pending, sent, submit: record } = useSalesQueue();
+  const { owner, pending, sent, submit: record, draft } = useSalesQueue();
   // Kept from the start: it leaves the list as soon as it is sent.
   const [correcting] = useState(refused);
   const [loading, setLoading] = useState(true);
@@ -69,6 +74,8 @@ function SaleForm({ refused }: { refused?: QueuedSale }) {
   const [locationId, setLocationId] = useState(correcting?.location_id ?? "");
   const [payment, setPayment] = useState<"cash" | "transfer">(correcting?.payment_method ?? "cash");
   const [note, setNote] = useState("");
+  const [customers, setCustomers] = useState<SaleCustomer[]>([]);
+  const [customer, setCustomer] = useState<ChosenCustomer>(correcting?.customer ?? null);
   const [query, setQuery] = useState("");
   const [lines, setLines] = useState<Line[]>(
     () =>
@@ -79,6 +86,22 @@ function SaleForm({ refused }: { refused?: QueuedSale }) {
       })) ?? [],
   );
   const [confirming, setConfirming] = useState(false);
+  const [corrected, setCorrected] = useState(false);
+
+  // Half a sale is lost by going back, by the menu and by changing store (AG-252).
+  const unsaved = !corrected && lines.length > 0;
+  const focused = useIsFocused();
+  useLeaveGuard(unsaved);
+  useEffect(() => {
+    draft.current = unsaved && !focused;
+    return () => {
+      draft.current = false;
+    };
+  }, [draft, focused, unsaved]);
+  // Once the guard knows there is nothing left to lose.
+  useEffect(() => {
+    if (corrected) router.back();
+  }, [corrected, router]);
 
   const load = useCallback(async () => {
     if (!owner) return;
@@ -91,6 +114,7 @@ function SaleForm({ refused }: { refused?: QueuedSale }) {
       setCatalog(data.offers);
       setLocations(data.locations);
       setCurrency(data.currency);
+      setCustomers(data.customers ?? []);
       setSavedAt(data.saved_at);
       setLocationId((current) =>
         data.locations.some((loc) => loc.id === current) ? current : (data.locations[0]?.id ?? ""),
@@ -103,51 +127,14 @@ function SaleForm({ refused }: { refused?: QueuedSale }) {
     };
     if (offline && copy) return showCopy(copy);
     try {
-      const answers = Promise.all([
-        request<{ offers: StoreOffer[] }>(COMMISSIONS.sales + "?view=catalog"),
-        request<{ sales_agents: SalesAgent[]; is_manager: boolean; own_agent_id: string | null }>(
-          COMMISSIONS.agents,
-        ),
-        request<{ stock_locations: { id: string; name?: string }[] }>(
-          "/vendor/stock-locations?limit=50&fields=id,name",
-        ).catch((cause: { status?: number }) => {
-          // A sales agent's role may not read the warehouses; the products say where they are.
-          if (cause.status !== 403) throw cause;
-          return null;
-        }),
-        // Only for the approximate total: selling does not depend on it.
-        request<{ effective: { rate: number } | null; settings: { rounding: number } }>(
-          "/vendor/agestyles/currency",
-        ).catch(() => null),
-      ]);
+      const answer = fetchTill(request);
       // With a very weak signal, better today's copy than an empty till.
-      const [catalog, who, locationData, rates] = await (copy
-        ? withTimeout(answers, 12_000)
-        : answers);
+      const till = await (copy ? withTimeout(answer, 12_000) : answer);
       if (sequence !== version.current) return;
-      if (!catalog.offers) throw new Error();
-      const team = who.is_manager
-        ? who.sales_agents.filter((agent) => agent.active && agent.id !== who.own_agent_id)
-        : [];
-      setAgents(team);
-      const known = [...new Set(catalog.offers.flatMap(({ available }) => Object.keys(available)))];
-      const locations: { id: string; name?: string }[] =
-        locationData?.stock_locations ??
-        known.map((id, index) => ({
-          id,
-          name: known.length > 1 ? `Almacén ${index + 1}` : "Almacén",
-        }));
-      const fresh = {
-        saved_at: new Date().toISOString(),
-        offers: catalog.offers,
-        locations,
-        currency: rates?.effective
-          ? { rate: rates.effective.rate, rounding: rates.settings.rounding }
-          : null,
-      };
-      show(fresh);
-      void saveCopy(owner, { ...fresh, agents: team.map(({ id, code }) => ({ id, code })) });
-      if (!locations.length) setError("Configura un almacén para registrar pedidos.");
+      setAgents(till.agents);
+      show(till);
+      void saveCopy(owner, toCopy(till));
+      if (!till.locations.length) setError("Configura un almacén para registrar pedidos.");
     } catch (cause) {
       if (sequence !== version.current) return;
       if (copy && outcomeOf(cause) !== "review") return showCopy(copy);
@@ -228,6 +215,11 @@ function SaleForm({ refused }: { refused?: QueuedSale }) {
         return;
       }
     }
+    const problem = customer && "name" in customer ? customerProblem(customer) : "";
+    if (problem) {
+      setError(problem);
+      return;
+    }
     setConfirming(true);
   }
 
@@ -255,6 +247,7 @@ function SaleForm({ refused }: { refused?: QueuedSale }) {
             quantity,
             unit_price: Number(price.replace(",", ".")),
           })),
+          customer: customer ?? undefined,
           status: "pending",
         },
         note.trim() || undefined,
@@ -273,7 +266,7 @@ function SaleForm({ refused }: { refused?: QueuedSale }) {
               : "Venta registrada.",
       );
       if (correcting) {
-        router.back();
+        setCorrected(true);
         return;
       }
       requestId.current = "";
@@ -281,6 +274,7 @@ function SaleForm({ refused }: { refused?: QueuedSale }) {
       setLines([]);
       setQuery("");
       setNote("");
+      setCustomer(null);
     } catch {
       // The phone could not even keep it, so it was never sent.
       setError("No se pudo guardar la venta en este teléfono. Libera espacio y vuelve a probar.");
@@ -298,15 +292,6 @@ function SaleForm({ refused }: { refused?: QueuedSale }) {
       error={lines.length ? "" : error}
       onRefresh={() => void load()}
     >
-      <Pressable
-        onPress={() => router.back()}
-        accessibilityRole="button"
-        accessibilityLabel="Volver"
-        style={styles.back}
-      >
-        <Icon name="arrowLeft" size={18} color={theme.action} />
-        <Text style={styles.link}>Volver</Text>
-      </Pressable>
       {result ? (
         <Text accessibilityRole="alert" style={styles.notice}>
           {result}
@@ -469,6 +454,9 @@ function SaleForm({ refused }: { refused?: QueuedSale }) {
             </Pressable>
           ))}
         </Section>
+        <Section title="Cliente (opcional)">
+          <SaleCustomerField customers={customers} value={customer} onChange={setCustomer} />
+        </Section>
         <Section title="Cobro">
           <View style={styles.block}>
             <View
@@ -498,7 +486,7 @@ function SaleForm({ refused }: { refused?: QueuedSale }) {
               onChangeText={setNote}
               maxLength={300}
               accessibilityLabel="Nota de la venta"
-              placeholder="Nota (opcional): cliente, referencia…"
+              placeholder="Nota (opcional): referencia, encargo…"
               placeholderTextColor={theme.placeholderText}
               style={styles.input}
             />
@@ -575,8 +563,6 @@ function Thumb({
 
 const createStyles = (theme: ReturnType<typeof useBusinessTheme>) =>
   StyleSheet.create({
-    back: { minHeight: 44, flexDirection: "row", alignItems: "center", gap: 6 },
-    link: { color: theme.action, fontSize: 14, fontWeight: "500" },
     notice: { color: theme.successText, fontSize: 14, lineHeight: 20, marginBottom: 12 },
     block: { padding: 14, gap: 8 },
     flex: { flex: 1 },

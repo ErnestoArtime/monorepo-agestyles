@@ -272,9 +272,7 @@ test("an agent without access to the orders does not get the buyers with the cat
   assert.deepEqual(res.body.customers, []);
   Object.assign(req, { permissions_enforced: true, permissions: { orders: "view" } });
   await GET(req, res);
-  assert.deepEqual(res.body.customers, [
-    { key: "5351234567", name: "Rosa", phone: "+5351234567" },
-  ]);
+  assert.deepEqual(res.body.customers, [{ key: "5351234567", name: "Rosa", phone: "+5351234567" }]);
 });
 
 const HOUR = 3600_000;
