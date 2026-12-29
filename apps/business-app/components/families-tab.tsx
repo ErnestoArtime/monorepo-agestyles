@@ -1,13 +1,21 @@
 import { ChoiceEditor, Suggestions } from "./admin-choices";
 import { chosen, emptyChoices, type Choices } from "../lib/admin-choices";
 import { activeValues, isGlobal, type Attribute } from "../lib/codifiers";
-import { AppSwitch, BottomSheet, Button, PillGroup, StatusBadge } from "@agestyles/ui-native";
+import {
+  AppSwitch,
+  BottomSheet,
+  Button,
+  PillGroup,
+  StatusBadge,
+  useDialog,
+} from "@agestyles/ui-native";
 import { useCallback, useEffect, useMemo, useState, useRef } from "react";
 import { StyleSheet, Text, TextInput, View } from "react-native";
 import { useAdmin } from "../context/admin-context";
 import { useBusinessTheme } from "../hooks/use-business-theme";
-import { handleFrom } from "../lib/codifiers";
+import { familyRemovalText, handleFrom } from "../lib/codifiers";
 import { CategoryPicker, categoryPath, type CategoryNode } from "./category-picker";
+import { Action, askRemoval, RenameField } from "./codifier-actions";
 import { Row, Section } from "./operation-list";
 
 type FieldType = "text" | "number" | "boolean" | "select" | "multiselect";
@@ -140,7 +148,10 @@ export function FamiliesTab({
   const [drafts, setDrafts] = useState<FieldDraft[]>([emptyField()]);
   const [busy, setBusy] = useState(false);
   const [editing, setEditing] = useState(false);
+  const [renaming, setRenaming] = useState(false);
+  const [productCount, setProductCount] = useState(0);
   const [formError, setFormError] = useState("");
+  const dialog = useDialog();
 
   const loadFamilies = useCallback(async () => {
     try {
@@ -162,13 +173,15 @@ export function FamiliesTab({
       setSelected(family.id);
       setVersions([]);
       setEditing(false);
+      setRenaming(false);
       setFormError("");
       try {
-        const result = await adminRequest<{ versions: Version[] }>(
+        const result = await adminRequest<{ versions: Version[]; product_count?: number }>(
           `/admin/catalog-families/${family.id}`,
         );
         if (requestId !== latest.current) return;
         setVersions(result.versions ?? []);
+        setProductCount(result.product_count ?? 0);
         setLoaded(true);
       } catch (cause) {
         if (requestId === latest.current) {
@@ -210,12 +223,15 @@ export function FamiliesTab({
     if (!categoryId) return setFormError("Elige la categoría de la familia.");
     if (name.trim().length < 2) return setFormError("Escribe el nombre de la familia.");
     if ("error" in parsed) return setFormError(parsed.error);
+    // A family keeps its handle after being renamed, so the one of this name may be taken.
+    const handle = handleFrom(name);
+    const taken = families.some((item) => item.handle === handle);
     await run(async () => {
       const created = await adminRequest<{ family: Family; version: Version }>(
         "/admin/catalog-families",
         "POST",
         {
-          handle: handleFrom(name),
+          handle: taken ? `${handle}-${Date.now().toString(36)}` : handle,
           name: name.trim(),
           category_id: categoryId,
           fields: parsed.fields,
@@ -254,6 +270,54 @@ export function FamiliesTab({
       await open(family);
       await onDone(`Versión ${created.version.version} de «${family.name}» publicada.`);
     }, "No se pudo publicar la nueva versión.");
+  }
+
+  /** Name and state: they do not make a new version. */
+  async function update(item: Family, change: Partial<Family>, notice: string) {
+    await run(async () => {
+      await adminRequest(`/admin/catalog-families/${item.id}`, "POST", change);
+      setRenaming(false);
+      await loadFamilies();
+      await onDone(notice);
+    }, "No se pudo guardar la familia.");
+  }
+
+  async function toggle(item: Family, confirmed = false) {
+    if (
+      item.is_active &&
+      !confirmed &&
+      !(await dialog.confirm({
+        tone: "warning",
+        icon: "eyeOff",
+        title: `¿Dejar de ofrecer «${item.name}»?`,
+        message: `${familyRemovalText(item, families, categories)} Los que ya las tienen las conservan.`,
+        confirmLabel: "Dejar de ofrecerla",
+      }))
+    )
+      return;
+    await update(
+      item,
+      { is_active: !item.is_active },
+      item.is_active ? `«${item.name}» deja de ofrecerse.` : `«${item.name}» se vuelve a ofrecer.`,
+    );
+  }
+
+  async function remove(item: Family) {
+    const answer = await askRemoval(dialog, {
+      name: item.name,
+      count: productCount,
+      article: "la",
+      active: item.is_active,
+      message: `No la usa ningún producto. ${familyRemovalText(item, families, categories)}`.trim(),
+    });
+    if (answer === "deactivate") await toggle(item, true);
+    if (answer === "delete")
+      await run(async () => {
+        await adminRequest(`/admin/catalog-families/${item.id}`, "DELETE");
+        setSelected(null);
+        await loadFamilies();
+        await onDone(`Familia «${item.name}» eliminada.`);
+      }, "No se pudo eliminar la familia.");
   }
 
   const patch = (index: number, change: Partial<FieldDraft>) =>
@@ -393,7 +457,9 @@ export function FamiliesTab({
           <Row
             key={item.id}
             title={item.name}
-            detail={categoryPath(categories, item.category_id) || "Categoría"}
+            detail={`${categoryPath(categories, item.category_id) || "Categoría"}${
+              item.is_active ? "" : " · sin ofrecer"
+            }`}
             action={() => void open(item)}
           />
         ))}
@@ -486,6 +552,33 @@ export function FamiliesTab({
                     </Text>
                   </View>
                 ))}
+            {loaded && !editing ? (
+              <View>
+                {renaming ? (
+                  <RenameField
+                    key={family.id}
+                    name={family.name}
+                    busy={busy}
+                    onSave={(next) =>
+                      void update(family, { name: next }, `Ahora se llama «${next}».`)
+                    }
+                  />
+                ) : (
+                  <Action icon="edit" label="Cambiar el nombre" onPress={() => setRenaming(true)} />
+                )}
+                <Action
+                  icon={family.is_active ? "eyeOff" : "eye"}
+                  label={family.is_active ? "Dejar de ofrecerla" : "Volver a ofrecerla"}
+                  onPress={() => void toggle(family)}
+                />
+                <Action
+                  icon="trash"
+                  label="Eliminar familia"
+                  danger
+                  onPress={() => void remove(family)}
+                />
+              </View>
+            ) : null}
           </>
         ) : null}
       </BottomSheet>

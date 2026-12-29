@@ -79,6 +79,22 @@ test("admin gateway: las devoluciones se consultan y se registran; lo demás sig
   assert.equal((await request("GET", path, { origin: "https://otra.test" })).status, 403);
   assert.equal(calls.length, 2, "nada de lo rechazado llega a la API");
 
+  // Codificadores (AG-243): se borra por las rutas que comprueban el uso, nunca por las de Mercur.
+  const list = "/admin/agestyles/codifiers/attributes/pattr_01A";
+  for (const [method, target, status] of [
+    ["GET", list, 200],
+    ["DELETE", list, 200],
+    ["POST", `${list}/values/pattrval_01B`, 200],
+    ["DELETE", `${list}/values/pattrval_01B`, 200],
+    ["GET", `${list}/values/pattrval_01B`, 404],
+    ["DELETE", "/admin/catalog-families/cafam_01A", 200],
+    ["DELETE", "/admin/catalog-families", 404],
+    ["DELETE", "/admin/product-attributes/pattr_01A", 404],
+    ["DELETE", "/admin/product-attributes/pattr_01A/values/pattrval_01B", 404],
+  ])
+    assert.equal((await request(method, target)).status, status, `${method} ${target}`);
+  calls.length = 2;
+
   // Leer con IA un archivo de una solicitud (AG-228): sin cuerpo, el archivo ya está en el servidor.
   const reader = "/admin/agestyles/catalog-requests/ctreq_01A/files/ctfile_01B/read";
   assert.equal((await request("POST", reader)).status, 200);

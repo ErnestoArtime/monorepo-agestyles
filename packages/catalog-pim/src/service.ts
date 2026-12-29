@@ -198,6 +198,18 @@ class CatalogPimService extends MedusaService({
     return toFamilySummary(updated);
   }
 
+  /** Removes a family and its versions. The API layer first checks that no product uses it. */
+  async deleteFamily(familyId: string): Promise<void> {
+    const family = await this.retrieveFamily(familyId);
+    const versions = await this.listCatalogFamilyVersions(
+      { family_id: family.id },
+      { select: ["id"] },
+    );
+    // The family goes first: if the second step fails, its versions are left without a use.
+    await this.softDeleteCatalogFamilies([family.id]);
+    if (versions.length) await this.softDeleteCatalogFamilyVersions(versions.map(({ id }) => id));
+  }
+
   /**
    * Creates the next draft with a fresh field snapshot. Published versions and
    * their products are untouched.

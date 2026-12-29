@@ -146,14 +146,19 @@ const rules = [
   ["GET", /^\/admin\/agestyles\/notifications$/],
   ["GET POST", /^\/admin\/agestyles\/maintenance$/],
   // Codificadores (AG-42): categories through Medusa, sizes and brands as Mercur global
-  // attributes. Deleting a category only through the guarded AgeStyles route; attributes
-  // and values are deactivated, never deleted, so products keep their data.
+  // attributes. Deleting only through the guarded AgeStyles routes, which refuse what a product
+  // uses (AG-243): Mercur's own DELETE of a value does not check it and stays closed.
   ["GET", /^\/admin\/agestyles\/codifiers\/categories$/],
   ["DELETE", /^\/admin\/agestyles\/codifiers\/categories\/pcat_[A-Za-z0-9]+$/],
+  ["GET POST DELETE", /^\/admin\/agestyles\/codifiers\/attributes\/pattr_[A-Za-z0-9]+$/],
+  [
+    "POST DELETE",
+    /^\/admin\/agestyles\/codifiers\/attributes\/pattr_[A-Za-z0-9]+\/values\/pattrval_[A-Za-z0-9]+$/,
+  ],
   // Familias de características (AG-42): la administración las define por categoría y publica
   // versiones; la asignación a un producto valida los valores contra la versión publicada.
   ["GET POST", /^\/admin\/catalog-families$/],
-  ["GET", /^\/admin\/catalog-families\/[A-Za-z0-9_]+$/],
+  ["GET POST DELETE", /^\/admin\/catalog-families\/[A-Za-z0-9_]+$/],
   ["POST", /^\/admin\/catalog-families\/[A-Za-z0-9_]+\/versions$/],
   ["POST", /^\/admin\/catalog-families\/[A-Za-z0-9_]+\/versions\/[A-Za-z0-9_]+\/publish$/],
   ["POST DELETE", /^\/admin\/products\/prod_[A-Za-z0-9]+\/catalog-family$/],

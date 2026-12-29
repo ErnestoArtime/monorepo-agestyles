@@ -70,3 +70,48 @@ export function handleFrom(name: string) {
       .slice(0, 60) || "item"
   );
 }
+
+/** «La usan 3 productos», for what can only be deleted when nobody uses it (AG-243). */
+export function usedText(count: number, article: "la" | "lo") {
+  if (!count) return `No ${article} usa ningún producto`;
+  const start = article === "la" ? "La" : "Lo";
+  return count === 1 ? `${start} usa 1 producto` : `${start} usan ${count} productos`;
+}
+
+type FamilyPlace = { id: string; name: string; category_id: string; is_active: boolean };
+type CategoryPlace = { id: string; name: string; parent_category_id: string | null };
+
+/**
+ * What changes when a family stops applying: its category and the subcategories without a family of
+ * their own lose its characteristics, or take those of the nearest category above that has one.
+ */
+export function familyRemovalText(
+  family: FamilyPlace,
+  families: FamilyPlace[],
+  categories: CategoryPlace[],
+) {
+  if (!family.is_active) return "";
+  const others = new Map(
+    families
+      .filter((item) => item.is_active && item.id !== family.id)
+      .map((item) => [item.category_id, item.name]),
+  );
+  const reached = new Set([family.category_id]);
+  for (const parent of reached)
+    for (const category of categories)
+      if (category.parent_category_id === parent && !others.has(category.id))
+        reached.add(category.id);
+  const parents = new Map(categories.map((item) => [item.id, item.parent_category_id]));
+  let above = parents.get(family.category_id);
+  for (let depth = 0; above && !others.has(above) && depth < 8; depth += 1)
+    above = parents.get(above);
+  const heir = above ? others.get(above) : undefined;
+  const name = categories.find((item) => item.id === family.category_id)?.name ?? family.name;
+  const inside = reached.size - 1;
+  const where = `«${name}»${
+    inside ? ` y ${inside === 1 ? "su subcategoría" : `sus ${inside} subcategorías`}` : ""
+  }`;
+  return heir
+    ? `Los productos nuevos de ${where} pedirán las características de «${heir}».`
+    : `Los productos nuevos de ${where} dejarán de tener características y filtros propios.`;
+}
