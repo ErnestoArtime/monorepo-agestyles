@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { listPublicDirectory } from "../src/lib/store-directory.ts";
+import "./fixtures/relative-ts.mjs";
+
+const { listPublicDirectory } = await import("../src/lib/store-directory.ts");
 
 /** A container whose query graph returns the given sellers and records what was asked. */
 function scopeWith(sellers) {
@@ -60,6 +62,7 @@ test("lists open stores with municipality, map point and services from their inf
     pickup: true,
     delivery: true,
     sales_mode: "marketplace",
+    closure: null,
     whatsapp: null,
   });
   // A store that published nothing still shows, without zone or services.

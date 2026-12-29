@@ -145,10 +145,22 @@ export function storeSections(member: Member | null, commissions: boolean): Sect
           match: at("/store-info"),
         },
         {
-          label: "Entrega a domicilio",
+          label: "Entrega y recogida",
           icon: "truck",
           href: "/store-delivery",
           match: at("/store-delivery"),
+        },
+        {
+          label: "Vacaciones y cierre",
+          icon: "sun",
+          href: "/store-closure",
+          match: at("/store-closure"),
+        },
+        {
+          label: "Cómo te pagan",
+          icon: "creditCard",
+          href: "/store-payment",
+          match: at("/store-payment"),
         },
         {
           label: "Moneda y tasa",
@@ -165,7 +177,7 @@ export function storeSections(member: Member | null, commissions: boolean): Sect
         ...when(
           manager,
           {
-            label: "Logo y descripción",
+            label: "Nombre, logo y descripción",
             icon: "image",
             href: "/store-profile",
             match: at("/store-profile"),
@@ -277,7 +289,7 @@ export const ADMIN_SECTIONS: SectionGroup[] = [
         label: "Tiendas",
         icon: "store",
         href: "/admin/tiendas",
-        match: at("/admin/tiendas", "/admin/tienda-info"),
+        match: at("/admin/tiendas", "/admin/tienda-info", "/admin/tienda-cobro"),
       },
       {
         label: "Usuarios",

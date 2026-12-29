@@ -18,6 +18,7 @@ const ROUTES: Record<string, string> = {
   "category-requests": "/category-requests",
   "catalog-request": "/catalog-request",
   "store-subdomain": "/store-subdomain",
+  "store-payment": "/store-payment",
   "admin-stores": "/admin/tiendas",
   "admin-plans": "/admin/planes",
   plan: "/my-plan",

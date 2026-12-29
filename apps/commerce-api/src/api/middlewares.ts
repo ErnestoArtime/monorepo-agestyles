@@ -8,11 +8,14 @@ import {
 } from "@medusajs/framework/http";
 import { MedusaError } from "@medusajs/framework/utils";
 import { accountDeleted } from "../lib/account-deletion";
+import { openSessionGate } from "../lib/business-sessions";
 import { refreshStalePrices } from "../lib/cart-prices";
 import { renewableInvite } from "../lib/member-invites";
 import { memberLimit, planModuleGate, productCreateLimit, productUpdateLimit } from "../lib/plans";
 import { administratorExists } from "../lib/people";
 import { assertOfferCanBeCarted } from "../lib/sales-mode";
+import { profileOnly } from "../lib/store-name";
+import { assertLineStoreOpen, assertOfferStoreOpen } from "../lib/store-closure";
 
 /** Stores that take orders by WhatsApp (AG-80) cannot receive cart lines. */
 async function catalogOnlyGate(req: MedusaRequest, _res: MedusaResponse, next: MedusaNextFunction) {
@@ -21,6 +24,21 @@ async function catalogOnlyGate(req: MedusaRequest, _res: MedusaResponse, next: M
       req.scope,
       (req.body as { offer_id?: unknown } | undefined)?.offer_id,
     );
+    next();
+  } catch (error) {
+    next(error);
+  }
+}
+
+/** A store closed for now (AG-257) takes no new units; `complete` is refused by its hook. */
+async function openStoreGate(req: MedusaRequest, _res: MedusaResponse, next: MedusaNextFunction) {
+  try {
+    if (req.params.line_id) await assertLineStoreOpen(req.scope, req.params.id, req.params.line_id);
+    else
+      await assertOfferStoreOpen(
+        req.scope,
+        (req.body as { offer_id?: unknown } | undefined)?.offer_id,
+      );
     next();
   } catch (error) {
     next(error);
@@ -100,7 +118,24 @@ export default defineMiddlewares({
       method: "POST",
       middlewares: [authenticate("user", ["bearer"])],
     },
-    { matcher: "/admin/*", middlewares: [currentAdministratorGate] },
+    {
+      matcher: "/admin/*",
+      middlewares: [
+        authenticate("user", ["bearer"], { allowUnauthenticated: true }),
+        openSessionGate,
+        currentAdministratorGate,
+      ],
+    },
+    {
+      matcher: "/vendor/*",
+      middlewares: [
+        authenticate("member", ["bearer"], {
+          allowUnauthenticated: true,
+          allowUnregistered: true,
+        }),
+        openSessionGate,
+      ],
+    },
     {
       matcher: "/store/customers/me*",
       middlewares: [authenticate("customer", ["session", "bearer"]), deletedAccountGate],
@@ -138,6 +173,12 @@ export default defineMiddlewares({
       middlewares: [authenticate("customer", ["bearer"], { allowUnauthenticated: true })],
     },
     {
+      matcher: "/store/agestyles/payment-details",
+      method: "POST",
+      bodyParser: { sizeLimit: "1kb" },
+      middlewares: [authenticate("customer", ["bearer"], { allowUnauthenticated: true })],
+    },
+    {
       matcher: "/store/agestyles/cart-coupon",
       methods: ["POST", "DELETE"],
       middlewares: [authenticate("customer", ["bearer"], { allowUnauthenticated: true })],
@@ -145,7 +186,12 @@ export default defineMiddlewares({
     {
       matcher: "/store/carts/:id/line-items",
       method: "POST",
-      middlewares: [catalogOnlyGate],
+      middlewares: [catalogOnlyGate, openStoreGate],
+    },
+    {
+      matcher: "/store/carts/:id/line-items/:line_id",
+      method: "POST",
+      middlewares: [openStoreGate],
     },
     { matcher: "/store/carts/:id", method: "GET", middlewares: [currentPrices] },
     { matcher: "/store/carts/:id/complete", method: "POST", middlewares: [agreedPrices] },
@@ -159,6 +205,7 @@ export default defineMiddlewares({
         },
       ],
     },
+    { matcher: "/vendor/sellers/me", method: "POST", middlewares: [profileOnly] },
     // Plans (AG-82): a module outside the store's plan answers 403, and limits are checked on add.
     { matcher: "/vendor/agestyles/*", middlewares: [planModuleGate] },
     // A regular expression on purpose: Medusa sorts a static `/vendor/products` before Mercur's

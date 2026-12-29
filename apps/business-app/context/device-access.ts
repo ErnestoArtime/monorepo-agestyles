@@ -148,6 +148,30 @@ export async function forgetAccess() {
   ]);
 }
 
+/**
+ * New tokens for this device after closing the others (AG-257): what it remembered was closed too,
+ * so it is remembered again as it was. False when that failed: the session goes on until the app
+ * is closed.
+ */
+export async function renewAccess(tokens: Partial<Record<Actor, string>>): Promise<boolean> {
+  for (const actor of actors) {
+    const token = tokens[actor];
+    const storage = actorStorage(actor);
+    const key = "medusa_auth_token";
+    // Only the parts already open here: the rest stays as closed as it was.
+    if (token && (native ? sessions[actor].open() : await storage.getItem(key)))
+      await storage.setItem(key, token);
+  }
+  const mode = native ? await SecureStore.getItemAsync(prefix + "mode").catch(() => null) : null;
+  if (mode !== "remember" && mode !== "biometric") return true;
+  try {
+    await rememberAccess(mode);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 export async function rememberAccess(mode: LoginMode) {
   if (!native || mode === "once") return;
   const devices: Partial<Record<Actor, string>> = {};

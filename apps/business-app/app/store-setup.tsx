@@ -4,7 +4,7 @@ import { Button } from "@agestyles/ui-native";
 import { useIsFocused } from "@react-navigation/native";
 import { useRouter, type Href } from "expo-router";
 import { useEffect, useState } from "react";
-import { useWindowDimensions, Linking, StyleSheet, Text, View } from "react-native";
+import { useWindowDimensions, StyleSheet, Text, View } from "react-native";
 import { OperationList, Row, Section } from "../components/operation-list";
 import { useBusiness } from "../context/business-context";
 import { managesStore } from "../lib/sections";
@@ -17,11 +17,22 @@ type Profile = {
   handle?: string;
   status?: string;
 };
-type HomeDelivery = { mode: string; offered: boolean; price: number | null; decided: boolean };
-type Data = { profile?: Profile; info?: StoreInfo; published?: number; delivery?: HomeDelivery };
+type HomeDelivery = {
+  mode: string;
+  offered: boolean;
+  pickup: boolean;
+  price: number | null;
+  decided: boolean;
+};
+type Payment = { accepts_cash: boolean; accounts: unknown[] };
+type Data = {
+  payment?: Payment;
+  profile?: Profile;
+  info?: StoreInfo;
+  published?: number;
+  delivery?: HomeDelivery;
+};
 type Step = { title: string; detail: string; done?: boolean; href: Href };
-
-const CATALOG = "https://catalogo.eav-labs.com";
 
 export default function StoreSetupScreen() {
   const { seller, member, ready, loading: sessionLoading } = useBusiness();
@@ -51,21 +62,20 @@ function StoreChecklist({ sellerId, name }: { sellerId: string; name: string }) 
   const [data, setData] = useState<Data>({});
   const [loading, setLoading] = useState(true);
   const [refresh, setRefresh] = useState(0);
-  const [previewError, setPreviewError] = useState(false);
   const focused = useIsFocused();
 
   useEffect(() => {
     if (!focused) return;
     let current = true;
     setLoading(true);
-    setPreviewError(false);
 
     void Promise.allSettled([
       request<{ seller: Profile }>("/vendor/sellers/me?fields=id,name,description,handle,status"),
       request<{ info: StoreInfo }>("/vendor/agestyles/store-info"),
       request<{ count: number }>("/vendor/products?limit=1&fields=id&status[]=published"),
       request<HomeDelivery>("/vendor/agestyles/home-delivery"),
-    ]).then(([profile, info, products, delivery]) => {
+      request<Payment>("/vendor/agestyles/payment-details"),
+    ]).then(([profile, info, products, delivery, payment]) => {
       if (!current) return;
       const shop =
         profile.status === "fulfilled" && profile.value.seller?.id === sellerId
@@ -76,6 +86,7 @@ function StoreChecklist({ sellerId, name }: { sellerId: string; name: string }) 
         profile: shop,
         info: info.status === "fulfilled" ? info.value.info : undefined,
         delivery: delivery.status === "fulfilled" ? delivery.value : undefined,
+        payment: payment.status === "fulfilled" ? payment.value : undefined,
         published:
           typeof count === "number" && Number.isInteger(count) && count >= 0 ? count : undefined,
       });
@@ -87,11 +98,11 @@ function StoreChecklist({ sellerId, name }: { sellerId: string; name: string }) 
     };
   }, [focused, request, sellerId, refresh]);
 
-  const { profile, info, published, delivery } = data;
+  const { profile, info, published, delivery, payment } = data;
   const hasContact = info && Boolean(info.whatsapp || info.phones.length);
   const steps: Step[] = [
     {
-      title: "Logo y descripción",
+      title: "Nombre, logo y descripción",
       detail: profile?.description?.trim()
         ? "Tu descripción ya está guardada."
         : "Describe qué vendes y añade tu logo si lo tienes.",
@@ -108,20 +119,43 @@ function StoreChecklist({ sellerId, name }: { sellerId: string; name: string }) 
     },
     {
       title: "Entrega y recogida",
-      detail: delivery?.offered
-        ? delivery.price === null
-          ? "Recogida y entrega a domicilio."
-          : delivery.price === 0
-            ? "Recogida y entrega a domicilio gratis."
-            : `Recogida y entrega a domicilio por ${delivery.price.toFixed(2).replace(".", ",")} USD.`
-        : delivery?.decided
-          ? "Solo recogida en tu tienda."
-          : "Pon tu precio de domicilio o indica que solo hay recogida.",
+      detail: delivery?.decided
+        ? [
+            delivery.pickup ? "Recogida en tu tienda" : "",
+            delivery.offered
+              ? "entrega a domicilio" +
+                (delivery.price === null
+                  ? ""
+                  : delivery.price === 0
+                    ? " gratis"
+                    : ` por ${delivery.price.toFixed(2).replace(".", ",")} USD`)
+              : "",
+          ]
+            .filter(Boolean)
+            .join(" y ")
+            .replace(/^e/, "E") + "."
+        : "Di dónde se recoge o si llevas pedidos a domicilio, y a qué precio.",
       done: delivery?.decided,
       href: "/store-delivery",
     },
     {
-      title: "Catálogo",
+      title: "Cómo te pagan",
+      detail:
+        payment && (payment.accepts_cash || payment.accounts.length)
+          ? [
+              payment.accepts_cash ? "Efectivo" : "",
+              payment.accounts.length
+                ? `${payment.accounts.length} ${payment.accounts.length === 1 ? "cuenta" : "cuentas"}`
+                : "",
+            ]
+              .filter(Boolean)
+              .join(" y ") + "."
+          : "Pon tu tarjeta o si aceptas efectivo: el comprador lo ve al hacer el pedido.",
+      done: payment && Boolean(payment.accepts_cash || payment.accounts.length),
+      href: "/store-payment",
+    },
+    {
+      title: "Productos",
       detail: published
         ? `${published} ${published === 1 ? "producto publicado" : "productos publicados"}`
         : "Comprueba que al menos un producto figure como publicado.",
@@ -133,8 +167,11 @@ function StoreChecklist({ sellerId, name }: { sellerId: string; name: string }) 
   const checked = steps.filter(({ done }) => done === true).length;
   const unavailable = steps.some(({ done }) => done === undefined);
   const preview =
-    profile?.status === "open" && profile.handle
-      ? `${CATALOG}/tiendas/${encodeURIComponent(profile.handle)}`
+    profile?.status === "open"
+      ? ({
+          pathname: "/tienda/(drawer)/(tabs)/(home)",
+          params: { filtro: "tienda", tienda: profile.id, nombre: profile.name },
+        } as unknown as Href)
       : null;
 
   return (
@@ -219,7 +256,7 @@ function StoreChecklist({ sellerId, name }: { sellerId: string; name: string }) 
           <View style={styles.summary}>
             <Text style={{ color: theme.text }}>
               {profile.status === "open"
-                ? "Tu tienda es visible en el catálogo."
+                ? "Los compradores ya ven tu tienda en AgeStyles."
                 : profile.status === "pending_approval"
                   ? "Tu tienda está pendiente de aprobación."
                   : profile.status === "suspended"
@@ -228,18 +265,10 @@ function StoreChecklist({ sellerId, name }: { sellerId: string; name: string }) 
             </Text>
             {preview ? (
               <Button
-                title="Ver mi tienda en el catálogo"
+                title="Ver mi tienda"
                 variant="secondary"
-                onPress={() => {
-                  setPreviewError(false);
-                  void Linking.openURL(preview).catch(() => setPreviewError(true));
-                }}
+                onPress={() => router.push(preview)}
               />
-            ) : null}
-            {previewError ? (
-              <Text accessibilityRole="alert" style={{ color: theme.error }}>
-                No se pudo abrir el catálogo.
-              </Text>
             ) : null}
           </View>
         </Section>

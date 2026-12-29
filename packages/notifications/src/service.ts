@@ -199,6 +199,20 @@ class NotificationsService extends MedusaService({
     };
   }
 
+  /** How many a member has unread in each of these stores (AG-257). */
+  async unreadByStore(memberId: string, sellerIds: string[]): Promise<Record<string, number>> {
+    const counts = await Promise.all(
+      sellerIds.map(async (seller_id) => {
+        const [, count] = await this.listAndCountNotifications(
+          { recipient_type: "member", recipient_id: memberId, seller_id, read_at: null },
+          { take: 1 },
+        );
+        return [seller_id, count] as const;
+      }),
+    );
+    return Object.fromEntries(counts);
+  }
+
   async markRead(
     scope: { recipient_type: RecipientType; recipient_id: string; seller_id?: string | null },
     ids?: string[],

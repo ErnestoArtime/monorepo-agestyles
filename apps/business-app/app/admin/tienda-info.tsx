@@ -1,5 +1,5 @@
 import type { StoreInfo } from "@agestyles/api-client/store-info";
-import { useLocalSearchParams } from "expo-router";
+import { useLocalSearchParams, type Href } from "expo-router";
 import { useCallback } from "react";
 import { StoreInfoEditor } from "../../components/store-info-editor";
 import { useAdmin } from "../../context/admin-context";
@@ -22,6 +22,9 @@ export default function AdminStoreInfoScreen() {
       backLabel="Tiendas"
       title={name ? `Información · ${name}` : "Información de la tienda"}
       subtitle="Cómo atiende, contacto, dirección, horario y redes que ven los compradores. Los cambios se publican al guardar."
+      paymentHref={
+        `/admin/tienda-cobro?id=${encodeURIComponent(String(id ?? ""))}&name=${encodeURIComponent(name ?? "")}` as Href
+      }
       load={load}
       save={save}
     />

@@ -96,7 +96,7 @@ export default function BusinessTabs() {
         options={{ title: "Pedidos", href: hasPermission(member, "orders") ? undefined : null }}
       />
       <Tabs.Screen name="more" options={{ title: "Más" }} />
-      <Tabs.Screen name="team" options={{ title: "Equipo", href: null }} />
+      <Tabs.Screen name="team" options={{ title: "Equipo y permisos", href: null }} />
     </Tabs>
   );
 }

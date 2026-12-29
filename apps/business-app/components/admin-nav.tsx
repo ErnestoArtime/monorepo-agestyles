@@ -9,13 +9,16 @@ import { BusinessHeader } from "./business-header";
 export function AdminNav() {
   const pathname = usePathname();
   const { name, id } = useGlobalSearchParams<{ name?: string; id?: string }>();
-  const inStore = pathname === "/admin/tienda-info";
+  const paid = pathname === "/admin/tienda-cobro";
+  const inStore = paid || pathname === "/admin/tienda-info";
   const inCatalog = pathname === "/admin/catalogos" && !!id;
   const section = ADMIN_SECTIONS.flatMap(({ items }) => items).find(({ match }) => match(pathname));
   const title = inStore
     ? name
-      ? `Información · ${name}`
-      : "Información de la tienda"
+      ? `${paid ? "Cómo le pagan" : "Información"} · ${name}`
+      : paid
+        ? "Cómo le pagan"
+        : "Información de la tienda"
     : inCatalog && name
       ? `Catálogo · ${name}`
       : (section?.label ?? "Resumen");

@@ -19,6 +19,7 @@ import {
 } from "react-native";
 import { BrandLockup } from "../components/brand-lockup";
 import { PurchaseTotal } from "../components/purchase-total";
+import { PurchasePaymentDetails } from "../components/store-payment-details";
 import { formatPrice } from "../lib/format-price";
 import { OrderReceiptButton } from "../components/order-receipt-button";
 import { useCustomer } from "../context/customer-context";
@@ -216,6 +217,7 @@ export default function MarketplaceConfirmation() {
               ) : null}
             </View>
             {total ? <PurchaseTotal value={total} /> : null}
+            <PurchasePaymentDetails groupId={groupId} />
             <View style={styles.stores}>
               <Text accessibilityRole="header" style={[styles.sectionTitle, { color: color.text }]}>
                 {storeCount ? `Tiendas · ${storeCount}` : "Tiendas"}

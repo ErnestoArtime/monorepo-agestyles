@@ -94,6 +94,7 @@ export const ProductCard = React.memo(function ProductCard({
       formatPrice(sale.before, currency))
     : null;
   const byWhatsapp = product.metadata?.catalog_only === true;
+  const closed = product.metadata?.store_closed === true;
   async function addDirect(offerId: string) {
     setAdding("busy");
     try {
@@ -282,9 +283,11 @@ export const ProductCard = React.memo(function ProductCard({
               accessibilityLabel={
                 soldOut
                   ? `Avísame cuando vuelva ${product.title ?? "el producto"}`
-                  : byWhatsapp
-                    ? `Ver ${product.title ?? "producto"} y pedir por WhatsApp`
-                    : `Agregar ${product.title ?? "producto"} al carrito`
+                  : closed
+                    ? `Ver ${product.title ?? "producto"}, tienda cerrada por ahora`
+                    : byWhatsapp
+                      ? `Ver ${product.title ?? "producto"} y pedir por WhatsApp`
+                      : `Agregar ${product.title ?? "producto"} al carrito`
               }
               style={({ pressed }: { pressed: boolean }) => [
                 styles.add,
@@ -319,9 +322,11 @@ export const ProductCard = React.memo(function ProductCard({
                       ? "No se pudo"
                       : soldOut
                         ? "Avísame"
-                        : byWhatsapp
-                          ? "Pedir"
-                          : "Agregar"}
+                        : closed
+                          ? "Ver"
+                          : byWhatsapp
+                            ? "Pedir"
+                            : "Agregar"}
               </Text>
             </PressScale>
           )}

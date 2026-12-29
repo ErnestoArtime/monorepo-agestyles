@@ -6,6 +6,7 @@
 import { distanceKm, validPoint, type GeoPoint } from "@agestyles/domain/delivery";
 import { findMunicipality, type HavanaMunicipality } from "@agestyles/domain/havana";
 import type { SalesMode } from "@agestyles/domain/sales-mode";
+import type { StoreClosure } from "@agestyles/domain/store-closure";
 
 export type DirectoryStore = {
   id: string;
@@ -22,6 +23,8 @@ export type DirectoryStore = {
   delivery: boolean;
   /** `catalog_whatsapp`: the store shows its products but takes orders by WhatsApp (AG-80). */
   sales_mode: SalesMode;
+  /** Set while the store is closed for now (AG-257); absent from an API of before. */
+  closure?: StoreClosure | null;
   /** Public WhatsApp number, the same one its page shows. */
   whatsapp: string | null;
 };

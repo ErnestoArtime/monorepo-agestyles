@@ -8,7 +8,8 @@ import { AppVersion } from "@agestyles/app-updates";
 // directo en una app) y SearchField de @agestyles/ui-native.
 // Cambios del reel de Memorisely aplicados aquí, sin tocar el resto:
 //  - colapsable 260 → 72 px, solo iconos, con accessibilityLabel;
-//  - búsqueda arriba con SearchField, cableada: pasa el texto como
+//  - búsqueda arriba con SearchField: primero las secciones y ajustes
+//    que coinciden (lib/section-search) y luego pasa el texto como
 //    parámetro q a Productos (app/(tabs)/products.tsx lo lee con
 //    useLocalSearchParams y filtra por título o SKU);
 //  - badge rojo (theme.error + theme.onError) a la derecha de
@@ -31,10 +32,13 @@ import { useAdmin } from "../context/admin-context";
 import { useBusiness } from "../context/business-context";
 import { useBusinessTheme, type BusinessTheme } from "../hooks/use-business-theme";
 import { ADMIN_BAR } from "../lib/admin-bar";
+import { hasPermission } from "../lib/permissions";
+import { findSections } from "../lib/section-search";
 import { ADMIN_SECTIONS, storeSections } from "../lib/sections";
 import { memberDisplayName, memberRoleLabel } from "../lib/roles";
 import { useCommissionAccess } from "../hooks/use-commission-access";
 import { useLeavePage } from "../hooks/use-leave-guard";
+import { useStoreUnread } from "../hooks/use-store-unread";
 import { usePlan } from "../hooks/use-plan";
 import { useSalesQueue } from "../context/sales-queue";
 
@@ -60,6 +64,7 @@ export function WebSidebar({
   const plan = usePlan();
   const commissions = useCommissionAccess();
   const unread = useOptionalNotifications()?.unreadCount ?? 0;
+  const { others: elsewhere } = useStoreUnread();
   const { admin } = useAdmin();
   const isDrawer = variant === "drawer";
   const [collapsedState, setCollapsed] = useState(false);
@@ -120,10 +125,11 @@ export function WebSidebar({
     return () => window.removeEventListener("keydown", onKey);
   }, []);
 
-  const onSubmitSearch = () => {
+  const searchProducts = () => {
     // La búsqueda pasa el texto por ruta: Productos lee q con
     // useLocalSearchParams y filtra por título o SKU.
     if (!query.trim()) return;
+    setQuery("");
     void go({ pathname: "/(tabs)/products", params: { q: query.trim() } } as unknown as Href);
   };
 
@@ -142,6 +148,18 @@ export function WebSidebar({
       items: group.items.filter((item) => !item.module || plan.has(item.module)),
     }))
     .filter((group) => group.items.length);
+  // A setting is looked for by its name or by what people call it, before the products (AG-257).
+  const searching = zone === "store" && !collapsed && query.trim().length > 1;
+  const found = searching
+    ? findSections(
+        groups.flatMap(({ items }) => items),
+        query,
+      )
+    : [];
+  const openFound = (href: string) => {
+    setQuery("");
+    void go(href);
+  };
   // The first group is always open; of the rest, the one of the page on screen (AG-210).
   const here = groups.find((group) => group.items.some((item) => item.match(pathname)))?.title;
   const [opened, setOpened] = useState<string | null>(null);
@@ -190,7 +208,10 @@ export function WebSidebar({
     </Pressable>
   );
   const accountOptions: { icon: IconName; label: string; onPress: () => void }[] = [
-    { icon: "lock", label: "Cambiar contraseña", onPress: () => void go("/forgot-password") },
+    // It belongs to who works in a store; without one, the password is changed by email.
+    seller
+      ? { icon: "userCircle", label: "Mi cuenta", onPress: () => void go("/my-account") }
+      : { icon: "lock", label: "Cambiar contraseña", onPress: () => void go("/forgot-password") },
     ...(seller
       ? [
           {
@@ -302,7 +323,7 @@ export function WebSidebar({
             placeholder="Buscar en Negocio"
             accessibilityLabel="Buscar en Negocio"
             returnKeyType="search"
-            onSubmitEditing={onSubmitSearch}
+            onSubmitEditing={() => (found[0] ? openFound(found[0].href) : searchProducts())}
           />
         </View>
       )}
@@ -311,7 +332,9 @@ export function WebSidebar({
           onPress={() => void go("/(tabs)/more")}
           accessibilityRole="button"
           accessibilityLabel={
-            sellers.length > 1 ? `Tienda ${seller?.name ?? ""}, cambiar de tienda` : "Tu tienda"
+            sellers.length > 1
+              ? `Tienda ${seller?.name ?? ""}, cambiar de tienda${elsewhere ? `, ${elsewhere} avisos sin leer en tus otras tiendas` : ""}`
+              : "Tu tienda"
           }
           style={({ hovered }: { hovered?: boolean }) => [
             styles.store,
@@ -328,12 +351,58 @@ export function WebSidebar({
               {sellers.length > 1 ? " · cambiar" : ""}
             </Text>
           </View>
+          {elsewhere > 0 ? (
+            <View style={styles.badge}>
+              <Text style={styles.badgeText}>{elsewhere > 99 ? "99+" : String(elsewhere)}</Text>
+            </View>
+          ) : null}
           {sellers.length > 1 ? <Icon name="chevronDown" size={16} color={theme.muted} /> : null}
         </Pressable>
       ) : null}
       {/* A new list for each part of the menu, so it always opens at the top. */}
-      <ScrollView key={zone} style={styles.flex} contentContainerStyle={styles.groups}>
-        {groups.map((group, index) => {
+      <ScrollView
+        key={searching ? "search" : zone}
+        style={styles.flex}
+        contentContainerStyle={styles.groups}
+        keyboardShouldPersistTaps="handled"
+      >
+        {searching ? (
+          <View style={styles.group} accessibilityLabel="Resultados de la búsqueda">
+            {[
+              ...found.map((item) => ({ ...item, onPress: () => openFound(item.href) })),
+              ...(hasPermission(member, "products")
+                ? [
+                    {
+                      href: "search",
+                      icon: "search" as const,
+                      label: `Buscar «${query.trim()}» en Productos`,
+                      onPress: searchProducts,
+                    },
+                  ]
+                : []),
+            ].map(({ href, icon, label, onPress }) => (
+              <Pressable
+                key={href}
+                onPress={onPress}
+                accessibilityRole="link"
+                style={({ hovered, pressed }: { hovered?: boolean; pressed: boolean }) => [
+                  styles.item,
+                  isDrawer && styles.itemTouch,
+                  (hovered || pressed) && { backgroundColor: theme.quietSurface },
+                ]}
+              >
+                <Icon name={icon} size={18} color={theme.action} />
+                <Text style={styles.itemText} numberOfLines={2}>
+                  {label}
+                </Text>
+              </Pressable>
+            ))}
+            {!found.length ? (
+              <Text style={[styles.muted, styles.nothing]}>Ninguna sección se llama así.</Text>
+            ) : null}
+          </View>
+        ) : null}
+        {(searching ? [] : groups).map((group, index) => {
           const fixed = index === 0 || collapsed;
           const expanded =
             fixed ||
@@ -636,6 +705,7 @@ const createStyles = (theme: BusinessTheme) =>
     storeName: { color: theme.text, fontSize: 15, fontWeight: "600" },
     muted: { color: theme.muted, fontSize: 12, marginTop: 2 },
     flex: { flex: 1 },
+    nothing: { paddingHorizontal: 10, paddingVertical: 8 },
     groupText: { flex: 1, fontWeight: "600" },
     itemInside: { paddingLeft: 24 },
     groups: { gap: 6, paddingVertical: 6 },

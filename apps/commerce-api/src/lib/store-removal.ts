@@ -11,6 +11,7 @@ import {
 } from "@agestyles/sales-commissions";
 import { catalogRequests } from "./catalog-requests";
 import { deleteOffersWorkflow, deleteSellersWorkflow } from "@mercurjs/core/workflows";
+import { forgetStorePayment } from "./store-payment";
 
 /**
  * Deleting a store from the administration. Only a store that never received an order can be
@@ -147,6 +148,7 @@ export async function deleteStore(scope: Scope, sellerId: string, body: unknown)
 
   // 3. The store itself.
   await deleteSellersWorkflow(scope as MedusaContainer).run({ input: { ids: [sellerId] } });
+  await forgetStorePayment(scope, sellerId);
 
   // 4. Its owner may apply again: the request stayed as sent, for a store that is gone (AG-203).
   const onboarding = scope.resolve<MerchantOnboardingService>(MERCHANT_ONBOARDING_MODULE);

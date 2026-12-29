@@ -1,6 +1,7 @@
 import type { AuthenticatedMedusaRequest, MedusaResponse } from "@medusajs/framework/http";
-import { ContainerRegistrationKeys, Modules, generateJwtToken } from "@medusajs/framework/utils";
+import { ContainerRegistrationKeys, Modules } from "@medusajs/framework/utils";
 import { createHash, randomBytes } from "node:crypto";
+import { businessToken, sessionEnded } from "../../../../lib/business-sessions";
 
 type Grant = {
   actor: "user" | "member";
@@ -8,6 +9,8 @@ type Grant = {
   identity: string;
   version: string;
   proof: string;
+  /** When its password was typed, in seconds; without it, before AG-257. */
+  at?: number;
 };
 const random = () => randomBytes(32).toString("hex");
 const digest = (value: string) => createHash("sha256").update(value).digest("hex");
@@ -50,6 +53,8 @@ async function account(req: AuthenticatedMedusaRequest, g: Grant) {
         : { entity: "seller_member", fields: ["id"], filters: { member_id: g.id } },
     );
   if (!data.length) return null;
+  // Closed from another device in «Mi cuenta» (AG-257).
+  if (await sessionEnded(req.scope, g.identity, g.at)) return null;
   return {
     version,
     changedAt,
@@ -85,6 +90,7 @@ export async function POST(req: AuthenticatedMedusaRequest, res: MedusaResponse)
       identity: c.auth_identity_id,
       version: "",
       proof: digest(proof),
+      at: c.iat,
     };
     const current = await account(req, grant);
     if (!current || current.changedAt > (c.iat + 1) * 1000) return deny();
@@ -109,21 +115,14 @@ export async function POST(req: AuthenticatedMedusaRequest, res: MedusaResponse)
         await cache.invalidate(key);
         return deny();
       }
-      const { http } = req.scope.resolve(ContainerRegistrationKeys.CONFIG_MODULE).projectConfig;
-      const token = generateJwtToken(
-        {
-          actor_type: actor,
-          actor_id: grant.id,
-          auth_identity_id: grant.identity,
-          auth_provider: "emailpass",
-          app_metadata: current.metadata,
-          user_metadata: current.user,
-          mfa_enabled: false,
-          mfa_challenge_completed_at: null,
-          renewed: true,
-        },
-        { secret: http.jwtSecret!, expiresIn: http.jwtExpiresIn, jwtOptions: http.jwtOptions },
-      );
+      const token = businessToken(req.scope, {
+        actor,
+        id: grant.id,
+        identity: grant.identity,
+        metadata: current.metadata,
+        user: current.user,
+        renewed: true,
+      });
       const next = random();
       await cache.set(key, { ...grant, proof: digest(next) }, ttl);
       return res.json({ token, proof: next });

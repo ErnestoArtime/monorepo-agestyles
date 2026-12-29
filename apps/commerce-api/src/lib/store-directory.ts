@@ -4,6 +4,8 @@ import type { DirectoryStore } from "@agestyles/domain/store-directory" with {
   "resolution-mode": "import",
 };
 import type { StoreInfo } from "@agestyles/domain/store-info" with { "resolution-mode": "import" };
+import { CLOSURE_KEY, closureRules } from "./store-closure";
+import { offeredBy, OPTION_FIELDS, type OptionLike } from "./store-fulfillment";
 
 /**
  * AG-80: the public directory of open stores, with the municipality and map point each one
@@ -65,27 +67,21 @@ export async function listPublicDirectory(
     filters: { status: "open" },
     pagination: { take: MAX_STORES },
   });
-  // What the store really offers at checkout, for the ones that never filled in their information.
+  // What the store really offers at checkout decides; its information, only without options.
   const { data: options } = (await query.graph({
     entity: "shipping_option",
-    fields: ["name", "type.code", "seller.id"],
+    fields: [...OPTION_FIELDS, "seller.id"],
     filters: {},
     pagination: { take: MAX_STORES * 4 },
   })) as unknown as {
-    data: { name?: string; type?: { code?: string } | null; seller?: { id?: string } | null }[];
+    data: (OptionLike & { seller?: { id?: string } | null })[];
   };
-  const offers = (sellerId: string, kind: "pickup" | "delivery") =>
-    options.some(
-      (option) =>
-        option.seller?.id === sellerId &&
-        (option.type?.code === kind ||
-          (kind === "pickup" ? /recogida/i : /domicilio/i).test(option.name ?? "")),
-    );
+  const { activeClosure } = await closureRules();
   const { readStoreInfo, storeMunicipality, storeLocation, readSalesMode } = await loadRules();
   return data.map((seller) => {
     const info = readStoreInfo(seller.metadata?.agestyles_info);
-    const { pickup, delivery } = info.fulfillment;
-    const said = pickup || delivery;
+    const { pickup, delivery } =
+      offeredBy(options.filter((option) => option.seller?.id === seller.id)) ?? info.fulfillment;
     return {
       id: seller.id,
       handle: seller.handle ?? null,
@@ -95,9 +91,10 @@ export async function listPublicDirectory(
       banner: seller.banner ?? null,
       municipality: storeMunicipality(info.address),
       location: storeLocation(info.location),
-      pickup: said ? pickup : offers(seller.id, "pickup"),
-      delivery: said ? delivery : offers(seller.id, "delivery"),
+      pickup,
+      delivery,
       sales_mode: readSalesMode(seller.metadata?.agestyles_sales),
+      closure: activeClosure(seller.metadata?.[CLOSURE_KEY]),
       whatsapp: info.whatsapp ?? legacyWhatsapp(seller.metadata),
     };
   });

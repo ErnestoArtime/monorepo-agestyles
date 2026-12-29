@@ -36,6 +36,8 @@ export type CatalogCard = {
   on_sale?: true;
   /** Only sold by WhatsApp: the card opens the product instead of adding it to the cart. */
   catalog_only?: true;
+  /** Every store that sells it is closed for now (AG-257). */
+  store_closed?: true;
   categories: { id: string; name: string }[];
   colors: string[];
   /** Sizes offered (variant-axis attributes named «Talla…»: codifiers of AG-42 or the product's own). */
@@ -74,6 +76,7 @@ type StoreOffer = {
   seller?: { id: string; name: string } | null;
   /** The store takes its orders by WhatsApp: nothing of it goes to the cart (AG-80). */
   catalog_only?: boolean;
+  store_closed?: boolean;
   in_stock?: boolean;
   calculated_price?: {
     calculated_amount: number;
@@ -263,12 +266,14 @@ function offerDetails(productOffers: StoreOffer[], soldOut: boolean, variantsCou
     ...(!soldOut && productOffers.some((offer) => offer.sale) ? { on_sale: true as const } : {}),
     sellers: [...sellers.values()],
     ...(productOffers.every((offer) => offer.catalog_only) ? { catalog_only: true as const } : {}),
+    ...(productOffers.every((offer) => offer.store_closed) ? { store_closed: true as const } : {}),
     offers_count: productOffers.length,
     direct_offer_id:
       !soldOut &&
       variantsCount === 1 &&
       productOffers.length === 1 &&
-      !productOffers[0].catalog_only
+      !productOffers[0].catalog_only &&
+      !productOffers[0].store_closed
         ? productOffers[0].id
         : null,
     ...(soldOut ? { sold_out: true as const } : {}),
@@ -322,6 +327,15 @@ async function buildIndex(
       )
       .map(({ id }) => id),
   );
+  // ESM from a CommonJS build, as in the other files that read the rules of `@agestyles/domain`.
+  const { activeClosure } = (await import("@agestyles/domain/store-closure")) as unknown as {
+    activeClosure(stored: unknown): object | null;
+  };
+  const closed = new Set(
+    sellers
+      .filter(({ metadata }) => activeClosure(metadata?.agestyles_closure))
+      .map(({ id }) => id),
+  );
   const available = new Map<string, StoreOffer[]>();
   const exhausted = new Map<string, StoreOffer[]>();
   for (const offer of offers) {
@@ -346,6 +360,7 @@ async function buildIndex(
       seller_id: offer.seller_id,
       seller: offer.seller ? { id: offer.seller.id, name: offer.seller.name } : null,
       catalog_only: catalogOnly.has(offer.seller_id),
+      store_closed: closed.has(offer.seller_id),
       calculated_price: offer.calculated_price,
       prices: offer.prices?.filter((price) => !price.min_quantity).slice(0, 1),
       ...(applied

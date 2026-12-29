@@ -104,8 +104,11 @@ function Shell() {
       <Stack.Screen name="product-photos" options={{ title: "Productos desde fotos" }} />
       <Stack.Screen name="store-home" options={{ title: "Portada" }} />
       <Stack.Screen name="store-info" options={{ title: "Información de la tienda" }} />
+      <Stack.Screen name="store-delivery" options={{ title: "Entrega y recogida" }} />
+      <Stack.Screen name="store-payment" options={{ title: "Cómo te pagan" }} />
+      <Stack.Screen name="store-closure" options={{ title: "Vacaciones y cierre" }} />
       <Stack.Screen name="store-setup" options={{ title: "Primeros pasos" }} />
-      <Stack.Screen name="store-profile" options={{ title: "Logo y descripción" }} />
+      <Stack.Screen name="store-profile" options={{ title: "Nombre, logo y descripción" }} />
       <Stack.Screen name="store-sections" options={{ title: "Secciones" }} />
       <Stack.Screen name="store-template" options={{ title: "Diseño" }} />
       <Stack.Screen name="store-subdomain" options={{ title: "Dirección web" }} />
@@ -113,6 +116,7 @@ function Shell() {
       <Stack.Screen name="agent-sale" options={{ title: "Nuevo pedido manual" }} />
       <Stack.Screen name="pending-sales" options={{ title: "Ventas por enviar" }} />
       <Stack.Screen name="notifications" options={{ title: "Notificaciones" }} />
+      <Stack.Screen name="my-account" options={{ title: "Mi cuenta" }} />
       <Stack.Screen name="settings" options={{ title: "Ajustes de la app" }} />
       <Stack.Screen name="notification-preferences" options={{ title: "Preferencias de avisos" }} />
       <Stack.Screen

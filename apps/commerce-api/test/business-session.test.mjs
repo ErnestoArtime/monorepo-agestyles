@@ -1,7 +1,9 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { Modules, ContainerRegistrationKeys } from "@medusajs/framework/utils";
-import { POST } from "../src/api/business-session/[actor]/[action]/route.ts";
+import "./fixtures/relative-ts.mjs";
+
+const { POST } = await import("../src/api/business-session/[actor]/[action]/route.ts");
 
 function fixture(actor) {
   const store = new Map();
@@ -66,9 +68,19 @@ function fixture(actor) {
     };
     return POST(req, res);
   };
-  return { call, account };
+  return { call, account, store };
 }
 for (const actor of ["member", "user"]) {
+  test(actor + " loses its remembered devices when they are closed from another one", async () => {
+    const { call, store } = fixture(actor);
+    const { data } = await call("start");
+    store.set("negocio-session-cut:identity", { at: Date.now() / 1000 + 60 });
+    assert.equal((await call("renew", data)).status, 401);
+    const late = await call("start", {}, { iat: Date.now() / 1000 });
+    assert.equal(late.status, 401, "nor remembers a session of before");
+    store.delete("negocio-session-cut:identity");
+    assert.equal((await call("renew", data)).status, 401, "the device was forgotten");
+  });
   test(
     actor + " only grants a device session after a fresh password login for this actor",
     async () => {

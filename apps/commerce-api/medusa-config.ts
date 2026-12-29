@@ -215,6 +215,7 @@ module.exports = withMercur({
     { resolve: "./src/modules/catalog-requests" },
     { resolve: "./src/modules/store-customers" },
     { resolve: "./src/modules/product-costs" },
+    { resolve: "./src/modules/store-payment" },
     { resolve: "../../packages/quotations" },
     { resolve: "../../packages/catalog-pim" },
     { resolve: "../../packages/manual-payments" },

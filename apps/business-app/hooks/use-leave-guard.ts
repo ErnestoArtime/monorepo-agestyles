@@ -14,6 +14,7 @@ const ask = (dialog: ReturnType<typeof useDialog>) =>
     message: "Los cambios de esta pantalla todavía no están guardados.",
     confirmLabel: "Salir sin guardar",
     cancelLabel: "Seguir editando",
+    highlightCancel: true,
   });
 
 /**

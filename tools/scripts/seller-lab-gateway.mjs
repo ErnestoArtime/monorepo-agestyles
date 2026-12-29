@@ -113,6 +113,13 @@ const rules = [
     "GET POST",
     /^\/vendor\/agestyles\/(store-home|store-sections|store-info|category-requests|delivery|home-delivery|sales-mode|coupons|referrals|store-template|subdomain|currency|cup-prices)$/,
   ],
+  // «Cómo te pagan» (AG-257): only who runs the store, checked by the API.
+  ["GET POST", /^\/vendor\/agestyles\/payment-details$/],
+  // «Cerrada por ahora» (AG-257).
+  ["GET POST", /^\/vendor\/agestyles\/store-closure$/],
+  // «Mi cuenta» (AG-257); the two that ask for the password count as sign-in attempts below.
+  ["POST", /^\/vendor\/agestyles\/my-account(\/(password|sessions))?$/],
+  ["POST", /^\/vendor\/agestyles\/store-name$/],
   // «Trae tu catálogo» (AG-223): the request, its files one by one, and the conversation.
   ["GET POST", /^\/vendor\/agestyles\/catalog-requests$/],
   ["POST", CATALOG_UPLOAD],
@@ -194,6 +201,8 @@ const rules = [
   // Notifications of the selected store (AG-19); authorization is enforced by the API.
   ["GET", /^\/vendor\/agestyles\/notifications$/],
   ["POST", /^\/vendor\/agestyles\/notifications\/read$/],
+  // How many each store of the person has unread (AG-257).
+  ["GET", /^\/vendor\/agestyles\/notifications\/unread$/],
   ["POST", /^\/vendor\/agestyles\/devices$/],
   ["DELETE", /^\/vendor\/agestyles\/devices\/adevice_[a-z0-9]+$/i],
   ["GET POST", /^\/vendor\/agestyles\/notification-preferences$/],
@@ -290,7 +299,11 @@ createServer({ requestTimeout: 300_000, headersTimeout: 10_000 }, (incoming, out
     });
   }
 
-  if (path === "/auth/member/emailpass" || path === "/auth/customer/emailpass") {
+  if (
+    path === "/auth/member/emailpass" ||
+    path === "/auth/customer/emailpass" ||
+    /^\/vendor\/agestyles\/my-account\/(password|sessions)$/.test(path)
+  ) {
     const attempts = authAttempts.get(client) ?? 0;
     if (attempts >= 8) {
       logFailedLogin(client, path, 429);

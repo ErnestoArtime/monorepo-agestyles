@@ -122,6 +122,7 @@ assert.deepEqual(EVENT_CODES.filter(eventAllowsEmail), [
   "order_placed",
   "order_canceled",
   "payment_rejected",
+  "seller_payment_details_changed",
 ]);
 assert.deepEqual(
   resolveDeliveryChannels(EVENTS.order_dispatched, [
@@ -545,8 +546,22 @@ console.log("notifications expo client: ok");
     RECIPIENT_TYPES: types,
   } = await import("../src/rules.ts");
   assert.ok(types.includes("user"));
+  // AG-257: nobody turns off the warning that the accounts of the store changed.
+  const { resolveDeliveryChannels: channels } = await import("../src/rules.ts");
+  assert.deepEqual(
+    channels(events.seller_payment_details_changed, [
+      { group: "account", channel: "push", enabled: false },
+      { group: "account", channel: "email", enabled: false },
+    ]),
+    ["push", "email"],
+  );
+  assert.match(
+    render("seller_payment_details_changed", { store: "Bodega", by: "Ana" }).body,
+    /^Ana cambió las formas de cobro de Bodega/,
+  );
   for (const code of [
     "admin_store_registered",
+    "admin_store_renamed",
     "admin_product_review",
     "admin_payment_proof",
     "admin_category_request",

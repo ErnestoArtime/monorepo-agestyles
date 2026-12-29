@@ -13,6 +13,7 @@ import { useAdmin } from "../../context/admin-context";
 import { useBusinessTheme } from "../../hooks/use-business-theme";
 import { storeSections } from "../../lib/sections";
 import { memberDisplayName, memberRoleLabel } from "../../lib/roles";
+import { useStoreUnread } from "../../hooks/use-store-unread";
 import { usePlan } from "../../hooks/use-plan";
 import { useSalesQueue } from "../../context/sales-queue";
 
@@ -34,10 +35,12 @@ const SECTION_DETAIL: Record<string, string> = {
   "/commissions": "Gestores de venta, ventas registradas, saldo y retiros.",
   "/store-coupons": "Códigos de descuento para los productos de tu tienda.",
   "/store-setup": "Qué te falta para empezar a vender.",
-  "/store-info": "Recogida o envío, contacto, dirección, horario y redes.",
-  "/store-delivery": "Cuánto cobra tu tienda por llevar los pedidos.",
+  "/store-info": "Contacto, dirección, horario y redes.",
+  "/store-delivery": "Si se recoge en tu tienda, si llevas pedidos y cuánto cobras.",
+  "/store-closure": "Deja de recibir pedidos unos días, con fecha de vuelta y mensaje.",
+  "/store-payment": "Efectivo y las cuentas que ve quien ya te ha comprado.",
   "/store-currency": "La tasa con la que tu tienda muestra y cobra en CUP.",
-  "/store-profile": "Logo, portada y descripción que ven los compradores.",
+  "/store-profile": "Cómo se llama tu tienda y cómo la ven los compradores.",
   "/store-template": "Estructura, color, tarjetas y cabecera de tu página.",
   "/store-home": "Carrusel y productos destacados de tu página.",
   "/store-sections": "Agrupa tus productos en tu página de la Tienda.",
@@ -59,6 +62,7 @@ export default function MoreScreen() {
   const { seller, sellers, member, request, selectSeller, logout, loading } = useBusiness();
   const { confirmLeaving } = useSalesQueue();
   const unread = useOptionalNotifications()?.unreadCount ?? 0;
+  const storeUnread = useStoreUnread().unread;
   const { admin } = useAdmin();
   const [purchasesSeller, setPurchasesSeller] = useState<string | null>(null);
   useEffect(() => {
@@ -153,6 +157,9 @@ export default function MoreScreen() {
                     {item.handle ? `@${item.handle}` : "Tienda AgeStyles"}
                   </Text>
                 </View>
+                {storeUnread[item.id] ? (
+                  <Text style={styles.unread}>{storeUnread[item.id]} sin leer</Text>
+                ) : null}
                 <Icon name="chevronRight" color={theme.muted} size={20} />
               </Pressable>
             ))}
@@ -222,6 +229,7 @@ export default function MoreScreen() {
           icon="userCircle"
           title={memberDisplayName(member)}
           detail={[member?.member?.email, role].filter(Boolean).join(" · ")}
+          action={() => router.push("/my-account")}
         />
         <Row
           icon="settings"
@@ -269,5 +277,6 @@ const createStyles = (theme: ReturnType<typeof useBusinessTheme>) =>
       borderBottomWidth: StyleSheet.hairlineWidth,
     },
     choiceTitle: { color: theme.text, fontSize: 14, fontWeight: "500" },
+    unread: { color: theme.action, fontSize: 13, fontWeight: "600" },
     choiceSub: { color: theme.muted, fontSize: 12, marginTop: 3 },
   });
