@@ -13,6 +13,7 @@ import {
 } from "../../../../../../../../lib/codifier-rules";
 import {
   attributeUsage,
+  type CodifierKind,
   codifierList,
   guarded,
   invalid,
@@ -20,7 +21,7 @@ import {
   requireAdministrator,
 } from "../../../../../../../../lib/codifiers";
 
-async function valueOf(req: AuthenticatedMedusaRequest<unknown>, kinds: ("size" | "brand")[]) {
+async function valueOf(req: AuthenticatedMedusaRequest<unknown>, kinds: CodifierKind[]) {
   requireAdministrator(req);
   const list = await codifierList(req.scope, req.params.id, kinds);
   const value = list.values.find(({ id }) => id === req.params.value_id);
@@ -31,7 +32,7 @@ async function valueOf(req: AuthenticatedMedusaRequest<unknown>, kinds: ("size" 
 }
 
 /**
- * Renames a size that no product uses (AG-243). The name of a size is the value of an option in
+ * Renames a size or a colour that no product uses (AG-243). The name of a size is the value of an option in
  * the variants: Medusa replaces that value by another one instead of renaming it, and refuses when
  * a product has it. Brands have no option and are renamed through Mercur's own route.
  */
@@ -39,19 +40,20 @@ export async function POST(
   req: AuthenticatedMedusaRequest<{ name?: unknown }>,
   res: MedusaResponse,
 ) {
-  const { list, value, count } = await valueOf(req, ["size"]);
+  const { list, value, count } = await valueOf(req, ["size", "color"]);
   const name = cleanName(req.body?.name);
-  const problem = sizeNameProblem(name);
+  const color = list.metadata?.agestyles_codifier === "color";
+  const problem = color && !name ? "Escribe el nombre del color." : sizeNameProblem(name);
   if (problem) invalid(problem);
   if (name !== value.name) {
-    if (count) refuse(inUseMessage(count, "la", "cambiar su nombre"));
+    if (count) refuse(inUseMessage(count, color ? "lo" : "la", "cambiar su nombre"));
     const handle = toHandle(name);
     if (
       list.values.some(
         (other) => other.id !== value.id && (sameName(other.name, name) || other.handle === handle),
       )
     )
-      invalid("Esa talla ya está en la lista.");
+      invalid(color ? "Ese color ya está en la lista." : "Esa talla ya está en la lista.");
     // Mercur's plain update leaves the size pointing at the option value it has just removed. This
     // one creates the new value and points at it; the second call takes the old one out.
     await upsertProductAttributeValuesWorkflow(req.scope).run({
@@ -66,10 +68,11 @@ export async function POST(
   res.json({ id: value.id, name });
 }
 
-/** Deletes a size or a brand that no product uses. */
+/** Deletes a size, a brand or a colour that no product uses. */
 export async function DELETE(req: AuthenticatedMedusaRequest, res: MedusaResponse) {
-  const { value, count } = await valueOf(req, ["size", "brand"]);
-  if (count) refuse(inUseMessage(count, "la"));
+  const { list, value, count } = await valueOf(req, ["size", "brand", "color"]);
+  const article = list.metadata?.agestyles_codifier === "color" ? "lo" : "la";
+  if (count) refuse(inUseMessage(count, article));
   await guarded(() =>
     deleteProductAttributeValuesWorkflow(req.scope).run({ input: { ids: [value.id] } }),
   );

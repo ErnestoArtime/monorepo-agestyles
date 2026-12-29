@@ -9,6 +9,7 @@ type Sql = {
 const database = (scope: MedusaContainer) =>
   scope.resolve(ContainerRegistrationKeys.PG_CONNECTION) as unknown as Sql;
 
+export type CodifierKind = "size" | "brand" | "color";
 export type CodifierList = {
   id: string;
   name: string;
@@ -33,7 +34,7 @@ export const invalid = (message: string): never => {
 export async function codifierList(
   scope: MedusaContainer,
   id: string,
-  kinds: ("size" | "brand")[],
+  kinds: CodifierKind[],
 ): Promise<CodifierList> {
   const { data } = await scope.resolve(ContainerRegistrationKeys.QUERY).graph({
     entity: "product_attribute",
@@ -44,7 +45,7 @@ export async function codifierList(
   if (
     !list ||
     list.product_id ||
-    !kinds.includes(list.metadata?.agestyles_codifier as "size" | "brand")
+    !kinds.includes(list.metadata?.agestyles_codifier as CodifierKind)
   )
     throw new MedusaError(MedusaError.Types.NOT_FOUND, "Esa lista ya no está en Codificadores.");
   return list;

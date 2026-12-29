@@ -42,3 +42,14 @@ test("the usual colours are offered before the list exists; what was turned off 
   assert.equal(colors.filter((name) => name === "Multicolor").length, 1);
   assert.equal(colors.at(-1), "Fucsia");
 });
+
+test("a list prepared by the administration decides the names and the order (AG-254)", () => {
+  const values = [
+    { id: "2", name: "Azul", rank: 1 },
+    { id: "1", name: "Burdeos", rank: 0 },
+    { id: "3", name: "Black", rank: 2 },
+    { id: "4", name: "Negro", rank: 3, is_active: false },
+  ];
+  const list = { id: "l", name: "Color", values, metadata: { agestyles_colors_ready: true } };
+  assert.deepEqual(offeredColors(list), ["Burdeos", "Azul"]);
+});

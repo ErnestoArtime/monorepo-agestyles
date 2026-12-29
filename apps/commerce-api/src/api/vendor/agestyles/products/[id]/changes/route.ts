@@ -23,6 +23,7 @@ import {
   type LifecycleAction,
 } from "../../../../../../lib/product-lifecycle-rules";
 import { dropVacatedValues } from "../../../../../../lib/product-option-values";
+import { assertNotWithdrawn } from "../../../../../../lib/product-withdrawal";
 import { colorPhotos, colorPhotosChange } from "../../../../../../lib/product-photo-colors";
 import { offersOf, stockActor, withRetiredStock } from "../../../../../../lib/retired-stock";
 import { retiredMovements } from "../../../../../../lib/retired-stock-rules";
@@ -468,6 +469,7 @@ async function save(req: ProductRequest): Promise<{ status: number; body: object
   const productId = req.params.id;
   const current = await readProduct(query, productId);
   if (!current) throw new MedusaError(MedusaError.Types.NOT_FOUND, "Producto no encontrado.");
+  if (publish) assertNotWithdrawn(current.metadata);
   const access = await productAccess(req.scope, sellerId, memberId, productId);
   if (costs?.length && !(await seesCosts(req.scope, sellerId, memberId))) {
     throw new MedusaError(

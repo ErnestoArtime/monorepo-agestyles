@@ -201,7 +201,7 @@ type Option = {
 export const isHomeDelivery = (option: Pick<Option, "name" | "type">) =>
   option.type?.code === "delivery" || option.name === "Entrega a domicilio";
 
-async function deliveryOptions(scope: Scope): Promise<Option[]> {
+async function deliveryOptions(scope: Scope, sellerId?: string): Promise<Option[]> {
   const { data } = await graph(scope).graph({
     entity: "shipping_option",
     fields: [
@@ -216,7 +216,19 @@ async function deliveryOptions(scope: Scope): Promise<Option[]> {
       "service_zone.fulfillment_set.location.id",
     ],
   });
-  return (data as Option[]).filter(isHomeDelivery);
+  const options = (data as Option[]).filter(isHomeDelivery);
+  if (!sellerId) return options;
+  const { data: links } = await graph(scope).graph({
+    entity: "stock_location_seller",
+    fields: ["stock_location_id"],
+    filters: { seller_id: sellerId },
+  });
+  const own = new Set(
+    (links as { stock_location_id: string }[]).map((row) => row.stock_location_id),
+  );
+  return options.filter((option) =>
+    own.has(option.service_zone?.fulfillment_set?.location?.id ?? ""),
+  );
 }
 
 export async function deliveryOptionsStatus(scope: Scope) {
@@ -228,10 +240,14 @@ export async function deliveryOptionsStatus(scope: Scope) {
 /**
  * `apply` makes every home delivery option follow the delivery rules, remembering its fixed
  * price (used while the mode is «fixed»). `restore` returns them to that flat price. Pickup
- * options are never touched. Safe to repeat, e.g. after a new store joins.
+ * options are never touched. Safe to repeat. `sellerId` limits it to one store.
  */
-export async function switchDeliveryOptions(scope: Scope, action: "apply" | "restore") {
-  const options = await deliveryOptions(scope);
+export async function switchDeliveryOptions(
+  scope: Scope,
+  action: "apply" | "restore",
+  sellerId?: string,
+) {
+  const options = await deliveryOptions(scope, sellerId);
   const link = scope.resolve(ContainerRegistrationKeys.LINK) as unknown as {
     create(input: unknown): Promise<unknown>;
   };
@@ -294,6 +310,12 @@ export async function switchDeliveryOptions(scope: Scope, action: "apply" | "res
     changed += 1;
   }
   return { changed, skipped, ...(await deliveryOptionsStatus(scope)) };
+}
+
+/** A store that opens gets the common tariff without anybody applying it again (AG-254). */
+export async function applyCommonTariff(scope: Scope, sellerId: string) {
+  if ((await readDeliverySettings(scope)).mode === "fixed") return null;
+  return switchDeliveryOptions(scope, "apply", sellerId);
 }
 
 export type { DeliveryQuote };

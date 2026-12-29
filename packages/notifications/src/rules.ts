@@ -334,6 +334,32 @@ export const EVENTS = {
             target: { screen: "products" },
           },
   },
+  /** The administration took one of its products off sale, or put it back (AG-254). */
+  seller_product_withdrawn: {
+    recipient: "member",
+    group: "catalog",
+    audience: "managers",
+    channels: ["push"],
+    render: (p) => ({
+      title: "Producto retirado de la venta",
+      body: `AgeStyles ha retirado ${quoted(p.product)}.${text(p.reason) ? ` Motivo: ${text(p.reason)}` : ""}`,
+      target: { screen: "products" },
+    }),
+  },
+  seller_product_restored: {
+    recipient: "member",
+    group: "catalog",
+    audience: "managers",
+    channels: ["push"],
+    render: (p) => ({
+      title: text(p.published) === "published" ? "Producto a la venta" : "Ya puedes publicarlo",
+      body:
+        text(p.published) === "published"
+          ? `AgeStyles ha vuelto a publicar ${quoted(p.product)}.`
+          : `AgeStyles ya no retiene ${quoted(p.product)}: puedes publicarlo cuando quieras.`,
+      target: { screen: "products" },
+    }),
+  },
   seller_subdomain_resolved: {
     recipient: "member",
     group: "catalog",

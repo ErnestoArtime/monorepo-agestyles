@@ -58,10 +58,17 @@ export function pickColorList(lists: ColorList[]): ColorList | null {
   );
 }
 
+/** The administration prepared the list in Codificadores (AG-254): its names and order are final. */
+export const COLORS_READY = "agestyles_colors_ready";
+
 /** What a store can choose: the list and the usual ones, without those turned off. */
 export function offeredColors(list: ColorList | null): string[] {
   if (list?.is_active === false) return [];
   const values = [...(list?.values ?? [])].sort((a, b) => (a.rank ?? 0) - (b.rank ?? 0));
+  if (list?.metadata?.[COLORS_READY])
+    return values
+      .filter(({ name, is_active }) => is_active !== false && !SEEDED.has(colorKey(name)))
+      .map(({ name }) => name);
   return [
     ...DEFAULT_COLORS.filter((name) => {
       const value = values.find((row) => colorKey(row.name) === colorKey(name));

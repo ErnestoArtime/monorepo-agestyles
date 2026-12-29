@@ -14,6 +14,7 @@ export type Attribute = {
   id: string;
   name: string;
   type: string;
+  rank?: number | null;
   is_active?: boolean;
   is_variant_axis?: boolean;
   product_id?: string | null;
@@ -23,7 +24,7 @@ export type Attribute = {
 
 export const CODIFIER_KEY = "agestyles_codifier";
 export const ATTRIBUTE_FIELDS =
-  "id,name,type,is_active,is_variant_axis,is_filterable,product_id,metadata,*values";
+  "id,name,type,rank,is_active,is_variant_axis,is_filterable,product_id,metadata,*values";
 
 /** Size types of the old catalog (Codificadores → Tallas), with their preset sizes. */
 export const SIZE_PRESETS: { type: string; name: string; values: string[] }[] = [
@@ -47,6 +48,12 @@ export const isSizeAttribute = (attribute: Attribute) =>
   isGlobal(attribute) && attribute.metadata?.[CODIFIER_KEY] === "size";
 export const isBrandAttribute = (attribute: Attribute) =>
   isGlobal(attribute) && attribute.metadata?.[CODIFIER_KEY] === "brand";
+
+export const isColorAttribute = (attribute: Attribute) =>
+  isGlobal(attribute) && attribute.metadata?.[CODIFIER_KEY] === "color";
+/** The order the administration gave the types of size (AG-254). */
+export const byRank = (a: Attribute, b: Attribute) =>
+  (a.rank ?? 0) - (b.rank ?? 0) || a.name.localeCompare(b.name, "es");
 
 export const activeValues = (attribute: Attribute) =>
   [...(attribute.values ?? [])]
