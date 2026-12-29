@@ -8,7 +8,7 @@ import {
 } from "../../lib/admin-choices";
 import { mediaVariant } from "@agestyles/api-client/media";
 import { useNotice } from "../../hooks/use-notice";
-import { Icon, type IconName } from "@agestyles/icons";
+import { Icon } from "@agestyles/icons";
 import {
   AppSwitch,
   BottomSheet,
@@ -33,8 +33,9 @@ import {
 } from "react-native";
 import { ALL_PRESET_BRANDS } from "../../lib/brand-presets";
 import { CategoryPicker, categoryPath, type CategoryNode } from "../../components/category-picker";
+import { Action, askRemoval, RenameField } from "../../components/codifier-actions";
 import { FamiliesTab } from "../../components/families-tab";
-import { OperationList, Row, Section } from "../../components/operation-list";
+import { OperationList, Section } from "../../components/operation-list";
 import { useAdmin } from "../../context/admin-context";
 import { useBusinessTheme } from "../../hooks/use-business-theme";
 import { adminError } from "../../lib/admin";
@@ -46,6 +47,7 @@ import {
   isSizeAttribute,
   SIZE_PRESETS,
   sortedValues,
+  usedText,
   type Attribute,
   type AttributeValue,
 } from "../../lib/codifiers";
@@ -79,7 +81,7 @@ function message(cause: unknown, fallback: string) {
 /**
  * Administración → «Codificadores» (AG-42), as in the old catalog: categories and
  * subcategories (Medusa product categories), sizes by type and brands (Mercur global
- * attributes). Sizes and brands are deactivated instead of deleted, so products keep them.
+ * attributes). What a product uses is deactivated instead of deleted, so products keep it (AG-243).
  */
 export default function CodifiersScreen() {
   const theme = useBusinessTheme();
@@ -167,12 +169,19 @@ export default function CodifiersScreen() {
   );
 }
 
+/** Products that use a list of Codificadores and each of its values. */
+type Usage = { products: number; values: Record<string, number> };
+
 type TabProps = {
   onDone: (notice: string) => Promise<void>;
   onFail: (cause: unknown, fallback: string) => void;
 };
 
 // Categorías ------------------------------------------------------------------
+
+/** Our routes for a list or one of its values: they check that no product uses it. */
+const codifierPath = (attribute: Attribute, value?: AttributeValue) =>
+  `/admin/agestyles/codifiers/attributes/${attribute.id}${value ? `/values/${value.id}` : ""}`;
 
 const plain = (text: string) => text.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 const productCount = (count: number) => `${count} ${count === 1 ? "producto" : "productos"}`;
@@ -624,6 +633,13 @@ function SizesTab({ attributes, onDone, onFail }: TabProps & { attributes: Attri
   const [formError, setFormError] = useState("");
   const dialog = useDialog();
   const current = attributes.find((attribute) => attribute.id === managing) ?? null;
+  /** The type whose options are open, and the size being edited inside the list of its type. */
+  const [optionsOf, setOptionsOf] = useState<string | null>(null);
+  const [sizeId, setSizeId] = useState<string | null>(null);
+  const [usage, setUsage] = useState<Usage | null>(null);
+  const type = attributes.find((attribute) => attribute.id === optionsOf) ?? null;
+  const size = current?.values?.find((value) => value.id === sizeId) ?? null;
+  const sizeUse = size && usage ? (usage.values[size.id] ?? 0) : null;
   const missing = SIZE_PRESETS.filter(
     (preset) =>
       !attributes.some(
@@ -644,7 +660,8 @@ function SizesTab({ attributes, onDone, onFail }: TabProps & { attributes: Attri
   async function create(name: string, sizeType: string, values: string[]) {
     await adminRequest("/admin/product-attributes", "POST", {
       name,
-      handle: `talla-${handleFrom(sizeType)}`,
+      // Handles are unique, and a type keeps its own after being renamed.
+      handle: `talla-${handleFrom(sizeType)}-${Date.now().toString(36)}`,
       // Mercur only treats multi-select attributes as variant axes (one variant per size).
       type: "multi_select",
       is_variant_axis: true,
@@ -716,6 +733,90 @@ function SizesTab({ attributes, onDone, onFail }: TabProps & { attributes: Attri
     }
   }
 
+  /** Counted only when something is going to be edited, not to see the list. */
+  async function loadUsage(attribute: Attribute) {
+    setUsage(null);
+    try {
+      setUsage(await adminRequest<Usage>(codifierPath(attribute)));
+    } catch (cause) {
+      setSizeId(null);
+      setOptionsOf(null);
+      onFail(cause, "No se pudo comprobar qué productos la usan.");
+    }
+  }
+
+  async function change(run: () => Promise<unknown>, notice: string, failure: string) {
+    setBusy("change");
+    try {
+      await run();
+      setSizeId(null);
+      setOptionsOf(null);
+      await onDone(notice);
+    } catch (cause) {
+      onFail(cause, failure);
+    } finally {
+      setBusy("");
+    }
+  }
+
+  async function toggleType(attribute: Attribute, confirmed = false) {
+    const active = attribute.is_active !== false;
+    if (
+      active &&
+      !confirmed &&
+      !(await dialog.confirm({
+        tone: "warning",
+        icon: "eyeOff",
+        title: `¿Dejar de ofrecer «${attribute.name}»?`,
+        message:
+          "Las tiendas no podrán elegirlo en productos nuevos. Los que ya lo usan lo conservan, sin poder añadir más tallas.",
+        confirmLabel: "Dejar de ofrecerlo",
+      }))
+    )
+      return;
+    await change(
+      () =>
+        adminRequest(`/admin/product-attributes/${attribute.id}`, "POST", { is_active: !active }),
+      active
+        ? `«${attribute.name}» deja de ofrecerse.`
+        : `«${attribute.name}» se vuelve a ofrecer.`,
+      "No se pudo cambiar el tipo de talla.",
+    );
+  }
+
+  async function removeType(attribute: Attribute) {
+    if (!usage) return;
+    const answer = await askRemoval(dialog, {
+      name: attribute.name,
+      count: usage.products,
+      article: "lo",
+      active: attribute.is_active !== false,
+      message: "No lo usa ningún producto. Se eliminará con todas sus tallas.",
+    });
+    if (answer === "deactivate") await toggleType(attribute, true);
+    if (answer === "delete")
+      await change(
+        () => adminRequest(codifierPath(attribute), "DELETE"),
+        `«${attribute.name}» eliminado.`,
+        "No se pudo eliminar el tipo de talla.",
+      );
+  }
+
+  async function removeSize(attribute: Attribute, value: AttributeValue) {
+    const answer = await askRemoval(dialog, {
+      name: value.name,
+      count: 0,
+      article: "la",
+      active: value.is_active !== false,
+    });
+    if (answer === "delete")
+      await change(
+        () => adminRequest(codifierPath(attribute, value), "DELETE"),
+        `Talla ${value.name} eliminada.`,
+        "No se pudo eliminar la talla.",
+      );
+  }
+
   async function toggleValue(attribute: Attribute, value: AttributeValue) {
     if (value.is_active !== false) {
       const accepted = await dialog.confirm({
@@ -775,22 +876,139 @@ function SizesTab({ attributes, onDone, onFail }: TabProps & { attributes: Attri
           const values = sortedValues(attribute);
           const active = values.filter((value) => value.is_active !== false);
           return (
-            <Row
-              key={attribute.id}
-              title={attribute.name}
-              detail={`${active.map((value) => value.name).join(" · ") || "Sin tallas"}${
-                active.length < values.length
-                  ? ` · ${values.length - active.length} sin ofrecer`
-                  : ""
-              }`}
-              action={() => setManaging(attribute.id)}
-            />
+            <View key={attribute.id} style={styles.treeRow}>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={`${attribute.name}: ver sus tallas`}
+                onPress={() => {
+                  setSizeId(null);
+                  setManaging(attribute.id);
+                }}
+                style={({ pressed }) => [
+                  styles.treeMain,
+                  styles.rowStart,
+                  pressed && styles.pressed,
+                ]}
+              >
+                <View style={styles.treeCopy}>
+                  <Text style={[styles.rowTitle, attribute.is_active === false && styles.off]}>
+                    {attribute.name}
+                  </Text>
+                  <Text style={styles.muted}>
+                    {`${active.map((value) => value.name).join(" · ") || "Sin tallas"}${
+                      active.length < values.length
+                        ? ` · ${values.length - active.length} sin ofrecer`
+                        : ""
+                    }`}
+                  </Text>
+                  {attribute.is_active === false ? (
+                    <View style={styles.inline}>
+                      <StatusBadge label="Sin ofrecer" tone="neutral" />
+                    </View>
+                  ) : null}
+                </View>
+              </Pressable>
+              <Tool
+                icon="more"
+                label={`${attribute.name}: cambiar el nombre o eliminar`}
+                onPress={() => {
+                  setOptionsOf(attribute.id);
+                  void loadUsage(attribute);
+                }}
+              />
+            </View>
           );
         })}
       </Section>
 
-      <BottomSheet visible={!!current} onClose={() => setManaging(null)} title={current?.name}>
-        {current ? (
+      <BottomSheet visible={!!type} onClose={() => setOptionsOf(null)} title={type?.name}>
+        {type ? (
+          <>
+            <Text style={styles.muted}>
+              {usage ? `${usedText(usage.products, "lo")}.` : "Comprobando qué productos lo usan…"}
+              {usage?.products ? " Si cambias el nombre, también cambia en ellos." : ""}
+            </Text>
+            <RenameField
+              key={type.id}
+              name={type.name}
+              busy={busy === "change"}
+              onSave={(name) =>
+                void change(
+                  () => adminRequest(codifierPath(type), "POST", { name }),
+                  `Ahora se llama «${name}».`,
+                  "No se pudo cambiar el nombre.",
+                )
+              }
+            />
+            <View>
+              <Action
+                icon={type.is_active === false ? "eye" : "eyeOff"}
+                label={type.is_active === false ? "Volver a ofrecerlo" : "Dejar de ofrecerlo"}
+                onPress={() => void toggleType(type)}
+              />
+              {usage ? (
+                <Action
+                  icon="trash"
+                  label="Eliminar tipo de talla"
+                  danger
+                  onPress={() => void removeType(type)}
+                />
+              ) : null}
+            </View>
+          </>
+        ) : null}
+      </BottomSheet>
+
+      <BottomSheet
+        visible={!!current}
+        onClose={() => (size ? setSizeId(null) : setManaging(null))}
+        title={size ? `${current?.name}: ${size.name}` : current?.name}
+      >
+        {current && size ? (
+          <>
+            <Text style={styles.muted}>
+              {sizeUse === null
+                ? "Comprobando qué productos la usan…"
+                : sizeUse
+                  ? `${usedText(sizeUse, "la")}. Su nombre está en variantes que ya se venden, así que no se puede cambiar ni eliminar. Puedes añadir otra talla y dejar de ofrecer esta.`
+                  : `${usedText(0, "la")}.`}
+            </Text>
+            {sizeUse === 0 ? (
+              <RenameField
+                key={size.id}
+                name={size.name}
+                busy={busy === "change"}
+                onSave={(name) =>
+                  void change(
+                    () => adminRequest(codifierPath(current, size), "POST", { name }),
+                    `La talla ${size.name} ahora es ${name}.`,
+                    "No se pudo cambiar el nombre.",
+                  )
+                }
+              />
+            ) : null}
+            <View>
+              <Action
+                icon={size.is_active === false ? "eye" : "eyeOff"}
+                label={size.is_active === false ? "Volver a ofrecerla" : "Dejar de ofrecerla"}
+                onPress={() => void toggleValue(current, size)}
+              />
+              {sizeUse === 0 ? (
+                <Action
+                  icon="trash"
+                  label="Eliminar talla"
+                  danger
+                  onPress={() => void removeSize(current, size)}
+                />
+              ) : null}
+              <Action
+                icon="arrowLeft"
+                label="Volver a las tallas"
+                onPress={() => setSizeId(null)}
+              />
+            </View>
+          </>
+        ) : current ? (
           <>
             <View style={styles.sheetList}>
               {sortedValues(current).map((value) => (
@@ -804,6 +1022,14 @@ function SizesTab({ attributes, onDone, onFail }: TabProps & { attributes: Attri
                   >
                     {value.name}
                   </Text>
+                  <Tool
+                    icon="more"
+                    label={`Talla ${value.name}: cambiar el nombre o eliminar`}
+                    onPress={() => {
+                      setSizeId(value.id);
+                      void loadUsage(current);
+                    }}
+                  />
                   <AppSwitch
                     value={value.is_active !== false}
                     onValueChange={() => void toggleValue(current, value)}
@@ -1028,10 +1254,34 @@ function BrandsTab({ attribute, onDone, onFail }: TabProps & { attribute: Attrib
     }
   }
 
-  async function toggle(value: AttributeValue) {
+  async function remove(value: AttributeValue) {
+    if (!attribute) return;
+    setBusy("remove");
+    try {
+      const usage = await adminRequest<Usage>(codifierPath(attribute));
+      const answer = await askRemoval(dialog, {
+        name: value.name,
+        count: usage.values[value.id] ?? 0,
+        article: "la",
+        active: value.is_active !== false,
+      });
+      if (answer === "deactivate") await toggle(value, true);
+      if (answer === "delete") {
+        await adminRequest(codifierPath(attribute, value), "DELETE");
+        setFormOpen(false);
+        await onDone(`«${value.name}» eliminada.`);
+      }
+    } catch (cause) {
+      onFail(cause, "No se pudo eliminar la marca.");
+    } finally {
+      setBusy("");
+    }
+  }
+
+  async function toggle(value: AttributeValue, confirmed = false) {
     if (!attribute) return;
     setFormOpen(false);
-    if (value.is_active !== false) {
+    if (value.is_active !== false && !confirmed) {
       const accepted = await dialog.confirm({
         tone: "warning",
         icon: "eyeOff",
@@ -1203,11 +1453,19 @@ function BrandsTab({ attribute, onDone, onFail }: TabProps & { attribute: Attrib
           />
         </View>
         {editing ? (
-          <Action
-            icon={editing.is_active === false ? "eye" : "eyeOff"}
-            label={editing.is_active === false ? "Volver a ofrecerla" : "Dejar de ofrecerla"}
-            onPress={() => void toggle(editing)}
-          />
+          <View>
+            <Action
+              icon={editing.is_active === false ? "eye" : "eyeOff"}
+              label={editing.is_active === false ? "Volver a ofrecerla" : "Dejar de ofrecerla"}
+              onPress={() => void toggle(editing)}
+            />
+            <Action
+              icon="trash"
+              label="Eliminar marca"
+              danger
+              onPress={() => void (busy ? undefined : remove(editing))}
+            />
+          </View>
         ) : null}
       </BottomSheet>
     </>
@@ -1244,39 +1502,13 @@ function Field({
   );
 }
 
-/** One option of a sheet: what it does in words, not only an icon. */
-function Action({
-  icon,
-  label,
-  onPress,
-  danger,
-}: {
-  icon: IconName;
-  label: string;
-  onPress: () => void;
-  danger?: boolean;
-}) {
-  const theme = useBusinessTheme();
-  const styles = createStyles(theme);
-  return (
-    <Pressable
-      accessibilityRole="button"
-      onPress={onPress}
-      style={({ pressed }) => [styles.action, pressed && styles.pressed]}
-    >
-      <Icon name={icon} size={20} color={danger ? theme.error : theme.action} />
-      <Text style={[styles.actionText, danger && { color: theme.error }]}>{label}</Text>
-    </Pressable>
-  );
-}
-
 function Tool({
   icon,
   label,
   onPress,
   disabled,
 }: {
-  icon: "chevronUp" | "chevronDown";
+  icon: "chevronUp" | "chevronDown" | "more";
   label: string;
   onPress: () => void;
   disabled?: boolean;
@@ -1332,15 +1564,8 @@ const createStyles = (theme: ReturnType<typeof useBusinessTheme>) =>
     pressed: { backgroundColor: theme.quietSurface },
     off: { color: theme.muted },
     sheetNote: { marginBottom: 8 },
+    rowStart: { paddingLeft: 14 },
     sheetList: { borderTopColor: theme.border, borderTopWidth: StyleSheet.hairlineWidth },
-    action: {
-      minHeight: 52,
-      flexDirection: "row",
-      alignItems: "center",
-      gap: 14,
-      borderRadius: 10,
-      paddingHorizontal: 4,
-    },
     actionText: { flex: 1, color: theme.text, fontSize: 16, fontWeight: "500" },
     order: { minHeight: 52, flexDirection: "row", alignItems: "center" },
     orderText: { paddingLeft: 38 },
