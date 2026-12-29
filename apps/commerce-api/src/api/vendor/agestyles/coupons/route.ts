@@ -1,5 +1,12 @@
 import type { MedusaResponse } from "@medusajs/framework/http";
-import { createCoupon, listCoupons, setCouponActive } from "../../../../lib/coupons";
+import { MedusaError } from "@medusajs/framework/utils";
+import {
+  createCoupon,
+  deleteCoupon,
+  editCoupon,
+  listCoupons,
+  setCouponState,
+} from "../../../../lib/coupons";
 import {
   requireManager,
   resolveCommissionActor,
@@ -12,14 +19,34 @@ export async function GET(req: CommissionRequest, res: MedusaResponse) {
   res.json({ coupons: await listCoupons(req.scope, actor.sellerId), can_edit: actor.isManager });
 }
 
-/** Creates a coupon, or pauses/resumes one when the body is `{ code, active }`. */
+/**
+ * Creates a coupon, or pauses/resumes one when the body is `{ code, active }`. With `action` it
+ * edits, archives, takes out of the archive or deletes the one of that code (AG-250).
+ */
 export async function POST(req: CommissionRequest, res: MedusaResponse) {
   const actor = await resolveCommissionActor(req);
   requireManager(actor);
-  const body = (req.body ?? {}) as { code?: unknown; active?: unknown; kind?: unknown };
+  const body = (req.body && typeof req.body === "object" ? req.body : {}) as Record<
+    string,
+    unknown
+  >;
+  const { code, action, active } = body;
+  const change = {
+    edit: () => editCoupon(req.scope, actor.sellerId, body),
+    archive: () =>
+      setCouponState(req.scope, actor.sellerId, code, { active: false, archived: true }),
+    // Paused, so taking it out does not start discounting by itself.
+    unarchive: () =>
+      setCouponState(req.scope, actor.sellerId, code, { active: false, archived: false }),
+    delete: () => deleteCoupon(req.scope, actor.sellerId, code),
+  };
+  if (action !== undefined && !Object.hasOwn(change, String(action)))
+    throw new MedusaError(MedusaError.Types.INVALID_DATA, "Esa acción no existe.");
   const coupons =
-    typeof body.active === "boolean" && body.kind === undefined
-      ? await setCouponActive(req.scope, actor.sellerId, body.code, body.active)
-      : await createCoupon(req.scope, actor.sellerId, req.body);
+    action !== undefined
+      ? await change[action as keyof typeof change]()
+      : typeof active === "boolean" && body.kind === undefined
+        ? await setCouponState(req.scope, actor.sellerId, code, { active })
+        : await createCoupon(req.scope, actor.sellerId, body);
   res.json({ coupons, can_edit: true });
 }

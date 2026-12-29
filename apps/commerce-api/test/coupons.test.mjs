@@ -1,13 +1,20 @@
 import assert from "node:assert/strict";
+import { registerHooks } from "node:module";
 import { test } from "node:test";
-import {
+
+const hooks = registerHooks({
+  resolve: (name, context, next) =>
+    next(name === "./coupon-scope-rules" ? `${name}.ts` : name, context),
+});
+const {
   applyCoupon,
   brokenCoupons,
   recheckCoupons,
   removeCoupons,
   storeKey,
   validateCheckoutCoupons,
-} from "../src/lib/coupons.ts";
+} = await import("../src/lib/coupons.ts");
+hooks.deregister();
 
 /** Only the rejections run here: they happen before Medusa's workflows, which need a real API. */
 const record = (extra = {}) => ({
@@ -81,6 +88,23 @@ const line = (offer_id, unit_price, quantity = 1) => ({
 const apply = (scope, code = "hola5") => applyCoupon(scope, { cart_id: "cart_1", code }, "cus_1");
 const rejects = (promise, pattern) =>
   assert.rejects(promise, (error) => error.type === "invalid_data" && pattern.test(error.message));
+
+test("a coupon of some products needs one of them in the cart", async () => {
+  const scope = scopeWith({
+    coupons: [record({ product_ids: ["prod_z"] })],
+    lines: [line("offer_a", 30)],
+  });
+  const { graph } = scope.resolve();
+  scope.resolve = () => ({
+    graph: async (input) =>
+      input.entity === "store"
+        ? { data: [{ id: "store", metadata: null }] }
+        : input.entity === "offer"
+          ? { data: [{ id: "offer_z", product_id: "prod_z" }] }
+          : graph(input),
+  });
+  await rejects(apply(scope), /algunos productos/);
+});
 
 test("an authorized cart rejects an invalid coupon code or missing cart ID", async () => {
   await rejects(apply(scopeWith({ lines: [line("offer_a", 30)] }), "x"), /código/);
