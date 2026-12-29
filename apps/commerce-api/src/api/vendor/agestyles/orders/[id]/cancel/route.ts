@@ -18,6 +18,10 @@ export async function POST(req: SellerRequest, res: MedusaResponse) {
   }
 
   const orderId = req.params.id;
-  const changed = await cancelOrder(req.scope, orderId, { id: sellerId, sellerId });
+  const changed = await cancelOrder(req.scope, orderId, {
+    id: sellerId,
+    sellerId,
+    reason: (req.body as { reason?: string } | undefined)?.reason,
+  });
   res.json({ order_id: orderId, status: "canceled", changed });
 }

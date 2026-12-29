@@ -1,9 +1,10 @@
 import type { MedusaContainer } from "@medusajs/framework/types";
-import { ContainerRegistrationKeys, MedusaError } from "@medusajs/framework/utils";
+import { ContainerRegistrationKeys, MedusaError, Modules } from "@medusajs/framework/utils";
 import { cancelOrderFulfillmentWorkflow } from "@mercurjs/core/workflows/order/workflows/cancel-order-fulfillment";
 import { cancelOrderWorkflow } from "@medusajs/medusa/core-flows";
 import type { ManualPaymentsService } from "@agestyles/manual-payments";
 import { withOrderLock } from "./order-lock";
+import { parseReason } from "./order-reason";
 
 type Collection = {
   id: string;
@@ -78,8 +79,14 @@ function notFound(): never {
   throw new MedusaError(MedusaError.Types.NOT_FOUND, "Pedido no encontrado.");
 }
 
-/** Who cancels. `sellerId` and `customerId` limit it to their own orders; neither, the administration. */
-export type CancelActor = { id: string; sellerId?: string; customerId?: string };
+/**
+ * Who cancels. `sellerId` and `customerId` limit it to their own orders; neither, the
+ * administration. `reason` is optional and both the buyer and the store read it (AG-251).
+ */
+export type CancelActor = { id: string; sellerId?: string; customerId?: string; reason?: string };
+
+/** Key of the order's metadata with who canceled it and why. */
+export const CANCELLATION_KEY = "agestyles_cancellation";
 
 /**
  * Cancels an order that has not been paid nor sent, giving its units back. False if it already was.
@@ -91,6 +98,7 @@ export async function cancelOrder(
   by: CancelActor,
 ): Promise<boolean> {
   const query = scope.resolve(ContainerRegistrationKeys.QUERY);
+  const reason = parseReason(by.reason);
   return withOrderLock(scope, orderId, async () => {
     const { data: sellers } = await query.graph({
       entity: "order_seller",
@@ -222,6 +230,25 @@ export async function cancelOrder(
           input: { order_id: orderId, fulfillment_id: parcel.id },
         });
       }
+    }
+
+    // Written before, so the notices sent by the cancellation can say it. The payment and the
+    // state of the order were already checked under the lock.
+    if (reason) {
+      // Medusa merges the metadata: the other keys stay.
+      await (
+        scope.resolve(Modules.ORDER) as unknown as {
+          updateOrders(id: string, data: { metadata: Record<string, unknown> }): Promise<unknown>;
+        }
+      ).updateOrders(orderId, {
+        metadata: {
+          [CANCELLATION_KEY]: {
+            reason,
+            by: by.customerId ? "customer" : by.sellerId ? "store" : "marketplace",
+            at: new Date().toISOString(),
+          },
+        },
+      });
     }
 
     // This workflow releases this order's reservations by line item, with

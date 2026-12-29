@@ -26,6 +26,7 @@ export const AGESTYLES_EVENTS = {
   PAYMENT_SUBMITTED: "agestyles.manual_payment.submitted",
   PAYMENT_VERIFIED: "agestyles.manual_payment.verified",
   PAYMENT_REJECTED: "agestyles.manual_payment.rejected",
+  PAYMENT_VOIDED: "agestyles.manual_payment.voided",
   WITHDRAWAL_REQUESTED: "agestyles.commission_withdrawal.requested",
   WITHDRAWAL_RESOLVED: "agestyles.commission_withdrawal.resolved",
   CATALOG_REQUEST: "agestyles.catalog_request.changed",

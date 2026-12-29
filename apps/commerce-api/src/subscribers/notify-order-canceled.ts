@@ -1,31 +1,27 @@
 import type { SubscriberArgs, SubscriberConfig } from "@medusajs/framework";
-import {
-  notifyCustomer,
-  notifySellerMembers,
-  orderCustomerId,
-  orderSellerId,
-  sellerName,
-  withNotificationRetries,
-} from "../lib/notifications";
+import { notifyCustomer, notifySellerMembers, withNotificationRetries } from "../lib/notifications";
+import { orderNotice } from "../lib/order-notice";
 
-/** The buyer and the store (so it does not prepare it) hear about a cancelled order. */
+/** The buyer and the store (so it does not prepare it) hear about a cancelled order, and why. */
 async function notifyOrderCanceled({ event, container }: SubscriberArgs<{ id: string }>) {
-  const sellerId = await orderSellerId(container, event.data.id);
-  const store = sellerId ? await sellerName(container, sellerId) : null;
+  const { sellerId, customerId, cancelReason, params } = await orderNotice(
+    container,
+    event.data.id,
+  );
+  const said = { ...params, reason: cancelReason };
   if (sellerId) {
     await notifySellerMembers(container, {
       event_code: "seller_order_canceled",
       seller_id: sellerId,
-      params: { store, order_id: event.data.id },
+      params: said,
       key: ["order.canceled", event.data.id, "seller"],
     });
   }
-  const customerId = await orderCustomerId(container, event.data.id);
   if (!customerId) return;
   await notifyCustomer(container, {
     event_code: "order_canceled",
     customer_id: customerId,
-    params: { store, order_id: event.data.id },
+    params: said,
     key: ["order.canceled", event.data.id],
   });
 }

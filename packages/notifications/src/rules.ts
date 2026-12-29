@@ -70,6 +70,29 @@ function orderTarget(params: Params): Target {
   return id ? { screen: "order", params: { id } } : { screen: "orders" };
 }
 
+/** The store's orders, open on the one the notice is about. */
+const sellerOrder = (params: Params): Target => ({
+  screen: "orders",
+  ...(text(params.order_id) ? { params: { id: text(params.order_id) } } : {}),
+});
+/** «El pedido #23», or «Un pedido» in notices written before they had its number (AG-251). */
+const orderName = (params: Params) => (params.number ? `El pedido #${params.number}` : "Un pedido");
+/** «Pedido #23 · Yane · 83 USD»: enough to tell one notice from the next (AG-251). */
+const orderLine = (params: Params) =>
+  [
+    params.number ? `Pedido #${params.number}` : "Un pedido",
+    text(params.buyer),
+    params.total != null && Number.isFinite(Number(params.total)) && text(params.currency)
+      ? `${Number(params.total).toLocaleString("es-ES", {
+          minimumFractionDigits: Number.isInteger(Number(params.total)) ? 0 : 2,
+          maximumFractionDigits: 2,
+        })} ${text(params.currency).toUpperCase()}`
+      : "",
+  ]
+    .filter(Boolean)
+    .join(" · ");
+const because = (params: Params) => (text(params.reason) ? ` Motivo: ${text(params.reason)}` : "");
+
 const store = (params: Params) => text(params.store) || "La tienda";
 const storeLower = (params: Params) => text(params.store) || "la tienda";
 
@@ -141,7 +164,7 @@ export const EVENTS = {
     channels: ["push", "email"],
     render: (p) => ({
       title: "Pedido cancelado",
-      body: `Se ha cancelado tu pedido de ${storeLower(p)}. Consulta los detalles en Mis pedidos.`,
+      body: `Se ha cancelado tu pedido de ${storeLower(p)}. Consulta los detalles en Mis pedidos.${because(p)}`,
       target: orderTarget(p),
     }),
   },
@@ -157,13 +180,23 @@ export const EVENTS = {
       target: orderTarget(p),
     }),
   },
+  payment_voided: {
+    recipient: "customer",
+    group: "payments",
+    channels: ["push"],
+    render: (p) => ({
+      title: "Cobro anulado",
+      body: `El pago de tu pedido de ${storeLower(p)} ya no consta como cobrado.${because(p)}`,
+      target: orderTarget(p),
+    }),
+  },
   payment_rejected: {
     recipient: "customer",
     group: "payments",
     channels: ["push", "email"],
     render: (p) => ({
       title: "Pago rechazado",
-      body: "No se ha podido verificar tu comprobante de pago. Revísalo y vuelve a enviarlo.",
+      body: `No se ha podido verificar tu comprobante de pago. Revísalo y vuelve a enviarlo.${because(p)}`,
       target: orderTarget(p),
     }),
   },
@@ -174,11 +207,10 @@ export const EVENTS = {
     channels: ["push"],
     render: (p) => ({
       title: "Pedido nuevo",
-      body: `Ha entrado un pedido nuevo en ${storeLower(p)}.`,
-      target: {
-        screen: "orders",
-        ...(text(p.order_id) ? { params: { id: text(p.order_id) } } : {}),
-      },
+      body: p.number
+        ? `${orderLine(p)}. Ha entrado en ${storeLower(p)}.`
+        : `Ha entrado un pedido nuevo en ${storeLower(p)}.`,
+      target: sellerOrder(p),
     }),
   },
   seller_review_received: {
@@ -199,11 +231,8 @@ export const EVENTS = {
     channels: ["push"],
     render: (p) => ({
       title: "Comprobante de pago",
-      body: "Un cliente ha enviado un comprobante de pago para revisar.",
-      target: {
-        screen: "orders",
-        ...(text(p.order_id) ? { params: { id: text(p.order_id) } } : {}),
-      },
+      body: `${p.number ? `${orderLine(p)}. ` : ""}Un cliente dice que ya pagó. Compruébalo en tu cuenta.`,
+      target: sellerOrder(p),
     }),
   },
   seller_low_stock: {
@@ -339,11 +368,8 @@ export const EVENTS = {
     channels: ["push"],
     render: (p) => ({
       title: "Pedido cancelado",
-      body: `Se ha cancelado un pedido de ${storeLower(p)}. No lo prepares.`,
-      target: {
-        screen: "orders",
-        ...(text(p.order_id) ? { params: { id: text(p.order_id) } } : {}),
-      },
+      body: `${orderName(p)} de ${storeLower(p)} se ha cancelado. No lo prepares.${because(p)}`,
+      target: sellerOrder(p),
     }),
   },
   seller_payment_verified: {
@@ -354,12 +380,20 @@ export const EVENTS = {
     render: (p) => ({
       title: text(p.by_store) ? "Cobro registrado" : "Pago verificado",
       body: text(p.by_store)
-        ? "Una persona de tu equipo ha registrado el cobro de un pedido."
-        : "AgeStyles ha verificado el pago de un pedido. Ya puedes prepararlo.",
-      target: {
-        screen: "orders",
-        ...(text(p.order_id) ? { params: { id: text(p.order_id) } } : {}),
-      },
+        ? `Una persona de tu equipo ha confirmado el cobro. ${orderLine(p)}.`
+        : `AgeStyles ha verificado el pago. ${orderLine(p)}. Ya puedes prepararlo.`,
+      target: sellerOrder(p),
+    }),
+  },
+  seller_payment_voided: {
+    recipient: "member",
+    group: "payments",
+    audience: "payments",
+    channels: ["push"],
+    render: (p) => ({
+      title: "Cobro anulado",
+      body: `${orderName(p)} vuelve a estar por cobrar.${because(p)}`,
+      target: sellerOrder(p),
     }),
   },
   seller_payment_rejected: {
@@ -369,11 +403,8 @@ export const EVENTS = {
     channels: ["push"],
     render: (p) => ({
       title: "Pago rechazado",
-      body: "AgeStyles ha rechazado el comprobante de pago de un pedido. Espera a que el cliente lo corrija.",
-      target: {
-        screen: "orders",
-        ...(text(p.order_id) ? { params: { id: text(p.order_id) } } : {}),
-      },
+      body: `${text(p.by_store) ? "Una persona de tu equipo" : "AgeStyles"} ha rechazado el comprobante. ${orderLine(p)}. Espera a que el cliente lo corrija.${because(p)}`,
+      target: sellerOrder(p),
     }),
   },
   seller_store_approved: {

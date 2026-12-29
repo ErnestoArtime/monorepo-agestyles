@@ -298,6 +298,40 @@ export async function reverseAgentSale(
   );
 }
 
+/**
+ * The payment that earned the commission was voided (AG-251): what it earned is reversed and the
+ * sale waits for a payment again, so collecting the order later credits it once more.
+ */
+export async function uncreditOnlineAgentSale(scope: Scope, orderId: string) {
+  const found = await saleForOrder(scope, orderId);
+  if (!found || found.status !== "paid") return null;
+  return locking(scope).execute(
+    `agestyles-agent:${found.agent_id}`,
+    async () => {
+      const sale = await saleById(scope, found.id);
+      if (!sale || sale.status !== "paid") return null;
+      const ledger = (await commissions(scope).listCommissionEntries({
+        sale_id: sale.id,
+      })) as unknown as LedgerEntry[];
+      const { result } = await settleAgentSaleWorkflow(scope as MedusaContainer).run({
+        input: {
+          sale_id: sale.id,
+          previous: { status: sale.status },
+          next: { status: "pending" },
+          entries: reversalEntries(ledger).map((entry) => ({
+            ...entry,
+            seller_id: sale.seller_id,
+            agent_id: sale.agent_id,
+            currency_code: sale.currency_code,
+          })),
+        },
+      });
+      return result.sale;
+    },
+    { timeout: LOCK_TIMEOUT_SECONDS },
+  );
+}
+
 /** Reverses the online sale of a canceled order, if there is one. */
 export async function reverseOnlineAgentSale(scope: Scope, orderId: string) {
   const sale = await saleForOrder(scope, orderId);

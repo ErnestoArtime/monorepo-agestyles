@@ -117,6 +117,29 @@ assert.equal(memberReceives("member", support, "mem_s"), true);
 assert.equal(memberReceives("member", owner, "mem_s"), false);
 assert.equal(memberReceives("member", owner, null), false);
 
+// Each notice says which order it is about, and still reads well without the data (AG-251)
+const order = { order_id: "order_1", store: "Moda", number: 23, buyer: "Yane", total: 83 };
+assert.equal(
+  renderNotification("seller_order_placed", { ...order, currency: "usd" }).body,
+  "Pedido #23 · Yane · 83 USD. Ha entrado en Moda.",
+);
+assert.equal(
+  renderNotification("seller_order_placed", { store: "Moda" }).body,
+  "Ha entrado un pedido nuevo en Moda.",
+);
+assert.match(
+  renderNotification("seller_payment_proof", { ...order, total: 83.5, currency: "usd" }).body,
+  /#23 · Yane · 83,50 USD\. .*tu cuenta/,
+);
+assert.match(
+  renderNotification("seller_order_canceled", { ...order, reason: "Falta talla" }).body,
+  /El pedido #23 .* Motivo: Falta talla$/,
+);
+assert.deepEqual(renderNotification("seller_payment_voided", order).target, {
+  screen: "orders",
+  params: { id: "order_1" },
+});
+
 // Channels and preferences
 assert.deepEqual(resolveDeliveryChannels(EVENTS.order_placed, []), ["push"]);
 assert.deepEqual(
