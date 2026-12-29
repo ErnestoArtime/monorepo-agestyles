@@ -23,6 +23,7 @@ type Scope = Pick<MedusaContainer, "resolve">;
 
 export const AGESTYLES_EVENTS = {
   ORDER_STAGE: "agestyles.order.stage_changed",
+  ORDER_CHANGED: "agestyles.order.changed",
   PAYMENT_SUBMITTED: "agestyles.manual_payment.submitted",
   PAYMENT_VERIFIED: "agestyles.manual_payment.verified",
   PAYMENT_REJECTED: "agestyles.manual_payment.rejected",

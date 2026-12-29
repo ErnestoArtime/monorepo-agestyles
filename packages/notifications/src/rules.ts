@@ -83,18 +83,16 @@ const CORRECTED: Record<string, string> = {
   ready: "está preparado, pero aún no ha salido",
   dispatched: "todavía no se ha entregado",
 };
+const amount = (params: Params) =>
+  params.total != null && Number.isFinite(Number(params.total)) && text(params.currency)
+    ? `${Number(params.total).toLocaleString("es-ES", {
+        minimumFractionDigits: Number.isInteger(Number(params.total)) ? 0 : 2,
+        maximumFractionDigits: 2,
+      })} ${text(params.currency).toUpperCase()}`
+    : "";
 /** «Pedido #23 · Yane · 83 USD»: enough to tell one notice from the next (AG-251). */
 const orderLine = (params: Params) =>
-  [
-    params.number ? `Pedido #${params.number}` : "Un pedido",
-    text(params.buyer),
-    params.total != null && Number.isFinite(Number(params.total)) && text(params.currency)
-      ? `${Number(params.total).toLocaleString("es-ES", {
-          minimumFractionDigits: Number.isInteger(Number(params.total)) ? 0 : 2,
-          maximumFractionDigits: 2,
-        })} ${text(params.currency).toUpperCase()}`
-      : "",
-  ]
+  [params.number ? `Pedido #${params.number}` : "Un pedido", text(params.buyer), amount(params)]
     .filter(Boolean)
     .join(" · ");
 const because = (params: Params) => (text(params.reason) ? ` Motivo: ${text(params.reason)}` : "");
@@ -161,6 +159,16 @@ export const EVENTS = {
     render: (p) => ({
       title: "Corrección en tu pedido",
       body: `${store(p)} ha corregido el estado de tu pedido: ${CORRECTED[text(p.stage)] ?? "consulta cómo va"}.`,
+      target: orderTarget(p),
+    }),
+  },
+  order_changed: {
+    recipient: "customer",
+    group: "orders",
+    channels: ["push", "email"],
+    render: (p) => ({
+      title: "Cambio en tu pedido",
+      body: `${store(p)} ha cambiado tu pedido. ${text(p.summary) || "Revisa los detalles."}${p.with_total && amount(p) ? ` Nuevo total: ${amount(p)}.` : ""}`,
       target: orderTarget(p),
     }),
   },

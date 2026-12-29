@@ -56,6 +56,7 @@ export type StoreOrder = {
   } | null;
 };
 
+/** Fields of an order that `assertNotPaid` reads. */
 const collectionFields = [
   "id",
   "status",
@@ -81,6 +82,28 @@ function isUnpaid(collection: Collection) {
         !payment.refunds?.length,
     )
   );
+}
+
+export const PAYMENT_STATE_FIELDS = [
+  ...collectionFields.map((field) => "payment_collections." + field),
+  ...collectionFields.map((field) => "cart.payment_collection." + field),
+];
+
+/** Refuses an order with a proof waiting, a payment recorded or any money captured or refunded. */
+export async function assertNotPaid(scope: MedusaContainer, order: StoreOrder, message: string) {
+  const proofs = await scope
+    .resolve<ManualPaymentsService>("agestylesManualPayments")
+    .listManualPayments(
+      { order_id: order.id, status: ["pending", "verified"] },
+      { select: ["id"], take: 1 },
+    );
+  const cart = order.cart?.payment_collection;
+  if (
+    proofs.length ||
+    !(order.payment_collections ?? []).every(isUnpaid) ||
+    (cart && !isUnpaid(cart))
+  )
+    throw new MedusaError(MedusaError.Types.NOT_ALLOWED, message);
 }
 
 function notFound(): never {
@@ -180,8 +203,7 @@ export async function cancelOrder(
         "items.offer.seller_id",
         "items.offer.inventory_item_link.inventory_item.id",
         "items.offer.inventory_item_link.inventory_item.location_levels.location_id",
-        ...collectionFields.map((field) => "payment_collections." + field),
-        ...collectionFields.map((field) => "cart.payment_collection." + field),
+        ...PAYMENT_STATE_FIELDS,
       ],
       filters: { id: orderId, is_draft_order: false },
     });
@@ -207,19 +229,13 @@ export async function cancelOrder(
       );
     }
 
-    const payments = scope.resolve<ManualPaymentsService>("agestylesManualPayments");
-    const proofs = await payments.listManualPayments(
-      { order_id: orderId, status: ["pending", "verified"] },
-      { select: ["id"], take: 1 },
+    await assertNotPaid(
+      scope,
+      order,
+      "Revisa los pagos y comprobantes antes de cancelar. Un cobro registrado se anula primero.",
     );
     const direct = order.payment_collections ?? [];
     const cart = order.cart?.payment_collection;
-    if (proofs.length || !direct.every(isUnpaid) || (cart && !isUnpaid(cart))) {
-      throw new MedusaError(
-        MedusaError.Types.NOT_ALLOWED,
-        "Revisa los pagos y comprobantes antes de cancelar.",
-      );
-    }
 
     // Reject ambiguous legacy links. Never cancel a collection attached to
     // another child order or shared through the original cart.

@@ -168,6 +168,42 @@ export async function recordOnlineAgentSale(scope: Scope, orderId: string) {
   );
 }
 
+/** The store took units out of an order nobody has paid (AG-251): they earn no commission. */
+export async function refreshOnlineAgentSale(scope: Scope, orderId: string) {
+  const found = await saleForOrder(scope, orderId);
+  if (!found || found.status !== "pending") return;
+  await locking(scope).execute(
+    `agestyles-agent:${found.agent_id}`,
+    async () => {
+      const sale = await saleById(scope, found.id);
+      if (!sale || sale.status !== "pending") return;
+      const { data } = await query(scope).graph({
+        entity: "order",
+        fields: [
+          "id",
+          "items.id",
+          "items.product_id",
+          "items.variant_id",
+          "items.title",
+          "items.product_title",
+          "items.variant_sku",
+          "items.quantity",
+          "items.unit_price",
+          "items.adjustments.amount",
+        ],
+        filters: { id: orderId },
+      });
+      const lines = onlineSaleLines((data[0]?.items ?? []) as OrderItemInput[]);
+      await commissions(scope).updateAgentSales({
+        id: sale.id,
+        lines,
+        total: saleTotal(lines),
+      } as never);
+    },
+    { timeout: LOCK_TIMEOUT_SECONDS },
+  );
+}
+
 /** Units of each product the agent already sold in paid sales (for cumulative thresholds). */
 async function unitsSoldByAgent(scope: Scope, agentId: string) {
   const sales = (await commissions(scope).listAgentSales({
