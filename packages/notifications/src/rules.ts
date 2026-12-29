@@ -584,6 +584,17 @@ export const EVENTS = {
       target: { screen: "admin-stores" },
     }),
   },
+  /** It was approved with another name (AG-257). */
+  admin_store_renamed: {
+    recipient: "user",
+    group: "marketplace",
+    channels: [],
+    render: (p) => ({
+      title: "Una tienda ha cambiado de nombre",
+      body: `«${text(p.before)}» ahora se llama «${text(p.store)}».`,
+      target: { screen: "admin-stores" },
+    }),
+  },
   admin_product_review: {
     recipient: "user",
     group: "marketplace",

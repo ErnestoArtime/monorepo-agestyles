@@ -561,6 +561,7 @@ console.log("notifications expo client: ok");
   );
   for (const code of [
     "admin_store_registered",
+    "admin_store_renamed",
     "admin_product_review",
     "admin_payment_proof",
     "admin_category_request",

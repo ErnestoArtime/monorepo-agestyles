@@ -40,7 +40,7 @@ const SECTION_DETAIL: Record<string, string> = {
   "/store-closure": "Deja de recibir pedidos unos días, con fecha de vuelta y mensaje.",
   "/store-payment": "Efectivo y las cuentas que ve quien ya te ha comprado.",
   "/store-currency": "La tasa con la que tu tienda muestra y cobra en CUP.",
-  "/store-profile": "Logo, portada y descripción que ven los compradores.",
+  "/store-profile": "Cómo se llama tu tienda y cómo la ven los compradores.",
   "/store-template": "Estructura, color, tarjetas y cabecera de tu página.",
   "/store-home": "Carrusel y productos destacados de tu página.",
   "/store-sections": "Agrupa tus productos en tu página de la Tienda.",

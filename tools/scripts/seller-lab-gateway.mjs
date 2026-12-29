@@ -119,6 +119,7 @@ const rules = [
   ["GET POST", /^\/vendor\/agestyles\/store-closure$/],
   // «Mi cuenta» (AG-257); the two that ask for the password count as sign-in attempts below.
   ["POST", /^\/vendor\/agestyles\/my-account(\/(password|sessions))?$/],
+  ["POST", /^\/vendor\/agestyles\/store-name$/],
   // «Trae tu catálogo» (AG-223): the request, its files one by one, and the conversation.
   ["GET POST", /^\/vendor\/agestyles\/catalog-requests$/],
   ["POST", CATALOG_UPLOAD],

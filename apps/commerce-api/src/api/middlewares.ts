@@ -14,6 +14,7 @@ import { renewableInvite } from "../lib/member-invites";
 import { memberLimit, planModuleGate, productCreateLimit, productUpdateLimit } from "../lib/plans";
 import { administratorExists } from "../lib/people";
 import { assertOfferCanBeCarted } from "../lib/sales-mode";
+import { profileOnly } from "../lib/store-name";
 import { assertLineStoreOpen, assertOfferStoreOpen } from "../lib/store-closure";
 
 /** Stores that take orders by WhatsApp (AG-80) cannot receive cart lines. */
@@ -204,6 +205,7 @@ export default defineMiddlewares({
         },
       ],
     },
+    { matcher: "/vendor/sellers/me", method: "POST", middlewares: [profileOnly] },
     // Plans (AG-82): a module outside the store's plan answers 403, and limits are checked on add.
     { matcher: "/vendor/agestyles/*", middlewares: [planModuleGate] },
     // A regular expression on purpose: Medusa sorts a static `/vendor/products` before Mercur's

@@ -106,7 +106,7 @@ function StoreChecklist({ sellerId, name }: { sellerId: string; name: string }) 
   const hasContact = info && Boolean(info.whatsapp || info.phones.length);
   const steps: Step[] = [
     {
-      title: "Logo y descripción",
+      title: "Nombre, logo y descripción",
       detail: profile?.description?.trim()
         ? "Tu descripción ya está guardada."
         : "Describe qué vendes y añade tu logo si lo tienes.",

@@ -177,7 +177,7 @@ export function storeSections(member: Member | null, commissions: boolean): Sect
         ...when(
           manager,
           {
-            label: "Logo y descripción",
+            label: "Nombre, logo y descripción",
             icon: "image",
             href: "/store-profile",
             match: at("/store-profile"),

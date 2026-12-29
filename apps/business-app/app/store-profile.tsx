@@ -10,6 +10,7 @@ import { Image, Platform, StyleSheet, Text, TextInput, View } from "react-native
 import { OperationList, Section } from "../components/operation-list";
 import { useBusiness } from "../context/business-context";
 import { useBusinessTheme } from "../hooks/use-business-theme";
+import { serverMessage } from "../lib/admin";
 import { hasPermission } from "../lib/permissions";
 
 type Profile = {
@@ -31,9 +32,10 @@ const EDGE = { logo: 600, banner: 2000 } as const;
 export default function StoreProfileScreen() {
   const theme = useBusinessTheme();
   const styles = createStyles(theme);
-  const { request, upload, member, seller } = useBusiness();
+  const { request, upload, member, seller, reloadSellers } = useBusiness();
   const canEdit = hasPermission(member, "store", "edit");
   const [profile, setProfile] = useState<Profile | null>(null);
+  const [name, setName] = useState("");
   const [description, setDescription] = useState("");
   const [logo, setLogo] = useState<string | null>(null);
   const [banner, setBanner] = useState<string | null>(null);
@@ -50,6 +52,7 @@ export default function StoreProfileScreen() {
         "/vendor/sellers/me?fields=id,name,description,logo,banner",
       );
       setProfile(data.seller);
+      setName(data.seller.name);
       setDescription(data.seller.description ?? "");
       setLogo(data.seller.logo);
       setBanner(data.seller.banner);
@@ -86,9 +89,10 @@ export default function StoreProfileScreen() {
         format: SaveFormat.JPEG,
       });
       const form = new FormData();
-      const name = `${kind === "logo" ? "logo" : "portada"}-${Date.now()}.jpg`;
-      if (Platform.OS === "web") form.append("files", await (await fetch(photo.uri)).blob(), name);
-      else form.append("files", { uri: photo.uri, name, type: "image/jpeg" } as unknown as Blob);
+      const file = `${kind === "logo" ? "logo" : "portada"}-${Date.now()}.jpg`;
+      if (Platform.OS === "web") form.append("files", await (await fetch(photo.uri)).blob(), file);
+      else
+        form.append("files", { uri: photo.uri, name: file, type: "image/jpeg" } as unknown as Blob);
       const { files } = await upload(form);
       if (!files[0]?.url) throw new Error("upload");
       if (kind === "logo") setLogo(files[0].url);
@@ -107,15 +111,20 @@ export default function StoreProfileScreen() {
     setError("");
     setNotice("");
     try {
+      const renamed = name.trim() !== profile?.name;
+      // First: if somebody already has that name nothing else is saved.
+      if (renamed) await request("/vendor/agestyles/store-name", "POST", { name });
       const data = await request<{ seller: Profile }>(
         "/vendor/sellers/me?fields=id,name,description,logo,banner",
         "POST",
         { description: description.trim() || null, logo, banner },
       );
       setProfile(data.seller);
-      setNotice("Perfil guardado.");
+      setName(data.seller.name);
+      setNotice(renamed ? "Perfil guardado con el nombre nuevo." : "Perfil guardado.");
+      void reloadSellers().catch(() => undefined);
     } catch (cause) {
-      setError(explainError(cause, "No se pudo guardar el perfil. Prueba otra vez."));
+      setError(serverMessage(cause, "No se pudo guardar el perfil. Prueba otra vez."));
     } finally {
       setBusy("");
     }
@@ -123,19 +132,29 @@ export default function StoreProfileScreen() {
 
   const dirty =
     Boolean(profile) &&
-    ((profile!.description ?? "") !== description.trim() ||
+    (profile!.name !== name.trim() ||
+      (profile!.description ?? "") !== description.trim() ||
       profile!.logo !== logo ||
       profile!.banner !== banner);
 
   return (
     <OperationList
       backLabel="Más"
-      title="Logo y descripción"
-      subtitle="Logo, portada y descripción que ven los compradores en la Tienda."
+      title="Nombre, logo y descripción"
+      subtitle="Nombre, logo, portada y descripción que ven los compradores en la Tienda."
       loading={loading}
       error={error}
       onRefresh={() => void load()}
-      save={canEdit ? { dirty, saving: Boolean(busy), onSave: () => void save() } : undefined}
+      save={
+        canEdit
+          ? {
+              dirty,
+              saving: Boolean(busy),
+              problem: name.trim().length < 2 ? "Escribe el nombre de la tienda." : "",
+              onSave: () => void save(),
+            }
+          : undefined
+      }
     >
       {notice ? (
         <Text accessibilityRole="alert" style={styles.notice}>
@@ -172,7 +191,7 @@ export default function StoreProfileScreen() {
             )}
           </View>
           <View style={styles.flex}>
-            <Text style={styles.name}>{profile?.name ?? seller?.name ?? "Tienda"}</Text>
+            <Text style={styles.name}>{name.trim() || seller?.name || "Tienda"}</Text>
             {description.trim() ? (
               <Text style={styles.muted} numberOfLines={3}>
                 {description.trim()}
@@ -182,8 +201,20 @@ export default function StoreProfileScreen() {
         </View>
       </Section>
       {canEdit ? (
-        <Section icon="store" title="Imágenes y descripción">
+        <Section icon="store" title="Nombre, imágenes y descripción">
           <View style={styles.form}>
+            <Text style={styles.label}>Nombre de la tienda</Text>
+            <TextInput
+              value={name}
+              onChangeText={setName}
+              maxLength={100}
+              accessibilityLabel="Nombre de la tienda"
+              style={styles.input}
+            />
+            <Text style={styles.muted}>
+              El enlace y el código QR que ya repartiste siguen igual. Avisamos a AgeStyles del
+              cambio.
+            </Text>
             <Text style={styles.label}>Logo o foto de la tienda</Text>
             <Text style={styles.muted}>Cuadrada, al menos 400 × 400 px.</Text>
             <View style={styles.actions}>

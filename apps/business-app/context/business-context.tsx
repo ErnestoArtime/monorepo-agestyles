@@ -227,6 +227,13 @@ export function BusinessProvider({ children }: { children: React.ReactNode }) {
       }))
       .filter((entry: Seller) => Boolean(entry.id));
     setSellers(choices);
+    // The open store keeps its place, with the name or the logo it has now.
+    setSeller((open) => {
+      const now = choices.find(({ id }: Seller) => id === open?.id);
+      return open && now && (now.name !== open.name || now.logo !== open.logo)
+        ? { ...open, name: now.name, logo: now.logo }
+        : open;
+    });
     return choices;
   }, []);
 
