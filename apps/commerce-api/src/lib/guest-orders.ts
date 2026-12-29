@@ -166,7 +166,7 @@ export async function claimGuestOrders(
         }),
         query.graph({
           entity: "order_group",
-          fields: ["id"],
+          fields: ["id", "cart_id"],
           filters: { customer_id: guests },
         }),
       ]);
@@ -191,6 +191,11 @@ export async function claimGuestOrders(
           })),
         );
       }
+      // Their carts keep the email and the address: deleting the account has to reach them.
+      if (groups.length)
+        await scope
+          .resolve(Modules.CART)
+          .updateCarts(groups.map((group) => ({ id: group.cart_id as string, customer_id: id })));
       // Last: while a purchase is not moved, the link can be used again to finish.
       if (groups.length)
         await scope

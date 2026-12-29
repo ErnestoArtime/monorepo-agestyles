@@ -183,6 +183,14 @@ export default function CheckoutScreen() {
     return () => clearTimeout(timer);
   }, [cartId, email, shippingAddress, wanted, note]);
 
+  // Leaving right after typing must not lose the last words; after buying there is nothing to keep.
+  useEffect(
+    () => () => {
+      if (edited.current && draft.current) void deliveryDrafts.save(draft.current);
+    },
+    [],
+  );
+
   // Sync form state with cart values (handles both prepopulation and reset)
   useEffect(() => {
     if (cart && draft.current?.cartId === cart.id) {
@@ -540,6 +548,7 @@ export default function CheckoutScreen() {
       }
 
       confirmed = true;
+      edited.current = false;
       const bought = {
         total: Number(fresh.total),
         currency: fresh.currency_code,

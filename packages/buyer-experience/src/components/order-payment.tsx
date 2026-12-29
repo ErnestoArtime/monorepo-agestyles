@@ -406,14 +406,14 @@ export function OrderPayment({
   );
 }
 
-/** What the buyer sent, so a wrong one is noticed before the store reviews it. */
+/** The proof or the payment the store recorded, so a wrong one is noticed before the store reviews it. */
 function SentProof({ proof, rate }: { proof: ManualPaymentProof; rate?: number }) {
   const cup = proof.currency_code === "cup";
   const amount = Number(proof.amount);
   return (
     <View style={styles.sent}>
       <KeyValueRow
-        label="Importe enviado"
+        label="Importe"
         value={
           cup
             ? `${new Intl.NumberFormat("es-ES", { maximumFractionDigits: 0 }).format(amount)} CUP`
@@ -431,7 +431,7 @@ function SentProof({ proof, rate }: { proof: ManualPaymentProof; rate?: number }
       />
       {proof.created_at ? (
         <KeyValueRow
-          label="Enviado"
+          label="Fecha"
           value={new Date(proof.created_at).toLocaleString("es-ES", {
             dateStyle: "medium",
             timeStyle: "short",

@@ -4,7 +4,7 @@ import { Colors } from "../../../../constants/theme";
 import { useCustomer } from "../../../../context/customer-context";
 import { SessionUnreachable } from "../../../../components/session-unreachable";
 import { SkeletonRows } from "@agestyles/ui-native";
-import { buyerHref, sdk } from "../../../../config";
+import { buyerHref } from "../../../../config";
 import type { BuyerOrderGroup } from "@agestyles/api-client/buyer-orders";
 import { useColorScheme } from "../../../../hooks/use-color-scheme";
 import { router, useFocusEffect } from "expo-router";

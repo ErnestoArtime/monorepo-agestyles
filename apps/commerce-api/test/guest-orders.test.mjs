@@ -37,12 +37,13 @@ function shop() {
     order("order_3", "cus_other"),
   ];
   const groups = [
-    { id: "og_1", customer_id: "cus_guest", orders: orders.slice(0, 2) },
-    { id: "og_2", customer_id: "cus_other", orders: orders.slice(2) },
+    { id: "og_1", cart_id: "cart_1", customer_id: "cus_guest", orders: orders.slice(0, 2) },
+    { id: "og_2", cart_id: "cart_2", customer_id: "cus_other", orders: orders.slice(2) },
   ];
   const tables = { customer: customers, order: orders, order_group: groups };
   const sent = [];
   const links = [];
+  const carts = [];
   const matches = (row, filters) =>
     Object.entries(filters).every(([key, value]) =>
       Array.isArray(value) ? value.includes(row[key]) : row[key] === value,
@@ -60,6 +61,7 @@ function shop() {
         sent.filter((mail) => mail.to === to && mail.template === template),
       createNotifications: async (mail) => void sent.push(mail),
     },
+    [Modules.CART]: { updateCarts: async (rows) => carts.push(...rows) },
     [Modules.ORDER]: {
       updateOrders: async (rows) =>
         rows.forEach((row) =>
@@ -79,7 +81,7 @@ function shop() {
         ),
     },
   };
-  return { scope: { resolve: (key) => services[key] }, orders, groups, sent, links };
+  return { scope: { resolve: (key) => services[key] }, orders, groups, sent, links, carts };
 }
 
 test("el enlace solo vale para su correo, sin cambios y a tiempo", () => {
@@ -94,7 +96,7 @@ test("el enlace solo vale para su correo, sin cambios y a tiempo", () => {
 });
 
 test("vincula los pedidos de invitado con la sesión y el enlace, una sola vez", async () => {
-  const { scope, orders, groups, links } = shop();
+  const { scope, orders, groups, links, carts } = shop();
   const token = guestToken("ana@example.test", SECRET);
   assert.equal(await claimGuestOrders(scope, "cus_ana", token), 1);
   assert.deepEqual(
@@ -107,6 +109,7 @@ test("vincula los pedidos de invitado con la sesión y el enlace, una sola vez",
   );
   assert.equal(orders[0].metadata.agestyles_linked.from, "cus_guest");
   assert.equal(links.length, 2);
+  assert.deepEqual(carts, [{ id: "cart_1", customer_id: "cus_ana" }]);
   assert.equal(await claimGuestOrders(scope, "cus_ana", token), 0);
 });
 
