@@ -11,8 +11,7 @@ import React, {
   useRef,
   useState,
 } from "react";
-import { AppState } from "react-native";
-import { keepTrying } from "@agestyles/api-client/keep-trying";
+import { useKeepTrying } from "../hooks/use-keep-trying";
 import { useToast } from "@agestyles/ui-native";
 import { forgetCartOf, useCart } from "./cart-context";
 import { forgetFavorites, useFavorites } from "./favorites-context";
@@ -83,17 +82,7 @@ export function CustomerProvider({ children }: { children: ReactNode }) {
   }, [restore]);
 
   // It recovers by itself when the connection is back or the app is opened again.
-  useEffect(() => {
-    if (!unreachable) return;
-    const stop = keepTrying(restore);
-    const opened = AppState.addEventListener("change", (state) => {
-      if (state === "active") void restore();
-    });
-    return () => {
-      stop();
-      opened.remove();
-    };
-  }, [restore, unreachable]);
+  useKeepTrying(unreachable, restore);
 
   const { ready: favoritesReady, setOwner } = useFavorites();
   useEffect(() => {
