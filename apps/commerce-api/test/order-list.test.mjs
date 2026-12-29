@@ -6,7 +6,7 @@ import { MedusaError } from "@medusajs/framework/utils";
 registerHooks({
   resolve(specifier, context, next) {
     return next(
-      /\/(order-[a-z-]+|product-ownership)$/.test(specifier) ? specifier + ".ts" : specifier,
+      /\/(order-[a-z-]+|product-ownership|codifiers|codifier-rules)$/.test(specifier) ? specifier + ".ts" : specifier,
       context,
     );
   },
@@ -97,6 +97,30 @@ test("each filter counts all the orders the others leave, not those of the page"
   assert(scope.asked.every(({ seller }) => seller === "sel_1"));
   // Every named value of the query is given, or knex would refuse it.
   assert(scope.asked.every((values) => Object.values(values).every((v) => v !== undefined)));
+});
+
+test("the administration reads the same list of every store, or of one (AG-254)", async () => {
+  const { GET: adminList } = await import("../src/api/admin/agestyles/orders/route.ts");
+  const { GET: adminExport } = await import("../src/api/admin/agestyles/orders/export/route.ts");
+  const ask = async (route, query, actor_type = "user") => {
+    const scope = scopeWith();
+    const body = await new Promise((resolve, reject) =>
+      route(
+        { query, scope, auth_context: { actor_id: "user_1", actor_type } },
+        { setHeader() {}, send: resolve, json: resolve },
+      ).catch(reject),
+    );
+    return { body, asked: scope.asked };
+  };
+  const all = await ask(adminList, { q: "#23" });
+  assert.equal(all.body.count, 11);
+  assert(all.asked.every(({ seller, number, q }) => seller === "" && number === 23 && q === "23"));
+  const one = await ask(adminList, { tienda: "sel_1" });
+  assert(one.asked.every(({ seller }) => seller === "sel_1"));
+  assert.match((await ask(adminExport, {})).body, /;Tienda;/);
+  await assert.rejects(ask(adminList, { tienda: "x" }), { type: INVALID_DATA });
+  await assert.rejects(ask(adminList, {}, "member"), { type: FORBIDDEN });
+  await assert.rejects(ask(adminExport, {}, "customer"), { type: FORBIDDEN });
 });
 
 test("the summary keeps the delivered orders that nobody has paid", async () => {

@@ -24,7 +24,13 @@ import { NewVariants } from "../components/new-variants";
 import { CategoryPicker, categoryPath, type CategoryNode } from "../components/category-picker";
 import { hasPermission, OperationList } from "../components/operation-list";
 import { SpecificationFields, type SpecField } from "../components/product-specifications";
-import { activeValues, ATTRIBUTE_FIELDS, isSizeAttribute, type Attribute } from "../lib/codifiers";
+import {
+  activeValues,
+  ATTRIBUTE_FIELDS,
+  byRank,
+  isSizeAttribute,
+  type Attribute,
+} from "../lib/codifiers";
 import { managesStore } from "../lib/sections";
 import { useBusiness } from "../context/business-context";
 import { useBusinessTheme } from "../hooks/use-business-theme";
@@ -176,7 +182,7 @@ export default function NewProductScreen() {
   const pendingSpecs = useRef<Record<string, string> | null>(null);
   const brandAttribute = brands.list;
   const sizeAttributes = useMemo(
-    () => codifiers.filter((a) => isSizeAttribute(a) && a.is_active !== false),
+    () => codifiers.filter((a) => isSizeAttribute(a) && a.is_active !== false).sort(byRank),
     [codifiers],
   );
   const sizeAttribute = sizeAttributes.find((a) => a.id === sizeAttributeId) ?? null;

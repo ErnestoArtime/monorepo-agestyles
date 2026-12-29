@@ -8,7 +8,7 @@ import { Image, Pressable, StyleSheet, Text, TextInput, View } from "react-nativ
 import { OperationList, Section } from "../../components/operation-list";
 import { useAdmin } from "../../context/admin-context";
 import { useBusinessTheme } from "../../hooks/use-business-theme";
-import { adminError, CHANGE_TYPE, serverMessage, shortDate } from "../../lib/admin";
+import { adminError, CHANGE_TYPE, money, serverMessage, shortDate } from "../../lib/admin";
 
 type ProductChange = {
   id: string;
@@ -37,6 +37,8 @@ type ChangeDetail = {
     description: string | null;
     photos: string[];
     variants: string[];
+    category?: string | null;
+    prices?: { title: string; price: number | null }[];
   } | null;
 };
 
@@ -286,7 +288,16 @@ export default function AdminReviewScreen() {
               <View style={styles.change}>
                 <Photos label="Fotos" urls={detail.product.photos} />
                 <Text style={styles.after}>{detail.product.description || "Sin descripción"}</Text>
-                {detail.product.variants.length ? (
+                <Text style={styles.muted}>
+                  Categoría: {detail.product.category ?? "sin categoría"}
+                </Text>
+                {detail.product.prices?.length ? (
+                  detail.product.prices.map(({ title, price }, index) => (
+                    <Text key={index} style={styles.muted}>
+                      {title || "Variante"}: {price === null ? "sin precio" : money(price)}
+                    </Text>
+                  ))
+                ) : detail.product.variants.length ? (
                   <Text style={styles.muted}>Variantes: {detail.product.variants.join(", ")}</Text>
                 ) : null}
               </View>

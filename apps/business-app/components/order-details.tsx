@@ -27,10 +27,13 @@ import { variantLabel } from "../lib/variants";
 export function OrderDetails({
   order,
   storeName = order.seller?.name,
+  writer = storeName ?? "la tienda",
   children,
 }: {
   order: BusinessOrder;
   storeName?: string;
+  /** In whose name the buyer is written to. */
+  writer?: string;
   children?: ReactNode;
 }) {
   const theme = useBusinessTheme();
@@ -198,7 +201,7 @@ export function OrderDetails({
                 onPress={() =>
                   open(
                     `https://wa.me/${whatsapp}?text=${encodeURIComponent(
-                      `Hola${address.first_name ? `, ${address.first_name}` : ""}. Te escribo de ${storeName ?? "la tienda"} por tu ${orderTitle(order).toLowerCase()}.`,
+                      `Hola${address.first_name ? `, ${address.first_name}` : ""}. Te escribo de ${writer} por tu ${orderTitle(order).toLowerCase()}.`,
                     )}`,
                   )
                 }

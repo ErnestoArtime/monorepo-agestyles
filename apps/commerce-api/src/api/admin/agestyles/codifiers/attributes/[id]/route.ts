@@ -19,10 +19,10 @@ import {
   requireAdministrator,
 } from "../../../../../../lib/codifiers";
 
-/** How many products use a list of sizes or brands, and each of its values (AG-243). */
+/** How many products use a list of sizes, brands or colours, and each of its values (AG-243). */
 export async function GET(req: AuthenticatedMedusaRequest, res: MedusaResponse) {
   requireAdministrator(req);
-  const list = await codifierList(req.scope, req.params.id, ["size", "brand"]);
+  const list = await codifierList(req.scope, req.params.id, ["size", "brand", "color"]);
   res.json(await attributeUsage(req.scope, list.id));
 }
 

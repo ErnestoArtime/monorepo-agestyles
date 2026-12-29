@@ -123,6 +123,19 @@ const rules = [
   // Deleting a store without orders (the API refuses otherwise and asks to close it for good).
   ["GET POST", new RegExp(`^/admin/agestyles/stores/sel_[A-Za-z0-9]+/delete$`)],
   ["GET", /^\/admin\/agestyles\/overview$/],
+  // What waits for a decision, and who changed what (AG-254).
+  ["GET", /^\/admin\/agestyles\/(pending|activity)$/],
+  // Orders of every store and what the administration does with one (AG-254).
+  ["GET", /^\/admin\/agestyles\/orders(\/export)?$/],
+  [
+    "POST",
+    /^\/admin\/agestyles\/orders\/order_[A-Za-z0-9_-]+\/(cancel|void-payment|collect|back)$/,
+  ],
+  ["GET POST", /^\/admin\/agestyles\/orders\/order_[A-Za-z0-9_-]+\/note$/],
+  // Products of every store: see, edit, take off sale and put back (AG-254).
+  ["GET", /^\/admin\/agestyles\/products$/],
+  ["GET POST", /^\/admin\/agestyles\/products\/prod_[A-Za-z0-9_-]+$/],
+  ["POST", /^\/admin\/agestyles\/products\/prod_[A-Za-z0-9_-]+\/(withdraw|publish)$/],
   // Tarifas de entrega a domicilio (AG-77): ajustes y aplicación a las tiendas.
   ["GET POST", /^\/admin\/agestyles\/delivery$/],
   ["GET POST", /^\/admin\/agestyles\/currency$/],
@@ -152,6 +165,9 @@ const rules = [
   // uses (AG-243): Mercur's own DELETE of a value does not check it and stays closed.
   ["GET", /^\/admin\/agestyles\/codifiers\/categories$/],
   ["DELETE", /^\/admin\/agestyles\/codifiers\/categories\/pcat_[A-Za-z0-9]+$/],
+  // Its products to another category, the order of a list and the shared colours (AG-254).
+  ["POST", /^\/admin\/agestyles\/codifiers\/categories\/pcat_[A-Za-z0-9]+\/move$/],
+  ["POST", /^\/admin\/agestyles\/codifiers\/(order|colors)$/],
   ["GET POST DELETE", /^\/admin\/agestyles\/codifiers\/attributes\/pattr_[A-Za-z0-9]+$/],
   [
     "POST DELETE",
@@ -176,8 +192,8 @@ const rules = [
   // Product publication review: what a request changes, and the decision with its reason (AG-201).
   ["GET POST", /^\/admin\/agestyles\/product-changes\/prodch_[A-Za-z0-9]+$/],
   ["GET", /^\/admin\/agestyles\/order-payments$/],
+  // Deciding only through our route: Mercur's confirm does not record the units that go (AG-249).
   ["GET", /^\/admin\/product-changes$/],
-  ["POST", new RegExp(`^/admin/product-changes/${ID}/(confirm|cancel)$`, "i")],
 ];
 
 function reply(response, status, message, headers = {}) {

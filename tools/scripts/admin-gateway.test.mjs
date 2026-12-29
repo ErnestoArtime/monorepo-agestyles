@@ -90,6 +90,26 @@ test("admin gateway: las devoluciones se consultan y se registran; lo demás sig
     ["DELETE", "/admin/catalog-families/cafam_01A", 200],
     ["DELETE", "/admin/catalog-families", 404],
     ["DELETE", "/admin/product-attributes/pattr_01A", 404],
+    // AG-254: pedidos y productos de todas las tiendas, solo lo que la Administración usa.
+    ["GET", "/admin/agestyles/pending", 200],
+    ["GET", "/admin/agestyles/activity?area=orders", 200],
+    ["POST", "/admin/agestyles/activity", 404],
+    ["GET", "/admin/agestyles/orders?tienda=sel_01A", 200],
+    ["GET", "/admin/agestyles/orders/export", 200],
+    ["POST", "/admin/agestyles/orders/order_01A/cancel", 200],
+    ["GET", "/admin/agestyles/orders/order_01A/cancel", 404],
+    ["POST", "/admin/agestyles/orders/order_01A/void-payment", 200],
+    ["GET", "/admin/agestyles/orders/order_01A/note", 200],
+    ["GET", "/admin/agestyles/products", 200],
+    ["POST", "/admin/agestyles/products/prod_01A/withdraw", 200],
+    ["DELETE", "/admin/agestyles/products/prod_01A", 404],
+    ["GET", "/admin/products", 404],
+    ["POST", "/admin/orders/order_01A/cancel", 404],
+    ["POST", "/admin/agestyles/codifiers/categories/pcat_01A/move", 200],
+    ["POST", "/admin/agestyles/codifiers/order", 200],
+    // Decidir un cambio, solo por la ruta que anota la baja de existencias.
+    ["GET", "/admin/product-changes", 200],
+    ["POST", "/admin/product-changes/prodch_01A/confirm", 404],
     ["DELETE", "/admin/product-attributes/pattr_01A/values/pattrval_01B", 404],
   ])
     assert.equal((await request(method, target)).status, status, `${method} ${target}`);

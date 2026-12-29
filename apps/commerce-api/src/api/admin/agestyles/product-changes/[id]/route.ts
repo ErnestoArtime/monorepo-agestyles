@@ -13,6 +13,7 @@ import type { CurrentProduct } from "../../../../../lib/product-changes";
 import { dropVacatedValues } from "../../../../../lib/product-option-values";
 import { offersOf, stockActor, withRetiredStock } from "../../../../../lib/retired-stock";
 import { retiredMovements } from "../../../../../lib/retired-stock-rules";
+import { readSale } from "../../../../../lib/product-sale";
 import { confirmRetiringVariantsWorkflow } from "../../../../../workflows/retire-variants";
 
 type Change = {
@@ -56,6 +57,7 @@ export async function GET(req: AuthenticatedMedusaRequest, res: MedusaResponse) 
       "description",
       "thumbnail",
       "images.url",
+      "categories.name",
       "variants.id",
       "variants.title",
     ],
@@ -67,9 +69,17 @@ export async function GET(req: AuthenticatedMedusaRequest, res: MedusaResponse) 
         description?: string | null;
         thumbnail?: string | null;
         images?: { url: string }[];
+        categories?: { name: string }[];
         variants?: { id: string; title?: string }[];
       }
     | undefined;
+  const sellerId = change.created_by?.startsWith("sel_") ? change.created_by : null;
+  const prices = new Map(
+    (sellerId ? await readSale(req.scope, sellerId, change.product_id) : []).map((row) => [
+      row.variant_id,
+      row.price,
+    ]),
+  );
   const actions = [...(change.actions ?? [])].sort((a, b) => (a.ordering ?? 0) - (b.ordering ?? 0));
   res.json({
     id: change.id,
@@ -85,7 +95,13 @@ export async function GET(req: AuthenticatedMedusaRequest, res: MedusaResponse) 
           photos: [...new Set([current.thumbnail, ...(current.images ?? []).map(({ url }) => url)])]
             .filter(Boolean)
             .slice(0, 12),
+          category: (current.categories ?? []).map(({ name }) => name).join(", ") || null,
           variants: (current.variants ?? []).map(({ title }) => title).filter(Boolean),
+          /** What its store asks for each variant; null while it has no price. */
+          prices: (current.variants ?? []).map(({ id, title }) => ({
+            title: title ?? "",
+            price: prices.get(id) ?? null,
+          })),
         }
       : null,
   });

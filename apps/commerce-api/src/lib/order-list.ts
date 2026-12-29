@@ -12,7 +12,8 @@ import {
 import { orderPaymentStates } from "./order-payment-states";
 
 /**
- * The orders of one store with their stage and payment (AG-251), so that searching, filtering,
+ * The orders of one store, or of all of them for the administration (AG-254: seller `""`), with
+ * their stage and payment (AG-251), so that searching, filtering,
  * counting and exporting look at all of them and not at the page on screen. The stage says the
  * same as `orderDeliveryStatus` in Negocio, which reads the same fulfillments.
  */
@@ -37,18 +38,26 @@ const ORDERS = `
   with mine as (
     select o.id, o.display_id, o.version, o.status, o.created_at, o.currency_code, o.email,
       o.metadata, a.phone, nullif(trim(concat_ws(' ', a.first_name, a.last_name)), '') as name,
-      coalesce((s.totals->>'current_order_total')::numeric, 0) as total
+      coalesce((s.totals->>'current_order_total')::numeric, 0) as total,
+      link.seller_id, shop.name as seller_name
     from order_order_seller_seller link
+    left join seller shop on shop.id = link.seller_id
     join "order" o on o.id = link.order_id
     left join order_address a on a.id = o.shipping_address_id
     left join order_summary s
       on s.order_id = o.id and s.version = o.version and s.deleted_at is null
-    where link.seller_id = :seller and link.deleted_at is null and o.deleted_at is null
+    where (:seller = '' or link.seller_id = :seller) and link.deleted_at is null and o.deleted_at is null
       and o.is_draft_order = false and o.status <> 'draft'
       and (cast(:from as date) is null
         or (o.created_at at time zone 'America/Havana')::date >= cast(:from as date))
       and (cast(:to as date) is null or (o.created_at at time zone 'America/Havana')::date <= cast(:to as date))
       and (:q = '' or o.display_id = cast(:number as int)
+        or exists (select 1 from agestyles_manual_payment p
+          where p.order_id = o.id and p.deleted_at is null
+            and (lower(p.reference) = :q
+              or (cast(:number as int) is null and strpos(lower(p.reference), :q) > 0)))
+        or (:seller = '' and cast(:number as int) is null
+          and (o.id = :id or strpos(${plain("shop.name")}, :q) > 0))
         or strpos(${plain("concat_ws(' ', a.first_name, a.last_name)")}, :q) > 0
         or (:digits <> ''
           and strpos(regexp_replace(coalesce(a.phone, ''), '[^0-9]', '', 'g'), :digits) > 0)
@@ -82,7 +91,7 @@ const ORDERS = `
       bool_or(p.status = 'pending') as pending,
       bool_or(p.status = 'rejected' and p.voided_at is null) as rejected
     from mine join agestyles_manual_payment p on p.order_id = mine.id and p.deleted_at is null
-      and (p.seller_id = :seller or p.seller_id is null)
+      and (p.seller_id = mine.seller_id or p.seller_id is null)
     group by p.order_id
   ), listed as (
     select mine.*,
@@ -118,6 +127,7 @@ const IN_PAYMENT =
 const bindings = (seller: string, query: OrderListQuery) => ({
   seller,
   q: query.q.replace(/^#\s*/, ""),
+  id: query.id,
   number: query.number,
   digits: query.digits,
   from: query.from,
@@ -174,9 +184,10 @@ export async function listOrders(scope: Scope, seller: string, raw: Record<strin
     countOrders(scope, values),
     database(scope).raw(
       `${ORDERS}
-      select id, display_id, status, created_at, currency_code, email, name, total, stage, payment
+      select id, display_id, status, created_at, currency_code, email, name, total, stage, payment, seller_id, seller_name
       from listed where ${IN_STAGE} and ${IN_PAYMENT}
-      order by created_at desc, id desc limit :limit offset :offset`,
+      order by (display_id = cast(:number as int)) desc nulls last, created_at desc, id desc
+      limit :limit offset :offset`,
       { ...values, limit: ORDER_PAGE, offset: query.offset },
     ),
   ]);
@@ -195,16 +206,17 @@ export async function listOrders(scope: Scope, seller: string, raw: Record<strin
         orderPaymentStates(
           scope.resolve<ManualPaymentsService>("agestylesManualPayments"),
           ids,
-          seller,
+          seller || undefined,
         ),
       ])
     : [{ data: [] as Row[] }, []];
   const details = new Map(data.map((order) => [order.id as string, order]));
   const proof = new Map(proofs.map((entry) => [entry.order_id, entry.status]));
   return {
-    orders: rows.map(({ name, ...order }) => ({
+    orders: rows.map(({ name, seller_id, seller_name, ...order }) => ({
       ...details.get(order.id),
       ...order,
+      seller: { id: seller_id, name: seller_name },
       total: Number(order.total),
       buyer_name: name,
       payment_status: order.payment === "paid" && !proof.has(order.id) ? "captured" : "authorized",
@@ -250,7 +262,7 @@ export async function exportOrders(
 ) {
   const { rows } = await database(scope).raw(
     `${ORDERS}
-    select display_id, created_at, name, phone, total, currency_code, stage, payment,
+    select display_id, created_at, name, phone, seller_name, total, currency_code, stage, payment,
       metadata->'agestyles_settlement'->>'amount' as cup,
       (select string_agg(concat(trim_scale(oi.quantity), ' × ', li.title,
           case when coalesce(li.variant_title, '') in ('', 'Default', 'Default variant') then ''

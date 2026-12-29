@@ -21,8 +21,11 @@ export function OrderPaymentSection({
   onConfirm,
   onReject,
   onVoid,
+  readReceipt,
 }: {
   order: BusinessOrder;
+  /** Another way to read the image: the administration has its own route (AG-254). */
+  readReceipt?: (paymentId: string) => Promise<{ image_base64: string }>;
   /** Only when this person may decide about the proof waiting. */
   onConfirm?: () => void;
   onReject?: () => void;
@@ -41,9 +44,11 @@ export function OrderPaymentSection({
     if (!payment) return;
     setLoading(true);
     try {
-      const { image_base64: data } = await request<{ image_base64: string }>(
-        `/vendor/agestyles/order-payments/${payment.id}/receipt`,
-      );
+      const { image_base64: data } = await (readReceipt
+        ? readReceipt(payment.id)
+        : request<{ image_base64: string }>(
+            `/vendor/agestyles/order-payments/${payment.id}/receipt`,
+          ));
       setImage(`data:image/jpeg;base64,${data}`);
     } catch (cause) {
       toast.show(explainError(cause, "No se pudo abrir el comprobante."), "error");

@@ -33,7 +33,7 @@ async function notifyManualPayments({ event, container }: SubscriberArgs<Payment
   if (event.name === AGESTYLES_EVENTS.PAYMENT_SUBMITTED) {
     await notifyAdmins(container, {
       event_code: "admin_payment_proof",
-      params: { store: params.store, order_id: orderId },
+      params,
       key: [event.name, paymentId],
     });
     if (!sellerId) return;

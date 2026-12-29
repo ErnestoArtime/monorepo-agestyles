@@ -14,6 +14,7 @@ export type Attribute = {
   id: string;
   name: string;
   type: string;
+  rank?: number | null;
   is_active?: boolean;
   is_variant_axis?: boolean;
   product_id?: string | null;
@@ -23,7 +24,7 @@ export type Attribute = {
 
 export const CODIFIER_KEY = "agestyles_codifier";
 export const ATTRIBUTE_FIELDS =
-  "id,name,type,is_active,is_variant_axis,is_filterable,product_id,metadata,*values";
+  "id,name,type,rank,is_active,is_variant_axis,is_filterable,product_id,metadata,*values";
 
 /** Size types of the old catalog (Codificadores → Tallas), with their preset sizes. */
 export const SIZE_PRESETS: { type: string; name: string; values: string[] }[] = [
@@ -48,6 +49,12 @@ export const isSizeAttribute = (attribute: Attribute) =>
 export const isBrandAttribute = (attribute: Attribute) =>
   isGlobal(attribute) && attribute.metadata?.[CODIFIER_KEY] === "brand";
 
+export const isColorAttribute = (attribute: Attribute) =>
+  isGlobal(attribute) && attribute.metadata?.[CODIFIER_KEY] === "color";
+/** The order the administration gave the types of size (AG-254). */
+export const byRank = (a: Attribute, b: Attribute) =>
+  (a.rank ?? 0) - (b.rank ?? 0) || a.name.localeCompare(b.name, "es");
+
 export const activeValues = (attribute: Attribute) =>
   [...(attribute.values ?? [])]
     .filter((value) => value.is_active !== false)
@@ -57,6 +64,16 @@ export const sortedValues = (attribute: Attribute) =>
   [...(attribute.values ?? [])].sort(
     (a, b) => (a.rank ?? 0) - (b.rank ?? 0) || a.name.localeCompare(b.name, "es"),
   );
+
+/** The ids of a list with one of them a place up or down; null when it is already at the end. */
+export function movedIds(items: { id: string }[], id: string, delta: 1 | -1) {
+  const ids = items.map((item) => item.id);
+  const from = ids.indexOf(id);
+  const to = from + delta;
+  if (from < 0 || to < 0 || to >= ids.length) return null;
+  [ids[from], ids[to]] = [ids[to], ids[from]];
+  return ids;
+}
 
 /** URL-safe handle from a Spanish name. */
 export function handleFrom(name: string) {

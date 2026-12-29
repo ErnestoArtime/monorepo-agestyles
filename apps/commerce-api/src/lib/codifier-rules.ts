@@ -43,3 +43,9 @@ export function sizeNameProblem(name: string) {
   if (!name) return "Escribe el nombre de la talla.";
   return name.length > 30 ? "El nombre es demasiado largo: 30 letras como máximo." : null;
 }
+
+/** The new order has to name everything in the list, once: another person may have changed it. */
+export const sameMembers = (ids: string[], current: string[]) =>
+  ids.length === current.length &&
+  new Set(ids).size === ids.length &&
+  ids.every((id) => current.includes(id));

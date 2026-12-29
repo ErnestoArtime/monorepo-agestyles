@@ -60,6 +60,19 @@ export async function POST(req: AuthenticatedMedusaRequest, res: MedusaResponse)
   }
 
   const active = (order.fulfillments ?? []).find((f) => !f.canceled_at && !f.delivered_at);
+  // The stage the person was looking at: a second press finds the order already in the next one.
+  const from = (req.body as { from?: unknown } | undefined)?.from;
+  const stage = !active
+    ? "pending"
+    : !active.packed_at
+      ? "preparing"
+      : !active.shipped_at
+        ? "ready"
+        : "dispatched";
+  if (typeof from === "string" && from !== stage) {
+    res.json({ ok: true, changed: false, stage });
+    return;
+  }
   let body: Record<string, unknown>;
   if (active) {
     // `start` already created the fulfillment, so the next step is ready → dispatch → deliver.
@@ -106,5 +119,5 @@ export async function POST(req: AuthenticatedMedusaRequest, res: MedusaResponse)
     permissions: { orders: "manage" },
     permissions_enforced: true,
   });
-  return sellerFulfillment(delegated, res);
+  await sellerFulfillment(delegated, res);
 }
