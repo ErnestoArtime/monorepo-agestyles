@@ -38,8 +38,8 @@ Estados: `pendiente` · `en curso` · `bloqueada` · `hecha · revisión pendien
 
 | ID | Tarea | Responsable | Estado | Siguiente paso |
 |---|---|---|---|---|
-| AG-236 | Límite de peticiones por sesión en las tres pasarelas, no por dirección compartida | claude | en curso (29 dic 2026 UTC) | Pedido por Ernesto. `tools/scripts/*-gateway.mjs`. |
-| AG-235 | Productos en Negocio: búsqueda por categorías y pasar de una ficha a otra deslizando | claude | en curso (29 dic 2026 UTC) | `(tabs)/products.tsx`, `product-sheet.tsx`, `overlays.tsx` (hoja con páginas) y `products/:id/changes`. **Codex:** no toques estos archivos hasta que se cierre. |
+| AG-236 | Límite de peticiones por sesión en las tres pasarelas, no por dirección compartida | claude | hecha · revisión pendiente (29 dic 2026 UTC) | `cd9e5c4`, `5fcf9e5` · CI 52412227950 correcta. Sin desplegar. |
+| AG-235 | Productos en Negocio: búsqueda por categorías y pasar de una ficha a otra deslizando | claude | hecha · revisión pendiente (29 dic 2026 UTC) | `7616d48` · CI 52412227950 correcta. Sin desplegar. **Codex:** ya puedes tocar estos archivos. Falta verlo en Android. |
 | AG-234 | Priorizar prendas del mismo conjunto disponibles en la ficha | codex | hecha · revisión pendiente (28 dic 2026 UTC) | `bad55c8`, `ce94d25` · CI 52338497494 correcta. Sin desplegar ni cargar galerías. |
 | AG-233 | Consolidar AS-J-009 y preparar shorts | codex | hecha · revisión pendiente (28 dic 2026 UTC) | Lotes privados. 11 modelos de jeans y 4 shorts, verificación HTML, CSV y ZIP. Sin importar. |
 | AG-232 | Marcas en fichas y preparación local de jeans con tallas MX | codex | hecha · revisión pendiente (28 dic 2026 UTC) | `2a01e6a` · CI 52324983048 correcta. 12 fichas provisionales, 23 fotos. Sin desplegar ni importar. |

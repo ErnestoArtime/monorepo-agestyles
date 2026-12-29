@@ -3753,3 +3753,19 @@ Reserva `0d7b511`, código `bad55c8`, ajuste de cambio de vendedor `ce94d25`. La
 En la futura carga autorizada, usar `age-revision-233/modelos/conjuntos.json` fuera del repositorio. Para cada pareja subir la foto una sola vez y reutilizar la URL pública exacta en ambas galerías como secundaria. Añadir la URL al array `metadata.agestyles_outfit_photos` de cada producto, preservando el resto de la metadata y sin reemplazar portadas. Medusa Store expone imágenes y metadata del producto. Solo se consideran las primeras 12 imágenes, incluida la portada. Las fotos y los enlaces siguen en preparación local, sin desplegar ni escribir en producción.
 
 Pasaron 75 pruebas con node --test del catálogo y buyer-experience, ESLint, tipos y [CI final](https://github.com/ErnestoArtime/monorepo-agestyles/actions/runs/52338497494) tras reintentar un fallo de descarga de Docker. En Chromium se probó ProductExtras con componentes y datos simulados a 390 y 1280 px, orden, agotamiento, cambio de tienda y respuesta tardía. Vista previa independiente sugerencias.html con las tres parejas y simulación de stock probada sin JS a 360 y 1280 px. ZIP verificado.
+
+### AG-235 y AG-236 · Buscar y deslizar productos; límite por sesión (29 dic 2026 UTC, claude)
+
+- **Buscar** (`lib/product-list.ts`): palabras en cualquier orden y sin acentos, en nombre, categoría, talla, color y SKU. Fila de
+  categorías y, dentro de una, tipos por la primera palabra del nombre: en la tienda oficial casi todo es «Ropa». «Filtros» lleva
+  talla o color y existencias. Todo con lo ya cargado, sin peticiones nuevas.
+- **Deslizar** (`ProductSheet`): una página por producto del listado, con la anterior y la siguiente ya cargadas. Al editar no se
+  mueve. `BottomSheet` admite `fill` con un `SheetBody` por página; sin `fill` no cambia.
+- `GET products/:id/changes?full=1` añade fotos, rebajas y características: una petición por ficha en vez de cuatro. Con una API
+  anterior la app las pide por separado, así que conviene publicar API y pasarelas antes que la app.
+- **Límite:** las pasarelas cortaban a 120 peticiones por minuto y dirección (90 en Administración), y muchos móviles comparten
+  dirección. Ahora son 300 por sesión y 3.000 por dirección; cada corte deja un `rate_limited` en el registro. Los límites de
+  entrada y recuperación de contraseña siguen por dirección y sin cambios (10, 8 y 5 por minuto).
+- `node-forge` fijado a 1.5.0 por avisos altos del 28 de diciembre. Solo lo usa `@expo/cli`. Las huellas nativas no cambian.
+- Comprobado con las 88 fichas de la tienda oficial en una copia desechable sin red: cada una con sus precios, variantes y marca,
+  87 peticiones; guardar conserva la posición. Gestos táctiles, escritorio y oscuro en Chromium. **Sin probar en Android.**
