@@ -205,7 +205,15 @@ async function countProducts(scope: Scope, sellerId: string): Promise<number> {
     fields: ["product_id"],
     filters: { action: "PRODUCT_ADD", product_change: { created_by: sellerId } },
   });
-  return new Set(data.map((row) => row.product_id).filter(Boolean)).size;
+  const ids = [...new Set(data.map((row) => row.product_id).filter(Boolean))];
+  if (!ids.length) return 0;
+  // What was deleted (AG-249) keeps its changes, but no longer takes a place in the plan.
+  const { data: products } = await graphOf(scope).graph({
+    entity: "product",
+    fields: ["id"],
+    filters: { id: ids },
+  });
+  return products.length;
 }
 
 /** The team plus who was invited and can still accept: they skipped the limit on accepting. */
