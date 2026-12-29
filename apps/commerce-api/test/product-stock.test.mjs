@@ -9,6 +9,8 @@ const hooks = registerHooks({
       specifier.endsWith("/product-sale-rules") ||
       specifier.endsWith("/sale-title") ||
       specifier.endsWith("/store-info") ||
+      specifier.endsWith("/store-fulfillment") ||
+      specifier.endsWith("/home-delivery-rules") ||
       specifier.endsWith("/record-inventory-movement")
     )
       return next(specifier + ".ts", context);
