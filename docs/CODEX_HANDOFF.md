@@ -3852,3 +3852,11 @@ OTA de Tienda 1.7.1 `bf9f5493-19c9-4349-86d2-c45e040a9b98` (anterior `2f8cd5c2-�
 - **AG-247** · `/store/offers` solo devuelve productos publicados, así que un borrador con precio salía «Sin precio». `GET /vendor/agestyles/discounts` añade `offers` (precio base, SKU y unidades libres de los almacenes propios) y el listado completa con ellas lo que falta. Las características de un producto exclusivo las edita también el rol Administración de la tienda; publicar y cambiar la marca siguen siendo del titular.
 - Pruebas: Negocio 93/93, ventas y titularidad 5/5, CI 52568467240. Ensayo con la imagen `sha256:9139e862…` y copia de producción sin red: precio, existencias, características y guardado de un borrador con el rol Administración.
 - Sin migraciones y sin desplegar.
+
+## 29 dic 2026 · Codex · AG-258 y revisión de Inventario
+
+AG-247 cubre borradores con oferta y AG-248 amplía la publicación directa a Administración. En producción aún faltan ambas correcciones. El borrador AS-J-002 tiene 25 USD y dos disponibles. 15bd72f completa el listado de borradores sin oferta con existencias por variante, limitado a productos, artículos y almacenes vinculados a la tienda. No modifica fichas, precios ni stock.
+
+Pasaron 19 pruebas de commerce-api y 13 de business-app, ESLint, Prettier y pnpm exec tsc --noEmit -p apps/commerce-api desde la raíz con TypeScript 5.9.3 fijado. Desde la app se resolvía TS 6.0.3 con errores ajenos en devoluciones y middleware. Con datos de solo lectura y las funciones de agregación de servidor y app se recuperaron 31 unidades en 22 variantes de 15 borradores sin inventar precios. Pendientes CI 52583450448 y revisión cruzada. Sin despliegue ni prueba en móvil.
+
+AG-259 registra la limitación en la primera entrada. En la tienda oficial hay 71 variantes de 32 productos sin nivel de almacén, incluida AS-P24-012-S. Inventario oculta los botones y el endpoint de movimientos exige un nivel previo. No asumir cantidades físicas ni crear niveles sin una entrada explícita.
