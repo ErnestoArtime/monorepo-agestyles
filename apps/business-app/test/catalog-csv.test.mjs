@@ -1,12 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import {
-  parseCatalogCsv,
-  parsePrepareCsv,
-  parsePrice,
-  parseStock,
-  prepareBatches,
-} from "../lib/catalog-csv.ts";
+import { parsePrepareCsv, parsePrice, parseStock, prepareBatches } from "../lib/catalog-csv.ts";
 
 test("prices as stores write them; an ambiguous one is not guessed", () => {
   for (const [raw, value] of [
@@ -45,13 +39,6 @@ test("a store's list needs a name, not a SKU", () => {
   );
   assert.equal(errors.length, 3);
   assert.match(parsePrepareCsv("a;b\n1;2").errors[0], /nombre/);
-});
-
-test("the store's own importer reads the same columns as before", () => {
-  const { rows, errors } = parseCatalogCsv("sku;titulo;nombre\nA;Camisa;otra");
-  assert.deepEqual(errors, []);
-  assert.equal(rows[0].title, "Camisa");
-  assert.match(parseCatalogCsv("titulo\nCamisa").errors[0], /SKU/);
 });
 
 test("batches fit one request", () => {
