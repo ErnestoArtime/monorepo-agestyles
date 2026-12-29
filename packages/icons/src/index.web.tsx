@@ -50,6 +50,23 @@ import Truck from "lucide-react/icons/truck";
 import UserRound from "lucide-react/icons/user-round";
 import Warehouse from "lucide-react/icons/warehouse";
 import X from "lucide-react/icons/x";
+import BadgeCheck from "lucide-react/icons/badge-check";
+import BellRing from "lucide-react/icons/bell-ring";
+import Coins from "lucide-react/icons/coins";
+import FolderPlus from "lucide-react/icons/folder-plus";
+import Globe from "lucide-react/icons/globe";
+import History from "lucide-react/icons/history";
+import ImageIcon from "lucide-react/icons/image";
+import LayoutTemplate from "lucide-react/icons/layout-template";
+import LayoutGrid from "lucide-react/icons/layout-grid";
+import ListChecks from "lucide-react/icons/list-checks";
+import LogOut from "lucide-react/icons/log-out";
+import PackageX from "lucide-react/icons/package-x";
+import Palette from "lucide-react/icons/palette";
+import TicketPercent from "lucide-react/icons/ticket-percent";
+import Upload from "lucide-react/icons/upload";
+import UsersRound from "lucide-react/icons/users-round";
+import Wallet from "lucide-react/icons/wallet";
 
 const glyphs = {
   alert: TriangleAlert,
@@ -103,6 +120,23 @@ const glyphs = {
   user: UserRound,
   warehouse: Warehouse,
   close: X,
+  badge: BadgeCheck,
+  bellRing: BellRing,
+  coins: Coins,
+  folderPlus: FolderPlus,
+  globe: Globe,
+  history: History,
+  image: ImageIcon,
+  layout: LayoutTemplate,
+  grid: LayoutGrid,
+  listChecks: ListChecks,
+  logOut: LogOut,
+  packageOut: PackageX,
+  palette: Palette,
+  ticket: TicketPercent,
+  upload: Upload,
+  users: UsersRound,
+  wallet: Wallet,
 } as const;
 
 export type IconName = keyof typeof glyphs;

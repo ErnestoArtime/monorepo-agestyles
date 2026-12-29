@@ -50,6 +50,23 @@ import Truck from "lucide-react-native/icons/truck";
 import UserRound from "lucide-react-native/icons/user-round";
 import Warehouse from "lucide-react-native/icons/warehouse";
 import X from "lucide-react-native/icons/x";
+import BadgeCheck from "lucide-react-native/icons/badge-check";
+import BellRing from "lucide-react-native/icons/bell-ring";
+import Coins from "lucide-react-native/icons/coins";
+import FolderPlus from "lucide-react-native/icons/folder-plus";
+import Globe from "lucide-react-native/icons/globe";
+import History from "lucide-react-native/icons/history";
+import ImageIcon from "lucide-react-native/icons/image";
+import LayoutTemplate from "lucide-react-native/icons/layout-template";
+import LayoutGrid from "lucide-react-native/icons/layout-grid";
+import ListChecks from "lucide-react-native/icons/list-checks";
+import LogOut from "lucide-react-native/icons/log-out";
+import PackageX from "lucide-react-native/icons/package-x";
+import Palette from "lucide-react-native/icons/palette";
+import TicketPercent from "lucide-react-native/icons/ticket-percent";
+import Upload from "lucide-react-native/icons/upload";
+import UsersRound from "lucide-react-native/icons/users-round";
+import Wallet from "lucide-react-native/icons/wallet";
 import { colors } from "@agestyles/design-tokens";
 import { useColorScheme } from "react-native";
 
@@ -105,6 +122,23 @@ const glyphs = {
   user: UserRound,
   warehouse: Warehouse,
   close: X,
+  badge: BadgeCheck,
+  bellRing: BellRing,
+  coins: Coins,
+  folderPlus: FolderPlus,
+  globe: Globe,
+  history: History,
+  image: ImageIcon,
+  layout: LayoutTemplate,
+  grid: LayoutGrid,
+  listChecks: ListChecks,
+  logOut: LogOut,
+  packageOut: PackageX,
+  palette: Palette,
+  ticket: TicketPercent,
+  upload: Upload,
+  users: UsersRound,
+  wallet: Wallet,
 } as const;
 
 export type IconName = keyof typeof glyphs;

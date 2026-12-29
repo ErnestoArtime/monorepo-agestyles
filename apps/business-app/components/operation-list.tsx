@@ -197,6 +197,7 @@ export function Row({
   title,
   detail,
   icon,
+  nested,
   trailing,
   action,
   disabled,
@@ -204,6 +205,8 @@ export function Row({
   title: string;
   detail?: string;
   icon?: IconName;
+  /** Inside a group that already has its boxed icon: this one goes bare, under it. */
+  nested?: boolean;
   trailing?: string;
   action?: () => void;
   disabled?: boolean;
@@ -214,8 +217,8 @@ export function Row({
   const content = (
     <View style={styles.row}>
       {icon ? (
-        <View style={styles.symbol}>
-          <Icon name={icon} color={theme.action} size={19} />
+        <View style={[styles.symbol, nested && styles.symbolBare]}>
+          <Icon name={icon} color={theme.action} size={nested ? 21 : 19} />
         </View>
       ) : null}
       <View style={styles.rowText}>
@@ -391,6 +394,7 @@ const createStyles = (theme: BusinessTheme) =>
       justifyContent: "center",
       backgroundColor: theme.quietSurface,
     },
+    symbolBare: { backgroundColor: "transparent" },
     sectionHeading: { flexDirection: "row", alignItems: "center", gap: 8, marginBottom: 9 },
     emptyState: { alignItems: "center", gap: 10, paddingVertical: 14 },
     sectionTitle: { color: theme.text, fontWeight: "700", fontSize: 17, flex: 1 },

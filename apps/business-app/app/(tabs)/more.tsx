@@ -178,6 +178,8 @@ export default function MoreScreen() {
           {group.items.map((item) => (
             <Row
               key={item.href}
+              nested
+              icon={item.icon}
               title={item.label}
               trailing={
                 item.href === "/notifications" && unread > 0 ? `${unread} sin leer` : undefined
@@ -197,6 +199,8 @@ export default function MoreScreen() {
           ))}
           {group.title === SALES && maySell && posSeller === seller?.id && plan.has("pos") ? (
             <Row
+              nested
+              icon="scan"
               title="Punto de venta"
               detail="Registra una venta presencial."
               action={() => router.push("/pos")}
@@ -204,6 +208,8 @@ export default function MoreScreen() {
           ) : null}
           {group.title === SALES && purchasesSeller === seller?.id && member?.is_owner ? (
             <Row
+              nested
+              icon="shoppingCart"
               title="Compras y proveedores"
               detail="Prepara órdenes y consulta costos."
               action={() => router.push("/purchases" as never)}
@@ -213,11 +219,18 @@ export default function MoreScreen() {
       ))}
       <Section title="Sesión">
         <Row
+          icon="userCircle"
           title={memberDisplayName(member)}
           detail={[member?.member?.email, role].filter(Boolean).join(" · ")}
         />
-        <Row title="Comprar en AgeStyles" action={() => router.push("/tienda")} />
         <Row
+          icon="shoppingBag"
+          title="Comprar en AgeStyles"
+          detail="Abre la Tienda sin salir de esta aplicación."
+          action={() => router.push("/tienda")}
+        />
+        <Row
+          icon="logOut"
           title="Cerrar sesión"
           detail="Salir de la cuenta de negocio"
           action={() => void signOut()}

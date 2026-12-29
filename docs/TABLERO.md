@@ -38,6 +38,7 @@ Estados: `pendiente` · `en curso` · `bloqueada` · `hecha · revisión pendien
 
 | ID | Tarea | Responsable | Estado | Siguiente paso |
 |---|---|---|---|---|
+| AG-241 | Iconos en todas las opciones de «Más» y otros más claros en los menús | claude | en curso (29 dic 2026 UTC) | Pedido por Ernesto. `sections.ts`, `more.tsx`, `packages/icons`. |
 | AG-240 | Corregir la ficha que podía abrir otro producto en Android, publicar AG-238 y marcar como leídos los avisos antiguos de stock bajo | claude | en curso (29 dic 2026 UTC) | Autorizado por Ernesto. **Codex:** no publiques hasta que se cierre. |
 | AG-239 | Exigir la última APK de Negocio y servir las OTA comprimidas | claude | hecha · revisión pendiente (29 dic 2026 UTC) | `392fcff`, en producción. Mínimo de Negocio: 1.6.4 (21). |
 | AG-238 | Inventario con foto y nombre también en borradores, existencias por variante desde la ficha y aviso de stock elegido por la tienda | claude | hecha · revisión pendiente (29 dic 2026 UTC) | `087dfdc`. Sin desplegar. **Codex:** revisa `product-sale.ts` y `low-stock-alerts.ts`. |
