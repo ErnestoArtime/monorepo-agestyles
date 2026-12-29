@@ -188,7 +188,7 @@ const rules = [
   // Buyers of the store with its private notes (AG-227); a phone in digits or a customer id.
   ["GET POST", /^\/vendor\/agestyles\/customers$/],
   ["GET", /^\/vendor\/agestyles\/customers\/export$/],
-  ["GET POST", /^\/vendor\/agestyles\/customers\/(\d{9,15}|cus_[a-z0-9]+)$/i],
+  ["GET POST DELETE", /^\/vendor\/agestyles\/customers\/(\d{9,15}|cus_[a-z0-9]+)$/i],
   // Sold-out products of the store kept on show, and who waits for them (AG-184).
   ["GET POST", /^\/vendor\/agestyles\/restock-alerts$/],
   ["GET POST", /^\/vendor\/agestyles\/procurement$/],
@@ -200,10 +200,14 @@ const rules = [
   ["GET POST", /^\/vendor\/agestyles\/commission-rules$/],
   ["DELETE", /^\/vendor\/agestyles\/commission-rules\/crule_[a-z0-9]+$/i],
   ["GET POST", /^\/vendor\/agestyles\/agent-sales$/],
-  ["GET", /^\/vendor\/agestyles\/commissions\/(balance|report)$/],
+  ["GET", /^\/vendor\/agestyles\/commissions\/(balance|balances|report)$/],
   ["GET", /^\/vendor\/agestyles\/agent-sales\/export$/],
   ["POST", /^\/vendor\/agestyles\/agent-sales\/asale_[a-z0-9]+\/reverse$/i],
   ["GET POST", /^\/vendor\/agestyles\/commission-withdrawals$/],
+  // Manual sales and what was sold today, in any plan (AG-252).
+  ["GET", /^\/vendor\/agestyles\/sales-summary$/],
+  ["GET", /^\/vendor\/agestyles\/manual-sales(?:\/asale_[a-z0-9]+)?$/i],
+  ["POST", /^\/vendor\/agestyles\/manual-sales\/asale_[a-z0-9]+\/cancel$/i],
   ["POST", /^\/vendor\/agestyles\/commission-withdrawals\/cwdraw_[a-z0-9]+$/i],
   // Reviews (AG-224): read, answer and report. Hiding one belongs to the administration.
   ["GET", /^\/vendor\/agestyles\/reviews$/],

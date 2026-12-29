@@ -9,7 +9,15 @@ import {
   type SalesCommissionsService,
 } from "@agestyles/sales-commissions";
 
-type SaleState = { status: string; total?: number; lines?: unknown; note?: string | null };
+type SaleState = {
+  status: string;
+  total?: number;
+  lines?: unknown;
+  note?: string | null;
+  reversed_by?: string | null;
+  reversed_at?: Date | null;
+  restocked?: boolean;
+};
 
 export type SettleAgentSaleInput = {
   sale_id: string;
@@ -19,7 +27,7 @@ export type SettleAgentSaleInput = {
   entries: Record<string, unknown>[];
 };
 
-const updateSaleStep = createStep(
+export const updateSaleStep = createStep(
   "agestyles-settle-agent-sale-update",
   async (input: Pick<SettleAgentSaleInput, "sale_id" | "previous" | "next">, { container }) => {
     const service = container.resolve<SalesCommissionsService>(AGESTYLES_SALES_COMMISSIONS_MODULE);
@@ -34,7 +42,7 @@ const updateSaleStep = createStep(
   },
 );
 
-const createEntriesStep = createStep(
+export const createSaleEntriesStep = createStep(
   "agestyles-settle-agent-sale-entries",
   async (input: { sale_id: string; entries: Record<string, unknown>[] }, { container }) => {
     if (!input.entries.length) return new StepResponse([], [] as string[]);
@@ -68,7 +76,7 @@ export const settleAgentSaleWorkflow = createWorkflow(
       previous: input.previous,
       next: input.next,
     });
-    const entries = createEntriesStep({ sale_id: input.sale_id, entries: input.entries });
+    const entries = createSaleEntriesStep({ sale_id: input.sale_id, entries: input.entries });
     return new WorkflowResponse({ sale, entries });
   },
 );

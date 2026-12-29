@@ -5,6 +5,7 @@ import {
   CommissionValidationError,
   type SalesCommissionsService,
 } from "@agestyles/sales-commissions";
+import { isMarketplaceAdmin } from "./product-ownership";
 
 export type CommissionRequest = AuthenticatedMedusaRequest & {
   seller_context?: { seller_id?: string };
@@ -32,7 +33,7 @@ export type SalesAgentRecord = {
 export type CommissionActor = {
   sellerId: string;
   memberId: string;
-  /** Owner or store administration: configures rules and agents, confirms withdrawals. */
+  /** Owner, store administration or the marketplace's: configures rules and agents, confirms withdrawals. */
   isManager: boolean;
   /** Active sales agent record of this member in the selected store, if any. */
   agent: SalesAgentRecord | null;
@@ -77,7 +78,10 @@ export async function resolveCommissionActor(req: CommissionRequest): Promise<Co
   return {
     sellerId,
     memberId,
-    isManager: membership.is_owner || membership.role_id === ADMINISTRATION_ROLE,
+    isManager:
+      membership.is_owner ||
+      membership.role_id === ADMINISTRATION_ROLE ||
+      (await isMarketplaceAdmin(req.scope, memberId)),
     agent: agent ?? null,
   };
 }

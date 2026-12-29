@@ -8,6 +8,9 @@ const hooks = registerHooks({
   resolve(specifier, context, next) {
     if (
       specifier.endsWith("/product-sale-rules") ||
+      specifier.endsWith("/product-ownership") ||
+      specifier.endsWith("/store-customers") ||
+      specifier.endsWith("/store-customers-rules") ||
       specifier.endsWith("/sale-title") ||
       specifier.endsWith("/vendor-commissions") ||
       specifier.endsWith("/manual-catalog")
@@ -85,7 +88,15 @@ function fixture({
       listInventoryLevels: () => [{ stocked_quantity: stock, reserved_quantity: reserved }],
     },
   };
+  const customers = [];
+  services[ContainerRegistrationKeys.PG_CONNECTION] = {
+    raw: (sql, bindings) => {
+      if (sql.startsWith("insert")) customers.push(bindings);
+      return { rows: [] };
+    },
+  };
   const commissions = {
+    listAuthIdentities: () => [],
     listSalesAgents: (filters) =>
       [agent].filter((row) => Object.entries(filters).every(([key, value]) => row[key] === value)),
     listCommissionRules: () => [{ id: "rule", product_id: null, kind: "percent", value: 10 }],
@@ -120,7 +131,7 @@ function fixture({
       this.body = body;
     },
   };
-  return { req, res, writes, agent, offer };
+  return { req, res, writes, agent, offer, customers };
 }
 
 test("manager's own sale reduces stock without granting commission", async () => {
@@ -232,6 +243,38 @@ test("history pagination never lets an agent read another agent's page", async (
   };
   await GET(req, res);
   assert.deepEqual(res.body, { agent_sales: [{ id: "s101" }], count: 101, offset: 100, limit: 20 });
+});
+
+test("a new customer is written down with the sale and one deleted meanwhile does not stop it", async () => {
+  const { req, res, writes, customers } = fixture();
+  req.body.customer = { name: " Rosa  Díaz ", phone: "5123 4567" };
+  await POST(req, res);
+  assert.equal(writes[0].sale.buyer_key, "5351234567");
+  assert.equal(customers[0].name, "Rosa Díaz");
+  assert.equal(writes[0].sale.lines[0].location_id, "loc");
+  req.body.customer = { key: "5359999999" };
+  await POST(req, res);
+  assert.equal(writes[1].sale.buyer_key, null);
+  assert.equal(customers.length, 1);
+  req.body.customer = { name: "Rosa", phone: "12" };
+  await assert.rejects(POST(req, res), /teléfono/);
+  assert.equal(writes.length, 2);
+});
+
+test("an agent without access to the orders does not get the buyers with the catalog", async () => {
+  const { req, res, agent } = fixture({ owner: false });
+  agent.member_id = "me";
+  req.query.view = "catalog";
+  req.scope.resolve(ContainerRegistrationKeys.PG_CONNECTION).raw = () => ({
+    rows: [{ buyer_key: "5351234567", name: "Rosa", orders: 1, spent: 1, found: 1 }],
+  });
+  await GET(req, res);
+  assert.deepEqual(res.body.customers, []);
+  Object.assign(req, { permissions_enforced: true, permissions: { orders: "view" } });
+  await GET(req, res);
+  assert.deepEqual(res.body.customers, [
+    { key: "5351234567", name: "Rosa", phone: "+5351234567" },
+  ]);
 });
 
 const HOUR = 3600_000;
