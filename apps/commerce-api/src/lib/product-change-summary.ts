@@ -14,6 +14,8 @@ const FIELD: Record<string, string> = {
   thumbnail: "Foto principal",
   images: "Fotos",
   status: "Estado",
+  categories: "Categoría",
+  options: "Talla o color",
   sku: "SKU",
   handle: "Dirección",
 };
@@ -26,6 +28,7 @@ const text = (value: unknown): string | null =>
           .replace(/<[^>]+>/g, " ")
           .trim()
           .slice(0, 600);
+const optionValues = (value: unknown) => Object.values((value as object | null) ?? {}).join(" / ");
 const photos = (value: unknown): string[] =>
   (Array.isArray(value) ? value : [value])
     .map((photo) => (typeof photo === "string" ? photo : (photo as { url?: string } | null)?.url))
@@ -45,6 +48,13 @@ export function changeSummary(
     const variant = variantTitles.get(String(details.variant_id ?? "")) ?? "variante";
     if (action === "UPDATE") {
       const field = String(details.field ?? "");
+      // The rest only follows from the category, which is listed.
+      if (field === "metadata")
+        return "agestyles_color_photos" in ((details.value as object | null) ?? {})
+          ? [{ label: "Color de cada foto", after: "Cambia" }]
+          : [];
+      if (field === "categories")
+        return [{ label: FIELD[field], before: text(details.before), after: text(details.after) }];
       if (field === "images" || field === "thumbnail")
         return [
           {
@@ -66,8 +76,8 @@ export function changeSummary(
       const previous = (details.previous_fields ?? {}) as Record<string, unknown>;
       return Object.entries(fields).map(([field, value]) => ({
         label: `${FIELD[field] ?? field} de «${variant}»`,
-        before: text(previous[field]),
-        after: text(value),
+        before: text(field === "options" ? optionValues(previous[field]) : previous[field]),
+        after: text(field === "options" ? optionValues(value) : value),
       }));
     }
     if (action === "VARIANT_ADD") {

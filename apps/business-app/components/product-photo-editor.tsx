@@ -15,10 +15,12 @@ import { palette } from "@agestyles/design-tokens";
 import { aiErrorMessage } from "../lib/ai-errors";
 import { photoAction } from "../lib/photo-action";
 import { Icon, type IconName } from "@agestyles/icons";
-import { Button } from "@agestyles/ui-native";
+import { Button, PillGroup } from "@agestyles/ui-native";
 import { useBusiness } from "../context/business-context";
 import { useBusinessTheme } from "../hooks/use-business-theme";
 import {
+  movePhoto,
+  photoColorsUpdate,
   productMediaUpdate,
   productPhotos,
   uniqueProductPhotos,
@@ -26,13 +28,20 @@ import {
   type ProductPhoto,
 } from "../lib/product-media";
 
-export type ProductMedia = { images: ProductPhoto[]; thumbnail?: string | null };
+export type ProductMedia = {
+  images: ProductPhoto[];
+  thumbnail?: string | null;
+  /** Which colour each photo shows, by its address. */
+  colors?: Record<string, string>;
+};
 
 type Props = {
   id: string;
   preview?: boolean;
   /** Photos already read with the sheet; null while they come. Without them it asks for its own. */
   loaded?: ProductMedia | null;
+  /** The colours of the product, to say which one a photo shows. */
+  colors?: string[];
   thumbnail?: string | null;
   disabled: boolean;
   limit?: number | null;
@@ -42,6 +51,8 @@ type Props = {
   onEdit?: () => void;
 };
 
+const NO_COLORS: Record<string, string> = {};
+
 export function ProductPhotoEditor({
   id,
   disabled,
@@ -50,6 +61,7 @@ export function ProductPhotoEditor({
   onBusy,
   preview,
   loaded,
+  colors = [],
   thumbnail,
   onEdit,
 }: Props) {
@@ -57,6 +69,7 @@ export function ProductPhotoEditor({
   const theme = useBusinessTheme();
   const [original, setOriginal] = useState<ProductMedia | null>(null);
   const [photos, setPhotos] = useState<ProductPhoto[]>([]);
+  const [colorOf, setColorOf] = useState<Record<string, string>>({});
   const [selected, select] = useState("");
   const [message, setMessage] = useState("");
   const [working, setWorking] = useState(false);
@@ -80,6 +93,7 @@ export function ProductPhotoEditor({
   const [busy, setBusy] = useState(false);
   const [retry, setRetry] = useState(0);
   const [failure, setFailure] = useState("");
+  const savedColors = loaded?.colors ?? NO_COLORS;
   const generation = useRef(0);
   const picking = useRef(false);
   const max = Math.min(limit ?? 6, 6);
@@ -103,6 +117,7 @@ export function ProductPhotoEditor({
         })
         .catch(() => {});
     setPhotos([]);
+    setColorOf(savedColors);
     select("");
     setFailure("");
     if (!preview) onChange({});
@@ -127,12 +142,17 @@ export function ProductPhotoEditor({
     return () => {
       generation.current += 1;
     };
-  }, [id, onChange, request, retry, preview, loaded]);
+  }, [id, onChange, request, retry, preview, loaded, savedColors]);
 
-  function apply(next: ProductPhoto[]) {
+  function apply(next: ProductPhoto[], nextColors = colorOf) {
     if (!original) return;
     setPhotos(next);
-    onChange(productMediaUpdate(original.images, original.thumbnail ?? null, next));
+    setColorOf(nextColors);
+    const photo_colors = photoColorsUpdate(savedColors, nextColors, next);
+    onChange({
+      ...productMediaUpdate(original.images, original.thumbnail ?? null, next),
+      ...(photo_colors ? { photo_colors } : {}),
+    });
   }
 
   async function choosePhotos(studio = false) {
@@ -355,6 +375,52 @@ export function ProductPhotoEditor({
           ) : null}
         </View>
       ) : null}
+      {!preview && original && current && photos.length > 1 ? (
+        <View style={styles.order}>
+          {([-1, 1] as const).map((step) => {
+            const at = photos.findIndex(({ url }) => url === current);
+            const stuck = locked || (step < 0 ? at <= 0 : at === photos.length - 1);
+            return (
+              <Pressable
+                key={step}
+                onPress={() => {
+                  apply(movePhoto(photos, current, step));
+                  select(current);
+                }}
+                disabled={stuck}
+                accessibilityRole="button"
+                accessibilityLabel={step < 0 ? "Mover la foto antes" : "Mover la foto después"}
+                accessibilityState={{ disabled: stuck }}
+                style={[styles.move, stuck && { opacity: 0.45 }]}
+              >
+                <Icon name={step < 0 ? "arrowLeft" : "arrowRight"} size={18} color={theme.action} />
+                <Text style={{ color: theme.action, fontWeight: "600" }}>
+                  {step < 0 ? "Mover antes" : "Mover después"}
+                </Text>
+              </Pressable>
+            );
+          })}
+        </View>
+      ) : null}
+      {!preview && original && current && colors.length > 1 ? (
+        <View style={styles.section}>
+          <Text style={{ color: theme.text, fontWeight: "600" }}>Color de esta foto</Text>
+          <View pointerEvents={locked ? "none" : "auto"}>
+            <PillGroup
+              accessibilityLabel="Color de esta foto"
+              value={colorOf[current] ?? ""}
+              options={[
+                { value: "", label: "Todos" },
+                ...colors.map((value) => ({ value, label: value })),
+              ]}
+              onChange={(value) => {
+                const { [current]: _, ...rest } = colorOf;
+                apply(photos, value ? { ...rest, [current]: value } : rest);
+              }}
+            />
+          </View>
+        </View>
+      ) : null}
       {!preview && original ? (
         <Text style={[styles.hint, { color: theme.muted }]}>
           {offline
@@ -446,6 +512,8 @@ const styles = StyleSheet.create({
     backgroundColor: "rgba(0, 0, 0, 0.62)",
   },
   coverText: { color: palette.white, fontSize: 13, fontWeight: "600" },
+  order: { flexDirection: "row", flexWrap: "wrap", justifyContent: "center", gap: 16 },
+  move: { minHeight: 44, flexDirection: "row", alignItems: "center", gap: 6 },
   grid: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
   thumb: { width: 56, height: 56, padding: 2, borderWidth: 2, borderRadius: 10 },
   thumbImage: { flex: 1, borderRadius: 6 },

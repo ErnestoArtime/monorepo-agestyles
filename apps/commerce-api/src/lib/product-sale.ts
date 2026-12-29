@@ -18,7 +18,9 @@ import {
   updateOffersWorkflow,
 } from "@mercurjs/core/workflows";
 import { MercurModules } from "@mercurjs/types";
+import { ARCHIVED_KEY } from "./product-lifecycle-rules";
 import { saleTitle } from "./sale-title";
+import { clearCatalogCache } from "./storefront-catalog";
 import { requireSalesContact } from "./store-info";
 import { ensureStoreWarehouse } from "./store-warehouse";
 import { recordInventoryMovementWorkflow } from "../workflows/record-inventory-movement";
@@ -190,6 +192,10 @@ export async function readSale(scope: Scope, sellerId: string, productId: string
             0,
           )
         : null,
+      /** Units promised in open orders: what is ordered keeps the size it was bought with. */
+      reserved: (variant.item?.levels ?? [])
+        .filter((level) => allowed.has(level.location_id))
+        .reduce((sum, level) => sum + Number(level.reserved_quantity ?? 0), 0),
       // Where its stock changes from the sheet; with several warehouses that is done in Inventario.
       stock_at:
         variant.item && locations.length === 1
@@ -417,6 +423,11 @@ export async function publishProduct(scope: Scope, sellerId: string, productId: 
       input: { id: channel, add: [productId] },
     });
   await updateProductsWorkflow(container).run({
-    input: { selector: { id: productId }, update: { status: ProductStatus.PUBLISHED } },
+    input: {
+      selector: { id: productId },
+      // Publishing an archived one also takes it out of the archive.
+      update: { status: ProductStatus.PUBLISHED, metadata: { [ARCHIVED_KEY]: "" } },
+    },
   });
+  clearCatalogCache();
 }

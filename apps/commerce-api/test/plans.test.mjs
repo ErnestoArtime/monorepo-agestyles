@@ -28,6 +28,10 @@ function scopeWith({ plans = [basic], sellers = [] } = {}) {
         const owner = sellers.find((s) => s.id === filters?.product_change?.created_by);
         return { data: (owner?.products ?? []).map((p) => ({ product_id: p.id })) };
       }
+      if (entity === "product")
+        return {
+          data: sellers.flatMap((s) => s.products).filter((p) => filters.id.includes(p.id)),
+        };
       if (entity === "seller") {
         const rows = filters?.id ? sellers.filter((s) => s.id === filters.id) : sellers;
         return { data: rows };

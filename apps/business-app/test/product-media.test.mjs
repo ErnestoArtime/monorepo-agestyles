@@ -1,6 +1,12 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { productMediaUpdate, productPhotos, variantSummary } from "../lib/product-media.ts";
+import {
+  movePhoto,
+  photoColorsUpdate,
+  productMediaUpdate,
+  productPhotos,
+  variantSummary,
+} from "../lib/product-media.ts";
 
 const a = { url: "https://media.test/frente.jpg" };
 const b = { url: "https://media.test/lado.jpg" };
@@ -15,8 +21,20 @@ test("adding and removing multiple photos sends the complete deduplicated image 
   assert.deepEqual(productMediaUpdate([a, b], a.url, [a, c, c]), { images: [a, c] });
 });
 
-test("changing an existing cover sends only the thumbnail field", () => {
-  assert.deepEqual(productMediaUpdate([a, b], a.url, [b, a]), { thumbnail: b.url });
+test("a new cover also goes first in the gallery buyers see", () => {
+  assert.deepEqual(productMediaUpdate([a, b], a.url, [b, a]), {
+    thumbnail: b.url,
+    images: [b, a],
+  });
+});
+
+test("photos move one place and keep their colour while they stay", () => {
+  assert.deepEqual(movePhoto([a, b, c], b.url, 1), [a, c, b]);
+  assert.deepEqual(movePhoto([a, b, c], a.url, -1), [a, b, c]);
+  assert.deepEqual(productMediaUpdate([a, b, c], a.url, [a, c, b]), { images: [a, c, b] });
+  const colors = { [a.url]: "Azul", [b.url]: "Rojo" };
+  assert.equal(photoColorsUpdate(colors, { ...colors }, [a, b]), undefined);
+  assert.deepEqual(photoColorsUpdate(colors, colors, [a]), { [a.url]: "Azul" });
 });
 
 test("keeps a legacy thumbnail as a photo when selecting another cover", () => {

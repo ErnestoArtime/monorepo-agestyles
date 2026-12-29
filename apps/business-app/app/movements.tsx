@@ -19,6 +19,7 @@ import {
   type MovementType,
   type Period,
 } from "../lib/inventory-movements";
+import { pieceHistory, type ItemOrder } from "../lib/piece-history";
 
 const PAGE_SIZE = 30;
 
@@ -33,7 +34,12 @@ function StoreMovements() {
   const styles = createStyles(theme);
   const router = useRouter();
   const { request, requestText, seller } = useBusiness();
-  const params = useLocalSearchParams<{ inventory_item_id?: string; title?: string }>();
+  const params = useLocalSearchParams<{
+    inventory_item_id?: string;
+    title?: string;
+    product_id?: string;
+    product?: string;
+  }>();
   const inventoryItemId = params.inventory_item_id || undefined;
   const [type, setType] = useState<MovementType | undefined>();
   const [period, setPeriod] = useState<Period>("30");
@@ -41,6 +47,7 @@ function StoreMovements() {
   // People seen in the history so far, so the filter survives while it narrows the list.
   const [actors, setActors] = useState<Map<string, string>>(new Map());
   const [movements, setMovements] = useState<InventoryMovement[]>([]);
+  const [orders, setOrders] = useState<ItemOrder[]>([]);
   const [count, setCount] = useState(0);
   const [loading, setLoading] = useState(true);
   const [exporting, setExporting] = useState(false);
@@ -57,18 +64,24 @@ function StoreMovements() {
       if (!offset) {
         snapshot.current = Date.now();
         setMovements([]);
+        setOrders([]);
         setCount(0);
       }
       setLoading(true);
       setError("");
       try {
-        const data = await request<{ inventory_movements: InventoryMovement[]; count: number }>(
-          `${MOVEMENT_PATH}${movementQuery({ asOf: snapshot.current, type, period, inventoryItemId, actorId, limit: PAGE_SIZE, offset })}`,
+        const data = await request<{
+          inventory_movements: InventoryMovement[];
+          count: number;
+          orders?: ItemOrder[];
+        }>(
+          `${MOVEMENT_PATH}${movementQuery({ asOf: snapshot.current, type, period, inventoryItemId, actorId, limit: PAGE_SIZE, offset, withOrders: !!inventoryItemId && !offset })}`,
         );
         if (currentRequest !== latest.current) return;
         setMovements((current) =>
           offset ? [...current, ...data.inventory_movements] : data.inventory_movements,
         );
+        if (!offset) setOrders(data.orders ?? []);
         setCount(data.count);
         setActors((current) => {
           const next = new Map(current);
@@ -112,31 +125,54 @@ function StoreMovements() {
     }
   }
 
+  // A type or a person only narrows the movements: orders have neither.
+  const history = pieceHistory(movements, type || actorId ? [] : orders, {
+    from:
+      period === "all"
+        ? undefined
+        : new Date(snapshot.current - Number(period) * 24 * 60 * 60 * 1000).toISOString(),
+    complete: movements.length >= count,
+  });
   const cannotExport = exporting || loading || !movements.length;
   return (
     <OperationList
       title="Movimientos"
       subtitle={
         params.title
-          ? `Historial de ${params.title}.`
+          ? `Historial de ${params.title}, con los pedidos en línea que la reservan.`
           : "Altas, bajas, ventas y ajustes que registra tu equipo. Los pedidos en línea también descuentan existencias, pero se consultan en Pedidos."
       }
-      loading={loading && !movements.length}
+      loading={loading && !history.length}
       error={error}
       empty="No hay movimientos en este periodo."
-      isEmpty={!movements.length}
+      isEmpty={!history.length}
       onRefresh={() => void load(0)}
     >
       <View style={styles.toolbar}>
         <Pressable
           onPress={() => router.back()}
           accessibilityRole="button"
-          accessibilityLabel="Volver al inventario"
+          accessibilityLabel="Volver"
           style={styles.toolbarButton}
         >
           <Icon name="arrowLeft" size={18} color={theme.action} />
-          <Text style={styles.toolbarText}>Inventario</Text>
+          <Text style={styles.toolbarText}>Volver</Text>
         </Pressable>
+        {params.product_id ? (
+          <Pressable
+            onPress={() =>
+              router.push({
+                pathname: "/(tabs)/products",
+                params: { q: params.product ?? "", open: params.product_id },
+              })
+            }
+            accessibilityRole="link"
+            style={styles.toolbarButton}
+          >
+            <Icon name="package" size={18} color={theme.action} />
+            <Text style={styles.toolbarText}>Ver producto</Text>
+          </Pressable>
+        ) : null}
         <Pressable
           onPress={() => void exportCsv()}
           disabled={cannotExport}
@@ -175,37 +211,31 @@ function StoreMovements() {
           />
         ) : null}
       </View>
-      {movements.length ? (
+      {history.length ? (
         <Section title={count === 1 ? "1 movimiento" : `${count} movimientos`}>
-          {movements.map((movement) => (
-            <View key={movement.id} style={styles.row}>
-              <View style={styles.rowText}>
+          {history.map((entry) =>
+            entry.kind === "movement" ? (
+              <MovementRow key={entry.movement.id} movement={entry.movement} />
+            ) : (
+              <View key={`${entry.kind}-${entry.order.order_id}`} style={styles.row}>
+                <View style={styles.rowText}>
+                  <Text style={styles.rowTitle}>
+                    {entry.kind === "order" ? "Pedido" : "Pedido cancelado"}
+                    {entry.order.display_id ? ` n.º ${entry.order.display_id}` : ""}
+                  </Text>
+                  <Text style={styles.rowDetail}>
+                    {formatMovementDate(entry.at)} ·{" "}
+                    {entry.kind === "order"
+                      ? "Apartó estas unidades al comprarse"
+                      : "Sus unidades vuelven a estar a la venta"}
+                  </Text>
+                </View>
                 <Text style={styles.rowTitle}>
-                  {MOVEMENT_TYPE_LABEL[movement.type]} ·{" "}
-                  {movement.title ?? movement.sku ?? "Artículo"}
-                </Text>
-                <Text style={styles.rowDetail}>
-                  {formatMovementDate(movement.created_at)}
-                  {movement.location_name ? ` · ${movement.location_name}` : ""}
-                  {movement.actor_email ? ` · ${movement.actor_email}` : ""}
-                </Text>
-                {movement.reason ? (
-                  <Text style={styles.rowDetail}>Motivo: {movement.reason}</Text>
-                ) : null}
-              </View>
-              <View style={styles.amounts}>
-                <Text
-                  style={[styles.delta, movement.delta < 0 ? styles.negative : styles.positive]}
-                  accessibilityLabel={`${movement.delta > 0 ? "Más" : "Menos"} ${Math.abs(movement.delta)} unidades`}
-                >
-                  {movement.delta > 0 ? `+${movement.delta}` : movement.delta}
-                </Text>
-                <Text style={styles.rowDetail}>
-                  {movement.quantity_before} → {movement.quantity_after}
+                  {entry.order.quantity === 1 ? "1 unidad" : `${entry.order.quantity} unidades`}
                 </Text>
               </View>
-            </View>
-          ))}
+            ),
+          )}
           {movements.length < count ? (
             <Button
               variant="secondary"
@@ -219,6 +249,36 @@ function StoreMovements() {
         </Section>
       ) : null}
     </OperationList>
+  );
+}
+
+function MovementRow({ movement }: { movement: InventoryMovement }) {
+  const styles = createStyles(useBusinessTheme());
+  return (
+    <View style={styles.row}>
+      <View style={styles.rowText}>
+        <Text style={styles.rowTitle}>
+          {MOVEMENT_TYPE_LABEL[movement.type]} · {movement.title ?? movement.sku ?? "Artículo"}
+        </Text>
+        <Text style={styles.rowDetail}>
+          {formatMovementDate(movement.created_at)}
+          {movement.location_name ? ` · ${movement.location_name}` : ""}
+          {movement.actor_email ? ` · ${movement.actor_email}` : ""}
+        </Text>
+        {movement.reason ? <Text style={styles.rowDetail}>Motivo: {movement.reason}</Text> : null}
+      </View>
+      <View style={styles.amounts}>
+        <Text
+          style={[styles.delta, movement.delta < 0 ? styles.negative : styles.positive]}
+          accessibilityLabel={`${movement.delta > 0 ? "Más" : "Menos"} ${Math.abs(movement.delta)} unidades`}
+        >
+          {movement.delta > 0 ? `+${movement.delta}` : movement.delta}
+        </Text>
+        <Text style={styles.rowDetail}>
+          {movement.quantity_before} → {movement.quantity_after}
+        </Text>
+      </View>
+    </View>
   );
 }
 

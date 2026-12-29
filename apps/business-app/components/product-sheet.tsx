@@ -1,11 +1,4 @@
 import { type Brand, BrandPicker, useBrands } from "./brand-picker";
-import {
-  activeValues,
-  ATTRIBUTE_FIELDS,
-  isGlobal,
-  isSizeAttribute,
-  type Attribute,
-} from "../lib/codifiers";
 import { explainError } from "@agestyles/api-client/error-cause";
 import { Icon, type IconName } from "@agestyles/icons";
 import {
@@ -38,21 +31,27 @@ import {
   type NativeScrollEvent,
   type NativeSyntheticEvent,
 } from "react-native";
+import { useRouter } from "expo-router";
 import { useBusiness } from "../context/business-context";
 import { useBusinessTheme } from "../hooks/use-business-theme";
 import { useNotice } from "../hooks/use-notice";
+import { useVariantAxes } from "../hooks/use-variant-axes";
 import type { OfferPrice } from "../lib/offer-skus";
 import {
+  costProblem,
+  costRows,
   hasEdits,
   isDefaultVariant,
   priceText,
   productEditBody,
+  profit,
   saleProblem,
   saleRows,
   type NewVariant,
   type SaleDraft,
   type SellerProduct,
   type SellerVariant,
+  type VariantCost,
   type VariantDraft,
   type VariantSale,
 } from "../lib/product-edit";
@@ -72,13 +71,13 @@ import type { ProductMediaUpdate } from "../lib/product-media";
 import { productStatusLabel } from "../lib/status-labels";
 import {
   canAddDefaultVariant,
-  deriveVariantAxes,
-  remainingValues,
-  sizeChoices,
-  withListedValues,
+  chooseValue,
   hasVariantCombination,
-  type VariantAxis,
+  optionsName,
+  remainingValues,
+  sortVariants,
 } from "../lib/variant-options";
+import { CategoryPicker, categoryPath, type CategoryNode } from "./category-picker";
 import { ProductDiscounts } from "./product-discounts";
 import { ProductPhotoEditor, type ProductMedia } from "./product-photo-editor";
 import { ProductShare } from "./product-share";
@@ -323,6 +322,19 @@ type ProductDetails = {
   media?: ProductMedia;
   discounts?: VariantDiscount[];
   specifications?: SpecificationsView;
+  category?: { id: string; name: string } | null;
+  archived?: boolean;
+  /** With their real size and colour, which the title may not say (AG-249). */
+  variants?: { id: string; title?: string; sku?: string | null; options: Record<string, string> }[];
+  /** Only for who runs the store. */
+  costs?: VariantCost[];
+};
+type ProductAction = "hide" | "archive" | "unarchive" | "delete";
+const ACTION_DONE: Record<ProductAction, string> = {
+  hide: "Oculto. Ya no se ve en la Tienda; sus pedidos siguen igual.",
+  archive: "Archivado. Lo encuentras en Productos, con el filtro «Archivados».",
+  unarchive: "Recuperado como borrador. Publícalo cuando quieras.",
+  delete: "Producto eliminado.",
 };
 
 /**
@@ -360,6 +372,7 @@ function ProductPage({
   const theme = useBusinessTheme();
   const styles = createStyles(theme);
   const { request } = useBusiness();
+  const router = useRouter();
   const [editing, setEditing] = useState(startEditing && canEdit);
   const [pending, setPending] = useState(false);
   const [notice, setNotice] = useNotice();
@@ -392,8 +405,27 @@ function ProductPage({
   const [stockDrafts, setStockDrafts] = useState<StockDrafts>({});
   const [reading, setReading] = useState<"loading" | "ready" | "failed">("loading");
 
-  const variants = item.variants ?? [];
+  const [costs, setCosts] = useState<Record<string, string>>({});
+  const [categories, setCategories] = useState<CategoryNode[]>([]);
+  const [categoryId, setCategoryId] = useState<string | null>(null);
+  /** The action waiting for its question, or `sold` when deleting was refused. */
+  const [asking, setAsking] = useState<"delete" | "sold" | null>(null);
+  const optionsOf = new Map((details?.variants ?? []).map((row) => [row.id, row.options]));
+  const variants = sortVariants(item.variants ?? [], optionsOf);
+  const colors = [
+    ...new Set(
+      [...optionsOf.values()].flatMap((options) =>
+        Object.entries(options).flatMap(([axis, value]) =>
+          /^colou?r$/i.test(axis) ? [value] : [],
+        ),
+      ),
+    ),
+  ];
   const published = item.status === "published";
+  const archived = details?.archived === true;
+  const currentCategory = details?.category ?? item.categories?.[0] ?? null;
+  const changedCategory = !!categoryId && categoryId !== currentCategory?.id;
+  const sizeListId = [...added, ...Object.values(drafts)].find((row) => row.sizeListId)?.sizeListId;
   const brands = useBrands(editing && directEdit);
   const [currentBrand, setCurrentBrand] = useState<Brand | null>(null);
   const [brand, setBrand] = useState<Brand | null | undefined>();
@@ -407,9 +439,11 @@ function ProductPage({
     added,
     specifications,
     sale: saleDrafts,
+    costs,
   };
   const known = sale ?? undefined;
-  const dirty = changedBrand || hasEdits(item, edit, known) || adding;
+  const dirty =
+    changedBrand || changedCategory || hasEdits(item, edit, known, details?.costs) || adding;
   const movements = canStock && !editing ? stockChanges(sale ?? [], stockDrafts) : [];
   const counting = movements.length > 0 || unsure !== null;
   const priced = (sale ?? []).filter((row) => row.price != null).length;
@@ -440,6 +474,22 @@ function ProductPage({
   }, [item.id, request, revision]);
 
   useEffect(() => {
+    if (!editing || categories.length) return;
+    let current = true;
+    request<{ product_categories?: (CategoryNode & { is_active?: boolean })[] }>(
+      "/vendor/product-categories?limit=500&fields=id,name,parent_category_id,is_active",
+    )
+      .then(({ product_categories = [] }) => {
+        if (current) setCategories(product_categories.filter((row) => row.is_active !== false));
+      })
+      // Without the list the category is only shown.
+      .catch(() => undefined);
+    return () => {
+      current = false;
+    };
+  }, [editing, categories.length, request]);
+
+  useEffect(() => {
     if (active) onHold(editing ? "editing" : counting ? "stock" : null);
   }, [active, editing, counting, onHold]);
   useEffect(() => {
@@ -462,6 +512,8 @@ function ProductPage({
     setSpecifications(undefined);
     setAdding(false);
     setSaleDrafts({});
+    setCosts({});
+    setCategoryId(null);
     setStockDrafts({});
     setNotice("");
     setError("");
@@ -489,7 +541,8 @@ function ProductPage({
       return setError("Termina de añadir la variante nueva o cancélala antes de guardar.");
     if (variants.some(({ id }) => drafts[id] && !drafts[id].title.trim()))
       return setError("El nombre de la variante no puede quedar vacío.");
-    const problem = saleProblem(saleRows(item, edit, known));
+    const problem =
+      saleProblem(saleRows(item, edit, known)) ?? costProblem(costRows(item, edit, details?.costs));
     if (problem) return setError(problem);
     if (!dirty) return setEditing(false);
     submitting.current = true;
@@ -499,7 +552,14 @@ function ProductPage({
         `/vendor/agestyles/products/${item.id}/changes`,
         "POST",
         {
-          ...productEditBody(item, edit, known),
+          ...productEditBody(
+            item,
+            // The characteristics are the ones of the category being left.
+            changedCategory ? { ...edit, specifications: undefined } : edit,
+            known,
+            details?.costs,
+          ),
+          ...(changedCategory ? { category_id: categoryId } : {}),
           ...(changedBrand ? { brand_value_id: brand?.id ?? null } : {}),
         },
       );
@@ -509,7 +569,9 @@ function ProductPage({
       setNotice(
         status === "pending"
           ? "Cambios enviados. AgeStyles los revisará; hasta entonces se ve la ficha actual. Los precios ya están guardados."
-          : "Cambios guardados.",
+          : changedCategory
+            ? "Cambios guardados. Revisa las características: dependen de la categoría."
+            : "Cambios guardados.",
       );
       setEditing(false);
       setRevision((count) => count + 1);
@@ -521,7 +583,9 @@ function ProductPage({
           ? "Este producto ya tiene cambios en revisión. Podrás enviar otros cuando AgeStyles los revise."
           : /obligatoria|required/i.test(text)
             ? "Faltan características obligatorias."
-            : /^El SKU «|almacén|WhatsApp|lista de tallas/.test(text)
+            : /^(El SKU «|Tiene \d|Ya hay una variante|No se puede retirar)|almacén|WhatsApp|lista de tallas|talla o color|Te costó|categoría/.test(
+                  text,
+                )
               ? text
               : explainError(cause, "No se pudieron guardar los cambios. Revisa los datos."),
       );
@@ -608,6 +672,44 @@ function ProductPage({
     }
   }
 
+  async function act(action: ProductAction) {
+    if (submitting.current) return;
+    submitting.current = true;
+    setSaving(true);
+    setAsking(null);
+    try {
+      await request(`/vendor/agestyles/products/${item.id}/changes`, "POST", { action });
+      setNotice(ACTION_DONE[action]);
+      onApplied();
+      if (action === "delete") return onLeave();
+      setRevision((count) => count + 1);
+    } catch (cause) {
+      const text = cause instanceof Error ? cause.message : "";
+      if (action === "delete" && /Archívalo/.test(text)) setAsking("sold");
+      else
+        setNotice(
+          /^(Tiene \d|Otra tienda|Solo el propietario|Este producto)/.test(text)
+            ? `No se pudo: ${text.charAt(0).toLowerCase()}${text.slice(1)}`
+            : `No se pudo completar. ${explainError(cause, "Inténtalo de nuevo.")}`,
+        );
+    } finally {
+      submitting.current = false;
+      setSaving(false);
+    }
+  }
+
+  const units = (sale ?? []).reduce((sum, row) => sum + Math.max(0, row.available ?? 0), 0);
+  function openHistory(variant: SellerVariant, inventory_item_id: string) {
+    const name = isDefaultVariant(variant)
+      ? ""
+      : optionsName(variant.title, optionsOf.get(variant.id));
+    onLeave();
+    router.push({
+      pathname: "/movements",
+      params: { inventory_item_id, title: [item.title, name].filter(Boolean).join(" · ") },
+    });
+  }
+
   return (
     <SheetBody
       editor={editing}
@@ -669,8 +771,10 @@ function ProductPage({
       {/* The same blocks fade from reading to editing, so it reads as one sheet. */}
       <Reveal key={editing ? "editing" : "reading"} style={styles.sheet}>
         <StatusBadge
-          label={productStatusLabel(item.status)}
-          tone={STATUS_TONE[(item.status ?? "").toLowerCase()] ?? "neutral"}
+          label={archived ? "Archivado" : productStatusLabel(item.status)}
+          tone={
+            archived ? "neutral" : (STATUS_TONE[(item.status ?? "").toLowerCase()] ?? "neutral")
+          }
         />
         {editing ? (
           <Text style={styles.hint}>
@@ -714,7 +818,13 @@ function ProductPage({
             </Text>
           </View>
         ) : null}
-        {!editing && item.status === "draft" && canManage && directEdit && !pending && priced ? (
+        {!editing &&
+        item.status === "draft" &&
+        !archived &&
+        canManage &&
+        directEdit &&
+        !pending &&
+        priced ? (
           <Button
             title="Publicar en la Tienda"
             loading={publishing}
@@ -727,6 +837,7 @@ function ProductPage({
           id={item.id}
           preview={!editing}
           loaded={part("media")}
+          colors={colors}
           thumbnail={item.thumbnail}
           limit={photoLimit}
           disabled={!editing || saving}
@@ -738,6 +849,13 @@ function ProductPage({
         <SheetSection title="Información">
           {currentBrand && (!editing || !directEdit) ? (
             <Text style={styles.text}>Marca · {currentBrand.name}</Text>
+          ) : null}
+          {!editing || !categories.length ? (
+            <Text style={currentCategory ? styles.text : styles.hint}>
+              {currentCategory
+                ? `Categoría · ${categoryPath(categories, currentCategory.id) || currentCategory.name}`
+                : "Sin categoría."}
+            </Text>
           ) : null}
           {editing ? (
             <>
@@ -763,6 +881,22 @@ function ProductPage({
                     canAdd
                   />
                 </Field>
+              ) : null}
+              {categories.length ? (
+                <View pointerEvents={saving ? "none" : "auto"} style={styles.field}>
+                  <CategoryPicker
+                    label="Categoría"
+                    categories={categories}
+                    value={categoryId ?? currentCategory?.id ?? null}
+                    onChange={setCategoryId}
+                  />
+                  {changedCategory ? (
+                    <Text style={styles.hint}>
+                      Las características dependen de la categoría: al guardar solo quedan las que
+                      también tenga la nueva, y podrás rellenar el resto.
+                    </Text>
+                  ) : null}
+                </View>
               ) : null}
               <Field label="Descripción">
                 <TextInput
@@ -791,6 +925,31 @@ function ProductPage({
             <VariantRow
               key={variant.id}
               variant={variant}
+              productId={item.id}
+              options={optionsOf.get(variant.id)}
+              others={[
+                ...added,
+                ...Object.entries(drafts).flatMap(([id, draft]) =>
+                  id !== variant.id && draft.options && !removed.includes(id)
+                    ? [{ options: draft.options }]
+                    : [],
+                ),
+              ]}
+              retired={removed}
+              sizeListId={sizeListId}
+              last={variants.length - removed.length + added.length <= 1}
+              direct={directEdit || !published}
+              cost={details?.costs?.find((row) => row.variant_id === variant.id)?.amount ?? null}
+              costDraft={
+                details?.costs
+                  ? (costs[variant.id] ??
+                    priceText(details.costs.find((row) => row.variant_id === variant.id)?.amount))
+                  : undefined
+              }
+              onCost={(cost) => setCosts((all) => ({ ...all, [variant.id]: cost }))}
+              onHistory={
+                canStock ? (inventoryItemId) => openHistory(variant, inventoryItemId) : undefined
+              }
               editing={editing}
               draft={drafts[variant.id]}
               removed={editing && removed.includes(variant.id)}
@@ -838,6 +997,7 @@ function ProductPage({
             <AddVariant
               item={item}
               added={added}
+              sizeListId={sizeListId}
               open={adding}
               disabled={saving}
               onOpen={setAdding}
@@ -861,25 +1021,111 @@ function ProductPage({
           />
         ) : null}
 
-        <ProductSpecifications
-          key={editing ? "edit-specs" : "view-specs"}
-          productId={item.id}
-          loaded={part("specifications")}
-          editing={editing}
-          disabled={saving}
-          onChange={setSpecifications}
-        />
+        {changedCategory ? null : (
+          <ProductSpecifications
+            key={editing ? "edit-specs" : "view-specs"}
+            productId={item.id}
+            loaded={part("specifications")}
+            editing={editing}
+            disabled={saving}
+            onChange={setSpecifications}
+          />
+        )}
 
         {!editing && published ? (
           <ProductShare product={item} price={price} onNotice={setNotice} />
         ) : null}
+
+        {!editing && canEdit && reading === "ready" ? (
+          <SheetSection title="Este producto">
+            <SheetAction
+              icon="layout"
+              label="Duplicar"
+              hint="Abre uno nuevo con sus fotos y textos, sin unidades ni SKU."
+              disabled={saving || counting}
+              onPress={() => {
+                onLeave();
+                router.push({ pathname: "/product-new", params: { copy: item.id } });
+              }}
+            />
+            {directEdit && canManage ? (
+              <>
+                {published ? (
+                  <SheetAction
+                    icon="eyeOff"
+                    label="Ocultar de la Tienda"
+                    hint="Pasa a borrador. Los pedidos que ya tiene siguen adelante."
+                    disabled={saving || counting}
+                    onPress={() => void act("hide")}
+                  />
+                ) : null}
+                {archived ? (
+                  <SheetAction
+                    icon="history"
+                    label="Recuperar"
+                    hint="Vuelve a tus borradores."
+                    disabled={saving || counting}
+                    onPress={() => void act("unarchive")}
+                  />
+                ) : published || item.status === "draft" ? (
+                  <SheetAction
+                    icon="boxes"
+                    label="Archivar"
+                    hint="Para lo que ya no vendes: sale de tus listas y conserva su historial."
+                    disabled={saving || counting}
+                    onPress={() => void act("archive")}
+                  />
+                ) : null}
+                <SheetAction
+                  icon="trash"
+                  label="Eliminar"
+                  hint="Solo si nunca se ha vendido."
+                  danger
+                  disabled={saving || counting}
+                  onPress={() => setAsking("delete")}
+                />
+              </>
+            ) : null}
+          </SheetSection>
+        ) : null}
       </Reveal>
+      <ConfirmDialog
+        visible={asking === "delete"}
+        tone="danger"
+        title="¿Eliminar este producto?"
+        message={`Se borran «${item.title}», sus fotos y sus precios${
+          units ? `, y se pierden ${units === 1 ? "1 unidad" : `${units} unidades`}` : ""
+        }. No se puede deshacer.`}
+        primary={{ label: "Eliminar", onPress: () => void act("delete") }}
+        secondary={{ label: "Cancelar", onPress: () => setAsking(null) }}
+        onClose={() => setAsking(null)}
+      />
+      <ConfirmDialog
+        visible={asking === "sold"}
+        tone="info"
+        title="No se puede eliminar"
+        message="Este producto ya se vendió y su historial se conserva. Archívalo: deja de verse y lo recuperas cuando quieras."
+        primary={{ label: "Archivar", onPress: () => void act("archive") }}
+        secondary={{ label: "Cancelar", onPress: () => setAsking(null) }}
+        onClose={() => setAsking(null)}
+      />
     </SheetBody>
   );
 }
 
 function VariantRow({
   variant,
+  productId,
+  options,
+  others,
+  retired,
+  sizeListId,
+  last,
+  direct,
+  cost,
+  costDraft,
+  onCost,
+  onHistory,
   editing,
   draft,
   removed,
@@ -897,6 +1143,22 @@ function VariantRow({
   onRemove,
 }: {
   variant: SellerVariant;
+  productId: string;
+  /** Its real size and colour; absent while they come or from older API versions. */
+  options?: Record<string, string>;
+  /** The combinations other variants take in this same edit. */
+  others: { options?: Record<string, string> }[];
+  retired: string[];
+  sizeListId?: string;
+  /** The only one left: a product cannot stay without any. */
+  last: boolean;
+  /** The change is applied on saving, without a review. */
+  direct: boolean;
+  cost: number | null;
+  /** Undefined for who must not see what things cost. */
+  costDraft?: string;
+  onCost: (cost: string) => void;
+  onHistory?: (inventoryItemId: string) => void;
   editing: boolean;
   draft?: VariantDraft;
   removed: boolean;
@@ -919,17 +1181,26 @@ function VariantRow({
   const styles = createStyles(theme);
   const [open, setOpen] = useState(false);
   const single = isDefaultVariant(variant);
-  const name = single ? "Variante única" : (variant.title ?? "");
+  const hasOptions = Object.keys(options ?? {}).length > 0 && !single;
+  const name = single ? "Variante única" : optionsName(variant.title, hasOptions ? options : {});
+  const [retiring, setRetiring] = useState(false);
+  const reserved = sale?.reserved ?? 0;
+  const left = Math.max(0, sale?.available ?? 0);
   const shown = draft ?? { title: variant.title ?? "", sku: variant.sku ?? "" };
   const expanded = editing && open && !removed;
   const typed = saleDraft ?? { price: priceText(sale?.price), stock: "" };
   const first = sale?.available == null;
+  const earned = profit(editing ? typed.price : sale?.price, costDraft ?? null);
   return (
     <View style={styles.variant}>
       <View style={styles.row}>
         <View style={styles.flex}>
           <Text style={[styles.rowTitle, removed && styles.removed]}>
-            {editing && !single ? shown.title || name : name}
+            {editing && draft?.options
+              ? optionsName(variant.title, draft.options)
+              : editing && !single && !hasOptions
+                ? shown.title || name
+                : name}
           </Text>
           <Text style={styles.hint}>
             {removed ? "Se retirará al guardar" : (editing ? shown.sku : variant.sku) || "Sin SKU"}
@@ -973,7 +1244,7 @@ function VariantRow({
                 label={`Retirar variante ${name}`}
                 color={theme.error}
                 disabled={disabled}
-                onPress={() => onRemove(true)}
+                onPress={() => setRetiring(true)}
               />
             ) : null}
           </>
@@ -1011,6 +1282,23 @@ function VariantRow({
             onPress={() => onUnits(stepUnits(units, sale.available!, 1))}
           />
         </View>
+      ) : null}
+      {!editing && costDraft !== undefined && cost != null ? (
+        <Text style={styles.hint}>
+          Te costó {money(cost)}
+          {earned ? ` · ${earnedText(earned)}` : ""}
+        </Text>
+      ) : null}
+      {!editing && onHistory && sale?.stock_at ? (
+        <Pressable
+          onPress={() => onHistory(sale.stock_at!.inventory_item_id)}
+          disabled={disabled}
+          accessibilityRole="link"
+          accessibilityLabel={`Historial de ${name}`}
+          style={styles.textAction}
+        >
+          <Text style={styles.link}>Historial</Text>
+        </Pressable>
       ) : null}
       {!editing && canStock && canSell && sale && sale.available == null ? (
         <Text style={styles.hint}>
@@ -1059,9 +1347,63 @@ function VariantRow({
           </View>
         </View>
       ) : null}
+      {editing && costDraft !== undefined && !removed ? (
+        <View style={styles.saleFields}>
+          <View style={styles.flex}>
+            <Field label="Te costó (USD, opcional)">
+              <TextInput
+                accessibilityLabel={`Lo que te costó ${name} en USD`}
+                value={costDraft}
+                onChangeText={onCost}
+                editable={!disabled}
+                keyboardType="decimal-pad"
+                inputMode="decimal"
+                placeholder="0,00"
+                placeholderTextColor={theme.placeholderText}
+                style={styles.input}
+              />
+            </Field>
+          </View>
+          <View style={styles.flex}>
+            <Field label="Ganancia">
+              <Text
+                style={[
+                  styles.hint,
+                  styles.stockText,
+                  !!earned && earned.amount < 0 && { color: theme.error },
+                ]}
+              >
+                {earned ? earnedText(earned) : "Se calcula con el precio. Solo la ves tú."}
+              </Text>
+            </Field>
+          </View>
+        </View>
+      ) : null}
       {expanded ? (
         <View style={styles.fields}>
-          {single ? null : (
+          {single ? null : hasOptions ? (
+            <VariantOptions
+              productId={productId}
+              variant={variant}
+              options={draft?.options ?? options!}
+              others={others}
+              retired={retired}
+              sizeListId={sizeListId}
+              reserved={reserved}
+              disabled={disabled}
+              onChange={(next, list) =>
+                onDraft({
+                  ...shown,
+                  // Choosing the one it had also mends a title that said another.
+                  options:
+                    !next || (sameOptions(next, options!) && variant.title === name)
+                      ? undefined
+                      : next,
+                  sizeListId: list,
+                })
+              }
+            />
+          ) : (
             <Field label="Nombre de la variante">
               <TextInput
                 accessibilityLabel={`Nombre de la variante ${name}`}
@@ -1090,7 +1432,188 @@ function VariantRow({
           </Field>
         </View>
       ) : null}
+      <ConfirmDialog
+        visible={retiring}
+        tone={last || reserved ? "warning" : "danger"}
+        title={last || reserved ? `«${name}» no se puede retirar` : `¿Retirar «${name}»?`}
+        message={
+          last
+            ? "Es la última variante del producto. Si ya no lo vendes, ocúltalo o archívalo al final de su ficha."
+            : reserved
+              ? `Tiene ${unitsCount(reserved)} en pedidos abiertos. Complétalos o cancélalos y vuelve a intentarlo.`
+              : `${
+                  left
+                    ? `Se ${left === 1 ? "pierde" : "pierden"} ${unitsCount(left)}, que ${left === 1 ? "queda anotada" : "quedan anotadas"} como baja en Movimientos. `
+                    : ""
+                }${
+                  direct ? "Se retira al guardar" : "Se retira cuando AgeStyles lo revise"
+                } y después no se puede deshacer.`
+        }
+        primary={
+          last || reserved
+            ? { label: "Entendido", onPress: () => setRetiring(false) }
+            : {
+                label: "Retirar",
+                onPress: () => {
+                  setRetiring(false);
+                  onRemove(true);
+                },
+              }
+        }
+        secondary={
+          last || reserved ? undefined : { label: "Cancelar", onPress: () => setRetiring(false) }
+        }
+        onClose={() => setRetiring(false)}
+      />
     </View>
+  );
+}
+
+const unitsCount = (units: number) => (units === 1 ? "1 unidad" : `${units} unidades`);
+const earnedText = ({ amount, percent }: { amount: number; percent: number }) =>
+  amount < 0 ? `Pierdes ${money(-amount)}` : `Ganas ${money(amount)} (${percent} %)`;
+const sameOptions = (a: Record<string, string>, b: Record<string, string>) =>
+  Object.keys(a).length === Object.keys(b).length &&
+  Object.entries(a).every(([axis, value]) => b[axis] === value);
+
+/** «Cambiar talla/color»: the same variant with its price, units and SKU, under another option. */
+function VariantOptions({
+  productId,
+  variant,
+  options,
+  others,
+  retired,
+  sizeListId,
+  reserved,
+  disabled,
+  onChange,
+}: {
+  productId: string;
+  variant: SellerVariant;
+  options: Record<string, string>;
+  others: { options?: Record<string, string> }[];
+  retired: string[];
+  sizeListId?: string;
+  reserved: number;
+  disabled: boolean;
+  /** Null while some value is still to be chosen. */
+  onChange: (options: Record<string, string> | null, sizeListId?: string) => void;
+}) {
+  const theme = useBusinessTheme();
+  const styles = createStyles(theme);
+  const source = useVariantAxes(productId);
+  const [open, setOpen] = useState(false);
+  const [chosen, setChosen] = useState(options);
+  const { axes, lists, listId, needsList } = source;
+  const existing = source.existing.filter(({ id }) => id !== variant.id && !retired.includes(id));
+  return (
+    <View style={styles.fields}>
+      {open ? (
+        <>
+          {lists.length > 1 ? (
+            <Field label="Tipo de talla">
+              <PillGroup
+                accessibilityLabel="Tipo de talla"
+                value={listId || null}
+                options={lists.map((l) => ({ label: l.name, value: l.id }))}
+                onChange={source.setListId}
+              />
+            </Field>
+          ) : null}
+          {needsList
+            ? null
+            : axes.map((axis, index) => (
+                <Field key={axis.title} label={axis.title}>
+                  <View pointerEvents={disabled ? "none" : "auto"}>
+                    <PillGroup
+                      accessibilityLabel={`${axis.title} de esta variante`}
+                      value={chosen[axis.title] ?? null}
+                      options={remainingValues(axes, index, chosen, existing, others).map(
+                        (value) => ({ value, label: value }),
+                      )}
+                      onChange={(value) => {
+                        const next = chooseValue(axes, chosen, index, value, existing, others);
+                        setChosen(next);
+                        const whole = axes.every(({ title }) => next[title]);
+                        onChange(whole ? next : null, listId || undefined);
+                      }}
+                    />
+                  </View>
+                </Field>
+              ))}
+          <Text style={styles.hint}>
+            {axes.every(({ title }) => chosen[title])
+              ? "Conserva su precio, sus unidades, su SKU y su historial."
+              : "Elige un valor para cada opción."}
+          </Text>
+          {reserved ? (
+            <Text style={[styles.hint, { color: theme.warning }]}>
+              {reserved === 1
+                ? "Hay 1 unidad en un pedido abierto: ese pedido conserva la talla o el color con que se compró. Avisa a quien compró si no es la que vas a enviar."
+                : `Hay ${reserved} unidades en pedidos abiertos: esos pedidos conservan la talla o el color con que se compraron. Avisa a quien compró si no es lo que vas a enviar.`}
+            </Text>
+          ) : null}
+        </>
+      ) : (
+        <Pressable
+          onPress={() => {
+            setChosen(options);
+            void source.load(sizeListId).then((found) => setOpen(!!found?.axes.length));
+          }}
+          disabled={disabled || source.loading}
+          accessibilityRole="button"
+          accessibilityState={{ busy: source.loading }}
+          style={({ pressed }) => [styles.textAction, pressed && styles.dim]}
+        >
+          <Icon name="edit" size={18} color={theme.action} />
+          <Text style={styles.link}>
+            {source.loading ? "Cargando opciones…" : "Cambiar talla/color"}
+          </Text>
+        </Pressable>
+      )}
+      {source.error ? (
+        <Text accessibilityRole="alert" style={styles.error}>
+          {source.error}
+        </Text>
+      ) : null}
+    </View>
+  );
+}
+
+function SheetAction({
+  icon,
+  label,
+  hint,
+  danger,
+  disabled,
+  onPress,
+}: {
+  icon: IconName;
+  label: string;
+  hint: string;
+  danger?: boolean;
+  disabled: boolean;
+  onPress: () => void;
+}) {
+  const theme = useBusinessTheme();
+  const styles = createStyles(theme);
+  const color = danger ? theme.error : theme.action;
+  return (
+    <Pressable
+      onPress={onPress}
+      disabled={disabled}
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      accessibilityHint={hint}
+      accessibilityState={{ disabled }}
+      style={({ pressed }) => [styles.sheetAction, (pressed || disabled) && styles.dim]}
+    >
+      <Icon name={icon} size={20} color={color} />
+      <View style={styles.flex}>
+        <Text style={[styles.link, { color }]}>{label}</Text>
+        <Text style={styles.hint}>{hint}</Text>
+      </View>
+    </Pressable>
   );
 }
 
@@ -1124,6 +1647,7 @@ function UnitsButton({
 function AddVariant({
   item,
   added,
+  sizeListId,
   open,
   disabled,
   onOpen,
@@ -1131,6 +1655,8 @@ function AddVariant({
 }: {
   item: SellerProduct;
   added: NewVariant[];
+  /** The size list already chosen in this edit. */
+  sizeListId?: string;
   open: boolean;
   disabled: boolean;
   onOpen: (open: boolean) => void;
@@ -1138,18 +1664,8 @@ function AddVariant({
 }) {
   const theme = useBusinessTheme();
   const styles = createStyles(theme);
-  const { request } = useBusiness();
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState("");
-  const [existing, setExisting] = useState<SellerVariant[]>([]);
-  const [baseAxes, setAxes] = useState<VariantAxis[]>([]);
-  const [lists, setLists] = useState<ReturnType<typeof sizeChoices>>([]);
-  const [listId, setListId] = useState("");
-  const selectedList = lists.find((l) => l.id === listId);
-  const axes = selectedList
-    ? baseAxes.map((a) => (a.title === "Talla" ? { ...a, values: selectedList.values } : a))
-    : baseAxes;
-  const needsList = lists.length > 0 && !selectedList;
+  const { loading, error, setError, existing, axes, lists, listId, setListId, needsList, load } =
+    useVariantAxes(item.id);
   const full =
     axes.length > 0 && !needsList && !remainingValues(axes, 0, {}, existing, added).length;
   const [options, setOptions] = useState<Record<string, string>>({});
@@ -1157,56 +1673,18 @@ function AddVariant({
   const [sku, setSku] = useState("");
 
   async function begin() {
-    setLoading(true);
-    setError("");
-    try {
-      const [{ variants = [] }, { product_attributes: lists = [] }] = await Promise.all([
-        request<{ variants?: SellerVariant[] }>(
-          `/vendor/products/${item.id}/variants?limit=100&fields=id,title,sku,options.value,options.option.title`,
-        ),
-        // Every size of the list, not only the ones already on sale (AG-203).
-        request<{ product_attributes?: Attribute[] }>(
-          `/vendor/product-attributes?limit=200&fields=${ATTRIBUTE_FIELDS}`,
-        ),
-      ]);
-      const found = withListedValues(
-        deriveVariantAxes(variants),
-        lists
-          .filter((list) => list.is_variant_axis && list.is_active !== false && isGlobal(list))
-          .map((list) => ({
-            title: list.name,
-            values: activeValues(list).map(({ name }) => name),
-          })),
+    const found = await load(sizeListId);
+    if (!found) return;
+    if (!found.axes.length && !(canAddDefaultVariant(found.variants) && !added.length)) {
+      setError(
+        "Este producto se creó sin tallas ni colores, así que tiene una sola variante. Para venderlo por tallas, usa «Duplicar» al final de su ficha y elígelas en la copia.",
       );
-      if (!found.length && !(canAddDefaultVariant(variants) && !added.length)) {
-        setError(
-          "Este producto se creó sin tallas ni colores, así que tiene una sola variante. Para venderlo por tallas, crea un producto nuevo y elígelas allí.",
-        );
-        return;
-      }
-      const size = found.find((a) => a.title === "Talla");
-      const choices = size
-        ? sizeChoices(
-            size.values,
-            lists
-              .filter((l) => isSizeAttribute(l) && l.is_variant_axis && l.is_active !== false)
-              .map((l) => ({ id: l.id, name: l.name, values: activeValues(l).map((v) => v.name) })),
-          )
-        : [];
-      const previous = added.find((v) => v.sizeListId)?.sizeListId;
-      setLists(previous ? choices.filter((l) => l.id === previous) : choices);
-      setListId(previous ?? (choices.length === 1 ? choices[0].id : ""));
-      setExisting(variants);
-      setAxes(found);
-      setOptions({});
-      setTitle("");
-      setSku("");
-      onOpen(true);
-    } catch (cause) {
-      setError(explainError(cause, "No se pudieron consultar las opciones del producto."));
-    } finally {
-      setLoading(false);
+      return;
     }
+    setOptions({});
+    setTitle("");
+    setSku("");
+    onOpen(true);
   }
 
   function add() {
@@ -1224,7 +1702,7 @@ function AddVariant({
     setError("");
     onAdd({
       title: name,
-      ...(selectedList ? { sizeListId: selectedList.id } : {}),
+      ...(listId ? { sizeListId: listId } : {}),
       ...(sku.trim() ? { sku: sku.trim() } : {}),
       ...(axes.length ? { options } : {}),
     });
@@ -1458,6 +1936,7 @@ const createStyles = (theme: ReturnType<typeof useBusinessTheme>) =>
     inlineActions: { flexDirection: "row", alignItems: "center", gap: 20 },
     textAction: { minHeight: 44, flexDirection: "row", alignItems: "center", gap: 6 },
     link: { color: theme.action, fontSize: 14, fontWeight: "600" },
+    sheetAction: { minHeight: 52, flexDirection: "row", alignItems: "center", gap: 12 },
     dim: { opacity: 0.5 },
     // The sheet lays its footer out in a row: without flex the buttons get no width.
     footer: { flex: 1, gap: 10 },

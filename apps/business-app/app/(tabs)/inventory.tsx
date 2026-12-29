@@ -5,7 +5,7 @@ import { useNotice } from "../../hooks/use-notice";
 import { Button, ChipRow, PopWhen, Reveal, SearchField } from "@agestyles/ui-native";
 import { mediaVariant } from "@agestyles/api-client/media";
 import { Icon } from "@agestyles/icons";
-import { useRouter } from "expo-router";
+import { useLocalSearchParams, useRouter } from "expo-router";
 import { useCallback, useEffect, useState } from "react";
 import { Image, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import { OperationList, Section, hasPermission } from "../../components/operation-list";
@@ -87,14 +87,17 @@ export default function InventoryScreen() {
   const [quantity, setQuantity] = useState("");
   const [reason, setReason] = useState("");
   const editable = hasPermission(member, "inventory_items", "edit");
+  const seesProducts = hasPermission(member, "products");
+  // «3 artículos agotados» opens it already filtered (AG-249).
+  const { stock: asked } = useLocalSearchParams<{ stock?: string }>();
 
   useEffect(() => {
     setOpen("");
     setDetailKey("");
     setItems([]);
-    setStock("all");
+    setStock(asked === "empty" || asked === "low" ? asked : "all");
     setNames(new Map());
-  }, [seller?.id]);
+  }, [seller?.id, asked]);
 
   const load = useCallback(async () => {
     if (!seller) return;
@@ -210,6 +213,11 @@ export default function InventoryScreen() {
     }
   }
 
+  function openProduct(name: ItemName) {
+    setDetailKey("");
+    router.push({ pathname: "/(tabs)/products", params: { q: name.product, open: name.id } });
+  }
+
   function toggle(key: string) {
     setOpen((current) => (current === key ? "" : key));
     setType("alta");
@@ -312,9 +320,21 @@ export default function InventoryScreen() {
       <View key={first.name.id} style={styles.itemBlock}>
         <View style={styles.productHeading}>
           <Photo url={first.name.thumbnail} />
-          <Text accessibilityRole="header" style={styles.productTitle}>
-            {first.name.product}
-          </Text>
+          {seesProducts ? (
+            <Pressable
+              onPress={() => openProduct(first.name!)}
+              accessibilityRole="link"
+              accessibilityLabel={`Ver el producto ${first.name.product}`}
+              style={styles.productLink}
+            >
+              <Text style={styles.productTitle}>{first.name.product}</Text>
+              <Icon name="chevronRight" size={18} color={theme.muted} />
+            </Pressable>
+          ) : (
+            <Text accessibilityRole="header" style={[styles.productTitle, { flex: 1 }]}>
+              {first.name.product}
+            </Text>
+          )}
           <Text style={styles.itemSub}>{total === 1 ? "1 unidad" : `${total} unidades`}</Text>
         </View>
         {group.map((row) => renderLevel({ ...row, title: row.name?.variant ?? "Única" }, true))}
@@ -360,6 +380,9 @@ export default function InventoryScreen() {
                   params: {
                     inventory_item_id: item.id,
                     title: fullName(nameOf(item)) || title,
+                    ...(seesProducts && nameOf(item)
+                      ? { product_id: nameOf(item)!.id, product: nameOf(item)!.product }
+                      : {}),
                   },
                 });
               }}
@@ -369,6 +392,16 @@ export default function InventoryScreen() {
             >
               <Text style={styles.linkText}>Historial</Text>
             </Pressable>
+            {seesProducts && !inside && nameOf(item) ? (
+              <Pressable
+                onPress={() => openProduct(nameOf(item)!)}
+                accessibilityRole="link"
+                accessibilityLabel={`Ver el producto ${nameOf(item)!.product}`}
+                style={styles.inlineLink}
+              >
+                <Text style={styles.linkText}>Ver producto</Text>
+              </Pressable>
+            ) : null}
             {editable && level.location_id ? (
               <View style={styles.adjusters}>
                 <Pressable
@@ -665,7 +698,14 @@ const createStyles = (theme: ReturnType<typeof useBusinessTheme>) =>
       justifyContent: "center",
       backgroundColor: theme.background,
     },
-    productTitle: { flex: 1, color: theme.text, fontSize: 16, fontWeight: "700" },
+    productLink: {
+      flex: 1,
+      minHeight: 44,
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 4,
+    },
+    productTitle: { flexShrink: 1, color: theme.text, fontSize: 16, fontWeight: "700" },
     variantTitle: { fontWeight: "600" },
     noticeRow: { flexDirection: "row", alignItems: "center", gap: 12, marginBottom: 12 },
     itemBlock: {

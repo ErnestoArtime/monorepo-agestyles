@@ -9,6 +9,11 @@ import {
 import { MercurModules } from "@mercurjs/types";
 import { notifySafely, notifySellerMembers } from "../../../../../lib/notifications";
 import { changeSummary, type StagedAction } from "../../../../../lib/product-change-summary";
+import type { CurrentProduct } from "../../../../../lib/product-changes";
+import { dropVacatedValues } from "../../../../../lib/product-option-values";
+import { offersOf, stockActor, withRetiredStock } from "../../../../../lib/retired-stock";
+import { retiredMovements } from "../../../../../lib/retired-stock-rules";
+import { confirmRetiringVariantsWorkflow } from "../../../../../workflows/retire-variants";
 
 type Change = {
   id: string;
@@ -133,6 +138,53 @@ export async function POST(req: AuthenticatedMedusaRequest, res: MedusaResponse)
   res.json({ id: change.id, status: body.decision === "approve" ? "confirmed" : "canceled" });
 }
 
+/** Variants that go with their stock, and sizes nobody has any more, as in the store's own sheet. */
+async function approve(req: AuthenticatedMedusaRequest, change: Change) {
+  const actor = req.auth_context.actor_id;
+  const query = req.scope.resolve(ContainerRegistrationKeys.QUERY) as unknown as Graph;
+  const {
+    data: [product],
+  } = await query.graph({
+    entity: "product",
+    fields: ["variants.id", "variants.options.value", "variants.options.option.title"],
+    filters: { id: change.product_id },
+  });
+  const variants = (product?.variants ?? []) as NonNullable<CurrentProduct["variants"]>;
+  const removed = (change.actions ?? []).flatMap(({ action, details }) =>
+    action === "VARIANT_REMOVE" && details?.variant_id ? [String(details.variant_id)] : [],
+  );
+  if (removed.length) {
+    const added = (change.actions ?? []).some(({ action }) => action === "VARIANT_ADD");
+    if (!added && variants.every(({ id }) => removed.includes(id)))
+      throw new MedusaError(
+        MedusaError.Types.NOT_ALLOWED,
+        "Esta solicitud retira la última variante del producto. Recházala y explica el motivo.",
+      );
+    const [by, offers] = await Promise.all([
+      stockActor(req.scope, "user", actor),
+      offersOf(req.scope, { variant_id: removed }),
+    ]);
+    await withRetiredStock(req.scope, removed, (items) =>
+      confirmRetiringVariantsWorkflow(req.scope).run({
+        input: {
+          movements: retiredMovements(items, by, "Variante retirada"),
+          offer_ids: offers.map(({ id }) => id),
+          change_id: change.id,
+          confirmed_by: actor,
+        },
+      }),
+    );
+  } else {
+    await confirmProductChangeWorkflow(req.scope).run({
+      input: { ids: [change.id], confirmed_by: actor },
+    });
+  }
+  // The change is already applied: a size left in the list is not worth an error.
+  await dropVacatedValues(req.scope, change.product_id, variants).catch((error) =>
+    req.scope.resolve(ContainerRegistrationKeys.LOGGER).error("Unused option values", error),
+  );
+}
+
 async function decide(req: AuthenticatedMedusaRequest, decision: unknown, reason: string) {
   const found = await findChange(req);
   const { query, change } = found;
@@ -167,9 +219,7 @@ async function decide(req: AuthenticatedMedusaRequest, decision: unknown, reason
     return found;
   }
   if (decision === "approve") {
-    await confirmProductChangeWorkflow(req.scope).run({
-      input: { ids: [change.id], confirmed_by: actor },
-    });
+    await approve(req, change);
   } else {
     await cancelProductChangeWorkflow(req.scope).run({
       input: { id: change.id, canceled_by: actor },

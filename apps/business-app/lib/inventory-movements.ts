@@ -55,6 +55,7 @@ export function movementQuery({
   actorId,
   limit,
   offset,
+  withOrders,
 }: {
   type?: MovementType;
   period: Period;
@@ -63,6 +64,7 @@ export function movementQuery({
   actorId?: string;
   limit?: number;
   offset?: number;
+  withOrders?: boolean;
 }) {
   const params = new URLSearchParams();
   if (type) params.set("type", type);
@@ -74,6 +76,7 @@ export function movementQuery({
   }
   if (limit) params.set("limit", String(limit));
   if (offset) params.set("offset", String(offset));
+  if (withOrders) params.set("with_orders", "1");
   const query = params.toString();
   return query ? `?${query}` : "";
 }

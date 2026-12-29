@@ -14,6 +14,7 @@ import {
   toServiceFilters,
   type SellerRequest,
 } from "../../../../lib/vendor-inventory-movements";
+import { productOrders } from "../../../../lib/product-orders";
 import { saleTitle } from "../../../../lib/sale-title";
 import { recordInventoryMovementWorkflow } from "../../../../workflows/record-inventory-movement";
 
@@ -32,7 +33,46 @@ export async function GET(req: SellerRequest, res: MedusaResponse) {
     toServiceFilters(sellerId, filters),
     { order: { created_at: "DESC", id: "DESC" }, take: limit, skip: offset },
   );
-  res.json({ inventory_movements: movements, count, limit, offset });
+  // Its online orders, which take units without a movement (AG-249).
+  const orders =
+    req.query.with_orders === "1" && filters.inventory_item_id
+      ? await itemOrders(req, sellerId, filters.inventory_item_id)
+      : undefined;
+  res.json({ inventory_movements: movements, count, limit, offset, orders });
+}
+
+async function itemOrders(req: SellerRequest, sellerId: string, itemId: string) {
+  const query = queryGraph(req);
+  const [{ data: owned }, { data: links }] = await Promise.all([
+    query.graph({
+      entity: "inventory_item_seller",
+      fields: ["inventory_item_id"],
+      filters: { seller_id: sellerId, inventory_item_id: itemId },
+    }),
+    query.graph({
+      entity: "inventory_item",
+      fields: ["variants.id"],
+      filters: { id: itemId },
+    }),
+  ]);
+  if (!owned.length) return [];
+  const variants = (links[0]?.variants ?? []) as { id?: string }[];
+  const rows = await productOrders(
+    req.scope,
+    variants.flatMap((variant) => (variant?.id ? [variant.id] : [])),
+    sellerId,
+  );
+  // Only what the history says: nothing about who bought.
+  return rows
+    .map(({ order_id, display_id, quantity, created_at, canceled_at }) => ({
+      order_id,
+      display_id,
+      quantity,
+      created_at,
+      canceled_at,
+    }))
+    .sort((a, b) => b.created_at.localeCompare(a.created_at))
+    .slice(0, 200);
 }
 
 /**

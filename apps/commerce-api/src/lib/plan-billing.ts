@@ -559,7 +559,8 @@ export async function syncProductVisibility(scope: Scope, sellerId: string, now 
     // Medusa merges the metadata it receives: a key left out stays, an empty one is removed.
     ...toShow.map((product) => ({
       id: product.id,
-      status: "published" as const,
+      // One the store archived meanwhile stays out of sight (AG-249).
+      status: product.metadata?.agestyles_archived_at ? ("draft" as const) : ("published" as const),
       metadata: { ...(product.metadata ?? {}), [HIDDEN_FLAG]: "" },
     })),
   ];
