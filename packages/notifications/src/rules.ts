@@ -77,6 +77,12 @@ const sellerOrder = (params: Params): Target => ({
 });
 /** «El pedido #23», or «Un pedido» in notices written before they had its number (AG-251). */
 const orderName = (params: Params) => (params.number ? `El pedido #${params.number}` : "Un pedido");
+const CORRECTED: Record<string, string> = {
+  pending: "todavía no se ha empezado a preparar",
+  preparing: "sigue en preparación",
+  ready: "está preparado, pero aún no ha salido",
+  dispatched: "todavía no se ha entregado",
+};
 /** «Pedido #23 · Yane · 83 USD»: enough to tell one notice from the next (AG-251). */
 const orderLine = (params: Params) =>
   [
@@ -145,6 +151,16 @@ export const EVENTS = {
       title: "Pedido entregado",
       // The whole order arrived: the same notice invites to review it (AG-224).
       body: `Tu pedido de ${storeLower(p)} se ha entregado.${p.review ? " ¿Qué te ha parecido? Deja tu opinión." : ""}`,
+      target: orderTarget(p),
+    }),
+  },
+  order_stage_corrected: {
+    recipient: "customer",
+    group: "orders",
+    channels: ["push"],
+    render: (p) => ({
+      title: "Corrección en tu pedido",
+      body: `${store(p)} ha corregido el estado de tu pedido: ${CORRECTED[text(p.stage)] ?? "consulta cómo va"}.`,
       target: orderTarget(p),
     }),
   },

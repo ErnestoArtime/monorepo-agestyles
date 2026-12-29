@@ -6,6 +6,14 @@ import type { ManualPaymentsService } from "@agestyles/manual-payments";
 import { withOrderLock } from "./order-lock";
 import { parseReason } from "./order-reason";
 
+type Query = {
+  graph(input: {
+    entity: string;
+    fields: string[];
+    filters: Record<string, unknown>;
+  }): Promise<{ data: Record<string, unknown>[] }>;
+};
+
 type Collection = {
   id: string;
   status: string;
@@ -19,7 +27,7 @@ type Collection = {
   }[];
 };
 
-type Order = {
+export type StoreOrder = {
   id: string;
   status: string;
   customer_id?: string | null;
@@ -89,6 +97,48 @@ export type CancelActor = { id: string; sellerId?: string; customerId?: string; 
 export const CANCELLATION_KEY = "agestyles_cancellation";
 
 /**
+ * Mercur skips stock compensation silently if a line lost its offer link. Validate every parcel
+ * before undoing the first one, so its units always go back to the store's stock.
+ */
+export async function assertParcelsReturnable(
+  query: Query,
+  sellerId: string,
+  items: StoreOrder["items"],
+  parcels: NonNullable<StoreOrder["fulfillments"]>,
+) {
+  const { data: locations } = await query.graph({
+    entity: "stock_location_seller",
+    fields: ["stock_location_id"],
+    filters: { seller_id: sellerId },
+  });
+  for (const parcel of parcels) {
+    if (
+      !parcel.location_id ||
+      !locations.some((l) => l.stock_location_id === parcel.location_id) ||
+      !parcel.items?.length ||
+      !parcel.items.every((item) => {
+        const offer = items?.find((line) => line.id === item.line_item_id)?.offer;
+        return (
+          !!item.inventory_item_id &&
+          offer?.seller_id === sellerId &&
+          offer.inventory_item_link?.some(
+            (link) =>
+              link.inventory_item?.id === item.inventory_item_id &&
+              link.inventory_item.location_levels?.some(
+                (level) => level.location_id === parcel.location_id,
+              ),
+          )
+        );
+      })
+    )
+      throw new MedusaError(
+        MedusaError.Types.NOT_ALLOWED,
+        "Comprueba la oferta y el almacén antes de deshacer la preparación.",
+      );
+  }
+}
+
+/**
  * Cancels an order that has not been paid nor sent, giving its units back. False if it already was.
  * A buyer can only do it before the store starts preparing it (AG-248).
  */
@@ -135,7 +185,7 @@ export async function cancelOrder(
       ],
       filters: { id: orderId, is_draft_order: false },
     });
-    const order = data[0] as unknown as Order | undefined;
+    const order = data[0] as unknown as StoreOrder | undefined;
     if (!order) notFound();
     if (by.customerId && order.customer_id !== by.customerId) notFound();
     if (order.status === "canceled") return false;
@@ -191,38 +241,7 @@ export async function cancelOrder(
     }
 
     if (active.length) {
-      // Mercur skips stock compensation silently if a line lost its offer link.
-      // Validate every parcel before undoing the first one.
-      const { data: locations } = await query.graph({
-        entity: "stock_location_seller",
-        fields: ["stock_location_id"],
-        filters: { seller_id: sellerId },
-      });
-      for (const parcel of active) {
-        if (
-          !parcel.location_id ||
-          !locations.some((l) => l.stock_location_id === parcel.location_id) ||
-          !parcel.items?.length ||
-          !parcel.items.every((item) => {
-            const offer = order.items?.find((line) => line.id === item.line_item_id)?.offer;
-            return (
-              !!item.inventory_item_id &&
-              offer?.seller_id === sellerId &&
-              offer.inventory_item_link?.some(
-                (link) =>
-                  link.inventory_item?.id === item.inventory_item_id &&
-                  link.inventory_item.location_levels?.some(
-                    (level) => level.location_id === parcel.location_id,
-                  ),
-              )
-            );
-          })
-        )
-          throw new MedusaError(
-            MedusaError.Types.NOT_ALLOWED,
-            "Comprueba la oferta y el almacén antes de deshacer la preparación.",
-          );
-      }
+      await assertParcelsReturnable(query as unknown as Query, sellerId, order.items, active);
       // Each completed reversal restores the reservation. A retry skips already
       // canceled parcels and the order workflow releases all remaining reservations.
       for (const parcel of active) {
