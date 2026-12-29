@@ -226,3 +226,23 @@ test("a membership result for another member, store, or membership ID grants no 
     assert.deepEqual(await service.resolvePermissions(actor, catalog), {});
   }
 });
+
+test("only who runs the store may touch the team, and so give its administration", async () => {
+  // Mercur asks for `members: manage` to grant it (AG-257).
+  for (const [role_id, right] of [
+    [SellerRole.SELLER_ADMINISTRATION, "manage"],
+    [SellerRole.INVENTORY_MANAGEMENT, undefined],
+    [SellerRole.ORDER_MANAGEMENT, undefined],
+    [SellerRole.ACCOUNTING, undefined],
+    [SellerRole.SUPPORT, undefined],
+  ]) {
+    const { service } = makeService([
+      { id: "sm_a1", member_id: "mem_a", seller_id: "seller_a1", is_owner: false, role_id },
+    ]);
+    const rights = await service.resolvePermissions(
+      makeActor({ actor_id: "mem_a", seller_member_id: "sm_a1" }),
+      catalog,
+    );
+    assert.equal(rights.members, right, role_id);
+  }
+});

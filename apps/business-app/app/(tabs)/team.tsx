@@ -7,6 +7,8 @@ import { Icon } from "@agestyles/icons";
 import { OperationList, Section } from "../../components/operation-list";
 import { useBusiness } from "../../context/business-context";
 import { useBusinessTheme } from "../../hooks/use-business-theme";
+import { ADMINISTRATION_ROLE } from "../../lib/roles";
+import { managesStore } from "../../lib/sections";
 
 type SellerMember = {
   id: string;
@@ -23,15 +25,42 @@ type SellerMember = {
 type Invite = { id: string; email: string; role_id: string; expires_at?: string | null };
 type SellerMembersResponse = { seller_members: SellerMember[] };
 
+/** What each role may do, as `seller-permissions` grants it on the server. */
 const roles = [
-  { id: "role_seller_inventory_management", icon: "warehouse", label: "Gestor de inventario" },
-  { id: "role_seller_order_management", icon: "list", label: "Gestor de pedidos" },
-  { id: "role_seller_accounting", icon: "chart", label: "Contabilidad" },
-  { id: "role_seller_support", icon: "eye", label: "Solo lectura" },
+  {
+    id: "role_seller_inventory_management",
+    icon: "warehouse",
+    label: "Gestor de inventario",
+    detail: "Ajusta las existencias. No ve pedidos ni precios.",
+  },
+  {
+    id: "role_seller_order_management",
+    icon: "list",
+    label: "Gestor de pedidos",
+    detail:
+      "Prepara pedidos, registra cobros y responde opiniones. No cambia precios ni existencias.",
+  },
+  {
+    id: "role_seller_accounting",
+    icon: "chart",
+    label: "Contabilidad",
+    detail: "Consulta ventas y productos. No cambia nada.",
+  },
+  {
+    id: "role_seller_support",
+    icon: "eye",
+    label: "Solo lectura",
+    detail: "Ve pedidos, productos e inventario. No cambia nada.",
+  },
+  {
+    id: ADMINISTRATION_ROLE,
+    icon: "shieldCheck",
+    label: "Administración",
+    detail: "Lleva la tienda contigo: productos, pedidos, equipo y cómo te pagan.",
+  },
 ] as const;
 
 function roleName(roleId: string) {
-  if (roleId === "role_seller_administration") return "Administración";
   return roles.find(({ id }) => id === roleId)?.label ?? "Miembro";
 }
 
@@ -115,12 +144,31 @@ export default function TeamScreen() {
     void loadMembers();
   }, [loadMembers]);
 
+  // Only who already runs the store may share it; the server refuses anyone else.
+  const offered = roles.filter(({ id }) => id !== ADMINISTRATION_ROLE || managesStore(member));
+
+  /** «Administración» is almost everything the owner can do: it is not given by a slip. */
+  async function agreed(roleId: string, who: string) {
+    return (
+      roleId !== ADMINISTRATION_ROLE ||
+      (await dialog.confirm({
+        tone: "warning",
+        icon: "shieldCheck",
+        title: `¿Dar la administración a ${who}?`,
+        message:
+          "Podrá cambiar productos, precios, equipo, los datos de la tienda y las cuentas donde te pagan. Dásela solo a alguien de confianza.",
+        confirmLabel: "Dar administración",
+      }))
+    );
+  }
+
   async function inviteMember() {
     const normalizedEmail = email.trim().toLowerCase();
     if (!membersPath || !normalizedEmail || !normalizedEmail.includes("@")) {
       setError("Escribe un correo electrónico válido.");
       return;
     }
+    if (!(await agreed(inviteRole, normalizedEmail))) return;
     setSaving(true);
     setError("");
     setNotice("");
@@ -169,7 +217,8 @@ export default function TeamScreen() {
   }
 
   async function changeRole(target: SellerMember, roleId: string) {
-    if (!membersPath || target.is_owner) return;
+    if (!membersPath || target.is_owner || target.role_id === roleId) return;
+    if (!(await agreed(roleId, memberName(target)))) return;
     setSaving(true);
     setError("");
     setNotice("");
@@ -180,7 +229,7 @@ export default function TeamScreen() {
       setNotice(`Permisos actualizados para ${memberName(target)}.`);
       await loadMembers();
     } catch (cause) {
-      setError(explainError(cause, "No se pudo cambiar el rol."));
+      setError(apiMessage(cause) ?? explainError(cause, "No se pudo cambiar el rol."));
     } finally {
       setSaving(false);
     }
@@ -214,7 +263,7 @@ export default function TeamScreen() {
   if (!canManageMembers) {
     return (
       <OperationList
-        title="Equipo"
+        title="Equipo y permisos"
         subtitle="Personas y permisos de esta tienda."
         loading={false}
         error=""
@@ -222,8 +271,7 @@ export default function TeamScreen() {
         <View style={styles.accessNotice}>
           <Icon name="shieldCheck" color={theme.action} size={20} />
           <Text style={styles.accessText}>
-            Solo el propietario puede administrar los miembros. La tienda aplica los permisos en el
-            servidor.
+            Solo el propietario y la administración de la tienda pueden cambiar el equipo.
           </Text>
         </View>
       </OperationList>
@@ -247,7 +295,7 @@ export default function TeamScreen() {
         />
         <Text style={styles.label}>Permisos iniciales</Text>
         <View style={styles.roleChoices}>
-          {roles.map((role) => (
+          {offered.map((role) => (
             <RoleChoice
               key={role.id}
               role={role}
@@ -273,7 +321,7 @@ export default function TeamScreen() {
   );
   return (
     <OperationList
-      title="Equipo"
+      title="Equipo y permisos"
       subtitle={`${seller?.name ?? "Tienda"} · administra quién puede acceder y qué tareas puede realizar.`}
       loading={loading}
       error={error}
@@ -453,7 +501,7 @@ export default function TeamScreen() {
                 ) : null}
                 {rolePicker === person.id ? (
                   <View style={styles.roleChoices}>
-                    {roles.map((role) => (
+                    {offered.map((role) => (
                       <RoleChoice
                         key={role.id}
                         role={role}
@@ -504,9 +552,12 @@ function RoleChoice({
       ]}
     >
       <Icon name={role.icon} size={19} color={selected ? theme.action : theme.muted} />
-      <Text style={[styles.roleChoiceText, selected && styles.roleChoiceTextSelected]}>
-        {role.label}
-      </Text>
+      <View style={styles.roleChoiceText}>
+        <Text style={[styles.roleChoiceName, selected && styles.roleChoiceTextSelected]}>
+          {role.label}
+        </Text>
+        <Text style={styles.roleChoiceDetail}>{role.detail}</Text>
+      </View>
       {selected ? <Icon name="check" size={20} color={theme.action} /> : null}
     </Pressable>
   );
@@ -586,7 +637,9 @@ const createStyles = (theme: ReturnType<typeof useBusinessTheme>) =>
       backgroundColor: theme.surface,
     },
     roleChoiceSelected: { backgroundColor: theme.selectedSurface, borderColor: theme.action },
-    roleChoiceText: { flex: 1, color: theme.text, fontSize: 14 },
+    roleChoiceText: { flex: 1, gap: 2 },
+    roleChoiceName: { color: theme.text, fontSize: 14, fontWeight: "500" },
+    roleChoiceDetail: { color: theme.muted, fontSize: 13, lineHeight: 18 },
     roleChoiceTextSelected: { color: theme.action, fontWeight: "600" },
     primaryButton: {
       backgroundColor: theme.action,
