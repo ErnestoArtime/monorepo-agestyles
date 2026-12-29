@@ -140,19 +140,31 @@ export function ProductSheet({
   const [neighbours, setNeighbours] = useState(false);
   const editor = useRef<EditorHandle | null>(null);
   const scroller = useRef<ScrollView>(null);
-  /** Width of the pages last placed. */
-  const placed = useRef(0);
+  /** The pages are really on the open product: until then their position says nothing. */
+  const arrived = useRef(false);
   /** Where an arrow is taking us: what goes past meanwhile is not a stop. */
   const heading = useRef<ReturnType<typeof setTimeout> | null>(null);
   const index = items.findIndex(({ id }) => id === openId);
   const item = items[index];
 
-  const place = () => {
-    if (width && index >= 0) scroller.current?.scrollTo({ x: index * width, animated: false });
-  };
-  // Only when the pages change size or number; moving between them scrolls by itself.
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  useLayoutEffect(place, [width, items.length]);
+  const at = useRef(index);
+  at.current = index;
+  // Only when the pages change size or number; moving between them scrolls by itself. Android may
+  // drop the order if it comes before the pages are laid out, and the sheet would stay on the
+  // first product under the title of another one: it is repeated until it gets there.
+  useLayoutEffect(() => {
+    if (!width || at.current < 0) return;
+    const place = () => scroller.current?.scrollTo({ x: at.current * width, animated: false });
+    arrived.current = at.current === 0;
+    place();
+    let tries = 0;
+    const timer = setInterval(() => {
+      if ((tries += 1) > 40) arrived.current = true;
+      if (arrived.current) clearInterval(timer);
+      else place();
+    }, 150);
+    return () => clearInterval(timer);
+  }, [width, items.length]);
   useEffect(
     () => () => {
       if (heading.current) clearTimeout(heading.current);
@@ -164,6 +176,7 @@ export function ProductSheet({
     const next = items[index + step];
     if (!next || !width || hold) return;
     if (heading.current) clearTimeout(heading.current);
+    arrived.current = true;
     heading.current = setTimeout(() => (heading.current = null), 700);
     scroller.current?.scrollTo({ x: (index + step) * width, animated: !reduced });
     onMove(next.id);
@@ -172,7 +185,12 @@ export function ProductSheet({
   function onScroll({ nativeEvent }: NativeSyntheticEvent<NativeScrollEvent>) {
     const { contentOffset, layoutMeasurement } = nativeEvent;
     // While the sheet changes size the offset still belongs to the old one.
-    if (hold || heading.current || Math.abs(layoutMeasurement.width - width) > 1) return;
+    if (Math.abs(layoutMeasurement.width - width) > 1) return;
+    if (!arrived.current) {
+      arrived.current = Math.abs(contentOffset.x - index * width) < 2;
+      return;
+    }
+    if (hold || heading.current) return;
     const next = items[Math.round(contentOffset.x / width)];
     if (next && next.id !== openId) onMove(next.id);
   }
@@ -224,17 +242,11 @@ export function ProductSheet({
           keyboardShouldPersistTaps="handled"
           scrollEventThrottle={16}
           onLayout={({ nativeEvent }) => setWidth(nativeEvent.layout.width)}
-          // Android only accepts a position once the pages exist.
-          onContentSizeChange={(size) => {
-            if (Math.abs(size - width * items.length) < 2 && placed.current !== size) {
-              placed.current = size;
-              place();
-            }
-          }}
           onScroll={onScroll}
           onScrollBeginDrag={() => {
             if (heading.current) clearTimeout(heading.current);
             heading.current = null;
+            arrived.current = true;
           }}
           style={styles.flex}
         >
@@ -246,6 +258,8 @@ export function ProductSheet({
                     key={product.id}
                     // Out of sight, but not of the keyboard nor of a screen reader.
                     aria-hidden={!active}
+                    // Nothing can be written in a product that is not the one of the title.
+                    pointerEvents={active ? "auto" : "none"}
                     ref={(node) => setInert(node, !active)}
                     style={{ width }}
                   >
