@@ -6,8 +6,9 @@ import { ManagementPager, ManagementPanel } from "../../components/management-li
 import { useNotice } from "../../hooks/use-notice";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { OrderDirectory } from "../../components/order-directory";
-import { useLocalSearchParams, useRouter } from "expo-router";
+import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import { Pressable, StyleSheet, Text, View } from "react-native";
+import { useOptionalNotifications } from "@agestyles/features-notifications";
 import { Icon } from "@agestyles/icons";
 import { hasPermission, OperationList, Row, Section } from "../../components/operation-list";
 import { useBusiness } from "../../context/business-context";
@@ -56,7 +57,8 @@ export default function OrdersScreen() {
   const theme = useBusinessTheme();
   const styles = createStyles(theme);
   const { isWideWeb } = useResponsive();
-  const { request, seller, member } = useBusiness();
+  const { request, seller, member, offline } = useBusiness();
+  const unread = useOptionalNotifications()?.unreadCount;
   const [items, setItems] = useState<Order[]>([]);
   const [loading, setLoading] = useState(true);
   const [offset, setOffset] = useState(0);
@@ -153,13 +155,18 @@ export default function OrdersScreen() {
     setStageFilter("all");
   }, [sellerId]);
 
-  useEffect(() => {
-    const versionRef = loadVersion;
-    void load();
-    return () => {
-      versionRef.current++;
-    };
-  }, [load]);
+  // On coming back to the tab, with the connection back and when a notice arrives (AG-251): the
+  // list stays on screen while the new one is read.
+  useFocusEffect(
+    useCallback(() => {
+      const versionRef = loadVersion;
+      void load();
+      return () => {
+        versionRef.current++;
+      };
+      // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [load, offline, unread]),
+  );
 
   const outstanding = useMemo(
     () =>
