@@ -70,11 +70,17 @@ export const removeCopy = (owner: SaleOwner) =>
 /** The orders still to be delivered, to read them without connection (AG-251). */
 export type OrdersCopy = { saved_at: string; orders: BusinessOrder[] };
 export const readOrdersCopy = (owner: SaleOwner) => readJson<OrdersCopy>(ordersKey(owner));
-export const saveOrdersCopy = (owner: SaleOwner, orders: BusinessOrder[]) =>
-  AsyncStorage.setItem(
+/** Goes up when the session ends, so what was still being read then is not written. */
+let session = 0;
+export async function saveOrdersCopy(owner: SaleOwner, read: () => Promise<BusinessOrder[]>) {
+  const started = session;
+  const orders = await read();
+  if (started !== session) return;
+  await AsyncStorage.setItem(
     ordersKey(owner),
     JSON.stringify({ saved_at: new Date().toISOString(), orders } satisfies OrdersCopy),
   ).catch(() => undefined);
+}
 
 /** The store that was open, to reach the till when the app starts without connection. */
 export const saveOfflineSession = (session: object) =>
@@ -83,6 +89,7 @@ export const readOfflineSession = <T>() => readJson<T>(SESSION);
 
 /** When the session ends. The sales waiting to be sent stay. */
 export async function forgetOffline() {
+  session += 1;
   try {
     const keys = (await AsyncStorage.getAllKeys()).filter(
       (key) => key === SESSION || key.startsWith(COPY) || key.startsWith(ORDERS),

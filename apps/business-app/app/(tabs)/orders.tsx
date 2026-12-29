@@ -160,18 +160,19 @@ export default function OrdersScreen() {
       if (lastCopy.current.open === open && Date.now() - lastCopy.current.at < COPY_EVERY) return;
       lastCopy.current = { at: Date.now(), open };
       const owner = { seller_id: sellerId, member_id: memberId };
-      const pages = await Promise.all(
-        ["to_prepare", "to_deliver"].map((stage) =>
-          request<{ orders: Order[] }>(`/vendor/agestyles/orders?stage=${stage}`),
-        ),
-      );
-      const ids = pages.flatMap(({ orders }) => orders.map(({ id }) => `id[]=${id}`));
-      const { orders = [] } = ids.length
-        ? await request<{ orders?: Order[] }>(
-            `/vendor/orders?${ids.join("&")}&limit=${ids.length}&order=-created_at&fields=${ORDER_DETAIL_FIELDS}`,
-          )
-        : {};
-      if (storeScope.current === sellerId) await saveOrdersCopy(owner, await withProofs(orders));
+      await saveOrdersCopy(owner, async () => {
+        const pages = await Promise.all(
+          ["to_prepare", "to_deliver"].map((stage) =>
+            request<{ orders: Order[] }>(`/vendor/agestyles/orders?stage=${stage}`),
+          ),
+        );
+        const ids = pages.flatMap(({ orders }) => orders.map(({ id }) => `id[]=${id}`));
+        if (!ids.length) return [];
+        const { orders } = await request<{ orders?: Order[] }>(
+          `/vendor/orders?${ids.join("&")}&limit=${ids.length}&order=-created_at&fields=${ORDER_DETAIL_FIELDS}`,
+        );
+        return withProofs(orders ?? []);
+      });
     },
     [memberId, request, sellerId, withProofs],
   );
