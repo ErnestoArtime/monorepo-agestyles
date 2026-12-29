@@ -35,3 +35,12 @@ export function withTimeout<T>(run: Promise<T>, ms: number): Promise<T> {
   });
   return Promise.race([run, limit]).finally(() => clearTimeout(timer));
 }
+
+/**
+ * Whether a write that failed may be saved all the same: its answer never came, or came from a
+ * server that broke or gave up halfway. A refusal (4xx) is certain.
+ */
+export function mayBeSaved(cause: unknown): boolean {
+  const status = (cause as { status?: unknown } | null)?.status;
+  return isNetworkError(cause) || typeof status !== "number" || status === 408 || status >= 500;
+}

@@ -59,8 +59,14 @@ import {
 import { money } from "../lib/admin";
 import { newAttemptId } from "../hooks/use-attempt";
 import { MOVEMENT_PATH, movementErrorMessage } from "../lib/inventory-movements";
-import { isNetworkError } from "../lib/network";
-import { stepUnits, stockChanges, unitsText, type StockDrafts } from "../lib/stock-edit";
+import { mayBeSaved } from "../lib/network";
+import {
+  stepUnits,
+  stockChanges,
+  unitsText,
+  type StockChange,
+  type StockDrafts,
+} from "../lib/stock-edit";
 import type { VariantDiscount } from "../lib/product-discounts";
 import type { ProductMediaUpdate } from "../lib/product-media";
 import { productStatusLabel } from "../lib/status-labels";
@@ -364,6 +370,11 @@ function ProductPage({
   const [revision, setRevision] = useState(0);
   /** Null while it comes; `undefined` parts are read by each block on its own. */
   const [details, setDetails] = useState<ProductDetails | null>(null);
+  /**
+   * The movement whose answer was lost: it may be saved or not, so nothing else is counted until
+   * that same one is sent again, with its same mark, or the sheet reads the stock again.
+   */
+  const [unsure, setUnsure] = useState<(StockChange & { request_id: string }) | null>(null);
   const [stockDrafts, setStockDrafts] = useState<StockDrafts>({});
   const [reading, setReading] = useState<"loading" | "ready" | "failed">("loading");
 
@@ -386,9 +397,7 @@ function ProductPage({
   const known = sale ?? undefined;
   const dirty = changedBrand || hasEdits(item, edit, known) || adding;
   const movements = canStock && !editing ? stockChanges(sale ?? [], stockDrafts) : [];
-  const counting = movements.length > 0;
-  /** One mark per movement: sending it again after losing the answer does not count it twice. */
-  const attempts = useRef(new Map<string, string>());
+  const counting = movements.length > 0 || unsure !== null;
   const priced = (sale ?? []).filter((row) => row.price != null).length;
 
   useEffect(() => {
@@ -451,8 +460,7 @@ function ProductPage({
       busy: saving || mediaBusy,
       dirty: editing ? dirty : counting,
       discard: () => {
-        setError("");
-        setStockDrafts({});
+        dropStock();
         setEditing(false);
       },
     };
@@ -510,44 +518,56 @@ function ProductPage({
   }
 
   async function saveStock() {
-    if (submitting.current || !movements.length) return;
+    if (submitting.current) return;
     submitting.current = true;
     setSaving(true);
     setError("");
     setNotice("");
+    const queue = [
+      ...(unsure ? [unsure] : []),
+      ...movements
+        .filter(({ variant_id }) => variant_id !== unsure?.variant_id)
+        .map((change) => ({ ...change, request_id: newAttemptId() })),
+    ];
     let saved = 0;
+    let lost: typeof unsure = null;
     try {
-      for (const { variant_id, ...movement } of movements) {
-        const body = { ...movement, reason: "Desde la ficha del producto" };
-        const key = JSON.stringify(body);
-        if (!attempts.current.has(key)) attempts.current.set(key, newAttemptId());
-        await request(MOVEMENT_PATH, "POST", { ...body, request_id: attempts.current.get(key) });
-        attempts.current.delete(key);
+      for (const change of queue) {
+        const { variant_id, ...movement } = change;
+        lost = change;
+        await request(MOVEMENT_PATH, "POST", {
+          ...movement,
+          reason: "Desde la ficha del producto",
+        });
+        lost = null;
         saved += 1;
-        // Each one as it is saved: if the next fails, this one is not sent again.
-        const units = movement.type === "alta" ? movement.quantity : -movement.quantity;
-        setSale(
-          (rows) =>
-            rows?.map((row) =>
-              row.variant_id === variant_id
-                ? { ...row, available: Math.max(0, (row.available ?? 0) + units) }
-                : row,
-            ) ?? null,
-        );
         setStockDrafts(({ [variant_id]: _, ...rest }) => rest);
       }
       setNotice("Existencias guardadas.");
     } catch (cause) {
+      if (!mayBeSaved(cause)) lost = null;
       setError(
-        isNetworkError(cause)
-          ? "No sabemos si se guardó. Cuando vuelva la conexión, pulsa otra vez: no se contará dos veces."
+        lost
+          ? "No sabemos si se guardó. Pulsa «Reintentar»: no se contará dos veces."
           : movementErrorMessage(cause, "No se pudieron guardar las existencias."),
       );
     } finally {
       submitting.current = false;
       setSaving(false);
+      setUnsure(lost);
+      // What there is now, also if something was sold meanwhile or the server refused it.
+      if (!lost) setRevision((count) => count + 1);
       if (saved) onApplied();
     }
+  }
+
+  /** Leaves the units as they are in the store, read again if one movement was left in doubt. */
+  function dropStock() {
+    setError("");
+    setStockDrafts({});
+    if (!unsure) return;
+    setUnsure(null);
+    setRevision((count) => count + 1);
   }
 
   async function publish() {
@@ -609,17 +629,11 @@ function ProductPage({
               </Text>
             ) : null}
             <View style={styles.footerActions}>
+              <Button title="Cancelar" variant="secondary" disabled={saving} onPress={dropStock} />
               <Button
-                title="Cancelar"
-                variant="secondary"
-                disabled={saving}
-                onPress={() => {
-                  setError("");
-                  setStockDrafts({});
-                }}
-              />
-              <Button
-                title="Guardar existencias"
+                title={unsure ? "Reintentar" : "Guardar existencias"}
+                // Counting from a number that is being read again would add from an old one.
+                disabled={!unsure && reading !== "ready"}
                 loading={saving}
                 onPress={() => void saveStock()}
                 style={styles.flex}
@@ -771,6 +785,7 @@ function ProductPage({
               sale={sale?.find((row) => row.variant_id === variant.id)}
               canSell={canSell}
               canStock={canStock}
+              counted={reading === "ready" && !unsure}
               units={stockDrafts[variant.id]}
               onUnits={(units) => setStockDrafts((all) => ({ ...all, [variant.id]: units }))}
               saleDraft={saleDrafts[variant.id]}
@@ -859,6 +874,7 @@ function VariantRow({
   sale,
   canSell,
   canStock,
+  counted,
   units,
   onUnits,
   saleDraft,
@@ -875,6 +891,8 @@ function VariantRow({
   sale?: VariantSale;
   canSell: boolean;
   canStock: boolean;
+  /** Its number is the one in the store right now, so it can be changed. */
+  counted: boolean;
   /** Units written and not saved yet. */
   units?: string;
   onUnits: (units: string) => void;
@@ -953,14 +971,14 @@ function VariantRow({
           <UnitsButton
             icon="minus"
             label={`Quitar una unidad de ${name}`}
-            disabled={disabled || Number(units || sale.available) <= 0}
+            disabled={disabled || !counted || Number(units || sale.available) <= 0}
             onPress={() => onUnits(stepUnits(units, sale.available!, -1))}
           />
           <TextInput
             accessibilityLabel={`Existencias de ${name}`}
             value={units ?? String(sale.available)}
             onChangeText={(text) => onUnits(unitsText(text))}
-            editable={!disabled}
+            editable={!disabled && counted}
             selectTextOnFocus
             keyboardType="number-pad"
             inputMode="numeric"
@@ -975,7 +993,7 @@ function VariantRow({
           <UnitsButton
             icon="plus"
             label={`Añadir una unidad de ${name}`}
-            disabled={disabled}
+            disabled={disabled || !counted}
             onPress={() => onUnits(stepUnits(units, sale.available!, 1))}
           />
         </View>

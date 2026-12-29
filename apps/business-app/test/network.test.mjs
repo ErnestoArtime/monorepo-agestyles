@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { isNetworkError, withNetworkRetry } from "../lib/network.ts";
+import { isNetworkError, mayBeSaved, withNetworkRetry } from "../lib/network.ts";
 
 test("only failures without an HTTP answer count as network errors", () => {
   assert.equal(isNetworkError(new TypeError("Network request failed")), true);
@@ -55,4 +55,18 @@ test("gives up after the last delay and never retries server answers", async () 
     ),
   );
   assert.equal(calls, 1);
+});
+
+test("a write is in doubt without an answer or with a broken server, never after a refusal", () => {
+  const answered = (status) => Object.assign(new Error("x"), { status });
+  for (const cause of [
+    new TypeError("Network request failed"),
+    new Error("x"),
+    null,
+    answered(502),
+    answered(408),
+  ])
+    assert.equal(mayBeSaved(cause), true);
+  for (const status of [400, 401, 403, 404, 409, 429])
+    assert.equal(mayBeSaved(answered(status)), false);
 });
