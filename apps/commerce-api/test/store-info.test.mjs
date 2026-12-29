@@ -1,13 +1,15 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import {
+import "./fixtures/relative-ts.mjs";
+
+const {
   fullStoreInfo,
   isSellerId,
   parseInfoBody,
   readPublicInfo,
   readSellerInfo,
   storedStoreInfo,
-} from "../src/lib/store-info.ts";
+} = await import("../src/lib/store-info.ts");
 
 const info = {
   fulfillment: { pickup: true, delivery: false, delivery_note: null },

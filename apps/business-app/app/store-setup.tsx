@@ -17,7 +17,13 @@ type Profile = {
   handle?: string;
   status?: string;
 };
-type HomeDelivery = { mode: string; offered: boolean; price: number | null; decided: boolean };
+type HomeDelivery = {
+  mode: string;
+  offered: boolean;
+  pickup: boolean;
+  price: number | null;
+  decided: boolean;
+};
 type Data = { profile?: Profile; info?: StoreInfo; published?: number; delivery?: HomeDelivery };
 type Step = { title: string; detail: string; done?: boolean; href: Href };
 
@@ -108,15 +114,22 @@ function StoreChecklist({ sellerId, name }: { sellerId: string; name: string }) 
     },
     {
       title: "Entrega y recogida",
-      detail: delivery?.offered
-        ? delivery.price === null
-          ? "Recogida y entrega a domicilio."
-          : delivery.price === 0
-            ? "Recogida y entrega a domicilio gratis."
-            : `Recogida y entrega a domicilio por ${delivery.price.toFixed(2).replace(".", ",")} USD.`
-        : delivery?.decided
-          ? "Solo recogida en tu tienda."
-          : "Pon tu precio de domicilio o indica que solo hay recogida.",
+      detail: delivery?.decided
+        ? [
+            delivery.pickup ? "Recogida en tu tienda" : "",
+            delivery.offered
+              ? "entrega a domicilio" +
+                (delivery.price === null
+                  ? ""
+                  : delivery.price === 0
+                    ? " gratis"
+                    : ` por ${delivery.price.toFixed(2).replace(".", ",")} USD`)
+              : "",
+          ]
+            .filter(Boolean)
+            .join(" y ")
+            .replace(/^e/, "E") + "."
+        : "Di dónde se recoge o si llevas pedidos a domicilio, y a qué precio.",
       done: delivery?.decided,
       href: "/store-delivery",
     },

@@ -3,6 +3,7 @@ import {
   DAYS,
   defaultHours,
   emptyStoreInfo,
+  fulfillmentSummary,
   SOCIAL_KEYS,
   SOCIAL_LABEL,
   storeOpenStatus,
@@ -12,6 +13,7 @@ import {
 } from "@agestyles/api-client/store-info";
 import { useNotice } from "../hooks/use-notice";
 import { AppSwitch, Button } from "@agestyles/ui-native";
+import { Link, type Href } from "expo-router";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { StyleSheet, Text, TextInput, View, type KeyboardTypeOptions } from "react-native";
 import { OperationList, Section } from "./operation-list";
@@ -31,12 +33,11 @@ export type StoreInfoEditorProps = {
   backLabel?: string;
   load: () => Promise<{ info: StoreInfo; can_edit?: boolean }>;
   save: (info: Record<string, unknown>) => Promise<{ info: StoreInfo }>;
+  /** Where pickup and delivery are decided (AG-257); without it the page only tells them. */
+  deliveryHref?: Href;
 };
 
 type Draft = {
-  pickup: boolean;
-  delivery: boolean;
-  deliveryNote: string;
   phones: string[];
   whatsapp: string;
   email: string;
@@ -53,9 +54,6 @@ type Draft = {
 };
 
 const toDraft = (info: StoreInfo): Draft => ({
-  pickup: info.fulfillment.pickup,
-  delivery: info.fulfillment.delivery,
-  deliveryNote: info.fulfillment.delivery_note ?? "",
   phones: info.phones.length ? [...info.phones] : [""],
   whatsapp: info.whatsapp ?? "",
   email: info.email ?? "",
@@ -75,11 +73,6 @@ const toDraft = (info: StoreInfo): Draft => ({
 
 /** What the API receives; empty strings become nulls, the server normalizes the rest. */
 const toPayload = (draft: Draft, timezone: string) => ({
-  fulfillment: {
-    pickup: draft.pickup,
-    delivery: draft.delivery,
-    delivery_note: draft.deliveryNote,
-  },
   phones: draft.phones.filter((phone) => phone.trim()),
   whatsapp: draft.whatsapp,
   email: draft.email,
@@ -178,11 +171,19 @@ function ToggleRow({
   );
 }
 
-export function StoreInfoEditor({ title, subtitle, backLabel, load, save }: StoreInfoEditorProps) {
+export function StoreInfoEditor({
+  title,
+  subtitle,
+  backLabel,
+  load,
+  save,
+  deliveryHref,
+}: StoreInfoEditorProps) {
   const theme = useBusinessTheme();
   const styles = createStyles(theme);
   const { isWideWeb } = useResponsive();
   const [draft, setDraft] = useState<Draft>(() => toDraft(emptyStoreInfo()));
+  const [fulfillment, setFulfillment] = useState<string | null>(null);
   const [timezone, setTimezone] = useState(emptyStoreInfo().timezone);
   const [canEdit, setCanEdit] = useState(true);
   const [loading, setLoading] = useState(true);
@@ -197,6 +198,7 @@ export function StoreInfoEditor({ title, subtitle, backLabel, load, save }: Stor
     try {
       const result = await load();
       setDraft(toDraft(result.info));
+      setFulfillment(fulfillmentSummary(result.info));
       setTimezone(result.info.timezone);
       setCanEdit(result.can_edit !== false);
       setDirty(false);
@@ -252,31 +254,14 @@ export function StoreInfoEditor({ title, subtitle, backLabel, load, save }: Stor
   const atencion = (
     <Section icon="truck" title="Cómo atiende">
       <View style={styles.block}>
-        <ToggleRow
-          label="Recogida en tienda"
-          detail="Los clientes pueden pasar a recoger su pedido."
-          value={draft.pickup}
-          onValueChange={(value) => change("pickup", value)}
-          editable={common.editable}
-          styles={styles}
-        />
-        <ToggleRow
-          label="Envío a domicilio"
-          detail="La tienda lleva el pedido a la dirección del cliente. El precio se pone en «Entrega a domicilio»."
-          value={draft.delivery}
-          onValueChange={(value) => change("delivery", value)}
-          editable={common.editable}
-          styles={styles}
-        />
-        {draft.delivery ? (
-          <Field
-            {...common}
-            label="Nota sobre el envío"
-            value={draft.deliveryNote}
-            onChangeText={(value) => change("deliveryNote", value)}
-            placeholder="Ej.: Solo en La Habana, de lunes a sábado"
-          />
-        ) : null}
+        <Text style={styles.label}>{fulfillment ?? "Sin decidir todavía"}</Text>
+        {deliveryHref ? (
+          <Link href={deliveryHref} style={styles.link}>
+            Cambiar en «Entrega y recogida»
+          </Link>
+        ) : (
+          <Text style={styles.hint}>La tienda lo decide en «Entrega y recogida».</Text>
+        )}
       </View>
     </Section>
   );
@@ -530,6 +515,7 @@ const createStyles = (theme: BusinessTheme) =>
     columns: { flexDirection: "row", alignItems: "flex-start", gap: 24 },
     column: { flex: 1, minWidth: 0 },
     block: { padding: 14, gap: 12 },
+    link: { color: theme.action, fontSize: 15, fontWeight: "600", paddingVertical: 10 },
     field: { gap: 6 },
     label: { color: theme.text, fontSize: 14, fontWeight: "600" },
     hint: { color: theme.muted, fontSize: 12, lineHeight: 17 },

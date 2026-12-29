@@ -3,6 +3,8 @@ import type { MedusaContainer } from "@medusajs/framework/types";
 import { ContainerRegistrationKeys, MedusaError } from "@medusajs/framework/utils";
 import { updateSellersWorkflow } from "@mercurjs/core/workflows";
 import type { StoreInfo } from "@agestyles/domain/store-info" with { "resolution-mode": "import" };
+import { NO_PLACE } from "./home-delivery-rules";
+import { storeFulfillment, type Fulfillment } from "./store-fulfillment";
 
 /**
  * AG-55: a store's public «Información» (pickup/delivery, contacts, address, hours, social
@@ -133,6 +135,17 @@ function withLegacyWhatsapp(info: StoreInfo, metadata: Record<string, unknown> |
     : info;
 }
 
+/** Pickup and delivery as the checkout offers them, whatever the information said (AG-257). */
+const asOffered = (info: StoreInfo, offered: Fulfillment | null): StoreInfo =>
+  offered ? { ...info, fulfillment: { ...info.fulfillment, ...offered } } : info;
+
+/** Whether the buyer will know where to pick the order up, or that the store tells it itself. */
+export const hasPickupPlace = ({
+  location_public,
+  address,
+}: Pick<StoreInfo, "location_public" | "address">) =>
+  location_public === false || Boolean(address.area && address.reference);
+
 export const isSellerId = (value: unknown): value is string =>
   typeof value === "string" && /^sel_[A-Za-z0-9]+$/.test(value);
 
@@ -163,10 +176,13 @@ export async function parseInfoBody(body: unknown): Promise<StoreInfo> {
 }
 
 export async function readSellerInfo(scope: Scope, sellerId: string): Promise<StoreInfo> {
-  const seller = await findSeller(scope, { id: sellerId });
+  const [seller, offered] = await Promise.all([
+    findSeller(scope, { id: sellerId }),
+    storeFulfillment(scope, sellerId),
+  ]);
   if (!seller) throw new MedusaError(MedusaError.Types.NOT_FOUND, "Store not found.");
   const info = await fullStoreInfo(sellerId, seller.metadata?.[KEY]);
-  return withLegacyWhatsapp(info, seller.metadata);
+  return asOffered(withLegacyWhatsapp(info, seller.metadata), offered);
 }
 
 async function sells(scope: Scope, sellerId: string) {
@@ -182,21 +198,42 @@ async function sells(scope: Scope, sellerId: string) {
   return data.length > 0;
 }
 
+/**
+ * What an editor of the information sends, without what is not decided there (AG-257): pickup and
+ * delivery belong to «Entrega y recogida». Apps from before still send their switches.
+ */
+export async function writeEditedInfo(
+  scope: Scope,
+  sellerId: string,
+  body: unknown,
+): Promise<StoreInfo> {
+  const parsed = await parseInfoBody(body);
+  const current = await readSellerInfo(scope, sellerId);
+  const sent = body as { fulfillment?: unknown; location_public?: unknown };
+  const info = {
+    ...parsed,
+    // Apps from before AG-178 do not send the choice: saving from one must not publish the place.
+    location_public:
+      sent.location_public === undefined ? current.location_public : parsed.location_public,
+    fulfillment: {
+      ...current.fulfillment,
+      ...(sent.fulfillment ? { delivery_note: parsed.fulfillment.delivery_note } : {}),
+    },
+  };
+  // A store that already had no place is not stopped from changing its phone.
+  if (info.fulfillment.pickup && hasPickupPlace(current) && !hasPickupPlace(info))
+    throw new MedusaError(MedusaError.Types.INVALID_DATA, NO_PLACE);
+  return writeSellerInfo(scope, sellerId, info);
+}
+
 export async function writeSellerInfo(
   scope: Scope,
   sellerId: string,
-  parsed: StoreInfo,
-  body?: unknown,
+  info: StoreInfo,
 ): Promise<StoreInfo> {
   const seller = await findSeller(scope, { id: sellerId });
   if (!seller) throw new MedusaError(MedusaError.Types.NOT_FOUND, "Store not found.");
-  // Apps from before AG-178 do not send the choice: saving from one must not publish the place.
-  const chosen = typeof (body as { location_public?: unknown } | null)?.location_public;
-  const stored = seller.metadata?.[KEY] as { location_public?: unknown } | undefined;
-  const info =
-    chosen === "undefined" && stored?.location_public === false
-      ? { ...parsed, location_public: false }
-      : parsed;
+  const stored = seller.metadata?.[KEY];
   if (
     !hasSalesContact(info) &&
     hasSalesContact(withLegacyWhatsapp(await fullStoreInfo(sellerId, stored), seller.metadata)) &&
@@ -232,6 +269,9 @@ export async function readPublicInfo(
   );
   if (!seller || seller.status !== "open") return null;
   const { readStoreInfo, hasStoreInfo } = await loadRules();
-  const info = withLegacyWhatsapp(readStoreInfo(seller.metadata?.[KEY]), seller.metadata);
+  const info = asOffered(
+    withLegacyWhatsapp(readStoreInfo(seller.metadata?.[KEY]), seller.metadata),
+    await storeFulfillment(scope, seller.id),
+  );
   return hasStoreInfo(info) ? { seller_id: seller.id, info } : null;
 }

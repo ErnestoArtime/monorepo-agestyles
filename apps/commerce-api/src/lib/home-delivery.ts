@@ -3,8 +3,9 @@ import { ContainerRegistrationKeys, MedusaError, Modules } from "@medusajs/frame
 import { updateShippingOptionsWorkflow } from "@medusajs/medusa/core-flows";
 import { createSellerShippingOptionsWorkflow } from "@mercurjs/core/workflows";
 import { DELIVERY_PROVIDER, isHomeDelivery, readDeliverySettings } from "./delivery";
-import { parseHomeDelivery } from "./home-delivery-rules";
-import { readSellerInfo, writeSellerInfo } from "./store-info";
+import { parseHomeDelivery, parsePickup } from "./home-delivery-rules";
+import { isPickup, isShown, VISIBLE, type ShippingRule } from "./store-fulfillment";
+import { hasPickupPlace, readSellerInfo, writeSellerInfo } from "./store-info";
 import {
   alreadyLinked,
   CURRENCY,
@@ -15,20 +16,19 @@ import {
 
 /**
  * Whether a store takes its orders home and, while the marketplace uses a fixed price per store,
- * how much it charges (AG-212). New stores are born with pickup only and nobody could add it.
+ * how much it charges (AG-212), and whether they can be picked up and where (AG-257).
  *
  * Turning it off keeps the option and hides it with Medusa's own `enabled_in_store` rule, so past
  * orders still point to it.
  */
 type Scope = Pick<MedusaContainer, "resolve">;
-type Rule = { id?: string; attribute: string; operator: string; value: unknown };
 type Option = {
   id: string;
   name: string;
   price_type: string;
   type?: { code?: string | null } | null;
   prices?: { amount: number; currency_code: string }[];
-  rules?: Rule[];
+  rules?: ShippingRule[];
 };
 type Graph = {
   graph(input: {
@@ -38,15 +38,28 @@ type Graph = {
   }): Promise<{ data: Record<string, any>[] }>;
 };
 
-const VISIBLE = "enabled_in_store";
 const graphOf = (scope: Scope) =>
   scope.resolve(ContainerRegistrationKeys.QUERY) as unknown as Graph;
-const isOn = (option: Option) =>
-  !(option.rules ?? []).some(
-    (rule) => rule?.attribute === VISIBLE && String(rule.value) !== "true",
-  );
+/** The rules of an option, now shown to buyers or hidden from them. */
+const withVisible = (option: Option, shown: boolean) => {
+  const rules = option.rules ?? [];
+  return [
+    ...rules.filter((rule) => rule?.attribute !== VISIBLE),
+    {
+      ...rules.find((rule) => rule?.attribute === VISIBLE),
+      attribute: VISIBLE,
+      operator: "eq",
+      value: String(shown),
+    },
+  ].map(({ id, attribute, operator, value }) => ({
+    ...(id ? { id } : {}),
+    attribute,
+    operator,
+    value,
+  }));
+};
 
-/** Service zones of the store and its home delivery options in them. */
+/** Service zones of the store with its home delivery and pickup options. */
 async function storeOptions(scope: Scope, sellerId: string) {
   const graph = graphOf(scope);
   const { data: links } = await graph.graph({
@@ -54,7 +67,8 @@ async function storeOptions(scope: Scope, sellerId: string) {
     fields: ["stock_location_id"],
     filters: { seller_id: sellerId },
   });
-  if (!links.length) return { zones: [] as string[], options: [] as Option[] };
+  const none = { options: [] as Option[], pickups: [] as Option[] };
+  if (!links.length) return { zones: [] as string[], ...none };
   const { data: locations } = await graph.graph({
     entity: "stock_location",
     fields: ["id", "fulfillment_sets.service_zones.id"],
@@ -65,7 +79,7 @@ async function storeOptions(scope: Scope, sellerId: string) {
       (set?.service_zones ?? []).map((zone: { id: string }) => zone.id),
     ),
   ) as string[];
-  if (!zones.length) return { zones, options: [] as Option[] };
+  if (!zones.length) return { zones, ...none };
   const { data } = await graph.graph({
     entity: "shipping_option",
     fields: [
@@ -82,7 +96,8 @@ async function storeOptions(scope: Scope, sellerId: string) {
     ],
     filters: { service_zone_id: zones },
   });
-  return { zones, options: (data as Option[]).filter(isHomeDelivery) };
+  const all = data as Option[];
+  return { zones, options: all.filter(isHomeDelivery), pickups: all.filter(isPickup) };
 }
 
 export async function readHomeDelivery(scope: Scope, sellerId: string) {
@@ -91,17 +106,24 @@ export async function readHomeDelivery(scope: Scope, sellerId: string) {
     storeOptions(scope, sellerId),
     readSellerInfo(scope, sellerId),
   ]);
-  const active = options.filter(isOn);
+  const active = options.filter(isShown);
   const amount = (active[0] ?? options[0])?.prices?.find(
     (price) => price.currency_code === CURRENCY,
   )?.amount;
   const offered = active.length > 0;
+  const { pickup, delivery_note } = info.fulfillment;
+  const placed = hasPickupPlace(info);
   return {
     mode,
     offered,
+    pickup,
+    delivery_note,
+    area: info.address.area,
+    reference: info.address.reference,
+    location_public: info.location_public,
     price: mode === "fixed" && amount !== undefined ? Number(amount) : null,
-    // «Solo recogida» is also an answer: the first steps stop asking for it.
-    decided: offered || (info.fulfillment.pickup && !info.fulfillment.delivery),
+    // «Solo recogida» is also an answer, once the buyer knows where (AG-257).
+    decided: pickup ? placed : offered,
   };
 }
 
@@ -109,12 +131,21 @@ export async function writeHomeDelivery(scope: Scope, sellerId: string, body: un
   const container = scope as MedusaContainer;
   const fixed = (await readDeliverySettings(scope)).mode === "fixed";
   const { offered, price } = parseHomeDelivery(body, fixed);
-  const warehouse = offered ? await ensureStoreWarehouse(scope, sellerId) : null;
+  const place = parsePickup(body, offered);
+  // Also for «solo recogida»: made later, it would come with the delivery the store refused.
+  const warehouse = await ensureStoreWarehouse(scope, sellerId);
   await scope.resolve(Modules.LOCKING).execute(
     `agestyles-home-delivery:${sellerId}`,
     async () => {
       // Read inside the lock: a second tap must not create a second option.
-      const { zones, options } = await storeOptions(scope, sellerId);
+      const { zones, options, pickups } = await storeOptions(scope, sellerId);
+      // Without a choice of its own, a store that does not deliver can only be picked up from.
+      const pickup = place ? place.pickup : !offered || null;
+      if (pickup && !pickups.length)
+        throw new MedusaError(
+          MedusaError.Types.NOT_ALLOWED,
+          "Tu tienda no tiene preparada la recogida. Escribe a AgeStyles.",
+        );
       const graph = graphOf(scope);
       const { data: regions } = await graph.graph({ entity: "region", fields: ["id"] });
       const prices =
@@ -128,20 +159,7 @@ export async function writeHomeDelivery(scope: Scope, sellerId: string, body: un
         await updateShippingOptionsWorkflow(container).run({
           input: options.map((option) => ({
             id: option.id,
-            rules: [
-              ...(option.rules ?? []).filter((rule) => rule?.attribute !== VISIBLE),
-              {
-                ...(option.rules ?? []).find((rule) => rule?.attribute === VISIBLE),
-                attribute: VISIBLE,
-                operator: "eq",
-                value: String(offered),
-              },
-            ].map(({ id, attribute, operator, value }) => ({
-              ...(id ? { id } : {}),
-              attribute,
-              operator,
-              value,
-            })),
+            rules: withVisible(option, offered),
             ...(offered && fixed
               ? {
                   price_type: "flat",
@@ -163,7 +181,7 @@ export async function writeHomeDelivery(scope: Scope, sellerId: string, body: un
             MedusaError.Types.NOT_ALLOWED,
             "Tu tienda aún no se puede activar para vender. Escribe a AgeStyles.",
           );
-        if (!fixed && warehouse) await linkProvider(scope, warehouse.id);
+        if (!fixed) await linkProvider(scope, warehouse.id);
         await createSellerShippingOptionsWorkflow(container).run({
           input: {
             seller_id: sellerId,
@@ -176,17 +194,32 @@ export async function writeHomeDelivery(scope: Scope, sellerId: string, body: un
           },
         });
       }
-      // «Información de la tienda» says the same to the buyer.
+      if (pickup !== null) {
+        const changed = pickups.filter((option) => isShown(option) !== pickup);
+        if (changed.length)
+          await updateShippingOptionsWorkflow(container).run({
+            input: changed.map((option) => ({
+              id: option.id,
+              rules: withVisible(option, pickup),
+            })) as never,
+          });
+      }
+      // «Información de la tienda» keeps the same: it is what a store without options shows.
       const info = await readSellerInfo(scope, sellerId);
-      if (info.fulfillment.delivery !== offered || (!offered && !info.fulfillment.pickup))
-        await writeSellerInfo(scope, sellerId, {
-          ...info,
-          fulfillment: {
-            ...info.fulfillment,
-            delivery: offered,
-            pickup: info.fulfillment.pickup || !offered,
-          },
-        });
+      await writeSellerInfo(scope, sellerId, {
+        ...info,
+        ...(place?.pickup
+          ? {
+              location_public: place.location_public,
+              address: { ...info.address, area: place.area, reference: place.reference },
+            }
+          : {}),
+        fulfillment: {
+          delivery: offered,
+          pickup: pickup ?? info.fulfillment.pickup,
+          delivery_note: place ? place.delivery_note : info.fulfillment.delivery_note,
+        },
+      });
     },
     { timeout: 20 },
   );

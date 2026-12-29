@@ -22,7 +22,8 @@ export default function StoreInfoScreen() {
     <StoreInfoEditor
       backLabel="Más"
       title="Información de la tienda"
-      subtitle="Lo que ven los compradores en la página de tu tienda: cómo atiendes, contacto, dirección, horario y redes."
+      subtitle="Lo que ven los compradores en la página de tu tienda: contacto, dirección, horario y redes."
+      deliveryHref="/store-delivery"
       load={load}
       save={save}
     />

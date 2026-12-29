@@ -4,7 +4,7 @@ import {
   resolveCommissionActor,
   type CommissionRequest,
 } from "../../../../lib/vendor-commissions";
-import { parseInfoBody, readSellerInfo, writeSellerInfo } from "../../../../lib/store-info";
+import { readSellerInfo, writeEditedInfo } from "../../../../lib/store-info";
 
 /** The store's own information, for its team. */
 export async function GET(req: CommissionRequest, res: MedusaResponse) {
@@ -16,9 +16,5 @@ export async function GET(req: CommissionRequest, res: MedusaResponse) {
 export async function POST(req: CommissionRequest, res: MedusaResponse) {
   const actor = await resolveCommissionActor(req);
   requireManager(actor);
-  const info = await parseInfoBody(req.body);
-  res.json({
-    info: await writeSellerInfo(req.scope, actor.sellerId, info, req.body),
-    can_edit: true,
-  });
+  res.json({ info: await writeEditedInfo(req.scope, actor.sellerId, req.body), can_edit: true });
 }

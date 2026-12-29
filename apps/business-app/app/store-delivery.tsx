@@ -4,8 +4,9 @@ import {
   type DeliverySettings,
   type StoreDelivery,
 } from "@agestyles/api-client/delivery";
-import { AppSwitch, Button } from "@agestyles/ui-native";
-import { Link, Stack } from "expo-router";
+import { HAVANA_MUNICIPALITIES } from "@agestyles/api-client/havana";
+import { AppSwitch, ComboBox } from "@agestyles/ui-native";
+import { Link } from "expo-router";
 import { useCallback, useEffect, useState } from "react";
 import { StyleSheet, Text, TextInput, View } from "react-native";
 import {
@@ -21,11 +22,16 @@ import { useNotice } from "../hooks/use-notice";
 import { useUnsaved } from "../hooks/use-unsaved";
 import { serverMessage } from "../lib/admin";
 
-/** Whether the store takes orders home and its fixed price (AG-212). */
+/** Whether the store takes orders home, its fixed price (AG-212) and pickup (AG-257). */
 type HomeDelivery = {
   mode: DeliveryMode;
   offered: boolean;
   price: number | null;
+  delivery_note: string | null;
+  pickup: boolean;
+  area: string | null;
+  reference: string | null;
+  location_public: boolean;
   decided: boolean;
   can_edit: boolean;
 };
@@ -43,8 +49,9 @@ const MODE_NAME: Record<DeliveryMode, string> = {
 };
 
 /**
- * «Entrega a domicilio» of the store (AG-77): the marketplace's way of pricing delivery and,
- * when the administration allows it, the store's own amounts for it.
+ * «Entrega y recogida»: the only place that decides how the buyer receives an order (AG-257),
+ * both what the store's page says and what the purchase offers. With the marketplace's way of
+ * pricing delivery and, when the administration allows it, the store's own amounts (AG-77).
  */
 export default function StoreDeliveryScreen() {
   const theme = useBusinessTheme();
@@ -55,6 +62,11 @@ export default function StoreDeliveryScreen() {
   const [home, setHome] = useState<HomeDelivery | null>(null);
   const [offered, setOffered] = useState(false);
   const [price, setPrice] = useState("");
+  const [note, setNote] = useState("");
+  const [pickup, setPickup] = useState(false);
+  const [area, setArea] = useState("");
+  const [reference, setReference] = useState("");
+  const [showPlace, setShowPlace] = useState(true);
   const [useOwn, setUseOwn] = useState(false);
   const [tariff, setTariff] = useState<TariffDraft>(tariffToDraft());
   const [loading, setLoading] = useState(true);
@@ -62,7 +74,10 @@ export default function StoreDeliveryScreen() {
   const [error, setError] = useState("");
   const [notice, setNotice] = useNotice();
 
-  const unsaved = useUnsaved([offered, price, useOwn, tariff], Boolean(home));
+  const unsaved = useUnsaved(
+    [offered, price, note, pickup, area, reference, showPlace, useOwn, tariff],
+    Boolean(home),
+  );
   const { reset } = unsaved;
   const show = useCallback(
     (delivery: HomeDelivery, response: Response | null) => {
@@ -70,6 +85,11 @@ export default function StoreDeliveryScreen() {
       setData(response);
       reset();
       setOffered(delivery.offered);
+      setNote(delivery.delivery_note ?? "");
+      setPickup(delivery.pickup);
+      setArea(delivery.area ?? "");
+      setReference(delivery.reference ?? "");
+      setShowPlace(delivery.location_public);
       setPrice(delivery.price === null ? "" : String(delivery.price).replace(".", ","));
       if (!response) return;
       setUseOwn(response.store.use_own);
@@ -92,7 +112,7 @@ export default function StoreDeliveryScreen() {
             });
       show(delivery, response);
     } catch (cause) {
-      setError(serverMessage(cause, "No se pudo cargar la entrega a domicilio."));
+      setError(serverMessage(cause, "No se pudo cargar la entrega y recogida."));
     } finally {
       setLoading(false);
     }
@@ -106,9 +126,13 @@ export default function StoreDeliveryScreen() {
   const fixed = mode === "fixed";
   const amount = Number(price.trim().replace(",", "."));
   const problem =
-    fixed && offered && (!price.trim() || !/^\d{1,4}([.,]\d{1,2})?$/.test(price.trim()))
-      ? "Escribe cuánto cobras por la entrega. Pon 0 si es gratis."
-      : "";
+    !pickup && !offered
+      ? "Elige al menos una forma de entregar: recogida o domicilio."
+      : pickup && showPlace && !(area.trim() && reference.trim())
+        ? "Pon el municipio y una referencia, o elige no publicar la ubicación."
+        : fixed && offered && !/^\d{1,4}([.,]\d{1,2})?$/.test(price.trim())
+          ? "Escribe cuánto cobras por la entrega. Pon 0 si es gratis."
+          : "";
   const editable = Boolean(offered && data?.can_edit && data.settings.allow_store_prices);
 
   async function save() {
@@ -124,17 +148,24 @@ export default function StoreDeliveryScreen() {
       show(
         await request<HomeDelivery>("/vendor/agestyles/home-delivery", "POST", {
           offered,
+          pickup,
+          area,
+          reference,
+          location_public: showPlace,
+          delivery_note: note,
           ...(fixed && offered ? { price: amount } : {}),
         }),
         response,
       );
       setNotice(
-        offered
-          ? "Guardado. Los compradores ya pueden elegir la entrega a domicilio."
-          : "Guardado. Tu tienda atiende solo con recogida.",
+        offered && pickup
+          ? "Guardado. El comprador elige entre recoger y recibir en casa."
+          : offered
+            ? "Guardado. Tu tienda entrega solo a domicilio."
+            : "Guardado. Tu tienda atiende solo con recogida.",
       );
     } catch (cause) {
-      setError(serverMessage(cause, "No se pudieron guardar los precios de entrega."));
+      setError(serverMessage(cause, "No se pudo guardar la entrega y recogida."));
     } finally {
       setSaving(false);
     }
@@ -142,8 +173,8 @@ export default function StoreDeliveryScreen() {
 
   return (
     <OperationList
-      title="Entrega a domicilio"
-      subtitle="Cuánto cobra tu tienda por llevar los pedidos a domicilio."
+      title="Entrega y recogida"
+      subtitle="Lo que marques aquí es lo que anuncia tu tienda y lo que el comprador puede elegir al pagar."
       loading={loading && !home}
       error={error}
       onRefresh={() => void load()}
@@ -158,14 +189,84 @@ export default function StoreDeliveryScreen() {
           : undefined
       }
     >
-      <Stack.Screen options={{ title: "Entrega a domicilio" }} />
       {notice ? (
         <Text accessibilityRole="alert" style={styles.notice}>
           {notice}
         </Text>
       ) : null}
       {home ? (
-        <Section icon="truck" title="Tus entregas">
+        <Section icon="store" title="Recogida en tu tienda">
+          <View style={styles.form}>
+            <View style={styles.switchRow}>
+              <View style={styles.switchText}>
+                <Text style={styles.label}>Se puede recoger en mi tienda</Text>
+                <Text style={styles.hint}>Gratis para el comprador.</Text>
+              </View>
+              <AppSwitch
+                accessibilityLabel="Se puede recoger en mi tienda"
+                value={pickup}
+                disabled={!home.can_edit}
+                onValueChange={setPickup}
+              />
+            </View>
+            {pickup ? (
+              <>
+                <View style={styles.switchRow}>
+                  <View style={styles.switchText}>
+                    <Text style={styles.label}>Publicar la ubicación</Text>
+                    <Text style={styles.hint}>
+                      {showPlace
+                        ? "El comprador ve dónde recoger antes de comprar."
+                        : "El comprador solo ve tu municipio: dile tú dónde por WhatsApp."}
+                    </Text>
+                  </View>
+                  <AppSwitch
+                    accessibilityLabel="Publicar la ubicación"
+                    value={showPlace}
+                    disabled={!home.can_edit}
+                    onValueChange={setShowPlace}
+                  />
+                </View>
+                <View style={styles.field}>
+                  <Text style={styles.label}>
+                    Municipio o barrio{showPlace ? "" : " (opcional)"}
+                  </Text>
+                  {home.can_edit ? (
+                    <ComboBox
+                      value={area}
+                      onChange={setArea}
+                      options={HAVANA_MUNICIPALITIES}
+                      placeholder="Buscar"
+                      accessibilityLabel="Municipio o barrio"
+                      inputStyle={styles.wide}
+                    />
+                  ) : (
+                    <Text style={styles.hint}>{area || "Sin poner"}</Text>
+                  )}
+                </View>
+                <View style={styles.field}>
+                  <Text style={styles.label}>Referencia{showPlace ? "" : " (opcional)"}</Text>
+                  <TextInput
+                    accessibilityLabel="Referencia"
+                    value={reference}
+                    onChangeText={setReference}
+                    editable={home.can_edit}
+                    maxLength={160}
+                    placeholder="Al lado del antiguo DHL"
+                    placeholderTextColor={theme.muted}
+                    style={styles.wide}
+                  />
+                </View>
+                <Link href="/store-info" style={styles.link}>
+                  Poner la calle y el punto en el mapa
+                </Link>
+              </>
+            ) : null}
+          </View>
+        </Section>
+      ) : null}
+      {home ? (
+        <Section icon="truck" title="Entrega a domicilio">
           <View style={styles.form}>
             <View style={styles.switchRow}>
               <View style={styles.switchText}>
@@ -181,14 +282,6 @@ export default function StoreDeliveryScreen() {
                 onValueChange={setOffered}
               />
             </View>
-            {!offered && !home.decided && home.can_edit ? (
-              <Button
-                title="Atiendo solo con recogida"
-                variant="secondary"
-                loading={saving}
-                onPress={() => void save()}
-              />
-            ) : null}
             {offered && fixed ? (
               <View style={styles.field}>
                 <Text style={styles.label}>Precio de la entrega (USD)</Text>
@@ -206,6 +299,21 @@ export default function StoreDeliveryScreen() {
                 <Text style={styles.hint}>
                   Es el mismo para todas las direcciones. Pon 0 si es gratis.
                 </Text>
+              </View>
+            ) : null}
+            {offered ? (
+              <View style={styles.field}>
+                <Text style={styles.label}>Nota sobre la entrega (opcional)</Text>
+                <TextInput
+                  accessibilityLabel="Nota sobre la entrega"
+                  value={note}
+                  onChangeText={setNote}
+                  editable={home.can_edit}
+                  maxLength={160}
+                  placeholder="Por ejemplo, solo en La Habana, de lunes a sábado"
+                  placeholderTextColor={theme.muted}
+                  style={styles.wide}
+                />
               </View>
             ) : null}
           </View>
@@ -284,9 +392,10 @@ const createStyles = (theme: ReturnType<typeof useBusinessTheme>) =>
     hint: { color: theme.muted, fontSize: 13, lineHeight: 18 },
     label: { color: theme.text, fontSize: 15, fontWeight: "600" },
     warning: { color: theme.error, fontSize: 14, lineHeight: 20 },
-    link: { color: theme.action, fontWeight: "600" },
+    link: { color: theme.action, fontWeight: "600", paddingVertical: 10 },
     switchRow: { flexDirection: "row", alignItems: "center", gap: 12 },
     switchText: { flex: 1, gap: 2 },
     field: { gap: 2 },
     input: { ...theme.field, paddingVertical: 10, marginVertical: 4, maxWidth: 260 },
+    wide: { ...theme.field, paddingVertical: 10, marginVertical: 4 },
   });
