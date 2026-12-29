@@ -1,6 +1,6 @@
 export type AddressField = "firstName" | "lastName" | "address" | "city" | "phone";
 export type AddressErrors = Partial<Record<AddressField, string>>;
-export type DeliveryField = "email" | `shipping-${AddressField}` | `billing-${AddressField}`;
+export type DeliveryField = "email" | `shipping-${AddressField}`;
 
 const fieldOrder: AddressField[] = ["firstName", "lastName", "address", "city", "phone"];
 
@@ -34,8 +34,6 @@ export function validContactEmail(contact: string) {
 export function deliveryErrors(
   email: string,
   shipping: Record<AddressField, string>,
-  billing: Record<AddressField, string>,
-  useSameForBilling: boolean,
   isMunicipality: (city: string) => unknown,
   /** Whoever picks the order up only says who they are. */
   pickup = false,
@@ -51,17 +49,13 @@ export function deliveryErrors(
     delete shippingErrors.address;
     delete shippingErrors.city;
   }
-  const billingErrors = useSameForBilling || pickup ? {} : validateAddress(billing, isMunicipality);
-  const shippingField = fieldOrder.find((field) => shippingErrors[field]);
-  const billingField = fieldOrder.find((field) => billingErrors[field]);
+  const field = fieldOrder.find((name) => shippingErrors[name]);
   const first: DeliveryField | undefined = emailError
     ? "email"
-    : shippingField
-      ? `shipping-${shippingField}`
-      : billingField
-        ? `billing-${billingField}`
-        : undefined;
-  return { first, emailError, shippingErrors, billingErrors };
+    : field
+      ? `shipping-${field}`
+      : undefined;
+  return { first, emailError, shippingErrors };
 }
 
 type ContactAddress = {

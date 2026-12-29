@@ -6,6 +6,8 @@
 export const EMAIL_LIMITS = {
   "password-reset": { max: 3, windowMs: 60 * 60 * 1000 },
   "member-invite": { max: 5, windowMs: 24 * 60 * 60 * 1000 },
+  "guest-orders-link": { max: 3, windowMs: 60 * 60 * 1000 },
+  "guest-purchase": { max: 10, windowMs: 24 * 60 * 60 * 1000 },
 } as const;
 
 export type ThrottledTemplate = keyof typeof EMAIL_LIMITS;

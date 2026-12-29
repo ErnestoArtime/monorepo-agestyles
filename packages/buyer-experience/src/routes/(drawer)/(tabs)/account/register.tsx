@@ -22,7 +22,12 @@ function registrationError(error: unknown) {
 }
 
 export default function RegisterScreen() {
-  const { intent } = useLocalSearchParams<{ intent?: string }>();
+  const { intent, correo, volver } = useLocalSearchParams<{
+    intent?: string;
+    /** Of a purchase just made without an account (AG-255). */
+    correo?: string;
+    volver?: string;
+  }>();
   const onboarding = merchantOnboardingHref(intent);
   const lastNameField = useRef<TextInput>(null);
   const emailField = useRef<TextInput>(null);
@@ -33,7 +38,7 @@ export default function RegisterScreen() {
   const colors = Colors[colorScheme ?? "light"];
   const [firstName, setFirstName] = useState("");
   const [lastName, setLastName] = useState("");
-  const [email, setEmail] = useState("");
+  const [email, setEmail] = useState(correo ?? "");
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
   const toast = useToast();
@@ -62,7 +67,8 @@ export default function RegisterScreen() {
         email: normalizedEmail,
         password,
       });
-      router.replace(onboarding ?? buyerHref("/(drawer)/(tabs)/account"));
+      if (volver && !onboarding && router.canGoBack()) router.back();
+      else router.replace(onboarding ?? buyerHref("/(drawer)/(tabs)/account"));
     } catch (cause) {
       setError(registrationError(cause));
     } finally {

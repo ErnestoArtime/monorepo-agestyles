@@ -1,3 +1,13 @@
+import {
+  getBuyerOrderActions,
+  type BuyerOrderActions,
+} from "@agestyles/api-client/buyer-order-actions";
+import { mediaVariant } from "@agestyles/api-client/media";
+import { Icon } from "@agestyles/icons";
+import { Image } from "expo-image";
+import { BuyerOrderTools } from "../../../../../components/buyer-order-tools";
+import { useStorePhone } from "../../../../../components/order-store-actions";
+import { PickupPlace } from "../../../../../components/pickup-place";
 import { OrderReceiptButton } from "../../../../../components/order-receipt-button";
 import { PurchaseTotal } from "../../../../../components/purchase-total";
 import { OrderPayment } from "../../../../../components/order-payment";
@@ -172,91 +182,196 @@ export default function PurchaseDetailsScreen() {
       </View>
 
       {group.orders.map((order) => (
-        <Card key={order.id} style={styles.sellerSection}>
-          <View style={styles.sellerHeading}>
-            <Text style={[styles.sellerName, { color: colors.text }]}>
-              {order.seller?.name ?? "Tienda"}
-            </Text>
-            <Text style={[styles.muted, { color: colors.icon }]}>Pedido #{order.display_id}</Text>
-          </View>
-          <View style={styles.badges}>
-            {(() => {
-              const view = fulfillmentStatusView(
-                order.status === "canceled"
-                  ? "canceled"
-                  : (trackingByOrder[order.id]?.status ?? order.fulfillment_status ?? order.status),
-              );
-              return <StatusBadge label={view.label} tone={view.tone} icon={view.icon} />;
-            })()}
-            {/* «authorized» stays after a manual payment is verified: its section below tells. */}
-            {order.payment_status && order.payment_status !== "authorized" ? (
-              <StatusBadge
-                label={getStatusLabel(order.payment_status, PAYMENT_STATUS_LABELS)}
-                tone={order.payment_status === "captured" ? "success" : "neutral"}
-                icon="creditCard"
-              />
-            ) : null}
-          </View>
-          <OrderSteps
-            statuses={(trackingByOrder[order.id]?.lines ?? []).map((line) => line.status)}
-            fallback={
-              order.status === "canceled" ? "canceled" : (order.fulfillment_status ?? order.status)
-            }
-            pickup={trackingByOrder[order.id]?.pickup === true}
-            colors={colors}
-          />
-          <OrderPayment order={order} onRefresh={reload} revision={attempt} />
-          {order.items.map((item) => (
-            <View
-              key={item.id}
-              style={[
-                styles.item,
-                {
-                  borderTopWidth: StyleSheet.hairlineWidth,
-                  borderColor: colors.border,
-                  paddingTop: 12,
-                },
-              ]}
-            >
-              <Text style={[styles.itemTitle, { color: colors.text }]}>{item.title}</Text>
-              {item.variant_title && !/^default/i.test(item.variant_title) ? (
-                <Text style={{ color: colors.icon }}>{item.variant_title}</Text>
-              ) : null}
-              <Text style={{ color: colors.icon }}>Cant. {item.quantity}</Text>
-              <Text style={{ color: colors.text }}>
-                {formatPrice(lineAmount(item, "total"), order.currency_code)}
-              </Text>
-              <View style={styles.itemTracking}>
-                <Text style={[styles.trackingHeading, { color: colors.text }]}>
-                  Seguimiento del artículo
-                </Text>
-                {trackingLoading ? (
-                  <Text style={{ color: colors.icon }}>Cargando seguimiento…</Text>
-                ) : trackingByOrder[order.id] ? (
-                  <TrackingLine
-                    tracking={trackingByOrder[order.id]!}
-                    itemId={item.id}
-                    colors={colors}
-                  />
-                ) : (
-                  <Text style={{ color: colors.icon }}>
-                    No se pudo cargar el seguimiento. Inténtalo de nuevo más tarde.
-                  </Text>
-                )}
-              </View>
-            </View>
-          ))}
-          {trackingByOrder[order.id]?.status === "delivered" ? (
-            <OrderReviews orderId={order.id} revision={attempt} />
-          ) : null}
-          <OrderBreakdown
-            order={order}
-            pickup={trackingByOrder[order.id]?.pickup === true}
-            colors={colors}
-          />
-        </Card>
+        <SellerOrder
+          key={order.id}
+          order={order}
+          tracking={trackingByOrder[order.id]}
+          trackingLoading={trackingLoading}
+          revision={attempt}
+          onChanged={reload}
+          colors={colors}
+        />
       ))}
     </ScrollView>
+  );
+}
+
+type Order = BuyerOrderGroupDetail["orders"][number];
+
+/** One store's part of the purchase. */
+function SellerOrder({
+  order,
+  tracking,
+  trackingLoading,
+  revision,
+  onChanged,
+  colors,
+}: {
+  order: Order;
+  tracking: (OrderTracking & { pickup?: boolean }) | null | undefined;
+  trackingLoading: boolean;
+  /** Changes each time the page is read again. */
+  revision: number;
+  onChanged: () => void;
+  colors: ThemeColors;
+}) {
+  const phone = useStorePhone(order.seller?.id);
+  const [actions, setActions] = useState<BuyerOrderActions | null>(null);
+  useEffect(() => {
+    let active = true;
+    getBuyerOrderActions(sdk.client, order.id)
+      .then((found) => active && setActions(found))
+      // Without it the order is still read; only its buttons are missing.
+      .catch(() => undefined);
+    return () => {
+      active = false;
+    };
+  }, [order.id, revision]);
+  return (
+    <Card style={styles.sellerSection}>
+      <View style={styles.sellerHeading}>
+        <Text style={[styles.sellerName, { color: colors.text }]}>
+          {order.seller?.name ?? "Tienda"}
+        </Text>
+        <Text style={[styles.muted, { color: colors.icon }]}>Pedido #{order.display_id}</Text>
+      </View>
+      <View style={styles.badges}>
+        {(() => {
+          const view = fulfillmentStatusView(
+            order.status === "canceled"
+              ? "canceled"
+              : (tracking?.status ?? order.fulfillment_status ?? order.status),
+          );
+          return <StatusBadge label={view.label} tone={view.tone} icon={view.icon} />;
+        })()}
+        {/* «authorized» stays after a manual payment is verified: its section below tells. */}
+        {order.payment_status && order.payment_status !== "authorized" ? (
+          <StatusBadge
+            label={getStatusLabel(order.payment_status, PAYMENT_STATUS_LABELS)}
+            tone={order.payment_status === "captured" ? "success" : "neutral"}
+            icon="creditCard"
+          />
+        ) : null}
+      </View>
+      <OrderSteps
+        statuses={(tracking?.lines ?? []).map((line) => line.status)}
+        fallback={
+          order.status === "canceled" ? "canceled" : (order.fulfillment_status ?? order.status)
+        }
+        pickup={tracking?.pickup === true}
+        colors={colors}
+      />
+      <OrderPayment order={order} onRefresh={onChanged} revision={revision} phone={phone} />
+      {order.items.map((item) => (
+        <View
+          key={item.id}
+          style={[
+            styles.item,
+            {
+              borderTopWidth: StyleSheet.hairlineWidth,
+              borderColor: colors.border,
+              paddingTop: 12,
+            },
+          ]}
+        >
+          <LineProduct
+            item={item}
+            productId={actions?.lines.find(({ id }) => id === item.id)?.product_id ?? null}
+            variantId={actions?.lines.find(({ id }) => id === item.id)?.variant_id ?? null}
+            colors={colors}
+          />
+          <Text style={{ color: colors.text }}>
+            {formatPrice(lineAmount(item, "total"), order.currency_code)}
+          </Text>
+          <View style={styles.itemTracking}>
+            <Text style={[styles.trackingHeading, { color: colors.text }]}>
+              Seguimiento del artículo
+            </Text>
+            {trackingLoading ? (
+              <Text style={{ color: colors.icon }}>Cargando seguimiento…</Text>
+            ) : tracking ? (
+              <TrackingLine tracking={tracking} itemId={item.id} colors={colors} />
+            ) : (
+              <Text style={{ color: colors.icon }}>
+                No se pudo cargar el seguimiento. Inténtalo de nuevo más tarde.
+              </Text>
+            )}
+          </View>
+        </View>
+      ))}
+      {tracking?.status === "delivered" ? (
+        <OrderReviews orderId={order.id} revision={revision} />
+      ) : null}
+      <OrderBreakdown
+        order={order}
+        pickup={tracking?.pickup === true}
+        note={actions?.delivery_note ?? null}
+        colors={colors}
+      />
+      <BuyerOrderTools
+        order={order}
+        actions={actions}
+        phone={phone}
+        stage={tracking?.status}
+        onChanged={onChanged}
+      />
+    </Card>
+  );
+}
+
+/** Photo and name of a line, which open the product while it exists. */
+function LineProduct({
+  item,
+  productId,
+  variantId,
+  colors,
+}: {
+  item: Order["items"][number];
+  productId: string | null;
+  variantId: string | null;
+  colors: ThemeColors;
+}) {
+  return (
+    <Pressable
+      disabled={!productId}
+      accessibilityRole={productId ? "link" : undefined}
+      accessibilityLabel={productId ? `Ver ${item.title}` : undefined}
+      onPress={() =>
+        router.push(
+          buyerHref({
+            pathname: "/(drawer)/(tabs)/(home)/product/[id]",
+            params: {
+              id: productId,
+              title: item.title,
+              ...(variantId ? { variant: variantId } : {}),
+            },
+          }),
+        )
+      }
+      style={({ pressed }) => [styles.product, pressed && { opacity: 0.65 }]}
+    >
+      <View style={[styles.photo, { backgroundColor: colors.surfaceMuted }]}>
+        {item.thumbnail ? (
+          <Image
+            source={{ uri: mediaVariant(item.thumbnail, 400) }}
+            accessible={false}
+            contentFit="cover"
+            style={StyleSheet.absoluteFill}
+          />
+        ) : (
+          <Icon name="package" size={20} color={colors.icon} />
+        )}
+      </View>
+      <View style={styles.productText}>
+        <Text style={[styles.itemTitle, { color: productId ? colors.tint : colors.text }]}>
+          {item.title}
+        </Text>
+        {item.variant_title && !/^default/i.test(item.variant_title) ? (
+          <Text style={{ color: colors.icon }}>{item.variant_title}</Text>
+        ) : null}
+        <Text style={{ color: colors.icon }}>Cant. {item.quantity}</Text>
+      </View>
+    </Pressable>
   );
 }
 
@@ -264,10 +379,13 @@ export default function PurchaseDetailsScreen() {
 function OrderBreakdown({
   order,
   pickup,
+  note,
   colors,
 }: {
   pickup: boolean;
-  order: BuyerOrderGroupDetail["orders"][number];
+  /** What the buyer wrote for the store or whoever delivers. */
+  note: string | null;
+  order: Order;
   colors: ThemeColors;
 }) {
   const shipping = Number(order.shipping_total ?? 0);
@@ -294,15 +412,16 @@ function OrderBreakdown({
       ) : null}
       <KeyValueRow label="Total" value={formatPrice(order.total, order.currency_code)} />
       {pickup ? (
-        <Text style={{ color: colors.icon, marginTop: 4 }}>
-          Recogida en la tienda. La dirección y el horario están en su página.
-        </Text>
+        order.seller ? (
+          <PickupPlace sellerId={order.seller.id} contact />
+        ) : null
       ) : address?.address_1 ? (
         <Text style={{ color: colors.icon, marginTop: 4 }}>
           Entrega a domicilio ·{" "}
           {[who, address.address_1, address.city, address.phone].filter(Boolean).join(" · ")}
         </Text>
       ) : null}
+      {note ? <Text style={{ color: colors.icon }}>Tu nota: {note}</Text> : null}
     </View>
   );
 }
@@ -464,7 +583,17 @@ const styles = StyleSheet.create({
   sellerName: { fontSize: 17, fontWeight: "600" },
   muted: { fontSize: 14 },
   item: { flexDirection: "row", alignItems: "center", gap: 10, flexWrap: "wrap" },
-  itemTitle: { flex: 1, minWidth: 120, fontSize: 15 },
+  product: { flex: 1, minWidth: 200, flexDirection: "row", alignItems: "center", gap: 12 },
+  productText: { flex: 1, gap: 2 },
+  photo: {
+    width: 56,
+    height: 56,
+    borderRadius: 10,
+    overflow: "hidden",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  itemTitle: { fontSize: 15 },
   itemTracking: { width: "100%", gap: 4, paddingTop: 4 },
   trackingHeading: { fontSize: 13, fontWeight: "600" },
   trackingDetails: { gap: 4 },

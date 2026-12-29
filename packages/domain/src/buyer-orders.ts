@@ -36,6 +36,7 @@ export type BuyerOrderGroupDetail = Omit<BuyerOrderGroup, "orders"> & {
       id: string;
       title: string;
       variant_title?: string | null;
+      thumbnail?: string | null;
       quantity: number;
       total: number;
     }[];

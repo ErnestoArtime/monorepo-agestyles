@@ -12,6 +12,9 @@ interface CartItemProps {
   /** Why this line costs less than normal: a sale or its quantity (AG-225). */
   discount?: { before: number; note: string } | null;
   currencyCode?: string;
+  /** Why it cannot be bought as it is: sold out, or fewer units left (AG-255). */
+  problem?: { left: number; note: string };
+  onSimilar?: () => void;
   onOpen?: () => void;
   /** Resolves when the cart has answered, also if it could not change it. */
   onUpdateQuantity: (quantity: number) => Promise<void>;
@@ -23,6 +26,8 @@ export const CartItem = React.memo(function CartItem({
   item,
   discount,
   currencyCode,
+  problem,
+  onSimilar,
   onOpen,
   onUpdateQuantity,
   onRemove,
@@ -50,7 +55,12 @@ export const CartItem = React.memo(function CartItem({
   };
 
   return (
-    <View style={[styles.row, { borderColor: color.border, backgroundColor: color.surface }]}>
+    <View
+      style={[
+        styles.row,
+        { borderColor: problem ? color.error : color.border, backgroundColor: color.surface },
+      ]}
+    >
       <Pressable
         disabled={!onOpen}
         accessibilityRole={onOpen ? "button" : undefined}
@@ -103,27 +113,59 @@ export const CartItem = React.memo(function CartItem({
           ) : null}
         </View>
       </Pressable>
-      <View style={styles.actions}>
-        <Stepper
-          compact
-          value={quantity}
-          min={1}
-          onChange={change}
-          label={`Cantidad de ${title}`}
-        />
-        <Pressable
-          onPress={onRemove}
-          accessibilityRole="button"
-          accessibilityLabel={`Quitar ${title} del carrito`}
-          hitSlop={8}
-          style={styles.remove}
-        >
-          <Icon name="close" size={18} color={color.muted} />
-        </Pressable>
-      </View>
+      {problem ? (
+        <View style={styles.problem}>
+          <Text
+            accessibilityLiveRegion="polite"
+            style={[styles.discount, { flex: 1, color: color.error }]}
+          >
+            {problem.note}
+          </Text>
+          {problem.left ? (
+            <LineAction
+              label={`Dejar ${problem.left}`}
+              onPress={() => void onUpdateQuantity(problem.left)}
+            />
+          ) : (
+            <>
+              {onSimilar ? <LineAction label="Ver parecidos" onPress={onSimilar} /> : null}
+              <LineAction label="Quitar" onPress={onRemove} />
+            </>
+          )}
+        </View>
+      ) : null}
+      {problem?.left === 0 ? null : (
+        <View style={styles.actions}>
+          <Stepper
+            compact
+            value={quantity}
+            min={1}
+            onChange={change}
+            label={`Cantidad de ${title}`}
+          />
+          <Pressable
+            onPress={onRemove}
+            accessibilityRole="button"
+            accessibilityLabel={`Quitar ${title} del carrito`}
+            hitSlop={8}
+            style={styles.remove}
+          >
+            <Icon name="close" size={18} color={color.muted} />
+          </Pressable>
+        </View>
+      )}
     </View>
   );
 });
+
+function LineAction({ label, onPress }: { label: string; onPress: () => void }) {
+  const { color } = useUiTheme();
+  return (
+    <Pressable accessibilityRole="button" onPress={onPress} style={styles.lineAction}>
+      <Text style={{ color: color.action, fontWeight: "600" }}>{label}</Text>
+    </Pressable>
+  );
+}
 
 const styles = StyleSheet.create({
   product: { flexDirection: "row", gap: 12, alignItems: "center" },
@@ -154,5 +196,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "space-between",
   },
+  problem: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", columnGap: 6 },
+  lineAction: { minHeight: 44, paddingHorizontal: 8, justifyContent: "center" },
   remove: { width: 44, height: 44, alignItems: "center", justifyContent: "center" },
 });

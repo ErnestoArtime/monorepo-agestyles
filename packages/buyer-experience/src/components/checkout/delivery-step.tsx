@@ -1,7 +1,7 @@
 import { AddressForm, DeliveryFieldError } from "./address-form";
 import type { GeoPoint } from "@agestyles/api-client/delivery";
 import { findMunicipality } from "@agestyles/api-client/havana";
-import { AppSwitch } from "@agestyles/ui-native";
+import { AppSwitch, PillGroup } from "@agestyles/ui-native";
 import type { Receive } from "../../lib/pickup";
 import { Icon } from "@agestyles/icons";
 import type { deliveryErrors, DeliveryField } from "../../lib/delivery-validation";
@@ -39,15 +39,11 @@ interface DeliveryStepProps {
   validation: ReturnType<typeof deliveryErrors>;
   validationAttempt: number;
   shippingAddress: Address;
-  billingAddress: Address;
-  useSameForBilling: boolean;
   loading: boolean;
   summary?: React.ReactNode;
   onEmailChange: (value: string) => void;
   onShippingAddressChange: (field: keyof Address, value: string) => void;
   onShippingLocationChange: (point: GeoPoint | null) => void;
-  onBillingAddressChange: (field: keyof Address, value: string) => void;
-  onUseSameForBillingChange: (value: boolean) => void;
   onNext: () => void;
   /** Signed-in customer's saved addresses (AG-46); empty for guests. */
   savedAddresses?: SavedAddress[];
@@ -56,37 +52,46 @@ interface DeliveryStepProps {
   canSaveAddress?: boolean;
   saveAddress?: boolean;
   onSaveAddressChange?: (value: boolean) => void;
-  receive: Receive;
-  /** The ways every store of the cart offers. */
-  receiveChoices: Receive[];
-  onReceiveChange: (value: Receive) => void;
+  /** How each store of the cart gives its order, and the ways it offers. */
+  stores: ReceivingStore[];
+  onReceiveChange: (storeId: string, value: Receive) => void;
+  /** For the store or whoever delivers (AG-255). */
+  note: string;
+  onNoteChange: (value: string) => void;
 }
+
+export type ReceivingStore = { id: string; name: string; choices: Receive[]; receive: Receive };
+const WAY: Record<Receive, string> = { delivery: "A domicilio", pickup: "Lo recojo" };
+export const MAX_NOTE = 300;
 
 export function DeliveryStep({
   email,
   validation,
   validationAttempt,
   shippingAddress,
-  billingAddress,
-  useSameForBilling,
   loading,
   summary,
   onEmailChange,
   onShippingAddressChange,
   onShippingLocationChange,
-  onBillingAddressChange,
-  onUseSameForBillingChange,
   onNext,
   savedAddresses = [],
   onUseSavedAddress,
   canSaveAddress,
   saveAddress,
   onSaveAddressChange,
-  receive,
-  receiveChoices,
+  stores,
   onReceiveChange,
+  note,
+  onNoteChange,
 }: DeliveryStepProps) {
-  const pickup = receive === "pickup";
+  const pickup = stores.length > 0 && stores.every((store) => store.receive === "pickup");
+  const only = stores.length === 1 ? stores[0] : null;
+  // With several stores, only when there is something to choose or they do it differently.
+  const eachStore =
+    stores.length > 1 &&
+    stores.some(({ choices }) => choices.join() !== "delivery") &&
+    !stores.every(({ choices }) => choices.join() === "pickup");
   const colorScheme = useColorScheme();
   const colors = Colors[colorScheme ?? "light"];
   const scrollViewRef = useRef<ScrollView>(null);
@@ -100,7 +105,6 @@ export function DeliveryStep({
     ...Object.values(validation.shippingErrors).map(
       (message) => `${pickup ? "Recogida" : "Entrega"}: ${message}`,
     ),
-    ...Object.values(validation.billingErrors).map((message) => `Facturación: ${message}`),
   ];
   useEffect(() => {
     if (!validationAttempt) return;
@@ -207,7 +211,7 @@ export function DeliveryStep({
             style={[styles.section, wide && styles.sectionWide]}
             onLayout={(event) => setWidth(event.nativeEvent.layout.width)}
           >
-            {receiveChoices.length > 1 ? (
+            {only && only.choices.length > 1 ? (
               <>
                 <Text
                   style={[styles.sectionTitle, wide && styles.titleWide, { color: colors.text }]}
@@ -216,11 +220,11 @@ export function DeliveryStep({
                 </Text>
                 <View accessibilityRole="radiogroup" style={styles.receive}>
                   {(["delivery", "pickup"] as const).map((way) => {
-                    const selected = way === receive;
+                    const selected = way === only.receive;
                     return (
                       <Pressable
                         key={way}
-                        onPress={() => onReceiveChange(way)}
+                        onPress={() => onReceiveChange(only.id, way)}
                         accessibilityRole="radio"
                         aria-checked={selected}
                         accessibilityState={{ checked: selected }}
@@ -237,17 +241,44 @@ export function DeliveryStep({
                           size={22}
                           color={selected ? colors.tint : colors.icon}
                         />
-                        <Text style={[styles.savedName, { color: colors.text }]}>
-                          {way === "pickup" ? "Lo recojo" : "A domicilio"}
-                        </Text>
+                        <Text style={[styles.savedName, { color: colors.text }]}>{WAY[way]}</Text>
                       </Pressable>
                     );
                   })}
                 </View>
               </>
+            ) : eachStore ? (
+              <>
+                <Text
+                  style={[styles.sectionTitle, wide && styles.titleWide, { color: colors.text }]}
+                >
+                  ¿Cómo recibes cada pedido?
+                </Text>
+                <View style={styles.eachStore}>
+                  {stores.map((store) => (
+                    <View key={store.id} style={styles.storeWay}>
+                      <Text style={[styles.savedName, { color: colors.text }]}>{store.name}</Text>
+                      {store.choices.length > 1 ? (
+                        <PillGroup
+                          accessibilityLabel={`Cómo recibes el pedido de ${store.name}`}
+                          options={store.choices.map((way) => ({ value: way, label: WAY[way] }))}
+                          value={store.receive}
+                          onChange={(way) => onReceiveChange(store.id, way)}
+                        />
+                      ) : (
+                        <Text style={{ color: colors.icon }}>
+                          {store.receive === "pickup"
+                            ? "Solo recogida en la tienda"
+                            : "Solo a domicilio"}
+                        </Text>
+                      )}
+                    </View>
+                  ))}
+                </View>
+              </>
             ) : pickup ? (
               <Text style={[styles.pickupOnly, { color: colors.text }]}>
-                Este pedido se recoge en la tienda: no necesitas escribir una dirección.
+                Se recoge en la tienda: no necesitas escribir una dirección.
               </Text>
             ) : null}
             <Text style={[styles.sectionTitle, wide && styles.titleWide, { color: colors.text }]}>
@@ -393,45 +424,30 @@ export function DeliveryStep({
               </View>
             ) : null}
 
-            {pickup ? null : (
-              <View style={[styles.switchContainer, wide && styles.switchWide]}>
-                <Text style={[styles.switchLabel, { color: colors.text }]}>
-                  Usar misma dirección para facturación
-                </Text>
-                <AppSwitch
-                  value={useSameForBilling}
-                  onValueChange={onUseSameForBillingChange}
-                  accessibilityLabel="Usar misma dirección para facturación"
-                />
-              </View>
-            )}
-
-            {!useSameForBilling && !pickup && (
-              <>
-                <Text style={[styles.sectionTitle, { color: colors.text, marginTop: 20 }]}>
-                  Dirección de facturación
-                </Text>
-
-                <AddressForm
-                  validationGroup="billing"
-                  onFieldFocus={onFieldFocus}
-                  errors={shown ? validation.billingErrors : undefined}
-                  onInputRef={(field, node) => {
-                    inputs.current[`billing-${field}`] = node;
-                  }}
-                  firstName={billingAddress.firstName}
-                  lastName={billingAddress.lastName}
-                  address={billingAddress.address}
-                  city={billingAddress.city}
-                  phone={billingAddress.phone}
-                  onFirstNameChange={(value) => onBillingAddressChange("firstName", value)}
-                  onLastNameChange={(value) => onBillingAddressChange("lastName", value)}
-                  onAddressChange={(value) => onBillingAddressChange("address", value)}
-                  onCityChange={(value) => onBillingAddressChange("city", value)}
-                  onPhoneChange={(value) => onBillingAddressChange("phone", value)}
-                />
-              </>
-            )}
+            <Text style={[styles.noteLabel, { color: colors.text }]}>
+              {pickup ? "Nota para la tienda (opcional)" : "Nota para la entrega (opcional)"}
+            </Text>
+            <TextInput
+              accessibilityLabel={pickup ? "Nota para la tienda" : "Nota para la entrega"}
+              style={[
+                styles.input,
+                styles.note,
+                {
+                  color: colors.text,
+                  borderColor: colors.border,
+                  backgroundColor: colors.surfaceMuted,
+                },
+              ]}
+              placeholder={
+                pickup ? "Pasaré después de las 5" : "Tocar en el 2.º piso, llamar después de las 5"
+              }
+              placeholderTextColor={colors.icon}
+              value={note}
+              onChangeText={onNoteChange}
+              onFocus={onFieldFocus}
+              maxLength={MAX_NOTE}
+              multiline
+            />
           </View>
         </View>
       </ScrollView>
@@ -463,6 +479,10 @@ export function DeliveryStep({
 const styles = StyleSheet.create({
   receive: { flexDirection: "row", gap: 10, marginBottom: 24 },
   way: { flex: 1, minHeight: 76, borderWidth: 1.5, borderRadius: 14, padding: 12, gap: 6 },
+  eachStore: { gap: 14, marginBottom: 24 },
+  storeWay: { gap: 6 },
+  noteLabel: { fontSize: 15, fontWeight: "600", marginTop: 12, marginBottom: 8 },
+  note: { minHeight: 76, textAlignVertical: "top" },
   pickupOnly: { fontSize: 15, lineHeight: 21, marginBottom: 20 },
   saved: { gap: 8, marginBottom: 12 },
   savedItem: { borderWidth: 1.5, borderRadius: 10, padding: 12, gap: 2 },

@@ -79,7 +79,10 @@ export async function eraseDeletedAccounts(trx: Sql, ids: string[]) {
     `select shipping_address_id, billing_address_id from cart where customer_id = any(:ids)`,
   );
   await run(`update cart set email = null, shipping_address_id = null, billing_address_id = null,
-    updated_at = now() where customer_id = any(:ids)`);
+    metadata = metadata - 'delivery_note', updated_at = now() where customer_id = any(:ids)`);
+  // The note is also copied to the purchase, which nobody reads it from (AG-255).
+  await run(`update order_group set metadata = metadata - 'delivery_note'
+    where customer_id = any(:ids) and metadata is not null`);
   await run(`delete from cart_address where id = any(:addresses)`, {
     addresses: addressIds(carts),
   });

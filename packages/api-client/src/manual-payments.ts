@@ -6,6 +6,8 @@ export type ManualPaymentSubmission = {
   amount: string;
   currency_code: string;
   reference: string;
+  /** The own proof still in review that this one takes the place of (AG-255). */
+  replaces?: string;
 } & (
   | { method: "cash"; receipt_image_base64?: string }
   | { method: Exclude<ManualPaymentMethod, "cash">; receipt_image_base64: string }
@@ -15,6 +17,13 @@ export type ManualPaymentProof = {
   id: string;
   status: "pending" | "verified" | "rejected";
   rejection_reason: string | null;
+  /** The store undid a payment it had confirmed (AG-251). */
+  voided_at?: string | null;
+  amount?: number;
+  currency_code?: string;
+  method?: ManualPaymentMethod;
+  reference?: string;
+  created_at?: string;
 };
 
 const orderPaymentsPath = (orderId: string) =>
