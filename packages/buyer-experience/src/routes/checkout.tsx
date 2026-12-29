@@ -6,6 +6,7 @@ import {
   type ShippingOptions,
 } from "@agestyles/api-client/store";
 import { explainError } from "@agestyles/api-client/error-cause";
+import { isNetworkError } from "@agestyles/api-client/network";
 import { validPoint } from "@agestyles/api-client/delivery";
 import {
   findMunicipality,
@@ -29,13 +30,15 @@ import { ShippingStep } from "../components/checkout/shipping-step";
 import { Colors } from "../constants/theme";
 import { useCart } from "../context/cart-context";
 import { useCustomer } from "../context/customer-context";
+import { readCartOffers } from "../hooks/use-cart-offers";
 import { useColorScheme } from "../hooks/use-color-scheme";
 import { useResponsive } from "../hooks/use-responsive";
-import { buyerPath, sdk } from "../config";
+import { buyerHref, buyerPath, sdk } from "../config";
 import { deliveryErrors, sameContactAddress } from "../lib/delivery-validation";
 import { forgetAgentCode } from "../lib/agent-code";
 import { fieldsFromSaved, isSaved, useSavedAddresses, type AddressFields } from "../lib/addresses";
 import { orderErrorMessage } from "../lib/cart-error";
+import { cartProblems, problemMessage } from "../lib/cart-stock";
 import { placeOrder, UnconfirmedOrderError } from "../lib/place-order";
 import { pendingOrders } from "../lib/pending-order-store";
 import { rememberPurchaseCart } from "../components/store-payment-details";
@@ -560,6 +563,16 @@ export default function CheckoutScreen() {
       if (!unconfirmed) await pendingOrders.forget(cart.id);
       // A price may have changed (AG-225): the summary shows the new one before trying again.
       void refreshCart().catch(() => undefined);
+      const lines = cart.items ?? [];
+      const problem = isNetworkError(err)
+        ? null
+        : problemMessage(lines, cartProblems(lines, await readCartOffers(cart)));
+      if (problem) {
+        // The cart marks the product and lets it be taken out (AG-255).
+        toast.show(`No se hizo el pedido. ${problem}`, "error");
+        router.navigate(buyerHref("/(drawer)/(tabs)/(cart)"));
+        return;
+      }
       toast.show(orderErrorMessage(err), "error");
     } finally {
       pendingOrders.setPlacing(false);
