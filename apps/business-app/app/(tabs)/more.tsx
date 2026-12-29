@@ -229,6 +229,7 @@ export default function MoreScreen() {
           icon="userCircle"
           title={memberDisplayName(member)}
           detail={[member?.member?.email, role].filter(Boolean).join(" · ")}
+          action={() => router.push("/my-account")}
         />
         <Row
           icon="settings"

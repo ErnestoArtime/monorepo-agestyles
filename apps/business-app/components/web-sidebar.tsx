@@ -192,7 +192,10 @@ export function WebSidebar({
     </Pressable>
   );
   const accountOptions: { icon: IconName; label: string; onPress: () => void }[] = [
-    { icon: "lock", label: "Cambiar contraseña", onPress: () => void go("/forgot-password") },
+    // It belongs to who works in a store; without one, the password is changed by email.
+    seller
+      ? { icon: "userCircle", label: "Mi cuenta", onPress: () => void go("/my-account") }
+      : { icon: "lock", label: "Cambiar contraseña", onPress: () => void go("/forgot-password") },
     ...(seller
       ? [
           {

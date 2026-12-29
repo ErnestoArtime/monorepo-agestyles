@@ -1,6 +1,12 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import Medusa from "@medusajs/js-sdk";
-import { actorStorage, forgetAccess, rememberAccess, type LoginMode } from "./device-access";
+import {
+  actorStorage,
+  forgetAccess,
+  rememberAccess,
+  renewAccess,
+  type LoginMode,
+} from "./device-access";
 import { keepTrying } from "@agestyles/api-client/keep-trying";
 import { useToast } from "@agestyles/ui-native";
 import { AppState } from "react-native";
@@ -25,7 +31,7 @@ import {
   loginBusinessActor,
   pairBuyerActor,
 } from "@agestyles/features-buyer/business-buyer-session";
-import { unregisterThisDevice } from "@agestyles/features-notifications";
+import { thisDeviceId, unregisterThisDevice } from "@agestyles/features-notifications";
 import { toFetcher } from "../lib/notifications";
 import type { PrivateFile } from "../lib/private-file";
 import { isRejected } from "./admin-actor";
@@ -58,6 +64,7 @@ type Member = {
     last_name?: string | null;
   };
 };
+type PersonName = { first_name: string; last_name: string | null };
 type OfflineSession = { seller: Seller; member: Member };
 type BusinessContextValue = {
   ready: boolean;
@@ -74,6 +81,13 @@ type BusinessContextValue = {
   member: Member | null;
   login: (email: string, password: string, mode?: LoginMode) => Promise<void>;
   logout: () => Promise<void>;
+  /** «Mi cuenta» (AG-257): the name of the signed-in person. */
+  saveName: (name: PersonName) => Promise<void>;
+  /**
+   * Closes this account on every other device, with a new password or with the same one. False
+   * when this phone could not be remembered again.
+   */
+  closeOthers: (currentPassword: string, newPassword?: string) => Promise<boolean>;
   selectSeller: (seller: Seller) => Promise<void>;
   request: <T>(path: string, method?: string, body?: unknown) => Promise<T>;
   /** Non-JSON downloads (CSV exports) for the selected seller. */
@@ -428,6 +442,33 @@ export function BusinessProvider({ children }: { children: React.ReactNode }) {
     setReady(true);
   }, [logoutAdmin, request, seller, selection]);
 
+  const saveName = useCallback(
+    async (name: PersonName) => {
+      const { member: saved } = await request<{ member: PersonName }>(
+        "/vendor/agestyles/my-account",
+        "POST",
+        name,
+      );
+      setMember((current) => current && { ...current, member: { ...current.member, ...saved } });
+    },
+    [request],
+  );
+  const closeOthers = useCallback(
+    async (currentPassword: string, newPassword?: string) => {
+      const { tokens } = await request<{ tokens: { member?: string; user?: string } }>(
+        `/vendor/agestyles/my-account/${newPassword === undefined ? "sessions" : "password"}`,
+        "POST",
+        {
+          current_password: currentPassword,
+          ...(newPassword === undefined ? {} : { new_password: newPassword }),
+          device_id: await thisDeviceId("vendor").catch(() => null),
+        },
+      );
+      return renewAccess(tokens);
+    },
+    [request],
+  );
+
   const login = useCallback(
     async (email: string, password: string, mode: LoginMode = "once") => {
       setLoading(true);
@@ -626,6 +667,8 @@ export function BusinessProvider({ children }: { children: React.ReactNode }) {
       member,
       login,
       logout,
+      saveName,
+      closeOthers,
       selectSeller,
       request,
       requestText,
@@ -649,6 +692,8 @@ export function BusinessProvider({ children }: { children: React.ReactNode }) {
       member,
       login,
       logout,
+      saveName,
+      closeOthers,
       selectSeller,
       request,
       requestText,

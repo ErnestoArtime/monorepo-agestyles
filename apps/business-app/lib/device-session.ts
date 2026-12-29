@@ -44,6 +44,8 @@ export function deviceSession(renew: Renew, saveProof: (proof: string | null) =>
     attach,
     getItem,
     grant: () => grant,
+    /** Whether this part of the app is signed in, without renewing anything. */
+    open: () => Boolean(token || grant),
     setItem: async (_key: string, value: string) => attach(null, value),
     removeItem: async () => {
       attach(null, null);

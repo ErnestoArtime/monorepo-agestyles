@@ -5,6 +5,7 @@ export { NotificationPreferences } from "./preferences";
 export { NotificationsProvider, useNotifications, useOptionalNotifications } from "./provider";
 export {
   PushRegistrar,
+  thisDeviceId,
   unregisterThisDevice,
   useNotificationTapHandler,
   usePushRegistration,

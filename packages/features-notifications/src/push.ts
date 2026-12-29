@@ -132,6 +132,9 @@ async function registerToken(
   return true;
 }
 
+/** The registration of this device, when it receives notices. */
+export const thisDeviceId = (scope: NotificationScope) => AsyncStorage.getItem(deviceKey(scope));
+
 /** Call before the session is dropped (sign out): the server stops pushing to this device. */
 export async function unregisterThisDevice(
   fetcher: Fetcher,

@@ -8,6 +8,7 @@ import {
 } from "@medusajs/framework/http";
 import { MedusaError } from "@medusajs/framework/utils";
 import { accountDeleted } from "../lib/account-deletion";
+import { openSessionGate } from "../lib/business-sessions";
 import { refreshStalePrices } from "../lib/cart-prices";
 import { renewableInvite } from "../lib/member-invites";
 import { memberLimit, planModuleGate, productCreateLimit, productUpdateLimit } from "../lib/plans";
@@ -116,7 +117,24 @@ export default defineMiddlewares({
       method: "POST",
       middlewares: [authenticate("user", ["bearer"])],
     },
-    { matcher: "/admin/*", middlewares: [currentAdministratorGate] },
+    {
+      matcher: "/admin/*",
+      middlewares: [
+        authenticate("user", ["bearer"], { allowUnauthenticated: true }),
+        openSessionGate,
+        currentAdministratorGate,
+      ],
+    },
+    {
+      matcher: "/vendor/*",
+      middlewares: [
+        authenticate("member", ["bearer"], {
+          allowUnauthenticated: true,
+          allowUnregistered: true,
+        }),
+        openSessionGate,
+      ],
+    },
     {
       matcher: "/store/customers/me*",
       middlewares: [authenticate("customer", ["session", "bearer"]), deletedAccountGate],
