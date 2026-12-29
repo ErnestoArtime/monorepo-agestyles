@@ -165,7 +165,7 @@ export const EVENTS = {
   order_changed: {
     recipient: "customer",
     group: "orders",
-    channels: ["push", "email"],
+    channels: ["push"],
     render: (p) => ({
       title: "Cambio en tu pedido",
       body: `${store(p)} ha cambiado tu pedido. ${text(p.summary) || "Revisa los detalles."}${p.with_total && amount(p) ? ` Nuevo total: ${amount(p)}.` : ""}`,
