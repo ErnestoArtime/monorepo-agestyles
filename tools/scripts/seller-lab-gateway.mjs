@@ -149,6 +149,8 @@ const rules = [
   ["GET", /^\/vendor\/agestyles\/catalog-family$/],
   ["GET", /^\/vendor\/(orders|inventory-items)$/],
   ["GET", /^\/vendor\/orders\/order_[a-z0-9_-]+$/i],
+  // The list with its filters, its counts and its CSV (AG-251).
+  ["GET", /^\/vendor\/agestyles\/orders(?:\/(?:summary|export))?$/],
   // State of the manual payments of the store's orders (AG-179).
   ["GET", /^\/vendor\/agestyles\/order-payments$/],
   ["GET", /^\/vendor\/stock-locations$/],
