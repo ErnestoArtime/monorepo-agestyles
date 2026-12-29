@@ -7,7 +7,7 @@ import { BottomSheet, Button, Card, LargeTitle, PillGroup, useToast } from "@age
 import { manipulateAsync, SaveFormat } from "expo-image-manipulator";
 import * as ImagePicker from "expo-image-picker";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { useRouter } from "expo-router";
+import { useLocalSearchParams, useRouter } from "expo-router";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   Image,
@@ -20,6 +20,7 @@ import {
   TextInput,
   View,
 } from "react-native";
+import { NewVariants } from "../components/new-variants";
 import { CategoryPicker, categoryPath, type CategoryNode } from "../components/category-picker";
 import { hasPermission, OperationList } from "../components/operation-list";
 import { SpecificationFields, type SpecField } from "../components/product-specifications";
@@ -29,7 +30,18 @@ import { useBusiness } from "../context/business-context";
 import { useBusinessTheme } from "../hooks/use-business-theme";
 import { useResponsive } from "../hooks/use-responsive";
 import { aiErrorMessage } from "../lib/ai-errors";
+import { newAttemptId } from "../hooks/use-attempt";
+import { serverMessage } from "../lib/admin";
+import {
+  copyForm,
+  EMPTY_FORM,
+  saleRows,
+  variantBody,
+  variantsProblem,
+  type VariantForm,
+} from "../lib/new-product";
 import { isNetworkError } from "../lib/network";
+import type { SellerProduct, VariantSale } from "../lib/product-edit";
 import {
   clearProductDraft,
   draftAge,
@@ -103,6 +115,9 @@ export default function NewProductScreen() {
   const router = useRouter();
   const { request, upload, member, seller, offline } = useBusiness();
   const canEdit = hasPermission(member, "products", "edit");
+  const canSell = hasPermission(member, "offers", "edit");
+  // «Duplicar» (AG-249) opens this form with everything of another product.
+  const { copy } = useLocalSearchParams<{ copy?: string }>();
   const canPublish = managesStore(member) && hasPermission(member, "products", "manage");
 
   const [title, setTitle] = useState("");
@@ -110,7 +125,15 @@ export default function NewProductScreen() {
   const [category, setCategory] = useState("");
   const [description, setDescription] = useState("");
   const [variantTitle, setVariantTitle] = useState("");
-  const [showVariant, setShowVariant] = useState(false);
+  const [form, setForm] = useState<VariantForm>(EMPTY_FORM);
+  const [colors, setColors] = useState<{ name: string; colors: string[] }>({
+    name: "Color",
+    colors: [],
+  });
+  /** Marks this creation: repeated after a cut, the server answers with the same product. */
+  const [requestId, setRequestId] = useState(newAttemptId);
+  /** What was sent last; «unknown» when the mark comes from a recovered draft. */
+  const sent = useRef<string | null>(null);
   const [sku, setSku] = useState("");
   const [tone, setTone] = useState<ProductCopyTone>("commercial");
   const [showAiHelp, setShowAiHelp] = useState(false);
@@ -135,7 +158,6 @@ export default function NewProductScreen() {
   const [brandValueId, setBrandValueId] = useState<string | null>(null);
   const brands = useBrands(canEdit);
   const [sizeAttributeId, setSizeAttributeId] = useState<string | null>(null);
-  const [sizeValueIds, setSizeValueIds] = useState<string[]>([]);
   // Characteristics of the chosen category's family (AG-124), optional at creation.
   const [family, setFamily] = useState<{ name: string; fields: SpecField[] } | null>(null);
   const [specValues, setSpecValues] = useState<Record<string, string>>({});
@@ -144,6 +166,11 @@ export default function NewProductScreen() {
   // Local draft (AG-126): offered once on opening; autosave starts after that decision.
   const [createdStatus, setCreatedStatus] = useState<"published" | "proposed" | null>(null);
   const [createdId, setCreatedId] = useState("");
+  const [createdNote, setCreatedNote] = useState("");
+  const [priced, setPriced] = useState(false);
+  const [listsLoaded, setListsLoaded] = useState(false);
+  const [copying, setCopying] = useState(Boolean(copy));
+  const [copyNote, setCopyNote] = useState("");
   const [draftOffer, setDraftOffer] = useState<ProductDraft | null>(null);
   const [draftChecked, setDraftChecked] = useState(false);
   const pendingSpecs = useRef<Record<string, string> | null>(null);
@@ -167,11 +194,17 @@ export default function NewProductScreen() {
         ),
       )
       .catch(() => setCategoryOptions([]));
-    request<{ product_attributes: Attribute[] }>(
-      `/vendor/product-attributes?limit=200&fields=${ATTRIBUTE_FIELDS}`,
-    )
-      .then((data) => setCodifiers(data.product_attributes ?? []))
-      .catch(() => setCodifiers([]));
+    void Promise.all([
+      request<{ product_attributes: Attribute[] }>(
+        `/vendor/product-attributes?limit=200&fields=${ATTRIBUTE_FIELDS}`,
+      )
+        .then((data) => setCodifiers(data.product_attributes ?? []))
+        .catch(() => setCodifiers([])),
+      // Without colours, sizes and prices still work.
+      request<{ name: string; colors: string[] }>("/vendor/agestyles/colors")
+        .then(setColors)
+        .catch(() => undefined),
+    ]).then(() => setListsLoaded(true));
   }, [request, seller]);
 
   useEffect(() => {
@@ -203,7 +236,8 @@ export default function NewProductScreen() {
     if (categoryId) setCategory(categoryPath(categoryOptions, categoryId));
   }, [categoryId, categoryOptions]);
   useEffect(() => {
-    if (!seller) return;
+    // A copy neither offers nor replaces the draft of another product.
+    if (!seller || copy) return;
     let active = true;
     void loadProductDraft(seller.id).then((draft) => {
       if (!active) return;
@@ -213,10 +247,75 @@ export default function NewProductScreen() {
     return () => {
       active = false;
     };
-  }, [seller]);
+  }, [seller, copy]);
 
   useEffect(() => {
-    if (!seller || !draftChecked || draftOffer || createdStatus) return;
+    if (!copy || !seller || !listsLoaded) return;
+    let active = true;
+    Promise.all([
+      request<{ product: SellerProduct }>(
+        `/vendor/products/${encodeURIComponent(copy)}?fields=id,title,description,categories.id,categories.name`,
+      ),
+      request<{ variants?: SellerProduct["variants"] }>(
+        `/vendor/products/${encodeURIComponent(copy)}/variants?limit=100&fields=id,title,options.value,options.option.title`,
+      ),
+      request<{
+        sale: VariantSale[] | null;
+        brand: { id: string; name: string } | null;
+        media?: { images: { url: string }[]; thumbnail: string | null };
+        specifications?: { specifications: Record<string, string> };
+      }>(`/vendor/agestyles/products/${encodeURIComponent(copy)}/changes?full=1`),
+    ])
+      .then(([{ product }, { variants = [] }, sheet]) => {
+        if (!active) return;
+        const copied = copyForm(
+          { variants, prices: canSell ? (sheet.sale ?? []) : [] },
+          sizeAttributes.map((list) => ({
+            id: list.id,
+            values: activeValues(list).map(({ name }) => name),
+          })),
+          colors.colors,
+        );
+        const urls = [
+          ...new Set(
+            [sheet.media?.thumbnail, ...(sheet.media?.images ?? []).map(({ url }) => url)].filter(
+              (url): url is string => Boolean(url),
+            ),
+          ),
+        ];
+        setTitle((product.title ?? "").slice(0, 120));
+        setDescription(product.description ?? "");
+        setPhotos(urls.slice(0, MAX_PHOTOS).map((url) => ({ uri: url, url })));
+        setBrand(sheet.brand?.name ?? "");
+        setBrandValueId(sheet.brand?.id ?? null);
+        setForm(copied.form);
+        setSizeAttributeId(copied.sizeListId);
+        setVariantTitle(copied.onlyTitle);
+        const specs = sheet.specifications?.specifications ?? {};
+        const category = product.categories?.[0]?.id ?? null;
+        pendingSpecs.current = category && Object.keys(specs).length ? specs : null;
+        setCategoryId(category);
+        setCopyNote(
+          `Copia de «${product.title}», sin existencias ni SKU.${
+            copied.lost ? " Vuelve a elegir sus tallas y colores: no están en las listas." : ""
+          }`,
+        );
+      })
+      .catch((cause) => {
+        if (active) setError(explainError(cause, "No se pudo copiar el producto."));
+      })
+      .finally(() => {
+        if (active) setCopying(false);
+      });
+    return () => {
+      active = false;
+    };
+    // Once, when the lists it is matched with are here.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [copy, seller, listsLoaded]);
+
+  useEffect(() => {
+    if (!seller || copy || !draftChecked || draftOffer || createdStatus) return;
     const timer = setTimeout(() => {
       void saveProductDraft(seller.id, {
         title,
@@ -225,12 +324,12 @@ export default function NewProductScreen() {
         categoryId,
         description,
         variantTitle,
-        showVariant,
         sku,
         tone,
         photos: photos.map((photo) => photo.url).filter(Boolean),
         sizeAttributeId,
-        sizeValueIds,
+        requestId,
+        form,
         specValues,
       });
     }, 800);
@@ -239,6 +338,7 @@ export default function NewProductScreen() {
     seller,
     draftChecked,
     draftOffer,
+    copy,
     createdStatus,
     title,
     brand,
@@ -246,12 +346,12 @@ export default function NewProductScreen() {
     categoryId,
     description,
     variantTitle,
-    showVariant,
     sku,
     tone,
     photos,
     sizeAttributeId,
-    sizeValueIds,
+    requestId,
+    form,
     specValues,
   ]);
 
@@ -263,14 +363,24 @@ export default function NewProductScreen() {
     setBrandValueId(draft.brandValueId);
     setDescription(draft.description);
     setVariantTitle(draft.variantTitle);
-    setShowVariant(draft.showVariant);
     setSku(draft.sku);
     if (TONE_OPTIONS.some((option) => option.value === draft.tone)) {
       setTone(draft.tone as ProductCopyTone);
     }
     setPhotos(draft.photos.slice(0, MAX_PHOTOS).map((url) => ({ uri: url, url })));
     setSizeAttributeId(draft.sizeAttributeId);
-    setSizeValueIds(draft.sizeValueIds);
+    setForm(
+      draft.form ?? {
+        ...EMPTY_FORM,
+        sizes: codifiers
+          .flatMap((list) => list.values ?? [])
+          .flatMap(({ id, name }) => (draft.sizeValueIds?.includes(id) ? [name] : [])),
+      },
+    );
+    if (draft.requestId) {
+      setRequestId(draft.requestId);
+      sent.current = "unknown";
+    }
     pendingSpecs.current =
       draft.categoryId && Object.keys(draft.specValues).length ? draft.specValues : null;
     setCategoryId(draft.categoryId);
@@ -435,10 +545,8 @@ export default function NewProductScreen() {
     const options: ImagePicker.ImagePickerOptions = {
       mediaTypes: ["images"],
       quality: 1,
-      // Native pickers offer a square crop; the web picker returns the original.
-      allowsEditing: Platform.OS !== "web",
-      aspect: [1, 1],
-      allowsMultipleSelection: source === "library" && Platform.OS === "web",
+      // Like «Editar producto»: several at once and whole, never cut to a square.
+      allowsMultipleSelection: source === "library",
       selectionLimit: MAX_PHOTOS - photos.length,
     };
     const picked =
@@ -556,6 +664,8 @@ export default function NewProductScreen() {
       setError(`Falta una característica obligatoria: «${missing.key}».`);
       return;
     }
+    const problem = variantsProblem(form);
+    if (problem) return setError(problem);
     setSaving(true);
     setError("");
     try {
@@ -565,9 +675,9 @@ export default function NewProductScreen() {
         return;
       }
       const urls = uploaded.list.map((photo) => photo.url);
-      // One variant per chosen size (the size attribute is Mercur's variant axis).
+      // One variant per size and colour that was kept (both are Mercur's variant axes).
       const sizes = sizeAttribute
-        ? activeValues(sizeAttribute).filter((v) => sizeValueIds.includes(v.id))
+        ? activeValues(sizeAttribute).filter((v) => form.sizes.includes(v.name))
         : [];
       const attributes = [
         ...(brandAttribute && brandValueId
@@ -577,21 +687,9 @@ export default function NewProductScreen() {
           ? [{ id: sizeAttribute.id, value_ids: sizes.map((v) => v.id) }]
           : []),
       ];
-      const variants = sizes.length
-        ? sizes.map((size) => ({
-            title: size.name,
-            options: { [sizeAttribute!.name]: size.name },
-            ...(sku.trim() ? { sku: `${sku.trim()}-${size.name}`.toUpperCase() } : {}),
-          }))
-        : [
-            {
-              title: variantTitle.trim() || "Única",
-              ...(sku.trim() ? { sku: sku.trim() } : {}),
-            },
-          ];
-      const { product } = await request<{
-        product: { id: string; status: "published" | "proposed" };
-      }>("/vendor/agestyles/products", "POST", {
+      const onlyTitle = variantTitle.trim() || "Única";
+      const sales = canSell ? saleRows(form, onlyTitle) : [];
+      const body = {
         title: name,
         ...(description.trim() ? { description: description.trim() } : {}),
         ...(urls.length ? { images: urls.map((url) => ({ url })), thumbnail: urls[0] } : {}),
@@ -604,18 +702,49 @@ export default function NewProductScreen() {
               ),
             }
           : {}),
-        variants,
-      });
-      setCreatedStatus(product.status);
+        ...(form.colors.length ? { colors: form.colors } : {}),
+        ...(sales.length ? { sales } : {}),
+        variants: variantBody(form, {
+          sku,
+          onlyTitle,
+          sizeName: sizeAttribute?.name ?? "",
+          colorName: colors.name,
+        }),
+      };
+      const text = JSON.stringify(body);
+      const changed = sent.current !== null && sent.current !== text;
+      sent.current = text;
+      const create = () =>
+        request<{
+          product: { id: string; status: "published" | "proposed" | "draft" };
+          repeated?: boolean;
+          pending_sales?: number;
+        }>("/vendor/agestyles/products", "POST", { ...body, request_id: requestId });
+      const first = await create();
+      // With many variants the prices take several turns; each one goes on where the other ended.
+      let left = first.pending_sales ?? 0;
+      while (left) {
+        const next = (await create()).pending_sales ?? 0;
+        if (next >= left) throw new Error("prices do not advance");
+        left = next;
+      }
+      const { product } = first;
+      setCreatedStatus(product.status === "proposed" ? "proposed" : "published");
       setCreatedId(product.id);
-      if (seller) void clearProductDraft(seller.id);
+      setPriced(sales.length > 0);
+      setCreatedNote(
+        first.repeated && changed
+          ? "Ya se había creado en un intento anterior: si después cambiaste algo, revísalo en la ficha."
+          : "",
+      );
+      if (seller && !copy) void clearProductDraft(seller.id);
     } catch (cause) {
-      // Characteristic errors come in Spanish from the server and say which field to fix.
-      const text = cause instanceof Error ? cause.message : "";
+      // Errors about a field come in Spanish from the server and say what to fix.
       setError(
-        /característica/i.test(text)
-          ? text
-          : "No se pudo crear el producto. Revisa la conexión e inténtalo de nuevo.",
+        serverMessage(
+          cause,
+          "No se pudo terminar de crear el producto. Revisa la conexión y vuelve a pulsar: no se creará dos veces.",
+        ),
       );
     } finally {
       setSaving(false);
@@ -628,13 +757,15 @@ export default function NewProductScreen() {
     setCategory("");
     setDescription("");
     setVariantTitle("");
-    setShowVariant(false);
+    setForm(EMPTY_FORM);
+    setRequestId(newAttemptId());
+    sent.current = null;
+    setCopyNote("");
     setShowAiHelp(false);
     setSku("");
     setCategoryId(null);
     setBrandValueId(null);
     setSizeAttributeId(null);
-    setSizeValueIds([]);
     setSpecValues({});
     setSuggestedSpecs([]);
     setSpecNotice("");
@@ -657,12 +788,15 @@ export default function NewProductScreen() {
           </View>
           <Text style={styles.doneText}>
             {published
-              ? "Falta un paso: ponle precio y existencias para que se pueda comprar."
+              ? priced
+                ? "Ya está a la venta en tu tienda."
+                : "Falta un paso: ponle precio y existencias para que se pueda comprar."
               : "Consulta el estado de la ficha en Productos, en el filtro «En revisión»."}
           </Text>
-          {published ? (
+          {createdNote ? <Text style={styles.doneText}>{createdNote}</Text> : null}
+          {published && (!priced || createdNote) ? (
             <Button
-              title="Poner precio y existencias"
+              title={priced ? "Revisar la ficha" : "Poner precio y existencias"}
               onPress={() =>
                 router.replace({ pathname: "/(tabs)/products", params: { edit: createdId } })
               }
@@ -699,6 +833,9 @@ export default function NewProductScreen() {
     { label: "Portada", ok: !!cover },
     { label: "Nombre", ok: !!title.trim() },
     { label: "Descripción", ok: description.trim().length >= 20 },
+    ...(canSell
+      ? [{ label: "Precio", ok: !variantsProblem(form) && saleRows(form, "Única").length > 0 }]
+      : []),
   ];
 
   const photosSection = (
@@ -836,7 +973,7 @@ export default function NewProductScreen() {
       <SectionHeader title="Datos del producto" styles={styles} />
       <Text style={styles.reviewHint}>
         {canPublish
-          ? "La ficha se publicará en tu tienda. Al terminar podrás poner el precio y las existencias."
+          ? "La ficha se publicará en tu tienda."
           : "Tu rol permite preparar la ficha y enviarla a revisión. Consulta el estado en Productos."}
       </Text>
       <Field label="Nombre" counter={`${title.length}/120`} styles={styles}>
@@ -1106,111 +1243,50 @@ export default function NewProductScreen() {
 
   const variantSection = (
     <Card style={styles.card}>
-      {isWideWeb ? (
-        <Pressable
-          accessibilityRole="button"
-          aria-expanded={showVariant}
-          onPress={() => setShowVariant((open) => !open)}
-          style={({ pressed }) => [styles.variantToggle, pressed && styles.pressed]}
-        >
-          <Text style={styles.sectionTitle}>Variante</Text>
-          <Icon name={showVariant ? "chevronUp" : "chevronDown"} size={18} color={theme.muted} />
-        </Pressable>
-      ) : (
-        <SectionHeader title="Variante" styles={styles} />
-      )}
-      {(!isWideWeb || showVariant) && (
-        <>
-          {sizeAttributes.length ? (
-            <>
-              <Text style={styles.hint}>
-                Si el producto tiene tallas, elige el tipo y marca las que vendes: cada talla será
-                una variante con su precio y existencias.
-              </Text>
-              <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.chipsRow}>
-                <PillGroup
-                  accessibilityLabel="Tipo de talla"
-                  value={sizeAttributeId ?? "__none__"}
-                  onChange={(value) => {
-                    setSizeAttributeId(value === "__none__" ? null : value);
-                    setSizeValueIds([]);
-                  }}
-                  options={[
-                    { value: "__none__", label: "Sin tallas" },
-                    ...sizeAttributes.map((a) => ({ value: a.id, label: a.name })),
-                  ]}
-                />
-              </ScrollView>
-              {sizeAttribute ? (
-                <View style={styles.sizeGrid}>
-                  {activeValues(sizeAttribute).map((value) => {
-                    const on = sizeValueIds.includes(value.id);
-                    return (
-                      <Pressable
-                        key={value.id}
-                        accessibilityRole="checkbox"
-                        accessibilityState={{ checked: on }}
-                        accessibilityLabel={`Talla ${value.name}`}
-                        onPress={() =>
-                          setSizeValueIds(
-                            on
-                              ? sizeValueIds.filter((id) => id !== value.id)
-                              : [...sizeValueIds, value.id],
-                          )
-                        }
-                        style={[
-                          styles.sizeChip,
-                          {
-                            borderColor: on ? theme.action : theme.border,
-                            backgroundColor: on ? theme.action : theme.surface,
-                          },
-                        ]}
-                      >
-                        <Text
-                          style={[styles.sizeText, { color: on ? theme.onAction : theme.text }]}
-                        >
-                          {value.name}
-                        </Text>
-                      </Pressable>
-                    );
-                  })}
-                </View>
-              ) : null}
-            </>
-          ) : (
-            <Text style={styles.hint}>
-              Todavía no hay tipos de talla. Este producto tendrá una sola variante.
-            </Text>
-          )}
-          <View style={styles.row}>
-            {sizeValueIds.length ? null : (
-              <Field label="Nombre" optional styles={styles} flex>
-                <TextInput
-                  value={variantTitle}
-                  onChangeText={setVariantTitle}
-                  maxLength={120}
-                  placeholder="Única"
-                  placeholderTextColor={theme.placeholderText}
-                  accessibilityLabel="Nombre de la variante"
-                  style={styles.input}
-                />
-              </Field>
-            )}
-            <Field label="SKU" optional styles={styles} flex>
-              <TextInput
-                value={sku}
-                onChangeText={setSku}
-                maxLength={100}
-                autoCapitalize="characters"
-                placeholder="AGS-0001"
-                placeholderTextColor={theme.placeholderText}
-                accessibilityLabel="SKU"
-                style={styles.input}
-              />
-            </Field>
-          </View>
-        </>
-      )}
+      <SectionHeader
+        title={canSell ? "Precio, tallas y colores" : "Tallas y colores"}
+        styles={styles}
+      />
+      <NewVariants
+        form={form}
+        onChange={setForm}
+        sizeLists={sizeAttributes}
+        sizeListId={sizeAttributeId}
+        onSizeList={(id) => {
+          setSizeAttributeId(id);
+          setForm((current) => ({ ...current, sizes: [] }));
+        }}
+        colors={colors.colors}
+        canSell={canSell}
+        disabled={saving}
+      />
+      <View style={styles.row}>
+        {form.sizes.length || form.colors.length ? null : (
+          <Field label="Nombre" optional styles={styles} flex>
+            <TextInput
+              value={variantTitle}
+              onChangeText={setVariantTitle}
+              maxLength={120}
+              placeholder="Única"
+              placeholderTextColor={theme.placeholderText}
+              accessibilityLabel="Nombre de la variante"
+              style={styles.input}
+            />
+          </Field>
+        )}
+        <Field label="SKU" optional styles={styles} flex>
+          <TextInput
+            value={sku}
+            onChangeText={setSku}
+            maxLength={60}
+            autoCapitalize="characters"
+            placeholder="AGS-0001"
+            placeholderTextColor={theme.placeholderText}
+            accessibilityLabel="SKU"
+            style={styles.input}
+          />
+        </Field>
+      </View>
     </Card>
   );
 
@@ -1242,6 +1318,11 @@ export default function NewProductScreen() {
           </View>
         ) : null}
 
+        {copying || copyNote ? (
+          <Text accessibilityLiveRegion="polite" style={styles.reviewHint}>
+            {copying ? "Copiando el producto…" : copyNote}
+          </Text>
+        ) : null}
         {draftOffer ? (
           <Card style={styles.card}>
             <Text style={styles.draftTitle}>Tienes un borrador sin terminar</Text>
@@ -1260,11 +1341,11 @@ export default function NewProductScreen() {
           <View style={styles.desktopColumns}>
             {threeColumns ? (
               <>
-                <View style={styles.photoColumn}>
-                  {photosSection}
+                <View style={styles.photoColumn}>{photosSection}</View>
+                <View style={styles.column}>
+                  {detailsSection}
                   {variantSection}
                 </View>
-                <View style={styles.column}>{detailsSection}</View>
                 <View style={[styles.column, styles.descriptionColumn]}>{descriptionSection}</View>
               </>
             ) : (
@@ -1317,7 +1398,7 @@ export default function NewProductScreen() {
             }
             style={isWideWeb && styles.desktopSubmit}
             loading={saving}
-            disabled={saving || preparing || brands.adding || !title.trim()}
+            disabled={saving || copying || preparing || brands.adding || !title.trim()}
             onPress={() => void submit()}
           />
         </View>
@@ -1431,18 +1512,6 @@ function Field({
 
 const createStyles = (theme: ReturnType<typeof useBusinessTheme>) =>
   StyleSheet.create({
-    chipsRow: { marginTop: 8, flexGrow: 0 },
-    sizeGrid: { flexDirection: "row", flexWrap: "wrap", gap: 8, marginTop: 10, marginBottom: 6 },
-    sizeChip: {
-      minWidth: 48,
-      minHeight: 44,
-      paddingHorizontal: 12,
-      borderRadius: 10,
-      borderWidth: 1,
-      alignItems: "center",
-      justifyContent: "center",
-    },
-    sizeText: { fontSize: 15, fontWeight: "600" },
     screen: { flex: 1, backgroundColor: theme.background },
     content: {
       padding: 16,
@@ -1470,13 +1539,6 @@ const createStyles = (theme: ReturnType<typeof useBusinessTheme>) =>
     photoColumn: { width: 244, gap: 16 },
     column: { flex: 1, minWidth: 0, gap: 16 },
     descriptionColumn: { flex: 1.2 },
-    variantToggle: {
-      minHeight: 44,
-      flexDirection: "row",
-      alignItems: "center",
-      justifyContent: "space-between",
-      gap: 8,
-    },
     back: {
       minHeight: 44,
       flexDirection: "row",
