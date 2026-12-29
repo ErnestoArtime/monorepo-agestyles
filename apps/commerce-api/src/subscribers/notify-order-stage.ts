@@ -15,9 +15,16 @@ const STAGES: Record<string, EventCode> = {
   ready: "order_ready",
   dispatch: "order_dispatched",
   deliver: "order_delivered",
+  back: "order_stage_corrected",
 };
 
-type StageEvent = { order_id: string; fulfillment_id: string; action: string };
+type StageEvent = {
+  order_id: string;
+  fulfillment_id: string;
+  action: string;
+  to?: string;
+  at?: number;
+};
 
 /**
  * The fulfillments route (AG-04) emits one event per stage change. Medusa has no
@@ -44,11 +51,14 @@ async function notifyOrderStage({ event, container }: SubscriberArgs<StageEvent>
       store: sellerId ? await sellerName(container, sellerId) : null,
       order_id: event.data.order_id,
       ...(complete ? { review: 1 } : {}),
+      stage: event.data.to,
     },
     key: [
       AGESTYLES_EVENTS.ORDER_STAGE,
       complete ? event.data.order_id : event.data.fulfillment_id,
       event.data.action,
+      // A stage undone and done again is told again (AG-251); a complete order invites once.
+      ...(event.data.at && !complete ? [String(event.data.at)] : []),
     ],
   });
 }

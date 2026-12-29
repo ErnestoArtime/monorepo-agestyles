@@ -158,11 +158,19 @@ const rules = [
   ["GET", /^\/vendor\/agestyles\/catalog-family$/],
   ["GET", /^\/vendor\/(orders|inventory-items)$/],
   ["GET", /^\/vendor\/orders\/order_[a-z0-9_-]+$/i],
+  // The list with its filters, its counts and its CSV (AG-251).
+  ["GET", /^\/vendor\/agestyles\/orders(?:\/(?:summary|export))?$/],
   // State of the manual payments of the store's orders (AG-179).
   ["GET", /^\/vendor\/agestyles\/order-payments$/],
+  ["GET", /^\/vendor\/agestyles\/order-payments\/mpay_[a-z0-9_-]+\/receipt$/i],
+  ["POST", /^\/vendor\/agestyles\/order-payments\/mpay_[a-z0-9_-]+\/reject$/i],
   ["GET", /^\/vendor\/stock-locations$/],
   ["GET POST", /^\/vendor\/agestyles\/pos$/],
-  ["POST", /^\/vendor\/agestyles\/orders\/order_[a-z0-9_-]+\/(?:fulfillments|cancel|collect)$/i],
+  [
+    "POST",
+    /^\/vendor\/agestyles\/orders\/order_[a-z0-9_-]+\/(?:fulfillments|cancel|collect|void-payment|items|address)$/i,
+  ],
+  ["GET POST", /^\/vendor\/agestyles\/orders\/order_[a-z0-9_-]+\/note$/i],
   ["GET POST", /^\/vendor\/products\/[a-z0-9_-]+$/i],
   ["GET POST", /^\/vendor\/products\/[a-z0-9_-]+\/variants$/i],
   ["POST DELETE", /^\/vendor\/products\/[a-z0-9_-]+\/variants\/[a-z0-9_-]+$/i],

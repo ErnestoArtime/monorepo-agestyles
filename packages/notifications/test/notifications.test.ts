@@ -9,6 +9,7 @@ import {
   dedupeKey,
   isQuietHour,
   memberReceives,
+  SELLER_ROLES,
   nextAllowedPushTime,
   parseDeviceInput,
   parseWebPushToken,
@@ -98,9 +99,46 @@ assert.deepEqual(
   [owner, admin, support, stock, other].map((m) => memberReceives("managers", m)),
   [true, true, false, false, false],
 );
+// Who attends orders is the first to know (AG-251); accounting hears only about the money.
+const attends = { member_id: "mem_p", role_id: SELLER_ROLES.orders, is_owner: false };
+const accounts = { member_id: "mem_c", role_id: SELLER_ROLES.accounting, is_owner: false };
+assert.equal(SELLER_ROLES.orders, "role_seller_order_management");
+assert.deepEqual(
+  [attends, accounts, support, stock].map((m) => memberReceives("orders", m)),
+  [true, false, true, false],
+);
+assert.deepEqual(
+  [attends, accounts, support, stock].map((m) => memberReceives("payments", m)),
+  [true, true, true, false],
+);
+assert.equal(EVENTS.seller_order_placed.audience, "orders");
+assert.equal(EVENTS.seller_payment_proof.audience, "payments");
 assert.equal(memberReceives("member", support, "mem_s"), true);
 assert.equal(memberReceives("member", owner, "mem_s"), false);
 assert.equal(memberReceives("member", owner, null), false);
+
+// Each notice says which order it is about, and still reads well without the data (AG-251)
+const order = { order_id: "order_1", store: "Moda", number: 23, buyer: "Yane", total: 83 };
+assert.equal(
+  renderNotification("seller_order_placed", { ...order, currency: "usd" }).body,
+  "Pedido #23 · Yane · 83 USD. Ha entrado en Moda.",
+);
+assert.equal(
+  renderNotification("seller_order_placed", { store: "Moda" }).body,
+  "Ha entrado un pedido nuevo en Moda.",
+);
+assert.match(
+  renderNotification("seller_payment_proof", { ...order, total: 83.5, currency: "usd" }).body,
+  /#23 · Yane · 83,50 USD\. .*tu cuenta/,
+);
+assert.match(
+  renderNotification("seller_order_canceled", { ...order, reason: "Falta talla" }).body,
+  /El pedido #23 .* Motivo: Falta talla$/,
+);
+assert.deepEqual(renderNotification("seller_payment_voided", order).target, {
+  screen: "orders",
+  params: { id: "order_1" },
+});
 
 // Channels and preferences
 assert.deepEqual(resolveDeliveryChannels(EVENTS.order_placed, []), ["push"]);

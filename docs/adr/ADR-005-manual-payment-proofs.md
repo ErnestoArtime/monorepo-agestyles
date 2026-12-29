@@ -41,3 +41,10 @@ Faking this in `order.metadata` was rejected: the review lifecycle needs status 
 ## Amendment, 28 December 2026 (AG-208)
 
 Ernesto decided that a store records on its own that it was paid for an online order. `POST /vendor/agestyles/orders/:id/collect` (orders: edit or manage) creates the payment for the whole order already verified, or verifies the buyer's pending proof when its amount matches. `reviewed_by` keeps the team member (`mem_…`) and both the store and the administration see who did it, how and when. Decision 7 still holds for the administration's own review; the consequence «the only place where money is confirmed» no longer does. Everything after it (sales agent commission, notices) follows `PAYMENT_VERIFIED` as before.
+
+## Amendment, 29 December 2026 (AG-251)
+
+Ernesto decided that the store, whose account receives the money, reads the whole proof (photo, reference, method, amount and why it was rejected) and may confirm it or reject it with a reason. The administration keeps both. This replaces the last sentence of decision 7 and, with AG-208, the consequence that the administration is the only one that decides.
+
+- `GET /vendor/agestyles/order-payments` returns the proof of each order; `GET /vendor/agestyles/order-payments/:id/receipt` its photo, never cached; `POST /vendor/agestyles/order-payments/:id/reject` (orders: edit or manage) rejects it. Confirming is still `POST /vendor/agestyles/orders/:id/collect`.
+- **Voiding.** A verified payment can be undone with a reason by whoever runs the store or the marketplace (`voidOrderPayment`, `POST /vendor/agestyles/orders/:id/void-payment`). Decision 4 changes only in this: the row stays with status `rejected`, `reviewed_by` as it was, and `voided_by`, `voided_at` and the reason. The order goes back to «por cobrar» and can be collected again or canceled. `agestyles.manual_payment.voided` reverses what the sales agent earned with it and leaves the sale waiting for a payment. An order with received returns cannot be voided: they were settled against that payment.

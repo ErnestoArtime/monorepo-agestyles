@@ -120,6 +120,27 @@ export async function eraseDeletedAccounts(trx: Sql, ids: string[]) {
         where link.order_id = any(:finished))`,
       { finished },
     );
+    // A corrected address keeps the previous one, with its phone, in the history of the order; and
+    // the store may have written about the buyer in its own note (AG-251).
+    await run(
+      `update order_address set ${BLANK_ADDRESS} where id in (
+        select a.details->'old'->>'id' from order_change_action a
+        where a.order_id = any(:finished)
+          and a.details->>'type' in ('shipping_address', 'billing_address'))`,
+      { finished },
+    );
+    await run(
+      `update order_change_action set details = details - 'old' - 'new', updated_at = now()
+        where order_id = any(:finished)
+          and details->>'type' in ('shipping_address', 'billing_address', 'email', 'metadata')`,
+      { finished },
+    );
+    await run(`delete from agestyles_order_note where order_id = any(:finished)`, { finished });
+    await run(
+      `update "order" set metadata = metadata - 'delivery_note' - 'agestyles_cancellation'
+        where id = any(:finished) and metadata is not null`,
+      { finished },
+    );
     await run(`update "order" set email = null, updated_at = now() where id = any(:finished)`, {
       finished,
     });
