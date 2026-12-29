@@ -153,6 +153,8 @@ const rules = [
   ["GET", /^\/vendor\/agestyles\/orders(?:\/(?:summary|export))?$/],
   // State of the manual payments of the store's orders (AG-179).
   ["GET", /^\/vendor\/agestyles\/order-payments$/],
+  ["GET", /^\/vendor\/agestyles\/order-payments\/mpay_[a-z0-9_-]+\/receipt$/i],
+  ["POST", /^\/vendor\/agestyles\/order-payments\/mpay_[a-z0-9_-]+\/reject$/i],
   ["GET", /^\/vendor\/stock-locations$/],
   ["GET POST", /^\/vendor\/agestyles\/pos$/],
   [

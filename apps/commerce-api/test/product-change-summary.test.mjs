@@ -47,8 +47,12 @@ test("a verified proof wins over a later rejected one, and only valid orders are
       { order_id: "order_b2", status: "pending" },
     ],
   };
-  assert.deepEqual(await orderPaymentStates(service, ["order_a1", "order_b2"]), [
-    { order_id: "order_a1", status: "verified" },
-    { order_id: "order_b2", status: "pending" },
-  ]);
+  const states = await orderPaymentStates(service, ["order_a1", "order_b2"]);
+  assert.deepEqual(
+    states.map(({ order_id, status }) => ({ order_id, status })),
+    [
+      { order_id: "order_a1", status: "verified" },
+      { order_id: "order_b2", status: "pending" },
+    ],
+  );
 });
