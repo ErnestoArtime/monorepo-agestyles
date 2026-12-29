@@ -3837,3 +3837,10 @@ Autorizado por Ernesto: «Si adelante». Incluye AG-238.
 - **Producción, solo datos:** logo y portada de AgeStyles en blanco y negro (Ernesto rechazó el azul) y su usuario como administración
   de «Demo · Moda Malecón», para probar con dos tiendas. Copia `pre-ag243-datos-…dump`.
 - Laboratorio: 143 de 143 con el bloque 41 nuevo, y pantallas vistas en Android 14 virtual. **Código sin desplegar.**
+
+## 29 dic 2026 UTC — AG-244 (claude), publicado
+
+Autorizado por Ernesto: «Si publica todo». AG-242 y AG-243 desde `950ae3b`: API `sha256:fa348ae292dd…`, tres pasarelas, webs `vps-ag243`,
+OTA de Tienda 1.7.1 `bf9f5493-19c9-4349-86d2-c45e040a9b98` (anterior `2f8cd5c2-…`) y de Negocio 1.6.4
+`6fc83406-5c6a-4f1b-8678-39b5d98339f5` (anterior `923d5838-…`). Sin migraciones; mismas cantidades antes y después. Copia
+`pre-ag244-20261229T154838Z.dump`. Vuelta atrás en `~/.local/share/agestyles-deploy/ag243` e imágenes `rollback-ag243`.
