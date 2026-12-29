@@ -13,7 +13,7 @@ const STUBS = {
     await new Promise((done) => setTimeout(done, 5));
     const product = { id: "prod_" + (lab.products.length + 1), ...input.products[0] };
     lab.products.push(product); return { result: [product] }; } });`,
-  "/lib/product-ownership": `export const isStoreOwner = async () => true;`,
+  "/lib/product-ownership": `export const runsStore = async () => true;`,
   "/lib/plans": `export const requireProductCreationWithinPlan = async () => {
     if (lab.products.length >= lab.limit) throw new Error("Tu plan permite hasta " + lab.limit); };`,
   "/lib/catalog-family-resolution": `export const resolveFamilyVersion = async () => null; export const validateSpecifications = async () => ({});`,

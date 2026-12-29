@@ -83,9 +83,9 @@ test("Exige permisos comprobados y titular de la tienda", async () => {
   await assert.rejects(POST(req, res), /rol/);
   req.permissions_enforced = true;
   req.permissions.products = "edit";
-  await assert.rejects(POST(req, res), /titular/);
+  await assert.rejects(POST(req, res), /propietario/);
   req.permissions.products = "manage";
   req.seller_context.seller_id = "otra";
-  await assert.rejects(POST(req, res), /titular/);
+  await assert.rejects(POST(req, res), /propietario/);
   assert.equal(calls.length, 0);
 });
