@@ -3806,3 +3806,21 @@ Autorizado por Ernesto: «Pues adelante». Incluye AG-230 a AG-236. AG-231, AG-2
 - Bajar solo diferencias (bsdiff) pide Expo 55 o superior y APK nueva; estamos en la 54.
 - La 1.6.4 se instala encima de la 1.6.0 (misma firma, permisos y bibliotecas). Las APK ARM no arrancan en el emulador, ni la
   1.6.0: falta confirmarlo en el teléfono de Ernesto.
+
+## 29 dic 2026 UTC — AG-240 y AG-241 (claude), publicado
+
+Autorizado por Ernesto: «Si adelante». Incluye AG-238.
+
+- **Fallo grave corregido, publicado desde AG-237:** en Android, la primera ficha abierta tras entrar podía quedarse en el primer
+  producto con el título del elegido, y lo que se guardaba iba al primero. Android descarta el `scrollTo` que llega antes de medir las
+  páginas. Ahora se repite hasta confirmar la posición y solo la página del título acepta toques. En Android 14 virtual: 7 de 11
+  aperturas mal con el código anterior y 0 de 40 con el nuevo.
+- **Existencias:** si se perdía la respuesta y se cambiaba el número, se contaban dos veces. Ahora solo se puede reintentar el mismo
+  movimiento, y tras guardar se relee la cifra. Reproducido y comprobado sobre una copia de producción.
+- API `sha256:03cbb56b61dd…` (de `392fcff`), tres pasarelas, web `vps-ag240` y OTA de Negocio `923d5838-426e-4979-ab93-2fd6155cbc90`
+  (anterior `d39bee0a-…`, **no volver a ella**). Sin migraciones. Laboratorio: 472 de 472, con el bloque 40 nuevo.
+- Datos: 715 avisos `seller_low_stock` marcados como leídos, sin borrar. Copia `pre-ag240-20261229T061151Z.dump`. La primera pasada
+  del trabajo anotó 167 artículos y no envió avisos.
+- **AG-241:** iconos en todas las opciones de «Más» y 17 iconos nuevos en `packages/icons`.
+- Pendiente, menor: con un pedido abierto, Inventario cuenta la unidad reservada y el aviso no; y un reinicio justo al avisar puede
+  repetir ese aviso.
