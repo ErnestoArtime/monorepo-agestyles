@@ -3793,3 +3793,16 @@ Autorizado por Ernesto: «Pues adelante». Incluye AG-230 a AG-236. AG-231, AG-2
 - **Avisos:** el trabajo avisaba cada semana de todo lo que tuviera 3 unidades o menos: 919 de los avisos de producción. Ahora avisa
   una vez cuando algo pasa a cero, o a las unidades que elija la tienda (`stock-alert`, en «Preferencias de avisos»). La marca se
   guarda en `metadata` del artículo. La primera pasada solo toma nota, sin avisar. `AGESTYLES_STOCK_ALERTS=off` lo apaga.
+
+### AG-239 · Versión mínima y OTA comprimidas (29 dic 2026 UTC, claude), publicado
+
+- Ernesto seguía en Negocio 1.6.0 sin aviso: el mínimo era la 1.5.1 (16) y cada APK posterior tiene otra huella, así que tampoco
+  recibía OTA. Mínimo subido a 1.6.4 (21), revisión 5. **Desde ahora, toda APK termina con `android-release.py require <app>`.**
+  Para retirarlo: `updates-required.mjs business clear apk --apply`.
+- El servidor de actualizaciones entrega el programa en brotli a quien lo admite (la app instalada ya lo hace): Negocio de 7,27 a
+  2,35 MB y Tienda de 5,70 a 1,79 MB. La copia se crea al publicar; las cuatro OTA activas ya la tienen. La app comprueba la huella firmada
+  del resultado. Must Mia, CashFlowQba y Utilitaria no cambian.
+- `~/proyectos/monorepo-agestyles` se adelantó a `main` sin conflictos: el servidor monta sus archivos.
+- Bajar solo diferencias (bsdiff) pide Expo 55 o superior y APK nueva; estamos en la 54.
+- La 1.6.4 se instala encima de la 1.6.0 (misma firma, permisos y bibliotecas). Las APK ARM no arrancan en el emulador, ni la
+  1.6.0: falta confirmarlo en el teléfono de Ernesto.
