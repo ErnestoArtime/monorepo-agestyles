@@ -39,7 +39,13 @@ import {
 } from "../../lib/product-list";
 import { variantSummary } from "../../lib/product-media";
 import { managesStore } from "../../lib/sections";
-import { loadOfferIndex, withOfferSkus, type OfferPrice } from "../../lib/offer-skus";
+import {
+  addStoreOffers,
+  loadOfferIndex,
+  withOfferSkus,
+  type OfferPrice,
+  type StoreOffer,
+} from "../../lib/offer-skus";
 import { salesByProduct, type ProductSale } from "../../lib/product-discounts";
 import { usePlan } from "../../hooks/use-plan";
 import { useStockAlert } from "../../hooks/use-stock-alert";
@@ -130,17 +136,25 @@ export default function ProductsScreen() {
       }
       // Variants have no SKU in production; show the offer SKU instead (AG-29). The same
       // offers give the price used when sharing a product (AG-127).
-      const [{ skus, prices: offerPrices, stock: offerStock }, reduced] = await Promise.all([
+      const [index, reduced] = await Promise.all([
         loadOfferIndex(request, seller.id).catch(() => ({
           skus: new Map<string, string>(),
           prices: new Map<string, OfferPrice>(),
           stock: new Map<string, number>(),
         })),
         // A role without prices, or a failure, only leaves the list without this label.
-        request<{ sales: ProductSale[] }>("/vendor/agestyles/discounts").catch(() => ({
+        request<{ sales: ProductSale[]; offers?: StoreOffer[] }>(
+          "/vendor/agestyles/discounts",
+        ).catch(() => ({
           sales: [],
+          offers: [],
         })),
       ]);
+      const {
+        skus,
+        prices: offerPrices,
+        stock: offerStock,
+      } = addStoreOffers(index, reduced.offers);
       if (sequence !== latest.current) return;
       setSales(salesByProduct(reduced.sales));
       setPrices(offerPrices);

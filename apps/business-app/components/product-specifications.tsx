@@ -159,7 +159,8 @@ export function ProductSpecifications({
           {!filled.length ? <Text style={styles.hint}>Sin completar.</Text> : null}
           {editing ? (
             <Text style={styles.hint}>
-              Solo el propietario o la administración pueden editarlas.
+              Solo las editan el propietario y la administración de la tienda, y solo en productos
+              exclusivos de ella.
             </Text>
           ) : null}
         </>

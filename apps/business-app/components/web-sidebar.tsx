@@ -466,7 +466,11 @@ export function WebSidebar({
             onPress={() => setAccountOpen(false)}
             accessibilityRole="button"
             accessibilityLabel="Cerrar las opciones de tu cuenta"
-            style={[styles.accountScrim, { top: headerEnd }]}
+            style={[
+              styles.accountScrim,
+              { top: headerEnd },
+              !isDrawer && { backgroundColor: "transparent" },
+            ]}
           />
           <View style={[styles.accountPanel, { top: headerEnd + 6 }]}>
             {accountEmail ? (

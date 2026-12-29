@@ -51,7 +51,8 @@ export async function readSpecifications(req: SpecificationRequest, productId: s
     record.metadata,
     (product.categories ?? []).map((category) => category.id),
   );
-  return { actor, canEdit: access.direct, products, record, version, load };
+  // The owner and the store's administration, only on what is exclusive of this store (AG-247).
+  return { actor, canEdit: access.exclusive && actor.isManager, products, record, version, load };
 }
 
 /** What the sheet of the product shows: the fields of its family and the values it has. */
@@ -80,7 +81,7 @@ export async function prepareSpecifications(
   if (!canEdit)
     throw new MedusaError(
       MedusaError.Types.FORBIDDEN,
-      "Solo el titular puede modificar las características de una ficha exclusiva.",
+      "Solo se pueden modificar las características de los productos exclusivos de tu tienda.",
     );
   if (!version) {
     throw new MedusaError(

@@ -117,3 +117,34 @@ export function availableByLocation(
       ]),
   );
 }
+
+type SummaryOffer = {
+  product_id: string;
+  variant_id: string;
+  sku?: string | null;
+  prices?: (OfferPrice | null)[];
+  inventory_item_link?: unknown;
+};
+
+/** SKU, base price and free units of each offer, as the store sees them in its list (AG-247). */
+export function summarizeOffers(offers: SummaryOffer[], allowed: ReadonlySet<unknown>) {
+  return offers.map((offer) => {
+    const price = basePrice((offer.prices ?? []).filter((row): row is OfferPrice => !!row));
+    const links = [offer.inventory_item_link ?? []].flat().filter(Boolean) as {
+      inventory_item?: { location_levels?: StockLevel[] };
+    }[];
+    return {
+      product_id: offer.product_id,
+      variant_id: offer.variant_id,
+      sku: offer.sku ?? null,
+      price: price ? Number(price.amount) : null,
+      currency_code: CURRENCY,
+      available:
+        links.length === 1
+          ? Object.values(
+              availableByLocation(links[0].inventory_item?.location_levels ?? [], allowed),
+            ).reduce((sum, quantity) => sum + quantity, 0)
+          : null,
+    };
+  });
+}

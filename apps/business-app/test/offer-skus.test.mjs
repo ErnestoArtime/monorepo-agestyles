@@ -1,0 +1,38 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { addStoreOffers } from "../lib/offer-skus.ts";
+
+const offer = (product_id, variant_id, price, available) => ({
+  product_id,
+  variant_id,
+  sku: `sku-${variant_id}`,
+  price,
+  currency_code: "usd",
+  available,
+});
+const empty = () => ({ skus: new Map(), prices: new Map(), stock: new Map() });
+
+test("a draft shows its saved price and units; without a price it stays without one", () => {
+  const { prices, stock, skus } = addStoreOffers(empty(), [
+    offer("jeans", "30", 25, 2),
+    offer("blusa", "S", 12, 1),
+    offer("blusa", "M", 10, 0),
+    offer("blusa", "L", 10, null),
+    offer("gorra", "u", null, 0),
+  ]);
+  assert.deepEqual(prices.get("jeans"), { amount: 25, currency_code: "usd", from: false });
+  assert.deepEqual(prices.get("blusa"), { amount: 10, currency_code: "usd", from: true });
+  assert.equal(prices.has("gorra"), false);
+  assert.deepEqual([stock.get("jeans"), stock.get("blusa"), stock.get("gorra")], [2, 1, 0]);
+  assert.equal(skus.get("30"), "sku-30");
+});
+
+test("what buyers already see is not changed nor counted twice", () => {
+  const index = empty();
+  index.prices.set("jeans", { amount: 20, currency_code: "usd", from: false });
+  index.stock.set("jeans", 2);
+  const { prices, stock } = addStoreOffers(index, [offer("jeans", "30", 25, 2)]);
+  assert.equal(prices.get("jeans").amount, 20);
+  assert.equal(stock.get("jeans"), 2);
+  assert.equal(addStoreOffers(index).prices.get("jeans").amount, 20);
+});

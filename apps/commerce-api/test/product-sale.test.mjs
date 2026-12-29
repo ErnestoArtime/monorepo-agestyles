@@ -1,6 +1,11 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { basePrice, parseSale, withBasePrice } from "../src/lib/product-sale-rules.ts";
+import {
+  basePrice,
+  parseSale,
+  summarizeOffers,
+  withBasePrice,
+} from "../src/lib/product-sale-rules.ts";
 
 const rule = { attribute: "offer_id", value: "offer_1" };
 const prices = [
@@ -50,4 +55,29 @@ test("only valid prices and stock of the product's own variants are accepted", (
     ],
   ])
     assert.throws(() => parseSale(bad, known));
+});
+
+test("the store's list gets the base price and only the free units of its own warehouses", () => {
+  const level = (location_id, stocked_quantity, reserved_quantity = 0) => ({
+    location_id,
+    stocked_quantity,
+    reserved_quantity,
+  });
+  const offer = (variant_id, extra) => ({ product_id: "p", variant_id, sku: variant_id, ...extra });
+  const link = (...location_levels) => ({ inventory_item: { location_levels } });
+  assert.deepEqual(
+    summarizeOffers(
+      [
+        offer("v1", { prices, inventory_item_link: [link(level("a", 5, 2), level("x", 9))] }),
+        offer("v2", { prices: [], inventory_item_link: link(level("a", 1, 4)) }),
+        offer("v3", {}),
+      ],
+      new Set(["a"]),
+    ).map(({ price, available }) => [price, available]),
+    [
+      [32, 3],
+      [null, 0],
+      [null, null],
+    ],
+  );
 });

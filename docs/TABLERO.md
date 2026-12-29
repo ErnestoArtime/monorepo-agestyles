@@ -38,6 +38,7 @@ Estados: `pendiente` · `en curso` · `bloqueada` · `hecha · revisión pendien
 
 | ID | Tarea | Responsable | Estado | Siguiente paso |
 |---|---|---|---|---|
+| AG-247 | El listado de Productos enseña precio y existencias de los borradores; la administración de la tienda edita las características | claude | en curso (29 dic 2026 UTC) | Fallos vistos por Ernesto. Archivos: `product-specifications.ts`, `product-sale*.ts`, `vendor/agestyles/discounts`, `offer-skus.ts`, `products.tsx`. |
 | AG-246 | Menú de Negocio: la cuenta arriba con sus opciones y abajo solo botones de Ajustes y Comprar | claude | en curso (29 dic 2026 UTC) | Pedido por Ernesto. Archivos: `web-sidebar.tsx`, `forgot-password.tsx`. |
 | AG-245 | Revisión completa frente a WooCommerce, Shopify y otros: qué falta o no está donde se espera | claude | en curso (29 dic 2026 UTC) | Pedido por Ernesto. Solo lectura y laboratorio; saldrá una lista priorizada. |
 | AG-244 | Publicar AG-242 y AG-243 | claude | hecha (29 dic 2026 UTC) | API, pasarelas, webs y OTA de `950ae3b`. **Codex:** ya puedes publicar. |

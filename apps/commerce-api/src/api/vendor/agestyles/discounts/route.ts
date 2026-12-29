@@ -1,6 +1,7 @@
 import type { AuthenticatedMedusaRequest, MedusaResponse } from "@medusajs/framework/http";
 import { MedusaError } from "@medusajs/framework/utils";
 import { readDiscounts } from "../../../../lib/offer-discounts";
+import { storeOffers } from "../../../../lib/product-sale";
 
 type StoreRequest = AuthenticatedMedusaRequest & {
   seller_context?: { seller_id?: string };
@@ -8,7 +9,7 @@ type StoreRequest = AuthenticatedMedusaRequest & {
   permissions_enforced?: boolean;
 };
 
-/** The sale of each reduced product of the store, for the label in «Productos» (AG-225). */
+/** What «Productos» shows of each product of the store: its price, its units and its sale. */
 export async function GET(req: StoreRequest, res: MedusaResponse) {
   const sellerId = req.seller_context?.seller_id;
   if (!sellerId || !req.auth_context?.actor_id) {
@@ -20,8 +21,12 @@ export async function GET(req: StoreRequest, res: MedusaResponse) {
   ) {
     throw new MedusaError(MedusaError.Types.FORBIDDEN, "Tu rol no permite ver los precios.");
   }
-  const rows = await readDiscounts(req.scope, { seller_id: sellerId });
+  const [rows, offers] = await Promise.all([
+    readDiscounts(req.scope, { seller_id: sellerId }),
+    storeOffers(req.scope, sellerId),
+  ]);
   res.json({
+    offers,
     sales: rows.flatMap(({ product_id, price, sale }) =>
       sale && sale.amount < price
         ? [{ product_id, starts_at: sale.starts_at, ends_at: sale.ends_at }]

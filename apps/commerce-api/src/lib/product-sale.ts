@@ -27,6 +27,7 @@ import {
   type StockLevel,
   basePrice,
   CURRENCY,
+  summarizeOffers,
   withBasePrice,
   type OfferPrice as Price,
   type SaleInput,
@@ -127,6 +128,43 @@ async function saleVariants(scope: Scope, sellerId: string, productId: string) {
       item: item && { id: item.id, levels: (item.levels ?? []).filter(Boolean) },
     };
   });
+}
+
+/**
+ * Price and units of all the store's offers, for its list of products. The public offers leave
+ * out the drafts, so one with its price already saved looked as if it had none (AG-247).
+ */
+export async function storeOffers(scope: Scope, sellerId: string) {
+  const graph = graphOf(scope);
+  const [{ data: offers }, { data: locations }] = await Promise.all([
+    graph.graph({
+      entity: "offer",
+      fields: [
+        "product_id",
+        "variant_id",
+        "sku",
+        "prices.amount",
+        "prices.currency_code",
+        "prices.min_quantity",
+        "prices.max_quantity",
+        "prices.price_rules.attribute",
+        "prices.price_rules.value",
+        "inventory_item_link.inventory_item.location_levels.location_id",
+        "inventory_item_link.inventory_item.location_levels.stocked_quantity",
+        "inventory_item_link.inventory_item.location_levels.reserved_quantity",
+      ],
+      filters: { seller_id: sellerId },
+    }),
+    graph.graph({
+      entity: "stock_location_seller",
+      fields: ["stock_location_id"],
+      filters: { seller_id: sellerId },
+    }),
+  ]);
+  return summarizeOffers(
+    offers as Parameters<typeof summarizeOffers>[0],
+    new Set(locations.map((row) => row.stock_location_id)),
+  );
 }
 
 /** Price and stock of each variant, for the store's own product sheet. */

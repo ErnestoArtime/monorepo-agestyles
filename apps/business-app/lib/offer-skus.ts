@@ -75,6 +75,43 @@ export async function loadOfferIndex(
   return { skus, prices, stock };
 }
 
+/** One offer of the store as its own list reads it, also for products not published yet. */
+export type StoreOffer = {
+  product_id: string;
+  variant_id: string;
+  sku: string | null;
+  price: number | null;
+  currency_code: string;
+  available: number | null;
+};
+
+/**
+ * Adds what the public offers leave out: drafts and stores still waiting for approval had their
+ * price saved and the list said «Sin precio» (AG-247). What is public stays as buyers see it.
+ */
+export function addStoreOffers(
+  index: Awaited<ReturnType<typeof loadOfferIndex>>,
+  offers: StoreOffer[] = [],
+): Awaited<ReturnType<typeof loadOfferIndex>> {
+  const skus = new Map(index.skus);
+  const prices = new Map(index.prices);
+  const stock = new Map(index.stock);
+  for (const offer of offers) {
+    if (offer.sku && !skus.has(offer.variant_id)) skus.set(offer.variant_id, offer.sku);
+    const id = offer.product_id;
+    if (index.prices.has(id) || index.stock.has(id)) continue;
+    if (offer.available != null) stock.set(id, (stock.get(id) ?? 0) + offer.available);
+    if (offer.price == null) continue;
+    const current = prices.get(id);
+    prices.set(id, {
+      amount: Math.min(offer.price, current?.amount ?? Infinity),
+      currency_code: offer.currency_code,
+      from: current ? current.from || current.amount !== offer.price : false,
+    });
+  }
+  return { skus, prices, stock };
+}
+
 /** Fills empty variant SKUs from the offers map (does not overwrite real variant SKUs). */
 export function withOfferSkus<V extends { id: string; sku?: string | null }>(
   variants: V[] | undefined,
