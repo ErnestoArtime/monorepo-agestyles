@@ -1,6 +1,6 @@
 import { Icon } from "@agestyles/icons";
 import { PillGroup, SearchField } from "@agestyles/ui-native";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { useBusiness } from "../context/business-context";
 import { useBusinessTheme } from "../hooks/use-business-theme";
@@ -63,9 +63,9 @@ export function CouponScope({
   }, [wanted, products, failed, request]);
 
   const key = kind === "products" ? "product_ids" : "category_ids";
-  const choices = kind === "products" ? (products ?? []) : categories;
   const chosen = value[key];
-  const shown = useMemo(() => {
+  const choices = kind === "products" ? (products ?? []) : categories;
+  const shown = (() => {
     const words = plain(query).split(/\s+/).filter(Boolean);
     const matches = choices.filter(({ name }) => words.every((word) => plain(name).includes(word)));
     // The chosen ones stay in sight whatever is being searched.
@@ -73,7 +73,7 @@ export function CouponScope({
       ...choices.filter(({ id }) => chosen.includes(id)),
       ...matches.filter(({ id }) => !chosen.includes(id)).slice(0, 12),
     ];
-  }, [choices, chosen, query]);
+  })();
 
   return (
     <View style={styles.box}>

@@ -310,17 +310,16 @@ export const editCoupon = (scope: Scope, sellerId: string, body: Record<string, 
         ],
       } as never,
     });
-    const { product_ids: _products, category_ids: _categories, ...rest } = record;
     await saveRecords(
       scope,
       seller,
       records.map((entry) =>
         entry === record
           ? {
-              ...rest,
+              ...record,
               ...input,
-              ...(limits.product_ids ? { product_ids: limits.product_ids } : {}),
-              ...(limits.category_ids ? { category_ids: limits.category_ids } : {}),
+              product_ids: limits.product_ids,
+              category_ids: limits.category_ids,
             }
           : entry,
       ),

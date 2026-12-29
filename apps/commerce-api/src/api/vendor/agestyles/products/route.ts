@@ -200,7 +200,7 @@ export async function POST(req: ProductRequest, res: MedusaResponse) {
                   attributes: [
                     ...((product as { attributes?: object[] }).attributes ?? []),
                     { id: chosen.id, value_ids: chosen.value_ids },
-                  ],
+                  ] as never[],
                 }
               : {}),
             ...(Object.keys(ownMetadata).length

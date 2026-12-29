@@ -40,7 +40,7 @@ export async function POST(req: CommissionRequest, res: MedusaResponse) {
       setCouponState(req.scope, actor.sellerId, code, { active: false, archived: false }),
     delete: () => deleteCoupon(req.scope, actor.sellerId, code),
   };
-  if (action !== undefined && !Object.hasOwn(change, String(action)))
+  if (action !== undefined && !Object.keys(change).includes(String(action)))
     throw new MedusaError(MedusaError.Types.INVALID_DATA, "Esa acción no existe.");
   const coupons =
     action !== undefined
