@@ -38,8 +38,8 @@ Estados: `pendiente` · `en curso` · `bloqueada` · `hecha · revisión pendien
 
 | ID | Tarea | Responsable | Estado | Siguiente paso |
 |---|---|---|---|---|
-| AG-243 | Codificadores: editar y eliminar tallas y familias; menú de Administración por uso; tema y ajustes de la app a la vista; logo de AgeStyles y segunda tienda de Ernesto | claude | en curso (29 dic 2026 UTC) | Pedido por Ernesto. `admin/codificadores.tsx`, `families-tab.tsx`, `sections.ts`, `web-sidebar.tsx`. **Codex:** no toques estos archivos. |
-| AG-242 | Inventario descuenta lo reservado en pedidos e iconos dentro de los grupos del menú | claude | en curso (29 dic 2026 UTC) | Pedido por Ernesto. `(tabs)/inventory.tsx`, `(tabs)/index.tsx`, `web-sidebar.tsx`. |
+| AG-243 | Codificadores: editar y eliminar tallas y familias; menú de Administración por uso; tema y ajustes de la app a la vista; logo de AgeStyles y segunda tienda de Ernesto | claude | hecha · revisión pendiente (29 dic 2026 UTC) | `950ae3b` · CI 52546122572 correcta. Logo, portada y segunda tienda ya en producción; el código, sin desplegar. |
+| AG-242 | Inventario descuenta lo reservado en pedidos e iconos dentro de los grupos del menú | claude | hecha · revisión pendiente (29 dic 2026 UTC) | `8b57611` · CI 52539651537 correcta. Sin desplegar. |
 | AG-241 | Iconos en todas las opciones de «Más» y otros más claros en los menús | claude | hecha · revisión pendiente (29 dic 2026 UTC) | `a78d898`, publicada con AG-240. |
 | AG-240 | Corregir la ficha que podía abrir otro producto en Android, publicar AG-238 y marcar como leídos los avisos antiguos de stock bajo | claude | hecha · revisión pendiente (29 dic 2026 UTC) | API de `392fcff`; web y OTA de Negocio 1.6.4 de `a78d898`. **Codex:** ya puedes publicar. |
 | AG-239 | Exigir la última APK de Negocio y servir las OTA comprimidas | claude | hecha · revisión pendiente (29 dic 2026 UTC) | `392fcff`, en producción. Mínimo de Negocio: 1.6.4 (21). |

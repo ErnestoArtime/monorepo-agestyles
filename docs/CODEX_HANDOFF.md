@@ -3824,3 +3824,16 @@ Autorizado por Ernesto: «Si adelante». Incluye AG-238.
 - **AG-241:** iconos en todas las opciones de «Más» y 17 iconos nuevos en `packages/icons`.
 - Pendiente, menor: con un pedido abierto, Inventario cuenta la unidad reservada y el aviso no; y un reinicio justo al avisar puede
   repetir ese aviso.
+
+### AG-242 y AG-243 · Reservas, codificadores, menú y tema (29 dic 2026 UTC, claude)
+
+- **AG-242:** Inventario y Resumen enseñan lo que se puede vender y aparte lo reservado en pedidos, como la ficha y los avisos.
+- **Codificadores:** cambiar nombre y eliminar tipos de talla, tallas, marcas y familias (`/admin/agestyles/codifiers/attributes/…` y
+  `catalog-families/:id`). El servidor cuenta el uso y no borra lo que tiene algún producto; se ofrece desactivarlo. Una talla en uso no
+  cambia de nombre: Medusa sustituye el valor de la opción. Los DELETE de Mercur siguen cerrados en la pasarela.
+- **Tema:** Negocio nunca tuvo selector, solo Tienda. Ahora comparten la elección del dispositivo (`theme-preference`), con un botón en
+  el menú y la pantalla `/settings`, donde también está «Actualizaciones», antes al final de «Preferencias de avisos».
+- **Menú de Administración:** Tiendas, Usuarios y Pedidos arriba, «Catálogo y Tienda» abierto, y lo pendiente en «Por revisar».
+- **Producción, solo datos:** logo y portada de AgeStyles en blanco y negro (Ernesto rechazó el azul) y su usuario como administración
+  de «Demo · Moda Malecón», para probar con dos tiendas. Copia `pre-ag243-datos-…dump`.
+- Laboratorio: 143 de 143 con el bloque 41 nuevo, y pantallas vistas en Android 14 virtual. **Código sin desplegar.**
