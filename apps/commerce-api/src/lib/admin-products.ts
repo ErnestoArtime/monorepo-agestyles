@@ -57,8 +57,7 @@ const LISTED = `
         else p.status end as state
     from product p
     where p.deleted_at is null
-      and (:seller = '' or exists (
-        select 1 from stores where stores.product_id = p.id and stores.seller_id = :seller))
+      and (:seller = '' or p.id in (select product_id from stores where seller_id = :seller))
       and (:category = ''
         or (:category = 'none' and not exists (
           select 1 from product_category_product pc where pc.product_id = p.id))
