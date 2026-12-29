@@ -38,7 +38,7 @@ Estados: `pendiente` · `en curso` · `bloqueada` · `hecha · revisión pendien
 
 | ID | Tarea | Responsable | Estado | Siguiente paso |
 |---|---|---|---|---|
-| AG-258 | Negocio · mostrar existencias de borradores aún sin precio en Productos | codex | en curso (29 dic 2026 18:14 UTC) | Complemento de AG-247. Archivos en apps/commerce-api: src/lib/product-sale.ts, src/lib/product-sale-rules.ts, test/product-sale.test.mjs. Sin despliegue. |
+| AG-258 | Negocio · mostrar existencias de borradores aún sin precio en Productos | codex | en curso (29 dic 2026 18:14 UTC) | 15bd72f complementa AG-247. 32 pruebas, tipos TS 5.9.3 y 15 borradores contrastados. Pendientes [CI](https://github.com/ErnestoArtime/monorepo-agestyles/actions/runs/52583450448) y revisión cruzada. Sin despliegue. |
 | AG-257 | Ajustes de tienda y cuenta: entrega única, cobro, vacaciones, nombre, «Mi cuenta», roles, avisos de otra tienda, buscador de ajustes | claude | en curso (29 dic 2026 UTC) | Pedido por Ernesto a partir de AG-245. Se publica todo junto al final. Informes en `~/proyectos/ag-wt/revision/`. |
 | AG-256 | Tienda: búsqueda, ficha, guía de tallas, ampliar fotos, compartir con vista previa y contacto | claude | en curso (29 dic 2026 UTC) | Pedido por Ernesto a partir de AG-245. Se publica todo junto al final. Informes en `~/proyectos/ag-wt/revision/`. |
 | AG-255 | Tienda: carrito, compra y pedidos (sin red, agotados, borrador, notas, cancelar, compra sin cuenta, volver a comprar) | claude | en curso (29 dic 2026 UTC) | Pedido por Ernesto a partir de AG-245. Se publica todo junto al final. Informes en `~/proyectos/ag-wt/revision/`. |
@@ -214,6 +214,7 @@ Estados: `pendiente` · `en curso` · `bloqueada` · `hecha · revisión pendien
 
 | ID | Prioridad | Tarea | Responsable | Depende de | Notas |
 |---|---|---|---|---|---|
+| AG-259 | P1 | Inventario · permitir la primera alta de una talla sin nivel en almacén | por asignar | Coordinar con AG-249 | Hallazgo de revisión. Propuesta para valorar. Con un almacén ofrecer «Registrar primera entrada», con varios elegir destino. Validar permisos, pertenencia, historial e idempotencia. Sin altas automáticas. |
 | AG-204 | P1 | Validar la recepción de una devolución con stock y saldo de gestor en un laboratorio aislado | codex | AG-192 | Probar devolución parcial con retiro previo y un fallo de liquidación. No usar ventas reales. |
 | AG-205 | P2 | Decidir si una tienda puede declarar un cobro en mano de un pedido en línea | decidida: lo marca la tienda (28 dic 2026) | AG-193 | ADR-005 reserva la confirmación a Administración. Hoy puede declararlo el comprador sin foto. |
 | AG-206 | P2 | Verificar el límite de cupón por cliente en dos carritos simultáneos | codex | AG-193 | El bloqueo por carrito no cubre dos carritos distintos. Probar concurrencia por comprador y promoción. |
