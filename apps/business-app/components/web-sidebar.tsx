@@ -146,6 +146,7 @@ export function WebSidebar({
       }}
       accessibilityRole="button"
       accessibilityState={{ expanded: accountOpen && !collapsed }}
+      aria-expanded={accountOpen && !collapsed}
       accessibilityLabel={`Tu cuenta: ${accountName}, ${accountRole}`}
       style={({ hovered, pressed }: { hovered?: boolean; pressed: boolean }) => [
         styles.account,
@@ -201,7 +202,7 @@ export function WebSidebar({
           style={[styles.clock, { height: insets.top, backgroundColor: ADMIN_BAR.background }]}
         />
       ) : null}
-      <View style={styles.top}>
+      <View style={[styles.top, isDrawer && styles.topDrawer]}>
         {isDrawer ? account : collapsed ? null : <BrandLockup />}
         {isDrawer ? null : (
           <Pressable
@@ -219,6 +220,7 @@ export function WebSidebar({
         )}
         {collapsed ? null : (
           <View style={styles.topActions}>
+            {isDrawer ? null : <ThemeButton />}
             {zone === "admin" ? null : (
               <NotificationBell onPress={() => void go("/notifications")} />
             )}
@@ -460,7 +462,7 @@ export function WebSidebar({
             )}
           </Pressable>
         ))}
-        <ThemeButton />
+        {isDrawer ? <ThemeButton /> : null}
       </View>
     </View>
   );
@@ -583,6 +585,7 @@ const createStyles = (theme: BusinessTheme) =>
       paddingHorizontal: 8,
       minHeight: 44,
     },
+    topDrawer: { paddingHorizontal: 0, gap: 4 },
     topActions: { flexDirection: "row", alignItems: "center" },
     store: {
       marginTop: 14,
