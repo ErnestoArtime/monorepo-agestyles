@@ -130,6 +130,8 @@ const rules = [
   ["GET", /^\/vendor\/product-categories$/],
   ["GET", /^\/vendor\/product-attributes$/],
   ["GET POST", /^\/vendor\/agestyles\/brands$/],
+  // Colours of the shared list for a new product (AG-250).
+  ["GET", /^\/vendor\/agestyles\/colors$/],
   ["POST", /^\/vendor\/sellers\/select$/],
   ["GET", /^\/vendor\/members\/me$/],
   // One rule per path: the first path match decides, so GET and POST must share it.

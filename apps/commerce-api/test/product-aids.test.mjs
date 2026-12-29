@@ -5,7 +5,13 @@ import { Modules } from "@medusajs/framework/utils";
 
 const data = (code) => `data:text/javascript,${encodeURIComponent(code)}`;
 /** What the route asks of Mercur and of the database, replaced by an in-memory store. */
-const lab = (globalThis.lab = { products: [], offers: 0, limit: 10 });
+const lab = (globalThis.lab = {
+  products: [],
+  offers: 0,
+  limit: 10,
+  taken: [],
+  variants: [{ id: "v", title: "Única" }],
+});
 const STUBS = {
   "@mercurjs/core/api/vendor/products/validators": `import { z } from "zod";
     export const VendorCreateProduct = () => z.object({ title: z.string(), variants: z.array(z.any()).optional() }).strict();`,
@@ -14,6 +20,8 @@ const STUBS = {
     const product = { id: "prod_" + (lab.products.length + 1), ...input.products[0] };
     lab.products.push(product); return { result: [product] }; } });`,
   "/lib/product-ownership": `export const runsStore = async () => true;`,
+  "/lib/storefront-catalog": `export const clearCatalogCache = () => {};`,
+  "/lib/color-list": `export const prepareColors = async (_s, names) => ({ id: "pattr_color", name: "Color", names, value_ids: names });`,
   "/lib/plans": `export const requireProductCreationWithinPlan = async () => {
     if (lab.products.length >= lab.limit) throw new Error("Tu plan permite hasta " + lab.limit); };`,
   "/lib/catalog-family-resolution": `export const resolveFamilyVersion = async () => null; export const validateSpecifications = async () => ({});`,
@@ -79,12 +87,18 @@ create.scope = {
     key === Modules.LOCKING
       ? lock
       : {
-          graph: async ({ filters }) => ({
-            data: lab.products.filter((product) =>
-              filters.metadata
-                ? product.metadata?.agestyles_request_id === filters.metadata.agestyles_request_id
-                : product.handle === filters.handle,
-            ),
+          graph: async ({ entity, filters }) => ({
+            data:
+              entity === "product_variant"
+                ? filters.sku
+                  ? lab.taken
+                  : lab.variants
+                : lab.products.filter((product) =>
+                    filters.metadata
+                      ? product.metadata?.agestyles_request_id ===
+                        filters.metadata.agestyles_request_id
+                      : product.handle === filters.handle,
+                  ),
           }),
         },
 };
@@ -118,6 +132,44 @@ test("nothing is created without the right to set prices, a contact or a valid p
   await assert.rejects(create(other), /WhatsApp/);
   lab.noContact = false;
   assert.equal(lab.products.length, 1);
+});
+
+test("sizes and colours are created at once, each variant with its own price", async () => {
+  const before = lab.products.length;
+  const variants = ["Azul", "Rojo"].map((color) => ({
+    title: `S / ${color}`,
+    options: { "Talla de camiseta": "S", Color: color },
+  }));
+  const body = {
+    request_id: "intento-colores",
+    draft: true,
+    colors: ["Azul", "Rojo"],
+    variants,
+    sales: [
+      { title: "S / Azul", price: 10, stock: 2 },
+      { title: "S / Rojo", price: 11 },
+    ],
+  };
+  await assert.rejects(create({ ...body, colors: ["Azul"] }), /color de cada variante/);
+  await assert.rejects(create({ ...body, variants: [variants[0], variants[0]] }), /iguales/);
+  await assert.rejects(
+    create({ ...body, sales: [{ title: "M / Azul", price: 10 }] }),
+    /ninguna variante/,
+  );
+  lab.taken = [{ sku: "A-1" }];
+  await assert.rejects(
+    create({ ...body, variants: variants.map((v, i) => ({ ...v, sku: `A-${i}` })) }),
+    /A-1.*otro producto/,
+  );
+  lab.taken = [];
+  assert.equal(lab.products.length, before);
+  lab.variants = variants.map(({ title }) => ({ id: title === "S / Azul" ? "v" : "w", title }));
+  await create(body);
+  const [product] = lab.products.slice(-1);
+  assert.deepEqual(product.attributes, [{ id: "pattr_color", value_ids: ["Azul", "Rojo"] }]);
+  assert.deepEqual([product.variant_id, product.price, product.stock], ["v", 10, 2]);
+  lab.variants = [{ id: "v", title: "Única" }];
+  lab.products.pop();
 });
 
 test("the plan's limit holds with several at once, and the usual creation still publishes", async () => {
