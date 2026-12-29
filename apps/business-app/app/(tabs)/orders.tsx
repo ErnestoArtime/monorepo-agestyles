@@ -42,7 +42,7 @@ import {
   type BusinessOrder as Order,
   type PaymentProof,
 } from "../../lib/order-details";
-import { BottomSheet, Button, PillGroup, useDialog, useToast } from "@agestyles/ui-native";
+import { BottomSheet, Button, PillGroup, useDialog } from "@agestyles/ui-native";
 import { variantLabel } from "../../lib/variants";
 
 const PAGE_SIZE = 20;
@@ -87,7 +87,6 @@ export default function OrdersScreen() {
   const [asking, setAsking] = useState<keyof typeof REASONS | null>(null);
   const [reasonError, setReasonError] = useState("");
   const [canceling, setCanceling] = useState(false);
-  const toast = useToast();
   const dialog = useDialog();
   const [error, setError] = useState("");
   const [notice, setNotice] = useNotice();
