@@ -38,6 +38,7 @@ Estados: `pendiente` · `en curso` · `bloqueada` · `hecha · revisión pendien
 
 | ID | Tarea | Responsable | Estado | Siguiente paso |
 |---|---|---|---|---|
+| AG-246 | Menú de Negocio: la cuenta arriba con sus opciones y abajo solo botones de Ajustes y Comprar | claude | en curso (29 dic 2026 UTC) | Pedido por Ernesto. Archivos: `web-sidebar.tsx`, `forgot-password.tsx`. |
 | AG-245 | Revisión completa frente a WooCommerce, Shopify y otros: qué falta o no está donde se espera | claude | en curso (29 dic 2026 UTC) | Pedido por Ernesto. Solo lectura y laboratorio; saldrá una lista priorizada. |
 | AG-244 | Publicar AG-242 y AG-243 | claude | hecha (29 dic 2026 UTC) | API, pasarelas, webs y OTA de `950ae3b`. **Codex:** ya puedes publicar. |
 | AG-243 | Codificadores: editar y eliminar tallas y familias; menú de Administración por uso; tema y ajustes de la app a la vista; logo de AgeStyles y segunda tienda de Ernesto | claude | hecha · revisión pendiente (29 dic 2026 UTC) | `950ae3b` · CI 52546122572 correcta. Publicada con AG-244. |
