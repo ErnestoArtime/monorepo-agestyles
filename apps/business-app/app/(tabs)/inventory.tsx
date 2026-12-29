@@ -248,21 +248,8 @@ export default function InventoryScreen() {
       };
     return item.sku ? names.get(item.sku) : undefined;
   }
-  // A size that never had stock belongs to the only warehouse of the store, with none left.
-  const places = new Map(
-    items.flatMap((item) =>
-      (item.location_levels ?? []).flatMap((level) =>
-        level.location_id ? [[level.location_id, level.location] as const] : [],
-      ),
-    ),
-  );
-  const [place] = places.size === 1 ? [...places] : [];
-  const unplaced: Level = place
-    ? { location_id: place[0], location: place[1], stocked_quantity: 0 }
-    : {};
-
   const rows = items.flatMap((item) =>
-    (item.location_levels?.length ? item.location_levels : [unplaced]).map((level, index) => ({
+    (item.location_levels?.length ? item.location_levels : [{} as Level]).map((level, index) => ({
       key: `${item.id}-${level.location_id ?? index}`,
       item,
       level,

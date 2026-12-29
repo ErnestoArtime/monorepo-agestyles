@@ -116,19 +116,10 @@ export async function POST(req: SellerRequest, res: MedusaResponse) {
           .listInventoryMovements({ seller_id: sellerId, request_id: input.request_id });
         if (recorded) return recorded;
       }
-      let [level] = await inventory.listInventoryLevels({
+      const [level] = await inventory.listInventoryLevels({
         inventory_item_id: input.inventory_item_id,
         location_id: input.location_id,
       });
-      // A size of an imported product that never had stock: its first units open its place.
-      if (!level && input.type === "alta")
-        [level] = await inventory.createInventoryLevels([
-          {
-            inventory_item_id: input.inventory_item_id,
-            location_id: input.location_id,
-            stocked_quantity: 0,
-          },
-        ]);
       if (!level) {
         throw new MedusaError(
           MedusaError.Types.NOT_FOUND,

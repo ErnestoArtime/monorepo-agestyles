@@ -980,6 +980,11 @@ function VariantRow({
           />
         </View>
       ) : null}
+      {!editing && canStock && canSell && sale && sale.available == null ? (
+        <Text style={styles.hint}>
+          Sin existencias. Se ponen con el precio, en «Editar producto».
+        </Text>
+      ) : null}
       {editing && canSell && sale && !removed ? (
         <View style={styles.saleFields}>
           <View style={styles.flex}>

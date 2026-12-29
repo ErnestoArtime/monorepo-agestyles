@@ -3786,10 +3786,10 @@ Autorizado por Ernesto: «Pues adelante». Incluye AG-230 a AG-236. AG-231, AG-2
 ### AG-238 · Existencias desde la ficha y aviso solo al agotarse (29 dic 2026 UTC, claude)
 
 - **Inventario:** el nombre salía de las ofertas y los borradores importados no tienen. Ahora sale de la variante, con foto, y la
-  oferta queda de reserva. La búsqueda usa palabras sueltas y sin acentos. Las tallas sin nivel aparecen en el único almacén.
+  oferta queda de reserva. La búsqueda usa palabras sueltas y sin acentos.
 - **Ficha:** cantidades por variante con «−», «+» o escribiendo el número. Se registran como altas o bajas por diferencia, no como
   total, para no deshacer una venta que entre mientras tanto. `readSale` añade `stock_at`; con varios almacenes va vacío.
-  `inventory-movements` crea el nivel que falta solo en un alta. **Codex:** revisa esto, es stock.
+  Las tallas importadas sin unidades no tienen artículo hasta poner su precio, y la ficha lo dice. **Codex:** revísalo, es stock.
 - **Avisos:** el trabajo avisaba cada semana de todo lo que tuviera 3 unidades o menos: 919 de los avisos de producción. Ahora avisa
   una vez cuando algo pasa a cero, o a las unidades que elija la tienda (`stock-alert`, en «Preferencias de avisos»). La marca se
   guarda en `metadata` del artículo. La primera pasada solo toma nota, sin avisar. `AGESTYLES_STOCK_ALERTS=off` lo apaga.
