@@ -176,6 +176,9 @@ const CHOICES: Record<string, string> = {
   transfer: "por transferencia",
   grant_admin: "dar administración",
   revoke_admin: "quitar administración",
+  add_to_store: "añadir a una tienda",
+  change_role: "cambiar su rol",
+  remove_from_store: "quitar de una tienda",
 };
 
 /** «Moderó una opinión · ocultar». */

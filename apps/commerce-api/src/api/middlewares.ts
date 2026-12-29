@@ -8,6 +8,7 @@ import {
 } from "@medusajs/framework/http";
 import { MedusaError } from "@medusajs/framework/utils";
 import { accountDeleted } from "../lib/account-deletion";
+import { recordAdminWrites } from "../lib/admin-log";
 import { openSessionGate } from "../lib/business-sessions";
 import { refreshStalePrices } from "../lib/cart-prices";
 import { renewableInvite } from "../lib/member-invites";

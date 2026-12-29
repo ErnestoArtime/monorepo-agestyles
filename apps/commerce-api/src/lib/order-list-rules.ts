@@ -36,6 +36,8 @@ const invalid = (message: string): never => {
 
 export type OrderListQuery = {
   q: string;
+  /** As typed: the identifiers of the orders have capitals. */
+  id: string;
   number: number | null;
   digits: string;
   from: string | null;
@@ -75,6 +77,7 @@ export function parseOrderListQuery(raw: Record<string, unknown>): OrderListQuer
   if (from && to && from > to) invalid("La fecha de inicio es posterior a la de fin.");
   const offset = Number(raw.offset);
   return {
+    id: typed,
     q: typed
       .normalize("NFD")
       .replace(/[\u0300-\u036F]/g, "")
@@ -88,6 +91,14 @@ export function parseOrderListQuery(raw: Record<string, unknown>): OrderListQuer
     payments: oneOf(raw.payment, PAYMENT_GROUPS, ORDER_PAYMENTS, "Ese estado de pago no existe."),
     offset: Number.isInteger(offset) && offset > 0 ? Math.min(offset, 1_000_000) : 0,
   };
+}
+
+/** `tienda` of the administration's lists: one store, or "" for all of them (AG-254). */
+export function storeFilter(value: unknown): string {
+  if (value === undefined || value === "") return "";
+  return typeof value === "string" && /^sel_[A-Za-z0-9]+$/.test(value)
+    ? value
+    : invalid("Esa tienda no existe.");
 }
 
 const STAGE_LABEL: Record<OrderStage, string> = {
@@ -118,9 +129,10 @@ export type ExportedOrder = {
   cup: number | string | null;
   stage: OrderStage;
   payment: OrderPayment;
+  seller_name?: string | null;
 };
 
-function cell(value: string) {
+export function cell(value: string) {
   // Neutralise spreadsheet formulas and quote separators, quotes and line breaks.
   const safe = /^[=+\-@\t\r]/.test(value) ? `'${value}` : value;
   return /[";\n\r]/.test(safe) ? `"${safe.replace(/"/g, '""')}"` : safe;
@@ -133,10 +145,11 @@ const havana = new Intl.DateTimeFormat("sv-SE", {
 });
 
 /** `;`-separated with BOM for Spanish spreadsheets, like the other exports. */
-export function ordersToCsv(orders: ExportedOrder[]): string {
+export function ordersToCsv(orders: ExportedOrder[], stores = false): string {
   const header = [
     "Pedido",
     "Fecha (La Habana)",
+    ...(stores ? ["Tienda"] : []),
     "Cliente",
     "Teléfono",
     "Artículos",
@@ -149,6 +162,7 @@ export function ordersToCsv(orders: ExportedOrder[]): string {
   const rows = orders.map((order) => [
     String(order.display_id),
     havana.format(new Date(order.created_at)),
+    ...(stores ? [order.seller_name ?? ""] : []),
     order.name ?? "",
     (order.phone ?? "").replace(/^\+/, ""),
     order.items ?? "",

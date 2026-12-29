@@ -3,6 +3,7 @@ import type {
   MedusaResponse,
 } from "@medusajs/framework/http"
 import { MedusaError } from "@medusajs/framework/utils"
+import { withOrderNames } from "../../../lib/admin-orders"
 import type { ManualPaymentsService } from "@agestyles/manual-payments" with {
   "resolution-mode": "import"
 }
@@ -37,5 +38,8 @@ export async function GET(
     "agestylesManualPayments",
   ) as unknown as ManualPayments
   const payments = await service.listByStatus(status)
-  res.json({ manual_payments: payments, count: payments.length })
+  res.json({
+    manual_payments: await withOrderNames(req.scope, payments as { order_id: string }[]),
+    count: payments.length,
+  })
 }

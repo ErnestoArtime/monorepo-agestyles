@@ -90,7 +90,8 @@ const database = (scope: MedusaContainer) =>
 export async function readOrderNote(scope: MedusaContainer, sellerId: string, orderId: string) {
   const { rows } = await database(scope).raw(
     `select n.note, n.updated_at,
-      coalesce(nullif(trim(concat_ws(' ', m.first_name, m.last_name)), ''), m.email) as by
+      coalesce(nullif(trim(concat_ws(' ', m.first_name, m.last_name)), ''), m.email,
+        case when n.updated_by like 'user%' then 'La administración de AgeStyles' end) as by
     from agestyles_order_note n left join member m on m.id = n.updated_by
     where n.order_id = :order and n.seller_id = :seller and n.deleted_at is null`,
     { order: orderId, seller: sellerId },
