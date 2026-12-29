@@ -13,6 +13,8 @@ export type SellerProduct = {
   handle?: string | null;
   description?: string | null;
   status?: string;
+  created_at?: string;
+  metadata?: Record<string, unknown> | null;
   thumbnail?: string | null;
   categories?: { id: string; name: string }[] | null;
   variants?: SellerVariant[];

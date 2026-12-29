@@ -23,18 +23,23 @@ import { money } from "../../lib/admin";
 import { productStatusLabel } from "../../lib/status-labels";
 import { MAX_SELECTION } from "@agestyles/domain/product-selection";
 import { ShareProducts } from "../../components/share-products";
+import { ProductBatch } from "../../components/product-batch";
 import { ProductSheet, STATUS_TONE } from "../../components/product-sheet";
 import type { SellerProduct } from "../../lib/product-edit";
 import {
   categoryChoices,
   filterProducts,
   inStockFilter,
+  isArchived,
   kindChoices,
   LOW_STOCK,
   NO_FILTERS,
   optionChoices,
+  PRODUCT_SORTS,
   searchProducts,
+  sortProducts,
   type Choice,
+  type ProductSort,
   type StockFilter,
 } from "../../lib/product-list";
 import { variantSummary } from "../../lib/product-media";
@@ -47,10 +52,13 @@ import {
   type StoreOffer,
 } from "../../lib/offer-skus";
 import { salesByProduct, type ProductSale } from "../../lib/product-discounts";
+import { exportCsv } from "../../lib/catalog-csv-store";
+import { deliverCsv } from "../../lib/inventory-movements";
+import { loadStoreCatalog } from "../../lib/store-catalog";
 import { usePlan } from "../../hooks/use-plan";
 import { useStockAlert } from "../../hooks/use-stock-alert";
 
-type StatusFilter = "all" | "published" | "proposed" | "draft" | "rejected";
+type StatusFilter = "all" | "published" | "proposed" | "draft" | "rejected" | "archived";
 
 const STATUS_FILTERS: { value: StatusFilter; label: string }[] = [
   { value: "all", label: "Todos" },
@@ -58,6 +66,7 @@ const STATUS_FILTERS: { value: StatusFilter; label: string }[] = [
   { value: "proposed", label: "En revisión" },
   { value: "draft", label: "Borradores" },
   { value: "rejected", label: "Rechazados" },
+  { value: "archived", label: "Archivados" },
 ];
 
 const STOCK_FILTERS: { value: StockFilter; label: string }[] = [
@@ -80,11 +89,14 @@ export default function ProductsScreen() {
   const plan = usePlan();
   const { threshold } = useStockAlert();
   // Búsqueda que llega desde el sidebar: ?q=texto (web-sidebar.tsx).
-  const { q, edit } = useLocalSearchParams<{ q?: string; edit?: string }>();
+  const { q, edit, open } = useLocalSearchParams<{ q?: string; edit?: string; open?: string }>();
   const [items, setItems] = useState<SellerProduct[]>([]);
   const [stock, setStock] = useState<Map<string, number>>(new Map());
   const [prices, setPrices] = useState<Map<string, OfferPrice>>(new Map());
   const [sales, setSales] = useState<Map<string, string>>(new Map());
+  const [offers, setOffers] = useState<StoreOffer[]>([]);
+  const [sort, setSort] = useState<ProductSort>("new");
+  const [exporting, setExporting] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [actionsOpen, setActionsOpen] = useState(false);
@@ -96,11 +108,16 @@ export default function ProductsScreen() {
   // The list as it was when the sheet opened: a change saved there may take a product out of the
   // filter, and the next one must still be the next one.
   const [sequence, setSequence] = useState<string[]>([]);
-  // Products chosen to share (AG-227), in the order they were marked; null when not choosing.
+  // Products chosen to share (AG-227) or to change at once (AG-250), in the order they were
+  // marked; null when not choosing.
   const [marked, setMarked] = useState<string[] | null>(null);
+  const [purpose, setPurpose] = useState<"share" | "change">("share");
+  const [changing, setChanging] = useState(false);
   const [sharing, setSharing] = useState(false);
   const canEdit = hasPermission(member, "products", "edit");
   const canImport = canEdit && plan.has("catalog_import");
+  // The file has prices and units, so it needs the right to see them.
+  const canExport = hasPermission(member, "offers");
   // AgeStyles prepares it, whatever the plan (AG-223).
   const canBring = managesStore(member);
   // The AI is for the owner and the store's administration; the server checks it again (AG-228).
@@ -120,7 +137,7 @@ export default function ProductsScreen() {
       let offset = 0;
       while (true) {
         const page = await request<{ products: SellerProduct[]; count?: number }>(
-          `/vendor/products?limit=100&offset=${offset}&fields=id,title,handle,description,status,thumbnail,categories.id,categories.name,variants.id,variants.title,variants.sku`,
+          `/vendor/products?limit=100&offset=${offset}&fields=id,title,handle,description,status,created_at,metadata,thumbnail,categories.id,categories.name,variants.id,variants.title,variants.sku`,
         );
         if (sequence !== latest.current) return;
         const before = products.size;
@@ -158,6 +175,7 @@ export default function ProductsScreen() {
       if (sequence !== latest.current) return;
       setSales(salesByProduct(reduced.sales));
       setPrices(offerPrices);
+      setOffers(reduced.offers ?? []);
       setStock(offerStock);
       setItems(
         Array.from(products.values()).map((product) => ({
@@ -177,6 +195,7 @@ export default function ProductsScreen() {
     setItems([]);
     setMarked(null);
     setSharing(false);
+    setChanging(false);
     setFilters(NO_FILTERS);
     void load();
     return () => {
@@ -193,19 +212,18 @@ export default function ProductsScreen() {
     }, [load]),
   );
 
-  // ?edit=<id> (from Análisis): opens that product for editing once the list is loaded.
-  const [opened, setOpened] = useState<string | null>(null);
+  // ?edit=<id> (from Análisis) opens that product for editing once the list is loaded, and
+  // ?open=<id> (from Inventario) only opens it.
   const [startEditing, setStartEditing] = useState(false);
   useEffect(() => {
-    if (!edit || opened === edit || !items.length) return;
-    const item = items.find((product) => product.id === edit);
-    if (item) {
-      setOpened(edit);
-      setSequence(items.map(({ id }) => id));
-      setOpenId(edit);
-      setStartEditing(true);
-    }
-  }, [edit, items, opened]);
+    const id = edit || open;
+    if (!id || !items.some((product) => product.id === id)) return;
+    setSequence(items.map((product) => product.id));
+    setOpenId(id);
+    setStartEditing(Boolean(edit));
+    // Used once: the same link pressed again later opens it again.
+    router.setParams({ edit: undefined, open: undefined });
+  }, [edit, open, items]);
 
   // Si el sidebar (u otra pantalla) navega con ?q=, aplica ese texto.
   useEffect(() => {
@@ -213,8 +231,13 @@ export default function ProductsScreen() {
   }, [q]);
 
   const matches = useMemo(
-    () => searchProducts(filterProducts(items, filters, { stock, prices, sales }), query),
-    [items, filters, stock, prices, sales, query],
+    () =>
+      sortProducts(
+        searchProducts(filterProducts(items, filters, { stock, prices, sales }), query),
+        sort,
+        { stock, prices },
+      ),
+    [items, filters, stock, prices, sales, query, sort],
   );
   const { categories, kinds, options } = useMemo(() => {
     const found = categoryChoices(items);
@@ -237,14 +260,16 @@ export default function ProductsScreen() {
   })).filter(({ count, value }) => count || value === filters.stock);
   const extraFilters = Number(!!filters.option) + Number(!!filters.stock);
   const filtered = Boolean(query.trim()) || Object.values(filters).some(Boolean);
-  const hasFilters = options.length > 0 || stockChoices.length > 0;
+  const hasFilters = items.length > 1;
   function clearFilters() {
     setQuery("");
     setStatusFilter("all");
     setFilters(NO_FILTERS);
   }
   const visibleItems = matches.filter(
-    (item) => statusFilter === "all" || item.status?.toLowerCase() === statusFilter,
+    (item) =>
+      (statusFilter === "archived") === isArchived(item) &&
+      (["all", "archived"].includes(statusFilter) || item.status?.toLowerCase() === statusFilter),
   );
   const openItem = items.find((item) => item.id === openId) ?? null;
   const openItems = openItem
@@ -272,27 +297,58 @@ export default function ProductsScreen() {
         ? current
         : current.includes(id)
           ? current.filter((other) => other !== id)
-          : current.length < MAX_SELECTION
+          : purpose === "change" || current.length < MAX_SELECTION
             ? [...current, id]
             : current,
     );
   }
+  function choose(next: "share" | "change") {
+    setPurpose(next);
+    setMarked([]);
+  }
+  async function exportCatalog() {
+    setActionsOpen(false);
+    setExporting(true);
+    setError("");
+    try {
+      const catalog = await loadStoreCatalog(request);
+      await deliverCsv(
+        exportCsv(catalog.products, catalog.offers),
+        `catalogo-${new Date().toISOString().slice(0, 10)}.csv`,
+      );
+    } catch (cause) {
+      setError(explainError(cause, "No se pudo exportar el catálogo."));
+    } finally {
+      setExporting(false);
+    }
+  }
+  const visibleIds = visibleItems.map(({ id }) => id);
+  const allMarked = visibleIds.length > 0 && visibleIds.every((id) => marked?.includes(id));
   const shareBar = marked ? (
     <View style={styles.shareBar}>
       <Text accessibilityLiveRegion="polite" style={styles.shareCount}>
-        {marked.length === MAX_SELECTION
+        {purpose === "share" && marked.length === MAX_SELECTION
           ? `${MAX_SELECTION} marcados, el máximo`
           : marked.length === 1
             ? "1 marcado"
             : `${marked.length} marcados`}
       </Text>
       <Button title="Cancelar" variant="secondary" onPress={() => setMarked(null)} />
-      <Button
-        icon="share"
-        title="Compartir"
-        disabled={!chosen.length}
-        onPress={() => setSharing(true)}
-      />
+      {purpose === "share" ? (
+        <Button
+          icon="share"
+          title="Compartir"
+          disabled={!chosen.length}
+          onPress={() => setSharing(true)}
+        />
+      ) : (
+        <Button
+          icon="edit"
+          title="Cambiar"
+          disabled={!marked.length}
+          onPress={() => setChanging(true)}
+        />
+      )}
     </View>
   ) : null;
 
@@ -323,7 +379,10 @@ export default function ProductsScreen() {
         <OperationSummary
           store={seller?.name}
           scope={filtered ? "Resultados" : "Productos cargados"}
-          states={matches.map((item) => item.status?.toLowerCase())}
+          states={matches.map((item) =>
+            isArchived(item) ? "archived" : item.status?.toLowerCase(),
+          )}
+          apart="archived"
           options={STATUS_FILTERS}
           value={statusFilter}
           onChange={setStatusFilter}
@@ -365,6 +424,16 @@ export default function ProductsScreen() {
               style={styles.importButton}
             />
           ) : null}
+          {canExport && items.length ? (
+            <Button
+              icon="arrowDown"
+              variant="secondary"
+              title="Exportar catálogo"
+              loading={exporting}
+              onPress={() => void exportCatalog()}
+              style={styles.importButton}
+            />
+          ) : null}
         </View>
       ) : null}
       {items.length || ((canImport || canBring || canUsePhotos) && !isWideWeb) ? (
@@ -382,7 +451,9 @@ export default function ProductsScreen() {
             {hasFilters ? (
               <Pressable
                 accessibilityRole="button"
-                accessibilityLabel={extraFilters ? `Filtros, ${extraFilters} en uso` : "Filtros"}
+                accessibilityLabel={
+                  extraFilters ? `Filtros y orden, ${extraFilters} en uso` : "Filtros y orden"
+                }
                 accessibilityState={{ expanded: filtersOpen }}
                 onPress={() => setFiltersOpen(true)}
                 style={[styles.actionMenu, extraFilters > 0 && { borderColor: theme.action }]}
@@ -391,7 +462,8 @@ export default function ProductsScreen() {
                 {extraFilters ? <Text style={styles.actionLabel}>{extraFilters}</Text> : null}
               </Pressable>
             ) : null}
-            {(canImport || canBring || canUsePhotos) && !isWideWeb ? (
+            {(canImport || canBring || canUsePhotos || (canExport && items.length > 0)) &&
+            !isWideWeb ? (
               <Pressable
                 accessibilityRole="button"
                 accessibilityLabel="Acciones del catálogo"
@@ -429,7 +501,7 @@ export default function ProductsScreen() {
       <BottomSheet
         visible={filtersOpen}
         onClose={() => setFiltersOpen(false)}
-        title="Filtros"
+        title="Filtros y orden"
         footer={
           <Button
             title={
@@ -440,6 +512,16 @@ export default function ProductsScreen() {
           />
         }
       >
+        <View style={styles.filterGroup}>
+          <Text style={styles.filterTitle}>Ordenar</Text>
+          <PillGroup
+            wrap
+            accessibilityLabel="Ordenar"
+            value={sort}
+            onChange={setSort}
+            options={PRODUCT_SORTS}
+          />
+        </View>
         {stockChoices.length ? (
           <View style={styles.filterGroup}>
             <Text style={styles.filterTitle}>Existencias y precio</Text>
@@ -474,7 +556,7 @@ export default function ProductsScreen() {
           />
         ) : null}
       </BottomSheet>
-      {canImport || canBring || canUsePhotos ? (
+      {canImport || canBring || canUsePhotos || canExport ? (
         <BottomSheet
           visible={actionsOpen}
           onClose={() => setActionsOpen(false)}
@@ -513,24 +595,63 @@ export default function ProductsScreen() {
               }}
             />
           ) : null}
+          {canExport && items.length ? (
+            <Button
+              icon="arrowDown"
+              variant="secondary"
+              title="Exportar catálogo"
+              loading={exporting}
+              onPress={() => void exportCatalog()}
+            />
+          ) : null}
         </BottomSheet>
       ) : null}
       {items.some(shareable) && !marked ? (
         <Pressable
           accessibilityRole="button"
-          onPress={() => setMarked([])}
+          onPress={() => choose("share")}
           style={styles.shareEntry}
         >
           <Icon name="share" size={18} color={theme.action} />
           <Text style={styles.actionLabel}>Compartir fotos con precio o un enlace</Text>
         </Pressable>
       ) : null}
+      {canEdit && items.length > 1 && !marked ? (
+        <Pressable
+          accessibilityRole="button"
+          onPress={() => choose("change")}
+          style={styles.shareEntry}
+        >
+          <Icon name="edit" size={18} color={theme.action} />
+          <Text style={styles.actionLabel}>Cambiar varios a la vez</Text>
+        </Pressable>
+      ) : null}
       {marked ? (
         <View style={styles.toolbar}>
           <Text style={styles.readOnlyNote}>
-            Marca los productos que quieres compartir. Solo se pueden marcar los publicados con
-            precio.
+            {purpose === "share"
+              ? "Marca los productos que quieres compartir. Solo se pueden marcar los publicados con precio."
+              : "Marca los productos para cambiarles el precio, la categoría o su estado."}
           </Text>
+          {purpose === "change" && visibleIds.length ? (
+            <Pressable
+              accessibilityRole="button"
+              onPress={() =>
+                setMarked(
+                  allMarked
+                    ? marked.filter((id) => !visibleIds.includes(id))
+                    : [...new Set([...marked, ...visibleIds])],
+                )
+              }
+              style={styles.shareEntry}
+            >
+              <Text style={styles.actionLabel}>
+                {allMarked
+                  ? "Quitar todas las marcas"
+                  : `Marcar los ${visibleIds.length} de la lista`}
+              </Text>
+            </Pressable>
+          ) : null}
           {isWideWeb ? shareBar : null}
         </View>
       ) : null}
@@ -549,7 +670,7 @@ export default function ProductsScreen() {
             const left = stock.get(item.id);
             const reducedLabel = sales.get(item.id);
             const selected = marked?.includes(item.id) ?? false;
-            const blocked = Boolean(marked) && !shareable(item);
+            const blocked = Boolean(marked) && purpose === "share" && !shareable(item);
             return (
               <Reveal key={item.id} id={`product-${item.id}`} index={index}>
                 <Card
@@ -562,7 +683,9 @@ export default function ProductsScreen() {
                   accessibilityLabel={[
                     item.title ?? "Producto",
                     !marked
-                      ? productStatusLabel(item.status)
+                      ? isArchived(item)
+                        ? "Archivado"
+                        : productStatusLabel(item.status)
                       : blocked
                         ? "no se puede compartir"
                         : selected
@@ -622,8 +745,12 @@ export default function ProductsScreen() {
                       </View>
                       <View style={styles.badges}>
                         <StatusBadge
-                          label={productStatusLabel(item.status)}
-                          tone={STATUS_TONE[(item.status ?? "").toLowerCase()] ?? "neutral"}
+                          label={isArchived(item) ? "Archivado" : productStatusLabel(item.status)}
+                          tone={
+                            isArchived(item)
+                              ? "neutral"
+                              : (STATUS_TONE[(item.status ?? "").toLowerCase()] ?? "neutral")
+                          }
                         />
                         {reducedLabel ? (
                           <StatusBadge label={reducedLabel} tone="warning" icon="tag" />
@@ -651,6 +778,22 @@ export default function ProductsScreen() {
       ) : null}
       {sharing && chosen.length ? (
         <ShareProducts products={chosen} onClose={() => setSharing(false)} />
+      ) : null}
+      {changing && marked ? (
+        <ProductBatch
+          products={items
+            .filter(({ id }) => marked.includes(id))
+            .map((item) => ({ ...item, archived: isArchived(item) }))}
+          offers={offers}
+          onSale={new Set(sales.keys())}
+          canSell={hasPermission(member, "offers", "edit")}
+          canManage={canManageProducts && managesStore(member)}
+          onClose={() => {
+            setChanging(false);
+            setMarked(null);
+          }}
+          onApplied={() => void load()}
+        />
       ) : null}
       {openItem ? (
         <ProductSheet

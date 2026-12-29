@@ -1,4 +1,4 @@
-import { explainError } from "@agestyles/api-client/error-cause";
+import { apiMessage, explainError } from "@agestyles/api-client/error-cause";
 import { useState } from "react";
 import { Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { router } from "expo-router";
@@ -6,31 +6,23 @@ import { useBusiness } from "../context/business-context";
 import { hasPermission, Row, Section } from "../components/operation-list";
 import { useBusinessTheme } from "../hooks/use-business-theme";
 import { useResponsive } from "../hooks/use-responsive";
-import { parseCatalogCsv, type CatalogCsvRow } from "../lib/catalog-csv";
-import { loadOfferSkus, withOfferSkus } from "../lib/offer-skus";
-import { downloadText } from "../lib/spreadsheet";
+import {
+  createBody,
+  CSV_TEMPLATE,
+  exportCsv,
+  parseStoreCsv,
+  planImport,
+  type CsvPlan,
+} from "../lib/catalog-csv-store";
+import { activeValues, ATTRIBUTE_FIELDS, isSizeAttribute, type Attribute } from "../lib/codifiers";
+import { deliverCsv, MOVEMENT_PATH, movementErrorMessage } from "../lib/inventory-movements";
+import { newAttemptId } from "../hooks/use-attempt";
+import type { VariantSale } from "../lib/product-edit";
+import { stockChanges } from "../lib/stock-edit";
+import { loadStoreCatalog } from "../lib/store-catalog";
 import { managesStore } from "../lib/sections";
 import { pickSpreadsheet } from "../lib/spreadsheet-file";
 import { usePlan } from "../hooks/use-plan";
-
-type SellerVariant = { id: string; title?: string; sku?: string | null };
-type SellerProduct = {
-  id: string;
-  title?: string;
-  description?: string | null;
-  variants?: SellerVariant[];
-};
-type CatalogResponse = { products?: SellerProduct[]; count?: number; limit?: number };
-type PreviewRow = {
-  row: CatalogCsvRow;
-  action: "crear" | "actualizar";
-  product?: SellerProduct;
-  variant?: SellerVariant;
-  error?: string;
-};
-
-const CSV_TEMPLATE =
-  "sku;titulo;descripcion;variante\nCAMISA-001;Camisa AgeStyles;Camisa de algodón;Talla M";
 
 export default function CatalogImportScreen() {
   const theme = useBusinessTheme();
@@ -41,38 +33,44 @@ export default function CatalogImportScreen() {
   // The import runs in the app, so the plan is checked here; each product it creates is still
   // counted against the plan's product limit by the API (AG-82).
   const canEdit = hasPermission(member, "products", "edit") && plan.has("catalog_import");
-  const canPublish = hasPermission(member, "products", "manage");
+  const canPublish = managesStore(member) && hasPermission(member, "products", "manage");
+  const canPrice = hasPermission(member, "offers", "edit");
+  const canStock = hasPermission(member, "inventory_items", "edit");
   const [csvText, setCsvText] = useState("");
-  const [previewRows, setPreviewRows] = useState<PreviewRow[]>([]);
+  const [plans, setPlans] = useState<CsvPlan[]>([]);
+  const [sizeLists, setSizeLists] = useState<Attribute[]>([]);
+  const [colorName, setColorName] = useState("Color");
+  const [ignored, setIgnored] = useState<string[]>([]);
+  const [exporting, setExporting] = useState(false);
   const [validationErrors, setValidationErrors] = useState<string[]>([]);
   const [previewing, setPreviewing] = useState(false);
   const [applying, setApplying] = useState(false);
-  const [results, setResults] = useState<string[]>([]);
+  const [results, setResults] = useState<{ text: string; failed: boolean }[]>([]);
   const [error, setError] = useState("");
   const [fileName, setFileName] = useState("");
 
-  async function loadSellerProducts(): Promise<SellerProduct[]> {
-    const products: SellerProduct[] = [];
-    let offset = 0;
-    const limit = 100;
-    let count = 0;
-    do {
-      const page = await request<CatalogResponse>(
-        `/vendor/products?offset=${offset}&limit=${limit}&fields=id,title,description,variants.id,variants.title,variants.sku`,
+  function clear() {
+    setPlans([]);
+    setIgnored([]);
+    setValidationErrors([]);
+    setResults([]);
+    setError("");
+  }
+
+  async function exportCatalog() {
+    setExporting(true);
+    setError("");
+    try {
+      const { products, offers } = await loadStoreCatalog(request);
+      await deliverCsv(
+        exportCsv(products, offers),
+        `catalogo-${new Date().toISOString().slice(0, 10)}.csv`,
       );
-      products.push(...(page.products ?? []));
-      count = page.count ?? products.length;
-      if (!page.products?.length) break;
-      offset += page.products.length;
-    } while (offset < count && offset < 5000);
-    // Variants have no SKU in production; match by the offer SKU instead (AG-29).
-    const skus = seller
-      ? await loadOfferSkus(request, seller.id).catch(() => new Map())
-      : new Map();
-    return products.map((product) => ({
-      ...product,
-      variants: withOfferSkus(product.variants, skus),
-    }));
+    } catch (cause) {
+      setError(explainError(cause, "No se pudo exportar el catálogo."));
+    } finally {
+      setExporting(false);
+    }
   }
 
   async function chooseFile() {
@@ -80,10 +78,8 @@ export default function CatalogImportScreen() {
     try {
       const picked = await pickSpreadsheet();
       if (!picked) return;
+      clear();
       setCsvText(picked.text);
-      setPreviewRows([]);
-      setValidationErrors([]);
-      setResults([]);
       setFileName(picked.name);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "No se pudo leer el archivo.");
@@ -91,170 +87,150 @@ export default function CatalogImportScreen() {
   }
 
   async function createPreview() {
-    setError("");
-    setResults([]);
-    setPreviewRows([]);
-    const parsed = parseCatalogCsv(csvText);
+    clear();
+    const parsed = parseStoreCsv(csvText);
+    setIgnored(parsed.ignored);
     setValidationErrors(parsed.errors);
     if (parsed.errors.length) return;
-    if (!seller) {
-      setError("Selecciona primero una tienda.");
-      return;
-    }
-    if (parsed.rows.length > 200) {
-      setValidationErrors(["El archivo supera el máximo de 200 filas por importación."]);
-      return;
-    }
-
+    if (!seller) return setError("Selecciona primero una tienda.");
     setPreviewing(true);
     try {
-      const products = await loadSellerProducts();
-      const seenProducts = new Set<string>();
-      const rows = parsed.rows.map<PreviewRow>((row) => {
-        let product: SellerProduct | undefined;
-        let variant: SellerVariant | undefined;
-        if (row.productId) {
-          product = products.find((candidate) => candidate.id === row.productId);
-          if (!product) {
-            return {
-              row,
-              action: "actualizar",
-              error: "El product_id no pertenece a esta tienda o no existe.",
-            };
-          }
-          if (row.sku) {
-            const matches =
-              product.variants?.filter(
-                (candidate) =>
-                  candidate.sku?.toLocaleLowerCase("es-ES") === row.sku.toLocaleLowerCase("es-ES"),
-              ) ?? [];
-            if (matches.length !== 1) {
-              return {
-                row,
-                action: "actualizar",
-                product,
-                error: "El SKU no pertenece al product_id indicado.",
-              };
-            }
-            variant = matches[0];
-          }
-        } else {
-          const matches = products.flatMap((candidate) =>
-            (candidate.variants ?? [])
-              .filter(
-                (item) =>
-                  item.sku?.toLocaleLowerCase("es-ES") === row.sku.toLocaleLowerCase("es-ES"),
-              )
-              .map((item) => ({ product: candidate, variant: item })),
-          );
-          if (matches.length > 1) {
-            return {
-              row,
-              action: "actualizar",
-              error: "El SKU aparece en más de un producto; identifica el product_id.",
-            };
-          }
-          if (matches.length === 1) {
-            product = matches[0].product;
-            variant = matches[0].variant;
-          }
-        }
-
-        if (!product && !row.title.trim()) {
-          return {
-            row,
-            action: "crear",
-            error: "Para crear un producto, el título es obligatorio.",
-          };
-        }
-        if (product && seenProducts.has(product.id)) {
-          return {
-            row,
-            action: "actualizar",
-            product,
-            variant,
-            error: "El producto aparece en más de una fila; usa una sola fila por producto.",
-          };
-        }
-        if (product) seenProducts.add(product.id);
-        return { row, action: product ? "actualizar" : "crear", product, variant };
+      const [catalog, { product_attributes: attributes = [] }, palette] = await Promise.all([
+        loadStoreCatalog(request),
+        request<{ product_attributes?: Attribute[] }>(
+          `/vendor/product-attributes?limit=200&fields=${ATTRIBUTE_FIELDS}`,
+        ),
+        request<{ name: string; colors: string[] }>("/vendor/agestyles/colors"),
+      ]);
+      const lists = attributes.filter((list) => isSizeAttribute(list) && list.is_active !== false);
+      const { plans: found, errors } = planImport(parsed.rows, {
+        ...catalog,
+        sizeLists: lists.map((list) => ({
+          id: list.id,
+          name: list.name,
+          values: activeValues(list).map(({ name }) => name),
+        })),
+        colors: palette.colors,
+        canPrice,
+        canStock,
       });
-      setPreviewRows(rows);
-      setValidationErrors(
-        rows
-          .filter((entry) => entry.error)
-          .map((entry) => `Fila ${entry.row.rowNumber}: ${entry.error}`),
-      );
+      setSizeLists(lists);
+      setColorName(palette.name);
+      setPlans(found);
+      setValidationErrors(errors);
     } catch (cause) {
-      setError(explainError(cause, "No se pudo consultar el catálogo de esta tienda."));
+      setError(
+        explainError(
+          cause,
+          "No se pudieron leer los productos y los SKU de tu tienda. No se ha importado nada.",
+        ),
+      );
     } finally {
       setPreviewing(false);
     }
   }
 
+  /** Units typed in the file for variants with inventory, as movements like any other count. */
+  async function applyStock(plan: Extract<CsvPlan, { kind: "update" }>) {
+    if (!plan.stock.length) return;
+    const { sale } = await request<{ sale: VariantSale[] | null }>(
+      `/vendor/agestyles/products/${plan.id}/changes`,
+    );
+    const rows = (sale ?? []).filter((row) =>
+      plan.stock.some(({ variant_id }) => variant_id === row.variant_id),
+    );
+    if (rows.length < plan.stock.length || rows.some((row) => !row.stock_at))
+      throw Object.assign(new Error(), {
+        shown: "las existencias se cambian en Inventario: esta tienda tiene varios almacenes.",
+      });
+    const drafts = Object.fromEntries(
+      plan.stock.map(({ variant_id, units }) => [variant_id, String(units)]),
+    );
+    for (const { variant_id: _, ...movement } of stockChanges(rows, drafts))
+      await request(MOVEMENT_PATH, "POST", {
+        ...movement,
+        reason: "Importación del catálogo",
+        request_id: newAttemptId(),
+      }).catch((cause) => {
+        throw Object.assign(new Error(), {
+          shown: movementErrorMessage(cause, "no se pudieron guardar las existencias."),
+        });
+      });
+  }
+
+  async function applyPlan(plan: CsvPlan): Promise<string> {
+    if (plan.kind === "create") {
+      const list = sizeLists.find(({ id }) => id === plan.sizeListId);
+      const attributes = list
+        ? [
+            {
+              id: list.id,
+              value_ids: activeValues(list).flatMap(({ id, name }) =>
+                plan.sizes.includes(name) ? [id] : [],
+              ),
+            },
+          ]
+        : [];
+      const body = { ...createBody(plan, colorName), ...(attributes.length ? { attributes } : {}) };
+      const create = () =>
+        request<{ product: { status: string }; pending_sales?: number }>(
+          "/vendor/agestyles/products",
+          "POST",
+          body,
+        );
+      const { product, pending_sales = 0 } = await create();
+      let left = pending_sales;
+      while (left) {
+        const next = (await create()).pending_sales ?? 0;
+        if (next >= left) throw new Error("prices do not advance");
+        left = next;
+      }
+      return product.status === "published" ? "ficha publicada." : "ficha enviada a revisión.";
+    }
+    if (!plan.changes.length) return "sin cambios.";
+    let status: string | null = null;
+    if (Object.keys(plan.body).length)
+      status = (
+        await request<{ status: string | null }>(
+          `/vendor/agestyles/products/${plan.id}/changes`,
+          "POST",
+          plan.body,
+        )
+      ).status;
+    await applyStock(plan);
+    return status === "pending" ? "corrección enviada a revisión." : "corregido.";
+  }
+
   async function applyImport() {
-    if (!canEdit || !previewRows.length || validationErrors.length || applying) return;
+    if (!canEdit || !plans.length || validationErrors.length || applying) return;
     setApplying(true);
     setError("");
     setResults([]);
-    const nextResults: string[] = [];
-    for (const entry of previewRows) {
-      const { row, product, variant } = entry;
+    const done: typeof results = [];
+    for (const plan of plans) {
+      const where = `${plan.title}: `;
       try {
-        if (!product) {
-          const { product: created } = await request<{ product: { status: string } }>(
-            "/vendor/agestyles/products",
-            "POST",
-            {
-              title: row.title.trim(),
-              ...(row.description ? { description: row.description } : {}),
-              variants: [{ title: row.variantTitle.trim() || "Única", sku: row.sku.trim() }],
-            },
-          );
-          nextResults.push(
-            created.status === "published"
-              ? `Fila ${row.rowNumber}: ficha publicada. Completa el precio y las existencias.`
-              : `Fila ${row.rowNumber}: ficha enviada a revisión.`,
-          );
-          continue;
+        done.push({ text: where + (await applyPlan(plan)), failed: false });
+      } catch (cause) {
+        const reason = (cause as { shown?: string }).shown ?? apiMessage(cause);
+        done.push({
+          text: where + (reason ?? explainError(cause, "no se pudo guardar.")),
+          failed: true,
+        });
+        // The plan's limit, the role or a missing contact stop all the others too.
+        if (reason && /^Tu plan|WhatsApp|^Tu rol/.test(reason)) {
+          setError(`${reason} El resto del archivo no se ha importado.`);
+          break;
         }
-
-        const productUpdate: { title?: string; description?: string } = {};
-        const title = row.title.trim();
-        if (title && title !== product.title) productUpdate.title = title;
-        if (row.description && row.description !== (product.description ?? "")) {
-          productUpdate.description = row.description;
-        }
-        let changed = false;
-        if (Object.keys(productUpdate).length) {
-          await request(`/vendor/products/${product.id}`, "POST", productUpdate);
-          changed = true;
-        }
-        if (
-          variant &&
-          row.variantTitle.trim() &&
-          row.variantTitle.trim() !== (variant.title ?? "")
-        ) {
-          await request(`/vendor/products/${product.id}/variants/${variant.id}`, "POST", {
-            title: row.variantTitle.trim(),
-          });
-          changed = true;
-        }
-        nextResults.push(
-          changed
-            ? `Fila ${row.rowNumber}: corrección enviada a revisión.`
-            : `Fila ${row.rowNumber}: sin cambios; los datos ya coinciden.`,
-        );
-      } catch {
-        nextResults.push(
-          `Fila ${row.rowNumber}: no se pudo procesar. Revisa si alguna corrección quedó enviada a revisión.`,
-        );
       }
-      setResults([...nextResults]);
+      setResults([...done]);
     }
-    setResults(nextResults);
+    setResults([...done]);
     setApplying(false);
   }
+
+  const pending = plans.filter((plan) => plan.kind === "create" || plan.changes.length);
+  const failed = results.filter((result) => result.failed).length;
 
   return (
     <ScrollView style={styles.page} contentContainerStyle={styles.content}>
@@ -269,7 +245,7 @@ export default function CatalogImportScreen() {
       ) : null}
       <Text style={styles.subtitle}>
         Elige tu archivo de Excel (.xlsx) o CSV, o pega las filas copiadas de tu hoja de cálculo.
-        Usa una fila por producto; cada alta debe incluir un SKU único.
+        Usa una fila por cada talla o color; las filas con el mismo título son un producto.
       </Text>
 
       {!plan.has("catalog_import") ? (
@@ -296,9 +272,9 @@ export default function CatalogImportScreen() {
       ) : null}
       <Section icon="list" title="Formato de columnas">
         <Text style={[styles.body, styles.pad]}>
-          Obligatorias: sku y titulo para altas. Opcionales: product_id, descripcion y variante. Se
-          aceptan comas, punto y coma o tabuladores; los valores entre comillas pueden contener
-          separadores y saltos de línea.
+          Para crear hace falta el título. Para corregir, el SKU o el product_id. El resto es
+          opcional: descripcion, talla, color, variante, precio (en USD) y existencias. Una celda
+          vacía no cambia nada.
         </Text>
         <Text selectable style={styles.template}>
           {CSV_TEMPLATE}
@@ -314,25 +290,31 @@ export default function CatalogImportScreen() {
           >
             <Text style={styles.buttonText}>Elegir archivo de Excel o CSV</Text>
           </Pressable>
-          {Platform.OS === "web" ? (
-            <Pressable
-              onPress={() => downloadText("plantilla-catalogo.csv", CSV_TEMPLATE)}
-              accessibilityRole="button"
-            >
-              <Text style={styles.link}>Descargar la plantilla</Text>
-            </Pressable>
-          ) : null}
+          <Pressable
+            onPress={() => void deliverCsv(CSV_TEMPLATE, "plantilla-catalogo.csv")}
+            accessibilityRole="button"
+            style={styles.linkRow}
+          >
+            <Text style={styles.link}>Descargar la plantilla</Text>
+          </Pressable>
+          <Pressable
+            onPress={() => void exportCatalog()}
+            disabled={exporting}
+            accessibilityRole="button"
+            style={styles.linkRow}
+          >
+            <Text style={styles.link}>
+              {exporting ? "Preparando el archivo…" : "Exportar mi catálogo con estas columnas"}
+            </Text>
+          </Pressable>
           {fileName ? <Text style={styles.body}>Archivo: {fileName}</Text> : null}
         </View>
         <TextInput
           accessibilityLabel="Contenido del catálogo CSV"
           value={csvText}
           onChangeText={(value) => {
+            clear();
             setCsvText(value);
-            setPreviewRows([]);
-            setValidationErrors([]);
-            setResults([]);
-            setError("");
           }}
           multiline
           editable={canEdit && !applying}
@@ -372,43 +354,93 @@ export default function CatalogImportScreen() {
           ))}
         </Section>
       ) : null}
-      {previewRows.length ? (
-        <Section title={`Vista previa · ${previewRows.length} filas`}>
-          {previewRows.map((entry) => (
-            <View key={entry.row.rowNumber} style={styles.previewRow}>
-              <Text style={styles.rowTitle}>
-                {entry.action === "crear" ? "Nueva ficha" : "Corrección"} ·{" "}
-                {entry.row.title || entry.product?.title || entry.row.sku}
+      {ignored.length ? (
+        <Text accessibilityRole="alert" style={styles.warning}>
+          No se usarán estas columnas: {ignored.join(", ")}.
+        </Text>
+      ) : null}
+      {plans.length ? (
+        <Section
+          title={`Vista previa · ${plans.length === 1 ? "1 producto" : `${plans.length} productos`}`}
+        >
+          <View style={styles.preview}>
+            {plans.map((plan) => (
+              <View key={`${plan.kind}-${plan.rows[0]}`} style={styles.previewRow}>
+                <Text style={styles.rowTitle}>
+                  {plan.kind === "create"
+                    ? "Nuevo"
+                    : plan.changes.length
+                      ? "Corrección"
+                      : "Sin cambios"}{" "}
+                  · {plan.title}
+                </Text>
+                {plan.kind === "create" ? (
+                  plan.variants.map((variant) => (
+                    <Text key={variant.title} style={styles.body}>
+                      {[
+                        variant.title,
+                        variant.price === null
+                          ? "sin precio"
+                          : `${String(variant.price).replace(".", ",")} USD`,
+                        variant.stock ? `${variant.stock} en existencias` : null,
+                      ]
+                        .filter(Boolean)
+                        .join(" · ")}
+                    </Text>
+                  ))
+                ) : plan.changes.length ? (
+                  <Text style={styles.body}>{plan.changes.join(" · ")}</Text>
+                ) : null}
+              </View>
+            ))}
+            <Text style={styles.note}>
+              {canPublish
+                ? "Los productos nuevos se publican en tu tienda y las correcciones se aplican al momento."
+                : "Los productos nuevos y las correcciones de lo publicado se envían a revisión."}
+              {canPrice ? "" : " Tu rol no permite cambiar precios ni poner existencias iniciales."}
+              {canStock ? "" : " Tu rol no permite cambiar existencias."}
+            </Text>
+            <Pressable
+              onPress={() => void applyImport()}
+              disabled={!canEdit || !!validationErrors.length || applying || !pending.length}
+              accessibilityRole="button"
+              style={[
+                styles.button,
+                (validationErrors.length > 0 || applying || !pending.length) && styles.disabled,
+              ]}
+            >
+              <Text style={styles.buttonText}>
+                {applying
+                  ? `Importando ${Math.min(results.length + 1, plans.length)} de ${plans.length}…`
+                  : pending.length
+                    ? "Importar"
+                    : "No hay nada que cambiar"}
               </Text>
-              <Text style={styles.body}>
-                Fila {entry.row.rowNumber} · SKU {entry.row.sku || "sin indicar"}
-              </Text>
-              {entry.error ? <Text style={styles.error}>{entry.error}</Text> : null}
-            </View>
-          ))}
-          <Text style={styles.note}>
-            {canPublish
-              ? "Las altas se publican en tu tienda y las correcciones se envían a revisión."
-              : "Las altas y correcciones se envían a revisión."}{" "}
-            Completa el precio y las existencias en Productos para empezar a vender.
-          </Text>
-          <Pressable
-            onPress={() => void applyImport()}
-            disabled={!canEdit || !!validationErrors.length || applying}
-            accessibilityRole="button"
-            style={[styles.button, (validationErrors.length > 0 || applying) && styles.disabled]}
-          >
-            <Text style={styles.buttonText}>{applying ? "Importando…" : "Importar filas"}</Text>
-          </Pressable>
+            </Pressable>
+          </View>
         </Section>
       ) : null}
       {results.length ? (
-        <Section title="Resultado de importación">
-          {results.map((result) => (
-            <Text key={result} style={styles.body}>
-              {result}
-            </Text>
-          ))}
+        <Section
+          title={
+            failed && !applying
+              ? `Resultado · ${failed === 1 ? "1 producto sin guardar" : `${failed} productos sin guardar`}`
+              : "Resultado"
+          }
+        >
+          <View style={styles.preview}>
+            {results.map((result, index) => (
+              <Text key={index} style={result.failed ? styles.error : styles.body}>
+                {result.text}
+              </Text>
+            ))}
+            {failed && !applying ? (
+              <Text style={styles.note}>
+                Corrige lo que falla y vuelve a importar el mismo archivo: lo ya guardado no se
+                repite.
+              </Text>
+            ) : null}
+          </View>
         </Section>
       ) : null}
     </ScrollView>
@@ -452,6 +484,9 @@ const createStyles = (theme: ReturnType<typeof useBusinessTheme>) =>
     },
     buttonText: { color: theme.onAction, fontSize: 15, fontWeight: "700" },
     disabled: { opacity: 0.45 },
+    preview: { padding: 14, gap: 6 },
+    linkRow: { minHeight: 44, justifyContent: "center" },
+    warning: { color: theme.warning, fontSize: 14, lineHeight: 20 },
     previewRow: {
       borderBottomColor: theme.border,
       borderBottomWidth: StyleSheet.hairlineWidth,

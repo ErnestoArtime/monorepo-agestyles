@@ -152,3 +152,37 @@ export function filterProducts(
       (!stock || inStockFilter(item, stock, facts)),
   );
 }
+
+/** Kept with its history but out of the list (AG-249). */
+export const isArchived = (item: SellerProduct) =>
+  Boolean(item.metadata?.agestyles_archived_at) && item.status?.toLowerCase() === "draft";
+
+export type ProductSort = "new" | "name" | "price" | "stock";
+export const PRODUCT_SORTS: { value: ProductSort; label: string }[] = [
+  { value: "new", label: "Más nuevos" },
+  { value: "name", label: "Nombre" },
+  { value: "price", label: "Precio, de menor a mayor" },
+  { value: "stock", label: "Menos unidades" },
+];
+
+/** What has no price or units goes last. */
+export function sortProducts(
+  items: SellerProduct[],
+  sort: ProductSort,
+  facts: {
+    stock: ReadonlyMap<string, number>;
+    prices: ReadonlyMap<string, { amount: number }>;
+  },
+) {
+  const byName = (a: SellerProduct, b: SellerProduct) =>
+    (a.title ?? "").localeCompare(b.title ?? "", "es", { numeric: true });
+  const rank = (item: SellerProduct) =>
+    (sort === "price" ? facts.prices.get(item.id)?.amount : facts.stock.get(item.id)) ?? Infinity;
+  return [...items].sort((a, b) => {
+    if (sort === "new")
+      return (b.created_at ?? "").localeCompare(a.created_at ?? "") || byName(a, b);
+    if (sort === "name") return byName(a, b);
+    const [left, right] = [rank(a), rank(b)];
+    return left === right ? byName(a, b) : left - right;
+  });
+}

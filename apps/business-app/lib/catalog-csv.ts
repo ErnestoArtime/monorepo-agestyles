@@ -1,18 +1,11 @@
-export type CatalogCsvRow = {
+type CatalogCsvRow = {
   rowNumber: number;
-  productId: string;
   sku: string;
   title: string;
   description: string;
   variantTitle: string;
-  /** Only read when preparing a store (AG-223). */
   price: string;
   stock: string;
-};
-
-export type CatalogCsvParseResult = {
-  rows: CatalogCsvRow[];
-  errors: string[];
 };
 
 function detectDelimiter(header: string): string {
@@ -87,17 +80,6 @@ function normalizedHeader(value: string): string {
 }
 
 type Column = keyof Omit<CatalogCsvRow, "rowNumber">;
-const ALIASES: Record<string, Column> = {
-  product_id: "productId",
-  id_producto: "productId",
-  sku: "sku",
-  titulo: "title",
-  title: "title",
-  descripcion: "description",
-  description: "description",
-  variante: "variantTitle",
-  variant_title: "variantTitle",
-};
 /** The names stores give to the columns of their own lists. */
 const PREPARE_ALIASES: Record<string, Column> = {
   sku: "sku",
@@ -118,51 +100,46 @@ const PREPARE_ALIASES: Record<string, Column> = {
   stock: "stock",
 };
 
-/**
- * `prepare`: a store's list read by the administration (AG-223). It needs a name, not a SKU, and
- * may bring price and stock.
- */
-export function parseCatalogCsv(input: string, prepare = false): CatalogCsvParseResult {
+export type CsvTable = {
+  headers: string[];
+  /** The headers as they were written, to name them in a message. */
+  titles: string[];
+  records: { values: string[]; lineNumber: number }[];
+};
+
+/** The table of a pasted or chosen file, whatever separates its columns. */
+export function readCsvTable(input: string): CsvTable | { error: string } {
   const source = input.replace(/^\uFEFF/, "").replace(/\r\n?/g, "\n");
   const firstHeader = source.split("\n").find((line) => line.trim().length > 0);
-  if (!firstHeader) return { rows: [], errors: ["Pega el contenido del CSV antes de continuar."] };
-  const delimiter = detectDelimiter(firstHeader);
-  let records: { values: string[]; lineNumber: number }[];
+  if (!firstHeader) return { error: "Pega el contenido del CSV antes de continuar." };
   try {
-    records = parseCsvRecords(source, delimiter);
+    const [head, ...records] = parseCsvRecords(source, detectDelimiter(firstHeader));
+    return { headers: head.values.map(normalizedHeader), titles: head.values, records };
   } catch (error) {
-    return {
-      rows: [],
-      errors: [error instanceof Error ? error.message : "No se pudo leer el CSV."],
-    };
+    return { error: error instanceof Error ? error.message : "No se pudo leer el CSV." };
   }
-  const headers = records[0]?.values.map(normalizedHeader) ?? [];
+}
 
-  const aliases = prepare ? PREPARE_ALIASES : ALIASES;
-  const columns = headers.map((header): Column | undefined => aliases[header]);
+/** A store's list read by the administration (AG-223): it needs a name, not a SKU. */
+function parseCatalogCsv(input: string): { rows: CatalogCsvRow[]; errors: string[] } {
+  const table = readCsvTable(input);
+  if ("error" in table) return { rows: [], errors: [table.error] };
+  const columns = table.headers.map((header): Column | undefined => PREPARE_ALIASES[header]);
   const recognizedHeaders = columns.filter((column): column is Column => Boolean(column));
   if (new Set(recognizedHeaders).size !== recognizedHeaders.length) {
     return { rows: [], errors: ["El CSV contiene encabezados duplicados."] };
   }
-  if (prepare && !columns.includes("title")) {
+  if (!columns.includes("title")) {
     return {
       rows: [],
       errors: ["La primera fila debe llevar los encabezados, con una columna «nombre»."],
-    };
-  }
-  if (!prepare && !columns.includes("sku") && !columns.includes("productId")) {
-    return {
-      rows: [],
-      errors: [
-        "El encabezado debe incluir una columna SKU o product_id para identificar cada producto.",
-      ],
     };
   }
 
   const rows: CatalogCsvRow[] = [];
   const errors: string[] = [];
   const seenKeys = new Set<string>();
-  for (const record of records.slice(1)) {
+  for (const record of table.records) {
     const rowNumber = record.lineNumber;
     const values = record.values;
     if (values.length !== columns.length) {
@@ -174,7 +151,6 @@ export function parseCatalogCsv(input: string, prepare = false): CatalogCsvParse
 
     const row: CatalogCsvRow = {
       rowNumber,
-      productId: "",
       sku: "",
       title: "",
       description: "",
@@ -187,19 +163,13 @@ export function parseCatalogCsv(input: string, prepare = false): CatalogCsvParse
       if (key) row[key] = value;
     });
 
-    if (prepare && !row.title) {
+    if (!row.title) {
       errors.push(`Fila ${rowNumber}: falta el nombre.`);
       continue;
     }
-    if (!prepare && !row.productId && !row.sku) {
-      errors.push(`Fila ${rowNumber}: indica product_id o SKU.`);
-      continue;
-    }
-    const key = row.productId
-      ? `id:${row.productId}`
-      : row.sku
-        ? `sku:${row.sku.toLocaleLowerCase("es-ES")}`
-        : `title:${row.title}|${row.variantTitle}`.toLocaleLowerCase("es-ES");
+    const key = row.sku
+      ? `sku:${row.sku.toLocaleLowerCase("es-ES")}`
+      : `title:${row.title}|${row.variantTitle}`.toLocaleLowerCase("es-ES");
     if (seenKeys.has(key)) {
       errors.push(`Fila ${rowNumber}: el identificador aparece más de una vez en el CSV.`);
       continue;
@@ -255,7 +225,7 @@ export type PrepareRow = {
 
 /** The rows of a store's list ready to create, or what has to be corrected in the file. */
 export function parsePrepareCsv(input: string): { rows: PrepareRow[]; errors: string[] } {
-  const { rows, errors } = parseCatalogCsv(input, true);
+  const { rows, errors } = parseCatalogCsv(input);
   const problems = [...errors];
   const ready = rows.map(({ rowNumber, sku, title, description, variantTitle, ...row }) => {
     const price = parsePrice(row.price);

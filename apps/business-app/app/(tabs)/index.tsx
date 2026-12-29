@@ -192,7 +192,7 @@ export default function OverviewScreen() {
           ? `${threshold === 1 ? "Queda 1 unidad" : `Quedan ${threshold} unidades`} o menos por artículo.`
           : "Sin unidades para vender.",
         icon: "warehouse",
-        action: () => router.push("/(tabs)/inventory"),
+        action: () => router.push(`/(tabs)/inventory${threshold ? "" : "?stock=empty"}`),
       });
     }
     return items;
