@@ -20,7 +20,7 @@ import { AppVersion } from "@agestyles/app-updates";
 // isWideWeb y vendedor/admin); en móvil Negocio usa la tab bar.
 import { NotificationBell, useOptionalNotifications } from "@agestyles/features-notifications";
 import { useThemePreference } from "@agestyles/buyer-experience/context/theme-preference";
-import { Icon } from "@agestyles/icons";
+import { Icon, type IconName } from "@agestyles/icons";
 import { SearchField } from "@agestyles/ui-native";
 import { usePathname, useRouter, type Href } from "expo-router";
 import { useEffect, useMemo, useState } from "react";
@@ -71,6 +71,13 @@ export function WebSidebar({
     if (await mayLeave()) router.push(href as Href);
   };
   const [query, setQuery] = useState("");
+  const [accountOpen, setAccountOpen] = useState(false);
+  const signOut = async () => {
+    onNavigate?.();
+    if (!(await mayLeave()) || !(await confirmLeaving("session"))) return;
+    await logout();
+    router.replace("/entrada" as Href);
+  };
 
   // Atajo web: Ctrl/Cmd+K o "/" enfoca la búsqueda, Esc la suelta.
   // (En React Native no hay ref de foco verificada en SearchField, por
@@ -130,6 +137,53 @@ export function WebSidebar({
     .join(" · ");
   const accountEmail = member?.member?.email ?? admin?.email ?? "";
 
+  // Who is signed in, with the name and the role in full; their options open below (AG-246).
+  const account = (
+    <Pressable
+      onPress={() => {
+        if (collapsed) setCollapsed(false);
+        setAccountOpen(collapsed || !accountOpen);
+      }}
+      accessibilityRole="button"
+      accessibilityState={{ expanded: accountOpen && !collapsed }}
+      accessibilityLabel={`Tu cuenta: ${accountName}, ${accountRole}`}
+      style={({ hovered, pressed }: { hovered?: boolean; pressed: boolean }) => [
+        styles.account,
+        isDrawer && styles.flex,
+        collapsed && styles.accountCollapsed,
+        (hovered || pressed) && { backgroundColor: theme.quietSurface },
+      ]}
+    >
+      <View style={styles.avatar}>
+        <Text style={styles.avatarText}>{accountName.slice(0, 1).toUpperCase()}</Text>
+      </View>
+      {collapsed ? null : (
+        <>
+          <View style={styles.flex}>
+            <Text style={styles.storeName} numberOfLines={2}>
+              {accountName}
+            </Text>
+            <Text style={styles.role}>{accountRole}</Text>
+          </View>
+          <Icon name={accountOpen ? "chevronUp" : "chevronDown"} size={16} color={theme.muted} />
+        </>
+      )}
+    </Pressable>
+  );
+  const accountOptions: { icon: IconName; label: string; onPress: () => void }[] = [
+    { icon: "lock", label: "Cambiar contraseña", onPress: () => void go("/forgot-password") },
+    ...(seller
+      ? [
+          {
+            icon: "bellRing" as const,
+            label: "Preferencias de avisos",
+            onPress: () => void go("/notification-preferences"),
+          },
+        ]
+      : []),
+    { icon: "logOut", label: "Cerrar sesión", onPress: () => void signOut() },
+  ];
+
   return (
     <View
       style={[
@@ -148,7 +202,7 @@ export function WebSidebar({
         />
       ) : null}
       <View style={styles.top}>
-        {collapsed ? null : <BrandLockup />}
+        {isDrawer ? account : collapsed ? null : <BrandLockup />}
         {isDrawer ? null : (
           <Pressable
             onPress={() => setCollapsed((v) => !v)}
@@ -165,13 +219,37 @@ export function WebSidebar({
         )}
         {collapsed ? null : (
           <View style={styles.topActions}>
-            <ThemeButton />
             {zone === "admin" ? null : (
               <NotificationBell onPress={() => void go("/notifications")} />
             )}
           </View>
         )}
       </View>
+      {isDrawer ? null : account}
+      {accountOpen && !collapsed ? (
+        <View style={styles.accountPanel}>
+          {accountEmail ? (
+            <Text style={styles.accountEmail} selectable>
+              {accountEmail}
+            </Text>
+          ) : null}
+          {accountOptions.map(({ icon, label, onPress }) => (
+            <Pressable
+              key={label}
+              onPress={onPress}
+              accessibilityRole="button"
+              style={({ hovered, pressed }: { hovered?: boolean; pressed: boolean }) => [
+                styles.item,
+                isDrawer && styles.itemTouch,
+                (hovered || pressed) && { backgroundColor: theme.selectedSurface },
+              ]}
+            >
+              <Icon name={icon} size={18} color={theme.muted} />
+              <Text style={styles.itemText}>{label}</Text>
+            </Pressable>
+          ))}
+        </View>
+      ) : null}
       {both ? (
         <View
           accessibilityRole="tablist"
@@ -348,63 +426,41 @@ export function WebSidebar({
         })}
         {!collapsed && <AppVersion />}
       </ScrollView>
-      <View style={styles.bottom}>
-        <View
-          style={[styles.account, collapsed && styles.accountCollapsed]}
-          accessibilityLabel={`Sesión de ${accountName}, ${accountRole}`}
-        >
-          <View style={styles.avatar}>
-            <Text style={styles.avatarText}>{accountName.slice(0, 1).toUpperCase()}</Text>
-          </View>
-          {collapsed ? null : (
-            <View style={styles.flex}>
-              <Text style={styles.storeName} numberOfLines={1}>
-                {accountName}
+      <View style={[styles.bottom, collapsed && styles.bottomCollapsed]}>
+        {(
+          [
+            { href: "/settings", icon: "settings", label: "Ajustes", name: "Ajustes de la app" },
+            {
+              href: "/tienda",
+              icon: "shoppingBag",
+              label: "Comprar",
+              name: "Comprar en AgeStyles",
+            },
+          ] as const
+        ).map(({ href, icon, label, name }) => (
+          <Pressable
+            key={href}
+            onPress={() => void go(href)}
+            accessibilityRole="link"
+            accessibilityState={{ selected: pathname === href }}
+            accessibilityLabel={name}
+            style={({ hovered, pressed }: { hovered?: boolean; pressed: boolean }) => [
+              styles.bottomButton,
+              collapsed && styles.bottomButtonCollapsed,
+              (hovered || pressed || pathname === href) && {
+                backgroundColor: theme.selectedSurface,
+              },
+            ]}
+          >
+            <Icon name={icon} size={18} color={theme.muted} />
+            {collapsed ? null : (
+              <Text style={styles.bottomText} numberOfLines={1}>
+                {label}
               </Text>
-              <Text style={styles.muted} numberOfLines={1}>
-                {accountRole}
-                {accountEmail ? ` · ${accountEmail}` : ""}
-              </Text>
-            </View>
-          )}
-        </View>
-        <Pressable
-          onPress={() => void go("/settings")}
-          accessibilityRole="link"
-          accessibilityState={{ selected: pathname === "/settings" }}
-          accessibilityLabel={collapsed ? "Ajustes de la app" : undefined}
-          style={[
-            styles.item,
-            collapsed && styles.itemCollapsed,
-            pathname === "/settings" && styles.itemActive,
-          ]}
-        >
-          <Icon name="settings" size={18} color={theme.muted} />
-          {collapsed ? null : <Text style={styles.itemText}>Ajustes de la app</Text>}
-        </Pressable>
-        <Pressable
-          onPress={() => void go("/tienda")}
-          accessibilityRole="link"
-          accessibilityLabel={collapsed ? "Comprar en AgeStyles" : undefined}
-          style={[styles.item, collapsed && styles.itemCollapsed]}
-        >
-          <Icon name="shoppingBag" size={18} color={theme.muted} />
-          {collapsed ? null : <Text style={styles.itemText}>Comprar en AgeStyles</Text>}
-        </Pressable>
-        <Pressable
-          onPress={async () => {
-            onNavigate?.();
-            if (!(await mayLeave()) || !(await confirmLeaving("session"))) return;
-            await logout();
-            router.replace("/entrada" as Href);
-          }}
-          accessibilityRole="button"
-          accessibilityLabel={collapsed ? "Cerrar sesión" : undefined}
-          style={[styles.item, collapsed && styles.itemCollapsed]}
-        >
-          <Icon name="logOut" size={18} color={theme.muted} />
-          {collapsed ? null : <Text style={styles.itemText}>Cerrar sesión</Text>}
-        </Pressable>
+            )}
+          </Pressable>
+        ))}
+        <ThemeButton />
       </View>
     </View>
   );
@@ -568,12 +624,22 @@ const createStyles = (theme: BusinessTheme) =>
     itemText: { flex: 1, color: theme.text, fontSize: 14 },
     itemTextActive: { color: theme.action, fontWeight: "600" },
     account: {
+      minHeight: 48,
       flexDirection: "row",
       alignItems: "center",
       gap: 10,
       paddingHorizontal: 8,
-      paddingVertical: 8,
+      paddingVertical: 6,
+      borderRadius: 10,
     },
+    role: { color: theme.muted, fontSize: 12, lineHeight: 16 },
+    accountPanel: {
+      marginTop: 6,
+      padding: 4,
+      borderRadius: 12,
+      backgroundColor: theme.quietSurface,
+    },
+    accountEmail: { color: theme.muted, fontSize: 12, paddingHorizontal: 10, paddingVertical: 8 },
     avatar: {
       width: 34,
       height: 34,
@@ -587,6 +653,22 @@ const createStyles = (theme: BusinessTheme) =>
       borderTopColor: theme.border,
       borderTopWidth: StyleSheet.hairlineWidth,
       paddingTop: 8,
-      gap: 2,
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 6,
     },
+    bottomCollapsed: { flexDirection: "column" },
+    bottomButton: {
+      flex: 1,
+      minHeight: 44,
+      paddingHorizontal: 8,
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "center",
+      gap: 8,
+      borderRadius: 10,
+      backgroundColor: theme.quietSurface,
+    },
+    bottomButtonCollapsed: { flex: 0, flexBasis: "auto", width: 44, paddingHorizontal: 0 },
+    bottomText: { flexShrink: 1, color: theme.text, fontSize: 14, fontWeight: "600" },
   });

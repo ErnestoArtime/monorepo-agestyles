@@ -60,6 +60,7 @@ import ImageIcon from "lucide-react/icons/image";
 import LayoutTemplate from "lucide-react/icons/layout-template";
 import LayoutGrid from "lucide-react/icons/layout-grid";
 import ListChecks from "lucide-react/icons/list-checks";
+import Lock from "lucide-react/icons/lock";
 import LogOut from "lucide-react/icons/log-out";
 import PackageX from "lucide-react/icons/package-x";
 import Palette from "lucide-react/icons/palette";
@@ -130,6 +131,7 @@ const glyphs = {
   layout: LayoutTemplate,
   grid: LayoutGrid,
   listChecks: ListChecks,
+  lock: Lock,
   logOut: LogOut,
   packageOut: PackageX,
   palette: Palette,
