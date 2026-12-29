@@ -40,6 +40,7 @@ function fixture() {
       },
       { id: "new" },
     ],
+    shipping_option_seller: [],
     inventory_item_seller: [{ inventory_item_id: "i" }],
     stock_location_seller: [{ stock_location_id: "own" }, { stock_location_id: "over" }],
     offer: [
