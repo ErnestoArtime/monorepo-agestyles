@@ -11,6 +11,12 @@ import { router, useFocusEffect } from "expo-router";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { RefreshControl, ScrollView, StyleSheet, Text, View } from "react-native";
 import { OrderGroupRow } from "../../../../components/account/order-group-row";
+import {
+  DeviceOrders,
+  LinkGuestOrders,
+  useDeviceOrders,
+} from "../../../../components/account/device-orders";
+import { hasGuestLink } from "../../../../lib/guest-link";
 import { loadOrderGroups } from "../../../../lib/order-groups";
 
 /** Purchases read at once; the order status is asked for at most 100 orders together. */
@@ -27,6 +33,11 @@ export default function OrdersScreen() {
   const [more, setMore] = useState(false);
   const [loadingMore, setLoadingMore] = useState(false);
   const shown = useRef(PAGE);
+  const { orders: onDevice, reload: reloadDevice } = useDeviceOrders();
+  const [linking, setLinking] = useState(false);
+  useEffect(() => {
+    void hasGuestLink().then(setLinking);
+  }, []);
 
   const loadOrders = useCallback(
     async (how: "first" | "pull" | "quiet" = "first") => {
@@ -82,15 +93,48 @@ export default function OrdersScreen() {
   if (unreachable) return <SessionUnreachable />;
   if (!customer) {
     return (
-      <View style={[styles.center, styles.signedOut, { backgroundColor: colors.background }]}>
-        <Text style={[styles.title, { color: colors.text }]}>
-          Inicia sesión para ver tus compras
-        </Text>
-        <Button
-          title="Iniciar sesión"
-          onPress={() => router.push(buyerHref("/(drawer)/(tabs)/account/login"))}
-        />
-      </View>
+      <ScrollView
+        style={{ backgroundColor: colors.background }}
+        contentContainerStyle={[styles.content, styles.signedOut]}
+      >
+        <View style={[styles.access, !onDevice?.length && styles.accessAlone]}>
+          <Text accessibilityRole="header" style={[styles.title, { color: colors.text }]}>
+            {linking ? "Entra para vincular tus pedidos" : "Inicia sesión para ver tus compras"}
+          </Text>
+          {linking ? (
+            <Text style={[styles.description, { color: colors.icon }]}>
+              Usa el correo con el que compraste. Si todavía no tienes cuenta, créala con ese mismo
+              correo.
+            </Text>
+          ) : null}
+          <View style={styles.accessActions}>
+            <Button
+              title="Iniciar sesión"
+              onPress={() =>
+                router.push(
+                  buyerHref({
+                    pathname: "/(drawer)/(tabs)/account/login",
+                    params: { volver: "1" },
+                  }),
+                )
+              }
+            />
+            <Button
+              title="Crear cuenta"
+              variant="secondary"
+              onPress={() =>
+                router.push(
+                  buyerHref({
+                    pathname: "/(drawer)/(tabs)/account/register",
+                    params: { volver: "1" },
+                  }),
+                )
+              }
+            />
+          </View>
+        </View>
+        <DeviceOrders orders={onDevice ?? []} signedIn={false} onChanged={reloadDevice} />
+      </ScrollView>
     );
   }
 
@@ -124,6 +168,7 @@ export default function OrdersScreen() {
           <Text style={[styles.description, { color: colors.icon }]}>
             Aquí aparecerán los pedidos que hagas con tu sesión iniciada.
           </Text>
+          {onDevice?.length ? null : <LinkGuestOrders />}
           <Button
             title="Explorar catálogo"
             onPress={() => router.navigate(buyerHref("/(drawer)/(tabs)/(home)"))}
@@ -148,12 +193,13 @@ export default function OrdersScreen() {
           ) : null}
         </View>
       )}
+      <DeviceOrders orders={onDevice ?? []} signedIn onChanged={reloadDevice} />
     </ScrollView>
   );
 }
 
 const styles = StyleSheet.create({
-  content: { flexGrow: 1, padding: 16, width: "100%", maxWidth: 760, alignSelf: "center" },
+  content: { flexGrow: 1, gap: 28, padding: 16, width: "100%", maxWidth: 760, alignSelf: "center" },
   list: { gap: 10 },
   rowLine: { flexDirection: "row", alignItems: "center", gap: 6 },
   row: { gap: 8, paddingVertical: 18, borderBottomWidth: StyleSheet.hairlineWidth },
@@ -166,7 +212,10 @@ const styles = StyleSheet.create({
   orderName: { fontSize: 16, fontWeight: "600", flexShrink: 1 },
   total: { fontSize: 16, fontWeight: "600" },
   center: { flex: 1, justifyContent: "center", alignItems: "center", padding: 24, gap: 14 },
-  signedOut: { gap: 20 },
+  signedOut: { gap: 28 },
+  access: { alignItems: "center", gap: 14, paddingVertical: 16 },
+  accessAlone: { flexGrow: 1, justifyContent: "center" },
+  accessActions: { width: "100%", maxWidth: 360, gap: 8 },
   empty: {
     flexGrow: 1,
     alignSelf: "center",
@@ -177,7 +226,7 @@ const styles = StyleSheet.create({
     gap: 12,
   },
   emptyText: { textAlign: "center" },
-  title: { fontSize: 22, fontWeight: "700" },
+  title: { fontSize: 22, fontWeight: "700", textAlign: "center" },
   description: { fontSize: 15, lineHeight: 22, textAlign: "center" },
   section: { gap: 16 },
 });

@@ -13,6 +13,10 @@ export async function POST(req: AuthenticatedMedusaRequest, res: MedusaResponse)
   const customerId = req.auth_context?.actor_id;
   if (!customerId || req.auth_context?.actor_type !== "customer")
     throw new MedusaError(MedusaError.Types.UNAUTHORIZED, "Inicia sesión.");
-  const changed = await cancelOrder(req.scope, req.params.id, { id: customerId, customerId });
+  const changed = await cancelOrder(req.scope, req.params.id, {
+    id: customerId,
+    customerId,
+    reason: (req.body as { reason?: string } | undefined)?.reason,
+  });
   res.json({ canceled: true, changed });
 }

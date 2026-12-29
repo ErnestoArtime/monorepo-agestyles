@@ -7,8 +7,9 @@ process.env.JWT_SECRET = "secreto-de-prueba";
 process.env.AGESTYLES_STORE_WEB_URL = "https://tienda.example/";
 process.env.RESEND_API_KEY = "x";
 process.env.RESEND_FROM_EMAIL = "hola@tienda.example";
-const { buyerMayCancel, guestPurchaseText, guestToken, guestTokenEmail, GUEST_LINK_MS } =
+const { guestPurchaseText, guestToken, guestTokenEmail, GUEST_LINK_MS } =
   await import("../src/lib/guest-orders-rules.ts");
+const { buyerMayCancel } = await import("../src/lib/buyer-order-rules.ts");
 const { claimGuestOrders, emailGuestPurchase, sendGuestOrdersLink } =
   await import("../src/lib/guest-orders.ts");
 

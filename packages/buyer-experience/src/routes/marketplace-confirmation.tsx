@@ -18,6 +18,8 @@ import {
   View,
 } from "react-native";
 import { BrandLockup } from "../components/brand-lockup";
+import { PickupPlace } from "../components/pickup-place";
+import { StoreLink } from "../components/product-extras";
 import { PurchaseTotal } from "../components/purchase-total";
 import { PurchasePaymentDetails } from "../components/store-payment-details";
 import { formatPrice } from "../lib/format-price";
@@ -153,6 +155,7 @@ export default function MarketplaceConfirmation() {
   const knownSellerIds = new Set(knownSellers.map((order) => order.seller?.id));
   const summary = confirmedSummary(loading ? undefined : groupId, customerId);
   const pickup = summary?.pickup;
+  const pickups = summary?.pickups ?? [];
   const amount = detail ? activeTotal(detail) : summary?.total;
   const currency = sellerOrders[0]?.currency_code ?? summary?.currency;
   const total = amount && currency ? formatPrice(amount, currency) : null;
@@ -161,18 +164,29 @@ export default function MarketplaceConfirmation() {
   // Nothing has been paid yet: it is said here, once, and in the order it happens.
   const steps = [
     links.length
-      ? `Escribe a ${store} para acordar cómo pagas. Todavía no has pagado nada.`
-      : `Acuerda el pago con ${store}. Todavía no has pagado nada.`,
+      ? links.length < (storeCount ?? 1)
+        ? "Escribe a las tiendas para acordar cómo pagas; el teléfono de las demás está en su página. Todavía no has pagado nada."
+        : `Escribe a ${store} para acordar cómo pagas. Todavía no has pagado nada.`
+      : `Acuerda el pago con ${store}: su contacto está en su página. Todavía no has pagado nada.`,
     several ? "Cada una prepara su parte del pedido." : "La tienda prepara tu pedido.",
-    pickup === undefined
-      ? "Te avisamos cuando cambie su estado."
+    pickup === undefined || (!pickup && pickups.length)
+      ? customer
+        ? "Te avisamos cuando cambie su estado."
+        : "La tienda te avisa cuando esté listo."
       : pickup
         ? `Pasa a recogerlo cuando esté listo.${customer ? " En Mis pedidos lo verás como «Listo para recoger»." : ""}`
         : "Te lo llevan a la dirección que indicaste.",
   ];
+  // Not in the account yet: without one, this device and the email are all that is left of it.
+  const guest = !loading && !customer && Boolean(localStores);
   const localSellers = localStores
     ? orderSellerNames(groupId).filter((seller) => !knownSellerIds.has(seller.id))
     : [];
+
+  const names = new Map([
+    ...localSellers.map(({ id, name }) => [id, name] as const),
+    ...knownSellers.flatMap(({ seller }) => (seller ? [[seller.id, seller.name] as const] : [])),
+  ]);
 
   return (
     <ScrollView
@@ -240,6 +254,7 @@ export default function MarketplaceConfirmation() {
                       </Text>
                     ) : null}
                   </View>
+                  {seller ? <StoreLink seller={seller} label="Ver tienda" fromQuickView /> : null}
                 </View>
               ))}
               {localSellers.map(({ id, name }) => (
@@ -249,6 +264,7 @@ export default function MarketplaceConfirmation() {
                     {name}
                     {listed.length > 1 && numbers[id] ? ` · Pedido #${numbers[id]}` : ""}
                   </Text>
+                  <StoreLink seller={{ id, name }} label="Ver tienda" fromQuickView />
                 </View>
               ))}
               {knownSellerIds.size + localSellers.length < (storeCount || 1) ? (
@@ -275,6 +291,14 @@ export default function MarketplaceConfirmation() {
                 </View>
               ))}
             </View>
+            {pickups.map((sellerId) => (
+              <PickupPlace
+                key={sellerId}
+                sellerId={sellerId}
+                name={several ? names.get(sellerId) : undefined}
+                contact
+              />
+            ))}
             {links.map((link) => (
               <Button
                 key={link.sellerId}
@@ -293,14 +317,36 @@ export default function MarketplaceConfirmation() {
               <Text style={[styles.help, { color: color.text }]}>
                 {customer
                   ? "Revisa Mis pedidos antes de volver a comprar."
-                  : "Si ya realizaste la compra, consulta tu correo antes de repetirla."}
+                  : "Si ya compraste, mira «Mis pedidos» en este dispositivo o tu correo antes de repetirla."}
               </Text>
             ) : null}
           </>
         )}
+        {guest ? (
+          <View style={[styles.section, { backgroundColor: color.quietSurface }]}>
+            <Text style={[styles.reference, { color: color.text }]}>Compraste sin cuenta</Text>
+            <Text style={[styles.help, { color: color.muted }]}>
+              Guardamos el pedido en este dispositivo, en «Mis pedidos». Para seguirlo desde
+              cualquier sitio, crea una cuenta con el mismo correo y abre el enlace que te enviamos
+              {summary?.email ? ` a ${summary.email}` : ""}.
+            </Text>
+            <Button
+              title="Crear cuenta para seguir este pedido"
+              variant="secondary"
+              onPress={() =>
+                router.push(
+                  buyerHref({
+                    pathname: "/(drawer)/(tabs)/account/register",
+                    params: summary?.email ? { correo: summary.email } : {},
+                  }),
+                )
+              }
+            />
+          </View>
+        ) : null}
         <View style={styles.actions}>
           {customer && detail && groupId ? <OrderReceiptButton groupId={groupId} /> : null}
-          {customer ? (
+          {customer || guest ? (
             <Button
               title="Ver mis pedidos"
               variant={links.length ? "secondary" : "primary"}

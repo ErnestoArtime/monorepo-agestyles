@@ -15,7 +15,9 @@ import {
 } from "@agestyles/api-client/havana";
 import { Button, useToast } from "@agestyles/ui-native";
 import { checkoutAmounts, checkoutSnapshot } from "../lib/checkout-summary";
+import { keepDeviceOrder } from "../lib/device-orders-store";
 import {
+  isPickupOption,
   onlyChoices,
   optionsFor,
   PICKUP_ADDRESS,
@@ -538,13 +540,28 @@ export default function CheckoutScreen() {
       }
 
       confirmed = true;
+      const bought = {
+        total: Number(fresh.total),
+        currency: fresh.currency_code,
+        pickup,
+        email: fresh.email ?? null,
+        pickups: Object.entries(offered).flatMap(([sellerId, options]) =>
+          options.some(
+            (option) => option.id === selectedShipping[sellerId] && isPickupOption(option),
+          )
+            ? [sellerId]
+            : [],
+        ),
+      };
       rememberPurchase(
         result.order_group.id,
         result.order_group.orders.length,
         customer?.id ?? null,
         result.order_group.orders,
-        { total: Number(fresh.total), currency: fresh.currency_code, pickup },
+        bought,
       );
+      // Without an account this device is the only place where the purchase can be found again.
+      if (!customer) void keepDeviceOrder(result.order_group, bought);
       rememberPurchaseCart(result.order_group.id, cart.id);
       await rememberOrderWhatsAppLinks(
         sdk.client,

@@ -2,7 +2,14 @@
 // and remains in memory, scoped to the customer (or guest) who completed the purchase.
 type PlacedOrder = { display_id?: number | null; seller?: { id: string } | null };
 /** What the buyer owes and how they get it, for whoever has no account to look it up. */
-export type PurchaseSummary = { total: number; currency: string; pickup: boolean };
+export type PurchaseSummary = {
+  total: number;
+  currency: string;
+  pickup: boolean;
+  /** The stores whose part is picked up there. */
+  pickups?: string[];
+  email?: string | null;
+};
 type Receipt = {
   id: string;
   stores: number;

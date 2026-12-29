@@ -9,11 +9,11 @@ import {
   type ManualPaymentProof,
 } from "@agestyles/api-client/manual-payments";
 import type { BuyerOrderGroupDetail } from "@agestyles/api-client/buyer-orders";
-import { buildWhatsAppOrderUrl, listSellerContacts } from "@agestyles/api-client/seller-contacts";
 import { Button, KeyValueRow, PillGroup, StatusBadge } from "@agestyles/ui-native";
+import { Image } from "expo-image";
 import * as ImagePicker from "expo-image-picker";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Keyboard, Linking, StyleSheet, Text, TextInput, View } from "react-native";
+import { Keyboard, StyleSheet, Text, TextInput, View } from "react-native";
 
 import { sdk } from "../config";
 import { Colors } from "../constants/theme";
@@ -36,8 +36,11 @@ export function OrderPayment({
   order,
   onRefresh,
   revision = 0,
+  phone,
 }: {
   order: Order;
+  /** The store's WhatsApp; null when it has none, undefined while it is not known. */
+  phone?: string | null;
   onRefresh?: () => void;
   /** Changes when the page is reloaded, so the state of the payment is asked for again. */
   revision?: number;
@@ -45,21 +48,22 @@ export function OrderPayment({
   const scheme = useColorScheme();
   const colors = Colors[scheme ?? "light"];
   const [proofs, setProofs] = useState<ManualPaymentProof[] | null>(null);
-  const [whatsapp, setWhatsApp] = useState<string | null>(null);
   const [failedToLoad, setFailedToLoad] = useState(false);
   const [settlement, setSettlement] = useState<OrderSettlement | null>(null);
   const [choosing, setChoosing] = useState(false);
   const [editing, setEditing] = useState(false);
   const [method, setMethod] = useState<ManualPaymentMethod>("transfer");
   const [reference, setReference] = useState("");
-  const [attachment, setAttachment] = useState<{ image: string; name: string } | null>(null);
+  const [attachment, setAttachment] = useState<{ image: string; name: string; uri: string } | null>(
+    null,
+  );
+  const [replacing, setReplacing] = useState(false);
   const [error, setError] = useState("");
   const [sending, setSending] = useState(false);
   const submitting = useRef(false);
   const referenceInput = useRef<TextInput>(null);
 
   const sellerId = order.seller?.id;
-  const sellerName = order.seller?.name ?? "la tienda";
   const canSubmit =
     Boolean(sellerId) &&
     Number(order.total) > 0 &&
@@ -88,35 +92,14 @@ export function OrderPayment({
       .catch(() => undefined);
   }, [order.id]);
 
-  useEffect(() => {
-    if (!sellerId || !canSubmit) return;
-    let active = true;
-    void listSellerContacts(sdk.client, [sellerId])
-      .then((contacts) => {
-        const phone = contacts[sellerId]?.whatsappPhone;
-        if (!phone || !active) return;
-        setWhatsApp(
-          buildWhatsAppOrderUrl({
-            phone,
-            sellerName,
-            orderReference: `#${order.display_id}`,
-            currencyCode: order.currency_code,
-            total: Number(order.total),
-            lines: order.items.map((item) => ({ title: item.title, quantity: item.quantity })),
-          }),
-        );
-      })
-      .catch(() => undefined);
-    return () => {
-      active = false;
-    };
-  }, [canSubmit, order, sellerId, sellerName]);
-
   const proof =
     proofs?.find((item) => item.status === "verified") ??
     proofs?.find((item) => item.status === "pending") ??
     proofs?.[0];
-  const maySend = canSubmit && proofs && !failedToLoad && (!proof || proof.status === "rejected");
+  const inReview = proof?.status === "pending";
+  const replaced = replacing && inReview ? proof.id : undefined;
+  const maySend =
+    canSubmit && proofs && !failedToLoad && (!proof || proof.status === "rejected" || replaced);
 
   async function chooseCurrency(currency: "usd" | "cup") {
     if (choosing || (currency === "cup") === Boolean(settlement)) return;
@@ -151,7 +134,11 @@ export function OrderPayment({
         setError("Elige una imagen JPG, PNG o WebP de hasta 4 MB.");
         return;
       }
-      setAttachment({ image: asset.base64, name: asset.fileName || "Imagen seleccionada" });
+      setAttachment({
+        image: asset.base64,
+        name: asset.fileName || "Imagen seleccionada",
+        uri: asset.uri,
+      });
     } catch (cause) {
       setError(explainError(cause, "No se pudo abrir la imagen. Inténtalo de nuevo."));
     }
@@ -171,11 +158,20 @@ export function OrderPayment({
     setSending(true);
     setError("");
     try {
-      const { manual_payment } = await submitOrderPayment(sdk.client, order.id, body);
-      setProofs((previous) => [manual_payment, ...(previous ?? [])]);
+      const { manual_payment } = await submitOrderPayment(sdk.client, order.id, {
+        ...body,
+        ...(replaced ? { replaces: replaced } : {}),
+      });
+      setProofs((previous) => [
+        manual_payment,
+        ...(previous ?? []).filter(({ id }) => id !== replaced),
+      ]);
       setReference("");
       setAttachment(null);
       setEditing(false);
+      setReplacing(false);
+      // With a proof sent, the order is no longer cancelled from here.
+      onRefresh?.();
     } catch (caught) {
       setError(
         errorCause(caught) === "refused"
@@ -201,7 +197,7 @@ export function OrderPayment({
         label="Importe de esta tienda"
         value={formatPrice(order.total, order.currency_code)}
       />
-      {maySend ? (
+      {maySend && !replaced ? (
         <>
           <PillGroup
             accessibilityLabel="Moneda de pago"
@@ -238,6 +234,17 @@ export function OrderPayment({
             <StatusBadge label="Pago verificado" tone="success" icon="creditCard" />
           ) : proof.status === "pending" ? (
             <StatusBadge label="Comprobante en revisión" tone="neutral" icon="creditCard" />
+          ) : proof.voided_at ? (
+            <>
+              <StatusBadge label="Pendiente de pago" tone="warning" icon="creditCard" />
+              <Text style={{ color: colors.text }}>
+                La tienda anuló el cobro que había confirmado
+                {proof.rejection_reason ? `: ${proof.rejection_reason}` : "."}
+              </Text>
+              <Text style={{ color: colors.icon }}>
+                Si ya pagaste, escríbele o envía otro comprobante.
+              </Text>
+            </>
           ) : (
             <>
               <StatusBadge label="Comprobante rechazado" tone="error" icon="creditCard" />
@@ -246,6 +253,9 @@ export function OrderPayment({
               ) : null}
             </>
           )}
+          {proof.status !== "rejected" && proof.reference ? (
+            <SentProof proof={proof} rate={settlement?.rate} />
+          ) : null}
         </View>
       ) : null}
 
@@ -256,31 +266,40 @@ export function OrderPayment({
         </>
       ) : !proofs ? (
         <Text style={{ color: colors.icon }}>Consultando el estado del pago…</Text>
-      ) : proof?.status === "pending" ? (
-        <Button
-          title="Actualizar estado"
-          variant="secondary"
-          onPress={() => {
-            void loadProofs();
-            onRefresh?.();
-          }}
-        />
+      ) : inReview && !replaced ? (
+        <>
+          <Button
+            title="Actualizar estado"
+            variant="secondary"
+            onPress={() => {
+              void loadProofs();
+              onRefresh?.();
+            }}
+          />
+          {canSubmit ? (
+            <Button
+              title="Cambiar el comprobante"
+              variant="secondary"
+              onPress={() => {
+                setMethod(proof.method ?? "transfer");
+                setReference(proof.reference ?? "");
+                setAttachment(null);
+                setError("");
+                setEditing(true);
+                setReplacing(true);
+              }}
+            />
+          ) : null}
+        </>
       ) : maySend ? (
         <>
           <Text style={{ color: colors.icon }}>
-            {whatsapp
-              ? "Acuerda con la tienda cómo pagar. Después de pagar el importe indicado, envía los datos del pago para su revisión."
-              : "Esta tienda no tiene WhatsApp publicado. Acuerda cómo pagar directamente con ella antes de enviar el comprobante."}
+            {replaced
+              ? "El nuevo sustituye al que enviaste. Vuelve a adjuntar la imagen."
+              : phone === null
+                ? "Esta tienda no tiene WhatsApp publicado. Acuerda cómo pagar directamente con ella antes de enviar el comprobante."
+                : "Acuerda con la tienda cómo pagar. Después de pagar el importe indicado, envía los datos del pago para su revisión."}
           </Text>
-          {whatsapp ? (
-            <Button
-              title="Consultar el pago por WhatsApp"
-              variant="secondary"
-              onPress={() =>
-                void Linking.openURL(whatsapp).catch(() => setError("No se pudo abrir WhatsApp."))
-              }
-            />
-          ) : null}
           {editing ? (
             <>
               <Text style={{ color: colors.text }}>Método de pago</Text>
@@ -330,7 +349,17 @@ export function OrderPayment({
                 disabled={sending}
                 onPress={() => void pickImage()}
               />
-              {attachment ? <Text style={{ color: colors.text }}>{attachment.name}</Text> : null}
+              {attachment ? (
+                <View style={styles.attachment}>
+                  <Image
+                    source={{ uri: attachment.uri }}
+                    contentFit="contain"
+                    accessibilityLabel="Imagen del comprobante"
+                    style={[styles.preview, { backgroundColor: colors.surfaceMuted }]}
+                  />
+                  <Text style={{ flex: 1, color: colors.text }}>{attachment.name}</Text>
+                </View>
+              ) : null}
               {attachment && method === "cash" ? (
                 <Button
                   title="Quitar imagen"
@@ -340,11 +369,25 @@ export function OrderPayment({
                 />
               ) : null}
               <Button
-                title="Enviar comprobante"
+                title={replaced ? "Sustituir el comprobante" : "Enviar comprobante"}
                 disabled={choosing}
                 loading={sending}
                 onPress={() => void sendProof()}
               />
+              {replaced ? (
+                <Button
+                  title="Dejar el que envié"
+                  variant="secondary"
+                  disabled={sending}
+                  onPress={() => {
+                    setReplacing(false);
+                    setEditing(false);
+                    setReference("");
+                    setAttachment(null);
+                    setError("");
+                  }}
+                />
+              ) : null}
             </>
           ) : (
             <Button
@@ -363,9 +406,48 @@ export function OrderPayment({
   );
 }
 
+/** What the buyer sent, so a wrong one is noticed before the store reviews it. */
+function SentProof({ proof, rate }: { proof: ManualPaymentProof; rate?: number }) {
+  const cup = proof.currency_code === "cup";
+  const amount = Number(proof.amount);
+  return (
+    <View style={styles.sent}>
+      <KeyValueRow
+        label="Importe enviado"
+        value={
+          cup
+            ? `${new Intl.NumberFormat("es-ES", { maximumFractionDigits: 0 }).format(amount)} CUP`
+            : formatPrice(amount, proof.currency_code)
+        }
+      />
+      {cup && rate ? <KeyValueRow label="Tasa" value={`${rate} CUP por USD`} /> : null}
+      <KeyValueRow
+        label="Método"
+        value={OPTIONS.find(({ value }) => value === proof.method)?.label ?? "Otro"}
+      />
+      <KeyValueRow
+        label={proof.method === "cash" ? "A quién y cuándo" : "Referencia"}
+        value={proof.reference ?? ""}
+      />
+      {proof.created_at ? (
+        <KeyValueRow
+          label="Enviado"
+          value={new Date(proof.created_at).toLocaleString("es-ES", {
+            dateStyle: "medium",
+            timeStyle: "short",
+          })}
+        />
+      ) : null}
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
   section: { borderTopWidth: StyleSheet.hairlineWidth, paddingTop: 16, gap: 10 },
   heading: { fontSize: 16, fontWeight: "700" },
   input: { borderWidth: 1, borderRadius: 10, paddingHorizontal: 12, minHeight: 48, fontSize: 16 },
   status: { alignItems: "flex-start", gap: 6 },
+  sent: { alignSelf: "stretch", gap: 2, marginTop: 4 },
+  attachment: { flexDirection: "row", alignItems: "center", gap: 12 },
+  preview: { width: 96, height: 128, borderRadius: 10 },
 });

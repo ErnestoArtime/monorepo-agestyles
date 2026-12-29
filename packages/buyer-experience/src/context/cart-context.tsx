@@ -3,6 +3,7 @@ import { deliveryDrafts } from "../lib/delivery-draft-store";
 import { router } from "expo-router";
 import { createBuyerCartFeature } from "@agestyles/features-buyer/cart";
 import { explainError } from "@agestyles/api-client/error-cause";
+import { isNetworkError } from "@agestyles/api-client/network";
 import { useToast } from "@agestyles/ui-native";
 import {
   handoffLines,
@@ -28,6 +29,8 @@ import { useRegion } from "./region-context";
 interface CartContextType {
   cart: HttpTypes.StoreCart | null;
   addToCart: (offerId: string, quantity: number) => Promise<void>;
+  /** Adds several offers in a row, without a message for each; returns the ones that did not fit. */
+  addLines: (lines: { offerId: string; quantity: number }[]) => Promise<string[]>;
   updateItemQuantity: (itemId: string, quantity: number) => Promise<void>;
   removeItem: (itemId: string) => Promise<void>;
   retryCart: () => void;
@@ -228,6 +231,27 @@ export function CartProvider({ children }: { children: ReactNode }) {
     }
   };
 
+  const addLines = async (lines: { offerId: string; quantity: number }[]) => {
+    let current = cart ?? (await loadCart());
+    if (!current) throw new Error("No se pudo cargar el carrito.");
+    setLoading(true);
+    const failed: string[] = [];
+    try {
+      for (const { offerId, quantity } of lines) {
+        try {
+          current = await cartFeature().addOffer(current.id, offerId, quantity);
+        } catch (cause) {
+          if (isNetworkError(cause)) throw cause;
+          failed.push(offerId);
+        }
+      }
+      return failed;
+    } finally {
+      setCart(current);
+      setLoading(false);
+    }
+  };
+
   /** Taking products out may leave a coupon below its minimum: it comes off, saying why (AG-203). */
   const withValidCoupons = async (changed: HttpTypes.StoreCart) => {
     if (!changed.promotions?.length) return changed;
@@ -345,6 +369,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
       value={{
         cart,
         addToCart,
+        addLines,
         updateItemQuantity,
         removeItem,
         retryCart: () => void (selectedRegion ? loadCart() : reloadRegions()),

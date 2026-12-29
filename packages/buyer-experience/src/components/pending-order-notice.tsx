@@ -5,6 +5,7 @@ import { AppState } from "react-native";
 import { buyerHref, buyerPathname } from "../config";
 import { useCart } from "../context/cart-context";
 import { useCustomer } from "../context/customer-context";
+import { keepDeviceOrder } from "../lib/device-orders-store";
 import { forgetAgentCode } from "../lib/agent-code";
 import { findPendingOrder } from "../lib/pending-order";
 import { completedOrderGroup, isCartCompleted, pendingOrders } from "../lib/pending-order-store";
@@ -32,7 +33,8 @@ export function PendingOrderNotice() {
         complete: completedOrderGroup,
       });
       if (!found) return;
-      rememberPurchase(found.group.id, found.group.orders.length, customerId);
+      rememberPurchase(found.group.id, found.group.orders.length, customerId, found.group.orders);
+      if (!customerId) void keepDeviceOrder(found.group, null);
       const target = buyerHref({
         pathname: "/marketplace-confirmation",
         params: { groupId: found.group.id },

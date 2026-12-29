@@ -47,7 +47,10 @@ export function createPendingOrders(storage: Storage) {
   };
 }
 
-type Group = { id: string; orders: unknown[] };
+type Group = {
+  id: string;
+  orders: { display_id?: number | null; seller?: { id: string } | null }[];
+};
 
 /**
  * The order group of a pending purchase, or null when there is nothing to tell. The cart is only
