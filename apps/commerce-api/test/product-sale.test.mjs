@@ -4,6 +4,7 @@ import {
   basePrice,
   parseSale,
   summarizeOffers,
+  unpricedDraftStock,
   withBasePrice,
 } from "../src/lib/product-sale-rules.ts";
 
@@ -78,6 +79,39 @@ test("the store's list gets the base price and only the free units of its own wa
       [32, 3],
       [null, 0],
       [null, null],
+    ],
+  );
+});
+
+test("borradores sin oferta: cuenta solo stock propio libre, sin duplicar tallas ni inventar precios", () => {
+  const item = (id, location = "local", reserved = 1) => ({
+    inventory_item_id: id,
+    inventory: {
+      location_levels: [
+        { location_id: location, stocked_quantity: 3, reserved_quantity: reserved },
+      ],
+    },
+  });
+  const draft = { product_id: "jean", product: { status: "draft" }, inventory_items: [item("a")] };
+  const rows = unpricedDraftStock(
+    [
+      { ...draft, id: "30", sku: "J-30", inventory_items: [item("a"), item("foreign")] },
+      { ...draft, id: "31", inventory_items: [item("b", "local", 4)] },
+      { ...draft, id: "priced" },
+      { ...draft, id: "other", inventory_items: [item("foreign")] },
+      { ...draft, id: "remote", inventory_items: [item("a", "remote")] },
+      { ...draft, id: "ambiguous", inventory_items: [item("a"), item("b")] },
+      { ...draft, id: "live", product: { status: "published" } },
+    ],
+    new Set(["priced"]),
+    new Set(["a", "b"]),
+    new Set(["local"]),
+  );
+  assert.deepEqual(
+    rows.map(({ variant_id, price, available, sku }) => [variant_id, price, available, sku]),
+    [
+      ["30", null, 2, "J-30"],
+      ["31", null, 0, null],
     ],
   );
 });

@@ -28,6 +28,7 @@ import {
   basePrice,
   CURRENCY,
   summarizeOffers,
+  unpricedDraftStock,
   withBasePrice,
   type OfferPrice as Price,
   type SaleInput,
@@ -63,20 +64,22 @@ const invalid = (message: string): never => {
 const graphOf = (scope: Scope) =>
   scope.resolve(ContainerRegistrationKeys.QUERY) as unknown as Graph;
 
+const variantStockFields = [
+  "id",
+  "title",
+  "sku",
+  "inventory_items.inventory_item_id",
+  "inventory_items.inventory.location_levels.location_id",
+  "inventory_items.inventory.location_levels.stocked_quantity",
+  "inventory_items.inventory.location_levels.reserved_quantity",
+];
+
 async function saleVariants(scope: Scope, sellerId: string, productId: string) {
   const graph = graphOf(scope);
   const [{ data: variants }, { data: offers }, { data: owned }] = await Promise.all([
     graph.graph({
       entity: "product_variant",
-      fields: [
-        "id",
-        "title",
-        "sku",
-        "inventory_items.inventory_item_id",
-        "inventory_items.inventory.location_levels.location_id",
-        "inventory_items.inventory.location_levels.stocked_quantity",
-        "inventory_items.inventory.location_levels.reserved_quantity",
-      ],
+      fields: variantStockFields,
       filters: { product_id: productId },
     }),
     graph.graph({
@@ -136,34 +139,59 @@ async function saleVariants(scope: Scope, sellerId: string, productId: string) {
  */
 export async function storeOffers(scope: Scope, sellerId: string) {
   const graph = graphOf(scope);
-  const [{ data: offers }, { data: locations }] = await Promise.all([
-    graph.graph({
-      entity: "offer",
-      fields: [
-        "product_id",
-        "variant_id",
-        "sku",
-        "prices.amount",
-        "prices.currency_code",
-        "prices.min_quantity",
-        "prices.max_quantity",
-        "prices.price_rules.attribute",
-        "prices.price_rules.value",
-        "inventory_item_link.inventory_item.location_levels.location_id",
-        "inventory_item_link.inventory_item.location_levels.stocked_quantity",
-        "inventory_item_link.inventory_item.location_levels.reserved_quantity",
-      ],
-      filters: { seller_id: sellerId },
-    }),
-    graph.graph({
-      entity: "stock_location_seller",
-      fields: ["stock_location_id"],
-      filters: { seller_id: sellerId },
-    }),
-  ]);
-  return summarizeOffers(
-    offers as Parameters<typeof summarizeOffers>[0],
-    new Set(locations.map((row) => row.stock_location_id)),
+  const [{ data: offers }, { data: locations }, { data: products }, { data: items }] =
+    await Promise.all([
+      graph.graph({
+        entity: "offer",
+        fields: [
+          "product_id",
+          "variant_id",
+          "sku",
+          "prices.amount",
+          "prices.currency_code",
+          "prices.min_quantity",
+          "prices.max_quantity",
+          "prices.price_rules.attribute",
+          "prices.price_rules.value",
+          "inventory_item_link.inventory_item.location_levels.location_id",
+          "inventory_item_link.inventory_item.location_levels.stocked_quantity",
+          "inventory_item_link.inventory_item.location_levels.reserved_quantity",
+        ],
+        filters: { seller_id: sellerId },
+      }),
+      graph.graph({
+        entity: "stock_location_seller",
+        fields: ["stock_location_id"],
+        filters: { seller_id: sellerId },
+      }),
+      graph.graph({
+        entity: "product_seller",
+        fields: ["product_id"],
+        filters: { seller_id: sellerId },
+      }),
+      graph.graph({
+        entity: "inventory_item_seller",
+        fields: ["inventory_item_id"],
+        filters: { seller_id: sellerId },
+      }),
+    ]);
+  const allowed = new Set(locations.map((row) => row.stock_location_id));
+  const summary = summarizeOffers(offers as Parameters<typeof summarizeOffers>[0], allowed);
+  // Stock can precede the first offer. Read all assigned variants in one batch (AG-258).
+  const ids = products.map((row) => row.product_id).filter(Boolean);
+  if (!ids.length || !items.length || !allowed.size) return summary;
+  const { data } = await graph.graph({
+    entity: "product_variant",
+    fields: [...variantStockFields, "product_id", "product.status"],
+    filters: { product_id: ids },
+  });
+  return summary.concat(
+    unpricedDraftStock(
+      data as Parameters<typeof unpricedDraftStock>[0],
+      new Set(summary.map((row) => row.variant_id)),
+      new Set(items.map((row) => row.inventory_item_id)),
+      allowed,
+    ),
   );
 }
 

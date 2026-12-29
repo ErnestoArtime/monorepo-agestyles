@@ -148,3 +148,41 @@ export function summarizeOffers(offers: SummaryOffer[], allowed: ReadonlySet<unk
     };
   });
 }
+
+/** Like the sheet, only count a single unambiguous item of this store. */
+export function unpricedDraftStock(
+  variants: {
+    id: string;
+    product_id: string;
+    product?: { status: string };
+    sku?: string | null;
+    inventory_items?: {
+      inventory_item_id: string;
+      inventory?: { location_levels?: StockLevel[] };
+    }[];
+  }[],
+  offered: ReadonlySet<string>,
+  owned: ReadonlySet<string>,
+  allowed: ReadonlySet<string>,
+) {
+  return variants.flatMap((variant) => {
+    if (variant.product?.status !== "draft" || offered.has(variant.id)) return [];
+    const links = (variant.inventory_items ?? []).filter((link) =>
+      owned.has(link?.inventory_item_id),
+    );
+    if (links.length !== 1) return [];
+    const levels = links[0].inventory?.location_levels ?? [];
+    const quantities = Object.values(availableByLocation(levels, allowed));
+    if (!quantities.length) return [];
+    return [
+      {
+        product_id: variant.product_id,
+        variant_id: variant.id,
+        sku: variant.sku ?? null,
+        price: null,
+        currency_code: CURRENCY,
+        available: quantities.reduce((sum, quantity) => sum + quantity, 0),
+      },
+    ];
+  });
+}
