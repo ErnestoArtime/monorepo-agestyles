@@ -38,6 +38,7 @@ Estados: `pendiente` · `en curso` · `bloqueada` · `hecha · revisión pendien
 
 | ID | Tarea | Responsable | Estado | Siguiente paso |
 |---|---|---|---|---|
+| AG-258 | Negocio · mostrar existencias de borradores aún sin precio en Productos | codex | en curso (29 dic 2026 18:14 UTC) | Complemento de AG-247. Archivos en apps/commerce-api: src/lib/product-sale.ts, src/lib/product-sale-rules.ts, test/product-sale.test.mjs. Sin despliegue. |
 | AG-257 | Ajustes de tienda y cuenta: entrega única, cobro, vacaciones, nombre, «Mi cuenta», roles, avisos de otra tienda, buscador de ajustes | claude | en curso (29 dic 2026 UTC) | Pedido por Ernesto a partir de AG-245. Se publica todo junto al final. Informes en `~/proyectos/ag-wt/revision/`. |
 | AG-256 | Tienda: búsqueda, ficha, guía de tallas, ampliar fotos, compartir con vista previa y contacto | claude | en curso (29 dic 2026 UTC) | Pedido por Ernesto a partir de AG-245. Se publica todo junto al final. Informes en `~/proyectos/ag-wt/revision/`. |
 | AG-255 | Tienda: carrito, compra y pedidos (sin red, agotados, borrador, notas, cancelar, compra sin cuenta, volver a comprar) | claude | en curso (29 dic 2026 UTC) | Pedido por Ernesto a partir de AG-245. Se publica todo junto al final. Informes en `~/proyectos/ag-wt/revision/`. |
