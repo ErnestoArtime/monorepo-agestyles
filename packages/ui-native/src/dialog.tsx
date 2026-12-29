@@ -10,9 +10,14 @@ type Message = {
   /** Main button; by default «Aceptar» in a question and «Entendido» in a message. */
   confirmLabel?: string;
 };
+type Question = Message & {
+  cancelLabel?: string;
+  /** Accepting loses something: the button that stands out is the one that does not. */
+  highlightCancel?: boolean;
+};
 type DialogValue = {
   /** A question: resolves with whether the person accepted. */
-  confirm: (question: Message & { cancelLabel?: string }) => Promise<boolean>;
+  confirm: (question: Question) => Promise<boolean>;
   /** Something to read before going on; resolves when it is closed. */
   notify: (message: Message) => Promise<void>;
 };
@@ -30,7 +35,7 @@ export function useDialog() {
   return value;
 }
 
-type Entry = Message & { id: number; cancelLabel?: string; answer: (accepted: boolean) => void };
+type Entry = Question & { id: number; answer: (accepted: boolean) => void };
 
 let nextId = 0;
 
@@ -38,7 +43,7 @@ let nextId = 0;
 export function DialogProvider({ children }: { children: React.ReactNode }) {
   const [queue, setQueue] = useState<Entry[]>([]);
   const ask = useCallback(
-    (message: Message & { cancelLabel?: string }) =>
+    (message: Question) =>
       new Promise<boolean>((answer) => {
         nextId += 1;
         const id = nextId;
@@ -61,11 +66,19 @@ export function DialogProvider({ children }: { children: React.ReactNode }) {
     setQueue((current) => current.filter((item) => item.id !== entry.id));
     entry.answer(accepted);
   };
+  const accept = entry && {
+    label: entry.confirmLabel ?? (entry.cancelLabel ? "Aceptar" : "Entendido"),
+    onPress: () => close(true),
+  };
+  const decline = entry?.cancelLabel
+    ? { label: entry.cancelLabel, onPress: () => close(false) }
+    : undefined;
+  const swapped = Boolean(entry?.highlightCancel && decline);
   return (
     <DialogContext.Provider value={value}>
       {children}
       {/* Mounted only while it is needed, so on the web it lands above any open sheet. */}
-      {entry ? (
+      {entry && accept ? (
         <ConfirmDialog
           key={entry.id}
           visible
@@ -73,15 +86,8 @@ export function DialogProvider({ children }: { children: React.ReactNode }) {
           icon={entry.icon}
           title={entry.title}
           message={entry.message}
-          primary={{
-            label: entry.confirmLabel ?? (entry.cancelLabel ? "Aceptar" : "Entendido"),
-            onPress: () => close(true),
-          }}
-          secondary={
-            entry.cancelLabel
-              ? { label: entry.cancelLabel, onPress: () => close(false) }
-              : undefined
-          }
+          primary={swapped && decline ? decline : accept}
+          secondary={swapped ? accept : decline}
           onClose={() => close(false)}
         />
       ) : null}

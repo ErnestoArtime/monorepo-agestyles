@@ -4,7 +4,7 @@ import { Button } from "@agestyles/ui-native";
 import { useIsFocused } from "@react-navigation/native";
 import { useRouter, type Href } from "expo-router";
 import { useEffect, useState } from "react";
-import { useWindowDimensions, Linking, StyleSheet, Text, View } from "react-native";
+import { useWindowDimensions, StyleSheet, Text, View } from "react-native";
 import { OperationList, Row, Section } from "../components/operation-list";
 import { useBusiness } from "../context/business-context";
 import { managesStore } from "../lib/sections";
@@ -34,8 +34,6 @@ type Data = {
 };
 type Step = { title: string; detail: string; done?: boolean; href: Href };
 
-const CATALOG = "https://catalogo.eav-labs.com";
-
 export default function StoreSetupScreen() {
   const { seller, member, ready, loading: sessionLoading } = useBusiness();
 
@@ -64,14 +62,12 @@ function StoreChecklist({ sellerId, name }: { sellerId: string; name: string }) 
   const [data, setData] = useState<Data>({});
   const [loading, setLoading] = useState(true);
   const [refresh, setRefresh] = useState(0);
-  const [previewError, setPreviewError] = useState(false);
   const focused = useIsFocused();
 
   useEffect(() => {
     if (!focused) return;
     let current = true;
     setLoading(true);
-    setPreviewError(false);
 
     void Promise.allSettled([
       request<{ seller: Profile }>("/vendor/sellers/me?fields=id,name,description,handle,status"),
@@ -159,7 +155,7 @@ function StoreChecklist({ sellerId, name }: { sellerId: string; name: string }) 
       href: "/store-payment",
     },
     {
-      title: "Catálogo",
+      title: "Productos",
       detail: published
         ? `${published} ${published === 1 ? "producto publicado" : "productos publicados"}`
         : "Comprueba que al menos un producto figure como publicado.",
@@ -171,8 +167,11 @@ function StoreChecklist({ sellerId, name }: { sellerId: string; name: string }) 
   const checked = steps.filter(({ done }) => done === true).length;
   const unavailable = steps.some(({ done }) => done === undefined);
   const preview =
-    profile?.status === "open" && profile.handle
-      ? `${CATALOG}/tiendas/${encodeURIComponent(profile.handle)}`
+    profile?.status === "open"
+      ? ({
+          pathname: "/tienda/(drawer)/(tabs)/(home)",
+          params: { filtro: "tienda", tienda: profile.id, nombre: profile.name },
+        } as unknown as Href)
       : null;
 
   return (
@@ -257,7 +256,7 @@ function StoreChecklist({ sellerId, name }: { sellerId: string; name: string }) 
           <View style={styles.summary}>
             <Text style={{ color: theme.text }}>
               {profile.status === "open"
-                ? "Tu tienda es visible en el catálogo."
+                ? "Los compradores ya ven tu tienda en AgeStyles."
                 : profile.status === "pending_approval"
                   ? "Tu tienda está pendiente de aprobación."
                   : profile.status === "suspended"
@@ -266,18 +265,10 @@ function StoreChecklist({ sellerId, name }: { sellerId: string; name: string }) 
             </Text>
             {preview ? (
               <Button
-                title="Ver mi tienda en el catálogo"
+                title="Ver mi tienda"
                 variant="secondary"
-                onPress={() => {
-                  setPreviewError(false);
-                  void Linking.openURL(preview).catch(() => setPreviewError(true));
-                }}
+                onPress={() => router.push(preview)}
               />
-            ) : null}
-            {previewError ? (
-              <Text accessibilityRole="alert" style={{ color: theme.error }}>
-                No se pudo abrir el catálogo.
-              </Text>
             ) : null}
           </View>
         </Section>

@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Text, TextInput, View } from "react-native";
 import { Button } from "@agestyles/ui-native";
 import { explainError } from "@agestyles/api-client/error-cause";
+import { useAdmin } from "../context/admin-context";
 import { useBusiness } from "../context/business-context";
 import { useBusinessTheme } from "../hooks/use-business-theme";
 import { Suggestions } from "./admin-choices";
@@ -48,6 +49,7 @@ export function BrandPicker({
   disabled: boolean;
 }) {
   const { request } = useBusiness();
+  const { admin } = useAdmin();
   const theme = useBusinessTheme();
   const [query, search] = useState("");
   const [limit, show] = useState(8);
@@ -96,7 +98,11 @@ export function BrandPicker({
       ) : list === undefined ? (
         <Text style={{ color: theme.muted }}>Cargando marcas…</Text>
       ) : list === null ? (
-        <Text style={{ color: theme.muted }}>Activa Marcas en Administración → Codificadores.</Text>
+        <Text style={{ color: theme.muted }}>
+          {admin
+            ? "Activa Marcas en Administración → Codificadores."
+            : "Todavía no hay marcas para elegir. Puedes guardar el producto sin marca."}
+        </Text>
       ) : (
         <>
           <TextInput
