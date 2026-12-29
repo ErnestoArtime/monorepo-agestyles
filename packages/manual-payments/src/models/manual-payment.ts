@@ -30,7 +30,10 @@ const ManualPayment = model
     status: model.enum(["pending", "verified", "rejected"]).default("pending"),
     reviewed_by: model.text().nullable(),
     reviewed_at: model.dateTime().nullable(),
+    /** Why it was rejected, or why a verified payment was voided (AG-251). */
     rejection_reason: model.text().nullable(),
+    voided_by: model.text().nullable(),
+    voided_at: model.dateTime().nullable(),
   })
   .indexes([
     {

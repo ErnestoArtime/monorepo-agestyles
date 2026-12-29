@@ -1,9 +1,18 @@
 import type { MedusaContainer } from "@medusajs/framework/types";
-import { ContainerRegistrationKeys, MedusaError } from "@medusajs/framework/utils";
+import { ContainerRegistrationKeys, MedusaError, Modules } from "@medusajs/framework/utils";
 import { cancelOrderFulfillmentWorkflow } from "@mercurjs/core/workflows/order/workflows/cancel-order-fulfillment";
 import { cancelOrderWorkflow } from "@medusajs/medusa/core-flows";
 import type { ManualPaymentsService } from "@agestyles/manual-payments";
 import { withOrderLock } from "./order-lock";
+import { parseReason } from "./order-reason";
+
+type Query = {
+  graph(input: {
+    entity: string;
+    fields: string[];
+    filters: Record<string, unknown>;
+  }): Promise<{ data: Record<string, unknown>[] }>;
+};
 
 type Collection = {
   id: string;
@@ -18,7 +27,7 @@ type Collection = {
   }[];
 };
 
-type Order = {
+export type StoreOrder = {
   id: string;
   status: string;
   customer_id?: string | null;
@@ -47,6 +56,7 @@ type Order = {
   } | null;
 };
 
+/** Fields of an order that `assertNotPaid` reads. */
 const collectionFields = [
   "id",
   "status",
@@ -74,12 +84,82 @@ function isUnpaid(collection: Collection) {
   );
 }
 
+export const PAYMENT_STATE_FIELDS = [
+  ...collectionFields.map((field) => "payment_collections." + field),
+  ...collectionFields.map((field) => "cart.payment_collection." + field),
+];
+
+/** Refuses an order with a proof waiting, a payment recorded or any money captured or refunded. */
+export async function assertNotPaid(scope: MedusaContainer, order: StoreOrder, message: string) {
+  const proofs = await scope
+    .resolve<ManualPaymentsService>("agestylesManualPayments")
+    .listManualPayments(
+      { order_id: order.id, status: ["pending", "verified"] },
+      { select: ["id"], take: 1 },
+    );
+  const cart = order.cart?.payment_collection;
+  if (
+    proofs.length ||
+    !(order.payment_collections ?? []).every(isUnpaid) ||
+    (cart && !isUnpaid(cart))
+  )
+    throw new MedusaError(MedusaError.Types.NOT_ALLOWED, message);
+}
+
 function notFound(): never {
   throw new MedusaError(MedusaError.Types.NOT_FOUND, "Pedido no encontrado.");
 }
 
-/** Who cancels. `sellerId` and `customerId` limit it to their own orders; neither, the administration. */
-export type CancelActor = { id: string; sellerId?: string; customerId?: string };
+/**
+ * Who cancels. `sellerId` and `customerId` limit it to their own orders; neither, the
+ * administration. `reason` is optional and both the buyer and the store read it (AG-251).
+ */
+export type CancelActor = { id: string; sellerId?: string; customerId?: string; reason?: string };
+
+/** Key of the order's metadata with who canceled it and why. */
+export const CANCELLATION_KEY = "agestyles_cancellation";
+
+/**
+ * Mercur skips stock compensation silently if a line lost its offer link. Validate every parcel
+ * before undoing the first one, so its units always go back to the store's stock.
+ */
+export async function assertParcelsReturnable(
+  query: Query,
+  sellerId: string,
+  items: StoreOrder["items"],
+  parcels: NonNullable<StoreOrder["fulfillments"]>,
+) {
+  const { data: locations } = await query.graph({
+    entity: "stock_location_seller",
+    fields: ["stock_location_id"],
+    filters: { seller_id: sellerId },
+  });
+  for (const parcel of parcels) {
+    if (
+      !parcel.location_id ||
+      !locations.some((l) => l.stock_location_id === parcel.location_id) ||
+      !parcel.items?.length ||
+      !parcel.items.every((item) => {
+        const offer = items?.find((line) => line.id === item.line_item_id)?.offer;
+        return (
+          !!item.inventory_item_id &&
+          offer?.seller_id === sellerId &&
+          offer.inventory_item_link?.some(
+            (link) =>
+              link.inventory_item?.id === item.inventory_item_id &&
+              link.inventory_item.location_levels?.some(
+                (level) => level.location_id === parcel.location_id,
+              ),
+          )
+        );
+      })
+    )
+      throw new MedusaError(
+        MedusaError.Types.NOT_ALLOWED,
+        "Comprueba la oferta y el almacén antes de deshacer la preparación.",
+      );
+  }
+}
 
 /**
  * Cancels an order that has not been paid nor sent, giving its units back. False if it already was.
@@ -91,6 +171,7 @@ export async function cancelOrder(
   by: CancelActor,
 ): Promise<boolean> {
   const query = scope.resolve(ContainerRegistrationKeys.QUERY);
+  const reason = parseReason(by.reason);
   return withOrderLock(scope, orderId, async () => {
     const { data: sellers } = await query.graph({
       entity: "order_seller",
@@ -122,12 +203,11 @@ export async function cancelOrder(
         "items.offer.seller_id",
         "items.offer.inventory_item_link.inventory_item.id",
         "items.offer.inventory_item_link.inventory_item.location_levels.location_id",
-        ...collectionFields.map((field) => "payment_collections." + field),
-        ...collectionFields.map((field) => "cart.payment_collection." + field),
+        ...PAYMENT_STATE_FIELDS,
       ],
       filters: { id: orderId, is_draft_order: false },
     });
-    const order = data[0] as unknown as Order | undefined;
+    const order = data[0] as unknown as StoreOrder | undefined;
     if (!order) notFound();
     if (by.customerId && order.customer_id !== by.customerId) notFound();
     if (order.status === "canceled") return false;
@@ -149,19 +229,13 @@ export async function cancelOrder(
       );
     }
 
-    const payments = scope.resolve<ManualPaymentsService>("agestylesManualPayments");
-    const proofs = await payments.listManualPayments(
-      { order_id: orderId, status: ["pending", "verified"] },
-      { select: ["id"], take: 1 },
+    await assertNotPaid(
+      scope,
+      order,
+      "Revisa los pagos y comprobantes antes de cancelar. Un cobro registrado se anula primero.",
     );
     const direct = order.payment_collections ?? [];
     const cart = order.cart?.payment_collection;
-    if (proofs.length || !direct.every(isUnpaid) || (cart && !isUnpaid(cart))) {
-      throw new MedusaError(
-        MedusaError.Types.NOT_ALLOWED,
-        "Revisa los pagos y comprobantes antes de cancelar.",
-      );
-    }
 
     // Reject ambiguous legacy links. Never cancel a collection attached to
     // another child order or shared through the original cart.
@@ -183,38 +257,7 @@ export async function cancelOrder(
     }
 
     if (active.length) {
-      // Mercur skips stock compensation silently if a line lost its offer link.
-      // Validate every parcel before undoing the first one.
-      const { data: locations } = await query.graph({
-        entity: "stock_location_seller",
-        fields: ["stock_location_id"],
-        filters: { seller_id: sellerId },
-      });
-      for (const parcel of active) {
-        if (
-          !parcel.location_id ||
-          !locations.some((l) => l.stock_location_id === parcel.location_id) ||
-          !parcel.items?.length ||
-          !parcel.items.every((item) => {
-            const offer = order.items?.find((line) => line.id === item.line_item_id)?.offer;
-            return (
-              !!item.inventory_item_id &&
-              offer?.seller_id === sellerId &&
-              offer.inventory_item_link?.some(
-                (link) =>
-                  link.inventory_item?.id === item.inventory_item_id &&
-                  link.inventory_item.location_levels?.some(
-                    (level) => level.location_id === parcel.location_id,
-                  ),
-              )
-            );
-          })
-        )
-          throw new MedusaError(
-            MedusaError.Types.NOT_ALLOWED,
-            "Comprueba la oferta y el almacén antes de deshacer la preparación.",
-          );
-      }
+      await assertParcelsReturnable(query as unknown as Query, sellerId, order.items, active);
       // Each completed reversal restores the reservation. A retry skips already
       // canceled parcels and the order workflow releases all remaining reservations.
       for (const parcel of active) {
@@ -222,6 +265,25 @@ export async function cancelOrder(
           input: { order_id: orderId, fulfillment_id: parcel.id },
         });
       }
+    }
+
+    // Written before, so the notices sent by the cancellation can say it. The payment and the
+    // state of the order were already checked under the lock.
+    if (reason) {
+      // Medusa merges the metadata: the other keys stay.
+      await (
+        scope.resolve(Modules.ORDER) as unknown as {
+          updateOrders(id: string, data: { metadata: Record<string, unknown> }): Promise<unknown>;
+        }
+      ).updateOrders(orderId, {
+        metadata: {
+          [CANCELLATION_KEY]: {
+            reason,
+            by: by.customerId ? "customer" : by.sellerId ? "store" : "marketplace",
+            at: new Date().toISOString(),
+          },
+        },
+      });
     }
 
     // This workflow releases this order's reservations by line item, with

@@ -33,6 +33,9 @@ export type ManualPaymentRecord = {
   reviewed_by: string | null;
   reviewed_at: Date | string | null;
   rejection_reason: string | null;
+  /** A verified payment that was undone (AG-251): it stays as rejected, with who did it. */
+  voided_by: string | null;
+  voided_at: Date | string | null;
   created_at: Date | string;
   updated_at: Date | string;
 };
@@ -55,6 +58,8 @@ const PAYMENT_FIELDS = [
   "reviewed_by",
   "reviewed_at",
   "rejection_reason",
+  "voided_by",
+  "voided_at",
   "created_at",
   "updated_at",
 ] satisfies (keyof ManualPaymentRecord)[];
@@ -179,6 +184,48 @@ class ManualPaymentsService extends MedusaService({ ManualPayment }) {
           decision.status === "rejected"
             ? this.runValidation(() => validateRejectionReason(decision.reason))
             : null,
+      },
+      context,
+    );
+    return { payment: paymentSummary(updated), changed: true };
+  }
+
+  /**
+   * Undoes a verified payment, keeping it with its reason (AG-251). It ends as «rejected», which
+   * every reader already treats as not paid; `reviewed_by` still says who had confirmed it.
+   */
+  @InjectTransactionManager()
+  async voidPayment(
+    paymentId: string,
+    voidedBy: string,
+    reason: string,
+    @MedusaContext() context: Context = {},
+  ): Promise<{ payment: ManualPaymentRecord; changed: boolean }> {
+    const manager = context.transactionManager as {
+      execute(sql: string, values: string[]): Promise<{ status: string; voided_at: unknown }[]>;
+    };
+    const [payment] = await manager.execute(
+      "select status, voided_at from agestyles_manual_payment where id = ? and deleted_at is null for update",
+      [paymentId],
+    );
+    if (!payment) notFound(`Payment proof ${paymentId} was not found.`);
+    if (payment.voided_at) {
+      const current = await this.retrieveManualPayment(
+        paymentId,
+        { select: PAYMENT_FIELDS },
+        context,
+      );
+      return { payment: paymentSummary(current), changed: false };
+    }
+    if (payment.status !== "verified") notAllowed("Solo se puede anular un cobro confirmado.");
+    if (typeof voidedBy !== "string" || !voidedBy.trim()) invalid("voidedBy is required.");
+    const updated = await this.updateManualPayments(
+      {
+        id: paymentId,
+        status: "rejected",
+        rejection_reason: this.runValidation(() => validateRejectionReason(reason)),
+        voided_by: voidedBy.trim(),
+        voided_at: new Date(),
       },
       context,
     );
