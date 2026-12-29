@@ -4,7 +4,7 @@ import test from "node:test";
 
 const hooks = registerHooks({
   resolve(specifier, context, next) {
-    return next(specifier.endsWith("/vendor-commissions") ? specifier + ".ts" : specifier, context);
+    return next(/\/(vendor-commissions|analytics-period|product-ownership)$/.test(specifier) ? specifier + ".ts" : specifier, context);
   },
 });
 const { GET: report } = await import("../src/api/vendor/agestyles/commissions/report/route.ts");
@@ -16,6 +16,7 @@ function fixture(owner = true, count = 0) {
   const service = {
     listSellerMembers: () => [{ seller_id: "shop", member_id: "me", is_owner: owner }],
     listSalesAgents: () => [],
+    listAuthIdentities: () => [],
     listAgentSales: (filters, options) => {
       calls.push({ filters, options });
       return Array(Math.min(count, options.take)).fill({
@@ -52,7 +53,7 @@ test("only managers can query or download store reports", async () => {
   }
 });
 
-test("report covers 30 complete UTC days and both endpoints respect store, agent and channel", async () => {
+test("report covers 30 complete days of La Habana and both endpoints respect store, agent and channel", async () => {
   for (const get of [report, download]) {
     const { req, res, calls } = fixture();
     await get(req, res);
@@ -63,7 +64,7 @@ test("report covers 30 complete UTC days and both endpoints respect store, agent
     assert.equal(filters.source, "manual");
     if (get === report) {
       assert.equal(filters.status, "paid");
-      assert.equal(res.body.from, "2026-01-31T00:00:00.000Z");
+      assert.equal(res.body.from, "2026-01-31T05:00:00.000Z");
     } else assert.equal(filters.status, undefined);
   }
 });

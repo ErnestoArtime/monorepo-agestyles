@@ -14,6 +14,8 @@ import {
   type TrafficProduct,
 } from "../../../../lib/analytics";
 import { buildCupSummary } from "../../../../lib/analytics-cup";
+import { analyticsPeriod } from "../../../../lib/analytics-period";
+import { orderMoney } from "../../../../lib/order-list";
 import { readStoreCurrency } from "../../../../lib/store-currency";
 import {
   commissionsService,
@@ -28,7 +30,6 @@ type Request = CommissionRequest & {
 };
 
 const DAY = 86_400_000;
-const MAX_DAYS = 366;
 const ORDER_FIELDS = [
   "id",
   "display_id",
@@ -49,12 +50,6 @@ const ORDER_FIELDS = [
   "fulfillments.canceled_at",
 ];
 
-function parseDate(value: unknown) {
-  if (typeof value !== "string" || !value) return null;
-  const date = new Date(value);
-  return Number.isNaN(date.getTime()) ? null : date;
-}
-
 /**
  * «Análisis» of the selected store (AG-39, traffic in AG-59 Fase 6): sales by period against
  * the previous one, best sellers, products without rotation, products running out, open orders
@@ -72,13 +67,8 @@ export async function GET(req: Request, res: MedusaResponse) {
     throw new MedusaError(MedusaError.Types.FORBIDDEN, "Store analytics are not allowed.");
   }
   const now = new Date();
-  const to = parseDate(req.query.to) ?? now;
-  let from = parseDate(req.query.from) ?? new Date(to.getTime() - 29 * DAY);
-  if (from > to) from = new Date(to.getTime() - 29 * DAY);
-  if (to.getTime() - from.getTime() > MAX_DAYS * DAY)
-    from = new Date(to.getTime() - MAX_DAYS * DAY);
-  const span = to.getTime() - from.getTime();
-  const previousFrom = new Date(from.getTime() - span - DAY);
+  const havana = await import("@agestyles/domain/havana");
+  const { from, to, previousFrom, previousTo } = analyticsPeriod(req.query, now, havana);
   // Rotation needs 90 days of history whatever the chosen period.
   const historyFrom = new Date(Math.min(previousFrom.getTime(), now.getTime() - 90 * DAY));
 
@@ -99,6 +89,18 @@ export async function GET(req: Request, res: MedusaResponse) {
         })
       ).data as unknown as AnalyticsOrder[])
     : [];
+
+  // How much each one is and whether it was collected, exactly as Pedidos says it.
+  const money = new Map(
+    (await orderMoney(req.scope, sellerId, havana.havanaDay(previousFrom))).map((row) => [
+      row.id,
+      row,
+    ]),
+  );
+  for (const order of orders) {
+    const known = money.get(order.id);
+    if (known) Object.assign(order, { total: known.total, payment: known.payment });
+  }
 
   const service = commissionsService(req);
   // The generated list method is not declared on the service class, so it
@@ -254,17 +256,20 @@ export async function GET(req: Request, res: MedusaResponse) {
 
   // Open orders count whatever their date; the period only filters sales.
   const periodOrders = orders.filter((order) => inRange(order.created_at, from, to));
-  const previousOrders = orders.filter((order) => inRange(order.created_at, previousFrom, from));
+  const previousOrders = orders.filter((order) =>
+    inRange(order.created_at, previousFrom, previousTo),
+  );
 
   const result = buildAnalytics({
     from,
     to,
     now,
+    dayOf: havana.havanaDay,
     orders: periodOrders,
     previousOrders,
     openOrders: orders,
     agentSales: agentSales.filter((sale) => inRange(sale.created_at, from, to)),
-    previousAgentSales: agentSales.filter((sale) => inRange(sale.created_at, previousFrom, from)),
+    previousAgentSales: agentSales.filter((sale) => inRange(sale.created_at, previousFrom, previousTo)),
     recentSales,
     stock,
     pendingPayments,
@@ -273,7 +278,7 @@ export async function GET(req: Request, res: MedusaResponse) {
     trafficEvents,
     trafficProducts,
   });
-  // AG-78: sales in CUP (frozen rate for orders paid in CUP, equivalent for the rest).
+  // AG-78: sales in CUP (frozen rate for orders agreed in CUP, equivalent for the rest).
   const rules = await import("@agestyles/domain/currency");
   const currency = await readStoreCurrency(req.scope, sellerId).catch(() => null);
   const cup = buildCupSummary(

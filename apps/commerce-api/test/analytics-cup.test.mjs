@@ -12,10 +12,22 @@ const frozen = (m) => (m?.agestyles_settlement ? m.agestyles_settlement : null);
 const toCup = (usd, rate, step) => Math.round((usd * rate) / step) * step;
 const item = (price, quantity = 1) => ({ items: [{ unit_price: price, quantity }] });
 
-test("paid-in-CUP orders keep their frozen amount; the rest is an equivalent", () => {
+test("agreeing in CUP is not collecting: only a confirmed payment is (V5)", () => {
+  const agreed = (payment) => ({
+    ...item(80),
+    total: 83,
+    payment,
+    metadata: { agestyles_settlement: { amount: 80510, usd: 83 } },
+  });
+  const summary = buildCupSummary([agreed("rejected"), agreed("review")], null, 5, frozen, toCup);
+  assert.deepEqual(summary.agreed, { count: 2, usd: 166, cup: 161020 });
+  assert.deepEqual(summary.paid, { count: 0, usd: 0, cup: 0 });
+});
+
+test("orders agreed in CUP keep their frozen amount; the rest is an equivalent", () => {
   const summary = buildCupSummary(
     [
-      { ...item(10), metadata: { agestyles_settlement: { amount: 3800, usd: 10 } } },
+      { ...item(10), payment: "paid", metadata: { agestyles_settlement: { amount: 3800, usd: 10 } } },
       item(10),
       { ...item(5), status: "canceled" },
     ],

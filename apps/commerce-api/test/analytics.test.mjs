@@ -197,3 +197,30 @@ test("a coupon's discount is not counted as income", () => {
   const line = { unit_price: 20, quantity: 2, adjustments: [{ amount: 4 }] };
   assert.equal(lineAmount(line), 36);
 });
+
+test("what is collected and what is due add up to the sales, delivery included", () => {
+  const items = [{ product_id: "p1", quantity: 1, unit_price: 80 }];
+  const result = buildAnalytics({
+    from: daysAgo(1),
+    to: now,
+    now,
+    orders: [
+      order("a", now, items, { total: 83, payment: "rejected" }),
+      order("b", now, items, { total: 80, payment: "paid" }),
+    ],
+    previousOrders: [],
+    openOrders: [],
+    agentSales: [
+      { id: "s", agent_id: "x", source: "manual", status: "paid", total: 5, created_at: now },
+    ],
+    previousAgentSales: [],
+    recentSales: [],
+    stock: [],
+    pendingPayments: 0,
+    agents: [],
+    includeAgents: false,
+  });
+  assert.equal(result.sales.amount, 168);
+  assert.deepEqual(result.sales.collected, { amount: 85, count: 2 });
+  assert.deepEqual(result.sales.due, { amount: 83, count: 1 });
+});

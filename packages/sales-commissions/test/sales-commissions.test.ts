@@ -276,8 +276,8 @@ invalid(
     to: "2026-11-01",
     payment_method: "cash",
   });
-  assert.equal(filters.from?.toISOString(), "2026-11-01T00:00:00.000Z");
-  assert.equal(filters.to?.toISOString(), "2026-11-18T23:59:59.999Z");
+  assert.equal(filters.from?.toISOString(), "2026-11-01T04:00:00.000Z");
+  assert.equal(filters.to?.toISOString(), "2026-11-19T04:59:59.999Z");
   assert.deepEqual(parseSalesFilters({ from: "18/11/2026", payment_method: "x" }), {});
   assert.deepEqual(Object.keys(salesServiceFilters("sel", filters, "a1")).sort(), [
     "agent_id",
@@ -287,7 +287,7 @@ invalid(
   ]);
 
   const csv = salesToCsv(sales, new Map([["a1", "ana@tienda.com"]]));
-  assert.ok(csv.startsWith("\uFEFFFecha (UTC);Venta;Gestor"));
+  assert.ok(csv.startsWith("\uFEFFFecha (La Habana);Venta;Gestor"));
   assert.match(csv, /ana@tienda\.com;Efectivo;Cobrada;Camiseta;C-1;2;15\.00;30\.00;1\.50;USD/);
   assert.match(csv, /'=SUMA\(A1\)/);
   assert.match(csv, /Revertida/);
