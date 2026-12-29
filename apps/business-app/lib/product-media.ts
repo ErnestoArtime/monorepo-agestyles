@@ -1,5 +1,10 @@
 export type ProductPhoto = { id?: string; url: string };
-export type ProductMediaUpdate = { images?: ProductPhoto[]; thumbnail?: string | null };
+export type ProductMediaUpdate = {
+  images?: ProductPhoto[];
+  thumbnail?: string | null;
+  /** Which colour each photo shows, by its address. */
+  photo_colors?: Record<string, string>;
+};
 
 export function uniqueProductPhotos(photos: readonly ProductPhoto[]): ProductPhoto[] {
   const byUrl = new Map<string, ProductPhoto>();
@@ -17,25 +22,47 @@ export function productPhotos(images: readonly ProductPhoto[], cover: string | n
   return uniqueProductPhotos(cover ? [{ url: cover }, ...images] : images);
 }
 
-/** Mercur compares image relations by URL set, but lets the thumbnail change independently. */
+const order = (photos: readonly ProductPhoto[]) => JSON.stringify(photos.map(({ url }) => url));
+
+/** The photos go whole and in their order, which is the one buyers see (AG-249). */
 export function productMediaUpdate(
   original: readonly ProductPhoto[],
   originalCover: string | null,
   next: readonly ProductPhoto[],
 ): ProductMediaUpdate {
   const previous = productPhotos(original, originalCover);
-  const saved = uniqueProductPhotos(original);
   const images = uniqueProductPhotos(next);
-  const nextUrls = new Set(images.map(({ url }) => url));
-  const update: ProductMediaUpdate = {};
-  const nextCover = images[0]?.url ?? null;
-  const coverChanged = nextCover !== (originalCover || previous[0]?.url || null);
-  if (coverChanged) update.thumbnail = nextCover;
-  const comparison = coverChanged ? saved : previous;
-  if (comparison.length !== images.length || comparison.some(({ url }) => !nextUrls.has(url))) {
-    update.images = images;
-  }
-  return update;
+  if (order(images) === order(previous)) return {};
+  const cover = images[0]?.url ?? null;
+  return {
+    ...(cover !== (originalCover || previous[0]?.url || null) ? { thumbnail: cover } : {}),
+    ...(order(images) !== order(uniqueProductPhotos(original)) ? { images } : {}),
+  };
+}
+
+/** The photo one place before (-1) or after (1); the first one is the cover. */
+export function movePhoto(photos: readonly ProductPhoto[], url: string, step: -1 | 1) {
+  const from = photos.findIndex((photo) => photo.url === url);
+  const to = from + step;
+  if (from < 0 || to < 0 || to >= photos.length) return [...photos];
+  const next = [...photos];
+  [next[from], next[to]] = [next[to], next[from]];
+  return next;
+}
+
+/** The colour of each photo that is still there; undefined when none changed. */
+export function photoColorsUpdate(
+  original: Record<string, string>,
+  next: Record<string, string>,
+  photos: readonly ProductPhoto[],
+) {
+  const kept = Object.fromEntries(
+    photos.flatMap(({ url }) => (next[url] ? [[url, next[url]]] : [])),
+  );
+  const same =
+    Object.keys(kept).length === Object.keys(original).length &&
+    Object.entries(kept).every(([url, color]) => original[url] === color);
+  return same ? undefined : kept;
 }
 
 export function variantSummary(

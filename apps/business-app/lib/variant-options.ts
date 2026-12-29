@@ -15,6 +15,55 @@ function compareValues(left: string, right: string): number {
   return left.localeCompare(right, "es", { numeric: true });
 }
 
+type Named = { id: string; title?: string };
+/** Sizes from small to large and then colours: the order buyers expect (AG-249). */
+export function sortVariants<T extends Named>(
+  variants: readonly T[],
+  options: ReadonlyMap<string, Record<string, string>>,
+): T[] {
+  const key = (variant: T) => {
+    const own = Object.entries(options.get(variant.id) ?? {});
+    return own.length
+      ? own.sort(([a], [b]) => Number(/^talla/i.test(b)) - Number(/^talla/i.test(a)))
+      : (variant.title ?? "").split("/").map((part) => ["", part.trim()] as const);
+  };
+  return [...variants].sort((a, b) => {
+    const [left, right] = [key(a), key(b)];
+    for (let i = 0; i < Math.min(left.length, right.length); i += 1) {
+      const order = compareValues(left[i][1], right[i][1]);
+      if (order) return order;
+    }
+    return left.length - right.length;
+  });
+}
+
+/** What a variant is called: its real size and colour, in the order its title had. */
+export function optionsName(title: string | undefined, options: Record<string, string> = {}) {
+  const values = Object.values(options);
+  const parts = (title ?? "").split("/").map((part) => part.trim());
+  if (!values.length) return title ?? "";
+  const place = (value: string) => (parts.includes(value) ? parts.indexOf(value) : parts.length);
+  return values.sort((a, b) => place(a) - place(b)).join(" / ");
+}
+
+/** Chooses one value and drops the later ones that would repeat a variant. */
+export function chooseValue(
+  axes: VariantAxis[],
+  selected: Record<string, string>,
+  index: number,
+  value: string,
+  existing: VariantOptionSource[],
+  added: { options?: Record<string, string> }[],
+) {
+  const next: Record<string, string> = { ...selected, [axes[index].title]: value };
+  for (let i = index + 1; i < axes.length; i += 1) {
+    const { title } = axes[i];
+    if (next[title] && !remainingValues(axes, i, next, existing, added).includes(next[title]))
+      delete next[title];
+  }
+  return next;
+}
+
 /** Whether every combination of the options already has its variant. */
 export function hasEveryCombination(variants: VariantOptionSource[], axes: VariantAxis[]): boolean {
   const total = axes.reduce((count, axis) => count * axis.values.length, 1);

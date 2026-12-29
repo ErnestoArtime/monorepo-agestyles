@@ -1,9 +1,12 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
+  costProblem,
+  costRows,
   hasEdits,
   isDefaultVariant,
   productEditBody,
+  profit,
   saleProblem,
   saleRows,
 } from "../lib/product-edit.ts";
@@ -94,4 +97,31 @@ test("the size list identifies the batch without changing the product option nam
   assert.deepEqual(productEditBody(item, edit({ added: [{ ...row, sizeListId: "shirt" }] })), {
     variants: { size_list_id: "shirt", add: [row] },
   });
+});
+
+test("another size travels as an option, not as a name", () => {
+  const drafts = { b: { title: "M", sku: "", options: { Talla: "XL" }, sizeListId: "list" } };
+  assert.deepEqual(productEditBody(item, edit({ drafts })), {
+    variants: { size_list_id: "list", update: [{ id: "b", options: { Talla: "XL" } }] },
+  });
+  assert.deepEqual(productEditBody(item, edit({ drafts, removed: ["b"] })), {
+    variants: { remove: ["b"] },
+  });
+});
+
+test("what it cost is saved, corrected and removed, and says what is earned", () => {
+  const known = [{ variant_id: "a", amount: 4.5 }];
+  const rows = (costs) => costRows(item, edit({ costs }), known);
+  assert.deepEqual(rows({ a: "4,5" }), []);
+  assert.deepEqual(rows({ a: "", b: "3,25" }), [
+    { variant_id: "a", amount: null },
+    { variant_id: "b", amount: 3.25 },
+  ]);
+  assert.equal(costProblem(rows({ a: "0" })), null);
+  assert.match(costProblem(rows({ a: "1,234" })), /Te costó/);
+  assert.match(costProblem(rows({ a: "algo" })), /Te costó/);
+  assert.deepEqual(profit("10", "7,5"), { amount: 2.5, percent: 25 });
+  assert.deepEqual(profit(5, 8), { amount: -3, percent: -60 });
+  assert.equal(profit("", "3"), null);
+  assert.equal(profit(5, null), null);
 });
