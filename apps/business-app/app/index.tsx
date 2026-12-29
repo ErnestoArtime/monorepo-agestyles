@@ -43,7 +43,9 @@ export default function EntryScreen() {
   const toTill = useRef(false);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [remember, setRemember] = useState(false);
+  // On a phone, staying signed in is what lets it sell without connection (AG-257); a browser may
+  // be shared, and there the choice does not exist.
+  const [remember, setRemember] = useState(native);
   const [biometric, setBiometric] = useState(false);
   const [canLock] = useState(biometricAvailable);
   const passwordField = useRef<TextInput>(null);
