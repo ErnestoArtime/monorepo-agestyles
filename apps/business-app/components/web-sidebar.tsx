@@ -305,16 +305,14 @@ export function WebSidebar({
                           hovered && !active && { backgroundColor: theme.quietSurface },
                         ]}
                       >
-                        {fixed ? (
-                          <View>
-                            <Icon
-                              name={item.icon}
-                              size={18}
-                              color={active ? theme.action : theme.muted}
-                            />
-                            {collapsed && badge > 0 ? <View style={styles.badgeDot} /> : null}
-                          </View>
-                        ) : null}
+                        <View>
+                          <Icon
+                            name={item.icon}
+                            size={fixed ? 18 : 17}
+                            color={active ? theme.action : theme.muted}
+                          />
+                          {collapsed && badge > 0 ? <View style={styles.badgeDot} /> : null}
+                        </View>
                         {collapsed ? null : (
                           <>
                             <Text
@@ -381,7 +379,7 @@ export function WebSidebar({
           accessibilityLabel={collapsed ? "Cerrar sesión" : undefined}
           style={[styles.item, collapsed && styles.itemCollapsed]}
         >
-          <Icon name="arrowLeft" size={18} color={theme.muted} />
+          <Icon name="logOut" size={18} color={theme.muted} />
           {collapsed ? null : <Text style={styles.itemText}>Cerrar sesión</Text>}
         </Pressable>
       </View>
@@ -495,7 +493,7 @@ const createStyles = (theme: BusinessTheme) =>
     muted: { color: theme.muted, fontSize: 12, marginTop: 2 },
     flex: { flex: 1 },
     groupText: { flex: 1, fontWeight: "600" },
-    itemInside: { paddingLeft: 40 },
+    itemInside: { paddingLeft: 24 },
     groups: { gap: 6, paddingVertical: 6 },
     group: { gap: 2 },
     heading: {

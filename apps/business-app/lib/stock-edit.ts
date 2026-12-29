@@ -1,5 +1,17 @@
 import type { VariantSale } from "./product-edit";
 
+/**
+ * Units of a warehouse that can still be sold: what open orders hold is there, but it is not for
+ * sale. The sheet, the shop and the notices count the same. Null when it is not known.
+ */
+export function freeUnits(level: {
+  stocked_quantity?: number | null;
+  reserved_quantity?: number | null;
+}): number | null {
+  if (level.stocked_quantity == null) return null;
+  return Math.max(0, Number(level.stocked_quantity) - Number(level.reserved_quantity ?? 0));
+}
+
 /** Units typed for each variant in the sheet (AG-238), not saved yet. */
 export type StockDrafts = Record<string, string>;
 export type StockChange = {

@@ -12,6 +12,7 @@ import { useFocusEffect, useRouter } from "expo-router";
 import { Button } from "@agestyles/ui-native";
 import { Icon, type IconName } from "@agestyles/icons";
 import { OperationList, Section, hasPermission } from "../../components/operation-list";
+import { freeUnits } from "../../lib/stock-edit";
 import { useStockAlert } from "../../hooks/use-stock-alert";
 import { useBusiness } from "../../context/business-context";
 import { useBusinessTheme, type BusinessTheme } from "../../hooks/use-business-theme";
@@ -27,7 +28,7 @@ type Order = {
 };
 type InventoryItem = {
   id: string;
-  location_levels?: { stocked_quantity?: number | null }[];
+  location_levels?: { stocked_quantity?: number | null; reserved_quantity?: number | null }[];
 };
 type DashboardData = {
   products: number | null;
@@ -90,7 +91,7 @@ export default function OverviewScreen() {
       canInventory
         ? fetchAll<InventoryItem>(
             request,
-            "/vendor/inventory-items?fields=id,location_levels.stocked_quantity",
+            "/vendor/inventory-items?fields=id,location_levels.stocked_quantity,location_levels.reserved_quantity",
             "inventory_items",
           )
         : Promise.resolve(null),
@@ -124,9 +125,7 @@ export default function OverviewScreen() {
       const { rows, complete } = stockResult.value;
       next.inventoryItems = rows.length;
       next.units = rows.flatMap(({ location_levels: levels }) =>
-        levels?.length
-          ? [levels.reduce((sum, level) => sum + Number(level.stocked_quantity ?? 0), 0)]
-          : [],
+        levels?.length ? [levels.reduce((sum, level) => sum + (freeUnits(level) ?? 0), 0)] : [],
       );
       if (!complete) next.partial = true;
     } else if (canInventory) unavailable.push("inventario");

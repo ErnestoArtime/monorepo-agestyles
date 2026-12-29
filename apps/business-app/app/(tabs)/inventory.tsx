@@ -17,6 +17,7 @@ import { useAttempt } from "../../hooks/use-attempt";
 import { isNetworkError } from "../../lib/network";
 import { fetchAll } from "../../lib/pages";
 import { plain } from "../../lib/product-list";
+import { freeUnits } from "../../lib/stock-edit";
 import {
   MOVEMENT_PATH,
   MOVEMENT_TYPE_OPTIONS,
@@ -37,6 +38,8 @@ type InventoryItem = {
     id?: string;
     location_id?: string;
     stocked_quantity?: number;
+    /** Held by open orders: still in the warehouse, no longer for sale. */
+    reserved_quantity?: number;
     location?: { name?: string };
   }[];
 };
@@ -100,7 +103,7 @@ export default function InventoryScreen() {
     try {
       const { rows, complete } = await fetchAll<InventoryItem>(
         request,
-        "/vendor/inventory-items?fields=id,title,sku,variants.title,variants.product.id,variants.product.title,variants.product.thumbnail,location_levels.id,location_levels.location_id,location_levels.stocked_quantity,location_levels.location.name",
+        "/vendor/inventory-items?fields=id,title,sku,variants.title,variants.product.id,variants.product.title,variants.product.thumbnail,location_levels.id,location_levels.location_id,location_levels.stocked_quantity,location_levels.reserved_quantity,location_levels.location.name",
         "inventory_items",
       );
       setItems(rows);
@@ -264,12 +267,12 @@ export default function InventoryScreen() {
     return words.every((word) => text.includes(word));
   });
   function stockState(level: Level) {
-    const n = level.stocked_quantity;
+    const n = freeUnits(level);
     return n == null ? "unknown" : n <= 0 ? "empty" : n <= 2 ? "low" : "available";
   }
   /** Amber only for what the store wants to be warned of: a single piece is normal in most. */
   const isShort = (level: Level) => {
-    const units = level.stocked_quantity;
+    const units = freeUnits(level);
     return units != null && units > 0 && units <= threshold;
   };
   const visible = matches.filter((row) => stock === "all" || stockState(row.level) === stock);
@@ -295,7 +298,7 @@ export default function InventoryScreen() {
           isShort(level) && { backgroundColor: theme.warningSoft, color: theme.warning },
         ]}
       >
-        {level.stocked_quantity ?? "—"}
+        {freeUnits(level) ?? "—"}
       </Text>
     );
   }
@@ -304,7 +307,7 @@ export default function InventoryScreen() {
     // A product of its own with no other size: the row already says everything.
     if (!first.name?.product || (group.length === 1 && !first.name.variant))
       return renderLevel(first);
-    const total = group.reduce((sum, { level }) => sum + Number(level.stocked_quantity ?? 0), 0);
+    const total = group.reduce((sum, { level }) => sum + (freeUnits(level) ?? 0), 0);
     return (
       <View key={first.name.id} style={styles.itemBlock}>
         <View style={styles.productHeading}>
@@ -336,8 +339,15 @@ export default function InventoryScreen() {
                     ? " · Sin almacén asignado"
                     : ""}
               </Text>
+              {level.reserved_quantity ? (
+                <Text style={styles.itemSub}>
+                  {level.reserved_quantity === 1
+                    ? "1 más reservada en pedidos"
+                    : `${level.reserved_quantity} más reservadas en pedidos`}
+                </Text>
+              ) : null}
             </View>
-            <PopWhen active count={Number(level.stocked_quantity ?? 0)}>
+            <PopWhen active count={freeUnits(level) ?? 0}>
               {renderQuantity(level)}
             </PopWhen>
           </View>
@@ -363,7 +373,7 @@ export default function InventoryScreen() {
               <View style={styles.adjusters}>
                 <Pressable
                   onPress={() => void record(item, level, { type: "baja", quantity: 1 })}
-                  disabled={busy || !Number(level.stocked_quantity)}
+                  disabled={busy || !freeUnits(level)}
                   accessibilityRole="button"
                   accessibilityLabel={`Registrar baja de una unidad de ${fullName(nameOf(item)) || title}`}
                   style={[styles.adjustButton, busy && styles.disabled]}
@@ -413,6 +423,12 @@ export default function InventoryScreen() {
               })}
             </ChipRow>
             {help ? <Text style={styles.itemSub}>{help}</Text> : null}
+            {type === "ajuste" && level.reserved_quantity ? (
+              <Text style={styles.itemSub}>
+                Incluye en la cuenta lo reservado en pedidos ({level.reserved_quantity}) si sigue en
+                tu almacén.
+              </Text>
+            ) : null}
             <Text style={styles.label}>{type === "ajuste" ? "Stock contado" : "Unidades"}</Text>
             <TextInput
               value={quantity}

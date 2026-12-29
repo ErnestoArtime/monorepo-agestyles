@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { stepUnits, stockChanges, unitsText } from "../lib/stock-edit.ts";
+import { freeUnits, stepUnits, stockChanges, unitsText } from "../lib/stock-edit.ts";
 
 const at = { inventory_item_id: "iitem", location_id: "sloc" };
 const row = (variant_id, available, stock_at = at) => ({
@@ -33,4 +33,12 @@ test("only digits are kept", () => {
   assert.equal(unitsText("-0012,5"), "125");
   assert.equal(unitsText("0"), "0");
   assert.equal(unitsText(""), "");
+});
+
+test("what an open order holds is not for sale", () => {
+  assert.equal(freeUnits({ stocked_quantity: 3, reserved_quantity: 1 }), 2);
+  assert.equal(freeUnits({ stocked_quantity: 1, reserved_quantity: 1 }), 0);
+  assert.equal(freeUnits({ stocked_quantity: 1, reserved_quantity: 2 }), 0);
+  assert.equal(freeUnits({ stocked_quantity: 4 }), 4);
+  assert.equal(freeUnits({}), null);
 });
