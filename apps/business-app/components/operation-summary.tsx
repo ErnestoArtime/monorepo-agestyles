@@ -10,6 +10,7 @@ export function OperationSummary<T extends string>({
   scope,
   options,
   states,
+  apart,
   value,
   onChange,
 }: {
@@ -17,6 +18,8 @@ export function OperationSummary<T extends string>({
   scope: string;
   options: Option<T>[];
   states: readonly (string | undefined)[];
+  /** A state with its own filter that «Todos» leaves out. */
+  apart?: T;
   value: T;
   onChange: (value: T) => void;
 }) {
@@ -35,7 +38,10 @@ export function OperationSummary<T extends string>({
       <View style={styles.filters}>
         {filters.map((option) => {
           const selected = option.value === value;
-          const count = option.value === "all" ? states.length : (counts.get(option.value) ?? 0);
+          const count =
+            option.value === "all"
+              ? states.length - (counts.get(apart ?? "") ?? 0)
+              : (counts.get(option.value) ?? 0);
 
           const color = selected ? palette.nightBlue : palette.white;
           return (
