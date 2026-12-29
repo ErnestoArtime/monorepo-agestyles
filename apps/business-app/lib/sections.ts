@@ -151,6 +151,12 @@ export function storeSections(member: Member | null, commissions: boolean): Sect
           match: at("/store-delivery"),
         },
         {
+          label: "Vacaciones y cierre",
+          icon: "sun",
+          href: "/store-closure",
+          match: at("/store-closure"),
+        },
+        {
           label: "Cómo te pagan",
           icon: "creditCard",
           href: "/store-payment",

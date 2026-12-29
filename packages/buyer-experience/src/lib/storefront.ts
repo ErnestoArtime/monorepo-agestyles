@@ -19,6 +19,7 @@ export type CatalogCard = {
   /** What the price was before its sale, and until when it lasts (AG-225). */
   sale?: { before: number; ends_at: string; hide_end?: true };
   catalog_only?: boolean;
+  store_closed?: boolean;
   categories: { id: string; name: string }[];
   colors: string[];
   sizes?: string[];
@@ -165,6 +166,7 @@ export function cardAsProduct(card: CatalogCard, showStore = true): HttpTypes.St
       ...(card.price_offer ? { price_offer: card.price_offer } : {}),
       ...(card.sale ? { sale: card.sale } : {}),
       ...(card.catalog_only ? { catalog_only: true } : {}),
+      ...(card.store_closed ? { store_closed: true } : {}),
     },
     variants: [
       { calculated_price: { calculated_amount: card.price, currency_code: card.currency_code } },

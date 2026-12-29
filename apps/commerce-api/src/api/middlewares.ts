@@ -13,6 +13,7 @@ import { renewableInvite } from "../lib/member-invites";
 import { memberLimit, planModuleGate, productCreateLimit, productUpdateLimit } from "../lib/plans";
 import { administratorExists } from "../lib/people";
 import { assertOfferCanBeCarted } from "../lib/sales-mode";
+import { assertLineStoreOpen, assertOfferStoreOpen } from "../lib/store-closure";
 
 /** Stores that take orders by WhatsApp (AG-80) cannot receive cart lines. */
 async function catalogOnlyGate(req: MedusaRequest, _res: MedusaResponse, next: MedusaNextFunction) {
@@ -21,6 +22,21 @@ async function catalogOnlyGate(req: MedusaRequest, _res: MedusaResponse, next: M
       req.scope,
       (req.body as { offer_id?: unknown } | undefined)?.offer_id,
     );
+    next();
+  } catch (error) {
+    next(error);
+  }
+}
+
+/** A store closed for now (AG-257) takes no new units; `complete` is refused by its hook. */
+async function openStoreGate(req: MedusaRequest, _res: MedusaResponse, next: MedusaNextFunction) {
+  try {
+    if (req.params.line_id) await assertLineStoreOpen(req.scope, req.params.id, req.params.line_id);
+    else
+      await assertOfferStoreOpen(
+        req.scope,
+        (req.body as { offer_id?: unknown } | undefined)?.offer_id,
+      );
     next();
   } catch (error) {
     next(error);
@@ -151,7 +167,12 @@ export default defineMiddlewares({
     {
       matcher: "/store/carts/:id/line-items",
       method: "POST",
-      middlewares: [catalogOnlyGate],
+      middlewares: [catalogOnlyGate, openStoreGate],
+    },
+    {
+      matcher: "/store/carts/:id/line-items/:line_id",
+      method: "POST",
+      middlewares: [openStoreGate],
     },
     { matcher: "/store/carts/:id", method: "GET", middlewares: [currentPrices] },
     { matcher: "/store/carts/:id/complete", method: "POST", middlewares: [agreedPrices] },

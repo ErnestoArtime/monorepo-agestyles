@@ -4,6 +4,7 @@ import type { DirectoryStore } from "@agestyles/domain/store-directory" with {
   "resolution-mode": "import",
 };
 import type { StoreInfo } from "@agestyles/domain/store-info" with { "resolution-mode": "import" };
+import { CLOSURE_KEY, closureRules } from "./store-closure";
 import { offeredBy, OPTION_FIELDS, type OptionLike } from "./store-fulfillment";
 
 /**
@@ -75,6 +76,7 @@ export async function listPublicDirectory(
   })) as unknown as {
     data: (OptionLike & { seller?: { id?: string } | null })[];
   };
+  const { activeClosure } = await closureRules();
   const { readStoreInfo, storeMunicipality, storeLocation, readSalesMode } = await loadRules();
   return data.map((seller) => {
     const info = readStoreInfo(seller.metadata?.agestyles_info);
@@ -92,6 +94,7 @@ export async function listPublicDirectory(
       pickup,
       delivery,
       sales_mode: readSalesMode(seller.metadata?.agestyles_sales),
+      closure: activeClosure(seller.metadata?.[CLOSURE_KEY]),
       whatsapp: info.whatsapp ?? legacyWhatsapp(seller.metadata),
     };
   });

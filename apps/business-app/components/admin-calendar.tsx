@@ -28,10 +28,13 @@ export function AdminCalendar({
   value,
   today,
   onChange,
+  kind = "de fin",
 }: {
   value: string;
   today: string;
   onChange: (day: string) => void;
+  /** Which date it is: «fecha de fin», «fecha de vuelta». */
+  kind?: string;
 }) {
   const theme = useBusinessTheme();
   const [open, setOpen] = useState(false);
@@ -44,7 +47,7 @@ export function AdminCalendar({
   return (
     <View style={{ gap: 8 }}>
       <Button
-        title={value ? dateLabel(value) : "Elegir fecha de fin"}
+        title={value ? dateLabel(value) : `Elegir fecha ${kind}`}
         variant="secondary"
         onPress={() => {
           show((value || today).slice(0, 7));
@@ -124,9 +127,9 @@ export function AdminCalendar({
         </View>
       ) : null}
       {value ? (
-        <Button title="Quitar fecha de fin" variant="secondary" onPress={() => choose("")} />
+        <Button title={`Quitar fecha ${kind}`} variant="secondary" onPress={() => choose("")} />
       ) : (
-        <Text style={{ color: theme.muted }}>Sin fecha de fin</Text>
+        <Text style={{ color: theme.muted }}>Sin fecha {kind}</Text>
       )}
     </View>
   );

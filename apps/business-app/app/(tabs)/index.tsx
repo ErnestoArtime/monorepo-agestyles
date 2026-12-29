@@ -13,6 +13,7 @@ import { Button } from "@agestyles/ui-native";
 import { Icon, type IconName } from "@agestyles/icons";
 import { OperationList, Section, hasPermission } from "../../components/operation-list";
 import { freeUnits } from "../../lib/stock-edit";
+import { StoreClosedBanner } from "../../components/store-closed-banner";
 import { useStockAlert } from "../../hooks/use-stock-alert";
 import { useBusiness } from "../../context/business-context";
 import { useBusinessTheme, type BusinessTheme } from "../../hooks/use-business-theme";
@@ -280,6 +281,7 @@ export default function OverviewScreen() {
           </View>
         ) : null}
       </View>
+      <StoreClosedBanner />
       {pending || starting ? (
         <View style={styles.welcome}>
           <Text style={styles.alertTitle}>

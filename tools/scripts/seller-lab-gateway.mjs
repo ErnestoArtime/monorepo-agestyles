@@ -115,6 +115,8 @@ const rules = [
   ],
   // «Cómo te pagan» (AG-257): only who runs the store, checked by the API.
   ["GET POST", /^\/vendor\/agestyles\/payment-details$/],
+  // «Cerrada por ahora» (AG-257).
+  ["GET POST", /^\/vendor\/agestyles\/store-closure$/],
   // «Trae tu catálogo» (AG-223): the request, its files one by one, and the conversation.
   ["GET POST", /^\/vendor\/agestyles\/catalog-requests$/],
   ["POST", CATALOG_UPLOAD],

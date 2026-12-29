@@ -15,6 +15,7 @@ import {
 } from "../../../../components/filter-panel";
 import { ProductDetail } from "../../../../components/product-detail";
 import { FollowStoreButton, StoreAlertSwitch } from "../../../../components/follow-store-button";
+import { StoreClosedNotice } from "../../../../components/store-closed-notice";
 import { StoreInfoPanel } from "../../../../components/store-info-panel";
 import { StoreReviews } from "../../../../components/reviews";
 import { useFollows } from "../../../../context/follows-context";
@@ -748,6 +749,7 @@ export default function HomeScreen() {
                           </View>
                         ) : null}
                       </View>
+                      <StoreClosedNotice sellerId={storeProfile.id} />
                       <StoreInfoPanel sellerId={storeProfile.id} />
                       <StoreReviews sellerId={storeProfile.id} />
                     </>

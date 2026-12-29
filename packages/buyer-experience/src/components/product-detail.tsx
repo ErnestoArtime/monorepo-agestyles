@@ -36,6 +36,7 @@ import {
   type OfferDiscount,
 } from "@agestyles/api-client/offer-discounts";
 import { useRestockAlert } from "../hooks/use-restock-alert";
+import { StoreClosedNotice } from "./store-closed-notice";
 import { useStoreDirectory } from "../hooks/use-store-directory";
 import { RESTOCK_COPY } from "@agestyles/api-client/restock-alerts";
 import { buildCatalogOrderUrl } from "@agestyles/api-client/sales-mode";
@@ -612,8 +613,9 @@ export function ProductDetail(
               : "Ahora está agotado. Te avisamos en cuanto vuelva."}
           </Text>
         ) : null}
+        {orderStore?.closure ? <StoreClosedNotice sellerId={orderStore.id} /> : null}
         <View style={styles.purchaseRow}>
-          {restock.offered || offersFailed ? null : (
+          {restock.offered || offersFailed || orderStore?.closure ? null : (
             <Stepper
               value={quantity}
               onChange={setQuantity}
@@ -638,7 +640,7 @@ export function ProductDetail(
               loading={restock.busy}
               style={styles.addButton}
             />
-          ) : byWhatsapp ? (
+          ) : orderStore?.closure ? null : byWhatsapp ? (
             <Button
               title={whatsappUrl ? "Pedir por WhatsApp" : "Esta tienda no tiene WhatsApp"}
               onPress={() => whatsappUrl && void Linking.openURL(whatsappUrl)}

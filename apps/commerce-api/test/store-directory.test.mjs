@@ -62,6 +62,7 @@ test("lists open stores with municipality, map point and services from their inf
     pickup: true,
     delivery: true,
     sales_mode: "marketplace",
+    closure: null,
     whatsapp: null,
   });
   // A store that published nothing still shows, without zone or services.

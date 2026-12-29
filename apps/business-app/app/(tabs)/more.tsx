@@ -37,6 +37,7 @@ const SECTION_DETAIL: Record<string, string> = {
   "/store-setup": "Qué te falta para empezar a vender.",
   "/store-info": "Contacto, dirección, horario y redes.",
   "/store-delivery": "Si se recoge en tu tienda, si llevas pedidos y cuánto cobras.",
+  "/store-closure": "Deja de recibir pedidos unos días, con fecha de vuelta y mensaje.",
   "/store-payment": "Efectivo y las cuentas que ve quien ya te ha comprado.",
   "/store-currency": "La tasa con la que tu tienda muestra y cobra en CUP.",
   "/store-profile": "Logo, portada y descripción que ven los compradores.",
