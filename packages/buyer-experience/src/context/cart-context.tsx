@@ -1,4 +1,5 @@
 import { addErrorMessage, quantityErrorMessage } from "../lib/cart-error";
+import { deliveryDrafts } from "../lib/delivery-draft-store";
 import { router } from "expo-router";
 import { createBuyerCartFeature } from "@agestyles/features-buyer/cart";
 import { explainError } from "@agestyles/api-client/error-cause";
@@ -307,7 +308,9 @@ export function CartProvider({ children }: { children: ReactNode }) {
     return transferredCart.id;
   }, [cart, loadCart]);
 
+  /** After buying or signing out: nothing written for that cart stays on the device either. */
   const clearCart = async () => {
+    void deliveryDrafts.forget();
     setCart(null);
     const newCart = await cartFeature().clear(selectedRegion?.id);
     setCart(newCart);

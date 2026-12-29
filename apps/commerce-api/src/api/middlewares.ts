@@ -10,6 +10,7 @@ import { MedusaError } from "@medusajs/framework/utils";
 import { accountDeleted } from "../lib/account-deletion";
 import { openSessionGate } from "../lib/business-sessions";
 import { refreshStalePrices } from "../lib/cart-prices";
+import { deliveryNoteProblem } from "../lib/delivery-note-rules";
 import { renewableInvite } from "../lib/member-invites";
 import { memberLimit, planModuleGate, productCreateLimit, productUpdateLimit } from "../lib/plans";
 import { administratorExists } from "../lib/people";
@@ -64,6 +65,11 @@ async function agreedPrices(req: MedusaRequest, _res: MedusaResponse, next: Medu
   } catch (error) {
     next(error);
   }
+}
+
+function deliveryNoteGate(req: MedusaRequest, _res: MedusaResponse, next: MedusaNextFunction) {
+  const problem = deliveryNoteProblem(req.body);
+  next(problem ? new MedusaError(MedusaError.Types.INVALID_DATA, problem) : undefined);
 }
 
 /**
@@ -194,6 +200,8 @@ export default defineMiddlewares({
       middlewares: [openStoreGate],
     },
     { matcher: "/store/carts/:id", method: "GET", middlewares: [currentPrices] },
+    { matcher: "/store/carts", method: "POST", middlewares: [deliveryNoteGate] },
+    { matcher: "/store/carts/:id", method: "POST", middlewares: [deliveryNoteGate] },
     { matcher: "/store/carts/:id/complete", method: "POST", middlewares: [agreedPrices] },
     // Mercur's vendor route would bypass the checks for manual proofs and shared payments.
     {
