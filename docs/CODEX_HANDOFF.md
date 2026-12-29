@@ -3769,3 +3769,16 @@ Pasaron 75 pruebas con node --test del catálogo y buyer-experience, ESLint, tip
 - `node-forge` fijado a 1.5.0 por avisos altos del 28 de diciembre. Solo lo usa `@expo/cli`. Las huellas nativas no cambian.
 - Comprobado con las 88 fichas de la tienda oficial en una copia desechable sin red: cada una con sus precios, variantes y marca,
   87 peticiones; guardar conserva la posición. Gestos táctiles, escritorio y oscuro en Chromium. **Sin probar en Android.**
+
+## 29 dic 2026 UTC — AG-237 (claude), publicado
+
+Autorizado por Ernesto: «Pues adelante». Incluye AG-230 a AG-236. AG-231, AG-232 y AG-234 se leyeron antes, sin objeciones.
+
+- API `sha256:15063ea5fdc3…`, tres pasarelas y webs `vps-ag235`, todo de `5fcf9e5`. Sin migraciones.
+- OTA de Tienda 1.7.1 `2f8cd5c2-3141-473e-b929-cf8eea0ec902` (anterior `8db8f85b-…`) y primera de Negocio 1.6.4
+  `d39bee0a-106a-4ceb-a0d4-ca04f98352b4`.
+- Copia `pre-ag237-20261229T004047Z.dump`; mismas cantidades antes y después. 150 peticiones seguidas desde una dirección: 150 bien.
+- Laboratorio: 421 de 422; «Avísame cuando vuelva» no llegó a tiempo y pasó al repetirlo. Carrusel visto en Android 14 virtual:
+  a velocidad normal responde siempre; con gestos de 100 a 220 ms perdió algunos con el emulador cargado. Mirarlo en un teléfono.
+- Borradas cuatro imágenes de API sin uso (de `1587a4f`, `64978fd`, `0d68d01` y `e873fb2`): el disco pasó del 96 % al 92 %.
+- **Vuelta atrás:** `~/.local/share/agestyles-deploy/ag235` (`compose.before`, `old-head`) e imágenes `rollback-ag235`.
