@@ -63,12 +63,30 @@ function fixture() {
 test("sheet counts only the store's sellable units before and after creating an offer", async () => {
   const { scope, data } = fixture();
   for (const price of [10, null]) {
-    assert.deepEqual(await readSale(scope, "shop", "p"), [
-      { variant_id: "v", price, available: 3 },
-      { variant_id: "new", price: null, available: null },
-    ]);
+    const rows = await readSale(scope, "shop", "p");
+    assert.deepEqual(
+      rows.map(({ variant_id, price, available }) => ({ variant_id, price, available })),
+      [
+        { variant_id: "v", price, available: 3 },
+        { variant_id: "new", price: null, available: null },
+      ],
+    );
+    // Without inventory there is nothing to count yet: its first stock goes with the price.
+    assert.equal(rows[1].stock_at, null);
     data.offer = [];
   }
+});
+
+test("the sheet says where to record its stock only when there is one warehouse", async () => {
+  const { scope, data } = fixture();
+  const [first] = data.stock_location_seller;
+  data.stock_location_seller = [first];
+  const [one] = await readSale(scope, "shop", "p");
+  assert.equal(one.stock_at.location_id, first.stock_location_id);
+  assert.ok(one.stock_at.inventory_item_id);
+  data.stock_location_seller = [first, { ...first, stock_location_id: "other" }];
+  const [several] = await readSale(scope, "shop", "p");
+  assert.equal(several.stock_at, null);
 });
 
 test("stale edits cannot silently lose initial stock or a removed variant", async () => {

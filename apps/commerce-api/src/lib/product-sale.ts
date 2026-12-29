@@ -152,6 +152,14 @@ export async function readSale(scope: Scope, sellerId: string, productId: string
             0,
           )
         : null,
+      // Where its stock changes from the sheet; with several warehouses that is done in Inventario.
+      stock_at:
+        variant.item && locations.length === 1
+          ? {
+              inventory_item_id: variant.item.id,
+              location_id: locations[0].stock_location_id as string,
+            }
+          : null,
     };
   });
 }

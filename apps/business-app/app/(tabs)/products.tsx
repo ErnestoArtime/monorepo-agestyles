@@ -42,6 +42,7 @@ import { managesStore } from "../../lib/sections";
 import { loadOfferIndex, withOfferSkus, type OfferPrice } from "../../lib/offer-skus";
 import { salesByProduct, type ProductSale } from "../../lib/product-discounts";
 import { usePlan } from "../../hooks/use-plan";
+import { useStockAlert } from "../../hooks/use-stock-alert";
 
 type StatusFilter = "all" | "published" | "proposed" | "draft" | "rejected";
 
@@ -71,6 +72,7 @@ export default function ProductsScreen() {
   const styles = createStyles(theme);
   const { request, seller, member } = useBusiness();
   const plan = usePlan();
+  const { threshold } = useStockAlert();
   // Búsqueda que llega desde el sidebar: ?q=texto (web-sidebar.tsx).
   const { q, edit } = useLocalSearchParams<{ q?: string; edit?: string }>();
   const [items, setItems] = useState<SellerProduct[]>([]);
@@ -594,7 +596,12 @@ export default function ProductsScreen() {
                           </Text>
                         )}
                         {left == null ? null : (
-                          <Text style={[styles.cardDetail, left <= 2 && { color: theme.error }]}>
+                          <Text
+                            style={[
+                              styles.cardDetail,
+                              left <= threshold && { color: left ? theme.warning : theme.error },
+                            ]}
+                          >
                             {left === 0 ? "Agotado" : left === 1 ? "Queda 1" : `Quedan ${left}`}
                           </Text>
                         )}
@@ -639,6 +646,7 @@ export default function ProductsScreen() {
           prices={prices}
           canEdit={canEdit}
           canManage={canManageProducts}
+          canStock={hasPermission(member, "inventory_items", "edit")}
           photoLimit={plan.access?.limits.images_per_product}
           startEditing={startEditing}
           onClose={() => {

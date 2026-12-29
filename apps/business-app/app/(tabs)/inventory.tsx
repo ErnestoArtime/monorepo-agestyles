@@ -3,17 +3,20 @@ import { OperationSummary } from "../../components/operation-summary";
 import { ManagementPanel, ResponsiveManagementList } from "../../components/management-list";
 import { useNotice } from "../../hooks/use-notice";
 import { Button, ChipRow, PopWhen, Reveal, SearchField } from "@agestyles/ui-native";
+import { mediaVariant } from "@agestyles/api-client/media";
 import { Icon } from "@agestyles/icons";
 import { useRouter } from "expo-router";
 import { useCallback, useEffect, useState } from "react";
-import { Pressable, StyleSheet, Text, TextInput, View } from "react-native";
+import { Image, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import { OperationList, Section, hasPermission } from "../../components/operation-list";
 import { useBusiness } from "../../context/business-context";
 import { useBusinessTheme } from "../../hooks/use-business-theme";
 import { variantLabel } from "../../lib/variants";
+import { useStockAlert } from "../../hooks/use-stock-alert";
 import { useAttempt } from "../../hooks/use-attempt";
 import { isNetworkError } from "../../lib/network";
 import { fetchAll } from "../../lib/pages";
+import { plain } from "../../lib/product-list";
 import {
   MOVEMENT_PATH,
   MOVEMENT_TYPE_OPTIONS,
@@ -25,6 +28,11 @@ type InventoryItem = {
   id: string;
   title?: string;
   sku?: string;
+  /** Its product, on sale or not: the drafts of an import have no offer yet (AG-238). */
+  variants?: {
+    title?: string;
+    product?: { id: string; title?: string; thumbnail?: string | null } | null;
+  }[];
   location_levels?: {
     id?: string;
     location_id?: string;
@@ -33,7 +41,12 @@ type InventoryItem = {
   }[];
 };
 /** Which product an item is of, and which of its variants. */
-type ItemName = { product: string; variant: string | null };
+type ItemName = {
+  id: string;
+  product: string;
+  variant: string | null;
+  thumbnail?: string | null;
+};
 const fullName = (name?: ItemName) =>
   name?.product ? [name.product, name.variant].filter(Boolean).join(" · ") : "";
 type Level = NonNullable<InventoryItem["location_levels"]>[number];
@@ -55,6 +68,7 @@ export default function InventoryScreen() {
   const [shown, setShown] = useState(PAGE);
   const [saving, setSaving] = useState("");
   const attempt = useAttempt();
+  const { threshold } = useStockAlert();
   const [notice, setNotice] = useNotice();
   const [open, setOpen] = useState("");
   /** The movement that puts back what the last one changed. */
@@ -86,7 +100,7 @@ export default function InventoryScreen() {
     try {
       const { rows, complete } = await fetchAll<InventoryItem>(
         request,
-        "/vendor/inventory-items?fields=id,title,sku,location_levels.id,location_levels.location_id,location_levels.stocked_quantity,location_levels.location.name",
+        "/vendor/inventory-items?fields=id,title,sku,variants.title,variants.product.id,variants.product.title,variants.product.thumbnail,location_levels.id,location_levels.location_id,location_levels.stocked_quantity,location_levels.location.name",
         "inventory_items",
       );
       setItems(rows);
@@ -98,11 +112,11 @@ export default function InventoryScreen() {
             id: string;
             sku?: string;
             product_id: string;
-            product?: { title?: string };
+            product?: { title?: string; thumbnail?: string | null };
             product_variant?: { title?: string };
           }>(
             request,
-            `/store/offers?region_id=${regions[0]?.id ?? ""}&seller_id=${seller.id}&fields=id,sku,product_id,product.title,product_variant.title`,
+            `/store/offers?region_id=${regions[0]?.id ?? ""}&seller_id=${seller.id}&fields=id,sku,product_id,product.title,product.thumbnail,product_variant.title`,
             "offers",
           ),
           fetchAll<{ id: string; title?: string }>(
@@ -122,7 +136,12 @@ export default function InventoryScreen() {
                 const product = productTitles.get(offer.product_id) || offer.product?.title || "";
                 return [
                   offer.sku as string,
-                  { product, variant: variantLabel(offer.product_variant?.title) },
+                  {
+                    id: offer.product_id,
+                    product,
+                    variant: variantLabel(offer.product_variant?.title),
+                    thumbnail: offer.product?.thumbnail,
+                  },
                 ];
               }),
           ),
@@ -159,7 +178,7 @@ export default function InventoryScreen() {
       );
       attempt.done();
       setNotice(
-        `Movimiento registrado: ${(item.sku && fullName(names.get(item.sku))) || variantLabel(item.title) || item.sku || "artículo"}.`,
+        `Movimiento registrado: ${fullName(nameOf(item)) || variantLabel(item.title) || item.sku || "artículo"}.`,
       );
       setUndo(
         movement.type !== "ajuste"
@@ -217,33 +236,61 @@ export default function InventoryScreen() {
     if (done) setOpen("");
   }
 
+  /** By its variant, as the drafts have no offer; the offer for the items without that link. */
+  function nameOf(item: InventoryItem): ItemName | undefined {
+    const linked = item.variants?.find(({ product }) => product?.title);
+    if (linked?.product?.title)
+      return {
+        id: linked.product.id,
+        product: linked.product.title,
+        variant: variantLabel(linked.title),
+        thumbnail: linked.product.thumbnail,
+      };
+    return item.sku ? names.get(item.sku) : undefined;
+  }
+  // A size that never had stock belongs to the only warehouse of the store, with none left.
+  const places = new Map(
+    items.flatMap((item) =>
+      (item.location_levels ?? []).flatMap((level) =>
+        level.location_id ? [[level.location_id, level.location] as const] : [],
+      ),
+    ),
+  );
+  const [place] = places.size === 1 ? [...places] : [];
+  const unplaced: Level = place
+    ? { location_id: place[0], location: place[1], stocked_quantity: 0 }
+    : {};
+
   const rows = items.flatMap((item) =>
-    (item.location_levels?.length ? item.location_levels : [{} as Level]).map((level, index) => ({
+    (item.location_levels?.length ? item.location_levels : [unplaced]).map((level, index) => ({
       key: `${item.id}-${level.location_id ?? index}`,
       item,
       level,
-      title:
-        (item.sku && fullName(names.get(item.sku))) ||
-        variantLabel(item.title) ||
-        item.sku ||
-        "Artículo",
-      name: item.sku ? names.get(item.sku) : undefined,
+      title: fullName(nameOf(item)) || variantLabel(item.title) || item.sku || "Artículo",
+      name: nameOf(item),
     })),
   );
-  const text = query.trim().toLowerCase();
-  const matches = rows.filter(({ item, level, title }) =>
-    `${title} ${item.sku ?? ""} ${level.location?.name ?? ""}`.toLowerCase().includes(text),
-  );
+  // As in Productos: without accents and in any order.
+  const words = plain(query).split(/\s+/).filter(Boolean);
+  const matches = rows.filter(({ item, level, title }) => {
+    const text = plain(`${title} ${item.sku ?? ""} ${level.location?.name ?? ""}`);
+    return words.every((word) => text.includes(word));
+  });
   function stockState(level: Level) {
     const n = level.stocked_quantity;
     return n == null ? "unknown" : n <= 0 ? "empty" : n <= 2 ? "low" : "available";
   }
+  /** Amber only for what the store wants to be warned of: a single piece is normal in most. */
+  const isShort = (level: Level) => {
+    const units = level.stocked_quantity;
+    return units != null && units > 0 && units <= threshold;
+  };
   const visible = matches.filter((row) => stock === "all" || stockState(row.level) === stock);
   // One card per product with its sizes inside, in the order they come (AG-210).
   const products = [
     ...visible
       .reduce((groups, row) => {
-        const id = row.name?.product || row.key;
+        const id = row.name?.id || row.key;
         return groups.set(id, [...(groups.get(id) ?? []), row]);
       }, new Map<string, typeof visible>())
       .values(),
@@ -258,7 +305,7 @@ export default function InventoryScreen() {
         style={[
           styles.quantity,
           state === "empty" && { backgroundColor: theme.errorSoft, color: theme.error },
-          state === "low" && { backgroundColor: theme.warningSoft, color: theme.warning },
+          isShort(level) && { backgroundColor: theme.warningSoft, color: theme.warning },
         ]}
       >
         {level.stocked_quantity ?? "—"}
@@ -272,8 +319,9 @@ export default function InventoryScreen() {
       return renderLevel(first);
     const total = group.reduce((sum, { level }) => sum + Number(level.stocked_quantity ?? 0), 0);
     return (
-      <View key={first.name.product} style={styles.itemBlock}>
+      <View key={first.name.id} style={styles.itemBlock}>
         <View style={styles.productHeading}>
+          <Photo url={first.name.thumbnail} />
           <Text accessibilityRole="header" style={styles.productTitle}>
             {first.name.product}
           </Text>
@@ -290,6 +338,7 @@ export default function InventoryScreen() {
       <Reveal key={key} id={`stock-${key}`} style={inside ? undefined : styles.itemBlock}>
         <View style={styles.itemRow}>
           <View style={styles.itemTop}>
+            {inside ? null : <Photo url={nameOf(item)?.thumbnail} />}
             <View style={styles.itemDetails}>
               <Text style={[styles.itemTitle, inside && styles.variantTitle]}>{title}</Text>
               <Text style={styles.itemSub}>
@@ -313,12 +362,12 @@ export default function InventoryScreen() {
                   pathname: "/movements",
                   params: {
                     inventory_item_id: item.id,
-                    title: fullName(names.get(item.sku ?? "")) || title,
+                    title: fullName(nameOf(item)) || title,
                   },
                 });
               }}
               accessibilityRole="link"
-              accessibilityLabel={`Historial de ${item.title ?? item.sku ?? "artículo"}`}
+              accessibilityLabel={`Historial de ${fullName(nameOf(item)) || title}`}
               style={styles.inlineLink}
             >
               <Text style={styles.linkText}>Historial</Text>
@@ -329,7 +378,7 @@ export default function InventoryScreen() {
                   onPress={() => void record(item, level, { type: "baja", quantity: 1 })}
                   disabled={busy || !Number(level.stocked_quantity)}
                   accessibilityRole="button"
-                  accessibilityLabel="Registrar baja de una unidad"
+                  accessibilityLabel={`Registrar baja de una unidad de ${fullName(nameOf(item)) || title}`}
                   style={[styles.adjustButton, busy && styles.disabled]}
                 >
                   <Icon name="minus" size={20} color={theme.action} />
@@ -338,7 +387,7 @@ export default function InventoryScreen() {
                   onPress={() => void record(item, level, { type: "alta", quantity: 1 })}
                   disabled={busy}
                   accessibilityRole="button"
-                  accessibilityLabel="Registrar alta de una unidad"
+                  accessibilityLabel={`Registrar alta de una unidad de ${fullName(nameOf(item)) || title}`}
                   style={[styles.adjustButton, busy && styles.disabled]}
                 >
                   <Icon name="plus" size={20} color={theme.action} />
@@ -564,6 +613,26 @@ export default function InventoryScreen() {
   );
 }
 
+/** The product at a glance: the size and the SKU alone do not say which one it is. */
+function Photo({ url }: { url?: string | null }) {
+  const theme = useBusinessTheme();
+  const styles = createStyles(theme);
+  return (
+    <View style={styles.photo}>
+      {url ? (
+        <Image
+          source={{ uri: mediaVariant(url, 400) }}
+          style={StyleSheet.absoluteFill}
+          resizeMode="contain"
+          accessibilityIgnoresInvertColors
+        />
+      ) : (
+        <Icon name="package" size={20} color={theme.muted} />
+      )}
+    </View>
+  );
+}
+
 const createStyles = (theme: ReturnType<typeof useBusinessTheme>) =>
   StyleSheet.create({
     historyLink: {
@@ -578,11 +647,20 @@ const createStyles = (theme: ReturnType<typeof useBusinessTheme>) =>
     search: { marginBottom: 14 },
     productHeading: {
       flexDirection: "row",
-      alignItems: "baseline",
+      alignItems: "center",
       justifyContent: "space-between",
       gap: 12,
       paddingHorizontal: 14,
       paddingTop: 14,
+    },
+    photo: {
+      width: 44,
+      height: 52,
+      borderRadius: 8,
+      overflow: "hidden",
+      alignItems: "center",
+      justifyContent: "center",
+      backgroundColor: theme.background,
     },
     productTitle: { flex: 1, color: theme.text, fontSize: 16, fontWeight: "700" },
     variantTitle: { fontWeight: "600" },

@@ -12,6 +12,7 @@ import { useFocusEffect, useRouter } from "expo-router";
 import { Button } from "@agestyles/ui-native";
 import { Icon, type IconName } from "@agestyles/icons";
 import { OperationList, Section, hasPermission } from "../../components/operation-list";
+import { useStockAlert } from "../../hooks/use-stock-alert";
 import { useBusiness } from "../../context/business-context";
 import { useBusinessTheme, type BusinessTheme } from "../../hooks/use-business-theme";
 import { memberRoleLabel } from "../../lib/roles";
@@ -33,7 +34,8 @@ type DashboardData = {
   orders: number | null;
   openOrders: number | null;
   inventoryItems: number | null;
-  lowStock: number | null;
+  /** Units left of each item that has a warehouse. */
+  units: number[] | null;
   /** It sells and the buyer has no WhatsApp or phone to agree the payment (AG-213). */
   noContact: boolean;
   partial: boolean;
@@ -44,7 +46,7 @@ const EMPTY: DashboardData = {
   orders: null,
   openOrders: null,
   inventoryItems: null,
-  lowStock: null,
+  units: null,
   noContact: false,
   partial: false,
 };
@@ -58,6 +60,7 @@ export default function OverviewScreen() {
   const [summary, setSummary] = useState<DashboardData>(EMPTY);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const { threshold } = useStockAlert();
   const canProducts = hasPermission(member, "products");
   const canOrders = hasPermission(member, "orders");
   const canInventory = hasPermission(member, "inventory_items");
@@ -120,13 +123,11 @@ export default function OverviewScreen() {
     if (canInventory && stockResult.status === "fulfilled" && stockResult.value) {
       const { rows, complete } = stockResult.value;
       next.inventoryItems = rows.length;
-      next.lowStock = rows.filter((item) => {
-        const levels = item.location_levels ?? [];
-        return (
-          levels.length > 0 &&
-          levels.reduce((sum, level) => sum + Number(level.stocked_quantity ?? 0), 0) <= 2
-        );
-      }).length;
+      next.units = rows.flatMap(({ location_levels: levels }) =>
+        levels?.length
+          ? [levels.reduce((sum, level) => sum + Number(level.stocked_quantity ?? 0), 0)]
+          : [],
+      );
       if (!complete) next.partial = true;
     } else if (canInventory) unavailable.push("inventario");
 
@@ -179,10 +180,17 @@ export default function OverviewScreen() {
         action: () => router.push("/(tabs)/orders"),
       });
     }
-    if (summary.lowStock && summary.lowStock > 0 && canInventory) {
+    // The same number the store chose for its notices (AG-238).
+    const short = summary.units?.filter((units) => units <= threshold).length ?? 0;
+    if (short && canInventory) {
+      const one = short === 1;
       items.push({
-        title: `${summary.lowStock} ${summary.lowStock === 1 ? "artículo con" : "artículos con"} stock bajo`,
-        detail: "Quedan 2 unidades o menos por artículo.",
+        title: threshold
+          ? `${short} ${one ? "artículo con" : "artículos con"} pocas existencias`
+          : `${short} ${one ? "artículo agotado" : "artículos agotados"}`,
+        detail: threshold
+          ? `${threshold === 1 ? "Queda 1 unidad" : `Quedan ${threshold} unidades`} o menos por artículo.`
+          : "Sin unidades para vender.",
         icon: "warehouse",
         action: () => router.push("/(tabs)/inventory"),
       });
@@ -192,7 +200,8 @@ export default function OverviewScreen() {
     canInventory,
     canOrders,
     router,
-    summary.lowStock,
+    summary.units,
+    threshold,
     summary.noContact,
     summary.openOrders,
     summary.products,

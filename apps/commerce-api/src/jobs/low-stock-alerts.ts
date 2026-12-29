@@ -2,28 +2,22 @@ import type { MedusaContainer } from "@medusajs/framework/types";
 import { ContainerRegistrationKeys, Modules } from "@medusajs/framework/utils";
 import { notifySellerMembers, queryGraph } from "../lib/notifications";
 import { saleTitle } from "../lib/sale-title";
+import { readStockAlerts } from "../lib/stock-alert";
+import { stockAlert } from "../lib/stock-alert-rules";
 
 const PAGE = 200;
-const DEFAULT_THRESHOLD = 3;
+/** Remembers in the inventory item what the store already knows about it. */
+const MARK = "agestyles_stock_alert";
 
 type Level = { stocked_quantity?: number | null; reserved_quantity?: number | null };
 type Item = {
   id: string;
   sku?: string | null;
   title?: string | null;
+  metadata?: Record<string, unknown> | null;
   location_levels?: Level[];
   variants?: { title?: string | null; product?: { title?: string | null } | null }[];
 };
-
-/** ISO week label (e.g. 2026-W47): at most one alert per product per week while it stays low. */
-function weekKey(date: Date): string {
-  const day = new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate()));
-  const weekday = day.getUTCDay() || 7;
-  day.setUTCDate(day.getUTCDate() + 4 - weekday);
-  const yearStart = new Date(Date.UTC(day.getUTCFullYear(), 0, 1));
-  const week = Math.ceil(((day.getTime() - yearStart.getTime()) / 86_400_000 + 1) / 7);
-  return `${day.getUTCFullYear()}-W${String(week).padStart(2, "0")}`;
-}
 
 const available = (item: Item) =>
   (item.location_levels ?? []).reduce(
@@ -38,6 +32,7 @@ async function loadItems(container: MedusaContainer, ids: string[]): Promise<Ite
     "id",
     "sku",
     "title",
+    "metadata",
     "location_levels.stocked_quantity",
     "location_levels.reserved_quantity",
   ];
@@ -100,19 +95,19 @@ function label(item: Item, titles: Map<string, string>): string | undefined {
 }
 
 /**
- * Looks for stock at or under the threshold (AGESTYLES_LOW_STOCK_THRESHOLD, default 3) and
- * tells the owner, administration and inventory roles of the store that owns each item.
+ * Tells the owner, administration and inventory roles of a store when one of its items runs out,
+ * or gets down to the units that store chose (AG-238). Once each time it happens: it used to
+ * repeat every week for everything under 3, nearly the whole catalog of a store of single pieces.
  */
 export default async function lowStockAlerts(container: MedusaContainer) {
   const logger = container.resolve(ContainerRegistrationKeys.LOGGER);
-  const threshold = Number(process.env.AGESTYLES_LOW_STOCK_THRESHOLD ?? DEFAULT_THRESHOLD);
-  if (!Number.isFinite(threshold) || threshold < 0) return;
+  if (process.env.AGESTYLES_STOCK_ALERTS === "off") return;
   try {
     await container.resolve(Modules.LOCKING).execute(
       "agestyles-notifications:low-stock",
       async () => {
         const query = queryGraph(container);
-        const week = weekKey(new Date());
+        const inventory = container.resolve(Modules.INVENTORY);
         let alerts = 0;
         for (let skip = 0; ; skip += PAGE) {
           const { data: links } = await query.graph({
@@ -127,22 +122,40 @@ export default async function lowStockAlerts(container: MedusaContainer) {
               link.seller_id,
             ]),
           );
-          const titles = await productTitles(container, [...new Set(sellerByItem.values())]);
+          const sellerIds = [...new Set(sellerByItem.values())];
+          const [titles, thresholds] = await Promise.all([
+            productTitles(container, sellerIds),
+            readStockAlerts(container, sellerIds),
+          ]);
           for (const item of await loadItems(container, [...sellerByItem.keys()])) {
-            const units = available(item);
             const sellerId = sellerByItem.get(item.id);
-            if (!sellerId || units > threshold) continue;
-            await notifySellerMembers(container, {
-              event_code: "seller_low_stock",
-              seller_id: sellerId,
-              params: { product: label(item, titles), available: Math.max(units, 0) },
-              key: ["low_stock", item.id, week],
+            // A size that never had stock has not run out of it.
+            if (!sellerId || !item.location_levels?.length) continue;
+            const units = Math.max(available(item), 0);
+            const before = item.metadata?.[MARK];
+            const { mark, tell } = stockAlert(
+              units,
+              thresholds.get(sellerId) ?? 0,
+              typeof before === "string" ? before : null,
+            );
+            if (mark === before) continue;
+            if (tell) {
+              await notifySellerMembers(container, {
+                event_code: "seller_low_stock",
+                seller_id: sellerId,
+                params: { product: label(item, titles), available: units },
+                key: ["low_stock", item.id, String(Date.now())],
+              });
+              alerts += 1;
+            }
+            await inventory.updateInventoryItems({
+              id: item.id,
+              metadata: { ...(item.metadata ?? {}), [MARK]: mark },
             });
-            alerts += 1;
           }
           if (links.length < PAGE) break;
         }
-        if (alerts > 0) logger.info(`Low stock check: ${alerts} items at or under ${threshold}`);
+        if (alerts > 0) logger.info(`Low stock check: ${alerts} items told to their stores`);
       },
       { timeout: 1 },
     );

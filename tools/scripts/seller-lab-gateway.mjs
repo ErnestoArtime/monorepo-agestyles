@@ -197,6 +197,7 @@ const rules = [
   ["POST", /^\/vendor\/agestyles\/devices$/],
   ["DELETE", /^\/vendor\/agestyles\/devices\/adevice_[a-z0-9]+$/i],
   ["GET POST", /^\/vendor\/agestyles\/notification-preferences$/],
+  ["GET POST", /^\/vendor\/agestyles\/stock-alert$/],
   ["GET POST", /^\/vendor\/sellers\/sel_[a-z0-9]+\/members$/i],
   // Before the rule for one member, which would also match it.
   ["GET", /^\/vendor\/sellers\/sel_[a-z0-9]+\/members\/invites$/i],

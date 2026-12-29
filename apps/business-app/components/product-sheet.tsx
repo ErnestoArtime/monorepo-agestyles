@@ -57,6 +57,10 @@ import {
   type VariantSale,
 } from "../lib/product-edit";
 import { money } from "../lib/admin";
+import { newAttemptId } from "../hooks/use-attempt";
+import { MOVEMENT_PATH, movementErrorMessage } from "../lib/inventory-movements";
+import { isNetworkError } from "../lib/network";
+import { stepUnits, stockChanges, unitsText, type StockDrafts } from "../lib/stock-edit";
 import type { VariantDiscount } from "../lib/product-discounts";
 import type { ProductMediaUpdate } from "../lib/product-media";
 import { productStatusLabel } from "../lib/status-labels";
@@ -89,6 +93,8 @@ type Props = {
   prices: ReadonlyMap<string, OfferPrice>;
   canEdit: boolean;
   canManage: boolean;
+  /** May record what comes in and goes out of the stock (AG-238). */
+  canStock: boolean;
   photoLimit?: number | null;
   /** Opens straight in edit mode (links from other screens). */
   startEditing?: boolean;
@@ -99,6 +105,8 @@ type Props = {
 
 /** What the frame needs from the product being edited when someone wants to leave. */
 type EditorHandle = { busy: boolean; dirty: boolean; discard: () => void };
+/** Editing the product, or with units written and not saved: the sheet stays on it. */
+type Hold = "editing" | "stock" | null;
 
 /**
  * The sheet of a product and, to its sides, those of the ones before and after in the list
@@ -118,7 +126,8 @@ export function ProductSheet({
   const styles = createStyles(theme);
   const reduced = useReducedMotion();
   const [first] = useState(openId);
-  const [editing, setEditing] = useState(Boolean(startEditing) && page.canEdit);
+  const [hold, setHold] = useState<Hold>(startEditing && page.canEdit ? "editing" : null);
+  const editing = hold === "editing";
   const [discarding, setDiscarding] = useState(false);
   const [width, setWidth] = useState(0);
   // The neighbours wait for the product that was opened, which is the one being looked at.
@@ -147,7 +156,7 @@ export function ProductSheet({
 
   function go(step: number) {
     const next = items[index + step];
-    if (!next || !width || editing) return;
+    if (!next || !width || hold) return;
     if (heading.current) clearTimeout(heading.current);
     heading.current = setTimeout(() => (heading.current = null), 700);
     scroller.current?.scrollTo({ x: (index + step) * width, animated: !reduced });
@@ -157,13 +166,13 @@ export function ProductSheet({
   function onScroll({ nativeEvent }: NativeSyntheticEvent<NativeScrollEvent>) {
     const { contentOffset, layoutMeasurement } = nativeEvent;
     // While the sheet changes size the offset still belongs to the old one.
-    if (editing || heading.current || Math.abs(layoutMeasurement.width - width) > 1) return;
+    if (hold || heading.current || Math.abs(layoutMeasurement.width - width) > 1) return;
     const next = items[Math.round(contentOffset.x / width)];
     if (next && next.id !== openId) onMove(next.id);
   }
 
   function leave() {
-    if (!editing) return onClose();
+    if (!hold) return onClose();
     if (editor.current?.busy) return;
     if (editor.current?.dirty) setDiscarding(true);
     else editor.current?.discard();
@@ -179,7 +188,7 @@ export function ProductSheet({
         onClose={leave}
         title={editing ? "Editar producto" : item.title || "Producto"}
       >
-        {items.length > 1 && !editing ? (
+        {items.length > 1 && !hold ? (
           <View style={styles.pager}>
             <IconAction
               icon="arrowLeft"
@@ -204,7 +213,7 @@ export function ProductSheet({
           ref={scroller}
           horizontal
           pagingEnabled
-          scrollEnabled={!editing}
+          scrollEnabled={!hold}
           showsHorizontalScrollIndicator={false}
           keyboardShouldPersistTaps="handled"
           scrollEventThrottle={16}
@@ -243,7 +252,7 @@ export function ProductSheet({
                         startEditing={startEditing && product.id === first}
                         editor={editor}
                         onLeave={leave}
-                        onEditing={setEditing}
+                        onHold={setHold}
                         onReady={() => setNeighbours(true)}
                       />
                     ) : null}
@@ -257,9 +266,13 @@ export function ProductSheet({
         visible={discarding}
         tone="warning"
         title="¿Descartar los cambios?"
-        message="Lo que has cambiado en este producto no se guardará."
+        message={
+          editing
+            ? "Lo que has cambiado en este producto no se guardará."
+            : "Las cantidades que has cambiado no se guardarán."
+        }
         primary={{
-          label: "Seguir editando",
+          label: editing ? "Seguir editando" : "Seguir aquí",
           onPress: () => setDiscarding(false),
         }}
         secondary={{
@@ -302,22 +315,26 @@ function ProductPage({
   price,
   canEdit,
   canManage,
+  canStock,
   photoLimit,
   startEditing = false,
   active,
   editor,
   onLeave,
-  onEditing,
+  onHold,
   onReady,
   onApplied,
-}: Pick<Props, "canEdit" | "canManage" | "photoLimit" | "startEditing" | "onApplied"> & {
+}: Pick<
+  Props,
+  "canEdit" | "canManage" | "canStock" | "photoLimit" | "startEditing" | "onApplied"
+> & {
   item: SellerProduct;
   price?: OfferPrice;
   /** The one in view; the others only wait loaded at its sides. */
   active: boolean;
   editor: RefObject<EditorHandle | null>;
   onLeave: () => void;
-  onEditing: (editing: boolean) => void;
+  onHold: (hold: Hold) => void;
   onReady: () => void;
 }) {
   const theme = useBusinessTheme();
@@ -347,6 +364,7 @@ function ProductPage({
   const [revision, setRevision] = useState(0);
   /** Null while it comes; `undefined` parts are read by each block on its own. */
   const [details, setDetails] = useState<ProductDetails | null>(null);
+  const [stockDrafts, setStockDrafts] = useState<StockDrafts>({});
   const [reading, setReading] = useState<"loading" | "ready" | "failed">("loading");
 
   const variants = item.variants ?? [];
@@ -367,6 +385,10 @@ function ProductPage({
   };
   const known = sale ?? undefined;
   const dirty = changedBrand || hasEdits(item, edit, known) || adding;
+  const movements = canStock && !editing ? stockChanges(sale ?? [], stockDrafts) : [];
+  const counting = movements.length > 0;
+  /** One mark per movement: sending it again after losing the answer does not count it twice. */
+  const attempts = useRef(new Map<string, string>());
   const priced = (sale ?? []).filter((row) => row.price != null).length;
 
   useEffect(() => {
@@ -395,8 +417,8 @@ function ProductPage({
   }, [item.id, request, revision]);
 
   useEffect(() => {
-    if (active) onEditing(editing);
-  }, [active, editing, onEditing]);
+    if (active) onHold(editing ? "editing" : counting ? "stock" : null);
+  }, [active, editing, counting, onHold]);
   useEffect(() => {
     if (active && reading !== "loading") onReady();
     // It only announces that the neighbours may start.
@@ -417,6 +439,7 @@ function ProductPage({
     setSpecifications(undefined);
     setAdding(false);
     setSaleDrafts({});
+    setStockDrafts({});
     setNotice("");
     setError("");
     setEditing(true);
@@ -426,9 +449,10 @@ function ProductPage({
     if (!active) return;
     editor.current = {
       busy: saving || mediaBusy,
-      dirty,
+      dirty: editing ? dirty : counting,
       discard: () => {
         setError("");
+        setStockDrafts({});
         setEditing(false);
       },
     };
@@ -485,6 +509,47 @@ function ProductPage({
     }
   }
 
+  async function saveStock() {
+    if (submitting.current || !movements.length) return;
+    submitting.current = true;
+    setSaving(true);
+    setError("");
+    setNotice("");
+    let saved = 0;
+    try {
+      for (const { variant_id, ...movement } of movements) {
+        const body = { ...movement, reason: "Desde la ficha del producto" };
+        const key = JSON.stringify(body);
+        if (!attempts.current.has(key)) attempts.current.set(key, newAttemptId());
+        await request(MOVEMENT_PATH, "POST", { ...body, request_id: attempts.current.get(key) });
+        attempts.current.delete(key);
+        saved += 1;
+        // Each one as it is saved: if the next fails, this one is not sent again.
+        const units = movement.type === "alta" ? movement.quantity : -movement.quantity;
+        setSale(
+          (rows) =>
+            rows?.map((row) =>
+              row.variant_id === variant_id
+                ? { ...row, available: Math.max(0, (row.available ?? 0) + units) }
+                : row,
+            ) ?? null,
+        );
+        setStockDrafts(({ [variant_id]: _, ...rest }) => rest);
+      }
+      setNotice("Existencias guardadas.");
+    } catch (cause) {
+      setError(
+        isNetworkError(cause)
+          ? "No sabemos si se guardó. Cuando vuelva la conexión, pulsa otra vez: no se contará dos veces."
+          : movementErrorMessage(cause, "No se pudieron guardar las existencias."),
+      );
+    } finally {
+      submitting.current = false;
+      setSaving(false);
+      if (saved) onApplied();
+    }
+  }
+
   async function publish() {
     if (submitting.current) return;
     submitting.current = true;
@@ -532,6 +597,31 @@ function ProductPage({
                 loading={saving}
                 disabled={mediaBusy || brands.adding || !dirty}
                 onPress={() => void save()}
+                style={styles.flex}
+              />
+            </View>
+          </View>
+        ) : counting ? (
+          <View style={styles.footer}>
+            {error ? (
+              <Text accessibilityRole="alert" style={styles.error}>
+                {error}
+              </Text>
+            ) : null}
+            <View style={styles.footerActions}>
+              <Button
+                title="Cancelar"
+                variant="secondary"
+                disabled={saving}
+                onPress={() => {
+                  setError("");
+                  setStockDrafts({});
+                }}
+              />
+              <Button
+                title="Guardar existencias"
+                loading={saving}
+                onPress={() => void saveStock()}
                 style={styles.flex}
               />
             </View>
@@ -680,6 +770,9 @@ function ProductPage({
               disabled={saving}
               sale={sale?.find((row) => row.variant_id === variant.id)}
               canSell={canSell}
+              canStock={canStock}
+              units={stockDrafts[variant.id]}
+              onUnits={(units) => setStockDrafts((all) => ({ ...all, [variant.id]: units }))}
               saleDraft={saleDrafts[variant.id]}
               onSale={(draft) => setSaleDrafts((all) => ({ ...all, [variant.id]: draft }))}
               onDraft={(draft) => setDrafts((all) => ({ ...all, [variant.id]: draft }))}
@@ -765,6 +858,9 @@ function VariantRow({
   disabled,
   sale,
   canSell,
+  canStock,
+  units,
+  onUnits,
   saleDraft,
   onSale,
   onDraft,
@@ -778,6 +874,10 @@ function VariantRow({
   disabled: boolean;
   sale?: VariantSale;
   canSell: boolean;
+  canStock: boolean;
+  /** Units written and not saved yet. */
+  units?: string;
+  onUnits: (units: string) => void;
   saleDraft?: SaleDraft;
   onSale: (draft: SaleDraft) => void;
   onDraft: (draft: VariantDraft) => void;
@@ -847,6 +947,39 @@ function VariantRow({
           </>
         ) : null}
       </View>
+      {!editing && canStock && sale?.stock_at && sale.available != null ? (
+        <View style={styles.units}>
+          <Text style={[styles.hint, styles.flex]}>Existencias</Text>
+          <UnitsButton
+            icon="minus"
+            label={`Quitar una unidad de ${name}`}
+            disabled={disabled || Number(units || sale.available) <= 0}
+            onPress={() => onUnits(stepUnits(units, sale.available!, -1))}
+          />
+          <TextInput
+            accessibilityLabel={`Existencias de ${name}`}
+            value={units ?? String(sale.available)}
+            onChangeText={(text) => onUnits(unitsText(text))}
+            editable={!disabled}
+            selectTextOnFocus
+            keyboardType="number-pad"
+            inputMode="numeric"
+            style={[
+              styles.input,
+              styles.unitsInput,
+              units !== undefined &&
+                units !== "" &&
+                Number(units) !== sale.available && { borderColor: theme.action },
+            ]}
+          />
+          <UnitsButton
+            icon="plus"
+            label={`Añadir una unidad de ${name}`}
+            disabled={disabled}
+            onPress={() => onUnits(stepUnits(units, sale.available!, 1))}
+          />
+        </View>
+      ) : null}
       {editing && canSell && sale && !removed ? (
         <View style={styles.saleFields}>
           <View style={styles.flex}>
@@ -882,7 +1015,7 @@ function VariantRow({
             ) : (
               <Field label="Existencias">
                 <Text style={[styles.hint, styles.stockText]}>
-                  Quedan {sale.available}. Se cambian en Inventario.
+                  Quedan {sale.available}. Se cambian en la ficha, sin entrar a editar.
                 </Text>
               </Field>
             )}
@@ -921,6 +1054,33 @@ function VariantRow({
         </View>
       ) : null}
     </View>
+  );
+}
+
+function UnitsButton({
+  icon,
+  label,
+  disabled,
+  onPress,
+}: {
+  icon: "minus" | "plus";
+  label: string;
+  disabled: boolean;
+  onPress: () => void;
+}) {
+  const theme = useBusinessTheme();
+  const styles = createStyles(theme);
+  return (
+    <Pressable
+      onPress={onPress}
+      disabled={disabled}
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      accessibilityState={{ disabled }}
+      style={({ pressed }) => [styles.unitsButton, (pressed || disabled) && styles.dim]}
+    >
+      <Icon name={icon} size={20} color={theme.action} />
+    </Pressable>
   );
 }
 
@@ -1245,6 +1405,17 @@ const createStyles = (theme: ReturnType<typeof useBusinessTheme>) =>
     saleInfo: { alignItems: "flex-end" },
     saleFields: { flexDirection: "row", gap: 12, paddingBottom: 8 },
     stockText: { minHeight: 44, paddingTop: 4 },
+    units: { flexDirection: "row", alignItems: "center", gap: 8 },
+    unitsButton: {
+      width: 44,
+      height: 44,
+      borderRadius: 12,
+      borderWidth: 1,
+      borderColor: theme.border,
+      alignItems: "center",
+      justifyContent: "center",
+    },
+    unitsInput: { width: 72, textAlign: "center" },
     removed: { color: theme.muted, textDecorationLine: "line-through" },
     iconAction: { width: 44, height: 44, alignItems: "center", justifyContent: "center" },
     inlineActions: { flexDirection: "row", alignItems: "center", gap: 20 },

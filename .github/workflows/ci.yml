@@ -162,7 +162,7 @@ jobs:
             --env COOKIE_SECRET=ci_cookie_0123456789abcdef0123456789abcdef \
             --env AGESTYLES_EXPO_API_URL=http://127.0.0.1:19290/--/api/v2 \
             --env AGESTYLES_NOTIFICATIONS_QUIET_HOURS=off \
-            --env AGESTYLES_LOW_STOCK_THRESHOLD=-1 \
+            --env AGESTYLES_STOCK_ALERTS=off \
             agestyles/commerce-api:ci
           health_status="000"
           for attempt in $(seq 1 90); do

@@ -19,7 +19,13 @@ export type SellerProduct = {
 };
 export type VariantDraft = { title: string; sku: string };
 /** What the store charges and has of a variant; both null when it was never put on sale. */
-export type VariantSale = { variant_id: string; price: number | null; available: number | null };
+export type VariantSale = {
+  variant_id: string;
+  price: number | null;
+  available: number | null;
+  /** Where its stock changes; null with several warehouses. Absent from older API versions. */
+  stock_at?: { inventory_item_id: string; location_id: string } | null;
+};
 export type SaleDraft = { price: string; stock: string };
 export type NewVariant = {
   sizeListId?: string;

@@ -52,7 +52,7 @@ Variables del entorno privado de la API (`api.env`):
 | `AGESTYLES_STORE_WEB_URL` | Enlace de «Elegir una contraseña nueva» y botón de los correos a clientes | `https://tienda.eav-labs.com`, sin barra final. Sin ella no se envía el correo de restablecimiento. |
 | `AGESTYLES_BUSINESS_WEB_URL` | Lo mismo para miembros de tienda | `https://negocio.eav-labs.com`. |
 | `EXPO_ACCESS_TOKEN` | Seguridad ampliada del servicio de push de Expo | Opcional. |
-| `AGESTYLES_LOW_STOCK_THRESHOLD` | Unidades a partir de las que se avisa de stock bajo | Por defecto 3. Como máximo un aviso por producto y semana. |
+| `AGESTYLES_STOCK_ALERTS` | `off` apaga los avisos de agotados | Por defecto encendidos: un aviso cada vez que algo se agota. Cada tienda elige en «Preferencias de avisos» si quiere saberlo antes. |
 
 `AGESTYLES_EXPO_API_URL` y `AGESTYLES_NOTIFICATIONS_QUIET_HOURS=off` existen solo para datos desechables (la CI apunta el push a un servidor local y desactiva las horas silenciosas). **No definirlas en producción**: el push saldría a una URL ajena y se enviaría de madrugada.
 
