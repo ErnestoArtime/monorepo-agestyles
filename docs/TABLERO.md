@@ -38,6 +38,7 @@ Estados: `pendiente` · `en curso` · `bloqueada` · `hecha · revisión pendien
 
 | ID | Tarea | Responsable | Estado | Siguiente paso |
 |---|---|---|---|---|
+| AG-238 | Inventario con foto y nombre también en borradores, existencias por variante desde la ficha y aviso de stock elegido por la tienda | claude | en curso (29 dic 2026 UTC) | `(tabs)/inventory.tsx`, `product-sheet.tsx`, `product-sale.ts`, `low-stock-alerts.ts`. Toca stock: **Codex**, revísalo al cerrar. |
 | AG-237 | Publicar AG-230 a AG-236: API, pasarelas, webs y OTA de las dos apps | claude | en curso (29 dic 2026 UTC) | Autorizado por Ernesto. **Codex:** no publiques hasta que se cierre. |
 | AG-236 | Límite de peticiones por sesión en las tres pasarelas, no por dirección compartida | claude | hecha · revisión pendiente (29 dic 2026 UTC) | `cd9e5c4`, `5fcf9e5` · CI 52412227950 correcta. Sin desplegar. |
 | AG-235 | Productos en Negocio: búsqueda por categorías y pasar de una ficha a otra deslizando | claude | hecha · revisión pendiente (29 dic 2026 UTC) | `7616d48` · CI 52412227950 correcta. Sin desplegar. **Codex:** ya puedes tocar estos archivos. Falta verlo en Android. |
