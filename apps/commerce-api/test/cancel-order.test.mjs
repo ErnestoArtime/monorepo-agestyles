@@ -5,7 +5,7 @@ import { ContainerRegistrationKeys, MedusaError, Modules } from "@medusajs/frame
 
 const hooks = registerHooks({
   resolve(specifier, context, next) {
-    if (specifier.endsWith("/order-lock")) return next(specifier + ".ts", context);
+    if (/\/order-(lock|cancel)$/.test(specifier)) return next(specifier + ".ts", context);
     if (specifier.endsWith("/cancel-order-fulfillment"))
       return {
         shortCircuit: true,
@@ -21,6 +21,7 @@ const hooks = registerHooks({
   },
 });
 const { POST } = await import("../src/api/vendor/agestyles/orders/[id]/cancel/route.ts");
+const { cancelOrder } = await import("../src/lib/order-cancel.ts");
 hooks.deregister();
 
 function fixture() {
@@ -216,4 +217,23 @@ test("reject dispatched, unlinked, paid or foreign preparations before undoing a
     await assert.rejects(data.submit(), { type: MedusaError.Types.NOT_ALLOWED });
     assert.deepEqual(data.calls, []);
   }
+});
+
+test("a buyer cancels only their own order before it is prepared; the administration, any", async () => {
+  const buyer = { id: "cus_a", customerId: "cus_a" };
+  const { NOT_FOUND, NOT_ALLOWED } = MedusaError.Types;
+  const own = fixture();
+  own.order.customer_id = "cus_a";
+  assert.equal(await cancelOrder(own.req.scope, "order_a", buyer), true);
+  const foreign = fixture();
+  foreign.order.customer_id = "cus_b";
+  await assert.rejects(cancelOrder(foreign.req.scope, "order_a", buyer), { type: NOT_FOUND });
+  const prepared = fixture();
+  prepared.order.customer_id = "cus_a";
+  prepared.order.fulfillments.push({ id: "ful_a", canceled_at: null });
+  await assert.rejects(cancelOrder(prepared.req.scope, "order_a", buyer), { type: NOT_ALLOWED });
+  assert.deepEqual([...foreign.calls, ...prepared.calls], []);
+  const admin = fixture();
+  assert.equal(await cancelOrder(admin.req.scope, "order_a", { id: "user_a" }), true);
+  assert.deepEqual(admin.calls, [{ order_id: "order_a", canceled_by: "user_a" }]);
 });

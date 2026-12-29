@@ -1,24 +1,48 @@
 import type { MedusaContainer } from "@medusajs/framework/types";
-import { ContainerRegistrationKeys } from "@medusajs/framework/utils";
+import { ContainerRegistrationKeys, Modules } from "@medusajs/framework/utils";
 
 type SellerModule = {
   listSellerMembers(filters: {
     seller_id: string;
     member_id: string;
-  }): Promise<{ seller_id: string; member_id: string; is_owner: boolean }[]>;
+  }): Promise<
+    { seller_id: string; member_id: string; is_owner: boolean; role_id?: string | null }[]
+  >;
 };
-export async function isStoreOwner(scope: MedusaContainer, sellerId: string, memberId: string) {
+type AuthModule = {
+  listAuthIdentities(filters: {
+    app_metadata: Record<string, unknown>;
+  }): Promise<{ app_metadata?: Record<string, unknown> | null }[]>;
+};
+
+/** Whether this store member is also an administrator of the whole marketplace (AG-248). */
+export async function isMarketplaceAdmin(scope: MedusaContainer, memberId: string) {
+  if (!memberId) return false;
+  const identities = await (
+    scope.resolve(Modules.AUTH) as unknown as AuthModule
+  ).listAuthIdentities({ app_metadata: { member_id: memberId } });
+  return identities.some(
+    ({ app_metadata }) => app_metadata?.member_id === memberId && !!app_metadata.user_id,
+  );
+}
+
+/** The owner of the store or its «Administración»: both run the store. */
+export async function runsStore(scope: MedusaContainer, sellerId: string, memberId: string) {
   const members = await scope.resolve<SellerModule>("seller").listSellerMembers({
     seller_id: sellerId,
     member_id: memberId,
   });
   return members.some(
-    (row) => row.member_id === memberId && row.seller_id === sellerId && row.is_owner === true,
+    (row) =>
+      row.member_id === memberId &&
+      row.seller_id === sellerId &&
+      (row.is_owner === true || row.role_id === "role_seller_administration"),
   );
 }
 
 /** An offer alone never grants control of the master product. Unrestricted live products
- * are shared, even when only their original creator has an offer today. */
+ * are shared, even when only their original creator has an offer today: those are changed at once
+ * only by the administration of the marketplace. */
 export async function productAccess(
   scope: MedusaContainer,
   sellerId: string,
@@ -28,7 +52,8 @@ export async function productAccess(
   const query = scope.resolve(ContainerRegistrationKeys.QUERY);
   const filters = { product_id: productId };
   const [
-    owner,
+    manager,
+    admin,
     {
       data: [product],
     },
@@ -36,7 +61,8 @@ export async function productAccess(
     { data: offers },
     { data: creations },
   ] = await Promise.all([
-    isStoreOwner(scope, sellerId, memberId),
+    runsStore(scope, sellerId, memberId),
+    isMarketplaceAdmin(scope, memberId),
     query.graph({ entity: "product", fields: ["status"], filters: { id: productId } }),
     query.graph({ entity: "product_seller", fields: ["seller_id"], filters }),
     query.graph({ entity: "offer", fields: ["seller_id"], filters }),
@@ -53,5 +79,10 @@ export async function productAccess(
     links.every((row) => row.seller_id === sellerId) &&
     offers.every((row) => row.seller_id === sellerId) &&
     creations.every((row) => row.product_change?.created_by === sellerId);
-  return { exclusive, draft, status: product?.status, direct: owner && exclusive };
+  return {
+    exclusive,
+    draft,
+    status: product?.status,
+    direct: !!product && (admin || (manager && exclusive)),
+  };
 }

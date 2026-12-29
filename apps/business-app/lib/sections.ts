@@ -132,7 +132,7 @@ export function storeSections(member: Member | null, commissions: boolean): Sect
       icon: "settings" as const,
       items: when(
         manager,
-        ...when(Boolean(member?.is_owner), {
+        ...when(manager, {
           label: "Primeros pasos",
           icon: "listChecks",
           href: "/store-setup",

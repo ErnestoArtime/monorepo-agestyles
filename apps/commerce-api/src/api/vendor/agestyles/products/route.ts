@@ -11,7 +11,7 @@ import { z } from "zod";
 import { freeHandle } from "../../../../lib/product-handle";
 import { applySale, readSale, requireContactToOffer } from "../../../../lib/product-sale";
 import { parseSale } from "../../../../lib/product-sale-rules";
-import { isStoreOwner } from "../../../../lib/product-ownership";
+import { runsStore } from "../../../../lib/product-ownership";
 import { requireProductCreationWithinPlan } from "../../../../lib/plans";
 import {
   resolveFamilyVersion,
@@ -126,7 +126,7 @@ export async function POST(req: ProductRequest, res: MedusaResponse) {
     const publish =
       !extras.data.draft &&
       right === "manage" &&
-      (await isStoreOwner(req.scope, sellerId, req.auth_context.actor_id));
+      (await runsStore(req.scope, sellerId, req.auth_context.actor_id));
     const handle = await freeHandle(req.scope, (product as { handle?: string }).handle ?? title);
     const {
       result: [created],

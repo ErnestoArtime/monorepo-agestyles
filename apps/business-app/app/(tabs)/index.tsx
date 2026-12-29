@@ -158,7 +158,7 @@ export default function OverviewScreen() {
       if (pending) void reloadSellers().catch(() => undefined);
     }, [pending, reloadSellers]),
   );
-  const starting = !loading && !error && member?.is_owner && summary.products === 0;
+  const starting = !loading && !error && manages && summary.products === 0;
 
   const alerts = useMemo(() => {
     const items: { title: string; detail: string; icon: IconName; action: () => void }[] = [];
@@ -290,7 +290,7 @@ export default function OverviewScreen() {
               ? "AgeStyles la está revisando. Los compradores la verán cuando se apruebe; mientras tanto puedes dejarla lista."
               : "Completa el perfil, el contacto y la entrega, y añade tu primer producto."}
           </Text>
-          {member?.is_owner ? (
+          {manages ? (
             <Button title="Ver los pasos" onPress={() => router.push("/store-setup")} />
           ) : null}
         </View>

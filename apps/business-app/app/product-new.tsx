@@ -24,6 +24,7 @@ import { CategoryPicker, categoryPath, type CategoryNode } from "../components/c
 import { hasPermission, OperationList } from "../components/operation-list";
 import { SpecificationFields, type SpecField } from "../components/product-specifications";
 import { activeValues, ATTRIBUTE_FIELDS, isSizeAttribute, type Attribute } from "../lib/codifiers";
+import { managesStore } from "../lib/sections";
 import { useBusiness } from "../context/business-context";
 import { useBusinessTheme } from "../hooks/use-business-theme";
 import { useResponsive } from "../hooks/use-responsive";
@@ -102,7 +103,7 @@ export default function NewProductScreen() {
   const router = useRouter();
   const { request, upload, member, seller, offline } = useBusiness();
   const canEdit = hasPermission(member, "products", "edit");
-  const canPublish = !!member?.is_owner && hasPermission(member, "products", "manage");
+  const canPublish = managesStore(member) && hasPermission(member, "products", "manage");
 
   const [title, setTitle] = useState("");
   const [brand, setBrand] = useState("");

@@ -7,6 +7,7 @@ import { useEffect, useState } from "react";
 import { useWindowDimensions, Linking, StyleSheet, Text, View } from "react-native";
 import { OperationList, Row, Section } from "../components/operation-list";
 import { useBusiness } from "../context/business-context";
+import { managesStore } from "../lib/sections";
 import { useBusinessTheme } from "../hooks/use-business-theme";
 
 type Profile = {
@@ -28,7 +29,7 @@ export default function StoreSetupScreen() {
   if (!ready || sessionLoading || (seller && !member)) {
     return <OperationList title="Primeros pasos" subtitle="" loading error="" />;
   }
-  if (!seller || !member?.is_owner) {
+  if (!seller || !managesStore(member)) {
     return (
       <OperationList
         title="Primeros pasos"

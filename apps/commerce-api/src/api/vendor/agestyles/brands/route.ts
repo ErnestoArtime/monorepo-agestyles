@@ -2,7 +2,7 @@ import type { AuthenticatedMedusaRequest, MedusaResponse } from "@medusajs/frame
 import { MedusaError, Modules } from "@medusajs/framework/utils";
 import { createProductAttributeValuesWorkflow } from "@mercurjs/core/workflows";
 import { brandKey, brandList } from "../../../../lib/product-brands";
-import { isStoreOwner } from "../../../../lib/product-ownership";
+import { runsStore } from "../../../../lib/product-ownership";
 import { z } from "zod";
 
 type Request = AuthenticatedMedusaRequest & {
@@ -39,9 +39,12 @@ export async function POST(req: Request, res: MedusaResponse) {
   const seller = authorize(req);
   if (
     req.permissions?.products !== "manage" ||
-    !(await isStoreOwner(req.scope, seller, req.auth_context.actor_id))
+    !(await runsStore(req.scope, seller, req.auth_context.actor_id))
   )
-    throw new MedusaError(MedusaError.Types.FORBIDDEN, "Solo el titular puede añadir marcas.");
+    throw new MedusaError(
+      MedusaError.Types.FORBIDDEN,
+      "Solo el propietario o la administración de la tienda pueden añadir marcas.",
+    );
   const parsed = z
     .object({
       name: z

@@ -316,7 +316,7 @@ export async function GET(req: ProductRequest, res: MedusaResponse) {
 }
 
 /**
- * Only the owner of an exclusive catalogue entry can bypass review on a live product.
+ * Only who runs the store of an exclusive entry, or the marketplace, bypasses review on a live one.
  */
 export async function POST(req: ProductRequest, res: MedusaResponse) {
   const { sellerId, query } = await authorize(req, ["edit", "manage"]);
@@ -355,17 +355,17 @@ export async function POST(req: ProductRequest, res: MedusaResponse) {
   const access = await productAccess(req.scope, sellerId, req.auth_context.actor_id, productId);
   if (
     (publish && (!access.direct || access.status !== "draft")) ||
-    (access.draft && !access.exclusive)
+    (access.draft && !access.exclusive && !access.direct)
   ) {
     throw new MedusaError(
       MedusaError.Types.FORBIDDEN,
-      "Solo el titular puede publicar borradores exclusivos de su tienda.",
+      "Solo el propietario o la administración de la tienda pueden publicar sus borradores.",
     );
   }
   if (brand_value_id !== undefined && (!access.direct || req.permissions?.products !== "manage")) {
     throw new MedusaError(
       MedusaError.Types.FORBIDDEN,
-      "Solo el titular puede cambiar la marca de un producto exclusivo.",
+      "Solo el propietario o la administración de la tienda pueden cambiar la marca de sus productos.",
     );
   }
   const brand = brand_value_id === undefined ? null : await brandUpdate(req.scope, brand_value_id);
