@@ -6,6 +6,8 @@ import {
   updateFulfillmentWorkflow,
 } from "@medusajs/medusa/core-flows";
 import { ContainerRegistrationKeys, MedusaError } from "@medusajs/framework/utils";
+import { isMarketplaceAdmin } from "../../../../../../lib/product-ownership";
+import { stepBackOrder } from "../../../../../../lib/order-stage-back";
 import { withOrderLock } from "../../../../../../lib/order-lock";
 import { AGESTYLES_EVENTS, emitAgestylesEventSafely } from "../../../../../../lib/notifications";
 
@@ -39,7 +41,9 @@ type QueryGraph = {
 };
 
 type FulfillmentBody = {
-  action: "start" | "ready" | "dispatch" | "deliver";
+  action: "start" | "ready" | "dispatch" | "deliver" | "back";
+  /** «back»: the stage the person was looking at. */
+  from?: unknown;
   location_id?: string;
   items?: { id: string; quantity: number }[];
   fulfillment_id?: string;
@@ -53,7 +57,9 @@ function parseBody(body: unknown): FulfillmentBody {
   if (!body || typeof body !== "object") invalidData("A fulfillment body is required.");
   const candidate = body as Record<string, unknown>;
   const action = candidate.action ?? "start";
-  if (!(typeof action === "string" && ["start", "ready", "dispatch", "deliver"].includes(action))) {
+  if (!(
+    typeof action === "string" && ["start", "ready", "dispatch", "deliver", "back"].includes(action)
+  )) {
     invalidData("Unsupported order preparation action.");
   }
   if (action !== "start") {
@@ -63,6 +69,7 @@ function parseBody(body: unknown): FulfillmentBody {
     return {
       action: action as FulfillmentBody["action"],
       fulfillment_id: candidate.fulfillment_id as string,
+      from: candidate.from,
     };
   }
   if (typeof candidate.location_id !== "string" || !candidate.location_id.trim()) {
@@ -109,6 +116,21 @@ export async function POST(req: SellerRequest, res: MedusaResponse) {
   }
 
   const body = parseBody(req.body);
+  if (body.action === "back") {
+    const memberId = req.auth_context?.actor_id;
+    if (!memberId) throw new MedusaError(MedusaError.Types.UNAUTHORIZED, "Selecciona una tienda.");
+    const result = await stepBackOrder(req.scope, {
+      orderId: req.params.id,
+      fulfillmentId: body.fulfillment_id!,
+      from: body.from,
+      actor: {
+        id: memberId,
+        sellerId,
+        marketplace: body.from === "delivered" && (await isMarketplaceAdmin(req.scope, memberId)),
+      },
+    });
+    return res.json({ ok: true, action: "back", ...result });
+  }
   return withOrderLock(req.scope, req.params.id, () => fulfill(req, res, sellerId, body));
 }
 
@@ -207,6 +229,7 @@ async function fulfill(
       order_id: orderId,
       fulfillment_id: fulfillment.id,
       action: body.action,
+      at: Date.now(),
     });
     return res.status(200).json({ ok: true, action: body.action, fulfillment_id: fulfillment.id });
   }
@@ -267,6 +290,7 @@ async function fulfill(
     order_id: orderId,
     fulfillment_id: fulfillment.id,
     action: "start",
+    at: Date.now(),
   });
   return res.status(201).json({ fulfillment: preparingFulfillment });
 }

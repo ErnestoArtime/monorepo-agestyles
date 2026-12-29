@@ -46,7 +46,7 @@ export type Params = Record<string, string | number | null | undefined>;
 export type Rendered = { title: string; body: string; target: Target | null };
 
 /** Which store members receive a business notification. */
-export type MemberAudience = "orders" | "inventory" | "managers" | "member";
+export type MemberAudience = "orders" | "payments" | "inventory" | "managers" | "member";
 
 export type EventDefinition = {
   recipient: RecipientType;
@@ -69,6 +69,33 @@ function orderTarget(params: Params): Target {
   const id = text(params.order_id);
   return id ? { screen: "order", params: { id } } : { screen: "orders" };
 }
+
+/** The store's orders, open on the one the notice is about. */
+const sellerOrder = (params: Params): Target => ({
+  screen: "orders",
+  ...(text(params.order_id) ? { params: { id: text(params.order_id) } } : {}),
+});
+/** «El pedido #23», or «Un pedido» in notices written before they had its number (AG-251). */
+const orderName = (params: Params) => (params.number ? `El pedido #${params.number}` : "Un pedido");
+const CORRECTED: Record<string, string> = {
+  pending: "todavía no se ha empezado a preparar",
+  preparing: "sigue en preparación",
+  ready: "está preparado, pero aún no ha salido",
+  dispatched: "todavía no se ha entregado",
+};
+const amount = (params: Params) =>
+  params.total != null && Number.isFinite(Number(params.total)) && text(params.currency)
+    ? `${Number(params.total).toLocaleString("es-ES", {
+        minimumFractionDigits: Number.isInteger(Number(params.total)) ? 0 : 2,
+        maximumFractionDigits: 2,
+      })} ${text(params.currency).toUpperCase()}`
+    : "";
+/** «Pedido #23 · Yane · 83 USD»: enough to tell one notice from the next (AG-251). */
+const orderLine = (params: Params) =>
+  [params.number ? `Pedido #${params.number}` : "Un pedido", text(params.buyer), amount(params)]
+    .filter(Boolean)
+    .join(" · ");
+const because = (params: Params) => (text(params.reason) ? ` Motivo: ${text(params.reason)}` : "");
 
 const store = (params: Params) => text(params.store) || "La tienda";
 const storeLower = (params: Params) => text(params.store) || "la tienda";
@@ -125,6 +152,26 @@ export const EVENTS = {
       target: orderTarget(p),
     }),
   },
+  order_stage_corrected: {
+    recipient: "customer",
+    group: "orders",
+    channels: ["push"],
+    render: (p) => ({
+      title: "Corrección en tu pedido",
+      body: `${store(p)} ha corregido el estado de tu pedido: ${CORRECTED[text(p.stage)] ?? "consulta cómo va"}.`,
+      target: orderTarget(p),
+    }),
+  },
+  order_changed: {
+    recipient: "customer",
+    group: "orders",
+    channels: ["push"],
+    render: (p) => ({
+      title: "Cambio en tu pedido",
+      body: `${store(p)} ha cambiado tu pedido. ${text(p.summary) || "Revisa los detalles."}${p.with_total && amount(p) ? ` Nuevo total: ${amount(p)}.` : ""}`,
+      target: orderTarget(p),
+    }),
+  },
   review_replied: {
     recipient: "customer",
     group: "orders",
@@ -141,7 +188,7 @@ export const EVENTS = {
     channels: ["push", "email"],
     render: (p) => ({
       title: "Pedido cancelado",
-      body: `Se ha cancelado tu pedido de ${storeLower(p)}. Consulta los detalles en Mis pedidos.`,
+      body: `Se ha cancelado tu pedido de ${storeLower(p)}. Consulta los detalles en Mis pedidos.${because(p)}`,
       target: orderTarget(p),
     }),
   },
@@ -157,13 +204,23 @@ export const EVENTS = {
       target: orderTarget(p),
     }),
   },
+  payment_voided: {
+    recipient: "customer",
+    group: "payments",
+    channels: ["push"],
+    render: (p) => ({
+      title: "Cobro anulado",
+      body: `El pago de tu pedido de ${storeLower(p)} ya no consta como cobrado.${because(p)}`,
+      target: orderTarget(p),
+    }),
+  },
   payment_rejected: {
     recipient: "customer",
     group: "payments",
     channels: ["push", "email"],
     render: (p) => ({
       title: "Pago rechazado",
-      body: "No se ha podido verificar tu comprobante de pago. Revísalo y vuelve a enviarlo.",
+      body: `No se ha podido verificar tu comprobante de pago. Revísalo y vuelve a enviarlo.${because(p)}`,
       target: orderTarget(p),
     }),
   },
@@ -174,11 +231,10 @@ export const EVENTS = {
     channels: ["push"],
     render: (p) => ({
       title: "Pedido nuevo",
-      body: `Ha entrado un pedido nuevo en ${storeLower(p)}.`,
-      target: {
-        screen: "orders",
-        ...(text(p.order_id) ? { params: { id: text(p.order_id) } } : {}),
-      },
+      body: p.number
+        ? `${orderLine(p)}. Ha entrado en ${storeLower(p)}.`
+        : `Ha entrado un pedido nuevo en ${storeLower(p)}.`,
+      target: sellerOrder(p),
     }),
   },
   seller_review_received: {
@@ -195,15 +251,12 @@ export const EVENTS = {
   seller_payment_proof: {
     recipient: "member",
     group: "payments",
-    audience: "orders",
+    audience: "payments",
     channels: ["push"],
     render: (p) => ({
       title: "Comprobante de pago",
-      body: "Un cliente ha enviado un comprobante de pago para revisar.",
-      target: {
-        screen: "orders",
-        ...(text(p.order_id) ? { params: { id: text(p.order_id) } } : {}),
-      },
+      body: `${p.number ? `${orderLine(p)}. ` : ""}Un cliente dice que ya pagó. Compruébalo en tu cuenta.`,
+      target: sellerOrder(p),
     }),
   },
   seller_low_stock: {
@@ -339,41 +392,43 @@ export const EVENTS = {
     channels: ["push"],
     render: (p) => ({
       title: "Pedido cancelado",
-      body: `Se ha cancelado un pedido de ${storeLower(p)}. No lo prepares.`,
-      target: {
-        screen: "orders",
-        ...(text(p.order_id) ? { params: { id: text(p.order_id) } } : {}),
-      },
+      body: `${orderName(p)} de ${storeLower(p)} se ha cancelado. No lo prepares.${because(p)}`,
+      target: sellerOrder(p),
     }),
   },
   seller_payment_verified: {
     recipient: "member",
     group: "payments",
-    audience: "orders",
+    audience: "payments",
     channels: ["push"],
     render: (p) => ({
       title: text(p.by_store) ? "Cobro registrado" : "Pago verificado",
       body: text(p.by_store)
-        ? "Una persona de tu equipo ha registrado el cobro de un pedido."
-        : "AgeStyles ha verificado el pago de un pedido. Ya puedes prepararlo.",
-      target: {
-        screen: "orders",
-        ...(text(p.order_id) ? { params: { id: text(p.order_id) } } : {}),
-      },
+        ? `Una persona de tu equipo ha confirmado el cobro. ${orderLine(p)}.`
+        : `AgeStyles ha verificado el pago. ${orderLine(p)}. Ya puedes prepararlo.`,
+      target: sellerOrder(p),
+    }),
+  },
+  seller_payment_voided: {
+    recipient: "member",
+    group: "payments",
+    audience: "payments",
+    channels: ["push"],
+    render: (p) => ({
+      title: "Cobro anulado",
+      body: `${orderName(p)} vuelve a estar por cobrar.${because(p)}`,
+      target: sellerOrder(p),
     }),
   },
   seller_payment_rejected: {
     recipient: "member",
     group: "payments",
-    audience: "orders",
+    audience: "payments",
     channels: ["push"],
     render: (p) => ({
       title: "Pago rechazado",
-      body: "AgeStyles ha rechazado el comprobante de pago de un pedido. Espera a que el cliente lo corrija.",
-      target: {
-        screen: "orders",
-        ...(text(p.order_id) ? { params: { id: text(p.order_id) } } : {}),
-      },
+      body: `${text(p.by_store) ? "Una persona de tu equipo" : "AgeStyles"} ha rechazado el comprobante. ${orderLine(p)}. Espera a que el cliente lo corrija.${because(p)}`,
+      target: sellerOrder(p),
     }),
   },
   seller_store_approved: {
@@ -707,6 +762,8 @@ export function dedupeKey(...parts: (string | null | undefined)[]): string {
 export const SELLER_ROLES = {
   administration: "role_seller_administration",
   inventory: "role_seller_inventory_management",
+  orders: "role_seller_order_management",
+  accounting: "role_seller_accounting",
   support: "role_seller_support",
 } as const;
 
@@ -714,7 +771,8 @@ export type Membership = { member_id: string; role_id: string | null; is_owner: 
 
 /**
  * Mirrors what `seller-permissions` grants: owner and administration manage
- * everything, support reads orders, inventory management edits stock.
+ * everything, order management attends the orders, support reads them, accounting reads what
+ * was paid and inventory management edits stock (AG-251).
  */
 export function memberReceives(
   audience: MemberAudience,
@@ -722,11 +780,17 @@ export function memberReceives(
   targetMemberId?: string | null,
 ): boolean {
   const manager = membership.is_owner || membership.role_id === SELLER_ROLES.administration;
+  const orders =
+    manager ||
+    membership.role_id === SELLER_ROLES.orders ||
+    membership.role_id === SELLER_ROLES.support;
   switch (audience) {
     case "managers":
       return manager;
     case "orders":
-      return manager || membership.role_id === SELLER_ROLES.support;
+      return orders;
+    case "payments":
+      return orders || membership.role_id === SELLER_ROLES.accounting;
     case "inventory":
       return manager || membership.role_id === SELLER_ROLES.inventory;
     case "member":

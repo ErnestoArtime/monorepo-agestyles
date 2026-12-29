@@ -16,8 +16,9 @@ type SellerRequest = AuthenticatedMedusaRequest & {
 /**
  * `GET ?order_id=order_a,order_b`: how the payment of the store's orders is going (AG-179). A
  * verified manual payment does not change Medusa's `payment_status`, so without this the store
- * kept reading «Autorizado» after being paid. Only this store's proofs, and only their state:
- * the buyer's reference and receipt stay with the administration.
+ * kept reading «Autorizado» after being paid. Only this store's proofs, with the reference, the
+ * amount and why it was rejected or voided (AG-251): the money goes to its account and nobody else
+ * can look for it there.
  * When the store itself recorded the payment it says who did it and when (AG-208).
  */
 export async function GET(req: SellerRequest, res: MedusaResponse) {

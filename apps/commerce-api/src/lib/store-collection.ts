@@ -81,7 +81,7 @@ export async function collectOrder(
         else assertPaymentMatchesOrder(pending, order);
       } catch {
         notAllowed(
-          "El comprador envió un comprobante por otro importe. Lo está revisando AgeStyles.",
+          "El comprador envió un comprobante por otro importe. Recházalo explicando qué falta y registra el cobro cuando lo tengas completo.",
         );
       }
     } else {

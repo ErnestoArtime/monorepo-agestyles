@@ -14,6 +14,11 @@ import { Icon, type IconName } from "@agestyles/icons";
 import { OperationList, Section, hasPermission } from "../../components/operation-list";
 import { freeUnits } from "../../lib/stock-edit";
 import { StoreClosedBanner } from "../../components/store-closed-banner";
+import {
+  hasPendingOrders,
+  PendingOrdersSection,
+  type PendingOrders,
+} from "../../components/pending-orders";
 import { useStockAlert } from "../../hooks/use-stock-alert";
 import { useBusiness } from "../../context/business-context";
 import { useBusinessTheme, type BusinessTheme } from "../../hooks/use-business-theme";
@@ -21,20 +26,13 @@ import { memberRoleLabel } from "../../lib/roles";
 import { managesStore } from "../../lib/sections";
 import { fetchAll } from "../../lib/pages";
 
-type Order = {
-  id: string;
-  status?: string;
-  fulfillment_status?: string;
-  fulfillments?: { delivered_at?: string | null; canceled_at?: string | null }[];
-};
 type InventoryItem = {
   id: string;
   location_levels?: { stocked_quantity?: number | null; reserved_quantity?: number | null }[];
 };
 type DashboardData = {
   products: number | null;
-  orders: number | null;
-  openOrders: number | null;
+  orders: PendingOrders | null;
   inventoryItems: number | null;
   /** Units left of each item that has a warehouse. */
   units: number[] | null;
@@ -46,7 +44,6 @@ type DashboardData = {
 const EMPTY: DashboardData = {
   products: null,
   orders: null,
-  openOrders: null,
   inventoryItems: null,
   units: null,
   noContact: false,
@@ -83,11 +80,7 @@ export default function OverviewScreen() {
         ? request<{ count?: number; products?: unknown[] }>("/vendor/products?limit=50&fields=id")
         : Promise.resolve(null),
       canOrders
-        ? fetchAll<Order>(
-            request,
-            "/vendor/orders?order=-created_at&fields=id,status,fulfillment_status,fulfillments.delivered_at,fulfillments.canceled_at",
-            "orders",
-          )
+        ? request<{ summary: PendingOrders }>("/vendor/agestyles/orders/summary")
         : Promise.resolve(null),
       canInventory
         ? fetchAll<InventoryItem>(
@@ -110,16 +103,7 @@ export default function OverviewScreen() {
     } else if (canProducts) unavailable.push("productos");
 
     if (canOrders && orderResult.status === "fulfilled" && orderResult.value) {
-      const { rows, complete } = orderResult.value;
-      next.orders = rows.length;
-      next.openOrders = rows.filter((order) => {
-        const fulfillments = order.fulfillments ?? [];
-        return (
-          order.status !== "canceled" &&
-          !fulfillments.some((item) => item.delivered_at && !item.canceled_at)
-        );
-      }).length;
-      if (!complete) next.partial = true;
+      next.orders = orderResult.value.summary;
     } else if (canOrders) unavailable.push("pedidos");
 
     if (canInventory && stockResult.status === "fulfilled" && stockResult.value) {
@@ -172,14 +156,6 @@ export default function OverviewScreen() {
         action: () => router.push("/store-info"),
       });
     }
-    if (summary.openOrders && summary.openOrders > 0 && canOrders) {
-      items.push({
-        title: `${summary.openOrders} ${summary.openOrders === 1 ? "pedido necesita" : "pedidos necesitan"} atención`,
-        detail: "Revisar pedidos pendientes",
-        icon: "list",
-        action: () => router.push("/(tabs)/orders"),
-      });
-    }
     // The same number the store chose for its notices (AG-238).
     const short = summary.units?.filter((units) => units <= threshold).length ?? 0;
     if (short && canInventory) {
@@ -196,16 +172,7 @@ export default function OverviewScreen() {
       });
     }
     return items;
-  }, [
-    canInventory,
-    canOrders,
-    router,
-    summary.units,
-    threshold,
-    summary.noContact,
-    summary.openOrders,
-    summary.products,
-  ]);
+  }, [canInventory, router, summary.units, threshold, summary.noContact, summary.products]);
 
   const roleLabel = memberRoleLabel(member);
   // Android reports 1.3 as 1.2999…: the same step as the rest of the app.
@@ -253,7 +220,7 @@ export default function OverviewScreen() {
                 label="Pedidos"
                 onPress={() => router.push("/(tabs)/orders")}
                 largeText={stack}
-                value={summary.orders}
+                value={summary.orders?.orders ?? null}
                 icon="list"
                 styles={styles}
               />
@@ -307,6 +274,7 @@ export default function OverviewScreen() {
       <View style={styles.columns}>
         {(canOrders || canInventory) && (
           <View style={styles.column}>
+            <PendingOrdersSection summary={summary.orders} />
             {alerts.length ? (
               <Section title="Por atender" plain>
                 <View style={styles.alertList}>
@@ -345,7 +313,8 @@ export default function OverviewScreen() {
                   ))}
                 </View>
               </Section>
-            ) : !loading &&
+            ) : !hasPendingOrders(summary.orders) &&
+              !loading &&
               !error &&
               !summary.partial &&
               !pending &&
@@ -360,8 +329,8 @@ export default function OverviewScreen() {
               <View style={styles.partialNotice}>
                 <Icon name="bell" size={18} color={theme.action} />
                 <Text style={styles.calmText}>
-                  Hay más registros que los consultados. Abre Pedidos o Inventario para revisar la
-                  lista completa.
+                  Hay más registros que los consultados. Abre Inventario para revisar la lista
+                  completa.
                 </Text>
               </View>
             ) : null}

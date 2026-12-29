@@ -11,6 +11,7 @@ export function OperationSummary<T extends string>({
   options,
   states,
   apart,
+  totals,
   value,
   onChange,
 }: {
@@ -20,11 +21,14 @@ export function OperationSummary<T extends string>({
   states: readonly (string | undefined)[];
   /** A state with its own filter that «Todos» leaves out. */
   apart?: T;
+  /** Counted by the server over everything; without it, over `states` (AG-251). */
+  totals?: Record<string, number>;
   value: T;
   onChange: (value: T) => void;
 }) {
-  const counts = new Map<string, number>();
-  for (const state of states) if (state) counts.set(state, (counts.get(state) ?? 0) + 1);
+  const counts = new Map<string, number>(Object.entries(totals ?? {}));
+  if (!totals)
+    for (const state of states) if (state) counts.set(state, (counts.get(state) ?? 0) + 1);
   const filters = options.filter(
     (option) => option.value === "all" || option.value === value || counts.has(option.value),
   );
@@ -39,7 +43,7 @@ export function OperationSummary<T extends string>({
         {filters.map((option) => {
           const selected = option.value === value;
           const count =
-            option.value === "all"
+            option.value === "all" && !totals
               ? states.length - (counts.get(apart ?? "") ?? 0)
               : (counts.get(option.value) ?? 0);
 

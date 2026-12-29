@@ -1,4 +1,5 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
+import type { BusinessOrder } from "./order-details";
 import { parseSale, saleKey, salesOf, type QueuedSale, type SaleOwner } from "./sales-queue";
 
 export type SaleOffer = {
@@ -23,6 +24,8 @@ export type TillCopy = {
 
 const COPY = "agestyles.caja.copia.";
 const SESSION = "agestyles.caja.sesion";
+const ORDERS = "agestyles.pedidos.copia.";
+const ordersKey = (owner: SaleOwner) => `${ORDERS}${owner.member_id}.${owner.seller_id}`;
 const copyKey = (owner: SaleOwner) => `${COPY}${owner.member_id}.${owner.seller_id}`;
 
 async function readJson<T>(key: string): Promise<T | null> {
@@ -64,6 +67,21 @@ export async function saveCopy(owner: SaleOwner, copy: TillCopy) {
 export const removeCopy = (owner: SaleOwner) =>
   AsyncStorage.removeItem(copyKey(owner)).catch(() => undefined);
 
+/** The orders still to be delivered, to read them without connection (AG-251). */
+export type OrdersCopy = { saved_at: string; orders: BusinessOrder[] };
+export const readOrdersCopy = (owner: SaleOwner) => readJson<OrdersCopy>(ordersKey(owner));
+/** Goes up when the session ends, so what was still being read then is not written. */
+let session = 0;
+export async function saveOrdersCopy(owner: SaleOwner, read: () => Promise<BusinessOrder[]>) {
+  const started = session;
+  const orders = await read();
+  if (started !== session) return;
+  await AsyncStorage.setItem(
+    ordersKey(owner),
+    JSON.stringify({ saved_at: new Date().toISOString(), orders } satisfies OrdersCopy),
+  ).catch(() => undefined);
+}
+
 /** The store that was open, to reach the till when the app starts without connection. */
 export const saveOfflineSession = (session: object) =>
   AsyncStorage.setItem(SESSION, JSON.stringify(session)).catch(() => undefined);
@@ -71,9 +89,10 @@ export const readOfflineSession = <T>() => readJson<T>(SESSION);
 
 /** When the session ends. The sales waiting to be sent stay. */
 export async function forgetOffline() {
+  session += 1;
   try {
     const keys = (await AsyncStorage.getAllKeys()).filter(
-      (key) => key === SESSION || key.startsWith(COPY),
+      (key) => key === SESSION || key.startsWith(COPY) || key.startsWith(ORDERS),
     );
     if (keys.length) await AsyncStorage.multiRemove(keys);
   } catch {

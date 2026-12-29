@@ -1,8 +1,10 @@
 import { Card, Reveal, StatusBadge } from "@agestyles/ui-native";
 import { StyleSheet, Text, View } from "react-native";
 import { useBusinessTheme } from "../hooks/use-business-theme";
-import { money, ORDER_STATUS, shortDate } from "../lib/admin";
+import { money, shortDate } from "../lib/admin";
 import {
+  buyerName,
+  itemsLine,
   orderDeliveryStatus,
   orderPaymentStatus,
   orderTitle,
@@ -36,23 +38,27 @@ export function OrderDirectory({
         </>
       ),
     },
-    { id: "buyer", label: "Comprador", width: "18%", render: (order) => order.email ?? "—" },
+    {
+      id: "buyer",
+      label: "Comprador",
+      width: "26%",
+      render: (order) => (
+        <>
+          {buyerName(order) ?? order.email ?? "—"}
+          {itemsLine(order) ? <span className="ag-cell-detail">{itemsLine(order)}</span> : null}
+        </>
+      ),
+    },
     {
       id: "total",
       label: "Importe",
-      width: "11%",
+      width: "13%",
       render: (order) => (order.total == null ? "—" : money(order.total, order.currency_code)),
-    },
-    {
-      id: "status",
-      label: "Estado",
-      width: "12%",
-      render: (order) => ORDER_STATUS[order.status ?? ""] ?? "—",
     },
     {
       id: "payment",
       label: "Pago",
-      width: "12%",
+      width: "14%",
       render: (order) => (
         <StatusBadge {...orderPaymentStatus(order.payment_status, order.proof, order.status)} />
       ),
@@ -89,15 +95,20 @@ export function OrderDirectory({
                     ) : null}
                   </View>
                   <Text style={{ color: theme.muted }}>
-                    {[order.seller?.name, order.email, shortDate(order.created_at)]
+                    {[
+                      order.seller?.name,
+                      buyerName(order) ?? order.email,
+                      shortDate(order.created_at),
+                    ]
                       .filter(Boolean)
                       .join(" · ")}
                   </Text>
+                  {itemsLine(order) ? (
+                    <Text numberOfLines={1} style={[styles.items, { color: theme.text }]}>
+                      {itemsLine(order)}
+                    </Text>
+                  ) : null}
                   <View style={styles.badges}>
-                    <StatusBadge
-                      label={`Pedido: ${ORDER_STATUS[order.status ?? ""] ?? "Sin información"}`}
-                      tone="neutral"
-                    />
                     <StatusBadge label={`Pago: ${payment.label}`} tone={payment.tone} />
                     <StatusBadge label={delivery.label} tone={delivery.tone} />
                   </View>
@@ -115,5 +126,6 @@ const styles = StyleSheet.create({
   list: { padding: 8, gap: 8 },
   line: { flexDirection: "row", justifyContent: "space-between", gap: 8 },
   title: { fontSize: 16, fontWeight: "700" },
+  items: { marginTop: 4 },
   badges: { flexDirection: "row", flexWrap: "wrap", gap: 6, marginTop: 8 },
 });
