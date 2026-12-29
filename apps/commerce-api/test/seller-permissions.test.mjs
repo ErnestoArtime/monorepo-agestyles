@@ -241,7 +241,7 @@ test("only who runs the store may touch the team, and so give its administration
     ]);
     const rights = await service.resolvePermissions(
       makeActor({ actor_id: "mem_a", seller_member_id: "sm_a1" }),
-      catalog,
+      [...catalog, { key: "members", surface: ["vendor"], rights: ["view", "edit", "manage"] }],
     );
     assert.equal(rights.members, right, role_id);
   }
