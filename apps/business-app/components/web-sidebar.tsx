@@ -72,6 +72,24 @@ export function WebSidebar({
   };
   const [query, setQuery] = useState("");
   const [accountOpen, setAccountOpen] = useState(false);
+  // Where the header ends: the options of the account float from there, over the rest.
+  const [headerEnd, setHeaderEnd] = useState(0);
+  useEffect(() => {
+    if (!accountOpen || Platform.OS !== "web") return;
+    const outside = (event: PointerEvent) => {
+      const target = event.target as HTMLElement | null;
+      if (!target?.closest('[aria-label="Menú de Negocio"]')) setAccountOpen(false);
+    };
+    const escape = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setAccountOpen(false);
+    };
+    document.addEventListener("pointerdown", outside);
+    document.addEventListener("keydown", escape);
+    return () => {
+      document.removeEventListener("pointerdown", outside);
+      document.removeEventListener("keydown", escape);
+    };
+  }, [accountOpen]);
   const signOut = async () => {
     onNavigate?.();
     if (!(await mayLeave()) || !(await confirmLeaving("session"))) return;
@@ -202,56 +220,34 @@ export function WebSidebar({
           style={[styles.clock, { height: insets.top, backgroundColor: ADMIN_BAR.background }]}
         />
       ) : null}
-      <View style={[styles.top, isDrawer && styles.topDrawer]}>
-        {isDrawer ? account : collapsed ? null : <BrandLockup />}
-        {isDrawer ? null : (
-          <Pressable
-            onPress={() => setCollapsed((v) => !v)}
-            accessibilityRole="button"
-            accessibilityLabel={collapsed ? "Expandir menú" : "Colapsar menú"}
-            style={({ hovered }: { hovered?: boolean }) => [
-              styles.collapseButton,
-              hovered && { backgroundColor: theme.quietSurface },
-            ]}
-          >
-            {/* No hay chevronLeft en @agestyles/icons: se usan arrowLeft/arrowRight. */}
-            <Icon name={collapsed ? "arrowRight" : "arrowLeft"} size={18} color={theme.muted} />
-          </Pressable>
-        )}
-        {collapsed ? null : (
-          <View style={styles.topActions}>
-            {isDrawer ? null : <ThemeButton />}
-            {zone === "admin" ? null : (
-              <NotificationBell onPress={() => void go("/notifications")} />
-            )}
-          </View>
-        )}
-      </View>
-      {isDrawer ? null : account}
-      {accountOpen && !collapsed ? (
-        <View style={styles.accountPanel}>
-          {accountEmail ? (
-            <Text style={styles.accountEmail} selectable>
-              {accountEmail}
-            </Text>
-          ) : null}
-          {accountOptions.map(({ icon, label, onPress }) => (
+      <View onLayout={({ nativeEvent: { layout } }) => setHeaderEnd(layout.y + layout.height)}>
+        <View style={[styles.top, isDrawer && styles.topDrawer]}>
+          {isDrawer ? account : collapsed ? null : <BrandLockup />}
+          {isDrawer ? null : (
             <Pressable
-              key={label}
-              onPress={onPress}
+              onPress={() => setCollapsed((v) => !v)}
               accessibilityRole="button"
-              style={({ hovered, pressed }: { hovered?: boolean; pressed: boolean }) => [
-                styles.item,
-                isDrawer && styles.itemTouch,
-                (hovered || pressed) && { backgroundColor: theme.selectedSurface },
+              accessibilityLabel={collapsed ? "Expandir menú" : "Colapsar menú"}
+              style={({ hovered }: { hovered?: boolean }) => [
+                styles.collapseButton,
+                hovered && { backgroundColor: theme.quietSurface },
               ]}
             >
-              <Icon name={icon} size={18} color={theme.muted} />
-              <Text style={styles.itemText}>{label}</Text>
+              {/* No hay chevronLeft en @agestyles/icons: se usan arrowLeft/arrowRight. */}
+              <Icon name={collapsed ? "arrowRight" : "arrowLeft"} size={18} color={theme.muted} />
             </Pressable>
-          ))}
+          )}
+          {collapsed ? null : (
+            <View style={styles.topActions}>
+              {isDrawer ? null : <ThemeButton />}
+              {zone === "admin" ? null : (
+                <NotificationBell onPress={() => void go("/notifications")} />
+              )}
+            </View>
+          )}
         </View>
-      ) : null}
+        {isDrawer ? null : account}
+      </View>
       {both ? (
         <View
           accessibilityRole="tablist"
@@ -464,6 +460,41 @@ export function WebSidebar({
         ))}
         {isDrawer ? <ThemeButton /> : null}
       </View>
+      {accountOpen && !collapsed ? (
+        <>
+          <Pressable
+            onPress={() => setAccountOpen(false)}
+            accessibilityRole="button"
+            accessibilityLabel="Cerrar las opciones de tu cuenta"
+            style={[styles.accountScrim, { top: headerEnd }]}
+          />
+          <View style={[styles.accountPanel, { top: headerEnd + 6 }]}>
+            {accountEmail ? (
+              <Text style={styles.accountEmail} selectable>
+                {accountEmail}
+              </Text>
+            ) : null}
+            {accountOptions.map(({ icon, label, onPress }) => (
+              <Pressable
+                key={label}
+                onPress={() => {
+                  setAccountOpen(false);
+                  onPress();
+                }}
+                accessibilityRole="button"
+                style={({ hovered, pressed }: { hovered?: boolean; pressed: boolean }) => [
+                  styles.item,
+                  isDrawer && styles.itemTouch,
+                  (hovered || pressed) && { backgroundColor: theme.selectedSurface },
+                ]}
+              >
+                <Icon name={icon} size={18} color={theme.muted} />
+                <Text style={styles.itemText}>{label}</Text>
+              </Pressable>
+            ))}
+          </View>
+        </>
+      ) : null}
     </View>
   );
 }
@@ -636,11 +667,23 @@ const createStyles = (theme: BusinessTheme) =>
       borderRadius: 10,
     },
     role: { color: theme.muted, fontSize: 12, lineHeight: 16 },
+    accountScrim: {
+      position: "absolute",
+      left: 0,
+      right: 0,
+      bottom: 0,
+      backgroundColor: "rgba(0,0,0,0.35)",
+    },
     accountPanel: {
-      marginTop: 6,
+      position: "absolute",
+      left: 12,
+      right: 12,
       padding: 4,
       borderRadius: 12,
-      backgroundColor: theme.quietSurface,
+      borderWidth: 1,
+      borderColor: theme.border,
+      backgroundColor: theme.surface,
+      boxShadow: "0 8px 24px rgba(0,0,0,0.28)",
     },
     accountEmail: { color: theme.muted, fontSize: 12, paddingHorizontal: 10, paddingVertical: 8 },
     avatar: {
