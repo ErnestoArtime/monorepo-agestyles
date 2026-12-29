@@ -16,6 +16,7 @@
     "./exchange-rate": "./src/exchange-rate.ts",
     "./currency-rates": "./src/currency-rates.ts",
     "./store-info": "./src/store-info.ts",
+    "./store-payment": "./src/store-payment.ts",
     "./product-events": "./src/product-events.ts",
     "./seller-contacts": "./src/seller-contacts.ts",
     "./catalog-comparison": "./src/catalog-comparison.ts",

@@ -20,6 +20,7 @@ import { Colors } from "../constants/theme";
 import { useColorScheme } from "../hooks/use-color-scheme";
 import { formatPrice } from "../lib/format-price";
 import { preparePaymentProof } from "../lib/order-payment";
+import { StorePaymentDetails } from "./store-payment-details";
 
 type Order = BuyerOrderGroupDetail["orders"][number];
 
@@ -224,6 +225,7 @@ export function OrderPayment({
           ) : null}
         </>
       ) : null}
+      {maySend ? <StorePaymentDetails orderId={order.id} /> : null}
       {proof ? (
         <View
           accessibilityLiveRegion="polite"

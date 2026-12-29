@@ -35,6 +35,8 @@ export type StoreInfoEditorProps = {
   save: (info: Record<string, unknown>) => Promise<{ info: StoreInfo }>;
   /** Where pickup and delivery are decided (AG-257); without it the page only tells them. */
   deliveryHref?: Href;
+  /** The administration reaches from here how the store gets paid. */
+  paymentHref?: Href;
 };
 
 type Draft = {
@@ -178,6 +180,7 @@ export function StoreInfoEditor({
   load,
   save,
   deliveryHref,
+  paymentHref,
 }: StoreInfoEditorProps) {
   const theme = useBusinessTheme();
   const styles = createStyles(theme);
@@ -262,6 +265,11 @@ export function StoreInfoEditor({
         ) : (
           <Text style={styles.hint}>La tienda lo decide en «Entrega y recogida».</Text>
         )}
+        {paymentHref ? (
+          <Link href={paymentHref} style={styles.link}>
+            Ver cómo le pagan
+          </Link>
+        ) : null}
       </View>
     </Section>
   );

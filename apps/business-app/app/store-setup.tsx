@@ -24,7 +24,14 @@ type HomeDelivery = {
   price: number | null;
   decided: boolean;
 };
-type Data = { profile?: Profile; info?: StoreInfo; published?: number; delivery?: HomeDelivery };
+type Payment = { accepts_cash: boolean; accounts: unknown[] };
+type Data = {
+  payment?: Payment;
+  profile?: Profile;
+  info?: StoreInfo;
+  published?: number;
+  delivery?: HomeDelivery;
+};
 type Step = { title: string; detail: string; done?: boolean; href: Href };
 
 const CATALOG = "https://catalogo.eav-labs.com";
@@ -71,7 +78,8 @@ function StoreChecklist({ sellerId, name }: { sellerId: string; name: string }) 
       request<{ info: StoreInfo }>("/vendor/agestyles/store-info"),
       request<{ count: number }>("/vendor/products?limit=1&fields=id&status[]=published"),
       request<HomeDelivery>("/vendor/agestyles/home-delivery"),
-    ]).then(([profile, info, products, delivery]) => {
+      request<Payment>("/vendor/agestyles/payment-details"),
+    ]).then(([profile, info, products, delivery, payment]) => {
       if (!current) return;
       const shop =
         profile.status === "fulfilled" && profile.value.seller?.id === sellerId
@@ -82,6 +90,7 @@ function StoreChecklist({ sellerId, name }: { sellerId: string; name: string }) 
         profile: shop,
         info: info.status === "fulfilled" ? info.value.info : undefined,
         delivery: delivery.status === "fulfilled" ? delivery.value : undefined,
+        payment: payment.status === "fulfilled" ? payment.value : undefined,
         published:
           typeof count === "number" && Number.isInteger(count) && count >= 0 ? count : undefined,
       });
@@ -93,7 +102,7 @@ function StoreChecklist({ sellerId, name }: { sellerId: string; name: string }) 
     };
   }, [focused, request, sellerId, refresh]);
 
-  const { profile, info, published, delivery } = data;
+  const { profile, info, published, delivery, payment } = data;
   const hasContact = info && Boolean(info.whatsapp || info.phones.length);
   const steps: Step[] = [
     {
@@ -132,6 +141,22 @@ function StoreChecklist({ sellerId, name }: { sellerId: string; name: string }) 
         : "Di dónde se recoge o si llevas pedidos a domicilio, y a qué precio.",
       done: delivery?.decided,
       href: "/store-delivery",
+    },
+    {
+      title: "Cómo te pagan",
+      detail:
+        payment && (payment.accepts_cash || payment.accounts.length)
+          ? [
+              payment.accepts_cash ? "Efectivo" : "",
+              payment.accounts.length
+                ? `${payment.accounts.length} ${payment.accounts.length === 1 ? "cuenta" : "cuentas"}`
+                : "",
+            ]
+              .filter(Boolean)
+              .join(" y ") + "."
+          : "Pon tu tarjeta o si aceptas efectivo: el comprador lo ve al hacer el pedido.",
+      done: payment && Boolean(payment.accepts_cash || payment.accounts.length),
+      href: "/store-payment",
     },
     {
       title: "Catálogo",

@@ -166,6 +166,9 @@ const rules = [
   ["GET POST", /^\/store\/orders\/order_[a-z0-9]+\/manual-payments$/i],
   // AG-78: pay an order in USD or CUP (the CUP amount is frozen in the order).
   ["GET POST", /^\/store\/orders\/order_[a-z0-9]+\/settlement$/i],
+  // How to pay (AG-257): one of the customer's own orders, or the purchase just made by its cart.
+  ["GET", /^\/store\/orders\/order_[a-z0-9]+\/payment-details$/i],
+  ["POST", /^\/store\/agestyles\/payment-details$/],
   // Notifications (AG-19): inbox, push devices and channel preferences of the signed-in customer.
   ["GET", /^\/store\/agestyles\/notifications$/],
   ["POST", /^\/store\/agestyles\/notifications\/read$/],

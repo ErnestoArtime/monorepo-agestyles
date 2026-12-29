@@ -113,6 +113,8 @@ const rules = [
     "GET POST",
     /^\/vendor\/agestyles\/(store-home|store-sections|store-info|category-requests|delivery|home-delivery|sales-mode|coupons|referrals|store-template|subdomain|currency|cup-prices)$/,
   ],
+  // «Cómo te pagan» (AG-257): only who runs the store, checked by the API.
+  ["GET POST", /^\/vendor\/agestyles\/payment-details$/],
   // «Trae tu catálogo» (AG-223): the request, its files one by one, and the conversation.
   ["GET POST", /^\/vendor\/agestyles\/catalog-requests$/],
   ["POST", CATALOG_UPLOAD],

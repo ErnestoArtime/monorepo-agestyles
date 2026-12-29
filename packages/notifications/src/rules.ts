@@ -387,6 +387,19 @@ export const EVENTS = {
       target: { screen: "home" },
     }),
   },
+  /** Whoever changes the accounts moves the buyers' money: always told, also by email (AG-257). */
+  seller_payment_details_changed: {
+    recipient: "member",
+    group: "account",
+    audience: "member",
+    channels: ["push", "email"],
+    mandatory: true,
+    render: (p) => ({
+      title: "Ha cambiado cómo te pagan",
+      body: `${text(p.by) || "Alguien"} cambió las formas de cobro de ${storeLower(p)}. Si no lo esperabas, revísalas ahora y cambia tu contraseña.`,
+      target: { screen: "store-payment" },
+    }),
+  },
   seller_store_suspended: {
     recipient: "member",
     group: "account",

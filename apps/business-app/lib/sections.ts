@@ -151,6 +151,12 @@ export function storeSections(member: Member | null, commissions: boolean): Sect
           match: at("/store-delivery"),
         },
         {
+          label: "Cómo te pagan",
+          icon: "creditCard",
+          href: "/store-payment",
+          match: at("/store-payment"),
+        },
+        {
           label: "Moneda y tasa",
           icon: "coins",
           href: "/store-currency",
@@ -277,7 +283,7 @@ export const ADMIN_SECTIONS: SectionGroup[] = [
         label: "Tiendas",
         icon: "store",
         href: "/admin/tiendas",
-        match: at("/admin/tiendas", "/admin/tienda-info"),
+        match: at("/admin/tiendas", "/admin/tienda-info", "/admin/tienda-cobro"),
       },
       {
         label: "Usuarios",

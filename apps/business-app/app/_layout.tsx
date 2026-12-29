@@ -105,6 +105,7 @@ function Shell() {
       <Stack.Screen name="store-home" options={{ title: "Portada" }} />
       <Stack.Screen name="store-info" options={{ title: "Información de la tienda" }} />
       <Stack.Screen name="store-delivery" options={{ title: "Entrega y recogida" }} />
+      <Stack.Screen name="store-payment" options={{ title: "Cómo te pagan" }} />
       <Stack.Screen name="store-setup" options={{ title: "Primeros pasos" }} />
       <Stack.Screen name="store-profile" options={{ title: "Logo y descripción" }} />
       <Stack.Screen name="store-sections" options={{ title: "Secciones" }} />

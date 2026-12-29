@@ -38,6 +38,7 @@ import { fieldsFromSaved, isSaved, useSavedAddresses, type AddressFields } from 
 import { orderErrorMessage } from "../lib/cart-error";
 import { placeOrder, UnconfirmedOrderError } from "../lib/place-order";
 import { pendingOrders } from "../lib/pending-order-store";
+import { rememberPurchaseCart } from "../components/store-payment-details";
 import { rememberPurchase } from "../lib/purchase-confirmation";
 import { rememberOrderWhatsAppLinks, snapshotCartBySeller } from "../lib/order-whatsapp";
 import type { HttpTypes } from "@medusajs/types";
@@ -529,6 +530,7 @@ export default function CheckoutScreen() {
         result.order_group.orders,
         { total: Number(fresh.total), currency: fresh.currency_code, pickup },
       );
+      rememberPurchaseCart(result.order_group.id, cart.id);
       await rememberOrderWhatsAppLinks(
         sdk.client,
         result.order_group.id,
