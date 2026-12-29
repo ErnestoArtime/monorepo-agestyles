@@ -134,7 +134,7 @@ export const GROUP_LABELS: Record<NotificationGroup, string> = {
 export const GROUP_HINTS: Record<NotificationGroup, string> = {
   orders: "Pedido recibido, preparación, envío y entrega.",
   payments: "Comprobantes de pago verificados o rechazados.",
-  inventory: "Productos con pocas unidades.",
+  inventory: "Productos agotados o con pocas unidades.",
   commissions: "Solicitudes y entregas de retiros de comisión.",
   catalog: "Productos aprobados, rechazados o con cambios pedidos.",
   account: "Seguridad de tu cuenta.",
