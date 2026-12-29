@@ -47,6 +47,13 @@ function appUrl(recipientType: string): string | null {
   return recipientType === "user" ? `${base}/admin/avisos` : base;
 }
 
+/** What a tap needs: the entry, its screen and, for a store's team, which store (AG-257). */
+const tapData = ({ id, target, seller_id }: NotificationRecord) => ({
+  notification_id: id,
+  target,
+  ...(seller_id ? { seller_id } : {}),
+});
+
 /** Failed attempts back off (1 min … 12 h); after the last one the delivery stays `failed`. */
 async function scheduleRetry(
   container: MedusaContainer,
@@ -144,7 +151,7 @@ async function deliverPush(
         to: device.token,
         title: notification.title,
         body: notification.body,
-        data: { notification_id: notification.id, target: notification.target },
+        data: tapData(notification),
       })),
     });
   }
@@ -185,7 +192,7 @@ async function deliverPush(
       const result = await sendWebPush(device.token, {
         title: item.notification.title,
         body: item.notification.body,
-        data: { notification_id: item.notification.id, target: item.notification.target },
+        data: tapData(item.notification),
       });
       if (result === "sent") browsersReached += 1;
       else if (result === "gone") await service.revokeDevice(device.id, now);

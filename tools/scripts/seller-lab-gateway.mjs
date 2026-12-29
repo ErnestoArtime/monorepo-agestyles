@@ -194,6 +194,8 @@ const rules = [
   // Notifications of the selected store (AG-19); authorization is enforced by the API.
   ["GET", /^\/vendor\/agestyles\/notifications$/],
   ["POST", /^\/vendor\/agestyles\/notifications\/read$/],
+  // How many each store of the person has unread (AG-257).
+  ["GET", /^\/vendor\/agestyles\/notifications\/unread$/],
   ["POST", /^\/vendor\/agestyles\/devices$/],
   ["DELETE", /^\/vendor\/agestyles\/devices\/adevice_[a-z0-9]+$/i],
   ["GET POST", /^\/vendor\/agestyles\/notification-preferences$/],

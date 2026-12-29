@@ -86,7 +86,7 @@ type BusinessContextValue = {
   uploadFile: <T>(path: string, bytes: Uint8Array<ArrayBuffer>) => Promise<T>;
   /** A private file of the selected store, to download with its session. */
   privateFile: (path: string) => Promise<PrivateFile>;
-  reloadSellers: () => Promise<void>;
+  reloadSellers: () => Promise<Seller[]>;
   /** The last request could not reach the server (AG-126); cleared by the next answer. */
   offline: boolean;
   /** Asks the server again; true when it answers. */

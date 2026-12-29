@@ -35,6 +35,7 @@ import { ADMIN_SECTIONS, storeSections } from "../lib/sections";
 import { memberDisplayName, memberRoleLabel } from "../lib/roles";
 import { useCommissionAccess } from "../hooks/use-commission-access";
 import { useLeavePage } from "../hooks/use-leave-guard";
+import { useStoreUnread } from "../hooks/use-store-unread";
 import { usePlan } from "../hooks/use-plan";
 import { useSalesQueue } from "../context/sales-queue";
 
@@ -60,6 +61,7 @@ export function WebSidebar({
   const plan = usePlan();
   const commissions = useCommissionAccess();
   const unread = useOptionalNotifications()?.unreadCount ?? 0;
+  const { others: elsewhere } = useStoreUnread();
   const { admin } = useAdmin();
   const isDrawer = variant === "drawer";
   const [collapsedState, setCollapsed] = useState(false);
@@ -311,7 +313,9 @@ export function WebSidebar({
           onPress={() => void go("/(tabs)/more")}
           accessibilityRole="button"
           accessibilityLabel={
-            sellers.length > 1 ? `Tienda ${seller?.name ?? ""}, cambiar de tienda` : "Tu tienda"
+            sellers.length > 1
+              ? `Tienda ${seller?.name ?? ""}, cambiar de tienda${elsewhere ? `, ${elsewhere} avisos sin leer en tus otras tiendas` : ""}`
+              : "Tu tienda"
           }
           style={({ hovered }: { hovered?: boolean }) => [
             styles.store,
@@ -328,6 +332,11 @@ export function WebSidebar({
               {sellers.length > 1 ? " · cambiar" : ""}
             </Text>
           </View>
+          {elsewhere > 0 ? (
+            <View style={styles.badge}>
+              <Text style={styles.badgeText}>{elsewhere > 99 ? "99+" : String(elsewhere)}</Text>
+            </View>
+          ) : null}
           {sellers.length > 1 ? <Icon name="chevronDown" size={16} color={theme.muted} /> : null}
         </Pressable>
       ) : null}

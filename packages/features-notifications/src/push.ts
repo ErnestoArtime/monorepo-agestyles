@@ -257,9 +257,13 @@ export function PushRegistrar({ app }: { app: AppName }) {
 
 /**
  * Tapping a push opens the matching screen, also when the app was closed. The entry is
- * marked as read on a best-effort basis.
+ * marked as read on a best-effort basis, unless the app answers `false` because it is not of the
+ * store on screen (AG-257).
  */
-export function useNotificationTapHandler(onOpenTarget: (target: NotificationTarget) => void) {
+export type TappedNotification = { notification_id?: string; seller_id?: string };
+export function useNotificationTapHandler(
+  onOpenTarget: (target: NotificationTarget, tapped: TappedNotification) => void | false,
+) {
   const { fetcher, scope } = useNotifications();
   const open = useRef(onOpenTarget);
   open.current = onOpenTarget;
@@ -277,13 +281,13 @@ export function useNotificationTapHandler(onOpenTarget: (target: NotificationTar
       if (handledResponses.has(responseId)) return;
       handledResponses.add(responseId);
       const data = response.notification.request.content.data as
-        { notification_id?: string; target?: NotificationTarget } | undefined;
-      if (data?.notification_id) {
+        (TappedNotification & { target?: NotificationTarget }) | undefined;
+      const here = open.current(data?.target ?? null, data ?? {});
+      if (here !== false && data?.notification_id) {
         markNotificationsRead(latestFetcher.current, scope, { ids: [data.notification_id] }).catch(
           () => undefined,
         );
       }
-      open.current(data?.target ?? null);
     };
 
     notificationsModule()

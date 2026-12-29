@@ -99,10 +99,13 @@ self.addEventListener("push", (event) => {
   );
 });
 
-// A tap opens the inbox, reusing an open window of the app when there is one.
+// A tap opens the inbox of the store it is about, reusing an open window of the app when there is one.
 self.addEventListener("notificationclick", (event) => {
   event.notification.close();
-  const url = new URL("/notifications", self.location.origin).href;
+  const page = new URL("/notifications", self.location.origin);
+  const store = event.notification.data && event.notification.data.seller_id;
+  if (store) page.searchParams.set("tienda", store);
+  const url = page.href;
   event.waitUntil(
     self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((windows) => {
       const open = windows[0];

@@ -13,6 +13,7 @@ import { useAdmin } from "../../context/admin-context";
 import { useBusinessTheme } from "../../hooks/use-business-theme";
 import { storeSections } from "../../lib/sections";
 import { memberDisplayName, memberRoleLabel } from "../../lib/roles";
+import { useStoreUnread } from "../../hooks/use-store-unread";
 import { usePlan } from "../../hooks/use-plan";
 import { useSalesQueue } from "../../context/sales-queue";
 
@@ -59,6 +60,7 @@ export default function MoreScreen() {
   const { seller, sellers, member, request, selectSeller, logout, loading } = useBusiness();
   const { confirmLeaving } = useSalesQueue();
   const unread = useOptionalNotifications()?.unreadCount ?? 0;
+  const storeUnread = useStoreUnread().unread;
   const { admin } = useAdmin();
   const [purchasesSeller, setPurchasesSeller] = useState<string | null>(null);
   useEffect(() => {
@@ -153,6 +155,9 @@ export default function MoreScreen() {
                     {item.handle ? `@${item.handle}` : "Tienda AgeStyles"}
                   </Text>
                 </View>
+                {storeUnread[item.id] ? (
+                  <Text style={styles.unread}>{storeUnread[item.id]} sin leer</Text>
+                ) : null}
                 <Icon name="chevronRight" color={theme.muted} size={20} />
               </Pressable>
             ))}
@@ -269,5 +274,6 @@ const createStyles = (theme: ReturnType<typeof useBusinessTheme>) =>
       borderBottomWidth: StyleSheet.hairlineWidth,
     },
     choiceTitle: { color: theme.text, fontSize: 14, fontWeight: "500" },
+    unread: { color: theme.action, fontSize: 13, fontWeight: "600" },
     choiceSub: { color: theme.muted, fontSize: 12, marginTop: 3 },
   });
