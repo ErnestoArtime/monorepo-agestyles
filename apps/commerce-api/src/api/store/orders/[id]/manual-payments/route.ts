@@ -81,6 +81,12 @@ const manualPaymentBodySchema = z.object({
   receipt_image_base64: z.string().min(4).max(MAX_RECEIPT_BASE64_LENGTH).optional(),
   notes: z.string().trim().max(500).optional().nullable(),
   seller_id: z.string().trim().max(120).optional().nullable(),
+  /** The proof in review this one replaces (AG-255). */
+  replaces: z
+    .string()
+    .regex(/^mpay_[a-z0-9]+$/i)
+    .optional()
+    .nullable(),
 });
 
 function invalidBody(error: z.ZodError): MedusaError {
@@ -195,6 +201,7 @@ export async function POST(req: AuthenticatedMedusaRequest, res: MedusaResponse)
         order_group_id: groups[0]?.order_group_id ?? null,
       },
       receiptImage,
+      body.replaces,
     ),
   );
 

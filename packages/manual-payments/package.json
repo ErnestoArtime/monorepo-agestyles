@@ -28,6 +28,6 @@
   "scripts": {
     "build": "tsc -p tsconfig.build.json",
     "typecheck": "tsc --noEmit",
-    "test": "node test/manual-payments.test.ts"
+    "test": "node test/manual-payments.test.ts && node --test test/replace-proof.test.ts"
   }
 }

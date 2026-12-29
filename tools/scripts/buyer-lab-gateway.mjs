@@ -166,6 +166,11 @@ const rules = [
   ["GET POST", /^\/store\/orders\/order_[a-z0-9]+\/manual-payments$/i],
   // AG-78: pay an order in USD or CUP (the CUP amount is frozen in the order).
   ["GET POST", /^\/store\/orders\/order_[a-z0-9]+\/settlement$/i],
+  // What the buyer can do with an own order, and cancelling it (AG-255).
+  ["GET", /^\/store\/agestyles\/orders\/order_[a-z0-9]+$/i],
+  ["POST", /^\/store\/agestyles\/orders\/order_[a-z0-9]+\/cancel$/i],
+  // Orders bought without account: the link by email and its use, with the account's session.
+  ["POST", /^\/store\/agestyles\/guest-orders\/(link|claim)$/],
   // How to pay (AG-257): one of the customer's own orders, or the purchase just made by its cart.
   ["GET", /^\/store\/orders\/order_[a-z0-9]+\/payment-details$/i],
   ["POST", /^\/store\/agestyles\/payment-details$/],

@@ -76,6 +76,9 @@ function notAllowed(message: string): never {
   throw new MedusaError(MedusaError.Types.NOT_ALLOWED, message);
 }
 
+/** Why a proof is no longer the one to review: the buyer sent another in its place (AG-255). */
+export const REPLACED_REASON = "El comprador lo sustituyó por otro comprobante.";
+
 /**
  * Manual payment proofs.
  *
@@ -88,6 +91,8 @@ class ManualPaymentsService extends MedusaService({ ManualPayment }) {
   async submitPayment(
     raw: unknown,
     receiptImage?: string,
+    /** The buyer's own proof still in review that this one takes the place of; it stays as history. */
+    replaces?: string | null,
     @MedusaContext() context: Context = {},
   ): Promise<ManualPaymentRecord> {
     const input = this.runValidation(() => validateManualPaymentInput(raw));
@@ -98,12 +103,36 @@ class ManualPaymentsService extends MedusaService({ ManualPayment }) {
       flush(): Promise<void>;
       execute(sql: string, values: string[]): Promise<{ status: string }[]>;
     };
+    // The proof before the order, as `reviewPayment` does, so both cannot wait for each other.
+    if (replaces) {
+      const [old] = await manager.execute(
+        `select status from agestyles_manual_payment
+          where id = ? and order_id = ? and customer_id = ? and deleted_at is null for update`,
+        [replaces, input.order_id, input.customer_id],
+      );
+      if (!old) notFound("No se encontró el comprobante.");
+      if (old.status !== "pending") notAllowed("El comprobante anterior ya no está en revisión.");
+    }
     const [order] = await manager.execute(
       'select status from "order" where id = ? and deleted_at is null for update',
       [input.order_id],
     );
     if (!order) notFound("No se encontró el pedido.");
     if (order.status === "canceled") notAllowed("Este pedido está cancelado.");
+    if (replaces) {
+      await this.updateManualPayments(
+        {
+          id: replaces,
+          status: "rejected",
+          reviewed_by: input.customer_id,
+          reviewed_at: new Date(),
+          rejection_reason: REPLACED_REASON,
+        },
+        context,
+      );
+      // Only one proof can be in review: the old one has to leave before the new one is written.
+      await manager.flush();
+    }
 
     const existing = await this.listManualPayments(
       { order_id: input.order_id, status: ["pending", "verified"] },
