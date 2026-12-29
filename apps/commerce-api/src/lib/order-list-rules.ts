@@ -75,7 +75,10 @@ export function parseOrderListQuery(raw: Record<string, unknown>): OrderListQuer
   if (from && to && from > to) invalid("La fecha de inicio es posterior a la de fin.");
   const offset = Number(raw.offset);
   return {
-    q: typed.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase(),
+    q: typed
+      .normalize("NFD")
+      .replace(/[\u0300-\u036F]/g, "")
+      .toLowerCase(),
     number,
     // «23» is an order; from four digits on it can also be part of a phone.
     digits: /^[+\d\s().-]+$/.test(typed) && digits.length >= 4 ? digits : "",
@@ -155,5 +158,5 @@ export function ordersToCsv(orders: ExportedOrder[]): string {
     STAGE_LABEL[order.stage],
     PAYMENT_LABEL[order.payment],
   ]);
-  return `﻿${[header, ...rows].map((row) => row.map(cell).join(";")).join("\r\n")}\r\n`;
+  return `\uFEFF${[header, ...rows].map((row) => row.map(cell).join(";")).join("\r\n")}\r\n`;
 }

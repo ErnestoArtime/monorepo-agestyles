@@ -128,7 +128,7 @@ test("the export is in Havana time, safe for a spreadsheet and only for who runs
       route(req, { setHeader() {}, send: resolve, json: resolve }).catch(reject),
     );
   const csv = await run(exportRoute, request());
-  assert.match(csv, /^﻿Pedido;/);
+  assert.match(csv, /^\uFEFFPedido;/);
   assert.match(
     csv,
     /2026-12-28 21:30;Yane;5353334444;"'=2 × Guayabera \(L\); azul";30\.00;USD;80510;/,
