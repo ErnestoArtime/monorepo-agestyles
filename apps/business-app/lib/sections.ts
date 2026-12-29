@@ -1,5 +1,6 @@
 import type { ModuleKey } from "@agestyles/api-client/plans";
 import type { IconName } from "@agestyles/icons";
+import type { PendingQueue } from "./admin-pending";
 import { hasPermission } from "./permissions";
 import { ADMINISTRATION_ROLE } from "./roles";
 
@@ -12,6 +13,8 @@ export type AppSection = {
   icon: IconName;
   href: string;
   match: (path: string) => boolean;
+  /** What waits in it for the administration, counted by the server (AG-254). */
+  pending?: PendingQueue[];
   /** Module of the store's plan it belongs to (AG-82); not listed when it is not included. */
   module?: ModuleKey;
 };
@@ -290,6 +293,7 @@ export const ADMIN_SECTIONS: SectionGroup[] = [
         icon: "store",
         href: "/admin/tiendas",
         match: at("/admin/tiendas", "/admin/tienda-info", "/admin/tienda-cobro"),
+        pending: ["stores"],
       },
       {
         label: "Usuarios",
@@ -297,7 +301,19 @@ export const ADMIN_SECTIONS: SectionGroup[] = [
         href: "/admin/usuarios",
         match: at("/admin/usuarios"),
       },
-      { label: "Pedidos", icon: "list", href: "/admin/pedidos", match: at("/admin/pedidos") },
+      {
+        label: "Pedidos",
+        icon: "list",
+        href: "/admin/pedidos",
+        match: at("/admin/pedidos"),
+        pending: ["payments"],
+      },
+      {
+        label: "Productos",
+        icon: "package",
+        href: "/admin/productos",
+        match: at("/admin/productos"),
+      },
     ],
   },
   {
@@ -336,24 +352,28 @@ export const ADMIN_SECTIONS: SectionGroup[] = [
         icon: "shieldCheck",
         href: "/admin/revision",
         match: at("/admin/revision"),
+        pending: ["products"],
       },
       {
         label: "Solicitudes de categoría",
         icon: "folderPlus",
         href: "/admin/categorias",
         match: at("/admin/categorias"),
+        pending: ["categories"],
       },
       {
         label: "Catálogos por preparar",
         icon: "boxes",
         href: "/admin/catalogos",
         match: at("/admin/catalogos"),
+        pending: ["catalogs"],
       },
       {
         label: "Opiniones",
         icon: "star",
         href: "/admin/opiniones",
         match: at("/admin/opiniones"),
+        pending: ["reviews"],
       },
     ],
   },
@@ -361,14 +381,27 @@ export const ADMIN_SECTIONS: SectionGroup[] = [
     title: "Planes y avisos",
     icon: "badge",
     items: [
-      { label: "Planes", icon: "badge", href: "/admin/planes", match: at("/admin/planes") },
+      {
+        label: "Planes",
+        icon: "badge",
+        href: "/admin/planes",
+        match: at("/admin/planes"),
+        pending: ["plan_payments"],
+      },
       {
         label: "Direcciones web",
         icon: "globe",
         href: "/admin/subdominios",
         match: at("/admin/subdominios"),
+        pending: ["subdomains"],
       },
       { label: "Notificaciones", icon: "bell", href: "/admin/avisos", match: at("/admin/avisos") },
+      {
+        label: "Registro de cambios",
+        icon: "history",
+        href: "/admin/registro",
+        match: at("/admin/registro"),
+      },
     ],
   },
 ];

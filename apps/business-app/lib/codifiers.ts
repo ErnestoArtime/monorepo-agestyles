@@ -65,6 +65,16 @@ export const sortedValues = (attribute: Attribute) =>
     (a, b) => (a.rank ?? 0) - (b.rank ?? 0) || a.name.localeCompare(b.name, "es"),
   );
 
+/** The ids of a list with one of them a place up or down; null when it is already at the end. */
+export function movedIds(items: { id: string }[], id: string, delta: 1 | -1) {
+  const ids = items.map((item) => item.id);
+  const from = ids.indexOf(id);
+  const to = from + delta;
+  if (from < 0 || to < 0 || to >= ids.length) return null;
+  [ids[from], ids[to]] = [ids[to], ids[from]];
+  return ids;
+}
+
 /** URL-safe handle from a Spanish name. */
 export function handleFrom(name: string) {
   return (

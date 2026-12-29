@@ -37,6 +37,7 @@ export function OrderFilterBar({
   onChange,
   onExport,
   exporting,
+  placeholder = "Número, nombre, teléfono o artículo",
 }: {
   store?: string;
   text: string;
@@ -47,6 +48,7 @@ export function OrderFilterBar({
   /** Only for who runs the store: the file has names and phones. */
   onExport?: () => void;
   exporting: boolean;
+  placeholder?: string;
 }) {
   const { stages, payments } = counts;
   const totals = Object.fromEntries(
@@ -64,11 +66,7 @@ export function OrderFilterBar({
   };
   return (
     <View style={styles.tools}>
-      <SearchField
-        value={text}
-        onChangeText={onText}
-        placeholder="Número, nombre, teléfono o artículo"
-      />
+      <SearchField value={text} onChangeText={onText} placeholder={placeholder} />
       <OperationSummary
         store={store}
         scope="Etapa de entrega"

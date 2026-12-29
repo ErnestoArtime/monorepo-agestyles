@@ -85,7 +85,9 @@ export async function listAdminProducts(scope: MedusaContainer, raw: Record<stri
       { ...values, state, offset },
     ),
   ]);
-  const counts = Object.fromEntries(states.map((row) => [row.state, row.count as number]));
+  const counts: Record<string, number> = Object.fromEntries(
+    states.map((row) => [row.state, row.count as number]),
+  );
   return {
     products: rows,
     // The states count what the other filters leave, so each button says what it opens.

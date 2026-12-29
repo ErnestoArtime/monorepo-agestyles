@@ -690,10 +690,13 @@ export const EVENTS = {
     recipient: "user",
     group: "marketplace",
     channels: [],
-    render: () => ({
+    render: (p) => ({
       title: "Comprobante por verificar",
-      body: "Un cliente ha enviado un comprobante de pago. Verifícalo o recházalo.",
-      target: { screen: "admin-orders" },
+      body: `${p.number ? `${orderLine(p)}${text(p.store) ? ` · ${text(p.store)}` : ""}. ` : ""}Un cliente ha enviado un comprobante de pago. Verifícalo o recházalo.`,
+      target: {
+        screen: "admin-orders",
+        ...(text(p.order_id) ? { params: { id: text(p.order_id) } } : {}),
+      },
     }),
   },
   admin_plan_payment: {

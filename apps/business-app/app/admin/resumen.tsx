@@ -1,13 +1,17 @@
 import { palette, colors } from "@agestyles/design-tokens";
 import { Icon } from "@agestyles/icons";
-import { Card, PillGroup, StatusBadge } from "@agestyles/ui-native";
+import { Button, Card, PillGroup, StatusBadge } from "@agestyles/ui-native";
 import { router } from "expo-router";
 import { useRef, useCallback, useEffect, useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
-import { OperationList, Section } from "../../components/operation-list";
+import { DateRangePicker, NO_RANGE, type DateRange } from "../../components/date-range";
+import { OperationList, Row, Section } from "../../components/operation-list";
 import { useAdmin } from "../../context/admin-context";
 import { useBusinessTheme } from "../../hooks/use-business-theme";
-import { adminError } from "../../lib/admin";
+import { serverMessage, shortDate } from "../../lib/admin";
+import { downloadAdminCsv } from "../../lib/admin-csv";
+import { overviewBars, type OverviewDay, type OverviewMetric } from "../../lib/admin-overview";
+import { pendingRows, type Pending } from "../../lib/admin-pending";
 
 type Overview = {
   days: number;
@@ -19,12 +23,25 @@ type Overview = {
   pending_catalogs?: number;
   top_stores: { id: string; name: string; orders: number; revenue: number }[];
   stores_without_sales: number;
+  without_sales: { id: string; name: string }[];
+  from: string;
+  to: string;
+  collected: { current: Record<string, number>; previous: Record<string, number> };
+  new_stores: { current: number; previous: number };
+  new_buyers: { current: number; previous: number };
+  series: OverviewDay[];
 };
 
 const PERIODS = [
   { value: "7", label: "7 días" },
   { value: "30", label: "30 días" },
   { value: "90", label: "90 días" },
+  { value: "dates", label: "Elegir fechas" },
+];
+const METRICS: { value: OverviewMetric; label: string }[] = [
+  { value: "ordered", label: "Pedido" },
+  { value: "collected", label: "Cobrado" },
+  { value: "orders", label: "Número de pedidos" },
 ];
 const STORE_STATUS: Record<string, string> = {
   open: "Abiertas",
@@ -50,7 +67,7 @@ const money = (value: number, code = "USD") =>
   }).format(value);
 
 function trend(current: number, previous: number) {
-  if (!previous) return current ? "Nuevo" : "Sin cambios";
+  if (!previous) return current ? "Nada en el período anterior" : "Igual que el período anterior";
   const change = Math.round(((current - previous) / previous) * 100);
   return `${change > 0 ? "+" : ""}${change} % frente al período anterior`;
 }
@@ -60,7 +77,17 @@ export default function OverviewScreen() {
   const theme = useBusinessTheme();
   const styles = createStyles(theme);
   const { adminRequest } = useAdmin();
+  const { adminFile } = useAdmin();
   const [days, setDays] = useState("30");
+  const [range, setRange] = useState<DateRange>(NO_RANGE);
+  const [metric, setMetric] = useState<OverviewMetric>("ordered");
+  const [pending, setPending] = useState<Pending | null>(null);
+  const [exporting, setExporting] = useState(false);
+  const [idle, setIdle] = useState(false);
+  const period =
+    days === "dates" && range.from
+      ? `from=${range.from}${range.to ? `&to=${range.to}` : ""}`
+      : `days=${days === "dates" ? "30" : days}`;
   const [data, setData] = useState<Overview | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -71,52 +98,111 @@ export default function OverviewScreen() {
     setLoading(true);
     setError("");
     try {
-      const next = await adminRequest<Overview>(`/admin/agestyles/overview?days=${days}`);
-      if (ticket === latest.current) setData(next);
+      const [next, waiting] = await Promise.all([
+        adminRequest<Overview>(`/admin/agestyles/overview?${period}`),
+        // Its own answer: the figures are still useful when this one fails.
+        adminRequest<{ pending: Pending }>("/admin/agestyles/pending").catch(() => null),
+      ]);
+      if (ticket !== latest.current) return;
+      setData(next);
+      setPending(waiting?.pending ?? null);
     } catch (cause) {
       if (ticket === latest.current)
-        setError(adminError(cause, "No se pudo cargar el resumen del marketplace."));
+        setError(serverMessage(cause, "No se pudo cargar el resumen del marketplace."));
     } finally {
       if (ticket === latest.current) setLoading(false);
     }
-  }, [adminRequest, days]);
+  }, [adminRequest, period]);
 
   useEffect(() => {
     void load();
   }, [load]);
 
+  async function exportCsv() {
+    if (!data) return;
+    setExporting(true);
+    setError("");
+    try {
+      await downloadAdminCsv(
+        await adminFile(`/admin/agestyles/orders/export?from=${data.from}&to=${data.to}`),
+        `pedidos-${data.from}-${data.to}.csv`,
+      );
+    } catch (cause) {
+      setError(serverMessage(cause, "No se pudieron exportar los pedidos."));
+    } finally {
+      setExporting(false);
+    }
+  }
+
+  const rows = pending ? pendingRows(pending) : [];
   const currencies = data ? Object.keys(data.revenue.current) : [];
-  const codes = data ? [...new Set([...currencies, ...Object.keys(data.revenue.previous)])] : [];
+  const codes = data
+    ? [
+        ...new Set([
+          ...currencies,
+          ...Object.keys(data.revenue.previous),
+          ...Object.keys(data.collected.current),
+        ]),
+      ]
+    : [];
+  const chart = data ? overviewBars(data.series, metric, codes[0] ?? "USD") : null;
+  const amount = (value: number) =>
+    metric === "orders" ? String(value) : money(value, codes[0] ?? "USD");
   return (
     <OperationList
       title="Resumen"
-      subtitle="Ventas, pedidos y tiendas de toda la plataforma."
+      subtitle="Lo pendiente, los pedidos, los cobros y las tiendas de toda la plataforma."
       loading={loading && !data}
       skeleton="stats"
       error={error}
       onRefresh={() => void load()}
     >
+      {pending ? (
+        <Section title="Pendiente" first>
+          {rows.map(({ queue, label, icon, href, count }) => (
+            <Row
+              key={queue}
+              icon={icon}
+              title={label}
+              trailing={count === null ? "Sin contar" : String(count)}
+              action={() => router.push(href as never)}
+            />
+          ))}
+          {rows.length ? null : <Row icon="check" title="No hay nada esperando" />}
+        </Section>
+      ) : null}
       <View style={styles.bar}>
         <PillGroup accessibilityLabel="Período" value={days} onChange={setDays} options={PERIODS} />
+        {days === "dates" ? <DateRangePicker value={range} onChange={setRange} /> : null}
       </View>
       {data ? (
         <>
           <View style={styles.hero}>
             <View style={styles.heading}>
               <Icon name="chart" color={colors.dark.action} size={19} />
-              <Text style={styles.caption}>Ventas · {data.days} días</Text>
+              <Text style={styles.caption}>
+                Del {shortDate(data.from + "T12:00:00")} al {shortDate(data.to + "T12:00:00")}
+              </Text>
             </View>
             {codes.length ? (
               codes.map((code) => (
                 <View key={code} style={styles.revenue}>
+                  <Text style={styles.caption}>Pedido</Text>
                   <Text style={styles.amount}>{money(data.revenue.current[code] ?? 0, code)}</Text>
                   <Text style={styles.caption}>
                     {trend(data.revenue.current[code] ?? 0, data.revenue.previous[code] ?? 0)}
                   </Text>
+                  <Text style={[styles.caption, styles.second]}>Cobrado</Text>
+                  <Text style={styles.collected}>
+                    {money(data.collected.current[code] ?? 0, code)}
+                  </Text>
+                  <Text style={styles.caption}>
+                    {trend(data.collected.current[code] ?? 0, data.collected.previous[code] ?? 0)}
+                  </Text>
                 </View>
               ))
             ) : (
-              <Text style={styles.amount}>Sin ventas</Text>
+              <Text style={styles.amount}>Sin pedidos</Text>
             )}
             <View style={styles.orders}>
               <Icon name="shoppingBag" size={18} color={colors.dark.action} />
@@ -127,35 +213,108 @@ export default function OverviewScreen() {
             </View>
           </View>
           <View style={styles.grid}>
-            <Card style={styles.tile}>
-              <View style={styles.heading}>
-                <Icon name="creditCard" size={20} color={theme.action} />
-                <Text style={styles.value}>{data.pending_payments}</Text>
-              </View>
-              <Text style={styles.label}>Pagos por verificar</Text>
-            </Card>
+            {(
+              [
+                ["store", "Tiendas nuevas", data.new_stores],
+                ["users", "Compradores nuevos", data.new_buyers],
+              ] as const
+            ).map(([icon, label, { current, previous }]) => (
+              <Card key={label} style={styles.tile}>
+                <View style={styles.heading}>
+                  <Icon name={icon} size={20} color={theme.action} />
+                  <Text style={styles.value}>{current}</Text>
+                </View>
+                <Text style={styles.label}>{label}</Text>
+                <Text style={styles.hint}>{previous} en el período anterior</Text>
+              </Card>
+            ))}
             <Card
               style={styles.tile}
-              onPress={() => router.push("/admin/catalogos")}
-              accessibilityLabel={`Catálogos por preparar: ${data.pending_catalogs ?? 0}`}
+              onPress={() => setIdle(!idle)}
+              accessibilityLabel={`Tiendas abiertas sin pedidos: ${data.stores_without_sales}. ${idle ? "Ocultar" : "Ver"} cuáles`}
             >
               <View style={styles.heading}>
-                <Icon name="boxes" size={20} color={theme.action} />
-                <Text style={styles.value}>{data.pending_catalogs ?? 0}</Text>
-              </View>
-              <Text style={styles.label}>Catálogos por preparar</Text>
-            </Card>
-            <Card style={styles.tile}>
-              <View style={styles.heading}>
-                <Icon name="store" size={20} color={theme.action} />
+                <Icon name="history" size={20} color={theme.action} />
                 <Text style={styles.value}>{data.stores_without_sales}</Text>
               </View>
-              <Text style={styles.label}>Tiendas aprobadas sin ventas</Text>
+              <Text style={styles.label}>Tiendas abiertas sin pedidos</Text>
+              <Text style={styles.hint}>{idle ? "Ocultar" : "Ver cuáles"}</Text>
             </Card>
           </View>
 
+          {idle ? (
+            <Section title={`Abiertas sin pedidos en el período (${data.stores_without_sales})`}>
+              {data.without_sales.map((store) => (
+                <Row
+                  key={store.id}
+                  title={store.name}
+                  action={() => router.push(`/admin/productos?tienda=${store.id}`)}
+                />
+              ))}
+              {data.without_sales.length ? null : <Row title="Todas han recibido pedidos" />}
+            </Section>
+          ) : null}
+          {chart ? (
+            <Section title="Evolución">
+              <View style={[styles.pad, styles.evolution]}>
+                <PillGroup
+                  accessibilityLabel="Qué se muestra"
+                  value={metric}
+                  onChange={setMetric}
+                  options={METRICS}
+                />
+                {chart.top > 0 ? (
+                  <>
+                    <Text style={styles.hint}>
+                      Máximo: {amount(chart.top)}
+                      {chart.days > 1 ? ` en ${chart.days} días` : " en un día"}
+                      {metric !== "orders" && codes.length > 1 ? ` · solo ${codes[0]}` : ""}
+                    </Text>
+                    <View
+                      accessible
+                      accessibilityRole="image"
+                      accessibilityLabel={`Evolución: ${chart.bars
+                        .filter(({ value }) => value > 0)
+                        .map(
+                          ({ from, value }) => `${shortDate(from + "T12:00:00")}, ${amount(value)}`,
+                        )
+                        .join("; ")}`}
+                      style={styles.chart}
+                    >
+                      {chart.bars.map(({ from, value }) => (
+                        <View
+                          key={from}
+                          style={[
+                            styles.chartBar,
+                            {
+                              height: `${value ? Math.max(3, (value / chart.top) * 100) : 1}%`,
+                              backgroundColor: value ? theme.action : theme.border,
+                            },
+                          ]}
+                        />
+                      ))}
+                    </View>
+                    <View style={styles.axis}>
+                      <Text style={styles.hint}>{shortDate(data.from + "T12:00:00")}</Text>
+                      <Text style={styles.hint}>{shortDate(data.to + "T12:00:00")}</Text>
+                    </View>
+                  </>
+                ) : (
+                  <Text style={styles.hint}>Nada en este período.</Text>
+                )}
+                <Button
+                  title={exporting ? "Exportando…" : "Exportar los pedidos del período (CSV)"}
+                  icon="arrowDown"
+                  variant="secondary"
+                  disabled={exporting}
+                  onPress={() => void exportCsv()}
+                />
+              </View>
+            </Section>
+          ) : null}
+
           {currencies.length <= 1 ? (
-            <Section title="Tiendas que más venden">
+            <Section title="Tiendas con más pedidos por importe">
               {data.top_stores.length ? (
                 data.top_stores.map((store, index) => (
                   <View key={store.id} style={styles.row}>
@@ -170,7 +329,7 @@ export default function OverviewScreen() {
                   </View>
                 ))
               ) : (
-                <Text style={[styles.hint, styles.pad]}>Aún no hay ventas en este período.</Text>
+                <Text style={[styles.hint, styles.pad]}>Aún no hay pedidos en este período.</Text>
               )}
             </Section>
           ) : (
@@ -227,6 +386,12 @@ const createStyles = (theme: ReturnType<typeof useBusinessTheme>) =>
     caption: { color: colors.dark.action, fontSize: 13, lineHeight: 18, flexShrink: 1 },
     revenue: { gap: 3 },
     amount: { color: palette.white, fontSize: 28, fontWeight: "700", letterSpacing: -0.6 },
+    second: { marginTop: 8 },
+    collected: { color: palette.white, fontSize: 22, fontWeight: "700" },
+    evolution: { gap: 10 },
+    chart: { height: 120, flexDirection: "row", alignItems: "flex-end", gap: 2 },
+    chartBar: { flex: 1, borderTopLeftRadius: 3, borderTopRightRadius: 3 },
+    axis: { flexDirection: "row", justifyContent: "space-between" },
     orders: {
       flexDirection: "row",
       flexWrap: "wrap",
@@ -239,7 +404,7 @@ const createStyles = (theme: ReturnType<typeof useBusinessTheme>) =>
       backgroundColor: palette.nightBlueHover,
     },
     orderCount: { color: palette.white, fontSize: 16, fontWeight: "700" },
-    bar: { marginBottom: 12 },
+    bar: { marginTop: 14, marginBottom: 12, gap: 10 },
     grid: { flexDirection: "row", flexWrap: "wrap", gap: 10 },
     tile: { flexGrow: 1, flexBasis: 128, gap: 6, padding: 12 },
     value: { color: theme.text, fontSize: 24, fontWeight: "700" },

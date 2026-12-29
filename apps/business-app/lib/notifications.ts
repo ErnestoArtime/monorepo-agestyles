@@ -35,6 +35,7 @@ export function routeForTarget(target: NotificationTarget): string | null {
   if (!route) return null;
   const id = target.params?.id;
   if (!id) return route;
-  if (target.screen === "orders") return `${route}?pedido=${encodeURIComponent(id)}`;
+  if (target.screen === "orders" || target.screen === "admin-orders")
+    return `${route}?pedido=${encodeURIComponent(id)}`;
   return target.screen === "admin-catalogs" ? `${route}?id=${encodeURIComponent(id)}` : route;
 }

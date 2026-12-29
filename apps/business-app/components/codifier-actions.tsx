@@ -68,6 +68,52 @@ export function RenameField({
   );
 }
 
+/** «Posición 2 de 6», with its buttons to go up and down (AG-254). */
+export function Position({
+  index,
+  total,
+  busy,
+  onMove,
+}: {
+  index: number;
+  total: number;
+  busy: boolean;
+  onMove: (delta: 1 | -1) => void;
+}) {
+  const theme = useBusinessTheme();
+  const styles = createStyles(theme);
+  if (total < 2 || index < 0) return null;
+  return (
+    <View style={styles.action}>
+      <Text style={styles.actionText}>
+        Posición {index + 1} de {total}
+      </Text>
+      {(
+        [
+          ["chevronUp", "Subir", -1, index === 0],
+          ["chevronDown", "Bajar", 1, index === total - 1],
+        ] as const
+      ).map(([icon, label, delta, last]) => (
+        <Pressable
+          key={label}
+          accessibilityRole="button"
+          accessibilityLabel={label}
+          accessibilityState={{ disabled: busy || last }}
+          disabled={busy || last}
+          onPress={() => onMove(delta)}
+          style={({ pressed }) => [
+            styles.step,
+            pressed && styles.pressed,
+            (busy || last) && { opacity: 0.35 },
+          ]}
+        >
+          <Icon name={icon} size={20} color={theme.action} />
+        </Pressable>
+      ))}
+    </View>
+  );
+}
+
 /**
  * What to do with something the person wants to delete (AG-243): what no product uses is deleted
  * after confirming; what is in use can only stop being offered. The server checks it again.
@@ -122,6 +168,13 @@ const createStyles = (theme: ReturnType<typeof useBusinessTheme>) =>
       paddingHorizontal: 4,
     },
     actionText: { flex: 1, color: theme.text, fontSize: 16, fontWeight: "500" },
+    step: {
+      width: 44,
+      height: 44,
+      alignItems: "center",
+      justifyContent: "center",
+      borderRadius: 10,
+    },
     pressed: { backgroundColor: theme.quietSurface },
     rename: { gap: 10 },
     label: { color: theme.text, fontSize: 14, fontWeight: "600" },

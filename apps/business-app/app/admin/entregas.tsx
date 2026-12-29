@@ -212,7 +212,7 @@ export default function DeliveryScreen() {
               </Text>
               <Text style={styles.hint}>
                 Para que el modo elegido se use, las entregas a domicilio de las tiendas deben
-                aplicarse a estas reglas. También hay que repetirlo cuando entra una tienda nueva.
+                aplicarse a estas reglas. A las tiendas nuevas se les aplican solas al aprobarlas.
                 En modo «Precio fijo» se conserva el precio de cada tienda y se puede volver atrás
                 cuando quieras.
               </Text>

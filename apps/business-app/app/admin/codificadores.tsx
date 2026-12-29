@@ -33,7 +33,8 @@ import {
 } from "react-native";
 import { ALL_PRESET_BRANDS } from "../../lib/brand-presets";
 import { CategoryPicker, categoryPath, type CategoryNode } from "../../components/category-picker";
-import { Action, askRemoval, RenameField } from "../../components/codifier-actions";
+import { Action, askRemoval, Position, RenameField } from "../../components/codifier-actions";
+import { ColorsTab } from "../../components/colors-tab";
 import { FamiliesTab } from "../../components/families-tab";
 import { OperationList, Section } from "../../components/operation-list";
 import { useAdmin } from "../../context/admin-context";
@@ -41,10 +42,13 @@ import { useBusinessTheme } from "../../hooks/use-business-theme";
 import { adminError } from "../../lib/admin";
 import {
   ATTRIBUTE_FIELDS,
+  byRank,
   CODIFIER_KEY,
   handleFrom,
   isBrandAttribute,
+  isColorAttribute,
   isSizeAttribute,
+  movedIds,
   SIZE_PRESETS,
   sortedValues,
   usedText,
@@ -61,11 +65,12 @@ type Category = CategoryNode & {
   metadata: Record<string, unknown> | null;
   product_count: number;
 };
-type Tab = "categories" | "sizes" | "brands" | "families";
+type Tab = "categories" | "sizes" | "colors" | "brands" | "families";
 
 const TABS: { value: Tab; label: string }[] = [
   { value: "categories", label: "Categorías" },
   { value: "sizes", label: "Tallas" },
+  { value: "colors", label: "Colores" },
   { value: "brands", label: "Marcas" },
   { value: "families", label: "Familias" },
 ];
@@ -139,7 +144,7 @@ export default function CodifiersScreen() {
   return (
     <OperationList
       title="Codificadores"
-      subtitle="Categorías, tallas, marcas y familias de características que usan todas las tiendas."
+      subtitle="Categorías, tallas, colores, marcas y familias de características que usan todas las tiendas."
       loading={loading && !categories.length}
       error={error}
       onRefresh={() => void load()}
@@ -155,7 +160,17 @@ export default function CodifiersScreen() {
       {tab === "categories" ? (
         <CategoriesTab categories={categories} onDone={done} onFail={fail} />
       ) : tab === "sizes" ? (
-        <SizesTab attributes={attributes.filter(isSizeAttribute)} onDone={done} onFail={fail} />
+        <SizesTab
+          attributes={attributes.filter(isSizeAttribute).sort(byRank)}
+          onDone={done}
+          onFail={fail}
+        />
+      ) : tab === "colors" ? (
+        <ColorsTab
+          attribute={attributes.find(isColorAttribute) ?? null}
+          onDone={done}
+          onFail={fail}
+        />
       ) : tab === "families" ? (
         <FamiliesTab attributes={attributes} categories={categories} onDone={done} onFail={fail} />
       ) : (
@@ -198,6 +213,9 @@ function CategoriesTab({ categories, onDone, onFail }: TabProps & { categories: 
   const [editing, setEditing] = useState<(Partial<Category> & { id?: string }) | null>(null);
   const [formError, setFormError] = useState("");
   const [busy, setBusy] = useState(false);
+  /** Category whose products are being moved, and where to. */
+  const [emptying, setEmptying] = useState<Category | null>(null);
+  const [target, setTarget] = useState<string | null>(null);
   /** Category being hidden, shown or deleted: its row says so until the list comes back. */
   const [working, setWorking] = useState<string | null>(null);
 
@@ -284,6 +302,24 @@ function CategoriesTab({ categories, onDone, onFail }: TabProps & { categories: 
     if (!editing) return;
     const name = (editing.name ?? "").trim();
     if (name.length < 2) return setFormError("Escribe el nombre de la categoría.");
+    const level = editing.parent_category_id ?? null;
+    const twin = categories.find(
+      (category) =>
+        category.id !== editing.id &&
+        (category.parent_category_id ?? null) === level &&
+        plain(category.name.trim()) === plain(name),
+    );
+    if (
+      twin &&
+      !(await dialog.confirm({
+        tone: "warning",
+        title: `Ya hay una categoría «${twin.name}» aquí`,
+        message: `Tiene ${productCount(twin.product_count)}. Con dos iguales, las tiendas y los compradores no sabrán cuál elegir.`,
+        confirmLabel: "Guardar igualmente",
+        cancelLabel: "Cambiar el nombre",
+      }))
+    )
+      return;
     setBusy(true);
     setFormError("");
     try {
@@ -373,10 +409,51 @@ function CategoriesTab({ categories, onDone, onFail }: TabProps & { categories: 
     }
   }
 
+  function startEmptying(category: Category) {
+    setChosen(null);
+    setTarget(null);
+    setFormError("");
+    setEmptying(category);
+  }
+
+  async function moveProducts() {
+    if (!emptying || busy) return;
+    const place = categories.find(({ id }) => id === target);
+    if (!place) return setFormError("Elige a qué categoría van.");
+    setBusy(true);
+    setFormError("");
+    try {
+      const { moved } = await adminRequest<{ moved: number }>(
+        `/admin/agestyles/codifiers/categories/${emptying.id}/move`,
+        "POST",
+        { to: place.id },
+      );
+      setEmptying(null);
+      await onDone(
+        `${moved === 1 ? "1 producto pasa" : `${moved} productos pasan`} de «${emptying.name}» a «${place.name}».`,
+      );
+    } catch (cause) {
+      setFormError(message(cause, "No se pudieron mover los productos. Puedes repetirlo."));
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function remove(category: Category) {
     setChosen(null);
     const inside = childrenOf(category.id).length;
-    if (inside || category.product_count) {
+    if (!inside && category.product_count) {
+      const accepted = await dialog.confirm({
+        tone: "info",
+        title: `«${category.name}» no está vacía`,
+        message: `Antes de borrarla, pasa ${category.product_count === 1 ? "su producto" : `sus ${category.product_count} productos`} a otra categoría. Si solo quieres que no se vea, puedes ocultarla.`,
+        confirmLabel: "Mover sus productos",
+        cancelLabel: "Ahora no",
+      });
+      if (accepted) startEmptying(category);
+      return;
+    }
+    if (inside) {
       return dialog.notify({
         tone: "info",
         title: `«${category.name}» no está vacía`,
@@ -553,8 +630,53 @@ function CategoriesTab({ categories, onDone, onFail }: TabProps & { categories: 
               label={selected.is_active ? "Ocultar en la Tienda" : "Mostrar en la Tienda"}
               onPress={() => void toggle(selected)}
             />
+            {selected.product_count ? (
+              <Action
+                icon="package"
+                label={`Mover ${selected.product_count === 1 ? "su producto" : `sus ${selected.product_count} productos`} a…`}
+                onPress={() => startEmptying(selected)}
+              />
+            ) : null}
             <Action icon="trash" label="Borrar" danger onPress={() => void remove(selected)} />
           </View>
+        ) : null}
+      </BottomSheet>
+
+      <BottomSheet
+        visible={!!emptying}
+        onClose={() => {
+          if (!busy) setEmptying(null);
+        }}
+        title={emptying ? `Mover los productos de «${emptying.name}»` : undefined}
+        footer={
+          <Button
+            title="Mover productos"
+            loading={busy}
+            disabled={!target}
+            style={styles.grow}
+            onPress={() => void moveProducts()}
+          />
+        }
+      >
+        {emptying ? (
+          <>
+            {formError ? (
+              <Text accessibilityRole="alert" style={styles.danger}>
+                {formError}
+              </Text>
+            ) : null}
+            <Text style={styles.muted}>
+              {productCount(emptying.product_count)} de todas las tiendas, también los ocultos.
+              Conservan las características que la nueva categoría también pide.
+              {childrenOf(emptying.id).length ? " Los de sus subcategorías no cambian." : ""}
+            </Text>
+            <CategoryPicker
+              label="Pasan a"
+              categories={categories.filter(({ id }) => id !== emptying.id)}
+              value={target}
+              onChange={setTarget}
+            />
+          </>
         ) : null}
       </BottomSheet>
 
@@ -759,6 +881,21 @@ function SizesTab({ attributes, onDone, onFail }: TabProps & { attributes: Attri
     }
   }
 
+  /** One place up or down; the server writes the whole order at once. */
+  async function reorder(items: { id: string }[], id: string, delta: 1 | -1, list?: string) {
+    const ids = movedIds(items, id, delta);
+    if (!ids || busy) return;
+    setBusy("order");
+    try {
+      await adminRequest("/admin/agestyles/codifiers/order", "POST", { list, ids });
+      await onDone("Orden guardado.");
+    } catch (cause) {
+      onFail(cause, "No se pudo cambiar el orden.");
+    } finally {
+      setBusy("");
+    }
+  }
+
   async function toggleType(attribute: Attribute, confirmed = false) {
     const active = attribute.is_active !== false;
     if (
@@ -910,7 +1047,7 @@ function SizesTab({ attributes, onDone, onFail }: TabProps & { attributes: Attri
               </Pressable>
               <Tool
                 icon="more"
-                label={`${attribute.name}: cambiar el nombre o eliminar`}
+                label={`${attribute.name}: cambiar el nombre, el orden o eliminar`}
                 onPress={() => {
                   setOptionsOf(attribute.id);
                   void loadUsage(attribute);
@@ -941,6 +1078,12 @@ function SizesTab({ attributes, onDone, onFail }: TabProps & { attributes: Attri
               }
             />
             <View>
+              <Position
+                index={attributes.findIndex(({ id }) => id === type.id)}
+                total={attributes.length}
+                busy={!!busy}
+                onMove={(delta) => void reorder(attributes, type.id, delta)}
+              />
               <Action
                 icon={type.is_active === false ? "eye" : "eyeOff"}
                 label={type.is_active === false ? "Volver a ofrecerlo" : "Dejar de ofrecerlo"}
@@ -988,6 +1131,12 @@ function SizesTab({ attributes, onDone, onFail }: TabProps & { attributes: Attri
               />
             ) : null}
             <View>
+              <Position
+                index={sortedValues(current).findIndex(({ id }) => id === size.id)}
+                total={sortedValues(current).length}
+                busy={!!busy}
+                onMove={(delta) => void reorder(sortedValues(current), size.id, delta, current.id)}
+              />
               <Action
                 icon={size.is_active === false ? "eye" : "eyeOff"}
                 label={size.is_active === false ? "Volver a ofrecerla" : "Dejar de ofrecerla"}
@@ -1024,7 +1173,7 @@ function SizesTab({ attributes, onDone, onFail }: TabProps & { attributes: Attri
                   </Text>
                   <Tool
                     icon="more"
-                    label={`Talla ${value.name}: cambiar el nombre o eliminar`}
+                    label={`Talla ${value.name}: cambiar el nombre, el orden o eliminar`}
                     onPress={() => {
                       setSizeId(value.id);
                       void loadUsage(current);
@@ -1324,7 +1473,8 @@ function BrandsTab({ attribute, onDone, onFail }: TabProps & { attribute: Attrib
     );
   }
 
-  const all = sortedValues(attribute);
+  // By name, as the stores choose them: a new one is found where it is looked for (AG-254).
+  const all = [...(attribute.values ?? [])].sort((a, b) => a.name.localeCompare(b.name, "es"));
   const search = plain(query.trim());
   const shown = all.filter((value) => !search || plain(value.name).includes(search));
 

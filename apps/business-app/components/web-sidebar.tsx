@@ -34,6 +34,8 @@ import { useBusinessTheme, type BusinessTheme } from "../hooks/use-business-them
 import { ADMIN_BAR } from "../lib/admin-bar";
 import { hasPermission } from "../lib/permissions";
 import { findSections } from "../lib/section-search";
+import { pendingCount } from "../lib/admin-pending";
+import { useAdminPending } from "../hooks/use-admin-pending";
 import { ADMIN_SECTIONS, storeSections } from "../lib/sections";
 import { memberDisplayName, memberRoleLabel } from "../lib/roles";
 import { useCommissionAccess } from "../hooks/use-commission-access";
@@ -142,12 +144,15 @@ export function WebSidebar({
   // Opening a page shows its own part of the menu.
   useEffect(() => setPicked(inAdmin ? "admin" : "store"), [inAdmin]);
   const zone = both ? picked : admin ? "admin" : "store";
+  const waiting = useAdminPending(zone === "admin", pathname);
   const groups = (zone === "admin" ? ADMIN_SECTIONS : storeSections(member, commissions))
     .map((group) => ({
       ...group,
       items: group.items.filter((item) => !item.module || plan.has(item.module)),
     }))
     .filter((group) => group.items.length);
+  const groupPending = ({ items }: (typeof groups)[number]) =>
+    items.reduce((total, item) => total + pendingCount(waiting, item.pending), 0);
   // A setting is looked for by its name or by what people call it, before the products (AG-257).
   const searching = zone === "store" && !collapsed && query.trim().length > 1;
   const found = searching
@@ -426,6 +431,13 @@ export function WebSidebar({
                   <Text style={[styles.itemText, styles.groupText]} numberOfLines={1}>
                     {group.title}
                   </Text>
+                  {!expanded && groupPending(group) > 0 ? (
+                    <View style={styles.badge}>
+                      <Text style={styles.badgeText}>
+                        {groupPending(group) > 99 ? "99+" : String(groupPending(group))}
+                      </Text>
+                    </View>
+                  ) : null}
                   <Icon
                     name={expanded ? "chevronUp" : "chevronDown"}
                     size={16}
@@ -436,7 +448,8 @@ export function WebSidebar({
               {expanded
                 ? group.items.map((item) => {
                     const active = item.match(pathname);
-                    const badge = item.href === "/notifications" ? unread : 0;
+                    const badge =
+                      item.href === "/notifications" ? unread : pendingCount(waiting, item.pending);
                     return (
                       <Pressable
                         key={item.href}
@@ -446,7 +459,7 @@ export function WebSidebar({
                         accessibilityLabel={
                           collapsed
                             ? badge > 0
-                              ? `${item.label}, ${badge} sin leer`
+                              ? `${item.label}, ${badge} ${item.pending ? "pendientes" : "sin leer"}`
                               : item.label
                             : undefined
                         }

@@ -136,6 +136,7 @@ export default defineMiddlewares({
         authenticate("user", ["bearer"], { allowUnauthenticated: true }),
         openSessionGate,
         currentAdministratorGate,
+        recordAdminWrites,
       ],
     },
     {
