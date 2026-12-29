@@ -6,7 +6,9 @@ import { tmpdir } from "node:os";
 import { execFileSync } from "node:child_process";
 import { once } from "node:events";
 import { server } from "./server.mjs";
-import { publish, loadRelease, promote, rollback } from "./releases.mjs";
+import { compress, digest, publish, loadRelease, promote, rollback } from "./releases.mjs";
+import { get as httpGet } from "node:http";
+import { brotliDecompressSync } from "node:zlib";
 
 test("Aislamiento, firma, integridad, caché y restauración del piloto", async (t) => {
   const dir = mkdtempSync(join(tmpdir(), "ag95-"));
@@ -102,4 +104,40 @@ test("Aislamiento, firma, integridad, caché y restauración del piloto", async 
   const pointer = join(root, "buyer", runtime, "preview.json");
   writeFileSync(pointer, readFileSync(pointer, "utf8").replace(restored, "tampered"));
   assert.equal((await get()).status, 503);
+});
+
+test("El programa de una actualización se sirve comprimido solo a quien lo admite", async (t) => {
+  const root = mkdtempSync(join(tmpdir(), "ag239-"));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  mkdirSync(join(root, "business", "assets"), { recursive: true });
+  const bytes = Buffer.from("AgeStyles ".repeat(5_000));
+  const hash = digest(bytes);
+  const path = join(root, "business", "assets", hash);
+  writeFileSync(path, bytes);
+  const http = server(root).listen(0, "127.0.0.1");
+  t.after(() => http.close());
+  await once(http, "listening");
+  const get = async (encoding) => {
+    const request = httpGet({
+      port: http.address().port,
+      path: `/business/assets/${hash}`,
+      headers: encoding ? { "accept-encoding": encoding } : {},
+    });
+    const [response] = await once(request, "response");
+    const chunks = [];
+    for await (const chunk of response) chunks.push(chunk);
+    return [response.headers["content-encoding"], Buffer.concat(chunks)];
+  };
+  // Published before AG-239: there is no copy yet.
+  assert.deepEqual(await get("br,gzip"), [undefined, bytes]);
+  const { compressed } = compress(root, "business", hash);
+  const [encoding, small] = await get("br,gzip");
+  assert.equal(encoding, "br");
+  assert.equal(small.length, compressed);
+  assert.deepEqual(brotliDecompressSync(small), bytes);
+  assert.deepEqual(await get("gzip"), [undefined, bytes]);
+  assert.deepEqual(await get(), [undefined, bytes]);
+  assert.throws(() => compress(root, "business", "../certificate.pem"), /inválido/);
+  writeFileSync(path, "otra cosa");
+  assert.throws(() => compress(root, "business", hash), /dañado/);
 });

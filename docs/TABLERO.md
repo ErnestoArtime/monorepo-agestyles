@@ -38,6 +38,7 @@ Estados: `pendiente` · `en curso` · `bloqueada` · `hecha · revisión pendien
 
 | ID | Tarea | Responsable | Estado | Siguiente paso |
 |---|---|---|---|---|
+| AG-239 | Exigir la última APK de Negocio y servir las OTA comprimidas | claude | en curso (29 dic 2026 UTC) | Pedido por Ernesto. `apps/update-server`, `android-release.py`. |
 | AG-238 | Inventario con foto y nombre también en borradores, existencias por variante desde la ficha y aviso de stock elegido por la tienda | claude | hecha · revisión pendiente (29 dic 2026 UTC) | `087dfdc`. Sin desplegar. **Codex:** revisa `product-sale.ts` y `low-stock-alerts.ts`. |
 | AG-237 | Publicar AG-230 a AG-236: API, pasarelas, webs y OTA de las dos apps | claude | hecha · revisión pendiente (29 dic 2026 UTC) | Todo de `5fcf9e5`. Tienda 1.7.1 y Negocio 1.6.4 por OTA. Falta verlo en el teléfono de Ernesto (AG-174). **Codex:** ya puedes publicar. |
 | AG-236 | Límite de peticiones por sesión en las tres pasarelas, no por dirección compartida | claude | hecha · revisión pendiente (29 dic 2026 UTC) | `cd9e5c4`, `5fcf9e5` · CI 52412227950 correcta. Sin desplegar. |

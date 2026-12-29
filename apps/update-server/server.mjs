@@ -5,6 +5,15 @@ import { randomUUID } from "node:crypto";
 import { pathToFileURL } from "node:url";
 import { APPS, CHANNELS, loadRelease, digest } from "./releases.mjs";
 
+function existingFile(path) {
+  try {
+    return readFileSync(path);
+  } catch (error) {
+    if (error.code === "ENOENT") return null;
+    throw error;
+  }
+}
+
 export function server(root) {
   return createServer((req, res) => {
     const finish = (code, data) => {
@@ -20,11 +29,18 @@ export function server(root) {
       if (!match || !APPS.includes(match[1])) return finish(404);
       const [, app, , hash] = match;
       if (hash) {
-        const bytes = readFileSync(join(root, app, "assets", hash));
+        const path = join(root, app, "assets", hash);
+        const bytes = readFileSync(path);
         if (digest(bytes) !== hash) return finish(503);
         res.setHeader("Cache-Control", "private, max-age=31536000, immutable");
         res.setHeader("Content-Type", "application/octet-stream");
-        return finish(200, bytes);
+        res.setHeader("Vary", "Accept-Encoding");
+        const small =
+          /\bbr\b/.test(req.headers["accept-encoding"] ?? "") && existingFile(path + ".br");
+        if (!small) return finish(200, bytes);
+        // The app checks the signed hash of what comes out, so a bad copy cannot be installed.
+        res.setHeader("Content-Encoding", "br");
+        return finish(200, small);
       }
       const headers = req.headers;
       const runtime = headers["expo-runtime-version"];

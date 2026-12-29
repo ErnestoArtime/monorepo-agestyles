@@ -24,6 +24,8 @@ Si `ota stage` responde «Se requiere la huella exacta de la APK instalada», el
 3. El resultado y su huella (`runtime`) quedan en `~/.local/share/agestyles-android/<nombre>/`. Conservar la huella: hace falta para cada OTA de esa APK.
 4. Publicar el archivo y la tarjeta como indica `download-site/PUBLICAR-APK.md` del repositorio utilitaria.
 
+5. Exigirla: `python3 tools/scripts/android-release.py require business`. Comprueba que Descargas sirve esa misma APK y sube el mínimo a su `versionCode`. Sin este paso, quien tenga la anterior ni se entera ni recibe más OTA: su huella ya no es la de `main` (le pasó a Negocio 1.6.0, AG-239).
+
 ## OTA
 
 ```bash
@@ -31,7 +33,7 @@ python3 tools/scripts/android-release.py ota stage buyer          # exporta y fi
 python3 tools/scripts/android-release.py ota promote buyer <ID>   # la publica y la verifica por HTTPS
 ```
 
-El checkout debe tener la misma versión de `app.json` que la APK de destino. La app la descarga en segundo plano y la aplica en el siguiente arranque. Para volver atrás, `updates-channel.mjs rollback` con `AG95_CHANNEL=production`.
+El checkout debe tener la misma versión de `app.json` que la APK de destino. El programa se sirve comprimido (unos 2,4 MB en vez de 7,3) y las imágenes solo si cambian. La app la descarga en segundo plano y la aplica en el siguiente arranque. Para volver atrás, `updates-channel.mjs rollback` con `AG95_CHANNEL=production`.
 
 ## Versión mínima
 

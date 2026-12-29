@@ -3,12 +3,13 @@
 
   android-release.py apk buyer|business
   android-release.py ota stage|verify|promote buyer|business [ID]
+  android-release.py require buyer|business
 
 Se ejecuta en el VPS, desde un checkout limpio con dependencias. Toda APK sale con OTA en el canal
 de producción: la herramienta falla si no lo comprueba dentro del archivo firmado. Las claves viven
 fuera del repositorio. Guía: docs/runbooks/AG-155-apk-y-ota.md
 """
-import json, os, pathlib, re, shutil, signal, subprocess, sys, time, zipfile
+import hashlib, json, os, pathlib, re, shutil, signal, subprocess, sys, time, urllib.request, zipfile
 
 HOME = pathlib.Path.home()
 REPO = pathlib.Path(__file__).resolve().parents[2]
@@ -28,6 +29,8 @@ if len(args) == 2 and args[0] == "apk":
     action, app = args
 elif len(args) in (3, 4) and args[0] == "ota" and args[1] in ("stage", "verify", "promote"):
     action, app = args[1:3]
+elif len(args) == 2 and args[0] == "require":
+    action, app = args
 else:
     sys.exit(__doc__)
 if app not in SIGNERS or (action in ("verify", "promote")) != (len(args) == 4):
@@ -77,6 +80,17 @@ def source_runtime():
     out = run([cwd / "node_modules/.bin/expo-updates", "runtimeversion:resolve", "--platform", "android", "--workflow", "managed"], capture=True)
     return json.loads(out)["runtimeVersion"]
 
+
+if action == "require":
+    # The last step of every APK: those with an older one are asked to install it on opening the app.
+    file = f"{name}-arm64-v8a.apk"
+    url = f"https://descargas.eav-labs.com/releases/{file}"
+    local = hashlib.sha256((work / file).read_bytes()).hexdigest()
+    with urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": "agestyles-release"})) as served:
+        assert hashlib.sha256(served.read()).hexdigest() == local, f"{url} no sirve la APK compilada"
+    env["UPDATES_ROOT"] = str(UPDATES / "data")
+    run(["node", "tools/scripts/updates-required.mjs", app, "apk", code, url, "--apply"], REPO)
+    sys.exit()
 
 if action != "apk":
     env.update(AG95_APK_RUNTIME=(work / "runtime").read_text().strip(), UPDATES_ROOT=str(UPDATES / "data"), AG95_PRIVATE_KEY=str(UPDATES / f"{app}.pem"))

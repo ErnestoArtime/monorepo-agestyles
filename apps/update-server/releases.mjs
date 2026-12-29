@@ -1,6 +1,7 @@
 import { createHash, randomUUID, sign, verify, X509Certificate } from "node:crypto";
 import { readFileSync, mkdirSync, writeFileSync, renameSync, realpathSync } from "node:fs";
 import { join, sep } from "node:path";
+import { brotliCompressSync, constants } from "node:zlib";
 
 // Each app has its own certificate, access file and directory under UPDATES_ROOT.
 export const APPS = ["buyer", "business", "mustmia", "cashflow", "utilitaria"];
@@ -20,6 +21,25 @@ export function atomic(path, data) {
   const temp = path + "." + randomUUID();
   writeFileSync(temp, data, { flag: "wx" });
   renameSync(temp, path);
+}
+/**
+ * Leaves a compressed copy next to the program of an update (AG-239): it is what a phone downloads
+ * each time, and it takes a third. Made once, when publishing, because the best level is slow.
+ */
+export function compress(root, app, hash) {
+  if (!APPS.includes(app) || !/^[\w-]{43}$/.test(hash)) throw Error("Recurso inválido");
+  const path = join(root, app, "assets", hash);
+  const bytes = readFileSync(path);
+  if (digest(bytes) !== hash) throw Error("Recurso dañado");
+  const small = brotliCompressSync(bytes, {
+    params: {
+      [constants.BROTLI_PARAM_QUALITY]: constants.BROTLI_MAX_QUALITY,
+      [constants.BROTLI_PARAM_LGWIN]: constants.BROTLI_MAX_WINDOW_BITS,
+      [constants.BROTLI_PARAM_SIZE_HINT]: bytes.length,
+    },
+  });
+  if (small.length < bytes.length) atomic(path + ".br", small);
+  return { full: bytes.length, compressed: small.length };
 }
 export function loadRelease(root, app, runtime, channel, checkAssets = false, releaseId) {
   checkScope(app, runtime, channel);
@@ -114,6 +134,7 @@ export function publish({
     metadata: {},
     extra: { appId: app, platform: "android", expoClient },
   };
+  compress(root, app, manifest.launchAsset.hash);
   const body = JSON.stringify(manifest);
   const signature = sign("sha256", Buffer.from(body), key).toString("base64");
   const cert = new X509Certificate(readFileSync(join(root, app, "certificate.pem")));
