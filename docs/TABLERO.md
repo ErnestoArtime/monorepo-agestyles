@@ -38,9 +38,9 @@ Estados: `pendiente` · `en curso` · `bloqueada` · `hecha · revisión pendien
 
 | ID | Tarea | Responsable | Estado | Siguiente paso |
 |---|---|---|---|---|
-| AG-247 | El listado de Productos enseña precio y existencias de los borradores; la administración de la tienda edita las características | claude | en curso (29 dic 2026 UTC) | Fallos vistos por Ernesto. Archivos: `product-specifications.ts`, `product-sale*.ts`, `vendor/agestyles/discounts`, `offer-skus.ts`, `products.tsx`. |
-| AG-246 | Menú de Negocio: la cuenta arriba con sus opciones y abajo solo botones de Ajustes y Comprar | claude | en curso (29 dic 2026 UTC) | Pedido por Ernesto. Archivos: `web-sidebar.tsx`, `forgot-password.tsx`. |
-| AG-245 | Revisión completa frente a WooCommerce, Shopify y otros: qué falta o no está donde se espera | claude | en curso (29 dic 2026 UTC) | Pedido por Ernesto. Solo lectura y laboratorio; saldrá una lista priorizada. |
+| AG-247 | El listado de Productos enseña precio y existencias de los borradores; la administración de la tienda edita las características | claude | hecha · revisión pendiente (29 dic 2026 UTC) | `e62e63f` · CI 52568467240 correcta. Ensayada con copia de producción. Sin desplegar. **Codex:** revisa el permiso de características en `product-specifications.ts` (AG-194). |
+| AG-246 | Menú de Negocio: la cuenta arriba con sus opciones y abajo solo botones de Ajustes y Comprar | claude | hecha · revisión pendiente (29 dic 2026 UTC) | `85d9511`, `4b376a9`, `b457f75`, `e62e63f`. Sin desplegar; falta verla en Android. |
+| AG-245 | Revisión completa frente a WooCommerce, Shopify y otros: qué falta o no está donde se espera | claude | hecha (29 dic 2026 UTC) | Lista de 41 puntos entregada a Ernesto; laboratorio cerrado. Falta que elija por dónde empezar. |
 | AG-244 | Publicar AG-242 y AG-243 | claude | hecha (29 dic 2026 UTC) | API, pasarelas, webs y OTA de `950ae3b`. **Codex:** ya puedes publicar. |
 | AG-243 | Codificadores: editar y eliminar tallas y familias; menú de Administración por uso; tema y ajustes de la app a la vista; logo de AgeStyles y segunda tienda de Ernesto | claude | hecha · revisión pendiente (29 dic 2026 UTC) | `950ae3b` · CI 52546122572 correcta. Publicada con AG-244. |
 | AG-242 | Inventario descuenta lo reservado en pedidos e iconos dentro de los grupos del menú | claude | hecha · revisión pendiente (29 dic 2026 UTC) | `8b57611` · publicada con AG-244. |

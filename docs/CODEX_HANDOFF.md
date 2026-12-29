@@ -3844,3 +3844,11 @@ Autorizado por Ernesto: «Si publica todo». AG-242 y AG-243 desde `950ae3b`: AP
 OTA de Tienda 1.7.1 `bf9f5493-19c9-4349-86d2-c45e040a9b98` (anterior `2f8cd5c2-…`) y de Negocio 1.6.4
 `6fc83406-5c6a-4f1b-8678-39b5d98339f5` (anterior `923d5838-…`). Sin migraciones; mismas cantidades antes y después. Copia
 `pre-ag244-20261229T154838Z.dump`. Vuelta atrás en `~/.local/share/agestyles-deploy/ag243` e imágenes `rollback-ag243`.
+
+## 29 dic 2026 · Claude · AG-245, AG-246 y AG-247
+
+- **AG-245** · Revisión como comprador, catálogo, ventas, administración y uso general en Android virtual. Cinco informes y una lista única entregada a Ernesto. Sin cambios de código.
+- **AG-246** · Menú de Negocio: la cuenta arriba, con nombre y rol completos; sus opciones se abren por encima del menú; abajo, Ajustes, Comprar y tema. «Cambiar contraseña» usa el enlace por correo que ya existía. Recorrido en web a 360, 390 y 1280 px, con y sin administración, sin enviar correos.
+- **AG-247** · `/store/offers` solo devuelve productos publicados, así que un borrador con precio salía «Sin precio». `GET /vendor/agestyles/discounts` añade `offers` (precio base, SKU y unidades libres de los almacenes propios) y el listado completa con ellas lo que falta. Las características de un producto exclusivo las edita también el rol Administración de la tienda; publicar y cambiar la marca siguen siendo del titular.
+- Pruebas: Negocio 93/93, ventas y titularidad 5/5, CI 52568467240. Ensayo con la imagen `sha256:9139e862…` y copia de producción sin red: precio, existencias, características y guardado de un borrador con el rol Administración.
+- Sin migraciones y sin desplegar.
