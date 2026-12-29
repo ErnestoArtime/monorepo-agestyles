@@ -46,7 +46,7 @@ export type Params = Record<string, string | number | null | undefined>;
 export type Rendered = { title: string; body: string; target: Target | null };
 
 /** Which store members receive a business notification. */
-export type MemberAudience = "orders" | "inventory" | "managers" | "member";
+export type MemberAudience = "orders" | "payments" | "inventory" | "managers" | "member";
 
 export type EventDefinition = {
   recipient: RecipientType;
@@ -195,7 +195,7 @@ export const EVENTS = {
   seller_payment_proof: {
     recipient: "member",
     group: "payments",
-    audience: "orders",
+    audience: "payments",
     channels: ["push"],
     render: (p) => ({
       title: "Comprobante de pago",
@@ -349,7 +349,7 @@ export const EVENTS = {
   seller_payment_verified: {
     recipient: "member",
     group: "payments",
-    audience: "orders",
+    audience: "payments",
     channels: ["push"],
     render: (p) => ({
       title: text(p.by_store) ? "Cobro registrado" : "Pago verificado",
@@ -365,7 +365,7 @@ export const EVENTS = {
   seller_payment_rejected: {
     recipient: "member",
     group: "payments",
-    audience: "orders",
+    audience: "payments",
     channels: ["push"],
     render: (p) => ({
       title: "Pago rechazado",
@@ -683,6 +683,8 @@ export function dedupeKey(...parts: (string | null | undefined)[]): string {
 export const SELLER_ROLES = {
   administration: "role_seller_administration",
   inventory: "role_seller_inventory_management",
+  orders: "role_seller_order_management",
+  accounting: "role_seller_accounting",
   support: "role_seller_support",
 } as const;
 
@@ -690,7 +692,8 @@ export type Membership = { member_id: string; role_id: string | null; is_owner: 
 
 /**
  * Mirrors what `seller-permissions` grants: owner and administration manage
- * everything, support reads orders, inventory management edits stock.
+ * everything, order management attends the orders, support reads them, accounting reads what
+ * was paid and inventory management edits stock (AG-251).
  */
 export function memberReceives(
   audience: MemberAudience,
@@ -698,11 +701,17 @@ export function memberReceives(
   targetMemberId?: string | null,
 ): boolean {
   const manager = membership.is_owner || membership.role_id === SELLER_ROLES.administration;
+  const orders =
+    manager ||
+    membership.role_id === SELLER_ROLES.orders ||
+    membership.role_id === SELLER_ROLES.support;
   switch (audience) {
     case "managers":
       return manager;
     case "orders":
-      return manager || membership.role_id === SELLER_ROLES.support;
+      return orders;
+    case "payments":
+      return orders || membership.role_id === SELLER_ROLES.accounting;
     case "inventory":
       return manager || membership.role_id === SELLER_ROLES.inventory;
     case "member":

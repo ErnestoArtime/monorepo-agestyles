@@ -9,6 +9,7 @@ import {
   dedupeKey,
   isQuietHour,
   memberReceives,
+  SELLER_ROLES,
   nextAllowedPushTime,
   parseDeviceInput,
   parseWebPushToken,
@@ -98,6 +99,20 @@ assert.deepEqual(
   [owner, admin, support, stock, other].map((m) => memberReceives("managers", m)),
   [true, true, false, false, false],
 );
+// Who attends orders is the first to know (AG-251); accounting hears only about the money.
+const attends = { member_id: "mem_p", role_id: SELLER_ROLES.orders, is_owner: false };
+const accounts = { member_id: "mem_c", role_id: SELLER_ROLES.accounting, is_owner: false };
+assert.equal(SELLER_ROLES.orders, "role_seller_order_management");
+assert.deepEqual(
+  [attends, accounts, support, stock].map((m) => memberReceives("orders", m)),
+  [true, false, true, false],
+);
+assert.deepEqual(
+  [attends, accounts, support, stock].map((m) => memberReceives("payments", m)),
+  [true, true, true, false],
+);
+assert.equal(EVENTS.seller_order_placed.audience, "orders");
+assert.equal(EVENTS.seller_payment_proof.audience, "payments");
 assert.equal(memberReceives("member", support, "mem_s"), true);
 assert.equal(memberReceives("member", owner, "mem_s"), false);
 assert.equal(memberReceives("member", owner, null), false);
