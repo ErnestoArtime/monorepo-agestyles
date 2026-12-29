@@ -2,18 +2,26 @@ import type { ReactNode } from "react";
 import { normalizeWhatsAppPhone } from "@agestyles/api-client/whatsapp";
 import { Button, StatusBadge, useToast } from "@agestyles/ui-native";
 import { Linking, StyleSheet, Text, View } from "react-native";
+import { Image } from "expo-image";
 import { useBusinessTheme } from "../hooks/use-business-theme";
-import { money, ORDER_STATUS, shortDate } from "../lib/admin";
+import { money, shortDate } from "../lib/admin";
 import {
+  cancellation,
   collectionLabel,
+  courierText,
   deliveryLines,
+  deliveryNote,
   isPickup,
+  orderAddress,
+  orderMapUrl,
+  orderSummaryText,
   orderTitle,
   orderDeliveryStatus,
   orderPaymentStatus,
   type BusinessOrder,
 } from "../lib/order-details";
 import { Row, Section } from "./operation-list";
+import { shareReceipt, shareText } from "../lib/order-share";
 import { variantLabel } from "../lib/variants";
 
 export function OrderDetails({
@@ -37,15 +45,16 @@ export function OrderDetails({
     );
   const address = order.shipping_address;
   const name = [address?.first_name, address?.last_name].filter(Boolean).join(" ");
-  const addressText = [
-    address?.address_1,
-    address?.address_2,
-    address?.city,
-    address?.province,
-    address?.postal_code,
-  ]
-    .filter(Boolean)
-    .join(", ");
+  const addressText = orderAddress(order);
+  const map = orderMapUrl(order);
+  const note = deliveryNote(order);
+  const canceled = cancellation(order);
+  const share = (run: () => Promise<string>) =>
+    void run()
+      .then((said) => {
+        if (said) toast.show(said, "success");
+      })
+      .catch(() => toast.show("No se pudo compartir. Inténtalo de nuevo.", "error"));
   const lines = new Map(
     (order.status === "canceled" ? [] : deliveryLines(order)).map((line) => [line.id, line]),
   );
@@ -82,11 +91,6 @@ export function OrderDetails({
       ) : null}
       <View style={styles.statuses}>
         {[
-          {
-            title: "Pedido",
-            label: ORDER_STATUS[order.status ?? ""] ?? "Sin información",
-            tone: "neutral" as const,
-          },
           { title: "Pago", ...payment },
           { title: "Entrega", ...delivery },
         ].map(({ title, label, tone }) => (
@@ -96,19 +100,25 @@ export function OrderDetails({
           </View>
         ))}
       </View>
+      {canceled ? (
+        <Section title={canceled.title}>
+          <Row title={canceled.reason} />
+        </Section>
+      ) : null}
       <Section title="Artículos">
         {order.items?.length ? (
           order.items.map((item) => {
             const line = lines.get(item.id);
             const detail = [
               variantLabel(item.variant_title),
+              item.variant_sku && `SKU ${item.variant_sku}`,
               `${item.quantity} ${Number(item.quantity) === 1 ? "unidad" : "unidades"}`,
               line &&
                 `${line.covered} ${line.covered === 1 ? "entregada" : "entregadas"} · ${line.remaining} ${line.remaining === 1 ? "pendiente" : "pendientes"}`,
             ]
               .filter(Boolean)
               .join(" · ");
-            return (
+            const row = (
               <Row
                 key={item.id}
                 title={item.title ?? "Artículo"}
@@ -121,6 +131,19 @@ export function OrderDetails({
                       : undefined
                 }
               />
+            );
+            return item.thumbnail ? (
+              <View key={item.id} style={styles.item}>
+                <Image
+                  accessible={false}
+                  source={{ uri: item.thumbnail }}
+                  contentFit="cover"
+                  style={[styles.photo, { backgroundColor: theme.quietSurface }]}
+                />
+                <View style={styles.grow}>{row}</View>
+              </View>
+            ) : (
+              row
             );
           })
         ) : (
@@ -136,6 +159,27 @@ export function OrderDetails({
           <Row key={method.id} title={method.name ?? "Método de entrega"} />
         ))}
         {addressText && !pickup ? <Row title="Dirección de entrega" detail={addressText} /> : null}
+        {note ? <Row title="Nota del comprador para la entrega" detail={note} /> : null}
+        {map || (addressText && !pickup) ? (
+          <View style={styles.contact}>
+            {map ? (
+              <Button
+                title={map.marked ? "Abrir en el mapa" : "Buscar en el mapa"}
+                icon="mapPin"
+                variant="secondary"
+                style={styles.wide}
+                onPress={() => open(map.url)}
+              />
+            ) : null}
+            <Button
+              title="Compartir con el mensajero"
+              icon="truck"
+              variant="secondary"
+              style={styles.wide}
+              onPress={() => share(() => shareText(courierText(order, money)))}
+            />
+          </View>
+        ) : null}
         {address?.phone ? (
           <View style={styles.contact}>
             <Button
@@ -169,11 +213,29 @@ export function OrderDetails({
             <Row key={label} title={label} trailing={money(amount, order.currency_code)} />
           ) : null,
         )}
-        {order.collected ? (
+        {order.collected && !order.payment ? (
           <Row title="Cobro" detail={collectionLabel(order.collected, shortDate)} />
         ) : null}
         {totals.every(([, amount]) => amount == null) ? (
           <Row title="Sin información de importes" />
+        ) : null}
+        {order.items?.length ? (
+          <View style={styles.contact}>
+            <Button
+              title="Compartir resumen"
+              icon="share"
+              variant="secondary"
+              style={styles.wide}
+              onPress={() => share(() => shareText(orderSummaryText(order, storeName, money)))}
+            />
+            <Button
+              title="Constancia en PDF"
+              icon="arrowDown"
+              variant="secondary"
+              style={styles.wide}
+              onPress={() => share(() => shareReceipt(order, storeName))}
+            />
+          </View>
         ) : null}
       </Section>
       {children}
@@ -196,6 +258,9 @@ const styles = StyleSheet.create({
   body: { padding: 16, gap: 4 },
   statuses: { flexDirection: "row", flexWrap: "wrap", gap: 14 },
   status: { gap: 5, alignItems: "flex-start" },
-  contact: { flexDirection: "row", gap: 10, padding: 14 },
+  contact: { flexDirection: "row", flexWrap: "wrap", gap: 10, padding: 14 },
+  wide: { flexGrow: 1, flexBasis: 200 },
+  item: { flexDirection: "row", alignItems: "center", paddingLeft: 14 },
+  photo: { width: 44, height: 44, borderRadius: 10 },
   grow: { flex: 1 },
 });

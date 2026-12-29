@@ -41,6 +41,7 @@ export default function EntryScreen() {
     openOffline,
   } = useBusiness();
   const toTill = useRef(false);
+  const toOrders = useRef(false);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [remember, setRemember] = useState(false);
@@ -55,7 +56,9 @@ export default function EntryScreen() {
     if (seller) {
       router.replace("/(tabs)");
       if (toTill.current) router.push("/agent-sale");
+      if (toOrders.current) router.push("/(tabs)/orders");
       toTill.current = false;
+      toOrders.current = false;
     }
     // An administrator without stores goes straight to the administration (AG-32).
     else if (admin && ready && !loading && sellers.every(isStoreBlocked)) router.replace("/admin");
@@ -126,6 +129,18 @@ export default function EntryScreen() {
             style={{ marginTop: 10 }}
             onPress={() => {
               toTill.current = true;
+              openOffline();
+            }}
+          />
+        ) : null}
+        {openOffline ? (
+          <Button
+            title="Ver los pedidos guardados"
+            icon="list"
+            variant="secondary"
+            style={{ marginTop: 10 }}
+            onPress={() => {
+              toOrders.current = true;
               openOffline();
             }}
           />

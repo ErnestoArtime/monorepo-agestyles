@@ -33,6 +33,18 @@ export const orderIds = (value: unknown) =>
     .filter((id) => /^order_[A-Za-z0-9]+$/.test(id))
     .slice(0, 100);
 
+type Decision = { member: string; reason?: string | null; at?: string | Date | null };
+type PaymentState = {
+  order_id: string;
+  status: string;
+  payment: Record<string, unknown>;
+  collected?: { member: string; method?: string; at?: string | Date | null };
+  /** Who did not find the money, and why. */
+  rejected?: Decision;
+  /** Who undid a payment already recorded, and why (AG-251). */
+  voided?: Decision;
+};
+
 const FIELDS = [
   "id",
   "order_id",
@@ -61,7 +73,7 @@ export async function orderPaymentStates(
   service: Pick<ManualPaymentsService, "listManualPayments">,
   ids: string[],
   sellerId?: string,
-) {
+): Promise<PaymentState[]> {
   if (!ids.length) return [];
   const proofs = (await service.listManualPayments(
     { order_id: ids, ...(sellerId ? { seller_id: sellerId } : {}) },
@@ -110,10 +122,7 @@ export async function orderPaymentStates(
 }
 
 /** Puts the person's name where the record keeps their id. */
-export async function withCollectorNames(
-  query: Graph,
-  states: Awaited<ReturnType<typeof orderPaymentStates>>,
-) {
+export async function withCollectorNames(query: Graph, states: PaymentState[]) {
   const ids = [
     ...new Set(
       states

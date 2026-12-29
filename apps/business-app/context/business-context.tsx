@@ -16,6 +16,7 @@ import React, {
 import {
   forgetOffline,
   readCopy,
+  readOrdersCopy,
   readOfflineSession,
   saveOfflineSession,
 } from "../lib/offline-store";
@@ -535,10 +536,13 @@ export function BusinessProvider({ children }: { children: React.ReactNode }) {
       // Only the server closes a session: without connection it is still open (AG-196).
       if (!isRejected(cause)) {
         const last = await readOfflineSession<OfflineSession>();
-        const prepared =
-          last?.seller?.id &&
-          last.member?.member?.id &&
-          (await readCopy({ seller_id: last.seller.id, member_id: last.member.member.id }));
+        const owner = last?.seller?.id &&
+          last.member?.member?.id && {
+            seller_id: last.seller.id,
+            member_id: last.member.member.id,
+          };
+        // To sell or to read the open orders (AG-251).
+        const prepared = owner && ((await readCopy(owner)) ?? (await readOrdersCopy(owner)));
         setOfflineSession(prepared ? last : null);
         setSessionUnreachable(true);
         return false;

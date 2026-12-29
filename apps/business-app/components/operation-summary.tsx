@@ -10,6 +10,7 @@ export function OperationSummary<T extends string>({
   scope,
   options,
   states,
+  totals,
   value,
   onChange,
 }: {
@@ -17,11 +18,14 @@ export function OperationSummary<T extends string>({
   scope: string;
   options: Option<T>[];
   states: readonly (string | undefined)[];
+  /** Counted by the server over everything; without it, over `states` (AG-251). */
+  totals?: Record<string, number>;
   value: T;
   onChange: (value: T) => void;
 }) {
-  const counts = new Map<string, number>();
-  for (const state of states) if (state) counts.set(state, (counts.get(state) ?? 0) + 1);
+  const counts = new Map<string, number>(Object.entries(totals ?? {}));
+  if (!totals)
+    for (const state of states) if (state) counts.set(state, (counts.get(state) ?? 0) + 1);
   const filters = options.filter(
     (option) => option.value === "all" || option.value === value || counts.has(option.value),
   );
@@ -35,7 +39,8 @@ export function OperationSummary<T extends string>({
       <View style={styles.filters}>
         {filters.map((option) => {
           const selected = option.value === value;
-          const count = option.value === "all" ? states.length : (counts.get(option.value) ?? 0);
+          const count =
+            option.value === "all" && !totals ? states.length : (counts.get(option.value) ?? 0);
 
           const color = selected ? palette.nightBlue : palette.white;
           return (
