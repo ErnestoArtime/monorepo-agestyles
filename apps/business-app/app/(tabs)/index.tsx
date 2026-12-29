@@ -19,6 +19,7 @@ import {
   PendingOrdersSection,
   type PendingOrders,
 } from "../../components/pending-orders";
+import { SalesToday } from "../../components/sales-today";
 import { useStockAlert } from "../../hooks/use-stock-alert";
 import { useBusiness } from "../../context/business-context";
 import { useBusinessTheme, type BusinessTheme } from "../../hooks/use-business-theme";
@@ -274,6 +275,7 @@ export default function OverviewScreen() {
       <View style={styles.columns}>
         {(canOrders || canInventory) && (
           <View style={styles.column}>
+            {canOrders ? <SalesToday /> : null}
             <PendingOrdersSection summary={summary.orders} />
             {alerts.length ? (
               <Section title="Por atender" plain>
