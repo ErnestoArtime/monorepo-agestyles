@@ -1,4 +1,3 @@
-import { UpdatePreferences } from "@agestyles/app-updates";
 import { NotificationPreferences } from "@agestyles/features-notifications";
 import { Redirect, type Href } from "expo-router";
 import { ScrollView, View } from "react-native";
@@ -18,7 +17,6 @@ export default function NotificationPreferencesScreen() {
         <View style={{ paddingHorizontal: 16 }}>
           <StockAlertSetting />
         </View>
-        <UpdatePreferences />
       </ScrollView>
     </ScreenFrame>
   );

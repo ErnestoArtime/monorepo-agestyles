@@ -2,6 +2,7 @@ import { DeviceGate } from "../components/device-gate";
 import { BusinessHeader } from "../components/business-header";
 import { ConnectionNotice } from "../components/connection-notice";
 import { UpdateNotice } from "@agestyles/app-updates";
+import { ThemePreferenceProvider } from "@agestyles/buyer-experience/context/theme-preference";
 import { Stack, usePathname, useRouter } from "expo-router";
 import { useEffect } from "react";
 import { View } from "react-native";
@@ -112,6 +113,7 @@ function Shell() {
       <Stack.Screen name="agent-sale" options={{ title: "Nuevo pedido manual" }} />
       <Stack.Screen name="pending-sales" options={{ title: "Ventas por enviar" }} />
       <Stack.Screen name="notifications" options={{ title: "Notificaciones" }} />
+      <Stack.Screen name="settings" options={{ title: "Ajustes de la app" }} />
       <Stack.Screen name="notification-preferences" options={{ title: "Preferencias de avisos" }} />
       <Stack.Screen
         name="admin"
@@ -149,6 +151,14 @@ function Shell() {
 }
 
 export default function RootLayout() {
+  return (
+    <ThemePreferenceProvider>
+      <App />
+    </ThemePreferenceProvider>
+  );
+}
+
+function App() {
   const theme = useBusinessTheme();
   // Web: hover captions from each control's accessible label (icon buttons, collapsed menu…).
   useWebTooltips();

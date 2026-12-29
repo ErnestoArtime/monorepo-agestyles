@@ -15,7 +15,13 @@ export type AppSection = {
   /** Module of the store's plan it belongs to (AG-82); not listed when it is not included. */
   module?: ModuleKey;
 };
-export type SectionGroup = { title: string; icon: IconName; items: AppSection[] };
+export type SectionGroup = {
+  title: string;
+  icon: IconName;
+  items: AppSection[];
+  /** Shown open until another one is, for the ones used most. */
+  open?: true;
+};
 
 type Member = Parameters<typeof hasPermission>[0] & { role_id?: string };
 
@@ -257,45 +263,16 @@ export function storeSections(member: Member | null, commissions: boolean): Sect
   ].filter(({ items }) => items.length) as SectionGroup[];
 }
 
-/** The administration of the whole marketplace, in the order it is used. */
+/**
+ * The administration of the whole marketplace. What is set up and looked after comes first, and
+ * what waits for a decision has its own group (AG-243).
+ */
 export const ADMIN_SECTIONS: SectionGroup[] = [
-  {
-    title: "Operación",
-    icon: "chart",
-    items: [
-      { label: "Resumen", icon: "chart", href: "/admin/resumen", match: at("/admin/resumen") },
-      { label: "Pedidos", icon: "list", href: "/admin/pedidos", match: at("/admin/pedidos") },
-      {
-        label: "Productos en revisión",
-        icon: "shieldCheck",
-        href: "/admin/revision",
-        match: at("/admin/revision"),
-      },
-      {
-        label: "Solicitudes de categoría",
-        icon: "folderPlus",
-        href: "/admin/categorias",
-        match: at("/admin/categorias"),
-      },
-      {
-        label: "Opiniones",
-        icon: "star",
-        href: "/admin/opiniones",
-        match: at("/admin/opiniones"),
-      },
-      {
-        label: "Catálogos por preparar",
-        icon: "boxes",
-        href: "/admin/catalogos",
-        match: at("/admin/catalogos"),
-      },
-      { label: "Notificaciones", icon: "bell", href: "/admin/avisos", match: at("/admin/avisos") },
-    ],
-  },
   {
     title: "Tiendas y personas",
     icon: "store",
     items: [
+      { label: "Resumen", icon: "chart", href: "/admin/resumen", match: at("/admin/resumen") },
       {
         label: "Tiendas",
         icon: "store",
@@ -308,18 +285,13 @@ export const ADMIN_SECTIONS: SectionGroup[] = [
         href: "/admin/usuarios",
         match: at("/admin/usuarios"),
       },
-      { label: "Planes", icon: "badge", href: "/admin/planes", match: at("/admin/planes") },
-      {
-        label: "Direcciones web",
-        icon: "globe",
-        href: "/admin/subdominios",
-        match: at("/admin/subdominios"),
-      },
+      { label: "Pedidos", icon: "list", href: "/admin/pedidos", match: at("/admin/pedidos") },
     ],
   },
   {
     title: "Catálogo y Tienda",
     icon: "tag",
+    open: true,
     items: [
       {
         label: "Codificadores",
@@ -341,6 +313,50 @@ export const ADMIN_SECTIONS: SectionGroup[] = [
         href: "/admin/mantenimiento",
         match: at("/admin/mantenimiento"),
       },
+    ],
+  },
+  {
+    title: "Por revisar",
+    icon: "shieldCheck",
+    items: [
+      {
+        label: "Productos en revisión",
+        icon: "shieldCheck",
+        href: "/admin/revision",
+        match: at("/admin/revision"),
+      },
+      {
+        label: "Solicitudes de categoría",
+        icon: "folderPlus",
+        href: "/admin/categorias",
+        match: at("/admin/categorias"),
+      },
+      {
+        label: "Catálogos por preparar",
+        icon: "boxes",
+        href: "/admin/catalogos",
+        match: at("/admin/catalogos"),
+      },
+      {
+        label: "Opiniones",
+        icon: "star",
+        href: "/admin/opiniones",
+        match: at("/admin/opiniones"),
+      },
+    ],
+  },
+  {
+    title: "Planes y avisos",
+    icon: "badge",
+    items: [
+      { label: "Planes", icon: "badge", href: "/admin/planes", match: at("/admin/planes") },
+      {
+        label: "Direcciones web",
+        icon: "globe",
+        href: "/admin/subdominios",
+        match: at("/admin/subdominios"),
+      },
+      { label: "Notificaciones", icon: "bell", href: "/admin/avisos", match: at("/admin/avisos") },
     ],
   },
 ];

@@ -19,6 +19,7 @@ import { AppVersion } from "@agestyles/app-updates";
 // Móvil: este sidebar solo se monta en web ancha (app/_layout.tsx:
 // isWideWeb y vendedor/admin); en móvil Negocio usa la tab bar.
 import { NotificationBell, useOptionalNotifications } from "@agestyles/features-notifications";
+import { useThemePreference } from "@agestyles/buyer-experience/context/theme-preference";
 import { Icon } from "@agestyles/icons";
 import { SearchField } from "@agestyles/ui-native";
 import { usePathname, useRouter, type Href } from "expo-router";
@@ -162,8 +163,13 @@ export function WebSidebar({
             <Icon name={collapsed ? "arrowRight" : "arrowLeft"} size={18} color={theme.muted} />
           </Pressable>
         )}
-        {collapsed || zone === "admin" ? null : (
-          <NotificationBell onPress={() => void go("/notifications")} />
+        {collapsed ? null : (
+          <View style={styles.topActions}>
+            <ThemeButton />
+            {zone === "admin" ? null : (
+              <NotificationBell onPress={() => void go("/notifications")} />
+            )}
+          </View>
         )}
       </View>
       {both ? (
@@ -254,7 +260,10 @@ export function WebSidebar({
         {groups.map((group, index) => {
           const fixed = index === 0 || collapsed;
           const expanded =
-            fixed || (opened === null ? group.title === here : opened === group.title);
+            fixed ||
+            (opened === null
+              ? group.title === here || (group.open && (!here || here === groups[0].title))
+              : opened === group.title);
           return (
             <View key={group.title} style={fixed ? styles.group : null}>
               {fixed ? null : (
@@ -360,6 +369,20 @@ export function WebSidebar({
           )}
         </View>
         <Pressable
+          onPress={() => void go("/settings")}
+          accessibilityRole="link"
+          accessibilityState={{ selected: pathname === "/settings" }}
+          accessibilityLabel={collapsed ? "Ajustes de la app" : undefined}
+          style={[
+            styles.item,
+            collapsed && styles.itemCollapsed,
+            pathname === "/settings" && styles.itemActive,
+          ]}
+        >
+          <Icon name="settings" size={18} color={theme.muted} />
+          {collapsed ? null : <Text style={styles.itemText}>Ajustes de la app</Text>}
+        </Pressable>
+        <Pressable
           onPress={() => void go("/tienda")}
           accessibilityRole="link"
           accessibilityLabel={collapsed ? "Comprar en AgeStyles" : undefined}
@@ -384,6 +407,32 @@ export function WebSidebar({
         </Pressable>
       </View>
     </View>
+  );
+}
+
+const NEXT_THEME = {
+  system: { next: "light", icon: "monitor", label: "Tema del dispositivo (cambiar a claro)" },
+  light: { next: "dark", icon: "sun", label: "Tema claro (cambiar a oscuro)" },
+  dark: { next: "system", icon: "moon", label: "Tema oscuro (usar el del dispositivo)" },
+} as const;
+
+/** The theme at one tap, like in the Tienda; «Ajustes de la app» has the three together. */
+function ThemeButton() {
+  const theme = useBusinessTheme();
+  const { preference, setPreference } = useThemePreference();
+  const { next, icon, label } = NEXT_THEME[preference];
+  return (
+    <Pressable
+      onPress={() => setPreference(next)}
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      style={({ pressed }) => [
+        { width: 44, height: 44, alignItems: "center", justifyContent: "center" },
+        pressed && { opacity: 0.6 },
+      ]}
+    >
+      <Icon name={icon} size={21} color={theme.text} />
+    </Pressable>
   );
 }
 
@@ -478,6 +527,7 @@ const createStyles = (theme: BusinessTheme) =>
       paddingHorizontal: 8,
       minHeight: 44,
     },
+    topActions: { flexDirection: "row", alignItems: "center" },
     store: {
       marginTop: 14,
       marginBottom: 8,

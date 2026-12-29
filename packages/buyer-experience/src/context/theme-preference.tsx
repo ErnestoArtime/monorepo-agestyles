@@ -17,6 +17,11 @@ type ThemePreferenceValue = {
 const ThemePreferenceContext = createContext<ThemePreferenceValue | null>(null);
 
 export function ThemePreferenceProvider({ children }: { children: React.ReactNode }) {
+  // The Tienda inside Negocio shares the choice of the app around it (AG-243).
+  return useContext(ThemePreferenceContext) ? <>{children}</> : <Preference>{children}</Preference>;
+}
+
+function Preference({ children }: { children: React.ReactNode }) {
   const [preference, setPreferenceState] = useState<ThemePreference>("system");
 
   useEffect(() => {

@@ -1,9 +1,13 @@
 import { colors, type ColorScheme } from "@agestyles/design-tokens";
+import { useThemePreference } from "@agestyles/buyer-experience/context/theme-preference";
 import { useColorScheme } from "react-native";
 
 export function useBusinessTheme() {
   const systemScheme = useColorScheme();
-  const scheme: ColorScheme = systemScheme === "dark" ? "dark" : "light";
+  // Unless light or dark was chosen in «Ajustes de la app» or in the menu (AG-243).
+  const { preference } = useThemePreference();
+  const chosen = preference === "system" ? systemScheme : preference;
+  const scheme: ColorScheme = chosen === "dark" ? "dark" : "light";
   const tokens = colors[scheme];
   const isDark = scheme === "dark";
 

@@ -224,6 +224,12 @@ export default function MoreScreen() {
           detail={[member?.member?.email, role].filter(Boolean).join(" · ")}
         />
         <Row
+          icon="settings"
+          title="Ajustes de la app"
+          detail="Tema claro u oscuro, versión y descargas."
+          action={() => router.push("/settings")}
+        />
+        <Row
           icon="shoppingBag"
           title="Comprar en AgeStyles"
           detail="Abre la Tienda sin salir de esta aplicación."
