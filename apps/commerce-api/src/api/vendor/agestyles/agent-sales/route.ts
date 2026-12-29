@@ -24,20 +24,34 @@ import { recordAgentSaleWorkflow } from "../../../../workflows/record-agent-sale
 
 import { saleTitle } from "../../../../lib/sale-title";
 import { manualCatalog, saleItems } from "../../../../lib/manual-catalog";
+import {
+  saleCustomer,
+  tillCustomers,
+  type CustomersRequest,
+} from "../../../../lib/store-customers";
+import { parseSaleCustomer } from "../../../../lib/store-customers-rules";
 type SaleLine = { product_id: string; quantity: number };
 type RecordedSale = { agent_id: string; lines: { commission?: unknown }[] };
 
 /**
  * Agents list their own sales; managers list the store's, optionally for one agent.
- * Optional filters: `from`/`to` (YYYY-MM-DD, UTC) and `payment_method`.
+ * Optional filters: `from`/`to` (YYYY-MM-DD, days of La Habana) and `payment_method`.
  */
 export async function GET(req: CommissionRequest, res: MedusaResponse) {
   const actor = await resolveCommissionActor(req);
   const agentId = scopedAgentId(actor, req.query.agent_id);
   if (req.query.view === "catalog") {
-    const offers = await manualCatalog(queryGraph(req), actor.sellerId);
+    // An agent without access to the orders does not get the buyers either.
+    const { permissions, permissions_enforced: enforced } = req as CustomersRequest;
+    const seesBuyers =
+      actor.isManager ||
+      (enforced === true && ["view", "edit", "manage"].includes(permissions?.orders ?? ""));
+    const [offers, customers] = await Promise.all([
+      manualCatalog(queryGraph(req), actor.sellerId),
+      seesBuyers ? tillCustomers(req.scope, actor.sellerId) : [],
+    ]);
     res.setHeader("Cache-Control", "private, no-store");
-    return res.json({ offers });
+    return res.json({ offers, customers });
   }
   const limit = Math.min(Math.max(Number(req.query.limit) || 50, 1), 100);
   const offset = Math.max(Number(req.query.offset) || 0, 0);
@@ -53,6 +67,7 @@ export async function GET(req: CommissionRequest, res: MedusaResponse) {
 export async function POST(req: CommissionRequest, res: MedusaResponse) {
   const actor = await resolveCommissionActor(req);
   const input = asInvalidData(() => parseAgentSaleInput(req.body));
+  const customer = parseSaleCustomer((req.body as { customer?: unknown }).customer);
   // The phone may have changed hands while the sale waited to be sent (AG-226).
   if (input.member_id && input.member_id !== actor.memberId) {
     throw new MedusaError(MedusaError.Types.UNAUTHORIZED, "Esta venta es de otra persona.");
@@ -262,6 +277,8 @@ export async function POST(req: CommissionRequest, res: MedusaResponse) {
         saleLines.push({
           offer_id: line.offer.id.startsWith("draft:") ? null : line.offer.id,
           inventory_item_id: line.inventory_item_id,
+          // Where its units go back if the sale is annulled (AG-252).
+          location_id: input.location_id,
           product_id: productId,
           variant_id: line.offer.variant_id,
           title: lineTitle,
@@ -302,6 +319,7 @@ export async function POST(req: CommissionRequest, res: MedusaResponse) {
             lines: saleLines,
             note: input.note,
             request_id: input.request_id,
+            buyer_key: await saleCustomer(req.scope, actor.sellerId, customer),
             ...soldAt,
           },
           entries,

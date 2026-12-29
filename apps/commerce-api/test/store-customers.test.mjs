@@ -6,6 +6,8 @@ registerHooks({
   resolve: (specifier, context, next) =>
     next(specifier === "./store-customers-rules" ? `${specifier}.ts` : specifier, context),
 });
+const { parseCustomerEdit, parseSaleCustomer } =
+  await import("../src/lib/store-customers-rules.ts");
 const { customersToCsv, isBuyerKey, parseListQuery, parseNewCustomer, parseNote, phoneKey } =
   await import("../src/lib/store-customers-rules.ts");
 const { requireOrders } = await import("../src/lib/store-customers.ts");
@@ -38,6 +40,23 @@ test("somebody added by hand needs a name and a real phone", () => {
   assert.throws(() => parseNewCustomer({ name: "A".repeat(81), phone: "51234567" }), /80/);
   assert.throws(() => parseNote("x".repeat(501)), /500/);
   assert.equal(parseNote("   "), null);
+});
+
+test("what is not sent of a customer stays, and a sale takes one of the list or a new one", () => {
+  const rosa = { name: "rosa", key: "5351234567" };
+  assert.deepEqual(parseCustomerEdit({ name: "Rosa" }, rosa), { name: "Rosa", key: rosa.key });
+  assert.deepEqual(parseCustomerEdit({ phone: "52222222" }, rosa), {
+    name: "rosa",
+    key: "5352222222",
+  });
+  assert.throws(() => parseCustomerEdit({ name: " " }, rosa), /nombre/);
+  assert.equal(parseSaleCustomer(undefined), null);
+  assert.deepEqual(parseSaleCustomer({ key: "cus_1", name: "x" }), { key: "cus_1" });
+  assert.deepEqual(parseSaleCustomer({ name: "Ana", phone: "51234567" }), {
+    key: "5351234567",
+    name: "Ana",
+  });
+  assert.throws(() => parseSaleCustomer({}), /nombre/);
 });
 
 test("the search ignores accents and only looks at phones when it is one", () => {

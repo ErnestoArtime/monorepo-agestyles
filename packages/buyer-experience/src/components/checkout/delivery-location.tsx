@@ -12,6 +12,7 @@ import { sdk } from "../../config";
 import { Colors } from "../../constants/theme";
 import { useColorScheme } from "../../hooks/use-color-scheme";
 import { deliveryPinDecision, isCurrentDeliveryDraft } from "../../lib/delivery-pin";
+import { keepDoor, namesDoor } from "../../lib/house-number";
 
 export type AddressSuggestions = {
   places: Place[];
@@ -143,7 +144,9 @@ export function DeliveryLocation({
       return;
     }
 
-    const picked = selected && placeAddress(selected).line;
+    // The map knows the street but rarely the door: the one written stays (AG-255).
+    const line = selected && placeAddress(selected).line;
+    const picked = line && keepDoor(before.address, line);
     if (picked) {
       // Chosen from the list: that is the street, not the few words typed to find it.
       autoStreet.current = picked;
@@ -157,18 +160,21 @@ export function DeliveryLocation({
     if (!municipality(before.city)) onCityChange(match);
     setCandidate(null);
     onLocationChange(point);
-    setHint(`Dirección aproximada: ${found.label} · ${match}. Revisa el número y las entrecalles.`);
+    setHint(`Dirección aproximada: ${found.label} · ${match}.`);
   }
 
   const latestChoose = useRef(choose);
   latestChoose.current = choose;
+  const chosen = Boolean(address) && address === autoStreet.current;
+  const status =
+    search || (chosen && !namesDoor(address) ? "Falta el número de la casa o el apartamento." : "");
   useEffect(() => {
     onSuggestions({
       places,
-      status: search,
+      status,
       choose: (place) => void latestChoose.current(place, place),
     });
-  }, [onSuggestions, places, search]);
+  }, [onSuggestions, places, status]);
 
   function clearPin() {
     revision.current++;

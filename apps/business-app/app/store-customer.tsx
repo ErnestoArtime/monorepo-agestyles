@@ -1,5 +1,5 @@
 import { normalizeWhatsAppPhone } from "@agestyles/api-client/whatsapp";
-import { Button, useToast } from "@agestyles/ui-native";
+import { BottomSheet, Button, useDialog, useToast } from "@agestyles/ui-native";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useCallback, useEffect, useState } from "react";
 import { Linking, StyleSheet, Text, TextInput, View } from "react-native";
@@ -11,6 +11,7 @@ import { money, ORDER_STATUS, serverMessage, shortDate } from "../lib/admin";
 import {
   customerActivity,
   customerName,
+  customerProblem,
   customerSpent,
   CUSTOMERS,
   type CustomerDetail,
@@ -30,6 +31,11 @@ export default function StoreCustomerScreen() {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const [, setNotice] = useNotice();
+  const dialog = useDialog();
+  const [editing, setEditing] = useState(false);
+  const [draft, setDraft] = useState({ name: "", phone: "" });
+  const [draftError, setDraftError] = useState("");
+  const [removed, setRemoved] = useState(false);
   const canEdit = hasPermission(member, "orders", "edit");
   const path = `${CUSTOMERS}/${encodeURIComponent(key ?? "")}`;
 
@@ -65,6 +71,58 @@ export default function StoreCustomerScreen() {
       setSaving(false);
     }
   }
+
+  async function saveDetails() {
+    if (saving || !data) return;
+    const problem = customerProblem(draft);
+    if (problem) return setDraftError(problem);
+    setSaving(true);
+    setDraftError("");
+    try {
+      const next = await request<CustomerDetail>(path, "POST", draft);
+      setEditing(false);
+      // A note being written stays as it is.
+      setData(next);
+      setNotice("Datos guardados.");
+      // Its page goes by the phone.
+      if (next.customer.key !== key) router.setParams({ key: next.customer.key });
+    } catch (cause) {
+      setDraftError(serverMessage(cause, "No se pudieron guardar los datos."));
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function remove() {
+    if (saving || !data) return;
+    const kept = [
+      data.manual_sales?.length ? "Sus ventas manuales seguirán en tus cuentas, sin cliente." : "",
+      data.orders.length ? "Seguirá en la lista por sus pedidos en línea." : "",
+    ].filter(Boolean);
+    const accepted = await dialog.confirm({
+      tone: "danger",
+      title: `¿Borrar a ${customerName(data.customer)}?`,
+      message: ["Se borrarán el nombre, el teléfono y la nota que guardaste.", ...kept].join(" "),
+      confirmLabel: "Borrar cliente",
+    });
+    if (!accepted) return;
+    setSaving(true);
+    setError("");
+    try {
+      await request(path, "DELETE");
+      setNotice("Cliente borrado.");
+      // With a note half written the way out would ask about it.
+      setNote(data.customer.note ?? "");
+      setRemoved(true);
+    } catch (cause) {
+      setError(serverMessage(cause, "No se pudo borrar el cliente."));
+    } finally {
+      setSaving(false);
+    }
+  }
+  useEffect(() => {
+    if (removed) router.back();
+  }, [removed, router]);
 
   const customer = data?.customer;
   const whatsapp = normalizeWhatsAppPhone(customer?.phone);
@@ -133,7 +191,20 @@ export default function StoreCustomerScreen() {
               </View>
             </Section>
           ) : null}
-          <Section icon="list" title="Pedidos en tu tienda">
+          {data.manual_sales?.length ? (
+            <Section icon="shoppingCart" title="Ventas manuales">
+              {data.manual_sales.map((sale) => (
+                <Row
+                  key={sale.id}
+                  title={sale.title}
+                  detail={`${shortDate(sale.created_at)}${sale.status === "reversed" ? " · Anulada" : ""}`}
+                  trailing={money(sale.total, sale.currency_code)}
+                  action={() => router.push({ pathname: "/manual-sale", params: { id: sale.id } })}
+                />
+              ))}
+            </Section>
+          ) : null}
+          <Section icon="list" title="Pedidos en línea">
             {data.orders.length ? (
               data.orders.map((order) => (
                 <Row
@@ -147,11 +218,73 @@ export default function StoreCustomerScreen() {
                 />
               ))
             ) : (
-              <Row title="Todavía no ha comprado en tu tienda" />
+              <Row title="Todavía no ha comprado por Tienda" />
             )}
           </Section>
+          {canEdit && customer.by_hand ? (
+            <Section title="Datos del cliente">
+              <View style={styles.block}>
+                <Button
+                  icon="edit"
+                  variant="secondary"
+                  title="Cambiar nombre o teléfono"
+                  onPress={() => {
+                    setDraft({ name: customer.name ?? "", phone: customer.phone ?? "" });
+                    setDraftError("");
+                    setEditing(true);
+                  }}
+                />
+                <Button
+                  icon="trash"
+                  variant="secondary"
+                  title="Borrar cliente"
+                  disabled={saving}
+                  onPress={() => void remove()}
+                />
+              </View>
+            </Section>
+          ) : null}
         </>
       ) : null}
+      <BottomSheet
+        visible={editing}
+        editor
+        title="Datos del cliente"
+        onClose={() => {
+          if (!saving) setEditing(false);
+        }}
+        footer={
+          <Button
+            title="Guardar"
+            loading={saving}
+            onPress={() => void saveDetails()}
+            style={{ flex: 1 }}
+          />
+        }
+      >
+        <View style={{ gap: 14 }}>
+          {(["name", "phone"] as const).map((field) => (
+            <View key={field} style={{ gap: 6 }}>
+              <Text style={styles.label}>{field === "name" ? "Nombre" : "Teléfono"}</Text>
+              <TextInput
+                value={draft[field]}
+                onChangeText={(text) => setDraft((current) => ({ ...current, [field]: text }))}
+                accessibilityLabel={field === "name" ? "Nombre" : "Teléfono"}
+                keyboardType={field === "phone" ? "phone-pad" : "default"}
+                autoCapitalize="words"
+                maxLength={field === "phone" ? 24 : 80}
+                placeholderTextColor={theme.placeholderText}
+                style={theme.field}
+              />
+            </View>
+          ))}
+          {draftError ? (
+            <Text accessibilityRole="alert" style={styles.error}>
+              {draftError}
+            </Text>
+          ) : null}
+        </View>
+      </BottomSheet>
     </OperationList>
   );
 }
@@ -161,5 +294,7 @@ const createStyles = (theme: ReturnType<typeof useBusinessTheme>) =>
     block: { padding: 14, gap: 10, alignItems: "stretch" },
     note: { minHeight: 96, paddingVertical: 12, textAlignVertical: "top" },
     text: { color: theme.text, fontSize: 15, lineHeight: 21 },
+    label: { color: theme.text, fontSize: 15, fontWeight: "600" },
+    error: { color: theme.error, fontSize: 14, lineHeight: 20 },
     hint: { color: theme.muted, fontSize: 13, lineHeight: 18 },
   });

@@ -35,7 +35,7 @@ interface AddressFormProps {
   onPhoneChange: (value: string) => void;
   /** Wide screen: fields and map side by side. */
   wide?: boolean;
-  validationGroup?: "shipping" | "billing";
+  validationGroup?: "shipping";
   errors?: AddressErrors;
   onInputRef?: (field: AddressField, node: TextInput | View | null) => void;
   /** Only who receives it: the order is picked up. */

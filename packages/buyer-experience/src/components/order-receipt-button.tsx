@@ -1,11 +1,14 @@
 import { getBuyerOrderGroup } from "@agestyles/api-client/buyer-orders";
+import { useToast } from "@agestyles/ui-native";
 import { useEffect, useRef, useState } from "react";
-import { Linking, Platform, Text, View } from "react-native";
+import { Platform, Text, View } from "react-native";
 import { sdk } from "../config";
 import { Colors } from "../constants/theme";
 import { useCustomer } from "../context/customer-context";
 import { useColorScheme } from "../hooks/use-color-scheme";
 import { createOrderReceiptPdf } from "../lib/order-receipt-pdf";
+import { orderSummaryText } from "../lib/order-summary-text";
+import { shareText } from "../lib/share-text";
 import { Button } from "./ui/button";
 
 export function OrderReceiptButton({ groupId }: { groupId: string }) {
@@ -16,7 +19,8 @@ export function OrderReceiptButton({ groupId }: { groupId: string }) {
 
 function ReceiptAction({ groupId }: { groupId: string }) {
   const colors = Colors[useColorScheme() ?? "light"];
-  const [pending, setPending] = useState(false);
+  const toast = useToast();
+  const [pending, setPending] = useState<"pdf" | "text" | null>(null);
   const [error, setError] = useState("");
   const operation = useRef(0);
   const busy = useRef(false);
@@ -28,23 +32,21 @@ function ReceiptAction({ groupId }: { groupId: string }) {
     [],
   );
 
-  async function showReceipt() {
+  /** The PDF only exists in the browser: installed apps have no module to share files. */
+  async function show(what: "pdf" | "text") {
     if (busy.current) return;
     busy.current = true;
     const ticket = ++operation.current;
-    setPending(true);
+    setPending(what);
     setError("");
     try {
-      if (Platform.OS !== "web") {
-        // Old native installations have no PDF-sharing module. The normal web session is
-        // required in the browser; only the opaque group ID, never a credential, is in the URL.
-        await Linking.openURL(
-          "https://tienda.eav-labs.com/account/orders/" + encodeURIComponent(groupId),
-        );
-        return;
-      }
       const { order_group } = await getBuyerOrderGroup(sdk.client, groupId);
       if (ticket !== operation.current) return;
+      if (what === "text") {
+        const result = await shareText("Compra en AgeStyles", orderSummaryText(order_group));
+        if (result === "copied") toast.show("Resumen copiado.", "success");
+        return;
+      }
       const pdf = createOrderReceiptPdf(order_group, groupId);
       const url = URL.createObjectURL(new Blob([pdf], { type: "application/pdf" }));
       const anchor = document.createElement("a");
@@ -59,12 +61,12 @@ function ReceiptAction({ groupId }: { groupId: string }) {
       }
     } catch {
       if (ticket === operation.current) {
-        setError("No se pudo abrir la constancia. Comprueba tu conexión y tu sesión de Tienda.");
+        setError("No se pudo preparar el resumen. Comprueba tu conexión e inténtalo de nuevo.");
       }
     } finally {
       if (ticket === operation.current) {
         busy.current = false;
-        setPending(false);
+        setPending(null);
       }
     }
   }
@@ -72,21 +74,20 @@ function ReceiptAction({ groupId }: { groupId: string }) {
   return (
     <View style={{ gap: 6 }}>
       <Button
-        title={
-          pending
-            ? "Preparando constancia…"
-            : Platform.OS === "web"
-              ? "Descargar constancia PDF"
-              : "Abrir constancia en Tienda web"
-        }
+        title="Compartir resumen"
         variant="secondary"
-        disabled={pending}
-        onPress={() => void showReceipt()}
+        loading={pending === "text"}
+        disabled={Boolean(pending)}
+        onPress={() => void show("text")}
       />
-      {Platform.OS !== "web" ? (
-        <Text style={{ color: colors.icon }}>
-          Inicia sesión en el navegador y abre Mis pedidos si se solicita.
-        </Text>
+      {Platform.OS === "web" ? (
+        <Button
+          title="Descargar constancia PDF"
+          variant="secondary"
+          loading={pending === "pdf"}
+          disabled={Boolean(pending)}
+          onPress={() => void show("pdf")}
+        />
       ) : null}
       {error ? (
         <Text accessibilityRole="alert" style={{ color: colors.error }}>

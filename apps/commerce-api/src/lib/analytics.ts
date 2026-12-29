@@ -12,6 +12,10 @@ export type AnalyticsOrder = {
   created_at: string | Date;
   status?: string | null;
   currency_code?: string | null;
+  /** What the buyer pays, delivery included; without it, the sum of its items. */
+  total?: number;
+  /** The same payment the list of Pedidos shows (`order-list`): only `paid` is collected. */
+  payment?: string;
   items?: {
     product_id?: string | null;
     product_title?: string | null;
@@ -73,6 +77,8 @@ export type AnalyticsInput = {
   from: Date;
   to: Date;
   now: Date;
+  /** The calendar day of a moment; UTC unless the caller says otherwise. */
+  dayOf?: (at: Date) => string;
   orders: AnalyticsOrder[];
   previousOrders: AnalyticsOrder[];
   /** Every order of the store: open ones are pending work whatever their date. */
@@ -98,7 +104,6 @@ const num = (value: unknown) => {
   const parsed = Number(value ?? 0);
   return Number.isFinite(parsed) ? parsed : 0;
 };
-const dayKey = (date: Date) => date.toISOString().slice(0, 10);
 const round = (value: number) => Math.round(value * 100) / 100;
 
 type SoldLine = {
@@ -119,6 +124,9 @@ const countedSale = (sale: AnalyticsAgentSale) =>
   sale.source === "manual" && sale.status !== "reversed" && sale.status !== "canceled";
 
 function orderAmount(order: AnalyticsOrder) {
+  return order.total ?? itemsAmount(order);
+}
+function itemsAmount(order: AnalyticsOrder) {
   return (order.items ?? []).reduce((sum, item) => sum + lineAmount(item), 0);
 }
 function orderUnits(order: AnalyticsOrder) {
@@ -142,6 +150,8 @@ function totals(orders: AnalyticsOrder[], sales: AnalyticsAgentSale[]) {
   const onlineAmount = online.reduce((sum, order) => sum + orderAmount(order), 0);
   const inStoreAmount = inStore.reduce((sum, sale) => sum + num(sale.total), 0);
   const count = online.length + inStore.length;
+  const paid = online.filter(({ payment }) => payment === "paid");
+  const collected = paid.reduce((sum, order) => sum + orderAmount(order), 0) + inStoreAmount;
   const units =
     online.reduce((sum, order) => sum + orderUnits(order), 0) +
     inStore.reduce(
@@ -152,6 +162,12 @@ function totals(orders: AnalyticsOrder[], sales: AnalyticsAgentSale[]) {
     amount: round(onlineAmount + inStoreAmount),
     online_amount: round(onlineAmount),
     in_store_amount: round(inStoreAmount),
+    /** Both add up to `amount`. A manual sale is recorded already collected. */
+    collected: { amount: round(collected), count: paid.length + inStore.length },
+    due: {
+      amount: round(onlineAmount + inStoreAmount - collected),
+      count: online.length - paid.length,
+    },
     count,
     units,
     average_ticket: count ? round((onlineAmount + inStoreAmount) / count) : 0,
@@ -163,14 +179,16 @@ const change = (current: number, previous: number) =>
 
 export function buildAnalytics(input: AnalyticsInput) {
   const staleDays = input.thresholds?.staleDays ?? 60;
+  const dayKey = input.dayOf ?? ((date: Date) => date.toISOString().slice(0, 10));
+  const lastDay = Date.parse(dayKey(input.to));
   const coverDays = input.thresholds?.coverDays ?? 7;
   const current = totals(input.orders, input.agentSales);
   const previous = totals(input.previousOrders, input.previousAgentSales);
 
   // Daily series for the chart: every day of the period, zero when nothing was sold.
   const days = new Map<string, { amount: number; count: number }>();
-  for (let t = Date.parse(dayKey(input.from)); t <= input.to.getTime(); t += DAY) {
-    days.set(dayKey(new Date(t)), { amount: 0, count: 0 });
+  for (let t = Date.parse(dayKey(input.from)); t <= lastDay; t += DAY) {
+    days.set(new Date(t).toISOString().slice(0, 10), { amount: 0, count: 0 });
   }
   const addDay = (at: Date, amount: number) => {
     const entry = days.get(dayKey(at));
@@ -242,8 +260,8 @@ export function buildAnalytics(input: AnalyticsInput) {
   const productClicks = countTraffic("product_click");
   const addToCartClicks = countTraffic("add_to_cart_click");
   const trafficDaily = new Map<string, { views: number; clicks: number }>();
-  for (let t = Date.parse(dayKey(input.from)); t <= input.to.getTime(); t += DAY) {
-    trafficDaily.set(dayKey(new Date(t)), { views: 0, clicks: 0 });
+  for (let t = Date.parse(dayKey(input.from)); t <= lastDay; t += DAY) {
+    trafficDaily.set(new Date(t).toISOString().slice(0, 10), { views: 0, clicks: 0 });
   }
   for (const event of trafficEvents) {
     const entry = trafficDaily.get(dayKey(new Date(event.created_at)));

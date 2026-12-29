@@ -1,6 +1,18 @@
 // Same rounding as rules.ts; kept local so the tests can load this file directly.
 const roundMoney = (value: number) => Math.round((value + Number.EPSILON) * 100) / 100;
 
+/** The calendar day of a moment in La Habana, as `@agestyles/domain/havana` says it. */
+const havanaDay = (at: Date) => at.toLocaleDateString("sv-SE", { timeZone: "America/Havana" });
+
+/**
+ * The first moment of a day in La Habana, 4 or 5 hours behind UTC. The day the clocks go back has
+ * midnight twice, and the first one is right.
+ */
+function havanaMidnight(day: string): Date {
+  const summer = new Date(`${day}T04:00:00.000Z`);
+  return havanaDay(summer) === day ? summer : new Date(`${day}T05:00:00.000Z`);
+}
+
 /** A stored agent sale as the reports need it (lines are the JSON snapshot of the sale). */
 export type SaleRecord = {
   id: string;
@@ -31,14 +43,15 @@ export type SalesFilters = {
 
 export const MAX_REPORT_DAYS = 366;
 
-/** Reads `from`/`to` (YYYY-MM-DD, inclusive, UTC) and `payment_method` from a query string. */
+/** Reads `from`/`to` (YYYY-MM-DD, inclusive, days of La Habana) and `payment_method` from a query string. */
 export function parseSalesFilters(query: Record<string, unknown>): SalesFilters {
   const day = (value: unknown, endOfDay: boolean) => {
     if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return undefined;
-    const date = new Date(`${value}T${endOfDay ? "23:59:59.999" : "00:00:00.000"}Z`);
-    return Number.isNaN(date.getTime()) || date.toISOString().slice(0, 10) !== value
-      ? undefined
-      : date;
+    const date = new Date(`${value}T00:00:00.000Z`);
+    if (Number.isNaN(date.getTime()) || date.toISOString().slice(0, 10) !== value) return undefined;
+    if (!endOfDay) return havanaMidnight(value);
+    date.setUTCDate(date.getUTCDate() + 1);
+    return new Date(havanaMidnight(date.toISOString().slice(0, 10)).getTime() - 1);
   };
   const filters: SalesFilters = {};
   const from = day(query.from, false);
@@ -101,7 +114,7 @@ export type SalesReport = {
 
 /**
  * Daily revenue, agent ranking and best-selling products for paid sales. Reversed sales are
- * left out. Days use UTC dates, like the filters.
+ * left out. Days are those of La Habana, like the filters.
  */
 export function buildSalesReport(sales: SaleRecord[], topProducts = 10): SalesReport {
   const days = new Map<string, { count: number; total: number }>();
@@ -116,7 +129,7 @@ export function buildSalesReport(sales: SaleRecord[], topProducts = 10): SalesRe
     if (sale.status !== "paid") continue;
     const total = toNumber(sale.total);
     const commission = (sale.lines ?? []).reduce((sum, line) => sum + toNumber(line.commission), 0);
-    const date = new Date(sale.created_at).toISOString().slice(0, 10);
+    const date = havanaDay(new Date(sale.created_at));
 
     totals.count += 1;
     totals.total += total;
@@ -192,7 +205,7 @@ function csvCell(value: unknown) {
 /** One row per sale line, `;`-separated with BOM for Spanish spreadsheets. */
 export function salesToCsv(sales: SaleRecord[], agentLabels: Map<string, string>): string {
   const header = [
-    "Fecha (UTC)",
+    "Fecha (La Habana)",
     "Venta",
     "Gestor",
     "Pago",
@@ -208,7 +221,7 @@ export function salesToCsv(sales: SaleRecord[], agentLabels: Map<string, string>
   const rows: string[] = [];
   for (const sale of sales) {
     const base = [
-      new Date(sale.created_at).toISOString().replace("T", " ").slice(0, 19),
+      new Date(sale.created_at).toLocaleString("sv-SE", { timeZone: "America/Havana" }),
       sale.id,
       agentLabels.get(sale.agent_id) ??
         (sale.agent_id.startsWith("member:") ? "Venta directa" : "Gestor"),

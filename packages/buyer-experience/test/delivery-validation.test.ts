@@ -15,33 +15,17 @@ test("labels the invalid email and every incomplete delivery field", () => {
   const result = deliveryErrors(
     "correo-incompleto",
     { ...address, lastName: " ", city: "Otro", phone: "" },
-    address,
-    true,
     municipality,
   );
   assert.equal(result.first, "email");
   assert.match(result.emailError ?? "", /correo válido/);
   assert.deepEqual(Object.keys(result.shippingErrors), ["lastName", "city", "phone"]);
-  assert.deepEqual(result.billingErrors, {});
 });
 
-test("focuses the first unresolved delivery field, then the separate billing field", () => {
-  const billing = { ...address, address: "" };
-  const initial = deliveryErrors(
-    "ana@example.test",
-    { ...address, city: "" },
-    billing,
-    false,
-    municipality,
-  );
+test("focuses the first unresolved delivery field", () => {
+  const initial = deliveryErrors("ana@example.test", { ...address, city: "" }, municipality);
   assert.equal(initial.first, "shipping-city");
-  const corrected = deliveryErrors("ana@example.test", address, billing, false, municipality);
-  assert.deepEqual(corrected.shippingErrors, {});
-  assert.equal(corrected.first, "billing-address");
-  assert.equal(
-    deliveryErrors(" ana@example.test ", address, billing, true, municipality).first,
-    undefined,
-  );
+  assert.equal(deliveryErrors(" ana@example.test ", address, municipality).first, undefined);
 });
 
 test("same street can have distinct recipients, billing phones or postal codes", () => {
@@ -60,12 +44,8 @@ test("same street can have distinct recipients, billing phones or postal codes",
 
 test("picking the order up asks for a name and a phone, not for an address", () => {
   const nobody = { firstName: "", lastName: "", address: "", city: "", phone: "" };
-  const missing = deliveryErrors("ana@example.test", nobody, nobody, false, municipality, true);
+  const missing = deliveryErrors("ana@example.test", nobody, municipality, true);
   assert.deepEqual(Object.keys(missing.shippingErrors), ["firstName", "lastName", "phone"]);
-  assert.deepEqual(missing.billingErrors, {});
   const ana = { ...address, address: "", city: "" };
-  assert.equal(
-    deliveryErrors("ana@example.test", ana, ana, true, municipality, true).first,
-    undefined,
-  );
+  assert.equal(deliveryErrors("ana@example.test", ana, municipality, true).first, undefined);
 });

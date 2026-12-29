@@ -1,7 +1,9 @@
 import { addErrorMessage, quantityErrorMessage } from "../lib/cart-error";
+import { deliveryDrafts } from "../lib/delivery-draft-store";
 import { router } from "expo-router";
 import { createBuyerCartFeature } from "@agestyles/features-buyer/cart";
 import { explainError } from "@agestyles/api-client/error-cause";
+import { isNetworkError } from "@agestyles/api-client/network";
 import { useToast } from "@agestyles/ui-native";
 import {
   handoffLines,
@@ -21,11 +23,14 @@ import React, {
   useRef,
   useState,
 } from "react";
+import { useKeepTrying } from "../hooks/use-keep-trying";
 import { useRegion } from "./region-context";
 
 interface CartContextType {
   cart: HttpTypes.StoreCart | null;
   addToCart: (offerId: string, quantity: number) => Promise<void>;
+  /** Adds several offers in a row, without a message for each; returns the ones that did not fit. */
+  addLines: (lines: { offerId: string; quantity: number }[]) => Promise<string[]>;
   updateItemQuantity: (itemId: string, quantity: number) => Promise<void>;
   removeItem: (itemId: string) => Promise<void>;
   retryCart: () => void;
@@ -94,10 +99,18 @@ export function CartProvider({ children }: { children: ReactNode }) {
   const [cart, setCart] = useState<HttpTypes.StoreCart | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const { selectedRegion } = useRegion();
+  // There may be a cart with products that has not been read: it is never shown as empty (AG-255).
+  const [unread, setUnread] = useState(false);
+  const { selectedRegion, loading: regionLoading, reloadRegions } = useRegion();
 
   const load = useCallback(async () => {
-    if (!selectedRegion) return null;
+    if (!selectedRegion) {
+      if (regionLoading || !(await AsyncStorage.getItem(CART_STORAGE_KEY).catch(() => null)))
+        return null;
+      // The region recovers by itself, and with it the cart.
+      setError("No se pudo cargar el carrito. Comprueba tu conexión e inténtalo de nuevo.");
+      return null;
+    }
 
     try {
       setLoading(true);
@@ -135,14 +148,16 @@ export function CartProvider({ children }: { children: ReactNode }) {
         }
       }
       setCart(currentCart);
+      setUnread(false);
       return currentCart;
     } catch (cause) {
+      setUnread(true);
       setError(explainError(cause, "No se pudo cargar el carrito. Inténtalo de nuevo."));
       return null;
     } finally {
       setLoading(false);
     }
-  }, [selectedRegion]);
+  }, [selectedRegion, regionLoading]);
 
   // A concurrent load must also share the handoff, otherwise both copy the same lines.
   const inFlight = useRef<ReturnType<typeof load> | null>(null);
@@ -155,8 +170,10 @@ export function CartProvider({ children }: { children: ReactNode }) {
 
   // Load cart on mount
   useEffect(() => {
-    loadCart();
+    void loadCart();
   }, [loadCart]);
+  const tryAgain = useCallback(async () => Boolean(await loadCart()), [loadCart]);
+  useKeepTrying(unread && !cart, tryAgain);
 
   // Update cart's region when selected region changes
   useEffect(() => {
@@ -210,6 +227,27 @@ export function CartProvider({ children }: { children: ReactNode }) {
       toast.show(message, "error");
       throw err;
     } finally {
+      setLoading(false);
+    }
+  };
+
+  const addLines = async (lines: { offerId: string; quantity: number }[]) => {
+    let current = cart ?? (await loadCart());
+    if (!current) throw new Error("No se pudo cargar el carrito.");
+    setLoading(true);
+    const failed: string[] = [];
+    try {
+      for (const { offerId, quantity } of lines) {
+        try {
+          current = await cartFeature().addOffer(current.id, offerId, quantity);
+        } catch (cause) {
+          if (isNetworkError(cause)) throw cause;
+          failed.push(offerId);
+        }
+      }
+      return failed;
+    } finally {
+      setCart(current);
       setLoading(false);
     }
   };
@@ -294,7 +332,9 @@ export function CartProvider({ children }: { children: ReactNode }) {
     return transferredCart.id;
   }, [cart, loadCart]);
 
+  /** After buying or signing out: nothing written for that cart stays on the device either. */
   const clearCart = async () => {
+    void deliveryDrafts.forget();
     setCart(null);
     const newCart = await cartFeature().clear(selectedRegion?.id);
     setCart(newCart);
@@ -329,15 +369,16 @@ export function CartProvider({ children }: { children: ReactNode }) {
       value={{
         cart,
         addToCart,
+        addLines,
         updateItemQuantity,
         removeItem,
-        retryCart: () => void loadCart(),
+        retryCart: () => void (selectedRegion ? loadCart() : reloadRegions()),
         refreshCart,
         transferCart,
         clearCart,
         keepCartFor,
         resumeCartOf,
-        loading,
+        loading: loading || (regionLoading && !cart),
         error,
       }}
     >

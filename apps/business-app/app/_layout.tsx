@@ -114,6 +114,7 @@ function Shell() {
       <Stack.Screen name="store-subdomain" options={{ title: "Dirección web" }} />
       <Stack.Screen name="my-plan" options={{ title: "Mi plan" }} />
       <Stack.Screen name="agent-sale" options={{ title: "Nuevo pedido manual" }} />
+      <Stack.Screen name="manual-sale" options={{ title: "Venta manual" }} />
       <Stack.Screen name="pending-sales" options={{ title: "Ventas por enviar" }} />
       <Stack.Screen name="notifications" options={{ title: "Notificaciones" }} />
       <Stack.Screen name="my-account" options={{ title: "Mi cuenta" }} />

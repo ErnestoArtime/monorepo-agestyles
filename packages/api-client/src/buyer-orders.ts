@@ -46,6 +46,7 @@ const detailFields = [
   "orders.items.quantity",
   "orders.items.total",
   "orders.items.variant_title",
+  "orders.items.thumbnail",
   "orders.shipping_total",
   "orders.item_total",
   // Whole on purpose: the API drops the address when its fields are asked for one by one.

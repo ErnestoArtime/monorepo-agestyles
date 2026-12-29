@@ -6,6 +6,7 @@ import {
   type ShippingOptions,
 } from "@agestyles/api-client/store";
 import { explainError } from "@agestyles/api-client/error-cause";
+import { isNetworkError } from "@agestyles/api-client/network";
 import { validPoint } from "@agestyles/api-client/delivery";
 import {
   findMunicipality,
@@ -14,7 +15,9 @@ import {
 } from "@agestyles/api-client/havana";
 import { Button, useToast } from "@agestyles/ui-native";
 import { checkoutAmounts, checkoutSnapshot } from "../lib/checkout-summary";
+import { keepDeviceOrder } from "../lib/device-orders-store";
 import {
+  isPickupOption,
   onlyChoices,
   optionsFor,
   PICKUP_ADDRESS,
@@ -23,19 +26,23 @@ import {
 } from "../lib/pickup";
 import { shippingPlan, shippingMatches } from "../lib/shipping-plan";
 import { CheckoutSummary } from "../components/checkout/checkout-summary";
+import type { DeliveryDraft, Wanted } from "../lib/delivery-draft";
+import { deliveryDrafts } from "../lib/delivery-draft-store";
 import { DeliveryStep } from "../components/checkout/delivery-step";
 import { PaymentStep } from "../components/checkout/payment-step";
 import { ShippingStep } from "../components/checkout/shipping-step";
 import { Colors } from "../constants/theme";
 import { useCart } from "../context/cart-context";
 import { useCustomer } from "../context/customer-context";
+import { readCartOffers } from "../hooks/use-cart-offers";
 import { useColorScheme } from "../hooks/use-color-scheme";
 import { useResponsive } from "../hooks/use-responsive";
-import { buyerPath, sdk } from "../config";
-import { deliveryErrors, sameContactAddress } from "../lib/delivery-validation";
+import { buyerHref, buyerPath, sdk } from "../config";
+import { deliveryErrors } from "../lib/delivery-validation";
 import { forgetAgentCode } from "../lib/agent-code";
 import { fieldsFromSaved, isSaved, useSavedAddresses, type AddressFields } from "../lib/addresses";
 import { orderErrorMessage } from "../lib/cart-error";
+import { cartProblems, problemMessage } from "../lib/cart-stock";
 import { placeOrder, UnconfirmedOrderError } from "../lib/place-order";
 import { pendingOrders } from "../lib/pending-order-store";
 import { rememberPurchaseCart } from "../components/store-payment-details";
@@ -79,10 +86,14 @@ export default function CheckoutScreen() {
   );
   const [loading, setLoading] = useState(false);
   // How the order is received is asked first: picking it up needs no address (AG-210).
-  const [choices, setChoices] = useState<Receive[]>(["delivery"]);
-  const [wanted, setWanted] = useState<Receive>("delivery");
-  const receive = choices.includes(wanted) ? wanted : choices[0];
-  const pickup = receive === "pickup";
+  const [stores, setStores] = useState<{ id: string; name: string; choices: Receive[] }[]>([]);
+  const [wanted, setWanted] = useState<Wanted>({ all: "delivery", byStore: {} });
+  const receiving = stores.map((store) => {
+    const way = wanted.byStore[store.id] ?? wanted.all;
+    return { ...store, receive: store.choices.includes(way) ? way : store.choices[0] };
+  });
+  // Only when every store's order is picked up is there no address to ask for.
+  const pickup = receiving.length > 0 && receiving.every((store) => store.receive === "pickup");
 
   // Contact & Address state
   const [email, setEmail] = useState("");
@@ -97,16 +108,7 @@ export default function CheckoutScreen() {
     phone: "",
     location: null,
   });
-  const [useSameForBilling, setUseSameForBilling] = useState(true);
-  const [billingAddress, setBillingAddress] = useState({
-    firstName: "",
-    lastName: "",
-    address: "",
-    city: "",
-    postalCode: "",
-    countryCode: "",
-    phone: "",
-  });
+  const [note, setNote] = useState("");
 
   // Saved addresses of a signed-in customer (AG-46): pick one, or keep a new one.
   const addressBook = useSavedAddresses();
@@ -152,12 +154,57 @@ export default function CheckoutScreen() {
   const [paymentProviders, setPaymentProviders] = useState<HttpTypes.StorePaymentProvider[]>([]);
   const [selectedPaymentProvider, setSelectedPaymentProvider] = useState<string | null>(null);
 
+  // What was written here and not sent yet: kept on the device, for this cart (AG-255).
+  const draft = useRef<DeliveryDraft | null>(null);
+  const [draftRead, setDraftRead] = useState(0);
+  const edited = useRef(false);
+  const edit = () => {
+    edited.current = true;
+  };
+  useEffect(() => {
+    edited.current = false;
+    draft.current = null;
+    if (!cartId) return;
+    let active = true;
+    void deliveryDrafts.read(cartId).then((found) => {
+      if (!active || !found || edited.current) return;
+      draft.current = found;
+      setDraftRead((value) => value + 1);
+    });
+    return () => {
+      active = false;
+    };
+  }, [cartId]);
+  useEffect(() => {
+    if (!edited.current || !cartId) return;
+    const next = { cartId, email, address: shippingAddress, wanted, note };
+    draft.current = next;
+    const timer = setTimeout(() => void deliveryDrafts.save(next), 400);
+    return () => clearTimeout(timer);
+  }, [cartId, email, shippingAddress, wanted, note]);
+
+  // Leaving right after typing must not lose the last words; after buying there is nothing to keep.
+  useEffect(
+    () => () => {
+      if (edited.current && draft.current) void deliveryDrafts.save(draft.current);
+    },
+    [],
+  );
+
   // Sync form state with cart values (handles both prepopulation and reset)
   useEffect(() => {
+    if (cart && draft.current?.cartId === cart.id) {
+      setEmail(draft.current.email);
+      setShippingAddress(draft.current.address);
+      setWanted(draft.current.wanted);
+      setNote(draft.current.note);
+      return;
+    }
     // Populate form with existing cart data or reset to empty values
     setEmail(cart?.email || "");
+    setNote(typeof cart?.metadata?.delivery_note === "string" ? cart.metadata.delivery_note : "");
     const pickedUp = cart?.shipping_address?.address_1 === PICKUP_ADDRESS;
-    if (pickedUp) setWanted("pickup");
+    if (pickedUp) setWanted({ all: "pickup", byStore: {} });
     const pin = submittedPin.current;
     const savedPoint =
       pin &&
@@ -180,28 +227,13 @@ export default function CheckoutScreen() {
           : validPoint(cart?.shipping_address?.metadata?.location),
     });
 
-    // Billing address - check if different from shipping
-    const hasDifferentBilling =
-      cart?.billing_address && !sameContactAddress(cart.billing_address, cart.shipping_address);
-
-    setUseSameForBilling(!hasDifferentBilling);
-    setBillingAddress({
-      firstName: cart?.billing_address?.first_name || "",
-      lastName: cart?.billing_address?.last_name || "",
-      address: cart?.billing_address?.address_1 || "",
-      city: cart?.billing_address?.city || "",
-      postalCode: cart?.billing_address?.postal_code || "",
-      countryCode: cart?.billing_address?.country_code || HAVANA_COUNTRY_CODE,
-      phone: cart?.billing_address?.phone || "",
-    });
-
     // Reset selections when cart is null
     if (!cart) {
       setSelectedShipping({});
       setSelectedPaymentProvider(null);
       setCurrentStep("delivery");
     }
-  }, [cart]);
+  }, [cart, draftRead]);
 
   // Runs again after a cart reload, which resets the form, so the customer's name stays.
   useEffect(() => {
@@ -212,7 +244,7 @@ export default function CheckoutScreen() {
       firstName: current.firstName || customer.first_name || "",
       lastName: current.lastName || customer.last_name || "",
     }));
-  }, [customer, cart]);
+  }, [customer, cart, draftRead]);
 
   const fetchShippingOptions = useCallback(async () => {
     if (!cartId || submittingShipping.current) return;
@@ -261,7 +293,16 @@ export default function CheckoutScreen() {
     let active = true;
     void listShippingOptions(sdk.client, cartId)
       .then(({ shipping_options, required_seller_ids }) => {
-        if (active) setChoices(receiveChoices(required_seller_ids, shipping_options));
+        if (!active) return;
+        setStores(
+          Object.entries(receiveChoices(required_seller_ids, shipping_options)).map(
+            ([id, choices]) => ({
+              id,
+              choices,
+              name: shipping_options[id]?.[0]?.seller?.name ?? "Tienda",
+            }),
+          ),
+        );
       })
       .catch(() => undefined);
     return () => {
@@ -269,7 +310,10 @@ export default function CheckoutScreen() {
     };
   }, [cartId, itemsKey]);
 
-  const offered = optionsFor(receive, shippingOptions);
+  const offered = optionsFor(
+    Object.fromEntries(receiving.map(({ id, receive }) => [id, receive])),
+    shippingOptions,
+  );
   const offeredKey = JSON.stringify(onlyChoices(offered));
   // Where a store has a single way that fits, it is already chosen.
   useEffect(() => {
@@ -330,16 +374,9 @@ export default function CheckoutScreen() {
         : { ...fieldsFromSaved(main), countryCode: main.country_code || current.countryCode },
     );
     setEmail((current) => current || customer?.email || "");
-  }, [addressBook.addresses, customer?.email, cart]);
+  }, [addressBook.addresses, customer?.email, cart, draftRead]);
 
-  const validation = deliveryErrors(
-    email,
-    shippingAddress,
-    billingAddress,
-    useSameForBilling,
-    findMunicipality,
-    pickup,
-  );
+  const validation = deliveryErrors(email, shippingAddress, findMunicipality, pickup);
 
   const handleDeliveryNext = async () => {
     if (submittingDelivery.current || loading) return;
@@ -366,24 +403,12 @@ export default function CheckoutScreen() {
         metadata: { location: pickup ? null : (shippingAddress.location ?? null) },
       };
 
-      const billingAddressData =
-        useSameForBilling || pickup
-          ? shippingAddressData
-          : {
-              first_name: billingAddress.firstName,
-              last_name: billingAddress.lastName,
-              address_1: billingAddress.address,
-              city: billingAddress.city,
-              postal_code: billingAddress.postalCode,
-              country_code: billingAddress.countryCode || HAVANA_COUNTRY_CODE,
-              province: HAVANA_PROVINCE,
-              phone: billingAddress.phone,
-            };
-
       await sdk.store.cart.update(cart.id, {
         email: email.trim(),
         shipping_address: shippingAddressData,
-        billing_address: billingAddressData,
+        billing_address: shippingAddressData,
+        // It goes with the cart to each store's order; «» takes out one written before.
+        metadata: { delivery_note: note.trim() },
       });
 
       submittedPin.current = { cartId: cart.id, address: shippingAddress };
@@ -523,13 +548,29 @@ export default function CheckoutScreen() {
       }
 
       confirmed = true;
+      edited.current = false;
+      const bought = {
+        total: Number(fresh.total),
+        currency: fresh.currency_code,
+        pickup,
+        email: fresh.email ?? null,
+        pickups: Object.entries(offered).flatMap(([sellerId, options]) =>
+          options.some(
+            (option) => option.id === selectedShipping[sellerId] && isPickupOption(option),
+          )
+            ? [sellerId]
+            : [],
+        ),
+      };
       rememberPurchase(
         result.order_group.id,
         result.order_group.orders.length,
         customer?.id ?? null,
         result.order_group.orders,
-        { total: Number(fresh.total), currency: fresh.currency_code, pickup },
+        bought,
       );
+      // Without an account this device is the only place where the purchase can be found again.
+      if (!customer) void keepDeviceOrder(result.order_group, bought);
       rememberPurchaseCart(result.order_group.id, cart.id);
       await rememberOrderWhatsAppLinks(
         sdk.client,
@@ -560,6 +601,16 @@ export default function CheckoutScreen() {
       if (!unconfirmed) await pendingOrders.forget(cart.id);
       // A price may have changed (AG-225): the summary shows the new one before trying again.
       void refreshCart().catch(() => undefined);
+      const lines = cart.items ?? [];
+      const problem = isNetworkError(err)
+        ? null
+        : problemMessage(lines, cartProblems(lines, await readCartOffers(cart)));
+      if (problem) {
+        // The cart marks the product and lets it be taken out (AG-255).
+        toast.show(`No se hizo el pedido. ${problem}`, "error");
+        router.navigate(buyerHref("/(drawer)/(tabs)/(cart)"));
+        return;
+      }
       toast.show(orderErrorMessage(err), "error");
     } finally {
       pendingOrders.setPlacing(false);
@@ -655,34 +706,42 @@ export default function CheckoutScreen() {
               validationAttempt={deliveryValidationAttempt}
               email={email}
               shippingAddress={shippingAddress}
-              billingAddress={billingAddress}
-              useSameForBilling={useSameForBilling}
               loading={loading}
-              onEmailChange={setEmail}
-              onShippingAddressChange={(field, value) =>
-                setShippingAddress((prev) => ({ ...prev, [field]: value }))
-              }
-              onShippingLocationChange={(location) =>
-                setShippingAddress((prev) => ({ ...prev, location }))
-              }
-              onBillingAddressChange={(field, value) =>
-                setBillingAddress((prev) => ({ ...prev, [field]: value }))
-              }
-              onUseSameForBillingChange={setUseSameForBilling}
+              onEmailChange={(value) => {
+                edit();
+                setEmail(value);
+              }}
+              onShippingAddressChange={(field, value) => {
+                edit();
+                setShippingAddress((prev) => ({ ...prev, [field]: value }));
+              }}
+              onShippingLocationChange={(location) => {
+                edit();
+                setShippingAddress((prev) => ({ ...prev, location }));
+              }}
               onNext={handleDeliveryNext}
               savedAddresses={addressBook.addresses}
-              onUseSavedAddress={(saved) =>
+              onUseSavedAddress={(saved) => {
+                edit();
                 setShippingAddress((current) => ({
                   ...fieldsFromSaved(saved),
                   countryCode: saved.country_code || current.countryCode,
-                }))
-              }
+                }));
+              }}
               canSaveAddress={canSaveAddress && !pickup}
-              receive={receive}
-              receiveChoices={choices}
-              onReceiveChange={(next) => {
-                setWanted(next);
+              stores={receiving}
+              onReceiveChange={(storeId, way) => {
+                edit();
+                setWanted((current) => ({
+                  ...current,
+                  byStore: { ...current.byStore, [storeId]: way },
+                }));
                 setSelectedShipping({});
+              }}
+              note={note}
+              onNoteChange={(value) => {
+                edit();
+                setNote(value);
               }}
               saveAddress={saveAddress}
               onSaveAddressChange={setSaveAddress}

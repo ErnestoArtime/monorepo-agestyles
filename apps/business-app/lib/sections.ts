@@ -63,7 +63,7 @@ export function storeSections(member: Member | null, commissions: boolean): Sect
           label: "Pedidos",
           icon: "list",
           href: "/(tabs)/orders",
-          match: at("/orders", "/agent-sale", "/pending-sales"),
+          match: at("/orders", "/agent-sale", "/manual-sale", "/pending-sales"),
         }),
         ...when(products, {
           label: "Productos",

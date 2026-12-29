@@ -5,8 +5,9 @@ import test from "node:test";
 const hooks = registerHooks({
   resolve(name, context, next) {
     return next(
-      /\/(vendor-commissions|notifications|vendor-inventory-movements)$/.test(name) &&
-        name.startsWith(".")
+      /\/(vendor-commissions|notifications|vendor-inventory-movements|agent-payments|product-ownership)$/.test(
+        name,
+      ) && name.startsWith(".")
         ? name + ".ts"
         : name,
       context,
@@ -44,6 +45,7 @@ function fixture(owner = true) {
     listSalesAgents: () => [{ id: "me", seller_id: "shop", member_id: "member" }],
     listCommissionEntries: () => [{ kind: "earned", amount: 25 }],
     listCommissionRules: () => [],
+    listAuthIdentities: () => [],
     listAgentSales: () => [],
     listCommissionWithdrawals: (filters) => matches(filters),
     listAndCountCommissionWithdrawals: (filters, { take, skip }) => {

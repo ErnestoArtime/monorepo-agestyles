@@ -6,6 +6,8 @@ import { formatPrice } from "../../lib/format-price";
 import { Icon } from "@agestyles/icons";
 import { DELIVERY_UNAVAILABLE_LABEL } from "@agestyles/api-client/delivery";
 import type { ShippingOptions } from "@agestyles/api-client/store";
+import { isPickupOption } from "../../lib/pickup";
+import { PickupPlace } from "../pickup-place";
 import { shippingOptionAvailable } from "../../lib/shipping-plan";
 import React from "react";
 import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from "react-native";
@@ -129,6 +131,13 @@ export function ShippingStep({
                     </TouchableOpacity>
                   );
                 })}
+                {options.some(
+                  (option) => option.id === selectedShipping[sellerId] && isPickupOption(option),
+                ) ? (
+                  <View style={styles.place}>
+                    <PickupPlace sellerId={sellerId} />
+                  </View>
+                ) : null}
               </View>
             ))
           )}
@@ -190,6 +199,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     marginBottom: 12,
   },
+  place: { marginBottom: 16 },
   optionInfo: {
     flex: 1,
   },

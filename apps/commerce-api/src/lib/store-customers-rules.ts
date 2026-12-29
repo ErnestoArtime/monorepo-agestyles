@@ -43,6 +43,25 @@ export function parseNewCustomer(body: unknown) {
   return { name, key, note: parseNote(raw.note) };
 }
 
+/** What the store may correct of somebody it added by hand; what is not sent stays (AG-252). */
+export function parseCustomerEdit(body: unknown, current: { name: string | null; key: string }) {
+  const raw = (body && typeof body === "object" ? body : {}) as Record<string, unknown>;
+  const { name, key } = parseNewCustomer({
+    name: raw.name ?? current.name,
+    phone: raw.phone ?? current.key,
+  });
+  return { name, key };
+}
+
+/** The buyer of a manual sale: somebody of the list by `key`, or a new name and phone. */
+export function parseSaleCustomer(value: unknown): { key: string; name?: string } | null {
+  if (value === undefined || value === null) return null;
+  const { key } = value as { key?: unknown };
+  if (isBuyerKey(key)) return { key };
+  const { name, key: phone } = parseNewCustomer(value);
+  return { key: phone, name };
+}
+
 export type CustomerListQuery = {
   q: string;
   digits: string;
@@ -76,6 +95,8 @@ export type StoreCustomer = {
   currency_code: string;
   last_order_at: string | null;
   note: string | null;
+  /** The store wrote it down, so it can correct or delete it (AG-252). */
+  by_hand: boolean;
 };
 
 function csvCell(value: string) {

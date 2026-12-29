@@ -105,6 +105,25 @@ export function listStoreOffers(
   });
 }
 
+/** Offers by id with their store and units left. One that is not on sale any more is left out. */
+export async function listOffersById(
+  client: StoreClient,
+  ids: string[],
+  regionId: string,
+): Promise<Map<string, StoreOffer>> {
+  const wanted = [...new Set(ids)];
+  if (!wanted.length) return new Map();
+  const { offers } = await client.fetch<StoreOfferList>("/store/offers", {
+    query: {
+      id: wanted,
+      region_id: regionId,
+      fields: "+in_stock,+inventory_quantity,*seller",
+      limit: wanted.length,
+    },
+  });
+  return new Map(offers.map((offer) => [offer.id, offer]));
+}
+
 /**
  * @deprecated Use `listProductOffers` from `@agestyles/api-client/offers`.
  * Kept temporarily for callers that still consume the raw `Offer` shape.

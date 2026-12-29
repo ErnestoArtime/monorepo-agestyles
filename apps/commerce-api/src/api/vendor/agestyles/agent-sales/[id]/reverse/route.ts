@@ -12,7 +12,7 @@ import {
 /**
  * The owner or administration reverses a sale of the store (a return, a mistake): the
  * commission it earned is debited from the agent's balance with `reversed` entries.
- * Stock is not changed; returned goods are registered as an «alta» in Movimientos.
+ * Stock is not changed: a manual sale gives its units back in `manual-sales/:id/cancel`.
  */
 export async function POST(req: CommissionRequest, res: MedusaResponse) {
   const actor = await resolveCommissionActor(req);
@@ -29,6 +29,7 @@ export async function POST(req: CommissionRequest, res: MedusaResponse) {
   }
   const result = await reverseAgentSale(req.scope, sale.id, {
     note: parseReversalNote(req.body) ?? "anulada por la tienda",
+    by: actor.memberId,
   });
   res.json({ agent_sale: result?.sale ?? null, reversed: result?.reversed ?? 0 });
 }

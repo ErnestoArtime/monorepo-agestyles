@@ -1,5 +1,6 @@
 import { unregisterThisDevice } from "@agestyles/features-notifications";
 import { notificationsFetcher } from "../lib/notifications-fetcher";
+import { redeemGuestLink } from "../lib/guest-link";
 import { sdk } from "../config";
 import type { HttpTypes } from "@medusajs/types";
 import React, {
@@ -11,8 +12,7 @@ import React, {
   useRef,
   useState,
 } from "react";
-import { AppState } from "react-native";
-import { keepTrying } from "@agestyles/api-client/keep-trying";
+import { useKeepTrying } from "../hooks/use-keep-trying";
 import { useToast } from "@agestyles/ui-native";
 import { forgetCartOf, useCart } from "./cart-context";
 import { forgetFavorites, useFavorites } from "./favorites-context";
@@ -49,12 +49,22 @@ export function CustomerProvider({ children }: { children: ReactNode }) {
   const transferInFlight = useRef(false);
   const { cart, transferCart, clearCart, keepCartFor, resumeCartOf } = useCart();
 
+  /** Purchases without account whose email link was opened here: before showing any list of them. */
+  const linkPurchases = useCallback(
+    async (email: string) => {
+      const result = await redeemGuestLink(email);
+      if (result) toast.show(result.message, result.ok ? "success" : "error");
+    },
+    [toast],
+  );
+
   /** True when the server answered, whatever it said about the session. */
   const restore = useCallback(async () => {
     // Without a saved session there is nobody to ask for (AG-159).
     const token = await sdk.client.getToken();
     try {
       const saved = token ? (await sdk.store.customer.retrieve()).customer : null;
+      if (saved) await linkPurchases(saved.email);
       // Someone may have signed in or out while the answer was on its way.
       if ((await sdk.client.getToken()) === token) setCustomer(saved);
       setUnreachable(false);
@@ -74,7 +84,7 @@ export function CustomerProvider({ children }: { children: ReactNode }) {
       setUnreachable(false);
       return true;
     }
-  }, [toast]);
+  }, [linkPurchases, toast]);
 
   useEffect(() => {
     void restore()
@@ -83,17 +93,7 @@ export function CustomerProvider({ children }: { children: ReactNode }) {
   }, [restore]);
 
   // It recovers by itself when the connection is back or the app is opened again.
-  useEffect(() => {
-    if (!unreachable) return;
-    const stop = keepTrying(restore);
-    const opened = AppState.addEventListener("change", (state) => {
-      if (state === "active") void restore();
-    });
-    return () => {
-      stop();
-      opened.remove();
-    };
-  }, [restore, unreachable]);
+  useKeepTrying(unreachable, restore);
 
   const { ready: favoritesReady, setOwner } = useFavorites();
   useEffect(() => {
@@ -155,10 +155,11 @@ export function CustomerProvider({ children }: { children: ReactNode }) {
         await linkCurrentCart().catch((error) => {
           console.warn("Could not link the cart to the customer account:", error);
         });
+      await linkPurchases(currentCustomer.email);
       setCustomer(currentCustomer);
       setUnreachable(false);
     },
-    [linkCurrentCart, resumeCartOf],
+    [linkCurrentCart, linkPurchases, resumeCartOf],
   );
 
   const register = useCallback(
@@ -192,10 +193,11 @@ export function CustomerProvider({ children }: { children: ReactNode }) {
       await linkCurrentCart().catch((error) => {
         console.warn("Could not link the cart to the customer account:", error);
       });
+      await linkPurchases(currentCustomer.email);
       setCustomer(currentCustomer);
       setUnreachable(false);
     },
-    [linkCurrentCart],
+    [linkCurrentCart, linkPurchases],
   );
 
   const logout = useCallback(async () => {

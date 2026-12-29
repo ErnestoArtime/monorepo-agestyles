@@ -5,15 +5,18 @@ import { appliedCouponCode } from "../../../../lib/checkout-summary";
 import { CartCoupon } from "../../../../components/cart-coupon";
 import { Loading } from "../../../../components/loading";
 import { useCart } from "../../../../context/cart-context";
+import { useCartOffers } from "../../../../hooks/use-cart-offers";
 import { useOfferDiscounts } from "../../../../hooks/use-offer-discounts";
 import { lineDiscount } from "../../../../lib/line-discount";
+import { cartProblems, linesByStore, problemMessage } from "../../../../lib/cart-stock";
+import { StoreLink } from "../../../../components/product-extras";
 import { useCurrency } from "../../../../hooks/use-currency";
-import { formatPrice } from "../../../../lib/format-price";
+import { formatPrice, lineAmount } from "../../../../lib/format-price";
 import { rateSourceLine } from "@agestyles/api-client/exchange-rate";
 import { Icon } from "@agestyles/icons";
-import { Button, KeyValueRow, useUiTheme } from "@agestyles/ui-native";
+import { Button, KeyValueRow, useToast, useUiTheme } from "@agestyles/ui-native";
 import { RateInfo } from "../../../../components/rate-info";
-import { useRouter } from "expo-router";
+import { useFocusEffect, useRouter } from "expo-router";
 import React from "react";
 import { FlatList, StyleSheet, Text, useWindowDimensions, View } from "react-native";
 import { buyerHref } from "../../../../config";
@@ -39,6 +42,11 @@ export default function CartScreen() {
   const money = useCurrency();
   const discounts = useOfferDiscounts(cart?.items);
   const [couponBusy, setCouponBusy] = React.useState(false);
+  const toast = useToast();
+  const { offers, check } = useCartOffers(cart);
+  const [checking, setChecking] = React.useState(false);
+  // Someone else may have bought the last one while the cart was not on screen.
+  useFocusEffect(React.useCallback(() => void check(), [check]));
 
   if (loading && !cart) return <Loading message="Cargando carrito…" />;
 
@@ -72,6 +80,7 @@ export default function CartScreen() {
 
   // Little room (a small phone, large text, the keyboard open): the coupon and the breakdown go
   // with the products, and only the total and the buttons stay fixed.
+  const items = cart.items;
   const tight = !isWideWeb && height / fontScale < 640;
   const currency = cart.currency_code;
   // The cart can mix stores with different rates: here the platform's rate is a reference; the
@@ -87,6 +96,21 @@ export default function CartScreen() {
       : null;
   const appliedCoupon = appliedCouponCode(cart.promotions);
   const units = cart.items.reduce((sum, item) => sum + item.quantity, 0);
+
+  const problems = cartProblems(cart.items, offers);
+  const stores = linesByStore(cart.items, offers);
+  const headings = new Map(stores.map((group) => [group.lines[0].id, group]));
+
+  const pay = async () => {
+    setChecking(true);
+    try {
+      const problem = problemMessage(items, cartProblems(items, await check()));
+      if (problem) toast.show(problem, "error");
+      else router.push(buyerHref("/checkout"));
+    } finally {
+      setChecking(false);
+    }
+  };
 
   const breakdown = (
     <>
@@ -105,7 +129,7 @@ export default function CartScreen() {
     <View style={[styles.screen, isWideWeb && styles.screenWide, { backgroundColor: canvas }]}>
       <FlatList
         style={isWideWeb ? styles.listWide : undefined}
-        data={cart.items}
+        data={stores.flatMap((group) => group.lines)}
         keyExtractor={(item) => item.id}
         contentContainerStyle={styles.list}
         ListHeaderComponent={
@@ -114,32 +138,72 @@ export default function CartScreen() {
             <Text
               style={{ color: color.text, fontSize: 17, fontWeight: "700" }}
             >{`${units} ${units === 1 ? "artículo" : "artículos"}`}</Text>
+            {stores.length > 1 ? (
+              <Text style={{ flex: 1, textAlign: "right", color: color.muted, fontSize: 13 }}>
+                Cada tienda cobra su entrega
+              </Text>
+            ) : null}
           </View>
         }
         ListFooterComponent={tight ? <View style={styles.breakdown}>{breakdown}</View> : null}
         renderItem={({ item }) => {
           const id = item.product_id ?? item.variant?.product_id ?? item.variant?.product?.id;
           const offer = item.metadata?.offer_id;
+          const group = headings.get(item.id);
+          const categories = (item.product?.categories ?? []).map((category) => category.id);
           return (
-            <CartItem
-              item={item}
-              discount={lineDiscount(item, discounts)}
-              onOpen={
-                id
-                  ? () =>
-                      setDetail({
-                        id,
-                        variant: item.variant_id ?? item.variant?.id,
-                        offer: typeof offer === "string" ? offer : undefined,
-                      })
-                  : undefined
-              }
-              currencyCode={currency}
-              onUpdateQuantity={(quantity) =>
-                updateItemQuantity(item.id, quantity).catch(() => undefined)
-              }
-              onRemove={() => void removeItem(item.id).catch(() => undefined)}
-            />
+            <>
+              {group?.store ? (
+                <View style={styles.store}>
+                  <View style={styles.storeName}>
+                    <StoreLink seller={group.store} fromQuickView />
+                  </View>
+                  {stores.length > 1 ? (
+                    <Text style={[styles.storeTotal, { color: color.text }]}>
+                      {formatPrice(
+                        group.lines.reduce((sum, line) => sum + (lineAmount(line) ?? 0), 0),
+                        currency,
+                      )}
+                    </Text>
+                  ) : null}
+                </View>
+              ) : null}
+              <CartItem
+                item={item}
+                problem={problems.get(item.id)}
+                onSimilar={
+                  categories.length
+                    ? () =>
+                        router.navigate(
+                          buyerHref({
+                            pathname: "/(drawer)/(tabs)/(home)",
+                            params: {
+                              filtro: "categoria",
+                              nombre: "Parecidos",
+                              ids: categories.join(","),
+                            },
+                          }),
+                        )
+                    : undefined
+                }
+                discount={lineDiscount(item, discounts)}
+                onOpen={
+                  id
+                    ? () =>
+                        setDetail({
+                          id,
+                          variant: item.variant_id ?? item.variant?.id,
+                          offer: typeof offer === "string" ? offer : undefined,
+                        })
+                    : undefined
+                }
+                currencyCode={currency}
+                onUpdateQuantity={(quantity) =>
+                  updateItemQuantity(item.id, quantity).catch(() => undefined)
+                }
+                onRemove={() => void removeItem(item.id).catch(() => undefined)}
+              />
+            </>
           );
         }}
       />
@@ -186,8 +250,8 @@ export default function CartScreen() {
           <Button
             title="Ir a pagar"
             disabled={couponBusy}
-            onPress={() => router.push(buyerHref("/checkout"))}
-            loading={loading}
+            onPress={() => void pay()}
+            loading={loading || checking}
             style={styles.action}
           />
         </View>
@@ -229,6 +293,15 @@ const styles = StyleSheet.create({
   breakdown: { gap: 2, paddingTop: 6 },
   listHeading: { flexDirection: "row", gap: 8, alignItems: "center", marginBottom: 12 },
   list: { paddingHorizontal: 16, paddingTop: 16, paddingBottom: 24 },
+  store: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+    minHeight: 44,
+    paddingHorizontal: 2,
+  },
+  storeName: { flex: 1 },
+  storeTotal: { fontSize: 15, fontWeight: "700", fontVariant: ["tabular-nums"] },
   footer: {
     paddingHorizontal: 16,
     paddingTop: 12,
