@@ -3,17 +3,29 @@ import {
   ApplicationMethodType,
   ContainerRegistrationKeys,
   MedusaError,
+  Modules,
   PromotionActions,
   PromotionStatus,
   PromotionType,
   RuleType,
 } from "@medusajs/framework/utils";
-import { batchPromotionRulesWorkflow, updatePromotionsWorkflow } from "@medusajs/medusa/core-flows";
+import {
+  batchPromotionRulesWorkflow,
+  deletePromotionsWorkflow,
+  updatePromotionsWorkflow,
+} from "@medusajs/medusa/core-flows";
 import {
   createSellerPromotionsWorkflow,
   updateCartSellerPromotionsWorkflow,
   updateSellersWorkflow,
 } from "@mercurjs/core/workflows";
+import {
+  editedCoupon,
+  offersInScope,
+  parseCouponScope,
+  type CouponScope,
+  type ScopedOffer,
+} from "./coupon-scope-rules";
 import type { CouponInput, CouponCheck } from "@agestyles/domain/coupons" with {
   "resolution-mode": "import",
 };
@@ -60,10 +72,13 @@ type Graph = {
 const graphOf = (scope: Scope) =>
   scope.resolve(ContainerRegistrationKeys.QUERY) as unknown as Graph;
 
-export type CouponRecord = CouponInput & {
-  promotion_id: string;
-  active: boolean;
-};
+export type CouponRecord = CouponInput &
+  CouponScope & {
+    promotion_id: string;
+    active: boolean;
+    /** Kept for its orders, out of the list of the ones in use (AG-250). */
+    archived?: boolean;
+  };
 
 const invalid = (message: string) => new MedusaError(MedusaError.Types.INVALID_DATA, message);
 
@@ -104,20 +119,56 @@ async function saveRecords(scope: Scope, seller: Row, records: CouponRecord[]) {
 /** The short key that prefixes this store's codes inside Medusa. */
 export const storeKey = (sellerId: string) => sellerId.replace(/^sel_/i, "").slice(-10);
 
-async function sellerOfferIds(scope: Scope, sellerId: string): Promise<string[]> {
+/** The store's offers a coupon discounts: all of them, or those of its products and categories. */
+async function sellerOfferIds(
+  scope: Scope,
+  sellerId: string,
+  limits: CouponScope = {},
+): Promise<string[]> {
   const { data } = await graphOf(scope).graph({
     entity: "offer",
-    fields: ["id"],
+    fields: limits.category_ids?.length
+      ? ["id", "product_id", "product.categories.id", "product.categories.mpath"]
+      : ["id", "product_id"],
     filters: { seller_id: sellerId },
     pagination: { take: 5000 },
   });
-  return data.map((offer) => offer.id as string);
+  return offersInScope(data as ScopedOffer[], limits);
 }
+
+/**
+ * Orders made with each stored code, cancelled ones included. Medusa only counts the uses of the
+ * promotions that have a limit, so the others always said 0.
+ */
+async function ordersWith(scope: Scope, codes: string[]): Promise<Map<string, number>> {
+  if (!codes.length) return new Map();
+  const database = scope.resolve(ContainerRegistrationKeys.PG_CONNECTION) as unknown as {
+    raw(sql: string, bindings: object): Promise<{ rows: { code: string; orders: number }[] }>;
+  };
+  const { rows } = await database.raw(
+    `select a.code, count(distinct i.order_id)::int as orders
+     from order_line_item_adjustment a
+     join order_item i on i.item_id = a.item_id and i.deleted_at is null
+     where a.deleted_at is null and a.code = any(:codes)
+     group by a.code`,
+    { codes },
+  );
+  return new Map(rows.map(({ code, orders }) => [code, Number(orders)]));
+}
+
+/** One change at a time per store: they all live in the same record. */
+const couponLock = <T>(scope: Scope, sellerId: string, job: () => Promise<T>) =>
+  scope
+    .resolve(Modules.LOCKING)
+    .execute(`agestyles-coupons:${sellerId}`, job, { timeout: 15 }) as Promise<T>;
 
 export async function listCoupons(scope: Scope, sellerId: string) {
   const seller = await findSeller(scope, sellerId);
   const records = recordsOf(seller);
+  const { storedCouponCode } = await loadRules();
+  const codeOf = (record: CouponRecord) => storedCouponCode(storeKey(sellerId), record.code);
   const used = new Map<string, number>();
+  const orders = await ordersWith(scope, records.map(codeOf));
   if (records.length) {
     const { data } = await graphOf(scope).graph({
       entity: "promotion",
@@ -126,19 +177,36 @@ export async function listCoupons(scope: Scope, sellerId: string) {
     });
     for (const row of data) used.set(row.id as string, Number(row.used ?? 0));
   }
-  return records.map((record) => ({ ...record, used: used.get(record.promotion_id) ?? 0 }));
+  return records.map((record) => ({
+    ...record,
+    used: Math.max(used.get(record.promotion_id) ?? 0, orders.get(codeOf(record)) ?? 0),
+  }));
 }
 
-export async function createCoupon(scope: Scope, sellerId: string, body: unknown) {
+export const createCoupon = (scope: Scope, sellerId: string, body: unknown) =>
+  couponLock(scope, sellerId, () => create(scope, sellerId, body));
+
+async function create(scope: Scope, sellerId: string, body: unknown) {
   const { parseCouponInput, storedCouponCode } = await loadRules();
   const input = await guard(() => parseCouponInput(body));
   const seller = await findSeller(scope, sellerId);
   const records = recordsOf(seller);
-  if (records.some((record) => record.code === input.code)) {
-    throw invalid("Ya tienes un cupón con ese código.");
+  const same = records.find((record) => record.code === input.code);
+  if (same) {
+    throw invalid(
+      same.archived
+        ? "Ya tienes un cupón archivado con ese código."
+        : "Ya tienes un cupón con ese código.",
+    );
   }
-  const offers = await sellerOfferIds(scope, sellerId);
-  if (!offers.length) throw invalid("Publica al menos un producto antes de crear un cupón.");
+  const limits = parseCouponScope(body);
+  const offers = await sellerOfferIds(scope, sellerId, limits);
+  if (!offers.length)
+    throw invalid(
+      limits.product_ids || limits.category_ids
+        ? "Ninguno de tus productos a la venta entra en ese cupón."
+        : "Publica al menos un producto antes de crear un cupón.",
+    );
 
   const { result } = await createSellerPromotionsWorkflow(scope as MedusaContainer).run({
     input: {
@@ -168,44 +236,118 @@ export async function createCoupon(scope: Scope, sellerId: string, body: unknown
   const promotionId = (result as Row[])[0]!.id as string;
   await saveRecords(scope, seller, [
     ...records,
-    { ...input, promotion_id: promotionId, active: true },
+    { ...input, ...limits, promotion_id: promotionId, active: true },
   ]);
   return listCoupons(scope, sellerId);
 }
 
-export async function setCouponActive(
-  scope: Scope,
-  sellerId: string,
-  code: unknown,
-  active: boolean,
-) {
+async function findRecord(scope: Scope, sellerId: string, code: unknown) {
   const { normalizeCouponCode } = await loadRules();
   const plain = await guard(() => normalizeCouponCode(code));
   const seller = await findSeller(scope, sellerId);
   const records = recordsOf(seller);
   const record = records.find((entry) => entry.code === plain);
   if (!record) throw new MedusaError(MedusaError.Types.NOT_FOUND, "Cupón no encontrado.");
-  await updatePromotionsWorkflow(scope as MedusaContainer).run({
-    input: {
-      promotionsData: [
-        {
-          id: record.promotion_id,
-          status: active ? PromotionStatus.ACTIVE : PromotionStatus.INACTIVE,
-        },
-      ],
-    } as never,
-  });
-  await saveRecords(
-    scope,
-    seller,
-    records.map((entry) => (entry === record ? { ...entry, active } : entry)),
-  );
-  return listCoupons(scope, sellerId);
+  return { seller, records, record };
 }
 
+/** Pauses, resumes, archives or takes out of the archive; an archived one never discounts. */
+export const setCouponState = (
+  scope: Scope,
+  sellerId: string,
+  code: unknown,
+  state: { active: boolean; archived?: boolean },
+) =>
+  couponLock(scope, sellerId, async () => {
+    const { seller, records, record } = await findRecord(scope, sellerId, code);
+    const { archived: was, ...rest } = record;
+    const archived = state.archived ?? was;
+    const active = state.active && !archived;
+    await updatePromotionsWorkflow(scope as MedusaContainer).run({
+      input: {
+        promotionsData: [
+          {
+            id: record.promotion_id,
+            status: active ? PromotionStatus.ACTIVE : PromotionStatus.INACTIVE,
+          },
+        ],
+      } as never,
+    });
+    const next = { ...rest, active, ...(archived ? { archived: true } : {}) };
+    await saveRecords(
+      scope,
+      seller,
+      records.map((entry) => (entry === record ? next : entry)),
+    );
+    return listCoupons(scope, sellerId);
+  });
+
+/** Its code and kind stay; orders already made keep the discount they had (AG-250). */
+export const editCoupon = (scope: Scope, sellerId: string, body: Record<string, unknown>) =>
+  couponLock(scope, sellerId, async () => {
+    const { parseCouponInput } = await loadRules();
+    const { seller, records, record } = await findRecord(scope, sellerId, body.code);
+    const input = await guard(() => parseCouponInput(editedCoupon(record, body)));
+    const limits =
+      "product_ids" in body || "category_ids" in body ? parseCouponScope(body) : record;
+    const offers = await sellerOfferIds(scope, sellerId, limits);
+    if (!offers.length) throw invalid("Ninguno de tus productos a la venta entra en ese cupón.");
+    const used = (await listCoupons(scope, sellerId)).find(
+      ({ code }) => code === record.code,
+    )!.used;
+    if (input.max_uses !== null && input.max_uses < used)
+      throw invalid(`Ya se ha usado ${used} veces: el máximo no puede ser menor.`);
+    await updatePromotionsWorkflow(scope as MedusaContainer).run({
+      input: {
+        promotionsData: [
+          {
+            id: record.promotion_id,
+            limit: input.max_uses,
+            // Medusa starts counting when there is a limit: the uses before it count too.
+            ...(input.max_uses === null ? {} : { used }),
+            application_method: { value: input.value },
+          },
+        ],
+      } as never,
+    });
+    await saveRecords(
+      scope,
+      seller,
+      records.map((entry) =>
+        entry === record
+          ? {
+              ...record,
+              ...input,
+              product_ids: limits.product_ids,
+              category_ids: limits.category_ids,
+            }
+          : entry,
+      ),
+    );
+    return listCoupons(scope, sellerId);
+  });
+
+/** Only one that no order used; any other is archived, because its orders name it. */
+export const deleteCoupon = (scope: Scope, sellerId: string, code: unknown) =>
+  couponLock(scope, sellerId, async () => {
+    const { seller, records, record } = await findRecord(scope, sellerId, code);
+    const listed = await listCoupons(scope, sellerId);
+    if (listed.find((entry) => entry.code === record.code)?.used)
+      throw invalid("Este cupón ya se usó en algún pedido. Archívalo.");
+    // The record first: without it the code stops working even if the rest fails.
+    await saveRecords(
+      scope,
+      seller,
+      records.filter((entry) => entry !== record),
+    );
+    await deletePromotionsWorkflow(scope as MedusaContainer).run({
+      input: { ids: [record.promotion_id] },
+    });
+    return listCoupons(scope, sellerId);
+  });
+
 /** Keeps the promotion's product rule equal to the store's current offers. */
-async function syncScope(scope: Scope, sellerId: string, promotionId: string) {
-  const offers = await sellerOfferIds(scope, sellerId);
+async function syncScope(scope: Scope, promotionId: string, offers: string[]) {
   const { data } = await graphOf(scope).graph({
     entity: "promotion",
     fields: [
@@ -240,7 +382,7 @@ type CouponCart = {
   items?: {
     quantity: number;
     unit_price: number;
-    offer?: { seller_id?: string } | null;
+    offer?: { id?: string; seller_id?: string } | null;
     adjustments?: { code?: string | null; promotion_id?: string | null }[];
   }[];
 };
@@ -256,6 +398,7 @@ async function readCart(scope: Scope, cartId: string, actorId: string | null) {
       "email",
       "items.quantity",
       "items.unit_price",
+      "items.offer.id",
       "items.offer.seller_id",
       "promotions.id",
       "promotions.code",
@@ -370,7 +513,11 @@ export async function applyCoupon(
     const stored = storedCouponCode(storeKey(sellerId), code);
     const problem = await couponProblem(scope, cart, sellerId, record, stored);
     if (problem) throw invalid(problem);
-    await syncScope(scope, sellerId, record.promotion_id);
+    const offers = await sellerOfferIds(scope, sellerId, record);
+    const limited = record.product_ids || record.category_ids;
+    if (limited && !(cart.items ?? []).some(({ offer }) => offer?.id && offers.includes(offer.id)))
+      throw invalid("Ese cupón solo vale para algunos productos, y ninguno está en tu carrito.");
+    await syncScope(scope, record.promotion_id, offers);
     await updateCartSellerPromotionsWorkflow(scope as MedusaContainer).run({
       input: {
         cart_id: input.cart_id,

@@ -3,7 +3,9 @@ import type { BadgeTone } from "@agestyles/ui-native";
 type OrderItem = {
   id: string;
   title?: string;
-  variant_title?: string;
+  variant_title?: string | null;
+  variant_sku?: string | null;
+  thumbnail?: string | null;
   quantity: number;
   unit_price?: number;
   total?: number;
@@ -29,9 +31,25 @@ type Address = {
   city?: string;
   province?: string;
   postal_code?: string;
+  /** `location`: the point the buyer marked on the map. */
+  metadata?: { location?: { lat?: number; lng?: number } | null } | null;
 };
 
 export type PaymentProof = "pending" | "verified" | "rejected";
+
+/** What the buyer declared, to look for it in the store's account (AG-251). */
+export type OrderProof = {
+  id: string;
+  amount: number;
+  currency_code: string;
+  method: string;
+  reference: string;
+  notes?: string | null;
+  receipt_url?: string | null;
+  has_receipt_image?: boolean;
+  sent_at?: string;
+};
+type Decision = { by: string; reason?: string | null; at: string };
 
 export type BusinessOrder = {
   id: string;
@@ -43,6 +61,13 @@ export type BusinessOrder = {
   proofUnavailable?: boolean;
   /** The store recorded the payment itself (AG-208): who, how and when. */
   collected?: { by: string; method: string; at: string };
+  payment?: OrderProof;
+  rejected?: Decision;
+  /** A payment that was recorded and then undone. */
+  voided?: Decision;
+  /** Only in the store's list, which has no address. */
+  buyer_name?: string | null;
+  metadata?: Record<string, unknown> | null;
   fulfillment_status?: string;
   created_at?: string;
   currency_code?: string;
@@ -89,7 +114,10 @@ export const ORDER_DETAIL_FIELDS = [
   "shipping_total",
   "tax_total",
   "discount_total",
+  "metadata",
   "items.title",
+  "items.variant_sku",
+  "items.thumbnail",
   "items.variant_title",
   "items.unit_price",
   "items.total",
@@ -102,6 +130,7 @@ export const ORDER_DETAIL_FIELDS = [
   "shipping_address.city",
   "shipping_address.province",
   "shipping_address.postal_code",
+  "shipping_address.metadata",
 ].join(",");
 
 /** The buyer comes for it: nothing is sent, so «envío» and «despachado» would confuse (AG-203). */
@@ -254,3 +283,161 @@ export function orderPaymentStatus(status?: string, proof?: PaymentProof, orderS
 export function orderTitle(order: Pick<BusinessOrder, "display_id" | "id">) {
   return `Pedido #${order.display_id ?? order.id.slice(-6)}`;
 }
+
+export const buyerName = (order: BusinessOrder) =>
+  order.buyer_name ||
+  [order.shipping_address?.first_name, order.shipping_address?.last_name]
+    .filter(Boolean)
+    .join(" ") ||
+  null;
+
+const itemName = (item: OrderItem) =>
+  [item.title ?? "Artículo", /^default/i.test(item.variant_title ?? "") ? "" : item.variant_title]
+    .filter(Boolean)
+    .join(" ");
+
+/** «2 × Guayabera L · 1 × Gorra y 3 más». */
+export function itemsLine(order: BusinessOrder, shown = 2) {
+  const items = (order.items ?? []).filter((item) => item.title);
+  const names = items.slice(0, shown).map((item) => `${item.quantity} × ${itemName(item)}`);
+  return names.length
+    ? names.join(" · ") + (items.length > shown ? ` y ${items.length - shown} más` : "")
+    : null;
+}
+
+/** The pesos the buyer agreed to pay, fixed when they chose CUP (AG-78). */
+export function agreedCup(order: BusinessOrder) {
+  const raw = order.metadata?.agestyles_settlement as
+    { currency?: string; amount?: number; rate?: number; valid_until?: string } | undefined;
+  const amount = Number(raw?.amount);
+  if (raw?.currency !== "cup" || !(amount > 0)) return null;
+  return { amount, rate: Number(raw.rate), until: raw.valid_until ?? null };
+}
+
+/** What has to be received: the pesos agreed, or the total of the order. */
+export function amountDue(order: BusinessOrder) {
+  const cup = agreedCup(order);
+  return cup
+    ? { amount: cup.amount, currency: "cup" }
+    : { amount: Number(order.total ?? 0), currency: order.currency_code ?? "usd" };
+}
+
+/** What the buyer wrote for the delivery. */
+export function deliveryNote(order: BusinessOrder) {
+  const note = order.metadata?.delivery_note;
+  return typeof note === "string" && note.trim() ? note.trim().slice(0, 300) : null;
+}
+
+const CANCELED_BY: Record<string, string> = {
+  customer: "Lo canceló el comprador",
+  store: "Lo canceló la tienda",
+  marketplace: "Lo canceló la administración de AgeStyles",
+};
+export function cancellation(order: BusinessOrder) {
+  const said = order.metadata?.agestyles_cancellation as
+    { reason?: string; by?: string } | undefined;
+  return order.status === "canceled" && said?.reason
+    ? { title: CANCELED_BY[said.by ?? ""] ?? "Motivo de la cancelación", reason: said.reason }
+    : null;
+}
+
+export function orderAddress(order: BusinessOrder) {
+  const address = order.shipping_address;
+  return [
+    address?.address_1,
+    address?.address_2,
+    address?.city,
+    address?.province,
+    address?.postal_code,
+  ]
+    .filter(Boolean)
+    .join(", ");
+}
+
+/** The point marked on the map, or the written address when there is none. */
+export function orderMapUrl(order: BusinessOrder) {
+  if (isPickup(order)) return null;
+  const point = order.shipping_address?.metadata?.location;
+  const lat = Number(point?.lat);
+  const lng = Number(point?.lng);
+  const marked =
+    point?.lat != null && point.lng != null && Math.abs(lat) <= 90 && Math.abs(lng) <= 180;
+  const where = marked ? `${lat},${lng}` : orderAddress(order);
+  return where
+    ? {
+        url: `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(where)}`,
+        marked,
+      }
+    : null;
+}
+
+type Money = (amount: number, currency?: string) => string;
+
+/** What to send to the buyer or keep: plain text for WhatsApp. */
+export function orderSummaryText(order: BusinessOrder, store: string | undefined, money: Money) {
+  const cup = agreedCup(order);
+  const payment = orderPaymentStatus(order.payment_status, order.proof, order.status);
+  return [
+    `${orderTitle(order)}${store ? ` · ${store}` : ""}`,
+    "",
+    ...(order.items ?? []).map(
+      (item) =>
+        `${item.quantity} × ${itemName(item)}${item.total == null ? "" : ` · ${money(item.total, order.currency_code)}`}`,
+    ),
+    "",
+    Number(order.shipping_total) > 0
+      ? `Envío: ${money(Number(order.shipping_total), order.currency_code)}`
+      : null,
+    `Total: ${money(Number(order.total ?? 0), order.currency_code)}`,
+    cup ? `A pagar en CUP: ${money(cup.amount, "cup")}` : null,
+    `Pago: ${payment.label}`,
+    `Entrega: ${orderDeliveryStatus(order).label}`,
+  ]
+    .filter((line) => line !== null)
+    .join("\n");
+}
+
+/** What whoever takes the order needs, and nothing about how it was paid but what to collect. */
+export function courierText(order: BusinessOrder, money: Money) {
+  const map = orderMapUrl(order);
+  const due = amountDue(order);
+  const note = deliveryNote(order);
+  return [
+    orderTitle(order),
+    itemsLine(order, 20),
+    "",
+    buyerName(order),
+    order.shipping_address?.phone ? `Teléfono: ${order.shipping_address.phone}` : null,
+    orderAddress(order) || null,
+    note ? `Nota: ${note}` : null,
+    map?.marked ? `Mapa: ${map.url}` : null,
+    "",
+    needsCollection(order)
+      ? `Cobrar: ${money(due.amount, due.currency)}`
+      : "No hay nada que cobrar",
+  ]
+    .filter((line) => line !== null)
+    .join("\n");
+}
+
+/** The parcel whose stage can be undone and which one it is (AG-251). */
+export function currentStage(order?: BusinessOrder | null) {
+  const parcel = [...(order?.fulfillments ?? [])].reverse().find((entry) => !entry.canceled_at);
+  if (!parcel || order?.status === "canceled") return null;
+  const from: "delivered" | "dispatched" | "ready" | "preparing" = parcel.delivered_at
+    ? "delivered"
+    : parcel.shipped_at
+      ? "dispatched"
+      : parcel.packed_at
+        ? "ready"
+        : "preparing";
+  return { id: parcel.id, from };
+}
+
+/** Units can leave an order nobody has paid nor started to prepare. */
+export const canReduce = (order: BusinessOrder) =>
+  order.status === "pending" &&
+  needsCollection(order) &&
+  order.proof !== "pending" &&
+  !(Number(order.discount_total) > 0) &&
+  !order.fulfillments?.some((entry) => !entry.canceled_at);

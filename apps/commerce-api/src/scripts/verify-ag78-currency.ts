@@ -7,7 +7,7 @@ import { writeExchangeRate } from "../lib/exchange-rate";
 import {
   listOfferCupPrices,
   publicCurrencyRates,
-  setOfferCupPrice,
+  setOfferCupPrices,
   writeStoreCurrency,
 } from "../lib/store-currency";
 import {
@@ -121,11 +121,11 @@ export default async function verifyAg78({ container }: ExecArgs) {
 
   // --- isolation and fixed prices ------------------------------------------------------------
   await fails(
-    () => setOfferCupPrice(container, a.id, offerB, 3500),
+    () => setOfferCupPrices(container, a.id, [{ offer_id: offerB, cup_price: 3500 }]),
     /no es de tu tienda/,
     "store A fixing the price of store B's offer",
   );
-  await setOfferCupPrice(container, b.id, offerB, 3500);
+  await setOfferCupPrices(container, b.id, [{ offer_id: offerB, cup_price: 3500 }]);
   const rowsB = await listOfferCupPrices(container, b.id);
   assert.equal(rowsB.find((r) => r.offer_id === offerB)?.cup_price, 3500);
   assert.equal(

@@ -1,21 +1,16 @@
 import type { SubscriberArgs, SubscriberConfig } from "@medusajs/framework";
-import {
-  notifySellerMembers,
-  orderSellerId,
-  sellerName,
-  withNotificationRetries,
-} from "../lib/notifications";
+import { notifySellerMembers, withNotificationRetries } from "../lib/notifications";
+import { orderNotice } from "../lib/order-notice";
 
 /** Mercur emits `order.placed` once per child order, so each store hears only about its own. */
 async function notifyOrderPlaced({ event, container }: SubscriberArgs<{ id: string }>) {
-  const orderId = event.data.id;
-  const sellerId = await orderSellerId(container, orderId);
+  const { sellerId, params } = await orderNotice(container, event.data.id);
   if (!sellerId) return;
   await notifySellerMembers(container, {
     event_code: "seller_order_placed",
     seller_id: sellerId,
-    params: { store: await sellerName(container, sellerId), order_id: orderId },
-    key: ["order.placed", orderId],
+    params,
+    key: ["order.placed", event.data.id],
   });
 }
 

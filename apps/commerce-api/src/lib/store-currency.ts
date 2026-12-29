@@ -1,5 +1,5 @@
 import type { MedusaContainer } from "@medusajs/framework/types";
-import { ContainerRegistrationKeys, MedusaError } from "@medusajs/framework/utils";
+import { ContainerRegistrationKeys, MedusaError, Modules } from "@medusajs/framework/utils";
 import { updateSellersWorkflow } from "@mercurjs/core/workflows";
 import { updateStoresWorkflow } from "@medusajs/medusa/core-flows";
 import type { EffectiveRate, SellerCurrencySettings } from "@agestyles/domain/currency" with {
@@ -142,7 +142,9 @@ export async function writeStoreCurrency(
 
 export type OfferCupRow = {
   offer_id: string;
+  product_id: string | null;
   title: string;
+  thumbnail: string | null;
   variant: string | null;
   usd: number | null;
   cup_price: number | null;
@@ -157,7 +159,9 @@ export async function listOfferCupPrices(scope: Scope, sellerId: string): Promis
       entity: "offer",
       fields: [
         "id",
+        "product_id",
         "product.title",
+        "product.thumbnail",
         "product_variant.title",
         "prices.amount",
         "prices.currency_code",
@@ -172,7 +176,8 @@ export async function listOfferCupPrices(scope: Scope, sellerId: string): Promis
   return (
     data as {
       id: string;
-      product?: { title?: string } | null;
+      product_id?: string | null;
+      product?: { title?: string; thumbnail?: string | null } | null;
       product_variant?: { title?: string } | null;
       prices?: OfferPrice[];
     }[]
@@ -180,7 +185,9 @@ export async function listOfferCupPrices(scope: Scope, sellerId: string): Promis
     const usd = basePrice(offer.prices ?? []);
     return {
       offer_id: offer.id,
+      product_id: offer.product_id ?? null,
       title: offer.product?.title ?? "Producto",
+      thumbnail: offer.product?.thumbnail ?? null,
       variant: offer.product_variant?.title ?? null,
       usd: usd ? Number(usd.amount) : null,
       cup_price: fixed[offer.id] ?? null,
@@ -188,50 +195,56 @@ export async function listOfferCupPrices(scope: Scope, sellerId: string): Promis
   });
 }
 
-/** Sets or clears (null) the fixed CUP price of one of the store's own offers. */
-export async function setOfferCupPrice(
+/**
+ * Sets or clears (null) the fixed CUP price of the store's own offers, all of them or none
+ * (AG-250): saving one by one wrote over each other.
+ */
+export async function setOfferCupPrices(
   scope: Scope,
   sellerId: string,
-  offerId: unknown,
-  price: unknown,
+  prices: { offer_id: unknown; cup_price: unknown }[],
 ): Promise<OfferCupRow[]> {
   const rules = await domain();
-  if (typeof offerId !== "string" || !offerId) {
-    throw new MedusaError(MedusaError.Types.INVALID_DATA, "Elige el artículo.");
-  }
-  const rows = await listOfferCupPrices(scope, sellerId);
-  if (!rows.some((row) => row.offer_id === offerId)) {
-    throw new MedusaError(MedusaError.Types.NOT_FOUND, "Ese artículo no es de tu tienda.");
-  }
-  const clear = price === null || price === "";
-  const value = clear ? null : Number(typeof price === "string" ? price.replace(",", ".") : price);
-  if (
-    !clear &&
-    !(Number.isFinite(value) && (value as number) > 0 && (value as number) <= rules.MAX_CUP_PRICE)
-  ) {
-    throw new MedusaError(
-      MedusaError.Types.INVALID_DATA,
-      `El precio en CUP debe estar entre 1 y ${rules.MAX_CUP_PRICE}.`,
-    );
-  }
-  const [seller] = await sellerRows(scope, [sellerId]);
-  const stored = rules.normalizeSellerCurrency(seller?.metadata?.[SELLER_KEY]);
-  const next = { ...(stored.cup_prices ?? {}) };
-  if (value === null) delete next[offerId];
-  else if (!(offerId in next) && Object.keys(next).length >= rules.MAX_CUP_PRICES) {
-    throw new MedusaError(
-      MedusaError.Types.INVALID_DATA,
-      `Puedes fijar hasta ${rules.MAX_CUP_PRICES} precios en CUP.`,
-    );
-  } else next[offerId] = Math.round(value);
-  await updateSellersWorkflow(scope as MedusaContainer).run({
-    input: {
-      selector: { id: sellerId },
-      update: {
-        metadata: { ...(seller?.metadata ?? {}), [SELLER_KEY]: { ...stored, cup_prices: next } },
-      },
+  const invalid = (message: string) => new MedusaError(MedusaError.Types.INVALID_DATA, message);
+  if (!prices.length || prices.length > rules.MAX_CUP_PRICES) throw invalid("Elige el artículo.");
+  await scope.resolve(Modules.LOCKING).execute(
+    `agestyles-cup-prices:${sellerId}`,
+    async () => {
+      const own = new Set((await listOfferCupPrices(scope, sellerId)).map((row) => row.offer_id));
+      const [seller] = await sellerRows(scope, [sellerId]);
+      const stored = rules.normalizeSellerCurrency(seller?.metadata?.[SELLER_KEY]);
+      const next = { ...(stored.cup_prices ?? {}) };
+      for (const { offer_id: id, cup_price: price } of prices) {
+        if (typeof id !== "string" || !id) throw invalid("Elige el artículo.");
+        if (!own.has(id))
+          throw new MedusaError(MedusaError.Types.NOT_FOUND, "Ese artículo no es de tu tienda.");
+        if (price === null || price === "") {
+          delete next[id];
+          continue;
+        }
+        const value = Math.round(
+          Number(typeof price === "string" ? price.replace(",", ".") : price),
+        );
+        if (!(value >= 1 && value <= rules.MAX_CUP_PRICE))
+          throw invalid(`El precio en CUP debe estar entre 1 y ${rules.MAX_CUP_PRICE}.`);
+        next[id] = value;
+      }
+      if (Object.keys(next).length > rules.MAX_CUP_PRICES)
+        throw invalid(`Puedes fijar hasta ${rules.MAX_CUP_PRICES} precios en CUP.`);
+      await updateSellersWorkflow(scope as MedusaContainer).run({
+        input: {
+          selector: { id: sellerId },
+          update: {
+            metadata: {
+              ...(seller?.metadata ?? {}),
+              [SELLER_KEY]: { ...stored, cup_prices: next },
+            },
+          },
+        },
+      });
     },
-  });
+    { timeout: 15 },
+  );
   return listOfferCupPrices(scope, sellerId);
 }
 

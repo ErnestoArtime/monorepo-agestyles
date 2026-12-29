@@ -71,4 +71,6 @@ test("seller gateway: solo los archivos del catálogo admiten 10 MB y se descarg
   assert.equal(await status("GET", "/vendor/agestyles/brands"), 200);
   assert.equal(await status("POST", "/vendor/agestyles/brands", 32), 200);
   assert.equal(await status("DELETE", "/vendor/agestyles/brands"), 404);
+  assert.equal(await status("GET", "/vendor/agestyles/colors"), 200);
+  assert.equal(await status("POST", "/vendor/agestyles/colors", 32), 404);
 });

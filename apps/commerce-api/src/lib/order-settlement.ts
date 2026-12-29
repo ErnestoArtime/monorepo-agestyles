@@ -64,9 +64,8 @@ export async function chooseSettlement(
   }
   if (currency === "usd") {
     if (!existing) return null;
-    const rest = { ...(order.metadata ?? {}) };
-    delete rest.agestyles_settlement;
-    await orders(scope).updateOrders(orderId, { metadata: rest });
+    // Medusa merges the metadata: leaving the key out would keep the pesos agreed (AG-251).
+    await orders(scope).updateOrders(orderId, { metadata: { agestyles_settlement: "" } });
     return null;
   }
   if (existing && !rules.settlementExpired(existing)) return existing;

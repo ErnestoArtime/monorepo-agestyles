@@ -5,7 +5,7 @@ import { ContainerRegistrationKeys, MedusaError, Modules } from "@medusajs/frame
 
 const hooks = registerHooks({
   resolve(specifier, context, next) {
-    if (/\/order-(lock|cancel)$/.test(specifier)) return next(specifier + ".ts", context);
+    if (/\/order-(lock|cancel|reason)$/.test(specifier)) return next(specifier + ".ts", context);
     if (specifier.endsWith("/cancel-order-fulfillment"))
       return {
         shortCircuit: true,
@@ -63,6 +63,11 @@ function fixture() {
             payment_collection_id: order.payment_collections.map((pc) => pc.id),
           });
         return { data: rows[entity] };
+      },
+    },
+    [Modules.ORDER]: {
+      async updateOrders(id, data) {
+        calls.push({ id, ...data });
       },
     },
     agestylesManualPayments: {
@@ -217,6 +222,29 @@ test("reject dispatched, unlinked, paid or foreign preparations before undoing a
     await assert.rejects(data.submit(), { type: MedusaError.Types.NOT_ALLOWED });
     assert.deepEqual(data.calls, []);
   }
+});
+
+test("the reason is kept in the order before canceling it, and a bad one stops it", async () => {
+  const data = fixture();
+  data.req.body = { reason: "  No queda esa talla " };
+  await data.submit();
+  const [saved, canceled] = data.calls;
+  assert.equal(saved.id, "order_a");
+  const { at, ...said } = saved.metadata.agestyles_cancellation;
+  assert.deepEqual(said, { reason: "No queda esa talla", by: "store" });
+  assert(Number.isFinite(Date.parse(at)));
+  assert.deepEqual(canceled, { order_id: "order_a", canceled_by: "shop_a" });
+  for (const reason of ["a", "x".repeat(241), 7]) {
+    const wrong = fixture();
+    wrong.req.body = { reason };
+    await assert.rejects(wrong.submit(), { type: MedusaError.Types.INVALID_DATA });
+    assert.deepEqual(wrong.calls, []);
+  }
+  const paid = fixture();
+  paid.req.body = { reason: "Ya no lo quiere" };
+  paid.proofs.push({ status: "verified" });
+  await assert.rejects(paid.submit(), { type: MedusaError.Types.NOT_ALLOWED });
+  assert.deepEqual(paid.calls, []);
 });
 
 test("a buyer cancels only their own order before it is prepared; the administration, any", async () => {

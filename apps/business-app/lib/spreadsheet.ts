@@ -19,13 +19,3 @@ export async function spreadsheetText(bytes: Uint8Array): Promise<string> {
     throw new Error("Ese archivo no es una hoja de cálculo. Elige un Excel (.xlsx) o un CSV.");
   return new TextDecoder().decode(bytes);
 }
-
-/** Saves text as a file in the browser's downloads (with a BOM so Excel reads the accents). */
-export function downloadText(name: string, text: string): void {
-  const url = URL.createObjectURL(new Blob(["﻿", text], { type: "text/csv;charset=utf-8" }));
-  const link = document.createElement("a");
-  link.href = url;
-  link.download = name;
-  link.click();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
-}

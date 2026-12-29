@@ -3,10 +3,12 @@ import { test } from "node:test";
 import {
   categoryChoices,
   filterProducts,
+  isArchived,
   kindChoices,
   NO_FILTERS,
   optionChoices,
   searchProducts,
+  sortProducts,
 } from "../lib/product-list.ts";
 
 const ropa = { id: "c1", name: "Ropa" };
@@ -87,4 +89,34 @@ test("filters add up, and unknown stock is neither sold out nor low", () => {
   assert.deepEqual(filter({ stock: "unpriced" }), ["4"]);
   assert.deepEqual(filter({ stock: "sale" }), ["3"]);
   assert.deepEqual(filter({ category: "c2", stock: "out" }), []);
+});
+
+test("the newest come first, and what has no price or units goes last", () => {
+  const list = [
+    { id: "a", title: "Bota", created_at: "2026-12-01T10:00:00Z" },
+    { id: "b", title: "Abrigo", created_at: "2026-12-20T10:00:00Z" },
+    { id: "c", title: "Gorra" },
+  ];
+  const facts = {
+    prices: new Map([
+      ["a", { amount: 5 }],
+      ["b", { amount: 30 }],
+    ]),
+    stock: new Map([
+      ["b", 0],
+      ["c", 4],
+    ]),
+  };
+  const ids = (sort) =>
+    sortProducts(list, sort, facts)
+      .map(({ id }) => id)
+      .join("");
+  assert.deepEqual(["new", "name", "price", "stock"].map(ids), ["bac", "bac", "abc", "bca"]);
+});
+
+test("an archived product is a draft with its mark; publishing it takes it out", () => {
+  const metadata = { agestyles_archived_at: "2026-12-29T00:00:00Z" };
+  assert.equal(isArchived({ status: "draft", metadata }), true);
+  assert.equal(isArchived({ status: "published", metadata }), false);
+  assert.equal(isArchived({ status: "draft", metadata: { agestyles_archived_at: "" } }), false);
 });
