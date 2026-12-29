@@ -15,6 +15,12 @@ const AgentSale = model
     note: model.text().nullable(),
     /** Attempt of the app that recorded it, so a repeated one is not a second sale (AG-195). */
     request_id: model.text().nullable(),
+    /** Who bought, as «Clientes» knows them (AG-252): a phone in digits or a customer id. */
+    buyer_key: model.text().nullable(),
+    reversed_by: model.text().nullable(),
+    reversed_at: model.dateTime().nullable(),
+    /** Whether its units went back to the stock when it was reversed. */
+    restocked: model.boolean().default(false),
   })
   .indexes([
     {

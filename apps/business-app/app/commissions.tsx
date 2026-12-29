@@ -1,4 +1,4 @@
-import { useRouter } from "expo-router";
+import { useFocusEffect, useRouter } from "expo-router";
 import { useNotice } from "../hooks/use-notice";
 import { type ReactNode, useCallback, useEffect, useMemo, useState } from "react";
 import { Platform, Pressable, Share, StyleSheet, Text, TextInput, View } from "react-native";
@@ -12,6 +12,8 @@ import {
   useDialog,
 } from "@agestyles/ui-native";
 import { fetchAll } from "../lib/pages";
+import { periodDays } from "../lib/periods";
+import { AgentPayments } from "../components/agent-payments";
 import { deliverCsv } from "../lib/inventory-movements";
 import { useBusiness } from "../context/business-context";
 import { useBusinessTheme } from "../hooks/use-business-theme";
@@ -51,13 +53,6 @@ type SalesReport = {
   agents: { agent_id: string; count: number; total: number; commission: number }[];
   products: { product_id: string; title: string | null; units: number; total: number }[];
 };
-
-/** `from`/`to` (UTC dates) for the last N days, today included. */
-function periodQuery(period: ReportPeriod) {
-  const to = new Date();
-  const from = new Date(to.getTime() - (Number(period) - 1) * 24 * 60 * 60 * 1000);
-  return `from=${from.toISOString().slice(0, 10)}&to=${to.toISOString().slice(0, 10)}`;
-}
 
 function shortDay(date: string) {
   return new Intl.DateTimeFormat("es-ES", {
@@ -176,9 +171,12 @@ function StoreCommissions() {
     }
   }, [request, seller]);
 
-  useEffect(() => {
-    void load();
-  }, [load]);
+  // Also on the way back from a sale, which may have been annulled there.
+  useFocusEffect(
+    useCallback(() => {
+      void load();
+    }, [load]),
+  );
 
   async function run(key: string, action: () => Promise<unknown>, done: string, fallback: string) {
     setBusy(key);
@@ -256,7 +254,7 @@ function StoreCommissions() {
   useEffect(() => {
     if (!isManager || !seller) return;
     let current = true;
-    const query = periodQuery(period);
+    const query = periodDays(period);
     setReportFailed(false);
     setReportData(null);
     request<{ report: SalesReport; truncated: boolean }>(`${COMMISSIONS_REPORT}?${query}`)
@@ -436,12 +434,35 @@ function StoreCommissions() {
               )}
             </History>
           </Section>
+          <AgentPayments agents={agents} revision={revision} onPaid={() => void load()} />
+          <Section title="Pagos hechos">
+            <History key={revision} styles={styles} kind="withdrawals" status="paid">
+              {(item: Withdrawal) => (
+                <View key={item.id} style={styles.row}>
+                  <View style={styles.flex}>
+                    <Text style={styles.rowTitle}>{agentEmail.get(item.agent_id) ?? "Gestor"}</Text>
+                    <Text style={styles.muted}>
+                      {[shortDate(item.confirmed_at ?? item.created_at), item.note]
+                        .filter(Boolean)
+                        .join(" · ")}
+                    </Text>
+                  </View>
+                  <Text style={styles.rowTitle}>{money(item.amount)}</Text>
+                </View>
+              )}
+            </History>
+          </Section>
           <Section title="Ventas de la tienda">
             <SalesHistory
               key={revision}
               styles={styles}
               labels={agentEmail}
-              onReverse={setReversal}
+              onReverse={(sale) =>
+                // A manual one is opened, to give its units back too (AG-252).
+                sale.source === "manual"
+                  ? router.push({ pathname: "/manual-sale", params: { id: sale.id } })
+                  : setReversal(sale)
+              }
               busy={busy}
             />
           </Section>
@@ -828,7 +849,7 @@ function StoreCommissions() {
         title="¿Anular la venta?"
         message={`La comisión de esta venta (${money(
           (reversal?.lines ?? []).reduce((sum, line) => sum + Number(line.commission ?? 0), 0),
-        )}) se descontará del saldo del gestor. Si la mercancía vuelve, regístrala como alta en Movimientos.`}
+        )}) se descontará del saldo del gestor. El pedido en línea no cambia: se cancela desde Pedidos.`}
         primary={{ label: "Anular venta", onPress: () => void confirmReversal() }}
         secondary={{ label: "Cancelar", onPress: () => setReversal(null) }}
         onClose={() => setReversal(null)}
@@ -899,11 +920,14 @@ function SalesHistory({
 
 function History<T extends AgentSale | Withdrawal>({
   kind,
+  status = "requested",
   agentId,
   styles,
   children,
 }: {
   kind: "sales" | "withdrawals";
+  /** Of the store's withdrawals; an agent sees all of theirs. */
+  status?: Withdrawal["status"];
   agentId?: string;
   styles: Styles;
   children: (row: T) => ReactNode;
@@ -922,7 +946,7 @@ function History<T extends AgentSale | Withdrawal>({
     const filter = agentId
       ? "&agent_id=" + encodeURIComponent(agentId)
       : kind === "withdrawals"
-        ? "&status=requested"
+        ? `&status=${status}`
         : "";
     request<{ agent_sales?: T[]; commission_withdrawals?: T[]; count: number }>(
       `${COMMISSIONS[kind]}?limit=${limit}&offset=${offset}${filter}`,
@@ -944,7 +968,7 @@ function History<T extends AgentSale | Withdrawal>({
     return () => {
       active = false;
     };
-  }, [request, kind, agentId, offset, retry]);
+  }, [request, kind, agentId, offset, retry, status]);
   if (failed)
     return (
       <View style={styles.block}>

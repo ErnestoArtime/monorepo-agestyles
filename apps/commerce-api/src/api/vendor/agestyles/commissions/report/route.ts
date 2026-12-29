@@ -1,7 +1,6 @@
 import type { MedusaResponse } from "@medusajs/framework/http";
 import {
   buildSalesReport,
-  MAX_REPORT_DAYS,
   parseSalesFilters,
   salesServiceFilters,
   type SaleRecord,
@@ -13,8 +12,8 @@ import {
   resolveCommissionActor,
   type CommissionRequest,
 } from "../../../../../lib/vendor-commissions";
+import { analyticsPeriod } from "../../../../../lib/analytics-period";
 
-const DAY = 24 * 60 * 60 * 1000;
 const MAX_REPORT_SALES = 10_000;
 
 /**
@@ -25,10 +24,10 @@ export async function GET(req: CommissionRequest, res: MedusaResponse) {
   const actor = await resolveCommissionActor(req);
   requireManager(actor);
   const filters = parseSalesFilters(req.query as Record<string, unknown>);
-  const to = filters.to ?? new Date();
-  const lastDay = new Date(to).setUTCHours(0, 0, 0, 0);
-  const from = new Date(
-    Math.max(filters.from?.getTime() ?? lastDay - 29 * DAY, lastDay - (MAX_REPORT_DAYS - 1) * DAY),
+  const { from, to } = analyticsPeriod(
+    { from: filters.from?.toISOString(), to: filters.to?.toISOString() },
+    new Date(),
+    await import("@agestyles/domain/havana"),
   );
   const agentId = scopedAgentId(actor, req.query.agent_id);
   const sales = await commissionsService(req).listAgentSales(

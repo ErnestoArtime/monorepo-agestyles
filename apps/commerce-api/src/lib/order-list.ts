@@ -264,3 +264,17 @@ export async function exportOrders(
   );
   return rows as unknown as ExportedOrder[];
 }
+
+/** The money of each order since a day of La Habana, with the payment the list shows (AG-252). */
+export async function orderMoney(scope: Scope, seller: string, from: string) {
+  const { rows } = await database(scope).raw(
+    `${ORDERS} select id, created_at, total, payment from listed`,
+    bindings(seller, parseOrderListQuery({ from })),
+  );
+  return rows.map(({ id, created_at, total, payment }) => ({
+    id: id as string,
+    created_at: new Date(created_at),
+    total: Number(total),
+    payment: payment as OrderPayment,
+  }));
+}

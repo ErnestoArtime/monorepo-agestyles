@@ -9,10 +9,12 @@ import {
   useRef,
   useState,
   type ReactNode,
+  type RefObject,
 } from "react";
 import { COMMISSIONS, commissionError } from "../lib/commissions";
 import { withTimeout } from "../lib/network";
 import { listSales, readCopy, removeSale, saveCopy, saveSale } from "../lib/offline-store";
+import { fetchTill, toCopy } from "../lib/till-copy";
 import {
   countSales,
   inOrder,
@@ -43,9 +45,14 @@ type SalesQueueValue = {
   submit: (sale: QueuedSale, note?: string) => Promise<Result>;
   sendNow: () => Promise<boolean>;
   discard: (sale: QueuedSale) => Promise<void>;
+  /** There is a sale half written in a page that is no longer in front (AG-252). */
+  draft: RefObject<boolean>;
   /** Warns about unsent sales before signing out or changing store; false to stay. */
   confirmLeaving: (to: "session" | "store") => Promise<boolean>;
 };
+
+/** A copy of the till newer than this is not asked for again on opening the app. */
+const FRESH_COPY = 60 * 60 * 1000;
 
 const SalesQueueContext = createContext<SalesQueueValue | null>(null);
 
@@ -89,6 +96,20 @@ export function SalesQueueProvider({ children }: { children: ReactNode }) {
       open.current = null;
     };
   }, [owner, refresh]);
+
+  // Ready to sell without connection before the form is opened for the first time (AG-252). A bit
+  // later than the page on screen, which is what the person is waiting for.
+  useEffect(() => {
+    if (!owner || offline) return;
+    const timer = setTimeout(async () => {
+      const copy = await readCopy(owner);
+      if (copy && Date.now() - Date.parse(copy.saved_at) < FRESH_COPY) return;
+      // Whoever cannot sell gets a refusal, and nothing is kept.
+      const till = await fetchTill(request).catch(() => null);
+      if (till && open.current === owner) await saveCopy(owner, toCopy(till));
+    }, 5_000);
+    return () => clearTimeout(timer);
+  }, [offline, owner, request]);
 
   const sendNow = useCallback((): Promise<boolean> => {
     if (!owner) return Promise.resolve(false);
@@ -183,9 +204,21 @@ export function SalesQueueProvider({ children }: { children: ReactNode }) {
     [refresh],
   );
 
+  const draft = useRef(false);
   const confirmLeaving = useCallback(
     async (to: "session" | "store") => {
       if (!owner) return true;
+      if (
+        draft.current &&
+        !(await dialog.confirm({
+          tone: "warning",
+          title: "Tienes un pedido manual a medias",
+          message: "Los artículos que has añadido se perderán.",
+          confirmLabel: to === "store" ? "Cambiar de tienda" : "Cerrar sesión",
+          cancelLabel: "Seguir aquí",
+        }))
+      )
+        return false;
       const kept = await listSales(
         owner.member_id,
         to === "store" ? owner.seller_id : undefined,
@@ -214,6 +247,7 @@ export function SalesQueueProvider({ children }: { children: ReactNode }) {
       submit,
       sendNow,
       discard,
+      draft,
       confirmLeaving,
     }),
     [owner, sales, pending, review, sent, sending, submit, sendNow, discard, confirmLeaving],

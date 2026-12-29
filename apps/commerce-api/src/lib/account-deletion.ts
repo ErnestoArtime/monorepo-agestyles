@@ -102,12 +102,14 @@ export async function eraseDeletedAccounts(trx: Sql, ids: string[]) {
       from order_order_seller_seller link join "order" o on o.id = link.order_id
       left join order_address a on a.id = o.shipping_address_id
       where o.customer_id = any(:ids) and o.email is not null`;
-    await run(
-      `delete from agestyles_store_customer c
-        where exists (select 1 from (${buyers} and o.id = any(:finished)) gone
+    const forgotten = `exists (select 1 from (${buyers} and o.id = any(:finished)) gone
           where gone.seller_id = c.seller_id and gone.buyer_key = c.buyer_key)
         and not exists (select 1 from (${buyers} and not (o.id = any(:finished))) open
-          where open.seller_id = c.seller_id and open.buyer_key = c.buyer_key)`,
+          where open.seller_id = c.seller_id and open.buyer_key = c.buyer_key)`;
+    await run(`delete from agestyles_store_customer c where ${forgotten}`, { finished });
+    // The manual sales of the store keep their figures without the phone (AG-252).
+    await run(
+      `update agestyles_agent_sale c set buyer_key = null, updated_at = now() where ${forgotten}`,
       { finished },
     );
     await run(

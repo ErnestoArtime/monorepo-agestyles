@@ -10,8 +10,9 @@ import {
   money,
   SALE_STATUS_LABEL,
   PAYMENT_LABEL,
-  type SalesAgent,
-  type AgentSale,
+  lineTitle,
+  MANUAL_SALES,
+  type ManualSaleRow,
 } from "../lib/commissions";
 import { readCopy } from "../lib/offline-store";
 import { ManagementPager } from "./management-list";
@@ -30,8 +31,8 @@ export function ManualOrders({
   const { owner, sent } = useSalesQueue();
   const theme = useBusinessTheme();
   const [offset, setOffset] = useState(0);
-  const [page, setPage] = useState<{ agent_sales: AgentSale[]; count: number }>();
-  const [labels, setLabels] = useState<Map<string, string>>();
+  const [page, setPage] = useState<{ manual_sales: ManualSaleRow[]; count: number }>();
+  const [canSell, setCanSell] = useState(false);
   const [failed, setFailed] = useState(false);
   /** The till has what it needs to sell without connection (AG-226). */
   const [prepared, setPrepared] = useState(false);
@@ -43,28 +44,23 @@ export function ManualOrders({
       setLoading(true);
       setFailed(false);
       void (async () => {
-        const who = await request<{
-          sales_agents: SalesAgent[];
-          is_manager: boolean;
-          own_agent_id: string | null;
-        }>(COMMISSIONS.agents);
-        if (!active) return;
-        if (!who.is_manager && !who.own_agent_id) {
-          setLabels(undefined);
-          return;
-        }
-        setLabels(
-          new Map(
-            who.sales_agents.map((agent) => [
-              agent.id,
-              agent.id === who.own_agent_id ? "Yo" : agent.member_email || agent.code,
-            ]),
+        // Refused to who neither manages nor sells. Without sales agents in the plan there is no
+        // new sale, and the ones already recorded can still be opened (AG-252).
+        const refused = (cause: { status?: number }) => {
+          if (cause.status !== 403) throw cause;
+          return null;
+        };
+        const [who, data] = await Promise.all([
+          request<{ is_manager: boolean; own_agent_id: string | null }>(COMMISSIONS.agents).catch(
+            refused,
           ),
-        );
-        const data = await request<{ agent_sales: AgentSale[]; count: number }>(
-          COMMISSIONS.sales + "?source=manual&limit=" + limit + "&offset=" + offset,
-        );
-        if (active) setPage(data);
+          request<{ manual_sales: ManualSaleRow[]; count: number }>(
+            `${MANUAL_SALES}?limit=${limit}&offset=${offset}`,
+          ).catch(refused),
+        ]);
+        if (!active) return;
+        setCanSell(!!who && (who.is_manager || !!who.own_agent_id));
+        setPage(data ?? undefined);
       })()
         .catch(async () => {
           const copy = owner && (await readCopy(owner));
@@ -84,7 +80,7 @@ export function ManualOrders({
   );
   return (
     <View style={{ gap: 12, marginBottom: 14 }}>
-      {(labels || (failed && prepared)) && (
+      {(canSell || (failed && prepared)) && (
         <Button
           title="Nuevo pedido manual"
           icon="plus"
@@ -97,29 +93,22 @@ export function ManualOrders({
       {failed && (
         <Button title="Reintentar cargar pedidos manuales" variant="secondary" onPress={onRetry} />
       )}
-      {labels && page && page.count > 0 && (
+      {page && page.count > 0 && (
         <Section title="Pedidos manuales">
-          {page.agent_sales
-            .filter((sale) => sale.source === "manual")
-            .map((sale) => (
-              <Row
-                key={sale.id}
-                title={sale.lines
-                  .map((line) => line.quantity + " × " + (line.title || line.sku || "Artículo"))
-                  .join(" · ")}
-                detail={[
-                  labels.get(sale.agent_id) ??
-                    (sale.agent_id.startsWith("member:") ? "Venta directa" : "Gestor"),
-                  new Date(sale.created_at).toLocaleDateString("es-ES"),
-                  PAYMENT_LABEL[sale.payment_method],
-                  SALE_STATUS_LABEL[sale.status],
-                  sale.note,
-                ]
-                  .filter(Boolean)
-                  .join(" · ")}
-                trailing={money(sale.total)}
-              />
-            ))}
+          {page.manual_sales.map((sale) => (
+            <Row
+              key={sale.id}
+              title={sale.lines.map(lineTitle).join(" · ")}
+              detail={[
+                sale.seller,
+                new Date(sale.created_at).toLocaleDateString("es-ES"),
+                PAYMENT_LABEL[sale.payment_method],
+                SALE_STATUS_LABEL[sale.status],
+              ].join(" · ")}
+              trailing={money(sale.total)}
+              action={() => router.push({ pathname: "/manual-sale", params: { id: sale.id } })}
+            />
+          ))}
           <ManagementPager
             count={page.count}
             limit={limit}

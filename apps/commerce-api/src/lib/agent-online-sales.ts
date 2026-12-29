@@ -295,7 +295,7 @@ export async function creditOnlineAgentSale(scope: Scope, orderId: string) {
 export async function reverseAgentSale(
   scope: Scope,
   saleId: string,
-  options: { note?: string | null } = {},
+  options: { note?: string | null; by?: string } = {},
 ) {
   const found = await saleById(scope, saleId);
   if (!found) return null;
@@ -320,8 +320,18 @@ export async function reverseAgentSale(
       const { result } = await settleAgentSaleWorkflow(scope as MedusaContainer).run({
         input: {
           sale_id: sale.id,
-          previous: { status: sale.status, note: sale.note },
-          next: { status: "reversed", note },
+          previous: {
+            status: sale.status,
+            note: sale.note,
+            reversed_by: null,
+            reversed_at: null,
+          },
+          next: {
+            status: "reversed",
+            note,
+            reversed_by: options.by ?? null,
+            reversed_at: new Date(),
+          },
           entries,
         },
       });

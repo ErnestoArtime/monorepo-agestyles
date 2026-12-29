@@ -10,11 +10,13 @@ import {
   asInvalidData,
   commissionsService,
   requireAgent,
+  requireManager,
   resolveCommissionActor,
   scopedAgentId,
   toNumber,
   type CommissionRequest,
 } from "../../../../lib/vendor-commissions";
+import { payAgent } from "../../../../lib/agent-payments";
 import { AGESTYLES_EVENTS, emitAgestylesEventSafely } from "../../../../lib/notifications";
 
 /** Agents list their withdrawals; managers list the store's (optionally by agent or status). */
@@ -39,9 +41,29 @@ export async function GET(req: CommissionRequest, res: MedusaResponse) {
   res.json({ commission_withdrawals: withdrawals, count, limit, offset });
 }
 
-/** The agent asks to withdraw part of the available balance in cash. */
+/**
+ * The agent asks to withdraw part of the available balance in cash. With `agent_id`, a manager
+ * records what they paid to that agent without a request (AG-252).
+ */
 export async function POST(req: CommissionRequest, res: MedusaResponse) {
   const actor = await resolveCommissionActor(req);
+  if ((req.body as { agent_id?: unknown } | undefined)?.agent_id !== undefined) {
+    requireManager(actor);
+    const { payment, agent, created } = await payAgent(
+      req.scope,
+      actor.sellerId,
+      actor.memberId,
+      req.body as { agent_id: unknown },
+    );
+    if (created)
+      await emitAgestylesEventSafely(req.scope, AGESTYLES_EVENTS.WITHDRAWAL_RESOLVED, {
+        withdrawal_id: payment.id,
+        seller_id: actor.sellerId,
+        status: "paid",
+        agent_member_id: agent.member_id,
+      });
+    return res.status(201).json({ commission_withdrawal: payment });
+  }
   const agent = requireAgent(actor);
   const service = commissionsService(req);
   const locking = req.scope.resolve(Modules.LOCKING);

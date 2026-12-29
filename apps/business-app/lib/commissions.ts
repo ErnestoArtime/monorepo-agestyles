@@ -4,7 +4,42 @@ export const COMMISSIONS = {
   rules: "/vendor/agestyles/commission-rules",
   sales: "/vendor/agestyles/agent-sales",
   balance: "/vendor/agestyles/commissions/balance",
+  balances: "/vendor/agestyles/commissions/balances",
   withdrawals: "/vendor/agestyles/commission-withdrawals",
+};
+
+/** Manual sales one by one, in any plan (AG-252). */
+export const MANUAL_SALES = "/vendor/agestyles/manual-sales";
+
+export type ManualSaleRow = {
+  id: string;
+  seller: string;
+  created_at: string;
+  payment_method: AgentSale["payment_method"];
+  status: AgentSale["status"];
+  total: number;
+  lines: { title: string | null; sku: string | null; quantity: number; unit_price: number }[];
+};
+
+export type ManualSale = Omit<ManualSaleRow, "lines"> & {
+  has_agent: boolean;
+  currency_code: string;
+  note: string | null;
+  lines: (ManualSaleRow["lines"][number] & { commission: number })[];
+  customer: { key: string; name: string | null; phone: string | null } | null;
+  reversed_at: string | null;
+  reversed_by: string | null;
+  restocked: boolean;
+  can_cancel: boolean;
+};
+
+/** What the store owes one agent and what it has paid them (AG-252). */
+export type AgentBalance = {
+  agent_id: string;
+  balance: number;
+  requested: number;
+  available: number;
+  paid: number;
 };
 
 /** Public store web where buyers land with an agent's link (AG-06 phase 4). */
@@ -62,6 +97,7 @@ export type Withdrawal = {
   status: "requested" | "paid" | "rejected";
   created_at: string;
   confirmed_at: string | null;
+  note?: string | null;
 };
 
 export type Balance = {
@@ -115,6 +151,21 @@ export function ruleLabel(rule: CommissionRule) {
   return rule.unit_threshold
     ? `${money(value)} cada ${rule.unit_threshold} unidades vendidas`
     : base;
+}
+
+export const lineTitle = (line: { title: string | null; sku: string | null; quantity: number }) =>
+  `${line.quantity} × ${line.title || line.sku || "Artículo"}`;
+
+/** A manual sale in plain text, to send it to who bought (AG-252). Nothing about commissions. */
+export function manualSaleText(sale: ManualSale, store?: string) {
+  return [
+    `Compra del ${shortDate(sale.created_at)}${store ? ` · ${store}` : ""}`,
+    "",
+    ...sale.lines.map((line) => `${lineTitle(line)} · ${money(line.quantity * line.unit_price)}`),
+    "",
+    `Total: ${money(sale.total)}`,
+    sale.status === "reversed" ? "Venta anulada" : `Pago: ${PAYMENT_LABEL[sale.payment_method]}`,
+  ].join("\n");
 }
 
 /** Validation messages from the API are Spanish; anything else gets a generic message. */

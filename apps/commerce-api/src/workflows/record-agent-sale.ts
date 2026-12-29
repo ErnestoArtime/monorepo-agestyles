@@ -21,7 +21,7 @@ export type AgentSaleWorkflowInput = {
   entries: Record<string, unknown>[];
 };
 
-const createSaleMovementsStep = createStep(
+export const createSaleMovementsStep = createStep(
   "agestyles-create-agent-sale-movements",
   async (movements: Record<string, unknown>[], { container }) => {
     const service = container.resolve<InventoryMovementsService>(

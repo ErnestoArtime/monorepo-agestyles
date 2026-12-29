@@ -20,6 +20,8 @@ import { OperationList, Section } from "../components/operation-list";
 import { useBusiness } from "../context/business-context";
 import { useBusinessTheme } from "../hooks/use-business-theme";
 import { money } from "../lib/admin";
+import { STORE_WEB_URL } from "../lib/commissions";
+import { periodDays } from "../lib/periods";
 
 type Totals = {
   amount: number;
@@ -28,6 +30,9 @@ type Totals = {
   count: number;
   units: number;
   average_ticket: number;
+  /** Both add up to `amount`; collected is only what is confirmed (AG-252). */
+  collected: { amount: number; count: number };
+  due: { amount: number; count: number };
 };
 type ProductRow = {
   product_id: string;
@@ -77,9 +82,10 @@ type Analytics = {
   agents:
     { agent_id: string; name: string; count: number; amount: number; commission: number }[] | null;
   thresholds: { stale_days: number; cover_days: number };
-  /** AG-78: online sales in CUP; frozen rate for orders paid in CUP, equivalent for the rest. */
+  /** AG-78: online sales in CUP; `paid` is the part of `agreed` already collected (AG-252). */
   cup?: {
     rate: number | null;
+    agreed: { count: number; usd: number; cup: number };
     paid: { count: number; usd: number; cup: number };
     equivalent: { count: number; usd: number; cup: number | null };
   };
@@ -88,8 +94,9 @@ type Analytics = {
 const pesos = (value: number) =>
   `${new Intl.NumberFormat("es-ES", { maximumFractionDigits: 0 }).format(value)} CUP`;
 
-type Period = "7" | "30" | "90" | "month";
+type Period = "1" | "7" | "30" | "90" | "month";
 const PERIODS: { value: Period; label: string }[] = [
+  { value: "1", label: "Hoy" },
   { value: "7", label: "7 días" },
   { value: "30", label: "30 días" },
   { value: "90", label: "90 días" },
@@ -101,12 +108,6 @@ const STAGE: Record<string, string> = {
   ready: "Listo",
   shipped: "Despachado",
 };
-
-function periodRange(period: Period) {
-  const to = new Date();
-  if (period === "month") return { from: new Date(to.getFullYear(), to.getMonth(), 1), to };
-  return { from: new Date(to.getTime() - (Number(period) - 1) * 86_400_000), to };
-}
 
 const age = (hours: number) =>
   hours < 24 ? `${hours} h` : `${Math.floor(hours / 24)} ${hours < 48 ? "día" : "días"}`;
@@ -135,12 +136,7 @@ export default function AnalyticsScreen() {
     setLoading(true);
     setError("");
     try {
-      const { from, to } = periodRange(period);
-      setData(
-        await request<Analytics>(
-          `/vendor/agestyles/analytics?from=${encodeURIComponent(from.toISOString())}&to=${encodeURIComponent(to.toISOString())}`,
-        ),
-      );
+      setData(await request<Analytics>(`/vendor/agestyles/analytics?${periodDays(period)}`));
     } catch (cause) {
       const status = (cause as { status?: number })?.status;
       setError(
@@ -207,6 +203,8 @@ export default function AnalyticsScreen() {
                 </Text>
                 <View style={styles.channels}>
                   {[
+                    ["Cobrado", data.sales.collected.amount],
+                    ["Por cobrar", data.sales.due.amount],
                     ["En línea", data.sales.online_amount],
                     ["En tienda", data.sales.in_store_amount],
                   ].map(([name, amount]) => (
@@ -235,13 +233,18 @@ export default function AnalyticsScreen() {
               <Kpi compact label="Unidades" value={String(data.sales.units)} />
             </View>
           </View>
-          {data.cup && (data.cup.paid.count > 0 || data.cup.rate) ? (
+          {data.cup && (data.cup.agreed.count > 0 || data.cup.rate) ? (
             <Section plain title="En pesos cubanos (CUP)">
               <CardGrid minColumnWidth={Math.max(158, 158 * fontScale)} maxColumns={3}>
                 <Kpi
-                  label="Cobrado en CUP"
+                  label="Acordado en CUP"
+                  value={pesos(data.cup.agreed.cup)}
+                  detail={`${data.cup.agreed.count} ${data.cup.agreed.count === 1 ? "pedido" : "pedidos"} · con la tasa fijada en cada uno (${money(data.cup.agreed.usd)})`}
+                />
+                <Kpi
+                  label="De eso, cobrado"
                   value={pesos(data.cup.paid.cup)}
-                  detail={`${data.cup.paid.count} ${data.cup.paid.count === 1 ? "pedido" : "pedidos"} · con la tasa fijada en cada uno (${money(data.cup.paid.usd)})`}
+                  detail={`${data.cup.paid.count} ${data.cup.paid.count === 1 ? "pedido" : "pedidos"} con el cobro confirmado (${money(data.cup.paid.usd)})`}
                 />
                 {data.cup.equivalent.cup !== null ? (
                   <Kpi
@@ -252,7 +255,8 @@ export default function AnalyticsScreen() {
                 ) : null}
               </CardGrid>
               <Text style={styles.cupNote}>
-                Solo pedidos online. Las comisiones y los planes siguen en USD.
+                Solo pedidos en línea, con el envío incluido. Las comisiones y los planes siguen en
+                USD.
               </Text>
             </Section>
           ) : null}
@@ -346,7 +350,9 @@ export default function AnalyticsScreen() {
                 <Pressable
                   key={order.id}
                   accessibilityRole="link"
-                  onPress={() => router.push("/(tabs)/orders")}
+                  onPress={() =>
+                    router.push({ pathname: "/(tabs)/orders", params: { pedido: order.id } })
+                  }
                   style={styles.row}
                 >
                   <Text style={styles.rowTitle}>
@@ -510,9 +516,9 @@ export default function AnalyticsScreen() {
     );
   }
 
-  /** Public page of a product in the Catálogo (it accepts the id as well as the handle). */
+  /** Public page of a product in Tienda. */
   function openPublic(productId: string) {
-    const url = `https://catalogo.eav-labs.com/productos/${encodeURIComponent(productId)}`;
+    const url = `${STORE_WEB_URL}/product/${encodeURIComponent(productId)}`;
     if (Platform.OS === "web") window.open(url, "_blank", "noopener");
     else void Linking.openURL(url);
   }
@@ -551,8 +557,7 @@ export default function AnalyticsScreen() {
             <Pressable
               onPress={() => openPublic(product.product_id)}
               accessibilityRole="link"
-              accessibilityLabel={`Ver ${product.title} en el Catálogo`}
-              hitSlop={6}
+              accessibilityLabel={`Ver ${product.title} en Tienda`}
               style={({ pressed }) => [styles.lineAction, pressed && { opacity: 0.6 }]}
             >
               <Text style={styles.link}>Ver</Text>
@@ -567,7 +572,6 @@ export default function AnalyticsScreen() {
                 }
                 accessibilityRole="button"
                 accessibilityLabel={`Editar ${product.title}`}
-                hitSlop={6}
                 style={({ pressed }) => [styles.lineAction, pressed && { opacity: 0.6 }]}
               >
                 <Text style={styles.link}>Editar</Text>
@@ -728,8 +732,8 @@ const createStyles = (theme: ReturnType<typeof useBusinessTheme>) =>
     warn: { color: theme.error, fontSize: 13, fontWeight: "600" },
     alert: { color: theme.error, fontWeight: "600" },
     link: { color: theme.action, fontSize: 14, fontWeight: "600" },
-    lineActions: { flexDirection: "row", gap: 14, marginLeft: 8 },
-    lineAction: { paddingVertical: 6 },
+    lineActions: { flexDirection: "row", gap: 6, marginLeft: 8 },
+    lineAction: { minHeight: 44, minWidth: 44, alignItems: "center", justifyContent: "center" },
     pad: { paddingHorizontal: 14, paddingTop: 10 },
     chart: {
       height: 140,
