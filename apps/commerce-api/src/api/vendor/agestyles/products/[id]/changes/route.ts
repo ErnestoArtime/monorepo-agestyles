@@ -25,6 +25,7 @@ import {
 import { dropVacatedValues } from "../../../../../../lib/product-option-values";
 import { assertNotWithdrawn } from "../../../../../../lib/product-withdrawal";
 import { colorPhotos, colorPhotosChange } from "../../../../../../lib/product-photo-colors";
+import { withdrawRequest } from "../../../../../../lib/product-request";
 import { offersOf, stockActor, withRetiredStock } from "../../../../../../lib/retired-stock";
 import { retiredMovements } from "../../../../../../lib/retired-stock-rules";
 import { stageRetiringVariantsWorkflow } from "../../../../../../workflows/retire-variants";
@@ -63,6 +64,8 @@ const sku = z.string().trim().min(1).max(100);
 const options = z.record(z.string(), z.string().min(1));
 /** Hiding, archiving or deleting never travels with an edit. */
 const actionSchema = z.object({ action: z.enum(LIFECYCLE_ACTIONS) }).strict();
+/** «Retirar la solicitud»: the changes of the store that wait for AgeStyles. */
+const withdrawSchema = z.object({ action: z.literal("withdraw_request") }).strict();
 const bodySchema = z
   .object({
     brand_value_id: z.string().min(1).max(120).nullable().optional(),
@@ -433,6 +436,11 @@ async function save(req: ProductRequest): Promise<{ status: number; body: object
   const { sellerId, query } = await authorize(req, ["edit", "manage"]);
   const memberId = req.auth_context.actor_id;
   const action = actionSchema.safeParse(req.body ?? {});
+  if (withdrawSchema.safeParse(req.body ?? {}).success)
+    return {
+      status: 200,
+      body: { withdrawn: await withdrawRequest(req.scope, sellerId, memberId, req.params.id) },
+    };
   if (action.success)
     return { status: 200, body: await lifecycle(req, sellerId, action.data.action) };
   const parsed = bodySchema.safeParse(req.body ?? {});

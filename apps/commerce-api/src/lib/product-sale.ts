@@ -224,6 +224,8 @@ export async function readSale(scope: Scope, sellerId: string, productId: string
       reserved: (variant.item?.levels ?? [])
         .filter((level) => allowed.has(level.location_id))
         .reduce((sum, level) => sum + Number(level.reserved_quantity ?? 0), 0),
+      /** No warehouse of the store has a level of it: its first units are still to be written. */
+      needs_entry: !(variant.item?.levels ?? []).some((level) => allowed.has(level.location_id)),
       // Where its stock changes from the sheet; with several warehouses that is done in Inventario.
       stock_at:
         variant.item && locations.length === 1

@@ -1,4 +1,5 @@
 import { explainError } from "@agestyles/api-client/error-cause";
+import { FirstEntry } from "../../components/first-entry";
 import { OperationSummary } from "../../components/operation-summary";
 import { ManagementPanel, ResponsiveManagementList } from "../../components/management-list";
 import { useNotice } from "../../hooks/use-notice";
@@ -356,7 +357,7 @@ export default function InventoryScreen() {
                 {level.location?.name
                   ? ` · ${level.location.name}`
                   : !level.location_id
-                    ? " · Sin almacén asignado"
+                    ? " · Sin existencias registradas"
                     : ""}
               </Text>
               {level.reserved_quantity ? (
@@ -434,6 +435,19 @@ export default function InventoryScreen() {
               </View>
             ) : null}
           </View>
+          {editable && !level.location_id ? (
+            <FirstEntry
+              piece={{ inventory_item_id: item.id }}
+              name={fullName(nameOf(item)) || title}
+              disabled={busy}
+              onSaved={() => {
+                setNotice(`Primera entrada registrada: ${fullName(nameOf(item)) || title}.`);
+                setUndo(null);
+                setDetailKey("");
+                void load();
+              }}
+            />
+          ) : null}
         </View>
         {open === key ? (
           <View style={styles.form}>
