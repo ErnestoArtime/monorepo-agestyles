@@ -15,7 +15,7 @@ overrides:
   node-forge@<1.5.0: 1.5.0
   react-router@>=7.0.0 <7.18.5: 7.18.5
   react-router-dom@>=7.0.0 <7.18.5: 7.18.5
-  tar@>=7.5.22 <8.0.0: 8.0.4
+  tar@>=7.5.22 <8.1.5: 8.1.9
 
 packageExtensionsChecksum: sha256-lVBb8H8TjqW7ceuZy/J6d6Q/ao3w8elIw1qWLf1nTwQ=
 
@@ -9570,8 +9570,8 @@ packages:
     resolution: {integrity: sha512-ujeqbceABgwMZxEJnk2HDY2DlnUZ+9oEcb1KzTVfYHio0UE6dG71n60d8D2I4qNvleWrrXpmjpt7vZeF1LnMZQ==}
     engines: {node: '>=6'}
 
-  tar@8.0.4:
-    resolution: {integrity: sha512-efl2GHJOnqAV5jVrxbM8T3KrLyCAdcwtqF7tJOEJAe1S8rUJSkGrPu6nSZLJP6/KE7U2hDpMcktnKLx3iPwcZQ==}
+  tar@8.1.9:
+    resolution: {integrity: sha512-Plyss5boVYRxjz6MJKWsEvXdCsIHqIheY/E/ZqbNIbsPhh0IBIvfumnSHzjeZT3tNV3k5+37+YR5sGoFi9ZIBg==}
     engines: {node: '>=22'}
 
   tarn@3.1.2:
@@ -11431,7 +11431,7 @@ snapshots:
       source-map-support: 0.5.21
       stacktrace-parser: 0.1.11
       structured-headers: 0.4.1
-      tar: 8.0.4
+      tar: 8.1.9
       terminal-link: 2.1.1
       undici: 6.29.1
       wrap-ansi: 7.0.0
@@ -22184,7 +22184,7 @@ snapshots:
       inherits: 2.0.4
       readable-stream: 3.6.2
 
-  tar@8.0.4: {}
+  tar@8.1.9: {}
 
   tarn@3.1.2: {}
 
