@@ -32,6 +32,7 @@
     "./store-directory": "./src/store-directory.ts",
     "./store-closure": "./src/store-closure.ts",
     "./sales-mode": "./src/sales-mode.ts",
+    "./product-page": "./src/product-page.ts",
     "./share-links": "./src/share-links.ts",
     "./qr": "./src/qr.ts",
     "./whatsapp": "./src/whatsapp.ts",
@@ -45,7 +46,7 @@
   },
   "scripts": {
     "typecheck": "tsc --noEmit",
-    "test": "node test/error-cause.test.ts && node test/notifications.test.ts && node test/store-follows.test.ts && node test/reviews.test.ts && node test/order-quote-review.test.ts"
+    "test": "node test/error-cause.test.ts && node test/notifications.test.ts && node test/store-follows.test.ts && node test/reviews.test.ts && node test/order-quote-review.test.ts && node test/product-page.test.ts"
   },
   "dependencies": {
     "@agestyles/domain": "workspace:*",

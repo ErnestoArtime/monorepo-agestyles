@@ -191,6 +191,8 @@ const rules = [
   ["GET POST DELETE", /^\/vendor\/agestyles\/customers\/(\d{9,15}|cus_[a-z0-9]+)$/i],
   // Sold-out products of the store kept on show, and who waits for them (AG-184).
   ["GET POST", /^\/vendor\/agestyles\/restock-alerts$/],
+  // «Guía de tallas» (AG-256); who runs the store writes it, checked by the API.
+  ["GET POST", /^\/vendor\/agestyles\/size-guides$/],
   ["GET POST", /^\/vendor\/agestyles\/procurement$/],
   ["GET POST", /^\/vendor\/agestyles\/inventory-movements$/],
   ["GET", /^\/vendor\/agestyles\/inventory-movements\/export$/],

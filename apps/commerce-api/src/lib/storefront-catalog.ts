@@ -15,7 +15,7 @@ type LoadRatings = () => Promise<Map<string, Rating>>;
 
 // Retained when cards are scoped to a seller by spreading, omitted from JSON.
 const outfitPhotos = Symbol("outfitPhotos");
-// Names the search also looks at: the categories above its own and the values of its options.
+// Names the search also looks at: categories above its own, options and characteristics.
 const searchNames = Symbol("searchNames");
 export type CatalogCard = {
   [searchNames]?: string[];
@@ -64,7 +64,7 @@ type StoreProduct = {
   handle?: string | null;
   thumbnail?: string | null;
   images?: { url?: string | null }[] | null;
-  metadata?: { agestyles_outfit_photos?: unknown } | null;
+  metadata?: { agestyles_outfit_photos?: unknown; catalog_specifications?: unknown } | null;
   created_at?: string | null;
   categories?: { id: string; name: string }[] | null;
   options?: { title?: string | null; values?: { value?: string | null }[] | null }[] | null;
@@ -422,6 +422,10 @@ async function buildIndex(
         ),
         ...(product.options ?? []).flatMap((option) =>
           (option.values ?? []).map(({ value }) => value ?? ""),
+        ),
+        // Its characteristics: «pantalón hombre», «bolso cuero».
+        ...Object.values(product.metadata?.catalog_specifications ?? {}).filter(
+          (value): value is string => typeof value === "string",
         ),
       ],
       created_at: product.created_at ?? null,

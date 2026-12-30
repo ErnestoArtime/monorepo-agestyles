@@ -386,6 +386,7 @@ test("una categoría madre encuentra lo que está en sus partes", async (t) => {
             categories: [{ id: "c2", name: "Blusas" }],
             options: [{ title: "Tela", values: [{ value: "Hilo" }] }],
             variants: [{ id: "v1" }],
+            metadata: { catalog_specifications: { Género: "Mujer" } },
           },
         ],
       },
@@ -411,7 +412,7 @@ test("una categoría madre encuentra lo que está en sus partes", async (t) => {
     return Response.json(rows ?? { sellers: [] });
   });
   const cards = await catalogIndex("region_search", "pk_search");
-  for (const q of ["ropa", "blusa hilo"])
+  for (const q of ["ropa", "blusa hilo", "blusa de mujer"])
     assert.equal(queryCatalog(cards, parseCatalogQuery({ q })).count, 1, q);
   assert.ok(!JSON.stringify(cards).includes("Hilo"), "the extra names stay on the server");
 });
