@@ -38,6 +38,7 @@ Estados: `pendiente` · `en curso` · `bloqueada` · `hecha · revisión pendien
 
 | ID | Tarea | Responsable | Estado | Siguiente paso |
 |---|---|---|---|---|
+| AG-270 | Publicar AG-261 a AG-266 y AG-269 | codex | en curso (2026-12-30 06:49 UTC) | API, ambas webs y OTA. Autorizado por Ernesto. |
 | AG-269 | Pulsación larga, tallas ordenadas y accesos compactos en Resumen | codex | hecha · revisión pendiente | f0049216 · 138 pruebas, tipos Negocio y UI, ESLint, Chromium táctil. Pendientes CI y Android físico. Sin desplegar. |
 | AG-268 | Publicar análisis de inventario AG-267 en Negocio | codex | publicada · revisión pendiente | Web vps-ag268 y OTA 17717518 de Negocio sobre 784dd109 con solo 3b9ede20. Verificados HTTPS, firma, inventario y Excel de demostración. Pendiente teléfono físico. |
 | AG-267 | Análisis de inventario y exportación por filtros | codex | hecha · revisión pendiente | 3b9ede20 · 137 pruebas de Negocio, tipos, ESLint, Chromium 360 y 1280 con datos simulados y Excel OK. Pendientes CI y validación en Android con catálogo real. Sin despliegue. |
