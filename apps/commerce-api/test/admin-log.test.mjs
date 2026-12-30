@@ -6,7 +6,12 @@ import { describeWrite, logLabel } from "../src/lib/admin-log-rules.ts";
 test("a change is told by what was done and on what, never by its body", () => {
   assert.deepEqual(
     describeWrite("POST", "/admin/sellers/sel_01ABC/suspend?x=1", { reason: "Debe dinero" }),
-    { area: "stores", action: "POST /admin/sellers/:id/suspend", target_id: "sel_01ABC", detail: null },
+    {
+      area: "stores",
+      action: "POST /admin/sellers/:id/suspend",
+      target_id: "sel_01ABC",
+      detail: null,
+    },
   );
   const entry = describeWrite("POST", "/admin/agestyles/people", {
     action: "grant_admin",
@@ -29,7 +34,10 @@ test("reading is not a change, and an unknown route is recorded too", () => {
   assert.equal(describeWrite("POST", "/admin/agestyles/notifications/read", {}), null);
   assert.equal(describeWrite("POST", "/admin/agestyles/algo-nuevo", {}).area, "other");
   assert.equal(logLabel("POST /admin/agestyles/algo-nuevo"), "Otro cambio");
-  assert.equal(logLabel("POST /admin/agestyles/reviews/:id", { action: "hide" }), "Moderó una opinión · ocultar");
+  assert.equal(
+    logLabel("POST /admin/agestyles/reviews/:id", { action: "hide" }),
+    "Moderó una opinión · ocultar",
+  );
 });
 
 test("it writes after a good answer, not after a bad one, and its failure breaks nothing", async () => {
@@ -52,7 +60,11 @@ test("it writes after a good answer, not after a bad one, and its failure breaks
         }),
       },
     };
-    recordAdminWrites(req, { statusCode, once: (_name, fn) => (finish = fn) }, () => (passed = true));
+    recordAdminWrites(
+      req,
+      { statusCode, once: (_name, fn) => (finish = fn) },
+      () => (passed = true),
+    );
     assert.equal(passed, true);
     finish();
     await new Promise((resolve) => setImmediate(resolve));

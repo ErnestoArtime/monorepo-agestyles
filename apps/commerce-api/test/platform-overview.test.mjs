@@ -59,7 +59,11 @@ test("totals the period against the previous one and ranks stores", () => {
 });
 
 test("the period is made of days of Havana, chosen or the last ones", () => {
-  assert.deepEqual(parsePeriod({ days: "7" }, now), { from: "2026-11-21", to: "2026-11-27", days: 7 });
+  assert.deepEqual(parsePeriod({ days: "7" }, now), {
+    from: "2026-11-21",
+    to: "2026-11-27",
+    days: 7,
+  });
   assert.equal(parsePeriod({ days: "5" }, now).days, 30);
   assert.deepEqual(parsePeriod({ from: "2026-02-27", to: "2026-03-01" }, now), {
     from: "2026-02-27",

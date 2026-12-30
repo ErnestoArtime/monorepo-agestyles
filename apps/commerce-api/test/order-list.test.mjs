@@ -6,7 +6,9 @@ import { MedusaError } from "@medusajs/framework/utils";
 registerHooks({
   resolve(specifier, context, next) {
     return next(
-      /\/(order-[a-z-]+|product-ownership|codifiers|codifier-rules)$/.test(specifier) ? specifier + ".ts" : specifier,
+      /\/(order-[a-z-]+|product-ownership|codifiers|codifier-rules)$/.test(specifier)
+        ? specifier + ".ts"
+        : specifier,
       context,
     );
   },

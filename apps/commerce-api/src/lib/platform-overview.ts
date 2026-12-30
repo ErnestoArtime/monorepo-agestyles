@@ -59,12 +59,18 @@ export function buildPlatformOverview(input: {
     days,
     orders: { current: count(ordered), previous: count(input.ordered.filter(previously)) },
     /** What was ordered; `collected`, what somebody confirmed as paid. */
-    revenue: { current: byCurrency(ordered), previous: byCurrency(input.ordered.filter(previously)) },
+    revenue: {
+      current: byCurrency(ordered),
+      previous: byCurrency(input.ordered.filter(previously)),
+    },
     collected: {
       current: byCurrency(input.collected.filter(now)),
       previous: byCurrency(input.collected.filter(previously)),
     },
-    new_stores: { current: count(created.filter(now)), previous: count(created.filter(previously)) },
+    new_stores: {
+      current: count(created.filter(now)),
+      previous: count(created.filter(previously)),
+    },
     new_buyers: {
       current: count(input.buyers.filter(now)),
       previous: count(input.buyers.filter(previously)),

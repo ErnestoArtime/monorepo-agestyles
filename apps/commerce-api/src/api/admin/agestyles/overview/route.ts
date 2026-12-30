@@ -11,8 +11,7 @@ import {
 
 type Sql = { raw(sql: string, bindings?: Record<string, unknown>): Promise<{ rows: any[] }> };
 
-const DAY_OF = (column: string) =>
-  `to_char(${column} at time zone 'America/Havana', 'YYYY-MM-DD')`;
+const DAY_OF = (column: string) => `to_char(${column} at time zone 'America/Havana', 'YYYY-MM-DD')`;
 const SINCE = (column: string) =>
   `(${column} at time zone 'America/Havana')::date between cast(:since as date) and cast(:to as date)`;
 const LIVE = `o.deleted_at is null and o.is_draft_order = false and o.status not in ('draft', 'canceled')`;

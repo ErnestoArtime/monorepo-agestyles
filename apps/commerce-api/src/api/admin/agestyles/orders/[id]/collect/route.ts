@@ -13,8 +13,7 @@ const bodySchema = z.object({
 export async function POST(req: AuthenticatedMedusaRequest, res: MedusaResponse) {
   const { actorId, orderId, sellerId } = await orderAsAdministrator(req);
   const body = bodySchema.safeParse(req.body ?? {});
-  if (!body.success)
-    throw new MedusaError(MedusaError.Types.INVALID_DATA, "Elige cómo se pagó.");
+  if (!body.success) throw new MedusaError(MedusaError.Types.INVALID_DATA, "Elige cómo se pagó.");
   const { payment, changed } = await collectOrder(req.scope, {
     orderId,
     sellerId,
