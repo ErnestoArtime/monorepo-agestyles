@@ -125,3 +125,11 @@ test("what it cost is saved, corrected and removed, and says what is earned", ()
   assert.equal(profit("", "3"), null);
   assert.equal(profit(5, null), null);
 });
+
+test("units travel with the first price only; later they are an entry of their own", () => {
+  const stocks = (known) =>
+    saleRows(item, edit({ sale: { a: { price: "9", stock: "4" } } }), known).map((r) => r.stock);
+  assert.deepEqual(stocks([{ variant_id: "a", price: null, available: null }]), [4]);
+  assert.deepEqual(stocks([{ variant_id: "a", price: 5, available: null }]), [undefined]);
+  assert.deepEqual(stocks([{ variant_id: "a", price: null, available: 0 }]), [undefined]);
+});

@@ -47,6 +47,7 @@ import {
   profit,
   saleProblem,
   saleRows,
+  stockWithPrice,
   type NewVariant,
   type SaleDraft,
   type SellerProduct,
@@ -78,6 +79,7 @@ import {
   sortVariants,
 } from "../lib/variant-options";
 import { CategoryPicker, categoryPath, type CategoryNode } from "./category-picker";
+import { FirstEntry } from "./first-entry";
 import { ProductDiscounts } from "./product-discounts";
 import { ProductPhotoEditor, type ProductMedia } from "./product-photo-editor";
 import { ProductShare } from "./product-share";
@@ -375,6 +377,8 @@ function ProductPage({
   const router = useRouter();
   const [editing, setEditing] = useState(startEditing && canEdit);
   const [pending, setPending] = useState(false);
+  /** With changes in review only what is the store's own is edited: prices and costs. */
+  const full = editing && !pending;
   const [notice, setNotice] = useNotice();
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
@@ -409,7 +413,7 @@ function ProductPage({
   const [categories, setCategories] = useState<CategoryNode[]>([]);
   const [categoryId, setCategoryId] = useState<string | null>(null);
   /** The action waiting for its question, or `sold` when deleting was refused. */
-  const [asking, setAsking] = useState<"delete" | "sold" | null>(null);
+  const [asking, setAsking] = useState<"delete" | "sold" | "withdraw" | null>(null);
   const optionsOf = new Map((details?.variants ?? []).map((row) => [row.id, row.options]));
   const variants = sortVariants(item.variants ?? [], optionsOf);
   const colors = [
@@ -461,9 +465,7 @@ function ProductPage({
         setSale(result.sale ?? null);
         setDirectEdit(result.direct_edit === true);
         setCanSell(result.can_sell === true);
-        if (!result.pending) return;
-        setPending(true);
-        setEditing(false);
+        setPending(result.pending === true);
       })
       .catch(() => {
         if (current) setReading("failed");
@@ -565,7 +567,7 @@ function ProductPage({
       );
       if (brand !== undefined) setCurrentBrand(brand);
       setBrand(undefined);
-      setPending(status === "pending");
+      if (status) setPending(status === "pending");
       setNotice(
         status === "pending"
           ? "Cambios enviados. AgeStyles los revisará; hasta entonces se ve la ficha actual. Los precios ya están guardados."
@@ -698,6 +700,33 @@ function ProductPage({
     }
   }
 
+  async function withdraw() {
+    if (submitting.current) return;
+    submitting.current = true;
+    setSaving(true);
+    setAsking(null);
+    try {
+      const { withdrawn } = await request<{ withdrawn: boolean }>(
+        `/vendor/agestyles/products/${item.id}/changes`,
+        "POST",
+        { action: "withdraw_request" },
+      );
+      setPending(false);
+      setNotice(
+        withdrawn
+          ? "Solicitud retirada. La ficha sigue como estaba y ya puedes editarla."
+          : "No quedaba nada que retirar: AgeStyles ya había decidido.",
+      );
+      setRevision((count) => count + 1);
+      if (!withdrawn) onApplied();
+    } catch (cause) {
+      setNotice(`No se pudo retirar. ${explainError(cause, "Inténtalo de nuevo.")}`);
+    } finally {
+      submitting.current = false;
+      setSaving(false);
+    }
+  }
+
   const units = (sale ?? []).reduce((sum, row) => sum + Math.max(0, row.available ?? 0), 0);
   function openHistory(variant: SellerVariant, inventory_item_id: string) {
     const name = isDefaultVariant(variant)
@@ -756,9 +785,9 @@ function ProductPage({
               />
             </View>
           </View>
-        ) : canEdit && !pending ? (
+        ) : canEdit && (!pending || canSell) ? (
           <Button
-            title="Editar producto"
+            title={pending ? "Editar precios" : "Editar producto"}
             icon="edit"
             // What is typed must not be replaced by data still on its way.
             disabled={reading === "loading"}
@@ -778,15 +807,18 @@ function ProductPage({
         />
         {editing ? (
           <Text style={styles.hint}>
-            {published && !directEdit
-              ? "AgeStyles revisa el nombre, las fotos y las variantes antes de publicarlos. Los precios de tu tienda se guardan al momento."
-              : "Los cambios se aplican al guardar."}
+            {pending
+              ? "Los precios se guardan al momento. Lo demás espera la revisión de AgeStyles."
+              : published && !directEdit
+                ? "AgeStyles revisa el nombre, las fotos y las variantes antes de publicarlos. Los precios de tu tienda se guardan al momento."
+                : "Los cambios se aplican al guardar."}
           </Text>
         ) : pending ? (
           <View style={styles.pending}>
             <Icon name="info" size={18} color={theme.warning} />
             <Text style={[styles.text, styles.flex]}>
-              Hay cambios en revisión. Podrás editar otra vez cuando AgeStyles los revise.
+              Hay cambios en revisión. Mientras tanto puedes cambiar los precios y las existencias.
+              Para corregir lo que enviaste, retira la solicitud.
             </Text>
           </View>
         ) : null}
@@ -804,17 +836,26 @@ function ProductPage({
             </Pressable>
           </View>
         ) : null}
+        {pending && !editing && canEdit ? (
+          <Button
+            title="Retirar la solicitud"
+            variant="secondary"
+            disabled={saving || counting}
+            onPress={() => setAsking("withdraw")}
+          />
+        ) : null}
         {notice && !editing ? (
           <Text accessibilityRole="alert" style={styles.hint}>
             {notice}
           </Text>
         ) : null}
 
-        {!editing && !pending && canEdit && canSell && sale && variants.length && !priced ? (
+        {!editing && canEdit && canSell && sale && variants.length && !priced ? (
           <View style={styles.pending}>
             <Icon name="info" size={18} color={theme.warning} />
             <Text style={[styles.text, styles.flex]}>
-              Aún no se vende: pulsa «Editar producto» y pon el precio y las existencias.
+              Aún no se vende: pulsa «{pending ? "Editar precios" : "Editar producto"}» y pon el
+              precio y las existencias.
             </Text>
           </View>
         ) : null}
@@ -833,31 +874,31 @@ function ProductPage({
         ) : null}
 
         <ProductPhotoEditor
-          key={editing ? "edit" : "view"}
+          key={full ? "edit" : "view"}
           id={item.id}
-          preview={!editing}
+          preview={!full}
           loaded={part("media")}
           colors={colors}
           thumbnail={item.thumbnail}
           limit={photoLimit}
-          disabled={!editing || saving}
+          disabled={!full || saving}
           onChange={setMedia}
           onBusy={setMediaBusy}
           onEdit={!editing && canEdit && !pending && reading !== "loading" ? begin : undefined}
         />
 
         <SheetSection title="Información">
-          {currentBrand && (!editing || !directEdit) ? (
+          {currentBrand && (!full || !directEdit) ? (
             <Text style={styles.text}>Marca · {currentBrand.name}</Text>
           ) : null}
-          {!editing || !categories.length ? (
+          {!full || !categories.length ? (
             <Text style={currentCategory ? styles.text : styles.hint}>
               {currentCategory
                 ? `Categoría · ${categoryPath(categories, currentCategory.id) || currentCategory.name}`
                 : "Sin categoría."}
             </Text>
           ) : null}
-          {editing ? (
+          {full ? (
             <>
               <Field label="Nombre">
                 <TextInput
@@ -954,6 +995,12 @@ function ProductPage({
               draft={drafts[variant.id]}
               removed={editing && removed.includes(variant.id)}
               canRemove={canManage}
+              onlyPrices={pending}
+              onEntry={() => {
+                setNotice("Primera entrada registrada.");
+                setRevision((count) => count + 1);
+                onApplied();
+              }}
               disabled={saving}
               sale={sale?.find((row) => row.variant_id === variant.id)}
               canSell={canSell}
@@ -993,7 +1040,7 @@ function ProductPage({
                 </View>
               ))
             : null}
-          {editing ? (
+          {full ? (
             <AddVariant
               item={item}
               added={added}
@@ -1023,10 +1070,10 @@ function ProductPage({
 
         {changedCategory ? null : (
           <ProductSpecifications
-            key={editing ? "edit-specs" : "view-specs"}
+            key={full ? "edit-specs" : "view-specs"}
             productId={item.id}
             loaded={part("specifications")}
-            editing={editing}
+            editing={full}
             disabled={saving}
             onChange={setSpecifications}
           />
@@ -1101,6 +1148,15 @@ function ProductPage({
         onClose={() => setAsking(null)}
       />
       <ConfirmDialog
+        visible={asking === "withdraw"}
+        tone="warning"
+        title="¿Retirar la solicitud?"
+        message="AgeStyles no revisará los cambios que enviaste y no se aplicarán. La ficha se queda como está ahora."
+        primary={{ label: "Retirar", onPress: () => void withdraw() }}
+        secondary={{ label: "Cancelar", onPress: () => setAsking(null) }}
+        onClose={() => setAsking(null)}
+      />
+      <ConfirmDialog
         visible={asking === "sold"}
         tone="info"
         title="No se puede eliminar"
@@ -1130,6 +1186,8 @@ function VariantRow({
   draft,
   removed,
   canRemove,
+  onlyPrices,
+  onEntry,
   disabled,
   sale,
   canSell,
@@ -1163,6 +1221,10 @@ function VariantRow({
   draft?: VariantDraft;
   removed: boolean;
   canRemove: boolean;
+  /** The rest of the variant waits for a review. */
+  onlyPrices: boolean;
+  /** Its first units were just recorded. */
+  onEntry: () => void;
   disabled: boolean;
   sale?: VariantSale;
   canSell: boolean;
@@ -1189,7 +1251,8 @@ function VariantRow({
   const shown = draft ?? { title: variant.title ?? "", sku: variant.sku ?? "" };
   const expanded = editing && open && !removed;
   const typed = saleDraft ?? { price: priceText(sale?.price), stock: "" };
-  const first = sale?.available == null;
+  const first = stockWithPrice(sale);
+  const needsEntry = canStock && sale?.needs_entry === true;
   const earned = profit(editing ? typed.price : sale?.price, costDraft ?? null);
   return (
     <View style={styles.variant}>
@@ -1228,7 +1291,7 @@ function VariantRow({
           >
             <Text style={styles.link}>Deshacer</Text>
           </Pressable>
-        ) : editing ? (
+        ) : editing && !onlyPrices ? (
           <>
             <IconAction
               icon={open ? "chevronUp" : "edit"}
@@ -1250,7 +1313,15 @@ function VariantRow({
           </>
         ) : null}
       </View>
-      {!editing && canStock && sale?.stock_at && sale.available != null ? (
+      {!editing && needsEntry ? (
+        <FirstEntry
+          piece={{ variant_id: variant.id }}
+          name={name}
+          disabled={disabled || !counted}
+          onSaved={onEntry}
+        />
+      ) : null}
+      {!editing && canStock && !needsEntry && sale?.stock_at && sale.available != null ? (
         <View style={styles.units}>
           <Text style={[styles.hint, styles.flex]}>Existencias</Text>
           <UnitsButton
@@ -1289,7 +1360,7 @@ function VariantRow({
           {earned ? ` · ${earnedText(earned)}` : ""}
         </Text>
       ) : null}
-      {!editing && onHistory && sale?.stock_at ? (
+      {!editing && onHistory && !needsEntry && sale?.stock_at ? (
         <Pressable
           onPress={() => onHistory(sale.stock_at!.inventory_item_id)}
           disabled={disabled}
@@ -1300,7 +1371,7 @@ function VariantRow({
           <Text style={styles.link}>Historial</Text>
         </Pressable>
       ) : null}
-      {!editing && canStock && canSell && sale && sale.available == null ? (
+      {!editing && canStock && !needsEntry && canSell && sale && sale.available == null ? (
         <Text style={styles.hint}>
           Sin existencias. Se ponen con el precio, en «Editar producto».
         </Text>
@@ -1340,7 +1411,10 @@ function VariantRow({
             ) : (
               <Field label="Existencias">
                 <Text style={[styles.hint, styles.stockText]}>
-                  Quedan {sale.available}. Se cambian en la ficha, sin entrar a editar.
+                  {sale.needs_entry || sale.available == null
+                    ? "Sin existencias registradas."
+                    : `Quedan ${sale.available}.`}{" "}
+                  Se cambian en la ficha, sin entrar a editar.
                 </Text>
               </Field>
             )}

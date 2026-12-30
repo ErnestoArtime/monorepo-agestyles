@@ -33,6 +33,8 @@ export type VariantSale = {
   available: number | null;
   /** Units promised in open orders. Absent from older API versions. */
   reserved?: number;
+  /** No warehouse has a level of it yet (AG-259). Absent from older API versions. */
+  needs_entry?: boolean;
   /** Where its stock changes; null with several warehouses. Absent from older API versions. */
   stock_at?: { inventory_item_id: string; location_id: string } | null;
 };
@@ -64,13 +66,17 @@ export const priceText = (price: number | null | undefined) =>
   price == null ? "" : String(price).replace(".", ",");
 const toNumber = (text: string) => Number(text.trim().replace(",", "."));
 
+/** The first units go with the first price; once there is one, with «Registrar primera entrada». */
+export const stockWithPrice = (sale: VariantSale | undefined) =>
+  sale?.available == null && sale?.price == null;
+
 /** Prices and first stock typed for the variants that stay. */
 export function saleRows(item: SellerProduct, edit: ProductEdit, known: VariantSale[] = []) {
   return (item.variants ?? []).flatMap(({ id }) => {
     const draft = edit.sale?.[id];
     if (!draft || edit.removed.includes(id)) return [];
     const current = known.find((row) => row.variant_id === id);
-    const first = current?.available == null;
+    const first = stockWithPrice(current);
     const price = draft.price.trim();
     const stock = first ? draft.stock.trim() : "";
     if (price === priceText(current?.price) && !stock) return [];
