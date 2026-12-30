@@ -29,7 +29,7 @@ const groupDetail = (labels: string[]) => {
 const SECTION_DETAIL: Record<string, string> = {
   "/store-customers": "Quién te compra, cuánto y tus notas privadas.",
   "/movements": "Altas, bajas y ajustes de tus existencias.",
-  "/store-restock": "Qué se sigue viendo al agotarse y cuánta gente lo espera.",
+  "/store-restock": "Qué ofrece «Avísame» al agotarse y cuánta gente lo espera.",
   "/store-reviews": "Qué dicen los compradores de tus productos y de tu tienda.",
   "/analytics": "Ventas, más vendidos, stock por agotarse y pedidos por atender.",
   "/commissions": "Gestores de venta, ventas registradas, saldo y retiros.",

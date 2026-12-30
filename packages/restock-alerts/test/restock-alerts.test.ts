@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import {
   RestockValidationError,
+  alertsByDefault,
   parseRequestInput,
   parseWatchInput,
   summarizeDemand,
@@ -15,7 +16,13 @@ assert.deepEqual(parseRequestInput({ product_id, variant_id, customer_id: "cus_x
 });
 for (const body of [null, {}, { product_id }, { product_id: "x", variant_id }])
   assert.throws(() => parseRequestInput(body), RestockValidationError);
-assert.deepEqual(parseWatchInput({ product_id, enabled: false }), { product_id, enabled: false });
+const chosen = (body: object) => parseWatchInput({ product_id, ...body }).mode;
+assert.equal(chosen({ enabled: false }), "off");
+assert.equal(chosen({ enabled: true }), "shown", "as the apps from before AG-256 meant it");
+assert.equal(chosen({ enabled: true, shown: false }), "alerts");
+assert.equal(alertsByDefault(3, false), true);
+assert.equal(alertsByDefault(1, true), true);
+assert.equal(alertsByDefault(1, false), false, "a single piece does not come back");
 assert.throws(() => parseWatchInput({ product_id, enabled: "sí" }), RestockValidationError);
 
 const now = new Date("2026-12-26T12:00:00Z");

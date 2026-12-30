@@ -13,8 +13,10 @@ type Row = {
   title: string;
   sold_out: boolean;
   sold_out_options?: string[];
-  /** Kept on show in Tienda while it is sold out, with «Avísame cuando vuelva». */
+  /** Its page offers «Avísame cuando vuelva» while it is sold out. */
   enabled: boolean;
+  /** Also kept in Tienda's lists while it is sold out. */
+  shown: boolean;
   waiting: number;
   total: number;
   recent: number;
@@ -28,7 +30,7 @@ const people = (count: number) => `${count} ${count === 1 ? "persona" : "persona
 
 /**
  * «Agotados y reposición» (AG-164, of each store since AG-184): which of the store's sold-out products
- * stay on show with «Avísame cuando vuelva», and how many people want each, to decide what to
+ * offer «Avísame cuando vuelva» and which also stay in the lists, and how many people want each, to decide what to
  * restock.
  */
 export default function StoreRestockScreen() {
@@ -65,7 +67,7 @@ function StoreRestock() {
     void load();
   }, [load]);
 
-  async function change(row: Row, enabled: boolean) {
+  async function change(row: Row, enabled: boolean, shown: boolean) {
     if (saving || loading) return;
     setSaving(row.id);
     setError("");
@@ -73,13 +75,16 @@ function StoreRestock() {
       await request("/vendor/agestyles/restock-alerts", "POST", {
         product_id: row.id,
         enabled,
+        shown,
       });
       setRows((current) =>
-        current.map((item) => (item.id === row.id ? { ...item, enabled } : item)),
+        current.map((item) => (item.id === row.id ? { ...item, enabled, shown } : item)),
       );
       setNotice(
         enabled
-          ? `«${row.title}» tiene avisos de reposición activos en tu tienda.`
+          ? shown
+            ? `«${row.title}» se sigue viendo en la Tienda aunque se agote.`
+            : `«${row.title}» ofrece «Avísame» en su ficha cuando se agota.`
           : `«${row.title}» ya no tiene avisos activos en tu tienda. Se mantienen las solicitudes pendientes.`,
       );
     } catch (cause) {
@@ -104,7 +109,7 @@ function StoreRestock() {
   return (
     <OperationList
       title="Agotados y reposición"
-      subtitle="Elige cuáles de tus productos agotados se siguen viendo en la Tienda y mira cuánta gente los espera."
+      subtitle="Elige qué productos agotados ofrecen «Avísame» y mira cuánta gente los espera."
       loading={loading}
       error={error}
       onRefresh={() => {
@@ -117,8 +122,8 @@ function StoreRestock() {
         </Text>
       ) : null}
       <Text style={[styles.muted, styles.intro]}>
-        Al activar un producto, sigue a la vista cuando se agota y quien lo quiera puede tocar
-        «Avísame cuando vuelva». AgeStyles le avisa cuando la opción vuelva a estar disponible.
+        Los productos con varias tallas o unidades ya ofrecen «Avísame cuando vuelva» en su ficha, y
+        AgeStyles avisa a quien lo pida. En las piezas únicas lo activas tú.
       </Text>
       <PillGroup<Filter>
         accessibilityLabel="Mostrar"
@@ -175,13 +180,27 @@ function StoreRestock() {
                     {shortDate(row.last_request_at)}
                   </Text>
                 ) : null}
+                <View style={styles.option}>
+                  <Text style={styles.optionText}>Ofrecer «Avísame» en su ficha</Text>
+                  <AppSwitch
+                    value={row.enabled}
+                    onValueChange={(enabled: boolean) => void change(row, enabled, false)}
+                    disabled={!mayEdit || loading || !!saving}
+                    accessibilityLabel={`Ofrecer «Avísame cuando vuelva» en ${row.title}`}
+                  />
+                </View>
+                {row.enabled ? (
+                  <View style={styles.option}>
+                    <Text style={styles.optionText}>Dejarlo en las listas aunque se agote</Text>
+                    <AppSwitch
+                      value={row.shown}
+                      onValueChange={(shown: boolean) => void change(row, true, shown)}
+                      disabled={!mayEdit || loading || !!saving}
+                      accessibilityLabel={`Dejar ${row.title} en las listas aunque se agote`}
+                    />
+                  </View>
+                ) : null}
               </View>
-              <AppSwitch
-                value={row.enabled}
-                onValueChange={(enabled: boolean) => void change(row, enabled)}
-                disabled={!mayEdit || loading || !!saving}
-                accessibilityLabel={`Mostrar ${row.title} agotado con «Avísame cuando vuelva»`}
-              />
             </View>
           ))
         ) : (
@@ -213,6 +232,8 @@ const createStyles = (theme: ReturnType<typeof useBusinessTheme>) =>
     title: { color: theme.text, fontSize: 15, fontWeight: "600" },
     badges: { flexDirection: "row", flexWrap: "wrap", gap: 6 },
     muted: { color: theme.muted, fontSize: 13, lineHeight: 19 },
+    option: { minHeight: 44, flexDirection: "row", alignItems: "center", gap: 12 },
+    optionText: { flex: 1, color: theme.text, fontSize: 14, lineHeight: 20 },
     empty: { padding: 14 },
     intro: { marginBottom: 12 },
   });

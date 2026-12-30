@@ -8,13 +8,19 @@ import {
 import {
   AGESTYLES_RESTOCK_ALERTS_MODULE,
   RestockValidationError,
+  alertsByDefault,
   isProductId,
   isVariantId,
   parseRequestInput,
   parseWatchInput,
   summarizeDemand,
   type RestockAlertsService,
+  type WatchMode,
 } from "@agestyles/restock-alerts";
+import {
+  AGESTYLES_INVENTORY_MOVEMENTS_MODULE,
+  type InventoryMovementsService,
+} from "@agestyles/inventory-movements";
 
 // Self-contained on purpose (no relative imports), so the node test runner can load it.
 type Scope = Pick<MedusaContainer, "resolve">;
@@ -53,24 +59,106 @@ function asInvalidData<T>(fn: () => T): T {
   }
 }
 
-/** Public: whether a sold-out product offers «Avísame cuando vuelva». */
+type Offered = { product_id: string; variant_id: string; seller_id: string; items: string[] };
+
+/** What the stores sell: the only products a store can see or change here. */
+async function offered(scope: Scope, filters: Record<string, string>): Promise<Offered[]> {
+  const query = scope.resolve(ContainerRegistrationKeys.QUERY) as unknown as {
+    graph(input: { entity: string; fields: string[]; filters: Record<string, string> }): Promise<{
+      data: (Omit<Offered, "items"> & {
+        inventory_item_link?:
+          { inventory_item_id: string }[] | { inventory_item_id: string } | null;
+      })[];
+    }>;
+  };
+  const { data } = await query.graph({
+    entity: "offer",
+    fields: ["product_id", "variant_id", "seller_id", "inventory_item_link.inventory_item_id"],
+    filters,
+  });
+  return data.map(({ product_id, variant_id, seller_id, inventory_item_link }) => ({
+    product_id,
+    variant_id,
+    seller_id,
+    items: [inventory_item_link ?? []].flat().flatMap((link) => link?.inventory_item_id ?? []),
+  }));
+}
+
+const variantsOf = (offers: Offered[]) => new Set(offers.map((offer) => offer.variant_id));
+
+/**
+ * The mode of each product in each store, by `seller:product`: what the store chose, what the
+ * administration chose for all before AG-184, or the default (AG-256).
+ */
+async function modes(scope: Scope, offers: Offered[]) {
+  const groups = new Map<string, Offered[]>();
+  for (const offer of offers) {
+    const key = `${offer.seller_id}:${offer.product_id}`;
+    groups.set(key, [...(groups.get(key) ?? []), offer]);
+  }
+  const choices = new Map<string, WatchMode>();
+  for (const row of await restockService(scope).choicesOf([
+    ...new Set(offers.map((offer) => offer.product_id)),
+  ]))
+    choices.set(`${row.seller_id ?? ""}:${row.product_id}`, row.mode);
+  const chosen = (group: Offered[]) =>
+    choices.get(`${group[0]!.seller_id}:${group[0]!.product_id}`) ??
+    choices.get(`:${group[0]!.product_id}`);
+  // Only for what has one size and no choice: whether it ever had more than one unit.
+  const single = [...groups.values()].filter(
+    (group) => !chosen(group) && variantsOf(group).size === 1,
+  );
+  const items = [...new Set(single.flat().flatMap((offer) => offer.items))];
+  const several = new Set(
+    items.length
+      ? (
+          (await scope
+            .resolve<InventoryMovementsService>(AGESTYLES_INVENTORY_MOVEMENTS_MODULE)
+            .listInventoryMovements(
+              {
+                inventory_item_id: items,
+                $or: [{ quantity_after: { $gt: 1 } }, { quantity_before: { $gt: 1 } }],
+              } as never,
+              { select: ["id", "inventory_item_id"], take: null } as never,
+            )) as unknown as { inventory_item_id: string }[]
+        ).map((row) => row.inventory_item_id)
+      : [],
+  );
+  return new Map(
+    [...groups].map(([key, group]) => [
+      key,
+      {
+        /** Null when nobody decided it for this product. */
+        chosen: chosen(group) ?? null,
+        mode:
+          chosen(group) ??
+          (alertsByDefault(
+            variantsOf(group).size,
+            group.some((offer) => offer.items.some((id) => several.has(id))),
+          )
+            ? ("alerts" as const)
+            : ("off" as const)),
+      },
+    ]),
+  );
+}
+
+/** Public: whether a sold-out product offers «Avísame cuando vuelva», and for which options. */
 export async function watchedResponse(scope: Scope, productId: unknown) {
   if (!isProductId(productId))
     throw new MedusaError(MedusaError.Types.INVALID_DATA, "Producto no válido.");
-  const scopes = (await restockService(scope).watchScopes(productId)).get(productId);
-  const inactive = { product_id: productId, enabled: false, variant_ids: [] as string[] };
-  if (!scopes?.size) return inactive;
   const [products, offers] = await Promise.all([
     findProducts(scope, { id: productId, status: "published" }),
-    offeredVariants(
-      scope,
-      scopes.has(null) ? undefined : [...scopes].filter((id): id is string => id !== null),
-      productId,
-    ),
+    offered(scope, { product_id: productId }),
   ]);
-  const ids = (products[0]?.variants ?? [])
-    .filter((v) => offers.get(productId)?.has(v.id))
-    .map((v) => v.id);
+  const byStore = await modes(scope, products.length ? offers : []);
+  const alerting = variantsOf(
+    offers.filter(({ seller_id }) => {
+      const store = byStore.get(`${seller_id}:${productId}`);
+      return store && store.mode !== "off";
+    }),
+  );
+  const ids = (products[0]?.variants ?? []).flatMap(({ id }) => (alerting.has(id) ? [id] : []));
   return { product_id: productId, enabled: ids.length > 0, variant_ids: ids };
 }
 
@@ -111,33 +199,6 @@ export async function cancelResponse(scope: Scope, customerId: string, variantId
   });
 }
 
-/** The products a store sells: the only ones it can see or change here. */
-async function offeredVariants(
-  scope: Scope,
-  sellerId: string | string[] | undefined,
-  productId?: string,
-) {
-  const query = scope.resolve(ContainerRegistrationKeys.QUERY) as unknown as {
-    graph(input: {
-      entity: string;
-      fields: string[];
-      filters: Record<string, unknown>;
-    }): Promise<{ data: { product_id: string; variant_id: string }[] }>;
-  };
-  const { data } = await query.graph({
-    entity: "offer",
-    fields: ["product_id", "variant_id"],
-    filters: {
-      ...(sellerId ? { seller_id: sellerId } : {}),
-      ...(productId ? { product_id: productId } : {}),
-    },
-  });
-  const offered = new Map<string, Set<string>>();
-  for (const row of data)
-    offered.set(row.product_id, (offered.get(row.product_id) ?? new Set()).add(row.variant_id));
-  return offered;
-}
-
 /** A store turns «Avísame cuando vuelva» on or off for one of its own products (AG-184). */
 export async function setWatchedResponse(
   scope: Scope,
@@ -146,10 +207,14 @@ export async function setWatchedResponse(
   body: unknown,
 ) {
   const input = asInvalidData(() => parseWatchInput(body));
-  if (!(await offeredVariants(scope, sellerId, input.product_id)).size)
+  if (!(await offered(scope, { seller_id: sellerId, product_id: input.product_id })).length)
     throw new MedusaError(MedusaError.Types.NOT_FOUND, "Producto no encontrado en esta tienda.");
-  await restockService(scope).setWatched(sellerId, input.product_id, input.enabled, memberId);
-  return { product_id: input.product_id, enabled: input.enabled };
+  await restockService(scope).setWatched(sellerId, input.product_id, input.mode, memberId);
+  return {
+    product_id: input.product_id,
+    enabled: input.mode !== "off",
+    shown: input.mode === "shown",
+  };
 }
 
 /**
@@ -158,25 +223,29 @@ export async function setWatchedResponse(
  */
 export async function demandResponse(scope: Scope, sellerId: string, sellable: Set<string>) {
   const service = restockService(scope);
-  const offered = await offeredVariants(scope, sellerId);
-  if (!offered.size) return { products: [] };
-  const [products, watched, requests] = await Promise.all([
-    findProducts(scope, { status: "published", id: [...offered.keys()] }),
-    service.watchedProductIds(sellerId),
+  const offers = await offered(scope, { seller_id: sellerId });
+  if (!offers.length) return { products: [] };
+  const variantIds = variantsOf(offers);
+  const [products, byProduct, requests] = await Promise.all([
+    findProducts(scope, {
+      status: "published",
+      id: [...new Set(offers.map((offer) => offer.product_id))],
+    }),
+    modes(scope, offers),
     service.everyRequest(),
   ]);
-  const offering = new Set(watched);
   // Only what this store sells: a size only another store has is not its demand.
-  const own = requests.filter((row) => offered.get(row.product_id)?.has(row.variant_id));
+  const own = requests.filter((row) => variantIds.has(row.variant_id));
   const demand = new Map(summarizeDemand(own).map((entry) => [entry.product_id, entry]));
   const rows = products.flatMap((product) => {
     const variants = product.variants ?? [];
-    const ownVariants = variants.filter((v) => offered.get(product.id)?.has(v.id));
+    const ownVariants = variants.filter((v) => variantIds.has(v.id));
     const unavailable = ownVariants.filter((v) => !sellable.has(v.id));
     const soldOut = unavailable.length === ownVariants.length;
     const wanted = demand.get(product.id);
-    const enabled = offering.has(product.id);
-    if (!unavailable.length && !enabled && !wanted) return [];
+    const { chosen, mode } = byProduct.get(`${sellerId}:${product.id}`)!;
+    // The default is not listed by itself: most of what a store sells has several sizes.
+    if (!unavailable.length && (!chosen || chosen === "off") && !wanted) return [];
     return [
       {
         id: product.id,
@@ -184,7 +253,8 @@ export async function demandResponse(scope: Scope, sellerId: string, sellable: S
         thumbnail: product.thumbnail ?? null,
         sold_out: soldOut,
         sold_out_options: unavailable.map((v) => v.title?.trim() || "Opción"),
-        enabled,
+        enabled: mode !== "off",
+        shown: mode === "shown",
         waiting: wanted?.waiting ?? 0,
         total: wanted?.total ?? 0,
         recent: wanted?.recent ?? 0,
