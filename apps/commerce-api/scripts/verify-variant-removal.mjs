@@ -208,7 +208,8 @@ try {
     },
     201,
   );
-  assert.equal(proposal.status, "proposed");
+  // The store's administration runs it like its owner (AG-248).
+  assert.equal(proposal.status, "published");
   const { product: published } = await expectStatus(
     publicationPath,
     { method: "POST", headers: ownerHeaders, body: { ...entry, title: entry.title + " titular" } },
@@ -224,14 +225,18 @@ try {
   assert.equal(direct.status, "applied");
   const reviewed = await expectStatus(
     changes,
-    { method: "POST", headers: storeAdminHeaders, body: { title: "Cambio propuesto " + runId } },
-    202,
+    {
+      method: "POST",
+      headers: storeAdminHeaders,
+      body: { title: "Cambio de Administración " + runId },
+    },
+    200,
   );
-  assert.equal(reviewed.status, "pending");
+  assert.equal(reviewed.status, "applied");
   await expectStatus(
     changes,
-    { method: "POST", headers: ownerHeaders, body: { title: "Conflicto " + runId } },
-    400,
+    { method: "POST", headers: readerHeaders, body: { title: "Sin permiso " + runId } },
+    403,
   );
   const detail = `/vendor/products/${published.id}?fields=id,status`;
   const { product: saved } = await expectStatus(detail, { headers: ownerHeaders }, 200);
@@ -252,7 +257,7 @@ try {
     },
     404,
   );
-  console.log("PASS: only the owner publishes and directly edits exclusive products");
+  console.log("PASS: only who runs the store publishes and directly edits its exclusive products");
 } finally {
   for (const actor of actors.reverse()) {
     await expectStatus(

@@ -317,7 +317,8 @@ try {
   assert.equal(foreignSales.length, 0, "B2 must not list A2 sales");
 
   // Phase 3 reports: managers only, scoped to the store, CSV for spreadsheets.
-  const today = new Date().toISOString().slice(0, 10);
+  // Reports go by days of La Habana (AG-252).
+  const today = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Havana" }).format(new Date());
   const { report } = await expectStatus(
     `/vendor/agestyles/commissions/report?from=${today}&to=${today}`,
     { headers: ownerA },
@@ -340,7 +341,7 @@ try {
     headers: ownerA,
   });
   assert.equal(csv.status, 200, `CSV export: ${csv.status}`);
-  assert.ok(csv.text.includes("Fecha (UTC);Venta;Gestor"), "CSV header in Spanish");
+  assert.ok(csv.text.includes("Fecha (La Habana);Venta;Gestor"), "CSV header in Spanish");
   await expectStatus("/vendor/agestyles/agent-sales/export", { headers: agent.headers }, 403);
   const { agent_sales: cashSales } = await expectStatus(
     "/vendor/agestyles/agent-sales?payment_method=transfer",
