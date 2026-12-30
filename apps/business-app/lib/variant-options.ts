@@ -19,13 +19,18 @@ type Named = { id: string; title?: string };
 /** Sizes from small to large and then colours: the order buyers expect (AG-249). */
 export function sortVariants<T extends Named>(
   variants: readonly T[],
-  options: ReadonlyMap<string, Record<string, string>>,
+  options?: ReadonlyMap<string, Record<string, string>>,
 ): T[] {
+  const isSize = (part: string) =>
+    SIZES.includes(part.toLowerCase()) || /^(?:MX\s*)?\d+(?:[.,]\d+)?$/i.test(part);
   const key = (variant: T) => {
-    const own = Object.entries(options.get(variant.id) ?? {});
+    const own = Object.entries(options?.get(variant.id) ?? {});
     return own.length
       ? own.sort(([a], [b]) => Number(/^talla/i.test(b)) - Number(/^talla/i.test(a)))
-      : (variant.title ?? "").split("/").map((part) => ["", part.trim()] as const);
+      : (variant.title ?? "")
+          .split("/")
+          .map((part) => ["", part.trim()] as const)
+          .sort((a, b) => Number(isSize(b[1])) - Number(isSize(a[1])));
   };
   return [...variants].sort((a, b) => {
     const [left, right] = [key(a), key(b)];

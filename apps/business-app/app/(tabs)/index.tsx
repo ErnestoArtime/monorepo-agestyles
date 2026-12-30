@@ -276,26 +276,49 @@ export default function OverviewScreen() {
       ) : null}
       {unsold && seller ? (
         <View style={styles.welcome}>
-          <Text style={styles.alertTitle}>Tu tienda está abierta: dala a conocer</Text>
+          <Text style={styles.alertTitle}>Tu tienda está abierta</Text>
           <Text style={styles.alertDetail}>
-            Comparte el enlace por WhatsApp o imprime su código QR para tener tu primera venta.
+            Comparte el enlace o el QR para conseguir tu primera venta.
           </Text>
-          <Button title="Compartir mi tienda" onPress={() => router.push("/store-share")} />
-          <Button
-            title="Ver mi tienda"
-            variant="secondary"
-            onPress={() =>
-              router.push({
-                pathname: "/tienda/(drawer)/(tabs)/(home)",
-                params: { filtro: "tienda", tienda: seller.id, nombre: seller.name },
-              } as unknown as Href)
-            }
-          />
-          <Button
-            title="Revisar los pasos"
-            variant="secondary"
-            onPress={() => router.push("/store-setup")}
-          />
+          <View style={styles.storeActions}>
+            {(
+              [
+                {
+                  title: "Compartir",
+                  label: "Compartir mi tienda",
+                  icon: "share",
+                  action: () => router.push("/store-share"),
+                },
+                {
+                  title: "Ver tienda",
+                  label: "Ver mi tienda",
+                  icon: "store",
+                  action: () =>
+                    router.push({
+                      pathname: "/tienda/(drawer)/(tabs)/(home)",
+                      params: { filtro: "tienda", tienda: seller.id, nombre: seller.name },
+                    } as unknown as Href),
+                },
+                {
+                  title: "Pasos",
+                  label: "Revisar los pasos",
+                  icon: "listChecks",
+                  action: () => router.push("/store-setup"),
+                },
+              ] as const
+            ).map(({ title, label, icon, action }) => (
+              <Pressable
+                key={icon}
+                accessibilityRole="button"
+                accessibilityLabel={label}
+                onPress={action}
+                style={({ pressed }) => [styles.storeAction, pressed && styles.pressed]}
+              >
+                <Icon name={icon} size={20} color={theme.action} />
+                <Text style={styles.storeActionText}>{title}</Text>
+              </Pressable>
+            ))}
+          </View>
         </View>
       ) : null}
       {loading ? (
@@ -544,6 +567,19 @@ const createStyles = (theme: BusinessTheme) =>
       alignItems: "center",
       gap: 9,
     },
+    storeActions: { flexDirection: "row", gap: 6, flexWrap: "wrap" },
+    storeAction: {
+      flexGrow: 1,
+      flexBasis: 72,
+      minHeight: 56,
+      paddingVertical: 6,
+      justifyContent: "center",
+      alignItems: "center",
+      gap: 4,
+      borderRadius: 12,
+      backgroundColor: theme.surface,
+    },
+    storeActionText: { fontSize: 13, fontWeight: "600", color: theme.action, textAlign: "center" },
     welcome: {
       gap: 10,
       padding: 16,

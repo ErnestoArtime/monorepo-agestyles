@@ -60,3 +60,23 @@ test("choosing a value drops a later one that would repeat a variant", () => {
     Talla: "M",
   });
 });
+
+test("list sizes sort before truncation, including colour-first titles, without reordering source data", () => {
+  const ordered = (titles) =>
+    sortVariants(titles.map((title) => ({ id: title, title }))).map((v) => v.title);
+  assert.deepEqual(ordered(["34", "31"]), ["31", "34"]);
+  assert.deepEqual(ordered(["MX 32", "MX 9", "MX 30"]), ["MX 9", "MX 30", "MX 32"]);
+  assert.deepEqual(ordered(["Azul / XL", "Rojo / M", "Negro / S"]), [
+    "Negro / S",
+    "Rojo / M",
+    "Azul / XL",
+  ]);
+  const source = ["XXL", "M", "S", "XL", "XS", "L"].map((id) => ({ id, title: id }));
+  assert.deepEqual(
+    sortVariants(source)
+      .slice(0, 4)
+      .map((v) => v.title),
+    ["XS", "S", "M", "L"],
+  );
+  assert.equal(source[0].title, "XXL");
+});

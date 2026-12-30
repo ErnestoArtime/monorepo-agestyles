@@ -348,11 +348,15 @@ export function StatusBadge({
 export function Card({
   children,
   onPress,
+  onLongPress,
+  accessibilityHint,
   accessibilityLabel,
   style,
 }: {
   children: React.ReactNode;
   onPress?: () => void;
+  onLongPress?: () => void;
+  accessibilityHint?: string;
   accessibilityLabel?: string;
   style?: StyleProp<ViewStyle>;
 }) {
@@ -361,6 +365,8 @@ export function Card({
   return onPress ? (
     <PressScale
       onPress={onPress}
+      onLongPress={onLongPress}
+      accessibilityHint={accessibilityHint}
       scaleTo={0.985}
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel}

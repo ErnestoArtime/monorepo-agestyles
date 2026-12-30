@@ -4,7 +4,7 @@ import { mediaVariant } from "@agestyles/api-client/media";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { CardGrid } from "../../components/card-grid";
 import { useResponsive } from "../../hooks/use-responsive";
-import { Image, Pressable, StyleSheet, Text, View } from "react-native";
+import { Image, Platform, Pressable, StyleSheet, Text, View } from "react-native";
 import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
 import { Icon } from "@agestyles/icons";
 import { useBusiness } from "../../context/business-context";
@@ -42,6 +42,8 @@ import {
   type ProductSort,
   type StockFilter,
 } from "../../lib/product-list";
+import * as Haptics from "expo-haptics";
+import { sortVariants } from "../../lib/variant-options";
 import { variantSummary } from "../../lib/product-media";
 import { managesStore } from "../../lib/sections";
 import {
@@ -81,6 +83,25 @@ const pills = (any: string, choices: Choice[]) => [
   { value: ANY, label: any },
   ...choices.map(({ value, label, count }) => ({ value, label: `${label} · ${count}` })),
 ];
+
+// Touch browsers synthesize a click at the release coordinates. The selection toolbar
+// may have moved under the finger since touchstart, outside the original card.
+function consumeTouchRelease() {
+  const controller = new AbortController();
+  const options = { capture: true, passive: false, signal: controller.signal };
+  const clear = () => controller.abort();
+  document.addEventListener(
+    "touchend",
+    (event) => {
+      if (event.cancelable) event.preventDefault();
+      clear();
+    },
+    options,
+  );
+  for (const type of ["touchstart", "touchcancel", "mouseup"])
+    document.addEventListener(type, clear, options);
+  return clear;
+}
 
 export default function ProductsScreen() {
   const theme = useBusinessTheme();
@@ -281,7 +302,7 @@ export default function ProductsScreen() {
   const chosen = (marked ?? []).flatMap((id) => {
     const item = items.find((product) => product.id === id);
     const price = prices.get(id);
-    return item && price
+    return item && price && shareable(item)
       ? [
           {
             id,
@@ -302,9 +323,30 @@ export default function ProductsScreen() {
             : current,
     );
   }
-  function choose(next: "share" | "change") {
+  function choose(next: "share" | "change", first?: string) {
     setPurpose(next);
-    setMarked([]);
+    setMarked(first ? [first] : []);
+  }
+  const release = useRef<(() => void) | undefined>(undefined);
+  useEffect(() => () => release.current?.(), []);
+  function hold(item: SellerProduct) {
+    if (marked) {
+      if (
+        purpose === "share" &&
+        (!shareable(item) || (!marked.includes(item.id) && marked.length >= MAX_SELECTION))
+      )
+        return;
+      mark(item.id);
+    } else {
+      choose(canEdit ? "change" : "share", item.id);
+    }
+    if (Platform.OS === "web") {
+      release.current?.();
+      release.current = consumeTouchRelease();
+      navigator.vibrate?.(20);
+    } else {
+      void Haptics.selectionAsync().catch(() => undefined);
+    }
   }
   async function exportCatalog() {
     setActionsOpen(false);
@@ -633,6 +675,19 @@ export default function ProductsScreen() {
               ? "Marca los productos que quieres compartir. Solo se pueden marcar los publicados con precio."
               : "Marca los productos para cambiarles el precio, la categoría o su estado."}
           </Text>
+          {purpose === "change" &&
+          marked.length > 0 &&
+          marked.length <= MAX_SELECTION &&
+          chosen.length === marked.length ? (
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => setSharing(true)}
+              style={styles.shareEntry}
+            >
+              <Icon name="share" size={18} color={theme.action} />
+              <Text style={styles.actionLabel}>Compartir selección</Text>
+            </Pressable>
+          ) : null}
           {purpose === "change" && visibleIds.length ? (
             <Pressable
               accessibilityRole="button"
@@ -674,6 +729,12 @@ export default function ProductsScreen() {
             return (
               <Reveal key={item.id} id={`product-${item.id}`} index={index}>
                 <Card
+                  onLongPress={canEdit || shareable(item) ? () => hold(item) : undefined}
+                  accessibilityHint={
+                    !marked && (canEdit || shareable(item))
+                      ? "Mantén pulsado para seleccionar varios productos."
+                      : undefined
+                  }
                   onPress={() => {
                     if (!marked) {
                       setSequence(visibleItems.map(({ id }) => id));
@@ -720,7 +781,9 @@ export default function ProductsScreen() {
                       <Text style={styles.cardTitle} numberOfLines={2}>
                         {item.title ?? "Producto sin título"}
                       </Text>
-                      <Text style={styles.cardDetail}>{variantSummary(item.variants)}</Text>
+                      <Text style={styles.cardDetail}>
+                        {variantSummary(sortVariants(item.variants ?? []))}
+                      </Text>
                       <View style={styles.cardFacts}>
                         {price ? (
                           <Text style={styles.cardPrice}>
