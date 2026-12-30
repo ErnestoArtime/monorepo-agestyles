@@ -3911,3 +3911,9 @@ Verificados ESLint, Prettier, TypeScript de buyer-experience y ui-native, 80 pru
 12b408ba cambia el selector de Entrega y recogida y de la dirección de tienda por un campo de texto con lista en BottomSheet. Se puede escribir un barrio directamente o elegir uno de los 15 municipios con búsqueda sin tildes. El panel evita recortes dentro de las tarjetas. La dirección respeta el permiso de edición.
 
 TypeScript de Negocio, ESLint, Prettier y cinco pruebas de home-delivery correctas. Chromium táctil a 360 px con el formulario y selector reales, contenedor de prueba y solicitudes simuladas. Probados escritura y envío de Vedado, selección y envío de Plaza de la Revolución, búsqueda de Miramar como barrio y cierre sin perder el dato. Pendientes CI, revisión cruzada y Android físico. Sin cambios de producción.
+
+## 30 dic 2026 · Codex · AG-266 Modalidades de recogida
+
+c0dd34e5 incorpora ubicación exacta, aproximada con referencia pública independiente y coordinación por WhatsApp. Negocio completa el municipio desde el mapa respetando la calle escrita. El pin privado sigue disponible para tarifas por distancia. Se actualizan la información de tienda, la ficha y la recogida del comprador. Desplegar la API antes de las apps. Sin migración, despliegue ni escrituras en producción.
+
+Pasaron ESLint, Prettier, git diff --check, node --test de home-delivery y store-info (15), pnpm test de buyer-experience (80), store-info de dominio y product-page del cliente. Chromium táctil a 360 px con geolocalización, navegación y API simuladas verificó las tres opciones, municipio automático, número manual y regreso tras añadir WhatsApp. TypeScript desde la raíz con pnpm exec tsc --noEmit -p pasó para Negocio, buyer-experience y commerce-api tras reconstruir módulos. pnpm --dir apps/commerce-api typecheck falla en returns/route.ts, middlewares.ts y verify-admin-return.ts, fuera del cambio. Pendientes CI, revisión cruzada y Android físico.
