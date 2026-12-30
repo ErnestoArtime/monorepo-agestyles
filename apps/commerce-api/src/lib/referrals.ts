@@ -1,6 +1,7 @@
 import type { MedusaContainer } from "@medusajs/framework/types";
 import { ContainerRegistrationKeys } from "@medusajs/framework/utils";
 import { updateSellersWorkflow } from "@mercurjs/core/workflows";
+import { storeByOldHandle } from "./store-handle";
 
 /**
  * AG-80: a store invites another. The invitation travels as the inviter's handle in the
@@ -43,7 +44,9 @@ export async function recordReferral(scope: Scope, newSellerId: string, rawRefer
       fields: ["id"],
       filters: { handle, status: "open" },
     });
-    const inviter = inviters[0]?.id as string | undefined;
+    // The invitation may carry the address the store had before (AG-253).
+    const inviter =
+      (inviters[0]?.id as string | undefined) ?? (await storeByOldHandle(scope, handle))?.id;
     if (!inviter || inviter === newSellerId) return;
     const { data } = await graphOf(scope).graph({
       entity: "seller",

@@ -140,6 +140,7 @@ export async function requestSubdomain(scope: Scope, sellerId: string, rawName: 
     requested_at: new Date().toISOString(),
     decided_at: null,
   });
+  return name;
 }
 
 /** For the administration: every request, with whether its name is still free to approve. */

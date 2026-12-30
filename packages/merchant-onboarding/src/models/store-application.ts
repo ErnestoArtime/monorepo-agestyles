@@ -7,7 +7,13 @@ export default model
     name: model.text(),
     description: model.text(),
     public_email: model.text(),
+    whatsapp: model.text().nullable(),
     seller_id: model.text().nullable(),
+    /** The address it was sent with, to find its store if the sending was cut short (AG-253). */
+    handle: model.text().nullable(),
+    /** Set while the administration waits for a corrected application (AG-253). */
+    rejected_at: model.dateTime().nullable(),
+    rejection_reason: model.text().nullable(),
   })
   .indexes([
     {

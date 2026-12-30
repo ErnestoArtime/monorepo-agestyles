@@ -7,6 +7,15 @@ import {
   withNotificationRetries,
 } from "../lib/notifications";
 
+const STATUS_NOTICE: Record<
+  string,
+  "seller_store_approved" | "seller_store_suspended" | "seller_store_reactivated"
+> = {
+  "seller.approved": "seller_store_approved",
+  "seller.suspended": "seller_store_suspended",
+  "seller.unsuspended": "seller_store_reactivated",
+};
+
 /**
  * Marketplace events of Mercur 2.4.1 (AG-40): a new store or a product sent for review
  * reaches the administration; approving or suspending a store reaches its managers.
@@ -16,19 +25,34 @@ async function notifyMarketplace({ event, container }: SubscriberArgs<{ id: stri
   const id = event.data?.id;
   if (!id) return;
   if (event.name === "seller.created") {
+    const { data: owners } = await queryGraph(container).graph({
+      entity: "seller_member",
+      fields: ["id"],
+      filters: { seller_id: id, is_owner: true },
+    });
+    // Without an owner it is one the administration created for somebody else (AG-253).
+    if (!owners.length) return;
     await notifyAdmins(container, {
       event_code: "admin_store_registered",
-      params: { store: await sellerName(container, id) },
+      params: { store: await sellerName(container, id), seller_id: id },
       key: [event.name, id],
     });
     return;
   }
-  if (event.name === "seller.approved" || event.name === "seller.suspended") {
+  const code = STATUS_NOTICE[event.name];
+  if (code) {
+    const { data: stores } = await queryGraph(container).graph({
+      entity: "seller",
+      fields: ["name", "status_reason"],
+      filters: { id },
+    });
     await notifySellerMembers(container, {
-      event_code:
-        event.name === "seller.approved" ? "seller_store_approved" : "seller_store_suspended",
+      event_code: code,
       seller_id: id,
-      params: { store: await sellerName(container, id) },
+      params: {
+        store: (stores[0]?.name as string | undefined) ?? null,
+        reason: (stores[0]?.status_reason as string | null | undefined) ?? null,
+      },
       // A store can be suspended more than once: one notice per day and state.
       key: [event.name, id, new Date().toISOString().slice(0, 10)],
     });
@@ -66,6 +90,12 @@ async function notifyMarketplace({ event, container }: SubscriberArgs<{ id: stri
 export default withNotificationRetries("notify-marketplace", notifyMarketplace);
 
 export const config: SubscriberConfig = {
-  event: ["seller.created", "seller.approved", "seller.suspended", "product-change.created"],
+  event: [
+    "seller.created",
+    "seller.approved",
+    "seller.suspended",
+    "seller.unsuspended",
+    "product-change.created",
+  ],
   context: { subscriberId: "agestyles-notify-marketplace" },
 };

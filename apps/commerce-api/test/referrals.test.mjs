@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { listReferrals, recordReferral } from "../src/lib/referrals.ts";
+import "./fixtures/relative-ts.mjs";
+
+const { listReferrals, recordReferral } = await import("../src/lib/referrals.ts");
 
 const sellers = [
   { id: "sel_a", name: "Tienda A", handle: "tienda-a", status: "open", metadata: null },

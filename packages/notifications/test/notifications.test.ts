@@ -160,7 +160,12 @@ assert.deepEqual(EVENT_CODES.filter(eventAllowsEmail), [
   "order_placed",
   "order_canceled",
   "payment_rejected",
+  "seller_store_approved",
+  "seller_store_rejected",
+  "seller_store_reactivated",
+  "seller_owner_changed",
   "seller_payment_details_changed",
+  "seller_store_suspended",
 ]);
 assert.deepEqual(
   resolveDeliveryChannels(EVENTS.order_dispatched, [

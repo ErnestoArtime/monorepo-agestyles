@@ -115,15 +115,26 @@ export function createLinks({ api, key, tienda, negocio, fetcher = fetch, now = 
       };
     });
 
+  const storeAt = async (handle) => {
+    const query = new URLSearchParams({ handle, fields: "id,handle,name,description,logo,banner" });
+    return (await get(`/store/sellers?${query}`)).sellers?.find(
+      (seller) => seller.handle === handle,
+    );
+  };
+  /** The store that had this address before the administration changed it (AG-253). */
+  const renamed = async (handle) => {
+    const current = await get(
+      `/store/agestyles/store-address?${new URLSearchParams({ antes: handle })}`,
+    ).catch((error) => {
+      if (/404/.test(error.message)) return null;
+      throw error;
+    });
+    return current && storeAt(current.handle);
+  };
+
   const store = (handle) =>
     cached(`t:${handle}`, async () => {
-      const query = new URLSearchParams({
-        handle,
-        fields: "id,handle,name,description,logo,banner",
-      });
-      const found = (await get(`/store/sellers?${query}`)).sellers?.find(
-        (seller) => seller.handle === handle,
-      );
+      const found = (await storeAt(handle)) ?? (await renamed(handle));
       if (!found) return null;
       return {
         target: `${tienda}/?${new URLSearchParams({ filtro: "tienda", tienda: found.id, nombre: found.name })}`,

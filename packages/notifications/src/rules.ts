@@ -97,6 +97,11 @@ const orderLine = (params: Params) =>
     .join(" · ");
 const because = (params: Params) => (text(params.reason) ? ` Motivo: ${text(params.reason)}` : "");
 
+/** The store the notice is about, open in the list of the administration. */
+const adminStore = (params: Params): Target => ({
+  screen: "admin-stores",
+  ...(text(params.seller_id) ? { params: { id: text(params.seller_id) } } : {}),
+});
 const store = (params: Params) => text(params.store) || "La tienda";
 const storeLower = (params: Params) => text(params.store) || "la tienda";
 
@@ -457,14 +462,64 @@ export const EVENTS = {
       target: sellerOrder(p),
     }),
   },
+  /** Whoever signed up on the web has no phone to tell: approval and rejection also go by email. */
   seller_store_approved: {
+    recipient: "member",
+    group: "account",
+    audience: "managers",
+    channels: ["push", "email"],
+    mandatory: true,
+    render: (p) => ({
+      title: "Tienda aprobada",
+      body: `${store(p)} ya está aprobada y puede vender en AgeStyles. Añade tus productos y comparte el enlace de tu tienda.`,
+      target: { screen: "home" },
+    }),
+  },
+  seller_store_rejected: {
+    recipient: "member",
+    group: "account",
+    audience: "managers",
+    channels: ["push", "email"],
+    mandatory: true,
+    render: (p) => ({
+      title: "Tu solicitud necesita cambios",
+      body: `AgeStyles ha revisado ${storeLower(p)} y todavía no puede aprobarla. Motivo: ${text(p.reason) || "revisa los datos"}. Corrige los datos en «Crea tu tienda» y vuelve a enviarla.`,
+      target: { screen: "store-application" },
+    }),
+  },
+  seller_store_reactivated: {
+    recipient: "member",
+    group: "account",
+    audience: "managers",
+    channels: ["push", "email"],
+    mandatory: true,
+    render: (p) => ({
+      title: "Tienda reactivada",
+      body: `${store(p)} vuelve a vender en AgeStyles con normalidad.`,
+      target: { screen: "home" },
+    }),
+  },
+  /** Written by the administration for one store, the open ones or all of them (AG-253). */
+  seller_announcement: {
     recipient: "member",
     group: "account",
     audience: "managers",
     channels: ["push"],
     render: (p) => ({
-      title: "Tienda aprobada",
-      body: `${store(p)} ya está aprobada y puede vender en AgeStyles.`,
+      title: text(p.title) || "Aviso de AgeStyles",
+      body: text(p.body) || "Entra en Negocio para leerlo.",
+      target: null,
+    }),
+  },
+  seller_owner_changed: {
+    recipient: "member",
+    group: "account",
+    audience: "managers",
+    channels: ["push", "email"],
+    mandatory: true,
+    render: (p) => ({
+      title: "Ha cambiado el propietario de la tienda",
+      body: `${text(p.owner) || "Otra persona"} es ahora propietario de ${storeLower(p)}. Lo ha cambiado AgeStyles. Si no lo esperabas, escríbenos.`,
       target: { screen: "home" },
     }),
   },
@@ -485,10 +540,11 @@ export const EVENTS = {
     recipient: "member",
     group: "account",
     audience: "managers",
-    channels: ["push"],
+    channels: ["push", "email"],
+    mandatory: true,
     render: (p) => ({
       title: "Tienda suspendida",
-      body: `${store(p)} está suspendida y sus productos no se muestran. Contacta con AgeStyles.`,
+      body: `${store(p)} está suspendida y sus productos no se muestran.${because(p)} Puedes terminar los pedidos que ya tenías. Contacta con AgeStyles.`,
       target: { screen: "home" },
     }),
   },
@@ -662,7 +718,27 @@ export const EVENTS = {
     render: (p) => ({
       title: "Tienda nueva por aprobar",
       body: `${store(p)} se ha registrado y espera aprobación.`,
-      target: { screen: "admin-stores" },
+      target: adminStore(p),
+    }),
+  },
+  admin_store_resubmitted: {
+    recipient: "user",
+    group: "marketplace",
+    channels: [],
+    render: (p) => ({
+      title: "Solicitud corregida",
+      body: `${store(p)} ha corregido sus datos y espera otra vez la aprobación.`,
+      target: adminStore(p),
+    }),
+  },
+  admin_subdomain_request: {
+    recipient: "user",
+    group: "marketplace",
+    channels: [],
+    render: (p) => ({
+      title: "Dirección web por revisar",
+      body: `${store(p)} ha pedido la dirección «${text(p.name)}».`,
+      target: { screen: "admin-subdomains" },
     }),
   },
   /** It was approved with another name (AG-257). */

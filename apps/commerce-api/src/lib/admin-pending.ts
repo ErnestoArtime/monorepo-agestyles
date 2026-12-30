@@ -32,7 +32,10 @@ export async function pendingQueues(scope: MedusaContainer) {
       )
     ).rows[0]?.count ?? 0;
   const sources: Record<PendingQueue, () => Promise<number>> = {
-    stores: count("from seller where status = 'pending_approval' and deleted_at is null"),
+    // One sent back for changes (AG-253) waits for its owner, not for the administration.
+    stores: count(`from seller s where s.status = 'pending_approval' and s.deleted_at is null
+      and not exists (select 1 from agestyles_store_application a
+        where a.seller_id = s.id and a.rejected_at is not null and a.deleted_at is null)`),
     payments: count(
       "from agestyles_manual_payment where status = 'pending' and deleted_at is null",
     ),
