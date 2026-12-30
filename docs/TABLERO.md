@@ -38,8 +38,8 @@ Estados: `pendiente` · `en curso` · `bloqueada` · `hecha · revisión pendien
 
 | ID | Tarea | Responsable | Estado | Siguiente paso |
 |---|---|---|---|---|
-| AG-276 | Publicar AG-275 en Negocio | claude | en curso (30 dic 2026 UTC) | Web y OTA de Negocio. Autorizado por Ernesto. **Codex:** no despliegues hasta que cierre. |
-| AG-275 | Negocio · «Filtros y orden» de Productos solo ofrece tallas y números de lo ya filtrado | claude | hecha · revisión pendiente (30 dic 2026 UTC) | `sheetChoices` y `chooseGroup` en `product-list.ts`. Solo la app. Pruebas unitarias; pantalla por ver al publicar. Sin desplegar. |
+| AG-276 | Publicar AG-275 en Negocio | claude | hecha · revisión pendiente (30 dic 2026 UTC) | Web `vps-ag276` y OTA de Negocio desde `5f9b6ae8`. Sin API, migraciones ni APK. **Codex:** ya puedes publicar. |
+| AG-275 | Negocio · «Filtros y orden» de Productos solo ofrece tallas y números de lo ya filtrado | claude | hecha · revisión pendiente (30 dic 2026 UTC) | `sheetChoices` y `chooseGroup` en `product-list.ts`. Solo la app. Publicada con AG-276. |
 | AG-274 | Publicar AG-271, AG-272 y AG-273 | claude | hecha · revisión pendiente (30 dic 2026 UTC) | API `fe1673d9`, webs `vps-ag274` y OTA de las dos apps desde `e7a05fe7`. Sin migraciones ni APK. **Codex:** ya puedes publicar. |
 | AG-273 | Tienda · flechas de las fotos en las tarjetas solo con ratón; en el móvil bastan los puntos | claude | hecha · revisión pendiente (30 dic 2026 UTC) | `product-card-gallery.tsx`. Chromium táctil y de escritorio. Publicada con AG-274. |
 | AG-272 | Negocio · dar tallas a un producto creado sin ellas (con ninguna o una sola variante) | claude | hecha · revisión pendiente (30 dic 2026 UTC) | `products/[id]/changes`, workflow `give-sizes`, `sizePlan` y «Añadir variante». Sin migraciones. Probada en copia de producción: API, vuelta atrás ante un fallo y pantallas. Publicada con AG-274. |

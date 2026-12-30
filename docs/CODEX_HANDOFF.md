@@ -3974,3 +3974,9 @@ Autorizada por Ernesto para AG-261 a AG-266 y AG-269. Conserva Inventario. CI 52
 - La hoja «Filtros y orden» contaba tallas, colores y existencias en toda la tienda. Ahora cada grupo se calcula con lo que pasa los demás filtros: categoría, tipo, búsqueda y estado. Con algo filtrado aparecen también las tallas de un solo producto.
 - Al cambiar de categoría o tipo, la talla elegida se quita si ningún producto la tiene. Lo elegido siempre se puede quitar.
 - Tienda ya lo hacía en el servidor. Prueba de listas 8/8, ESLint y tipos. `inventory-analysis` no corre en este worktree porque falta instalar `fflate`. Sin desplegar.
+
+## 30 dic 2026 · Claude · AG-276 · Publicación de AG-275 en Negocio
+
+- Autorizada por Ernesto. CI 52710407584 correcta sobre `5f9b6ae8`. Web `vps-ag276` y OTA de Negocio `e1fdd732-ec8a-476c-9ab0-53086610cb08`, misma huella. Tienda y API siguen en AG-274.
+- Comprobado con la tienda de demostración, solo lectura: sin filtro, Ropa y Accesorios ofrecen tallas distintas.
+- **Vuelta atrás** · web `vps-ag274` (`~/.local/share/agestyles-deploy/ag274/seller.yaml`) y OTA `1ca34477-9dea-4223-8678-61b005558244`. Pendiente Android físico.
