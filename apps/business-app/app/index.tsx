@@ -172,10 +172,27 @@ export default function EntryScreen() {
       <Text style={styles.title}>{sellers.length ? "Elige una tienda" : "Gestiona tu tienda"}</Text>
       <Text style={styles.subtitle}>
         {sellers.length
-          ? "Tu acceso y tus tareas dependen de la tienda seleccionada."
+          ? "Podrás cambiar de tienda cuando quieras desde el menú."
           : "Entra con tu cuenta de equipo para continuar."}
       </Text>
 
+      {sellers.length > 0 && admin ? (
+        // Whoever runs the marketplace may manage many stores: it is not one of them (AG-248).
+        <Pressable
+          onPress={() => router.replace("/admin")}
+          style={({ pressed }) => [styles.seller, pressed && styles.pressed]}
+          accessibilityRole="button"
+        >
+          <View style={styles.adminMark}>
+            <Icon name="shieldCheck" size={22} color={theme.onAction} />
+          </View>
+          <View style={styles.sellerInfo}>
+            <Text style={styles.sellerName}>Administración de AgeStyles</Text>
+            <Text style={styles.muted}>Todas las tiendas</Text>
+          </View>
+          <Icon name="chevronRight" size={20} color={theme.muted} />
+        </Pressable>
+      ) : null}
       {sellers.length > 0 ? (
         sellers.map((item) => (
           <Pressable
@@ -429,6 +446,14 @@ const createStyles = (theme: ReturnType<typeof useBusinessTheme>, tracking: numb
       alignItems: "center",
       gap: 14,
       marginBottom: 10,
+    },
+    adminMark: {
+      width: 42,
+      height: 42,
+      borderRadius: 12,
+      alignItems: "center",
+      justifyContent: "center",
+      backgroundColor: theme.action,
     },
     sellerInfo: { flex: 1, gap: 4 },
     sellerName: { color: theme.text, letterSpacing: tracking, fontSize: 16, fontWeight: "600" },

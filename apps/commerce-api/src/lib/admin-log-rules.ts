@@ -203,7 +203,7 @@ export function logLabel(action: string, detail?: Record<string, unknown> | null
   const label = BY_ACTION.get(action)?.label ?? "Otro cambio";
   const active = detail?.is_active;
   const extra =
-    typeof active === "boolean"
+    typeof active === "boolean" && !/^(Creó|Añadió)/.test(label)
       ? active
         ? "activar"
         : "desactivar"

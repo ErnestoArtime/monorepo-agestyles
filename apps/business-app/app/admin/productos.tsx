@@ -328,7 +328,10 @@ function ProductPanel({
       : product.status === "draft" && product.hidden_by_plan
         ? "plan_hidden"
         : (product.status as State);
-  const brandName = product.brands.find((brand) => brand.id === form.brand)?.name;
+  // A brand of the product alone is not in the shared list.
+  const brandName = [product.brand, ...product.brands].find(
+    (brand) => brand?.id === form.brand,
+  )?.name;
   const term = brandQuery.trim().toLowerCase();
   const brands = term
     ? product.brands.filter(({ name }) => name.toLowerCase().includes(term)).slice(0, 8)
@@ -505,70 +508,72 @@ function ProductPanel({
           ) : null}
         </Field>
       </View>
-      {product.stores.map((store) => (
-        <Section key={store.id} title={`Lo vende ${store.name}`}>
-          {store.variants.map((variant) => (
+      <View style={styles.sections}>
+        {product.stores.map((store) => (
+          <Section key={store.id} title={`Lo vende ${store.name}`}>
+            {store.variants.map((variant) => (
+              <Row
+                key={variant.id}
+                title={variantLabel(variant.title) || "Única"}
+                detail={[
+                  variant.sku ? `SKU ${variant.sku}` : "",
+                  variant.available === null
+                    ? "sin existencias anotadas"
+                    : `${variant.available} disponibles`,
+                ]
+                  .filter(Boolean)
+                  .join(" · ")}
+                trailing={money(variant.price)}
+              />
+            ))}
+            {store.variants.length ? null : <Row title="Todavía sin precio" />}
             <Row
-              key={variant.id}
-              title={variantLabel(variant.title) || "Única"}
-              detail={[
-                variant.sku ? `SKU ${variant.sku}` : "",
-                variant.available === null
-                  ? "sin existencias anotadas"
-                  : `${variant.available} disponibles`,
-              ]
-                .filter(Boolean)
-                .join(" · ")}
-              trailing={money(variant.price)}
+              title="Ver los productos de esta tienda"
+              icon="store"
+              action={() => router.setParams({ producto: "", tienda: store.id })}
             />
-          ))}
-          {store.variants.length ? null : <Row title="Todavía sin precio" />}
-          <Row
-            title="Ver los productos de esta tienda"
-            icon="store"
-            action={() => router.setParams({ producto: "", tienda: store.id })}
-          />
+          </Section>
+        ))}
+        <Section title="Venta">
+          <View style={styles.pad}>
+            {product.withdrawn || state === "draft" || state === "archived" ? (
+              <>
+                <Text style={[styles.text, { color: theme.muted }]}>
+                  {product.withdrawn
+                    ? "Mientras esté retirado, la tienda puede corregirlo pero no publicarlo."
+                    : "La tienda lo tiene fuera de la vista de los compradores."}
+                </Text>
+                <Button
+                  title={product.withdrawn ? "Devolver a la venta" : "Publicar"}
+                  disabled={busy || dirty}
+                  onPress={() => void visibility("publish")}
+                />
+              </>
+            ) : null}
+            {!product.withdrawn && ["published", "draft"].includes(product.status) ? (
+              <>
+                <Text style={[styles.text, { color: theme.muted }]}>
+                  Al retirarlo deja de verse y la tienda no podrá volver a publicarlo por su cuenta.
+                  Leerá el motivo. Los pedidos ya hechos siguen adelante.
+                </Text>
+                <Button
+                  title="Retirar de la venta"
+                  variant="danger"
+                  disabled={busy || dirty}
+                  onPress={() => setWithdrawing(true)}
+                />
+              </>
+            ) : null}
+            {product.status === "proposed" ? (
+              <Button
+                title="Decidir en Productos en revisión"
+                variant="secondary"
+                onPress={() => router.push("/admin/revision")}
+              />
+            ) : null}
+          </View>
         </Section>
-      ))}
-      <Section title="Venta">
-        <View style={styles.pad}>
-          {product.withdrawn || state === "draft" || state === "archived" ? (
-            <>
-              <Text style={[styles.text, { color: theme.muted }]}>
-                {product.withdrawn
-                  ? "Mientras esté retirado, la tienda puede corregirlo pero no publicarlo."
-                  : "La tienda lo tiene fuera de la vista de los compradores."}
-              </Text>
-              <Button
-                title={product.withdrawn ? "Devolver a la venta" : "Publicar"}
-                disabled={busy || dirty}
-                onPress={() => void visibility("publish")}
-              />
-            </>
-          ) : null}
-          {!product.withdrawn && ["published", "draft"].includes(product.status) ? (
-            <>
-              <Text style={[styles.text, { color: theme.muted }]}>
-                Al retirarlo deja de verse y la tienda no podrá volver a publicarlo por su cuenta.
-                Leerá el motivo. Los pedidos ya hechos siguen adelante.
-              </Text>
-              <Button
-                title="Retirar de la venta"
-                variant="danger"
-                disabled={busy || dirty}
-                onPress={() => setWithdrawing(true)}
-              />
-            </>
-          ) : null}
-          {product.status === "proposed" ? (
-            <Button
-              title="Decidir en Productos en revisión"
-              variant="secondary"
-              onPress={() => router.push("/admin/revision")}
-            />
-          ) : null}
-        </View>
-      </Section>
+      </View>
       <ReasonSheet
         visible={withdrawing}
         title="¿Por qué se retira?"
@@ -623,6 +628,7 @@ const styles = StyleSheet.create({
   copy: { flex: 1, gap: 3 },
   name: { fontSize: 15, fontWeight: "600" },
   text: { fontSize: 14, lineHeight: 20 },
+  sections: { paddingHorizontal: 16 },
   pad: { padding: 14, gap: 10 },
   start: { alignItems: "flex-start" },
   panel: { padding: 16, gap: 14 },

@@ -15,7 +15,7 @@ export function OfflineCopyNotice({ at, onRetry }: { at: number; onRetry: () => 
     >
       <Icon name="refresh" size={16} color={colors.icon} />
       <Text style={[styles.text, { color: colors.text }]}>
-        Sin conexión. Ves la última copia, del {copyDateLabel(at)}.
+        Sin conexión. Ves la última copia: {copyDateLabel(at)}.
       </Text>
       <TouchableOpacity accessibilityRole="button" onPress={onRetry} hitSlop={8}>
         <Text style={[styles.retry, { color: colors.tint }]}>Reintentar</Text>

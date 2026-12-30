@@ -96,7 +96,7 @@ export function OrderPaymentSection({
       ) : null}
       {decision ? (
         <Row
-          title={`${voided ? "Lo anuló" : "Lo rechazó"} ${decision.by}`}
+          title={`${voided ? "Lo anuló" : "Lo rechazó"} ${decision.by.replace(/^La adm/, "la adm")}`}
           detail={[shortDate(decision.at), decision.reason ? `Motivo: ${decision.reason}` : ""]
             .filter(Boolean)
             .join("\n")}
