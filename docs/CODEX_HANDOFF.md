@@ -3951,3 +3951,12 @@ Pasaron 138 pruebas de Negocio, tsc de Negocio y ui-native, ESLint, Prettier y g
 - **AG-273** · Flechas solo con `(hover: hover) and (pointer: fine)`; en el móvil quedan como acciones del lector de pantalla.
 - **Pruebas** · API 382, Negocio 139, Tienda 80, tipos y ESLint. Copia aislada de producción por HTTP y con Chromium táctil, incluido un fallo provocado a mitad. Pendiente: Android físico.
 - **Publicar** · API antes que la web y la OTA de Negocio; la app nueva con la API antigua recibiría «no está en la lista».
+
+## 30 dic 2026 · Codex · AG-270 Publicación de Tienda y Negocio
+
+Autorizada por Ernesto para AG-261 a AG-266 y AG-269. Conserva Inventario. CI 52695954708 correcta para f0049216. El checkout de despliegue ddb9a46e añade solo documentación. Quedan fuera AG-271 a AG-273, recibidas después.
+
+- API de GitHub Actions 52697387232 con digest sha256:d883f02f56504ac00064f48019857197e4062f6dbcb1f4ec80340612d31737c5. Copia pre-ag270.dump restaurada en red aislada. Probados salud, acceso privado y fichas públicas antes de activar. Una comprobación previa incluyó por error las imágenes dependientes de Docker Compose, se restauró la configuración anterior y se corrigió la comprobación antes del cambio. Sin migraciones. Antes y después coinciden 142 productos, 232 ofertas, 483 unidades, 3 reservadas, 7 pedidos, 2 cobros y 9 tiendas en la plataforma.
+- Webs vps-ag270 saludables. Los dos bundles públicos coinciden byte a byte con los exportados. Chromium en producción verificó catálogo, enlace del título y tasa, entrada de demostración en Negocio, Excel, pulsación larga y referencia y barrio sin guardar. La API devolvió para 13 / M y N una sola respuesta en 23.1449071, -82.385882. Sin cambios en Ruta Habana ni pasarelas.
+- android-release.py ota stage y promote con verificación HTTPS de producción. Tienda 1.7.1 e31106db-c39b-421b-8de1-134b7b518cc7 y Negocio 1.6.4 d8d1eea3-b69e-4c60-b6f9-d3c9c9064646. Falta validar en Android físico.
+- Reversión en ~/.local/share/agestyles-deploy/ag270 con compose.before y etiquetas rollback-ag270. Webs previas buyer vps-ag260 y business vps-ag268. OTA previas verificadas cdb7a190-c44b-4d0f-84f2-915a968384ca y 17717518-8065-4225-8bbd-e549644f24f9. Disco del VPS al 98 %, revisar espacio antes de otra compilación.
