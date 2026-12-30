@@ -25,7 +25,7 @@ export type RecordInventoryMovementInput = {
   request_id?: string | null;
 };
 
-const createMovementStep = createStep(
+export const createMovementStep = createStep(
   "agestyles-create-inventory-movement",
   async (input: RecordInventoryMovementInput, { container }) => {
     const service = container.resolve<InventoryMovementsService>(

@@ -1,5 +1,6 @@
 import type { MedusaResponse } from "@medusajs/framework/http";
 import { MedusaError, Modules } from "@medusajs/framework/utils";
+import { isProductVisibleToSeller } from "@mercurjs/core/api/vendor/products/helpers";
 import {
   AGESTYLES_INVENTORY_MOVEMENTS_MODULE,
   applyMovement,
@@ -14,6 +15,8 @@ import {
   toServiceFilters,
   type SellerRequest,
 } from "../../../../lib/vendor-inventory-movements";
+import { recordFirstEntry } from "../../../../lib/first-stock";
+import { parseFirstEntry } from "../../../../lib/first-stock-rules";
 import { productOrders } from "../../../../lib/product-orders";
 import { saleTitle } from "../../../../lib/sale-title";
 import { recordInventoryMovementWorkflow } from "../../../../workflows/record-inventory-movement";
@@ -39,6 +42,29 @@ export async function GET(req: SellerRequest, res: MedusaResponse) {
       ? await itemOrders(req, sellerId, filters.inventory_item_id)
       : undefined;
   res.json({ inventory_movements: movements, count, limit, offset, orders });
+}
+
+/** The first units of a piece without a level in any warehouse (AG-259). */
+async function firstEntry(req: SellerRequest, res: MedusaResponse, sellerId: string) {
+  const memberId = req.auth_context?.actor_id;
+  if (!memberId) throw new MedusaError(MedusaError.Types.UNAUTHORIZED, "A member is required.");
+  const body = req.body as Record<string, unknown>;
+  const input = parseFirstEntry(body);
+  if (input.variant_id) {
+    const { data } = await queryGraph(req).graph({
+      entity: "product_variant",
+      fields: ["product_id"],
+      filters: { id: input.variant_id },
+    });
+    const productId = data[0]?.product_id as string | undefined;
+    if (!productId || !(await isProductVisibleToSeller(req.scope, sellerId, productId)))
+      throw new MedusaError(MedusaError.Types.NOT_FOUND, "Producto no encontrado en esta tienda.");
+    if (!["edit", "manage"].includes(req.permissions?.products ?? ""))
+      throw new MedusaError(MedusaError.Types.FORBIDDEN, "Tu rol no permite editar productos.");
+  }
+  const reason = typeof body.reason === "string" ? body.reason.trim().slice(0, 300) : "";
+  const movement = await recordFirstEntry(req.scope, { sellerId, memberId }, input, reason || null);
+  res.status(201).json({ inventory_movement: movement });
 }
 
 async function itemOrders(req: SellerRequest, sellerId: string, itemId: string) {
@@ -81,6 +107,8 @@ async function itemOrders(req: SellerRequest, sellerId: string, itemId: string) 
  */
 export async function POST(req: SellerRequest, res: MedusaResponse) {
   const sellerId = requireInventoryAccess(req, "edit");
+  if ((req.body as { first_entry?: unknown } | undefined)?.first_entry === true)
+    return firstEntry(req, res, sellerId);
   const input = asInvalidData(() => parseMovementInput(req.body));
   const query = queryGraph(req);
   const actorId = req.auth_context?.actor_id;
