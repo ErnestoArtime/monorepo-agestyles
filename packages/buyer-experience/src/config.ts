@@ -15,7 +15,7 @@ export type BuyerExperienceConfig = {
   basePath: string;
   /** Link to the Android APK shown on the web; omit where the app is already installed. */
   androidApkUrl?: string;
-  /** Public Tienda address used in shared product links (Negocio shares Tienda, not itself). */
+  /** Public Tienda address of its web-only pages, such as the legal ones. */
   publicStoreUrl?: string;
   /** Exit from the store back to the host app (Negocio's «Mi negocio»). */
   exit?: { label: string; href: Href };
@@ -87,9 +87,4 @@ export function publicStoreUrl(path: string): string {
       ? window.location.origin
       : "https://tienda.eav-labs.com");
   return origin.replace(/\/+$/, "") + path;
-}
-
-/** Public link to a product page, for sharing. */
-export function publicProductUrl(productId: string): string {
-  return publicStoreUrl(`/product/${encodeURIComponent(productId)}`);
 }

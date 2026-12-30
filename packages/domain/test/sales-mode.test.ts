@@ -5,7 +5,6 @@ import {
   buildCatalogOrderUrl,
   parseSalesModeInput,
   readSalesMode,
-  storeShareUrl,
 } from "../src/sales-mode.ts";
 
 /** Run with `node test/sales-mode.test.ts` (Node 24 strips the types). */
@@ -26,13 +25,6 @@ assert.throws(
 );
 assert.throws(() => parseSalesModeInput({ mode: "x" }, "+5351234567"), SalesModeError);
 assert.throws(() => parseSalesModeInput(null, "+5351234567"), SalesModeError);
-
-assert.equal(
-  storeShareUrl("https://catalogo.eav-labs.com/", "moda-malecon"),
-  "https://catalogo.eav-labs.com/tiendas/moda-malecon",
-);
-assert.equal(storeShareUrl("https://x.cu", "../etc"), null, "no path tricks");
-assert.equal(storeShareUrl("https://x.cu", null), null);
 
 const order = {
   phone: "+53 5 123 4567",

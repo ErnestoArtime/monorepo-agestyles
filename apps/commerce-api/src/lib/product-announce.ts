@@ -18,9 +18,6 @@ type OfferRow = {
   } | null;
 };
 
-/** Shared links go to this address, which shows the product's photo and price in the chat. */
-const LINKS = "https://catalogo.eav-labs.com";
-
 /**
  * Name, price and link of products this store sells, for «Texto para anunciar» (AG-228). The
  * price is the offer's, in USD and in CUP with the store's own rate, exactly as Tienda shows it.
@@ -37,7 +34,7 @@ export async function announceItems(
       filters: Record<string, unknown>;
     }): Promise<{ data: unknown[] }>;
   };
-  const [{ data }, currency, { priceLines }, reduced] = await Promise.all([
+  const [{ data }, currency, { priceLines }, reduced, { productLink }] = await Promise.all([
     query.graph({
       entity: "offer",
       fields: [
@@ -61,6 +58,7 @@ export async function announceItems(
     import("@agestyles/domain/currency"),
     // What Tienda charges today, also with a sale running (AG-225).
     Promise.all(productIds.map((id) => publicDiscounts(scope, { product_id: id }))),
+    import("@agestyles/domain/share-links"),
   ]);
   const sales = new Map(
     reduced
@@ -96,7 +94,7 @@ export async function announceItems(
       price: lines
         ? `${lowest!.from ? "Desde" : "Precio:"} ${[lines.primary, lines.secondary && `(${lines.secondary})`].filter(Boolean).join(" ")}`
         : null,
-      link: `${LINKS}/productos/${encodeURIComponent(product.handle)}`,
+      link: productLink({ id, handle: product.handle }),
     };
   });
 }

@@ -44,12 +44,6 @@ export function parseSalesModeInput(body: unknown, whatsapp: string | null | und
   return found;
 }
 
-/** The public page of a store in the catalog site, or null without a usable handle. */
-export function storeShareUrl(siteUrl: string, handle: string | null | undefined): string | null {
-  if (!handle || !/^[a-z0-9][a-z0-9-]{0,80}$/.test(handle)) return null;
-  return `${siteUrl.replace(/\/+$/, "")}/tiendas/${handle}`;
-}
-
 export type CatalogOrder = {
   phone: string | null | undefined;
   storeName: string;

@@ -1,3 +1,4 @@
+import { productLink } from "@agestyles/api-client/share-links";
 import { buildSocialPost } from "@agestyles/domain/product-copy";
 import { Icon } from "@agestyles/icons";
 import { useState } from "react";
@@ -6,8 +7,6 @@ import { useBusiness } from "../context/business-context";
 import { useBusinessTheme } from "../hooks/use-business-theme";
 import type { OfferPrice } from "../lib/offer-skus";
 import { AnnounceText } from "./announce-text";
-
-const CATALOG = "https://catalogo.eav-labs.com";
 
 /**
  * «Compartir en redes» (AG-127): a ready text for WhatsApp, Facebook or Instagram with the
@@ -41,7 +40,7 @@ export function ProductShare({
         specifications: specs?.specifications,
         price,
         store: seller?.name,
-        link: `${CATALOG}/productos/${encodeURIComponent(product.handle ?? "")}`,
+        link: productLink(product),
       });
       if (Platform.OS === "web" && typeof navigator !== "undefined" && navigator.clipboard) {
         await navigator.clipboard.writeText(text);

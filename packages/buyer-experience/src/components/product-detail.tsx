@@ -39,6 +39,7 @@ import { useRestockAlert } from "../hooks/use-restock-alert";
 import { StoreClosedNotice } from "./store-closed-notice";
 import { useStoreDirectory } from "../hooks/use-store-directory";
 import { RESTOCK_COPY } from "@agestyles/api-client/restock-alerts";
+import { productLink } from "@agestyles/api-client/share-links";
 import { buildCatalogOrderUrl } from "@agestyles/api-client/sales-mode";
 import { formatPrice } from "../lib/format-price";
 import { sdk, buyerHref, buyerPath } from "../config";
@@ -370,9 +371,7 @@ export function ProductDetail(
           quantity,
           unitPrice: price,
           currencyCode: selectedOffer.price?.currency_code ?? currency,
-          productUrl: product.handle
-            ? `https://catalogo.eav-labs.com/productos/${product.handle}`
-            : null,
+          productUrl: productLink(product),
         })
       : null;
 

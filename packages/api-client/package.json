@@ -32,6 +32,7 @@
     "./store-directory": "./src/store-directory.ts",
     "./store-closure": "./src/store-closure.ts",
     "./sales-mode": "./src/sales-mode.ts",
+    "./share-links": "./src/share-links.ts",
     "./qr": "./src/qr.ts",
     "./whatsapp": "./src/whatsapp.ts",
     "./xlsx": "./src/xlsx.ts",
