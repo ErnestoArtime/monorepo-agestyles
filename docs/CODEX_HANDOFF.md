@@ -3942,3 +3942,12 @@ Pasaron 138 pruebas de Negocio, tsc de Negocio y ui-native, ESLint, Prettier y g
 
 - `POST /vendor/agestyles/ai-studio/specifications` buscaba el producto por su oferta, que nace con el primer precio: un borrador sin precio guardado respondía 404 y la app decía «Inténtalo más tarde». Ahora usa `worksWithProduct`, con la regla de titularidad de la ficha. Un producto de otra tienda sigue sin encontrarse.
 - Pruebas: API completa y un caso nuevo en `product-ownership.test.mjs`. Sin desplegar.
+
+## 30 dic 2026 · Claude · AG-272 y AG-273 · Tallas en productos creados sin ellas y flechas de las fotos
+
+- **Causa (AG-272)** · Mercur da a un producto creado sin tallas la opción interna `__default__`; «Añadir variante» sacaba las tallas de las variantes existentes y, sin ninguna, pedía un nombre a mano.
+- **Servidor** · `sizePlan` valida lista y tallas; `agestyles-give-sizes` pone la lista, da su talla a la variante única, quita `__default__` y aplica el resto del cambio en el mismo flujo. El paso de Medusa que actualiza variantes no restaura sus opciones si algo falla después, por eso hay uno propio. Un producto publicado exige edición directa; con más de una variante sin talla se rechaza.
+- **Negocio** · Elige tipo de talla y talla; si ya había una variante, pregunta cuál es y conserva id, precio, existencias e historial. «Sin talla» sigue disponible en un producto vacío.
+- **AG-273** · Flechas solo con `(hover: hover) and (pointer: fine)`; en el móvil quedan como acciones del lector de pantalla.
+- **Pruebas** · API 382, Negocio 139, Tienda 80, tipos y ESLint. Copia aislada de producción por HTTP y con Chromium táctil, incluido un fallo provocado a mitad. Pendiente: Android físico.
+- **Publicar** · API antes que la web y la OTA de Negocio; la app nueva con la API antigua recibiría «no está en la lista».
