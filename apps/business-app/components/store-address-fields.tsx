@@ -248,7 +248,12 @@ export function StoreAddressFields({
             variant="secondary"
             onPress={() => void locate()}
           />
-          <MapPicker value={point} onChange={(next) => void mark(next)} showSearch={false} />
+          <MapPicker
+            scheme={theme.scheme}
+            value={point}
+            onChange={(next) => void mark(next)}
+            showSearch={false}
+          />
           {hint ? (
             <Text accessibilityLiveRegion="polite" style={styles.hint}>
               {hint}

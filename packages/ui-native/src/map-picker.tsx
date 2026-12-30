@@ -8,16 +8,24 @@ export type MapPickerProps = {
   onChange: (point: MapPoint) => void;
   height?: number;
   showSearch?: boolean;
+  scheme?: "light" | "dark";
 };
 
 /**
  * Interactive map of La Habana to choose a location (store position, delivery address). Reused by
  * Negocio (store information) and Tienda (delivery address). Web version: an iframe.
  */
-export function MapPicker({ value, onChange, height = 320, showSearch = true }: MapPickerProps) {
-  const dark = useColorScheme() === "dark";
+export function MapPicker({
+  value,
+  onChange,
+  height = 320,
+  showSearch = true,
+  scheme,
+}: MapPickerProps) {
+  const system = useColorScheme();
+  const dark = (scheme ?? system) === "dark";
   const frame = useRef<HTMLIFrameElement | null>(null);
-  const html = useMemo(() => mapHtml(value, dark, showSearch), [dark, showSearch]);
+  const html = useMemo(() => mapHtml(value, dark, showSearch), [showSearch]);
   const initial = useRef(value);
   initial.current = value;
 
@@ -33,11 +41,11 @@ export function MapPicker({ value, onChange, height = 320, showSearch = true }: 
 
   function syncPoint() {
     frame.current?.contentWindow?.postMessage(
-      { type: "agestyles-map-set", lat: value?.lat ?? null, lng: value?.lng ?? null },
+      { type: "agestyles-map-set", dark, lat: value?.lat ?? null, lng: value?.lng ?? null },
       "*",
     );
   }
-  useEffect(syncPoint, [value?.lat, value?.lng]);
+  useEffect(syncPoint, [value?.lat, value?.lng, dark]);
 
   return (
     <View style={{ height, borderRadius: 12, overflow: "hidden" }}>

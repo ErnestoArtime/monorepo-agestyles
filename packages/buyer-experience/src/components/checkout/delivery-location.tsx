@@ -50,7 +50,8 @@ export function DeliveryLocation({
   /** The form shows them under the street: below the map they were never seen while typing. */
   onSuggestions: (suggestions: AddressSuggestions) => void;
 }) {
-  const colors = Colors[useColorScheme() ?? "light"];
+  const scheme = useColorScheme() ?? "light";
+  const colors = Colors[scheme];
   const toast = useToast();
   const [open, setOpen] = useState(Boolean(location));
   const [places, setPlaces] = useState<Place[]>([]);
@@ -239,6 +240,7 @@ export function DeliveryLocation({
       </View>
       {open || wide ? (
         <MapPicker
+          scheme={scheme}
           value={visibleCandidate?.point ?? location ?? null}
           onChange={(point) => void choose(point)}
           height={wide ? 280 : 320}
