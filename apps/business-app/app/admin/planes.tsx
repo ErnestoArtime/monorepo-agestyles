@@ -1,11 +1,15 @@
+import { AdminRegisterPayment } from "../../components/admin-register-payment";
 import { AdminCalendar } from "../../components/admin-calendar";
 import { validDay } from "../../lib/admin-choices";
 import { havanaDay } from "@agestyles/api-client/havana";
 import {
+  FALLBACK_PLAN_ID,
   LIMIT_KEYS,
   LIMIT_LABEL,
   MODULES,
+  PAYMENT_METHOD_LABEL,
   PERIOD_LABEL,
+  TRIAL_PLAN_ID,
   limitLabel,
   planPriceLabel,
   type LimitKey,
@@ -25,7 +29,8 @@ import {
   type BadgeTone,
   useDialog,
 } from "@agestyles/ui-native";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useLocalSearchParams } from "expo-router";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { StyleSheet, Text, TextInput, View } from "react-native";
 import { CardGrid } from "../../components/card-grid";
 import {
@@ -54,6 +59,7 @@ type Response = {
   plans: Plan[];
   stores: StoreRow[];
   payments: PendingPayment[];
+  collected: PendingPayment[];
   billing: Billing;
 };
 
@@ -78,7 +84,7 @@ type AssignDraft = {
   note: string;
 };
 
-type Tab = "stores" | "payments" | "plans" | "billing";
+type Tab = "stores" | "payments" | "collected" | "plans" | "billing";
 type StoreFilter = "all" | "none" | "trial" | "paid" | "soon" | "expired";
 const STORE_FILTERS: { value: StoreFilter; label: string }[] = [
   { value: "all", label: "Todas" },
@@ -89,6 +95,8 @@ const STORE_FILTERS: { value: StoreFilter; label: string }[] = [
   { value: "none", label: "Sin plan" },
 ];
 const PAGE = 25;
+/** Given by the system itself: they cannot be deleted. */
+const SYSTEM_PLANS: string[] = [FALLBACK_PLAN_ID, TRIAL_PLAN_ID];
 /** What needs attention first: ended, ending soon, on trial, paid, without plan. */
 const URGENCY: Record<StoreFilter, number> = {
   expired: 0,
@@ -168,6 +176,9 @@ export default function PlansScreen() {
   const [error, setError] = useState("");
   const [notice, setNotice] = useNotice();
   const [view, setView] = useState<Tab | null>(null);
+  /** The store it is registered for; "" to choose it there. */
+  const [registering, setRegistering] = useState<string | null>(null);
+  const { tienda } = useLocalSearchParams<{ tienda?: string }>();
   const [planDraft, setPlanDraft] = useState<PlanDraft | null>(null);
   const [assignDraft, setAssignDraft] = useState<AssignDraft | null>(null);
   const [openPayment, setOpenPayment] = useState<PendingPayment | null>(null);
@@ -192,6 +203,18 @@ export default function PlansScreen() {
   useEffect(() => {
     void load();
   }, [load]);
+
+  // «Plan» in the card of a store (AG-253) opens that store here.
+  const linked = useRef("");
+  useEffect(() => {
+    if (!tienda) linked.current = "";
+    const row = data?.stores.find(({ seller_id }) => seller_id === tienda);
+    if (!row || linked.current === row.seller_id) return;
+    linked.current = row.seller_id;
+    setView("stores");
+    openStore(row);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- opens once per link
+  }, [data, tienda]);
 
   // Opens on the payments when some are waiting; otherwise on the stores.
   const current: Tab = view ?? (data?.payments.length ? "payments" : "stores");
@@ -371,6 +394,23 @@ export default function PlansScreen() {
     }
   }
 
+  async function deletePlan() {
+    if (!planDraft?.id) return;
+    const accepted = await dialog.confirm({
+      tone: "danger",
+      icon: "trash",
+      title: `¿Eliminar el plan ${planDraft.name}?`,
+      message:
+        "Se pierden su precio, sus funciones y sus límites. Los pagos que ya se hicieron con él se conservan.",
+      confirmLabel: "Eliminar plan",
+    });
+    if (
+      accepted &&
+      (await send({ action: "delete_plan", plan_id: planDraft.id }, "Plan eliminado."))
+    )
+      setPlanDraft(null);
+  }
+
   async function saveBilling() {
     if (!billing) return;
     await send({ action: "save_billing", ...billing }, "Instrucciones de pago guardadas.");
@@ -441,7 +481,7 @@ export default function PlansScreen() {
       title="Planes"
       subtitle="Qué plan tiene cada tienda, sus pagos y qué incluye cada plan."
       loading={loading && !data}
-      error={assignDraft || planDraft || openPayment ? "" : error}
+      error={assignDraft || planDraft || openPayment || registering !== null ? "" : error}
       onRefresh={() => void load()}
     >
       {notice ? (
@@ -459,11 +499,29 @@ export default function PlansScreen() {
               options={[
                 { value: "stores", label: `Tiendas (${data.stores.length})` },
                 { value: "payments", label: `Pagos por revisar (${data.payments.length})` },
+                { value: "collected", label: `Cobrados (${data.collected?.length ?? 0})` },
                 { value: "plans", label: `Planes (${data.plans.length})` },
                 { value: "billing", label: "Cómo pagan" },
               ]}
             />
+            {current === "payments" || current === "collected" ? (
+              <View style={styles.actions}>
+                <Button
+                  icon="plus"
+                  title="Registrar pago"
+                  disabled={busy}
+                  onPress={() => {
+                    setError("");
+                    setRegistering("");
+                  }}
+                />
+              </View>
+            ) : null}
           </View>
+
+          {current === "collected" ? (
+            <Collected payments={data.collected ?? []} plans={data.plans} />
+          ) : null}
 
           {current === "stores" ? (
             <>
@@ -887,6 +945,16 @@ export default function PlansScreen() {
                     disabled={busy || !assignable.some((p) => p.id === assignDraft.plan_id)}
                     onPress={() => void saveAssignment()}
                   />
+                  <Button
+                    title="Registrar pago"
+                    variant="secondary"
+                    disabled={busy}
+                    onPress={() => {
+                      setError("");
+                      setRegistering(assignDraft.seller_id);
+                      setAssignDraft(null);
+                    }}
+                  />
                   {assignDraft.hasPlan ? (
                     <Button
                       variant="danger"
@@ -898,6 +966,30 @@ export default function PlansScreen() {
                 </View>
               </View>
             </ManagementPanel>
+          ) : null}
+
+          {registering !== null ? (
+            <AdminRegisterPayment
+              plans={data.plans}
+              storeId={registering}
+              planId={
+                data.stores.find(({ seller_id }) => seller_id === registering)?.assignment?.plan_id
+              }
+              busy={busy}
+              error={error}
+              onClose={() => setRegistering(null)}
+              onSend={async (body) => {
+                const done = await send(
+                  { action: "register_payment", ...body },
+                  "Pago registrado: el plan quedó extendido.",
+                );
+                if (done) {
+                  setRegistering(null);
+                  setView("collected");
+                }
+                return done;
+              }}
+            />
           ) : null}
 
           {openPayment ? (
@@ -1027,6 +1119,14 @@ export default function PlansScreen() {
                     disabled={busy || !planDraft.name.trim()}
                     onPress={() => void savePlan()}
                   />
+                  {planDraft.id && !usage(planDraft.id) && !SYSTEM_PLANS.includes(planDraft.id) ? (
+                    <Button
+                      title="Eliminar plan"
+                      variant="danger"
+                      disabled={busy}
+                      onPress={() => void deletePlan()}
+                    />
+                  ) : null}
                 </View>
               </View>
             </ManagementPanel>
@@ -1034,6 +1134,66 @@ export default function PlansScreen() {
         </>
       ) : null}
     </OperationList>
+  );
+}
+
+/** The history of what the stores paid, with what came in this month and in all (AG-253). */
+function Collected({ payments, plans }: { payments: PendingPayment[]; plans: Plan[] }) {
+  const theme = useBusinessTheme();
+  const styles = createStyles(theme);
+  const [offset, setOffset] = useState(0);
+  const month = havanaDay().slice(0, 7);
+  const total = (rows: PendingPayment[]) =>
+    (["usd", "cup"] as const)
+      .map((currency) => ({
+        currency,
+        amount: rows.reduce((sum, row) => sum + (row.currency === currency ? row.amount : 0), 0),
+      }))
+      .filter(({ amount }) => amount > 0)
+      .map(money)
+      .join(" y ") || "nada";
+  const inMonth = payments.filter(
+    ({ decided_at }) => decided_at && havanaDay(decided_at).startsWith(month),
+  );
+  if (!payments.length)
+    return <Text style={styles.hint}>Todavía no se ha cobrado ningún plan.</Text>;
+  return (
+    <>
+      <Text style={styles.text}>
+        Este mes: {total(inMonth)}. En total: {total(payments)}.
+      </Text>
+      <CardGrid>
+        {payments.slice(offset, offset + PAGE).map((payment) => (
+          <Card key={payment.id}>
+            <View style={styles.cardTop}>
+              <Text style={styles.cardTitle}>{payment.store}</Text>
+              <Text style={styles.label}>{money(payment)}</Text>
+            </View>
+            <Text style={styles.hint}>
+              {[
+                plans.find(({ id }) => id === payment.plan_id)?.name ??
+                  payment.plan_name ??
+                  payment.plan_id,
+                PERIOD_LABEL[payment.period],
+                payment.method ? PAYMENT_METHOD_LABEL[payment.method] : null,
+                payment.reference ? `ref. ${payment.reference}` : null,
+                shortDate(payment.decided_at),
+              ]
+                .filter(Boolean)
+                .join(" · ")}
+            </Text>
+            {payment.note ? <Text style={styles.hint}>{payment.note}</Text> : null}
+          </Card>
+        ))}
+      </CardGrid>
+      <ManagementPager
+        count={payments.length}
+        offset={offset}
+        limit={PAGE}
+        loading={false}
+        onChange={setOffset}
+      />
+    </>
   );
 }
 
