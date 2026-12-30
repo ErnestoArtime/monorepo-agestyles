@@ -3871,3 +3871,13 @@ AG-259 registra la limitación en la primera entrada. En la tienda oficial hay 7
 - **Ensayo con copia de producción sin red** · Migraciones en 37 s y mismas cantidades (142 productos, 216 ofertas, 480 unidades, 3 reservadas, 7 pedidos). 
 - **Sin comprobar** · Avisos push y correos reales, huella, y vincular pedidos de invitado con un enlace auténtico.
 - **Sin desplegar.** Orden: copia, migraciones, API, pasarelas, `catalog-links`, webs y OTA. Sin otra APK.
+
+## 30 dic 2026 · Claude · AG-260 · Publicación de AG-246 a AG-259
+
+- Autorizada por Ernesto. CI 52669995031 correcta sobre `784dd109`.
+- **Copia** · `pre-ag260-20261230T034026Z.dump` (235 tablas con datos).
+- **API** · `sha256:7438a8728bcc28bfd7b450b4f029e24268c4ed99303b9e73b7fd07152471a97e`, de `ed897ce9`: la imagen de `784dd109` no se pudo construir y entre ambos solo cambia una pantalla de Tienda. Ocho migraciones en 41 s.
+- **Resto, de `784dd109`** · Pasarelas, `catalog-links`, webs `vps-ag260`, OTA Tienda `cdb7a190-c44b-4d0f-84f2-915a968384ca` y Negocio `db679935-d2ac-49bc-b87c-15f85d1bb2da`. Huellas sin cambios.
+- **Comprobado** · Mismas cantidades antes y después (142 productos, 216 ofertas, 480 unidades, 3 reservadas, 7 pedidos, 27 personas, 9 tiendas, 2 cobros); rutas privadas niegan sin sesión; `/store/sellers` solo da el WhatsApp; webs en vivo sin errores; ningún aviso ni correo generado.
+- **Vuelta atrás** · `~/.local/share/agestyles-deploy/ag260/compose.before` e imágenes `rollback-ag260`. OTA anteriores: `bf9f5493-19c9-4349-86d2-c45e040a9b98` y `6fc83406-5c6a-4f1b-8678-39b5d98339f5`. Con la API antigua, un producto con «Avísame» apagado saldría encendido (columna `mode`).
+- **Pendiente** · Ver en el teléfono de Ernesto; avisos y correos reales; huella; vincular un pedido de invitado con un enlace auténtico.
