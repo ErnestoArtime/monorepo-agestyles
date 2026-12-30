@@ -3899,3 +3899,9 @@ Pruebas locales correctas con Chromium táctil a 390 px, estilos reales, cambio 
 f19acbd1 aclara «Toda la selección» y añade un enlace al catálogo del vendedor con su total por región, en lugar de consultar banners que no se muestran. Si falla el conteo conserva «Ver toda la tienda». La acción mantiene la tienda, elimina los identificadores del enlace y limpia búsqueda, talla y color.
 
 Pasaron 80 pruebas de Tienda, TypeScript, ESLint, Prettier y exportación web Expo. Chromium táctil con API simulada a 390 px en oscuro y 1100 px en claro, selección de dos sobre siete y selección vacía con fallo de conteo. Se verificaron URL y listado de la tienda al salir. Captura de prueba en ~/proyectos/agestyles-vistas/AG-263/seleccion.png. Pendientes CI, revisión y dispositivo físico. Sin despliegue.
+
+## 30 dic 2026 · Codex · AG-264 Tarjeta, ficha y tasa
+
+7f23dd4c separa la vista rápida del enlace subrayado al pulsar el título, también en productos relacionados. En la ruta de producto se ocultan las pestañas y se reserva el margen seguro inferior. La información de la ficha y el carrito usa la tasa que produjo el equivalente, respetando los precios fijos en CUP.
+
+Verificados ESLint, Prettier, TypeScript de buyer-experience y ui-native, 80 pruebas de Tienda, dos archivos de pruebas de moneda y exportación web Expo. Chromium táctil de 390 px con datos simulados comprobó vista rápida, subrayado durante la pulsación, ficha sin pestañas y regreso a la selección con menú. Pasaron los casos de tasa de plataforma, tasa propia decimal y precio fijo en CUP. Capturas locales en ~/proyectos/agestyles-vistas/AG-264/. Pendientes CI, revisión cruzada y Android físico. Sin despliegue.
