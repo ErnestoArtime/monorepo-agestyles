@@ -3960,3 +3960,11 @@ Autorizada por Ernesto para AG-261 a AG-266 y AG-269. Conserva Inventario. CI 52
 - Webs vps-ag270 saludables. Los dos bundles públicos coinciden byte a byte con los exportados. Chromium en producción verificó catálogo, enlace del título y tasa, entrada de demostración en Negocio, Excel, pulsación larga y referencia y barrio sin guardar. La API devolvió para 13 / M y N una sola respuesta en 23.1449071, -82.385882. Sin cambios en Ruta Habana ni pasarelas.
 - android-release.py ota stage y promote con verificación HTTPS de producción. Tienda 1.7.1 e31106db-c39b-421b-8de1-134b7b518cc7 y Negocio 1.6.4 d8d1eea3-b69e-4c60-b6f9-d3c9c9064646. Falta validar en Android físico.
 - Reversión en ~/.local/share/agestyles-deploy/ag270 con compose.before y etiquetas rollback-ag270. Webs previas buyer vps-ag260 y business vps-ag268. OTA previas verificadas cdb7a190-c44b-4d0f-84f2-915a968384ca y 17717518-8065-4225-8bbd-e549644f24f9. Disco del VPS al 98 %, revisar espacio antes de otra compilación.
+
+## 30 dic 2026 · Claude · AG-274 · Publicación de AG-271 a AG-273
+
+- Autorizada por Ernesto. CI 52703583431 correcta sobre `e7a05fe7`; la de `e90ef35e` había fallado al preparar contenedores.
+- **API** · `sha256:fe1673d97e9c32592503c94b4ca2eedef0693e54db1c85a57bb5d0b5157f700d`, ensayada con una copia de hoy sin red, incluido dar tallas a un producto. Sin migraciones; mismas cantidades antes y después.
+- **Webs** `vps-ag274`. **OTA** Tienda `0f099030-7e8f-4bdb-bed8-9735416ac2ca` y Negocio `1ca34477-9dea-4223-8678-61b005558244`. Huellas sin cambios.
+- **Vuelta atrás** · `~/.local/share/agestyles-deploy/ag274` (`compose.before`, `pre-ag274.dump`) e imágenes `rollback-ag274`. OTA anteriores: `e31106db-c39b-421b-8de1-134b7b518cc7` y `d8d1eea3-b69e-4c60-b6f9-d3c9c9064646`.
+- **Pendiente** · Android físico. Disco del VPS al 99 %: hay que liberar imágenes antes de otra publicación.
