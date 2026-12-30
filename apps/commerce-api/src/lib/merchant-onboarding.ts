@@ -285,6 +285,11 @@ async function resubmit(
   const sellerId = application.seller_id!;
   const query = scope.resolve(ContainerRegistrationKeys.QUERY);
   const service = scope.resolve<MerchantOnboardingService>(MERCHANT_ONBOARDING_MODULE);
+  const {
+    data: [seller],
+  } = await query.graph({ entity: "seller", fields: ["status"], filters: { id: sellerId } });
+  // Approved, or closed, after all: the application no longer changes the store.
+  if (seller?.status !== "pending_approval") return response(query, application);
   const renamed = input.name !== application.name;
   if (renamed) await renameStore(scope, sellerId, input.name);
   await withHandles(scope, async () => {
