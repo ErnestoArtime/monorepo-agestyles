@@ -5,6 +5,8 @@ import {
   hiddenCount,
   INITIAL_PLANS,
   parsePaymentReport,
+  parseRegisteredPayment,
+  removePlan,
   payablePlans,
   planCharge,
   planNotice,
@@ -242,5 +244,28 @@ assert.equal(
 const month2 = new Date("2027-01-05T00:00:00Z");
 assert.equal(planNotice(resolveAccess(real, paid, month2), month2)?.notice, "hiding_half");
 assert.equal(planNotice(resolveAccess(real, null, today), today), null);
+
+// Received in hand by the administration (AG-253): cash needs no reference, a transfer does.
+const inHand = { plan_id: "emprendedor", period: "monthly", request_id: "abcd-1234" };
+const cash = parseRegisteredPayment(
+  { ...inHand, currency: "usd", method: "cash" },
+  real,
+  500,
+  today,
+);
+assert.deepEqual([cash.id, cash.method, cash.reference], ["ppay_abcd-1234", "cash", ""]);
+for (const wrong of [
+  { ...inHand, currency: "usd", method: "transfer" },
+  { ...inHand, currency: "usd" },
+  { ...inHand, currency: "usd", method: "cash", request_id: "" },
+  { ...inHand, plan_id: "gratis", currency: "usd", method: "cash" },
+])
+  assert.throws(() => parseRegisteredPayment(wrong, real, 500, today));
+assert.throws(() => parsePaymentReport({ ...inHand, currency: "usd" }, real, 500, today, "x"));
+
+// Only a plan nobody has, and never the ones the system itself gives.
+assert.equal(removePlan(real, "negocio", new Set(["emprendedor"])).length, real.length - 1);
+assert.throws(() => removePlan(real, "negocio", new Set(["negocio"])));
+for (const id of ["gratis", "prueba", "nada"]) assert.throws(() => removePlan(real, id, new Set()));
 
 console.log("plans: ok");
