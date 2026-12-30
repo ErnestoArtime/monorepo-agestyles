@@ -3931,3 +3931,9 @@ Solo AG-267. El checkout de despliegue agestyles-deploy queda separado en 7e3fd4
 corepack pnpm install filtrado y congelado, tsc de Negocio sin errores y 137 pruebas correctas. Web agestyles/business-web:vps-ag268 en seller-web, healthy, entry-a90a9ab5b9aa9756d3a9d5614589cdc0.js verificado por HTTPS. Chromium con cuenta de demostración en la versión previa y pública abrió Análisis, Talla, descargó Excel y volvió a Existencias. Sin errores JS ni avisos de catálogo. Los sondeos de sesión de administrador y comprador devuelven 401 al entrar como vendedor. OTA Android production 17717518-8065-4225-8bbd-e549644f24f9 verificada por android-release.py, 30 recursos, misma huella 7a64775097382c92e14d1a7f77e5dd7fb400e381. Falta confirmar en Android físico.
 
 Reversión con agestyles/seller-web:rollback-ag268 o seller.before.yaml en ~/.local/share/agestyles-deploy/ag268. OTA anterior db679935-d2ac-49bc-b87c-15f85d1bb2da verificada antes de promover. Sin nueva APK.
+
+## 30 dic 2026 · Codex · AG-269 Productos y Resumen
+
+f0049216 permite mantener pulsada la tarjeta para marcar el primer producto y solicitar respuesta háptica. Los editores entran en cambios por lote y pueden compartir si todos los productos cumplen los requisitos. Sin edición se permite seleccionar para compartir publicados con precio. En la web se evita el clic al soltar sobre la nueva barra. La tarjeta aplica el orden de la ficha antes del recorte de cuatro variantes. Resumen agrupa tres accesos con iconos y texto breve.
+
+Pasaron 138 pruebas de Negocio, tsc de Negocio y ui-native, ESLint, Prettier y git diff --check. Chromium táctil con datos, iconos y navegación simulados comprobó la selección de una tarjeta al soltar, segunda marca, cancelar y abrir con toque corto, orden 31 y 34, acceso de solo lectura y los tres destinos en una fila a 360 px. Vibración simulada. Pendiente comprobarla en teléfono. Sin despliegue. Producción sigue en AG-268.
