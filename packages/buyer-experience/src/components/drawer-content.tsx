@@ -15,6 +15,7 @@ import {
   BackHandler,
   Platform,
   Keyboard,
+  Linking,
   Easing,
   Pressable,
   ScrollView,
@@ -31,7 +32,7 @@ import { useTopCategories } from "../hooks/use-top-categories";
 import { useCurrency } from "../hooks/use-currency";
 import { CurrencySwitch } from "./currency-switch";
 import { RegionSelector } from "./region-selector";
-import { buyerExit, buyerHref, buyerPath, buyerPathname } from "../config";
+import { buyerExit, buyerHref, buyerPath, buyerPathname, publicStoreUrl } from "../config";
 
 const HOME = "/(drawer)/(tabs)/(home)";
 
@@ -224,6 +225,12 @@ export function DrawerContent(props: DrawerContentComponentProps) {
     router.push(href);
   }
 
+  /** The legal pages are plain files of the Tienda website, outside the app. */
+  const openLegal = (page: string) => {
+    props.navigation.closeDrawer();
+    void Linking.openURL(publicStoreUrl(page)).catch(() => undefined);
+  };
+
   const submitSearch = () => {
     go(buyerHref({ pathname: HOME, params: { q: query.trim() } }));
   };
@@ -394,6 +401,20 @@ export function DrawerContent(props: DrawerContentComponentProps) {
                     () => go(buyerHref("/(drawer)/(tabs)/account/login")),
                     "user",
                   )}
+            </View>
+
+            <View style={styles.section} accessibilityLabel="AgeStyles">
+              <Text style={styles.heading}>AgeStyles</Text>
+              {item(
+                "Contactar con AgeStyles",
+                () => {
+                  props.navigation.closeDrawer();
+                  help("", "contact");
+                },
+                "send",
+              )}
+              {item("Términos", () => openLegal("/terminos"), "info")}
+              {item("Privacidad", () => openLegal("/privacidad"), "shieldCheck")}
             </View>
 
             <View style={styles.footer}>

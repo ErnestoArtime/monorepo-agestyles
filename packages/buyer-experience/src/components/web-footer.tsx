@@ -3,6 +3,7 @@ import { useRouter, type Href } from "expo-router";
 import React, { useMemo } from "react";
 import { Linking, Pressable, StyleSheet, Text, View } from "react-native";
 import { BrandLockup } from "./brand-lockup";
+import { useShoppingHelp } from "./shopping-help";
 import { Colors } from "../constants/theme";
 import { useColorScheme } from "../hooks/use-color-scheme";
 import { useCupRate } from "../hooks/use-cup-rate";
@@ -18,6 +19,7 @@ export function WebFooter() {
   const colors = Colors[useColorScheme() ?? "light"];
   const styles = useMemo(() => createStyles(colors), [colors]);
   const router = useRouter();
+  const help = useShoppingHelp();
 
   const cupSource = rateSourceLine(useCupRate());
 
@@ -72,7 +74,12 @@ export function WebFooter() {
           {link("Carrito", buyerHref("/(drawer)/(tabs)/(cart)"))}
         </View>
         <View style={styles.column}>
-          <Text style={styles.heading}>Legal</Text>
+          <Text style={styles.heading}>AgeStyles</Text>
+          <Pressable onPress={() => help("", "contact")} accessibilityRole="link">
+            {({ hovered }: { hovered?: boolean; pressed: boolean }) => (
+              <Text style={[styles.link, hovered && styles.linkHover]}>Contacto</Text>
+            )}
+          </Pressable>
           {externalLink("Privacidad", "/privacidad")}
           {externalLink("Términos", "/terminos")}
           {externalLink("Cookies", "/cookies")}
@@ -82,7 +89,15 @@ export function WebFooter() {
       <View style={[styles.inner, styles.legal]}>
         <Text style={styles.small}>
           © {new Date().getFullYear()} AgeStyles · Fase piloto: los pedidos son reales; si algo
-          falla, avísanos.
+          falla,{" "}
+          <Text
+            accessibilityRole="link"
+            onPress={() => help("", "contact")}
+            style={{ color: colors.tint, fontWeight: "600" }}
+          >
+            avísanos
+          </Text>
+          .
         </Text>
         {cupSource ? <Text style={styles.small}>Equivalencias en CUP: {cupSource}.</Text> : null}
       </View>

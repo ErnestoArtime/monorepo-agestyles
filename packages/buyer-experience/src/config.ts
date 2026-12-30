@@ -78,6 +78,15 @@ export function merchantOnboardingHref(intent: string | undefined) {
   return intent === "merchant" ? current().merchantOnboardingHref : undefined;
 }
 
+/**
+ * How to reach AgeStyles itself (AG-256). The address is the one the legal pages already publish;
+ * a WhatsApp number only appears once it is configured.
+ */
+export const support = {
+  email: process.env.EXPO_PUBLIC_SUPPORT_EMAIL?.trim() || "hola@agestyles.com",
+  whatsapp: process.env.EXPO_PUBLIC_SUPPORT_WHATSAPP?.trim() || null,
+};
+
 /** A page of the public Tienda website, such as the legal ones (AG-162). */
 export function publicStoreUrl(path: string): string {
   const configured = current().publicStoreUrl?.trim();
