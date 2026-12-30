@@ -1,4 +1,5 @@
 import type { MedusaContainer } from "@medusajs/framework/types";
+import { foldText as normalize, searchRank, searchTerms } from "./catalog-search-rules";
 
 /**
  * Storefront catalog index (AG-34). Tienda used to download every product and every offer
@@ -14,7 +15,10 @@ type LoadRatings = () => Promise<Map<string, Rating>>;
 
 // Retained when cards are scoped to a seller by spreading, omitted from JSON.
 const outfitPhotos = Symbol("outfitPhotos");
+// Names the search also looks at: the categories above its own and the values of its options.
+const searchNames = Symbol("searchNames");
 export type CatalogCard = {
+  [searchNames]?: string[];
   [outfitPhotos]?: string[];
   id: string;
   title: string;
@@ -280,6 +284,22 @@ function offerDetails(productOffers: StoreOffer[], soldOut: boolean, variantsCou
   };
 }
 
+type StoreCategory = { id: string; name: string; parent_category_id?: string | null };
+
+/** «Ropa» also finds what is only in «Vestidos», inside of it. */
+function categoriesAbove(ids: string[], tree: Map<string, StoreCategory>): string[] {
+  const names = new Set<string>();
+  for (const id of ids) {
+    let parent = tree.get(id)?.parent_category_id;
+    for (let depth = 0; parent && depth < 5; depth++) {
+      const category = tree.get(parent);
+      if (category) names.add(category.name);
+      parent = category?.parent_category_id;
+    }
+  }
+  return [...names];
+}
+
 type StoreSeller = { id: string; metadata?: Record<string, unknown> | null };
 
 async function buildIndex(
@@ -303,7 +323,7 @@ async function buildIndex(
       .map((at) => (at ? Date.parse(at) : 0))
       .filter((at) => at > startedAt),
   );
-  const [products, offers, sellers, ratings] = await Promise.all([
+  const [products, offers, sellers, ratings, categories] = await Promise.all([
     fetchAll<StoreProduct>("/store/products", "products", publishableKey, {
       region_id: regionId,
       fields:
@@ -318,7 +338,11 @@ async function buildIndex(
       fields: "id,metadata",
     }).catch((): StoreSeller[] => []),
     loadRatings().catch(() => new Map<string, Rating>()),
+    fetchAll<StoreCategory>("/store/product-categories", "product_categories", publishableKey, {
+      fields: "id,name,parent_category_id",
+    }).catch((): StoreCategory[] => []),
   ]);
+  const tree = new Map(categories.map((category) => [category.id, category]));
   const catalogOnly = new Set(
     sellers
       .filter(
@@ -391,6 +415,15 @@ async function buildIndex(
       handle: product.handle ?? null,
       thumbnail: product.thumbnail ?? null,
       ...catalogGallery(product),
+      [searchNames]: [
+        ...categoriesAbove(
+          (product.categories ?? []).map(({ id }) => id),
+          tree,
+        ),
+        ...(product.options ?? []).flatMap((option) =>
+          (option.values ?? []).map(({ value }) => value ?? ""),
+        ),
+      ],
       created_at: product.created_at ?? null,
 
       categories: (product.categories ?? []).map((category) => ({
@@ -636,15 +669,23 @@ export function parseCatalogQuery(raw: Record<string, unknown>): CatalogQuery {
   };
 }
 
-const normalize = (text: string) => text.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
+/** What a product answers to, beyond its title. */
+const searchable = (card: CatalogCard) => [
+  ...card.categories.map(({ name }) => name),
+  ...(card[searchNames] ?? []),
+  ...(card.brand ? [card.brand] : []),
+  ...card.sellers.map(({ name }) => name),
+  ...card.colors,
+  ...card.sizes,
+];
 
 /** Search, category, store, section and price: the set the facets describe. */
 export function baseFilter(cards: CatalogCard[], query: CatalogQuery) {
-  const q = query.q ? normalize(query.q) : null;
+  const terms = query.q ? searchTerms(query.q) : null;
   const categories = new Set(query.category_ids ?? []);
   return cards.filter(
     (card) =>
-      (!q || normalize(card.title).includes(q)) &&
+      (!terms || searchRank(terms, card.title, searchable(card)) !== null) &&
       (!categories.size || card.categories.some((category) => categories.has(category.id))) &&
       (!query.seller_id || card.sellers.some((seller) => seller.id === query.seller_id)) &&
       (!query.product_ids || query.product_ids.has(card.id)) &&
@@ -754,6 +795,13 @@ export function queryCatalog(
   };
   const colored = filtered.filter((card) => matchesOptions(card, query));
   const rank = new Map(featuredIds.map((id, index) => [id, index]));
+  // Searching, what has it in the title goes before what only has it in its category or store.
+  const terms = query.q ? searchTerms(search.corrected ?? query.q) : null;
+  const relevance = new Map(
+    terms
+      ? colored.map((card) => [card, searchRank(terms, card.title, searchable(card)) ?? 3])
+      : [],
+  );
   const sorted = [...colored].sort((a, b) => {
     // What cannot be bought now goes last, whatever the order.
     if (Boolean(a.sold_out) !== Boolean(b.sold_out)) return a.sold_out ? 1 : -1;
@@ -763,6 +811,8 @@ export function queryCatalog(
     if (query.sort === "name_desc") return b.title.localeCompare(a.title, "es", { numeric: true });
     if (query.sort === "newest")
       return new Date(b.created_at ?? 0).getTime() - new Date(a.created_at ?? 0).getTime();
+    const closer = (relevance.get(a) ?? 0) - (relevance.get(b) ?? 0);
+    if (closer) return closer;
     // «Destacados» first, in their order; then the newest.
     const ra = rank.get(a.id) ?? Infinity;
     const rb = rank.get(b.id) ?? Infinity;

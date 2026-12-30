@@ -1,14 +1,16 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import {
+import "./fixtures/relative-ts.mjs";
+
+const {
   watchedResponse,
   cancelResponse,
   demandResponse,
   notifyRestocked,
   requestResponse,
   setWatchedResponse,
-} from "../src/lib/restock-alerts.ts";
-import { parseCatalogQuery, queryCatalog } from "../src/lib/storefront-catalog.ts";
+} = await import("../src/lib/restock-alerts.ts");
+const { parseCatalogQuery, queryCatalog } = await import("../src/lib/storefront-catalog.ts");
 
 /** AG-164/AG-184: server flow with in-memory stand-ins for the query graph, the module and the avisos. */
 const SHIRT = "prod_01SHIRT0001";
