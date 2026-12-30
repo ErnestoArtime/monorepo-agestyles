@@ -101,10 +101,13 @@ const sizeRank = (label: string) => {
   return at >= 0 ? at : /^\d/.test(label) ? 50 : 100;
 };
 
-/** Sizes and colours of the store: letters in their order, then numbers, then the rest. */
-export const optionChoices = (items: SellerProduct[]) =>
+/**
+ * Sizes and colours of the store: letters in their order, then numbers, then the rest. In the whole
+ * store one that a single product has is noise; among a few products it is a size like any other.
+ */
+export const optionChoices = (items: SellerProduct[], least = 2) =>
   tally(items.flatMap((item) => optionsOf(item).map((label) => ({ value: plain(label), label }))))
-    .filter(({ count }) => count > 1)
+    .filter(({ count }) => count >= least)
     .sort(
       (a, b) =>
         sizeRank(a.label) - sizeRank(b.label) ||
@@ -151,6 +154,61 @@ export function filterProducts(
       (!option || optionsOf(item).some((label) => plain(label) === option)) &&
       (!stock || inStockFilter(item, stock, facts)),
   );
+}
+
+const STOCK_FILTERS: { value: StockFilter; label: string }[] = [
+  { value: "out", label: "Agotados" },
+  { value: "low", label: `Quedan ${LOW_STOCK} o menos` },
+  { value: "unpriced", label: "Sin precio" },
+  { value: "sale", label: "Con rebaja" },
+];
+
+/**
+ * What the sheet offers and its numbers, among the products that pass everything else: with the
+ * jeans chosen there are no sizes of pullover (AG-275). What is chosen stays, to be able to remove it.
+ */
+export function sheetChoices(
+  items: SellerProduct[],
+  filters: ProductFilters,
+  query: string,
+  facts: ProductFacts,
+  inStatus: (item: SellerProduct) => boolean,
+) {
+  const among = (without: Partial<ProductFilters>) =>
+    searchProducts(filterProducts(items, { ...filters, ...without }, facts), query).filter(
+      inStatus,
+    );
+  const forStock = among({ stock: null });
+  const forOptions = among({ option: null });
+  const narrowed = Boolean(filters.category || filters.kind || filters.stock || query.trim());
+  const options = optionChoices(forOptions, narrowed ? 1 : 2);
+  if (filters.option && !options.some(({ value }) => value === filters.option)) {
+    const known = optionChoices(items, 1).find(({ value }) => value === filters.option);
+    const count = forOptions.filter((item) =>
+      optionsOf(item).some((label) => plain(label) === filters.option),
+    ).length;
+    options.push({ value: filters.option, label: known?.label ?? filters.option, count });
+  }
+  return {
+    options,
+    stock: STOCK_FILTERS.map((choice) => ({
+      ...choice,
+      count: forStock.filter((item) => inStockFilter(item, choice.value, facts)).length,
+    })).filter(({ count, value }) => count || value === filters.stock),
+  };
+}
+
+/** Another category or kind; the size goes when none of its products has it. */
+export function chooseGroup(
+  items: SellerProduct[],
+  filters: ProductFilters,
+  group: Pick<ProductFilters, "category" | "kind">,
+  facts: ProductFacts,
+): ProductFilters {
+  const next = { ...filters, ...group };
+  return next.option && !filterProducts(items, { ...next, stock: null }, facts).length
+    ? { ...next, option: null }
+    : next;
 }
 
 /** Kept with its history but out of the list (AG-249). */

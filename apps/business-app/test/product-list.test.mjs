@@ -2,12 +2,14 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
   categoryChoices,
+  chooseGroup,
   filterProducts,
   isArchived,
   kindChoices,
   NO_FILTERS,
   optionChoices,
   searchProducts,
+  sheetChoices,
   sortProducts,
 } from "../lib/product-list.ts";
 
@@ -119,4 +121,28 @@ test("an archived product is a draft with its mark; publishing it takes it out",
   assert.equal(isArchived({ status: "draft", metadata }), true);
   assert.equal(isArchived({ status: "published", metadata }), false);
   assert.equal(isArchived({ status: "draft", metadata: { agestyles_archived_at: "" } }), false);
+});
+
+test("the sheet only offers what is among the products already filtered", () => {
+  const sheet = (change, query = "", inStatus = () => true) =>
+    sheetChoices(items, { ...NO_FILTERS, ...change }, query, facts, inStatus);
+  const shown = (choices) => choices.map(({ label, count }) => `${label} ${count}`);
+  assert.deepEqual(shown(sheet({ kind: "pantalon" }).options), ["S 1", "M 2", "XL 1", "Azul 2"]);
+  assert.deepEqual(shown(sheet({ kind: "pantalon" }).stock), ["Agotados 1", "Quedan 2 o menos 1"]);
+  assert.deepEqual(shown(sheet({}, "camiseta").options), ["M 1", "L 2", "32 1", "Blanco 2"]);
+  assert.deepEqual(shown(sheet({ category: "c2" }).options), []);
+  // Choosing a size leaves the others there, and narrows the numbers of the stock.
+  const large = sheet({ kind: "camiseta", option: "l" });
+  assert.equal(large.options.length, 4);
+  assert.deepEqual(shown(large.stock), ["Sin precio 1", "Con rebaja 1"]);
+  assert.deepEqual(shown(sheet({}, "", ({ id }) => id === "2").stock), ["Quedan 2 o menos 1"]);
+  // What is chosen can always be removed, also when nothing has it.
+  assert.deepEqual(shown(sheet({ category: "c2", option: "xl" }).options), ["XL 0"]);
+});
+
+test("another kind keeps the size only if some of its products have it", () => {
+  const chosen = { ...NO_FILTERS, option: "m" };
+  const pick = (from, kind) => chooseGroup(items, from, { category: null, kind }, facts).option;
+  assert.equal(pick(chosen, "pantalon"), "m");
+  assert.equal(pick({ ...chosen, option: "32" }, "pantalon"), null);
 });

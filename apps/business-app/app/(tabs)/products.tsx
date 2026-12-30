@@ -29,12 +29,11 @@ import type { SellerProduct } from "../../lib/product-edit";
 import {
   categoryChoices,
   filterProducts,
-  inStockFilter,
   isArchived,
+  chooseGroup,
   kindChoices,
-  LOW_STOCK,
   NO_FILTERS,
-  optionChoices,
+  sheetChoices,
   PRODUCT_SORTS,
   searchProducts,
   sortProducts,
@@ -71,12 +70,6 @@ const STATUS_FILTERS: { value: StatusFilter; label: string }[] = [
   { value: "archived", label: "Archivados" },
 ];
 
-const STOCK_FILTERS: { value: StockFilter; label: string }[] = [
-  { value: "out", label: "Agotados" },
-  { value: "low", label: `Quedan ${LOW_STOCK} o menos` },
-  { value: "unpriced", label: "Sin precio" },
-  { value: "sale", label: "Con rebaja" },
-];
 const ANY = "__any__";
 /** «Todas» first, and pressing it again is how a filter is removed. */
 const pills = (any: string, choices: Choice[]) => [
@@ -260,7 +253,17 @@ export default function ProductsScreen() {
       ),
     [items, filters, stock, prices, sales, query, sort],
   );
-  const { categories, kinds, options } = useMemo(() => {
+  const inStatus = useCallback(
+    (item: SellerProduct) =>
+      (statusFilter === "archived") === isArchived(item) &&
+      (["all", "archived"].includes(statusFilter) || item.status?.toLowerCase() === statusFilter),
+    [statusFilter],
+  );
+  const { options, stock: stockChoices } = useMemo(
+    () => sheetChoices(items, filters, query, { stock, prices, sales }, inStatus),
+    [items, filters, query, stock, prices, sales, inStatus],
+  );
+  const { categories, kinds } = useMemo(() => {
     const found = categoryChoices(items);
     const inCategory = filterProducts(
       items,
@@ -271,14 +274,8 @@ export default function ProductsScreen() {
       categories: found.length > 1 ? found : [],
       // With several categories the kinds wait until one is chosen: two rows at once are a lot.
       kinds: found.length > 1 && !filters.category ? [] : kindChoices(inCategory),
-      options: optionChoices(items),
     };
   }, [items, filters.category]);
-  const stockChoices = STOCK_FILTERS.map((choice) => ({
-    ...choice,
-    count: items.filter((item) => inStockFilter(item, choice.value, { stock, prices, sales }))
-      .length,
-  })).filter(({ count, value }) => count || value === filters.stock);
   const extraFilters = Number(!!filters.option) + Number(!!filters.stock);
   const filtered = Boolean(query.trim()) || Object.values(filters).some(Boolean);
   const hasFilters = items.length > 1;
@@ -287,11 +284,9 @@ export default function ProductsScreen() {
     setStatusFilter("all");
     setFilters(NO_FILTERS);
   }
-  const visibleItems = matches.filter(
-    (item) =>
-      (statusFilter === "archived") === isArchived(item) &&
-      (["all", "archived"].includes(statusFilter) || item.status?.toLowerCase() === statusFilter),
-  );
+  const visibleItems = matches.filter(inStatus);
+  const chooseIn = (group: { category: string | null; kind: string | null }) =>
+    setFilters(chooseGroup(items, filters, group, { stock, prices, sales }));
   const openItem = items.find((item) => item.id === openId) ?? null;
   const openItems = openItem
     ? sequence.flatMap((id) => items.find((item) => item.id === id) ?? [])
@@ -524,9 +519,7 @@ export default function ProductsScreen() {
             <PillGroup
               accessibilityLabel="Categoría"
               value={filters.category ?? ANY}
-              onChange={(value) =>
-                setFilters({ ...filters, category: value === ANY ? null : value, kind: null })
-              }
+              onChange={(value) => chooseIn({ category: value === ANY ? null : value, kind: null })}
               options={pills("Todas", categories)}
             />
           ) : null}
@@ -534,7 +527,9 @@ export default function ProductsScreen() {
             <PillGroup
               accessibilityLabel="Tipo de producto"
               value={filters.kind ?? ANY}
-              onChange={(value) => setFilters({ ...filters, kind: value === ANY ? null : value })}
+              onChange={(value) =>
+                chooseIn({ category: filters.category, kind: value === ANY ? null : value })
+              }
               options={pills("Todos los tipos", kinds)}
             />
           ) : null}

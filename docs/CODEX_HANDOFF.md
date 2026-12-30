@@ -3968,3 +3968,9 @@ Autorizada por Ernesto para AG-261 a AG-266 y AG-269. Conserva Inventario. CI 52
 - **Webs** `vps-ag274`. **OTA** Tienda `0f099030-7e8f-4bdb-bed8-9735416ac2ca` y Negocio `1ca34477-9dea-4223-8678-61b005558244`. Huellas sin cambios.
 - **Vuelta atrás** · `~/.local/share/agestyles-deploy/ag274` (`compose.before`, `pre-ag274.dump`) e imágenes `rollback-ag274`. OTA anteriores: `e31106db-c39b-421b-8de1-134b7b518cc7` y `d8d1eea3-b69e-4c60-b6f9-d3c9c9064646`.
 - **Pendiente** · Android físico. Disco del VPS al 99 %: hay que liberar imágenes antes de otra publicación.
+
+## 30 dic 2026 · Claude · AG-275 · Filtros de Productos encadenados
+
+- La hoja «Filtros y orden» contaba tallas, colores y existencias en toda la tienda. Ahora cada grupo se calcula con lo que pasa los demás filtros: categoría, tipo, búsqueda y estado. Con algo filtrado aparecen también las tallas de un solo producto.
+- Al cambiar de categoría o tipo, la talla elegida se quita si ningún producto la tiene. Lo elegido siempre se puede quitar.
+- Tienda ya lo hacía en el servidor. Prueba de listas 8/8, ESLint y tipos. `inventory-analysis` no corre en este worktree porque falta instalar `fflate`. Sin desplegar.
