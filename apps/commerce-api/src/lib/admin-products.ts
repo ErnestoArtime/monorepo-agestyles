@@ -65,7 +65,9 @@ const LISTED = `
           where pc.product_id = p.id and pc.product_category_id in (select id from tree)))
       and (:q = '' or p.id = :id or strpos(${plain("p.title")}, :q) > 0 or exists (
         select 1 from product_variant v where v.product_id = p.id and v.deleted_at is null
-          and strpos(lower(coalesce(v.sku, '')), :q) > 0))
+          and strpos(lower(coalesce(v.sku, '')), :q) > 0)
+        or exists (select 1 from offer o where o.product_id = p.id and o.deleted_at is null
+          and strpos(lower(o.sku), :q) > 0))
   )`;
 
 export async function listAdminProducts(scope: MedusaContainer, raw: Record<string, unknown>) {
@@ -138,12 +140,22 @@ async function storesOf(scope: MedusaContainer, id: string) {
   return rows as { id: string; name: string; status: string }[];
 }
 
+/** The SKU lives in each store's offer; the variant's own is usually empty (AG-29). */
+async function offerSkus(scope: MedusaContainer, id: string) {
+  const { rows } = await database(scope).raw(
+    "select seller_id, variant_id, sku from offer where product_id = :id and deleted_at is null",
+    { id },
+  );
+  return new Map(rows.map((row) => [`${row.seller_id}:${row.variant_id}`, row.sku as string]));
+}
+
 export async function readAdminProduct(scope: MedusaContainer, id: string) {
   const product = await findProduct(scope, id);
-  const [stores, brand, brands] = await Promise.all([
+  const [stores, brand, brands, skus] = await Promise.all([
     storesOf(scope, id),
     productBrand(scope, id),
     brandList(scope),
+    offerSkus(scope, id),
   ]);
   const sales = await Promise.all(
     stores.map(async (store) => ({ ...store, sale: await readSale(scope, store.id, id) })),
@@ -176,7 +188,7 @@ export async function readAdminProduct(scope: MedusaContainer, id: string) {
               {
                 id: variant.id,
                 title: variant.title,
-                sku: variant.sku ?? null,
+                sku: skus.get(`${store.id}:${variant.id}`) ?? variant.sku ?? null,
                 price: row.price,
                 available: row.available,
               },

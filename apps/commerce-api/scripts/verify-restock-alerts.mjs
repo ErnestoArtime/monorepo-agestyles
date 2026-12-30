@@ -97,9 +97,11 @@ await watch({ token: foreign.token, seller: own.seller }, true, [401, 403]);
 // The administration no longer has this list.
 await call("/admin/agestyles/restock-alerts", { expect: [401, 404] });
 
+// It is on by itself (AG-256) and each store decides its own: another one may still offer it.
 await watch(own, false);
-assert.equal((await status()).enabled, false);
-await call(path, { method: "POST", token: ana, body, expect: 404 });
+assert.equal((await rowOf(own)).enabled, false);
+if (!(await status()).variant_ids.includes(body.variant_id))
+  await call(path, { method: "POST", token: ana, body, expect: 404 });
 await watch(own, undefined, 400);
 await watch(own, true);
 assert.equal((await status()).enabled, true);
@@ -122,5 +124,5 @@ assert.deepEqual(
   [],
 );
 await watch(own, false);
-assert.equal((await status()).enabled, false);
+assert.equal((await rowOf(own)).enabled, false);
 console.log("restock alerts over HTTP: ok");
