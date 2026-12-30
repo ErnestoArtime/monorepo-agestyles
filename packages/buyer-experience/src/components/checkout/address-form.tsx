@@ -11,6 +11,7 @@ import React, { useRef, useState } from "react";
 import {
   Platform,
   Pressable,
+  ScrollView,
   StyleSheet,
   Text,
   TextInput,
@@ -69,6 +70,8 @@ export function AddressForm({
   const colors = Colors[colorScheme ?? "light"];
   const lastNameRef = useRef<TextInput>(null);
   const addressRef = useRef<TextInput>(null);
+  const [showPlaces, setShowPlaces] = useState(false);
+  const [streetHeight, setStreetHeight] = useState(48);
   const [found, setFound] = useState<AddressSuggestions | null>(null);
   const field = [
     styles.input,
@@ -99,16 +102,22 @@ export function AddressForm({
   });
 
   const suggestions = !found ? null : found.places.length ? (
-    <View
+    <ScrollView
+      keyboardShouldPersistTaps="always"
+      nestedScrollEnabled
       accessibilityLabel="Direcciones encontradas"
-      style={[styles.suggestions, { borderColor: colors.border }]}
+      style={{ maxHeight: 142 }}
     >
       {found.places.map((place, index) => {
         const { line, area } = placeAddress(place);
         return (
           <Pressable
             key={`${place.lat}:${place.lng}:${index}`}
-            onPress={() => found.choose(place)}
+            onPress={() => {
+              setShowPlaces(false);
+              addressRef.current?.blur();
+              found.choose(place);
+            }}
             accessibilityRole="button"
             accessibilityLabel={`Usar ${line || area}, ${area}`}
             style={({ pressed }) => [
@@ -125,7 +134,7 @@ export function AddressForm({
           </Pressable>
         );
       })}
-    </View>
+    </ScrollView>
   ) : found.status ? (
     <Text
       accessibilityLiveRegion="polite"
@@ -142,6 +151,7 @@ export function AddressForm({
           addressRef.current = node;
           onInputRef?.("address", node);
         }}
+        onLayout={({ nativeEvent }) => setStreetHeight(nativeEvent.layout.height)}
         {...inputFeedback("address")}
         style={[field, border("address")]}
         {...autofill("street-address")}
@@ -149,14 +159,36 @@ export function AddressForm({
         accessibilityLabel="Dirección"
         placeholderTextColor={colors.icon}
         value={address}
-        onFocus={onFieldFocus}
+        onFocus={() => {
+          setShowPlaces(true);
+          onFieldFocus?.();
+        }}
+        onBlur={() => setShowPlaces(false)}
+        onSubmitEditing={() => setShowPlaces(false)}
         onChangeText={(value) => {
+          setShowPlaces(true);
           if (location && value !== address) onLocationChange?.(null);
           onAddressChange(value);
         }}
       />
       {feedback("address")}
-      {suggestions}
+      {showPlaces && suggestions ? (
+        <View
+          {...(Platform.OS === "web"
+            ? { onMouseDown: (event: React.MouseEvent) => event.preventDefault() }
+            : {})}
+          style={[
+            styles.suggestions,
+            {
+              top: streetHeight + 4,
+              borderColor: colors.border,
+              backgroundColor: colors.cardBackground,
+            },
+          ]}
+        >
+          {suggestions}
+        </View>
+      ) : null}
 
       <Text style={[styles.label, { color: colors.icon }]}>Municipio de La Habana</Text>
       {Platform.OS === "android" ? (
@@ -227,8 +259,6 @@ export function AddressForm({
           {feedback("lastName")}
         </View>
       </View>
-
-      {personOnly ? null : street}
     </>
   );
   const map = onLocationChange ? (
@@ -263,24 +293,31 @@ export function AddressForm({
     </>
   );
 
+  // Keep the floating rows within their native touch parent, above the municipality and phone.
+  const form = (
+    <>
+      {fields}
+      <View style={showPlaces && suggestions ? { zIndex: 50 } : undefined}>
+        {personOnly ? null : street}
+        {phoneField}
+      </View>
+    </>
+  );
+
   // Wide browsers: the fields on the left and the map, always open, on the right, so the step
   // fits on the screen without scrolling.
   if (wide && onLocationChange && !personOnly) {
     return (
       <View style={styles.wideRow}>
-        <View style={styles.wideFields}>
-          {fields}
-          {phoneField}
-        </View>
+        <View style={styles.wideFields}>{form}</View>
         <View style={styles.wideMap}>{map}</View>
       </View>
     );
   }
   return (
     <>
-      {fields}
+      {form}
       {personOnly ? null : map}
-      {phoneField}
     </>
   );
 }
@@ -308,8 +345,12 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderRadius: 12,
     overflow: "hidden",
-    marginTop: -4,
-    marginBottom: 12,
+    position: "absolute",
+    left: 0,
+    right: 0,
+    zIndex: 50,
+    elevation: 8,
+    boxShadow: "0 5px 14px rgba(0,0,0,0.16)",
   },
   suggestion: {
     minHeight: 52,
@@ -317,7 +358,7 @@ const styles = StyleSheet.create({
     paddingVertical: 7,
     justifyContent: "center",
   },
-  suggestionStatus: { fontSize: 13, marginTop: -4, marginBottom: 12 },
+  suggestionStatus: { fontSize: 13, padding: 12 },
   wideRow: { flexDirection: "row", gap: 20, alignItems: "flex-start" },
   wideFields: { flex: 1, minWidth: 0 },
   wideMap: { width: 340 },

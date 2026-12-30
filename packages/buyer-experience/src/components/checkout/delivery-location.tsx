@@ -59,6 +59,7 @@ export function DeliveryLocation({
   const [candidate, setCandidate] = useState<Candidate | null>(null);
   const [skip, setSkip] = useState("");
   const autoStreet = useRef("");
+  const reverseStreet = useRef("");
   const current = useRef({ address, city, location });
   const revision = useRef(0);
   const reverse = useRef<AbortController | null>(null);
@@ -149,10 +150,15 @@ export function DeliveryLocation({
     const picked = line && keepDoor(before.address, line);
     if (picked) {
       // Chosen from the list: that is the street, not the few words typed to find it.
+      reverseStreet.current = "";
       autoStreet.current = picked;
       setSkip(picked);
       onAddressChange(picked);
-    } else if (found.street && (!before.address.trim() || before.address === autoStreet.current)) {
+    } else if (
+      found.street &&
+      (!before.address.trim() || before.address === reverseStreet.current)
+    ) {
+      reverseStreet.current = found.label;
       autoStreet.current = found.label;
       setSkip(found.label.trim());
       onAddressChange(found.label);
@@ -166,15 +172,13 @@ export function DeliveryLocation({
   const latestChoose = useRef(choose);
   latestChoose.current = choose;
   const chosen = Boolean(address) && address === autoStreet.current;
-  const status =
-    search || (chosen && !namesDoor(address) ? "Falta el número de la casa o el apartamento." : "");
   useEffect(() => {
     onSuggestions({
       places,
-      status,
+      status: search,
       choose: (place) => void latestChoose.current(place, place),
     });
-  }, [onSuggestions, places, status]);
+  }, [onSuggestions, places, search]);
 
   function clearPin() {
     revision.current++;
@@ -215,6 +219,11 @@ export function DeliveryLocation({
 
   return (
     <View style={{ gap: 8, marginBottom: 12 }}>
+      {chosen && !namesDoor(address) ? (
+        <Text accessibilityLiveRegion="polite" style={{ color: colors.icon }}>
+          Falta el número de la casa o el apartamento.
+        </Text>
+      ) : null}
       <Text style={{ color: colors.icon, fontSize: 13 }}>
         Ubicación en el mapa (opcional). Algunas tiendas calculan la entrega por distancia.
       </Text>
