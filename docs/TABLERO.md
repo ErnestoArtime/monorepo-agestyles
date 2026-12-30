@@ -38,7 +38,7 @@ Estados: `pendiente` · `en curso` · `bloqueada` · `hecha · revisión pendien
 
 | ID | Tarea | Responsable | Estado | Siguiente paso |
 |---|---|---|---|---|
-| AG-263 | Tienda · salir de la selección compartida al catálogo de la tienda | codex | en curso (30 dic 2026 04:40 UTC) | packages/buyer-experience/src/routes/(drawer)/(tabs)/(home)/index.tsx y pruebas. Sin despliegue. |
+| AG-263 | Tienda · salir de la selección compartida al catálogo de la tienda | codex | en curso (30 dic 2026 04:40 UTC) | f19acbd1. Pruebas locales y Chromium a 390 y 1100 px correctos. Pendientes CI, revisión y teléfono físico. Sin despliegue. |
 | AG-262 | Mapa de entrega y tienda con estilos claro y oscuro de Rutas | codex | en curso (30 dic 2026 04:34 UTC) | a4ff44bb. Verificados ambos estilos y el modo alternativo con Chromium táctil. Pendientes CI, revisión y Android. Sin despliegue. |
 | AG-261 | Tienda · teléfono, sugerencias de dirección y arrastre del pin | codex | en curso (30 dic 2026 04:22 UTC) | 8e84d8e8 y Ruta Habana 0cedad0. 80 pruebas de Tienda, 108 de Rutas y Chromium táctil. [CI](https://github.com/ErnestoArtime/monorepo-agestyles/actions/runs/52678913059) correcta. Pendientes revisión cruzada y Android. Sin despliegue. |
 | AG-258 | Negocio · mostrar existencias de borradores aún sin precio en Productos | codex | en curso (29 dic 2026 18:14 UTC) | 15bd72f complementa AG-247. 32 pruebas, tipos TS 5.9.3 y 15 borradores contrastados. Pendientes [CI](https://github.com/ErnestoArtime/monorepo-agestyles/actions/runs/52583450448) y revisión cruzada. Sin despliegue. |

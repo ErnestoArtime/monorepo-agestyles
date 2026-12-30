@@ -3893,3 +3893,9 @@ Pasaron 108 pruebas de Rutas con el entorno de CI, 80 de Tienda, TypeScript de a
 a4ff44bb adopta Liberty y Dark de OpenFreeMap con MapLibre GL JS 5.24.2 y adaptador Leaflet 0.1.4. Ajuste de contraste en rótulos y calles. Si no carga el mapa vectorial, se conserva Leaflet con teselas de OpenStreetMap adaptadas al tema. Tienda y Negocio pasan su preferencia efectiva a la vista web y nativa. El cambio de tema conserva el punto y el zoom.
 
 Pruebas locales correctas con Chromium táctil a 390 px, estilos reales, cambio claro a oscuro en el mismo iframe, arrastre de pin y selección del centro tanto con mapas vectoriales como con el servidor de MapLibre bloqueado. Capturas en ~/proyectos/agestyles-vistas/AG-262/. Pasaron ESLint, Prettier, 80 pruebas de Tienda y TypeScript de ui-native, buyer-experience y business-app tras regenerar las rutas locales de Expo. AG-261 ya tiene CI correcta. Para AG-262 pendientes CI, revisión y teléfono físico. Sin despliegue.
+
+## 30 dic 2026 · Codex · AG-263 Salir de la selección compartida
+
+f19acbd1 aclara «Toda la selección» y añade un enlace al catálogo del vendedor con su total por región, en lugar de consultar banners que no se muestran. Si falla el conteo conserva «Ver toda la tienda». La acción mantiene la tienda, elimina los identificadores del enlace y limpia búsqueda, talla y color.
+
+Pasaron 80 pruebas de Tienda, TypeScript, ESLint, Prettier y exportación web Expo. Chromium táctil con API simulada a 390 px en oscuro y 1100 px en claro, selección de dos sobre siete y selección vacía con fallo de conteo. Se verificaron URL y listado de la tienda al salir. Captura de prueba en ~/proyectos/agestyles-vistas/AG-263/seleccion.png. Pendientes CI, revisión y dispositivo físico. Sin despliegue.
