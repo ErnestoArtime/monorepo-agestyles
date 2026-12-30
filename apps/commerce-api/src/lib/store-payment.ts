@@ -24,7 +24,7 @@ type Row = StorePayment & {
 export type PaymentAuthor = { type: "member" | "user"; id: string };
 
 const service = (scope: Scope) =>
-  scope.resolve("agestylesStorePayment") as {
+  scope.resolve("agestylesStorePayment") as unknown as {
     listStorePayments(filters: { seller_id: string }, config: object): Promise<Row[]>;
     createStorePayments(data: object): Promise<Row>;
     deleteStorePayments(filters: { seller_id: string }): Promise<void>;
