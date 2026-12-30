@@ -419,6 +419,29 @@ export default function HomeScreen() {
   const look = useStoreTemplate(homeSellerId);
   const columns = look.horizontal ? Math.max(1, Math.floor(gridColumns / 2)) : gridColumns;
   const regionId = selectedRegion?.id;
+  const selectionSeller = menuFilter?.kind === "seleccion" ? menuFilter.seller : null;
+  const [storeTotal, setStoreTotal] = useState<{
+    seller: string;
+    region: string;
+    count: number;
+  } | null>(null);
+  const total =
+    storeTotal && storeTotal.seller === selectionSeller && storeTotal.region === regionId
+      ? storeTotal.count
+      : null;
+  const storeLink =
+    total && total > 1 ? `Ver los ${total} productos de la tienda` : "Ver toda la tienda";
+  const openFullStore = () => {
+    if (!selectionSeller) return;
+    router.setParams({
+      filtro: "tienda",
+      tienda: selectionSeller,
+      ids: undefined,
+      q: undefined,
+      talla: undefined,
+      color: undefined,
+    });
+  };
   // Only clear content when changing storefront. A refresh keeps the current slide mounted.
   useEffect(() => {
     setBanners([]);
@@ -429,6 +452,22 @@ export default function HomeScreen() {
   useEffect(() => {
     if (!regionId) return;
     let active = true;
+    // A selection has no home banners. Use that request for the seller total instead,
+    // without delaying the shared products or making the link depend on the response.
+    if (selectionSeller) {
+      setHomeSettled(true);
+      setStoreTotal(null);
+      fetchCatalog({ regionId, sellerId: selectionSeller, limit: 1 })
+        .then(({ count }) => {
+          if (active) setStoreTotal({ seller: selectionSeller, region: regionId, count });
+        })
+        .catch(() => {
+          /* The full store link still works without a count. */
+        });
+      return () => {
+        active = false;
+      };
+    }
     const patience = setTimeout(() => setHomeSettled(true), HOME_PATIENCE_MS);
     fetchHome(regionId, homeSellerId)
       .then((home) => {
@@ -447,7 +486,7 @@ export default function HomeScreen() {
       active = false;
       clearTimeout(patience);
     };
-  }, [regionId, reloadKey, homeSellerId]);
+  }, [regionId, reloadKey, homeSellerId, selectionSeller]);
 
   // Phones: the search box is the first thing on the home page, and while searching or filtering
   // the results follow it, without the notice, the banners or «Destacados» in between (AG-161).
@@ -868,6 +907,28 @@ export default function HomeScreen() {
                   onOpen={openProduct}
                 />
               )}
+              {selectionSeller ? (
+                <TouchableOpacity
+                  accessibilityRole="link"
+                  accessibilityLabel={storeLink}
+                  onPress={openFullStore}
+                  style={[
+                    styles.selectionLink,
+                    { backgroundColor: colors.cardBackground, borderColor: colors.border },
+                  ]}
+                >
+                  <Icon name="store" size={22} color={colors.tint} />
+                  <View style={{ flex: 1, gap: 3 }}>
+                    <Text style={{ color: colors.icon, fontSize: 13 }}>
+                      Estás viendo una selección compartida
+                    </Text>
+                    <Text style={{ color: colors.tint, fontSize: 16, fontWeight: "600" }}>
+                      {storeLink}
+                    </Text>
+                  </View>
+                  <Icon name="arrowRight" size={20} color={colors.tint} />
+                </TouchableOpacity>
+              ) : null}
               {searchFirst ? null : searchArea}
               {homeSellerId && storeSections.length ? (
                 // A store's page groups its products by its own sections.
@@ -896,7 +957,13 @@ export default function HomeScreen() {
                     accessibilityLabel="Categorías"
                     value={selectedCategory ?? "__all__"}
                     onChange={(value) => setSelectedCategory(value === "__all__" ? null : value)}
-                    options={[{ value: "__all__", label: "Todos los productos" }, ...categories]}
+                    options={[
+                      {
+                        value: "__all__",
+                        label: selectionSeller ? "Toda la selección" : "Todos los productos",
+                      },
+                      ...categories,
+                    ]}
                   />
                 </ScrollView>
               ) : null}
@@ -1142,6 +1209,16 @@ const styles = StyleSheet.create({
   header: {
     width: "100%",
     paddingBottom: 8,
+  },
+  selectionLink: {
+    marginHorizontal: 16,
+    marginBottom: 14,
+    padding: 12,
+    borderWidth: 1,
+    borderRadius: 14,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
   },
   searchArea: { marginHorizontal: 16, marginBottom: 12 },
   betaNotice: {
