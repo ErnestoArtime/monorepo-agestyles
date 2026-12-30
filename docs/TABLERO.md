@@ -214,7 +214,7 @@ Estados: `pendiente` · `en curso` · `bloqueada` · `hecha · revisión pendien
 
 | ID | Prioridad | Tarea | Responsable | Depende de | Notas |
 |---|---|---|---|---|---|
-| AG-259 | P1 | Inventario · permitir la primera alta de una talla sin nivel en almacén | claude | en curso (29 dic 2026 UTC) · Coordinar con AG-249 | Hallazgo de revisión. Propuesta para valorar. Con un almacén ofrecer «Registrar primera entrada», con varios elegir destino. Validar permisos, pertenencia, historial e idempotencia. Sin altas automáticas. |
+| AG-259 | P1 | Inventario · permitir la primera alta de una talla sin nivel en almacén | claude | hecha · revisión pendiente (30 dic 2026 UTC) | Unida; falta el laboratorio. «Registrar primera entrada» en Inventario y ficha, sin cantidades automáticas. |
 | AG-204 | P1 | Validar la recepción de una devolución con stock y saldo de gestor en un laboratorio aislado | codex | AG-192 | Probar devolución parcial con retiro previo y un fallo de liquidación. No usar ventas reales. |
 | AG-205 | P2 | Decidir si una tienda puede declarar un cobro en mano de un pedido en línea | decidida: lo marca la tienda (28 dic 2026) | AG-193 | ADR-005 reserva la confirmación a Administración. Hoy puede declararlo el comprador sin foto. |
 | AG-206 | P2 | Verificar el límite de cupón por cliente en dos carritos simultáneos | codex | AG-193 | El bloqueo por carrito no cubre dos carritos distintos. Probar concurrencia por comprador y promoción. |
