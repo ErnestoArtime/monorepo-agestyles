@@ -38,6 +38,7 @@ Estados: `pendiente` · `en curso` · `bloqueada` · `hecha · revisión pendien
 
 | ID | Tarea | Responsable | Estado | Siguiente paso |
 |---|---|---|---|---|
+| AG-273 | Tienda · flechas de las fotos en las tarjetas solo con ratón; en el móvil bastan los puntos | claude | en curso (30 dic 2026 UTC) | `product-card-gallery.tsx`. Pedido por Ernesto. |
 | AG-272 | Negocio · dar tallas a un producto creado sin ellas (con ninguna o una sola variante) | claude | en curso (30 dic 2026 UTC) | `products/[id]/changes`, `variant-size-list.ts`, workflow nuevo y «Añadir variante» en `product-sheet.tsx`. Sin migraciones. |
 | AG-271 | «Sugerir con IA» en borradores sin precio guardado: el servidor los daba por no encontrados | claude | hecha · revisión pendiente (30 dic 2026 UTC) | Fallo visto por Ernesto; afecta a 20 borradores de la tienda oficial. Solo API (`product-ownership.ts` y `ai-studio/specifications`), sin migraciones. Sin desplegar: falta la autorización de Ernesto. **Codex:** si la da antes de que termines AG-270, puede ir en la misma imagen. |
 | AG-270 | Publicar AG-261 a AG-266 y AG-269 | codex | en curso (2026-12-30 06:49 UTC) | API, ambas webs y OTA. Autorizado por Ernesto. |

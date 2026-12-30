@@ -430,6 +430,11 @@ function ProductPage({
   const currentCategory = details?.category ?? item.categories?.[0] ?? null;
   const changedCategory = !!categoryId && categoryId !== currentCategory?.id;
   const sizeListId = [...added, ...Object.values(drafts)].find((row) => row.sizeListId)?.sizeListId;
+  /** The only one of a product created without sizes: it takes one when others are added. */
+  const bareVariant =
+    variants.length === 1 && !Object.keys(optionsOf.get(variants[0].id) ?? {}).length
+      ? variants[0]
+      : undefined;
   const brands = useBrands(editing && directEdit);
   const [currentBrand, setCurrentBrand] = useState<Brand | null>(null);
   const [brand, setBrand] = useState<Brand | null | undefined>();
@@ -1035,7 +1040,17 @@ function ProductPage({
                     label={`Quitar la variante nueva ${variant.title}`}
                     color={theme.error}
                     disabled={saving}
-                    onPress={() => setAdded((all) => all.filter((_, i) => i !== index))}
+                    onPress={() => {
+                      setAdded((all) => all.filter((_, i) => i !== index));
+                      // Without new sizes the only variant goes back to having none.
+                      if (added.length === 1 && bareVariant)
+                        setDrafts((all) => {
+                          const draft = all[bareVariant.id];
+                          if (!draft?.options) return all;
+                          const { options: _options, sizeListId: _list, ...rest } = draft;
+                          return { ...all, [bareVariant.id]: rest };
+                        });
+                    }}
                   />
                 </View>
               ))
@@ -1048,7 +1063,24 @@ function ProductPage({
               open={adding}
               disabled={saving}
               onOpen={setAdding}
-              onAdd={(variant) => setAdded((all) => [...all, variant])}
+              direct={directEdit || !published}
+              removed={removed}
+              ownSize={bareVariant ? drafts[bareVariant.id]?.options : undefined}
+              onAdd={(variant, own) => {
+                setAdded((all) => [...all, variant]);
+                if (own && bareVariant)
+                  setDrafts((all) => ({
+                    ...all,
+                    [bareVariant.id]: {
+                      ...(all[bareVariant.id] ?? {
+                        title: bareVariant.title ?? "",
+                        sku: bareVariant.sku ?? "",
+                      }),
+                      options: own,
+                      sizeListId: variant.sizeListId,
+                    },
+                  }));
+              }}
             />
           ) : null}
         </SheetSection>
@@ -1718,12 +1750,17 @@ function UnitsButton({
   );
 }
 
+const NO_SIZE = "sin-talla";
+
 function AddVariant({
   item,
   added,
   sizeListId,
   open,
   disabled,
+  direct,
+  removed,
+  ownSize,
   onOpen,
   onAdd,
 }: {
@@ -1734,14 +1771,38 @@ function AddVariant({
   open: boolean;
   disabled: boolean;
   onOpen: (open: boolean) => void;
-  onAdd: (variant: NewVariant) => void;
+  /** Saved at once: giving sizes to a product without them cannot wait for a review. */
+  direct: boolean;
+  removed: string[];
+  /** The size already given in this edit to the only variant of a product without them. */
+  ownSize?: Record<string, string>;
+  onAdd: (variant: NewVariant, own?: Record<string, string>) => void;
 }) {
   const theme = useBusinessTheme();
   const styles = createStyles(theme);
-  const { loading, error, setError, existing, axes, lists, listId, setListId, needsList, load } =
-    useVariantAxes(item.id);
+  const {
+    loading,
+    error,
+    setError,
+    existing,
+    axes,
+    unsized,
+    lists,
+    listId,
+    setListId,
+    needsList: noList,
+    load,
+  } = useVariantAxes(item.id);
+  const [own, setOwn] = useState<Record<string, string>>({});
+  /** A product without variants may also be sold in a single one. */
+  const [plain, setPlain] = useState(false);
+  const needsList = noList && !plain;
+  const canBePlain = unsized && !existing.length && !added.length;
+  const asksOwn = unsized && existing.length > 0 && !ownSize;
+  const chosenOwn = ownSize ?? own;
+  const taken = [...added, ...(Object.keys(chosenOwn).length ? [{ options: chosenOwn }] : [])];
   const full =
-    axes.length > 0 && !needsList && !remainingValues(axes, 0, {}, existing, added).length;
+    axes.length > 0 && !needsList && !remainingValues(axes, 0, {}, existing, taken).length;
   const [options, setOptions] = useState<Record<string, string>>({});
   const [title, setTitle] = useState("");
   const [sku, setSku] = useState("");
@@ -1749,13 +1810,22 @@ function AddVariant({
   async function begin() {
     const found = await load(sizeListId);
     if (!found) return;
-    if (!found.axes.length && !(canAddDefaultVariant(found.variants) && !added.length)) {
+    const empty = canAddDefaultVariant(found.variants) && !added.length;
+    if (!found.axes.length && !empty && !(found.sizes && direct)) {
       setError(
-        "Este producto se creó sin tallas ni colores, así que tiene una sola variante. Para venderlo por tallas, usa «Duplicar» al final de su ficha y elígelas en la copia.",
+        found.sizes
+          ? "Este producto se creó sin tallas. Solo el propietario o la administración de la tienda pueden dárselas."
+          : "Este producto se creó sin tallas ni colores, así que tiene una sola variante. Para venderlo por tallas, usa «Duplicar» al final de su ficha y elígelas en la copia.",
       );
       return;
     }
+    if (!found.axes.length && found.variants.some(({ id }) => removed.includes(id))) {
+      setError("Deshaz la retirada de la variante que ya tenías: al añadir tallas dirás cuál es.");
+      return;
+    }
     setOptions({});
+    setOwn({});
+    setPlain(!found.axes.length && !found.sizes);
     setTitle("");
     setSku("");
     onOpen(true);
@@ -1763,6 +1833,8 @@ function AddVariant({
 
   function add() {
     if (needsList) return setError("Elige el tipo de talla.");
+    if (asksOwn && axes.some((axis) => !own[axis.title]))
+      return setError("Elige qué talla es la que ya tenías.");
     if (axes.some((axis) => !options[axis.title]))
       return setError("Elige un valor para cada opción.");
     // The options name the variant; a product without them needs one typed.
@@ -1770,21 +1842,27 @@ function AddVariant({
     if (!name) return setError("El nombre de la variante no puede quedar vacío.");
     const repeated =
       hasVariantCombination(existing, options) ||
-      added.some((variant) => JSON.stringify(variant.options) === JSON.stringify(options));
+      taken.some((variant) => JSON.stringify(variant.options) === JSON.stringify(options));
     if (axes.length && repeated)
       return setError("Ya existe una variante con esa combinación de opciones.");
     setError("");
-    onAdd({
-      title: name,
-      ...(listId ? { sizeListId: listId } : {}),
-      ...(sku.trim() ? { sku: sku.trim() } : {}),
-      ...(axes.length ? { options } : {}),
-    });
+    onAdd(
+      {
+        title: name,
+        ...(listId ? { sizeListId: listId } : {}),
+        ...(sku.trim() ? { sku: sku.trim() } : {}),
+        ...(axes.length ? { options } : {}),
+      },
+      asksOwn ? own : undefined,
+    );
     onOpen(false);
   }
 
   const blocked =
-    disabled || loading || (open && (needsList || full || axes.some((a) => !options[a.title])));
+    disabled ||
+    loading ||
+    (open &&
+      (needsList || full || axes.some((a) => !options[a.title] || (asksOwn && !own[a.title]))));
   return (
     <View style={styles.fields}>
       {open ? (
@@ -1793,11 +1871,16 @@ function AddVariant({
             <Field label="Tipo de talla">
               <PillGroup
                 accessibilityLabel="Tipo de talla"
-                value={listId || null}
-                options={lists.map((l) => ({ label: l.name, value: l.id }))}
+                value={plain ? NO_SIZE : listId || null}
+                options={[
+                  ...lists.map((l) => ({ label: l.name, value: l.id })),
+                  ...(canBePlain ? [{ label: "Sin talla", value: NO_SIZE }] : []),
+                ]}
                 onChange={(value) => {
-                  setListId(value);
+                  setPlain(value === NO_SIZE);
+                  setListId(value === NO_SIZE ? "" : value);
                   setOptions({});
+                  setOwn({});
                   setError("");
                 }}
               />
@@ -1806,14 +1889,33 @@ function AddVariant({
           {full ? (
             <Text style={styles.hint}>Ya añadiste todas las combinaciones disponibles.</Text>
           ) : null}
+          {asksOwn && !needsList
+            ? axes.map((axis) => (
+                <Field key={`own-${axis.title}`} label="¿Qué talla es la que ya tienes?">
+                  <PillGroup
+                    accessibilityLabel="Talla de la variante que ya tienes"
+                    value={own[axis.title] ?? null}
+                    options={axis.values.map((value) => ({ value, label: value }))}
+                    onChange={(value) => {
+                      setError("");
+                      setOwn({ [axis.title]: value });
+                      if (options[axis.title] === value) setOptions({});
+                    }}
+                  />
+                  <Text style={styles.hint}>
+                    Conserva su precio, sus unidades, su SKU y su historial.
+                  </Text>
+                </Field>
+              ))
+            : null}
           {!needsList && !full
             ? axes.map((axis, index) => {
-                const values = remainingValues(axes, index, options, existing, added);
+                const values = remainingValues(axes, index, options, existing, taken);
                 if (!values.length) return null;
                 return (
-                  <Field key={axis.title} label={axis.title}>
+                  <Field key={axis.title} label={asksOwn ? "Talla nueva" : axis.title}>
                     <PillGroup
-                      accessibilityLabel={axis.title}
+                      accessibilityLabel={asksOwn ? "Talla nueva" : axis.title}
                       value={options[axis.title] ?? null}
                       options={values.map((value) => ({ value, label: value }))}
                       onChange={(value) => {
@@ -1834,7 +1936,7 @@ function AddVariant({
                 );
               })
             : null}
-          {axes.length ? null : (
+          {axes.length || needsList ? null : (
             <Field label="Nombre de la variante">
               <TextInput
                 accessibilityLabel="Nombre de la nueva variante"

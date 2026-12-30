@@ -4,12 +4,14 @@ import { useBusiness } from "../context/business-context";
 import {
   activeValues,
   ATTRIBUTE_FIELDS,
+  byRank,
   isGlobal,
   isSizeAttribute,
   type Attribute,
 } from "../lib/codifiers";
 import type { SellerVariant } from "../lib/product-edit";
 import {
+  canGetSizes,
   deriveVariantAxes,
   sizeChoices,
   withListedValues,
@@ -25,10 +27,16 @@ export function useVariantAxes(productId: string) {
   const [baseAxes, setAxes] = useState<VariantAxis[]>([]);
   const [lists, setLists] = useState<ReturnType<typeof sizeChoices>>([]);
   const [listId, setListId] = useState("");
+  /** Created without sizes: they come whole from the list somebody chooses (AG-272). */
+  const [unsized, setUnsized] = useState(false);
   const list = lists.find((l) => l.id === listId);
-  const axes = list
-    ? baseAxes.map((a) => (a.title === "Talla" ? { ...a, values: list.values } : a))
-    : baseAxes;
+  const axes = unsized
+    ? list
+      ? [{ title: list.name, values: list.values }]
+      : []
+    : list
+      ? baseAxes.map((a) => (a.title === "Talla" ? { ...a, values: list.values } : a))
+      : baseAxes;
 
   /** `previous` is the list already chosen for another variant: they all share it. */
   async function load(previous?: string) {
@@ -54,19 +62,27 @@ export function useVariantAxes(productId: string) {
           })),
       );
       const size = found.find((a) => a.title === "Talla");
-      const choices = size
-        ? sizeChoices(
-            size.values,
-            attributes
-              .filter((l) => isSizeAttribute(l) && l.is_variant_axis && l.is_active !== false)
-              .map((l) => ({ id: l.id, name: l.name, values: activeValues(l).map((v) => v.name) })),
-          )
-        : [];
+      const bare = canGetSizes(variants);
+      const choices =
+        size || bare
+          ? sizeChoices(
+              size?.values ?? [],
+              attributes
+                .filter((l) => isSizeAttribute(l) && l.is_variant_axis && l.is_active !== false)
+                .sort(byRank)
+                .map((l) => ({
+                  id: l.id,
+                  name: l.name,
+                  values: activeValues(l).map((v) => v.name),
+                })),
+            )
+          : [];
+      setUnsized(bare);
       setLists(previous ? choices.filter((l) => l.id === previous) : choices);
       setListId(previous ?? (choices.length === 1 ? choices[0].id : ""));
       setExisting(variants);
       setAxes(found);
-      return { variants, axes: found };
+      return { variants, axes: found, sizes: bare && choices.length > 0 };
     } catch (cause) {
       setError(explainError(cause, "No se pudieron consultar las opciones del producto."));
       return null;
@@ -81,6 +97,7 @@ export function useVariantAxes(productId: string) {
     setError,
     existing,
     axes,
+    unsized,
     lists,
     listId,
     setListId,

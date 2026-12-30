@@ -140,6 +140,14 @@ export function canAddDefaultVariant(variants: VariantOptionSource[]): boolean {
   return variants.length === 0;
 }
 
+/**
+ * Whether a product created without sizes can still get them (AG-272): with one variant at most,
+ * whose size the person says.
+ */
+export function canGetSizes(variants: VariantOptionSource[]): boolean {
+  return variants.length <= 1 && !deriveVariantAxes(variants).length;
+}
+
 /** Only show values which can still lead to an unused combination, including staged rows. */
 export function remainingValues(
   axes: VariantAxis[],

@@ -29,7 +29,13 @@ import { withdrawRequest } from "../../../../../../lib/product-request";
 import { offersOf, stockActor, withRetiredStock } from "../../../../../../lib/retired-stock";
 import { retiredMovements } from "../../../../../../lib/retired-stock-rules";
 import { stageRetiringVariantsWorkflow } from "../../../../../../workflows/retire-variants";
-import { localSizes, type SizeList } from "../../../../../../lib/variant-size-list";
+import { giveSizesWorkflow } from "../../../../../../workflows/give-sizes";
+import {
+  localSizes,
+  sizePlan,
+  type SizeList,
+  type SizePlan,
+} from "../../../../../../lib/variant-size-list";
 import { productAccess } from "../../../../../../lib/product-ownership";
 import {
   applySale,
@@ -306,6 +312,46 @@ async function allowOptionValues(
     });
 }
 
+/** How a product created without sizes gets them, when that is what this edit asks (AG-272). */
+async function planSizes(
+  query: Graph,
+  productId: string,
+  current: CurrentProduct,
+  variants: { size_list_id?: string; update?: { id: string }[]; add?: object[] },
+) {
+  if (!variants.size_list_id) return null;
+  const [product, list] = await Promise.all([
+    query.graph({
+      entity: "product",
+      fields: ["options.id", "options.title"],
+      filters: { id: productId },
+    }),
+    query.graph({
+      entity: "product_attribute",
+      fields: [
+        "id",
+        "name",
+        "product_id",
+        "product_option_id",
+        "is_active",
+        "is_variant_axis",
+        "metadata",
+        "values.id",
+        "values.name",
+        "values.is_active",
+      ],
+      filters: { id: variants.size_list_id },
+    }),
+  ]);
+  return sizePlan(
+    (product.data[0]?.options ?? []) as { id: string; title: string }[],
+    current.variants ?? [],
+    list.data[0] as unknown as Parameters<typeof sizePlan>[2],
+    variants.update ?? [],
+    variants.add ?? [],
+  );
+}
+
 /** Whether a request of this store is still waiting for AgeStyles: only one fits at a time. */
 /**
  * The rest of the sheet in the same answer (AG-235): going from one product to the next would
@@ -522,8 +568,26 @@ async function save(req: ProductRequest): Promise<{ status: number; body: object
     (row) => !variants?.remove?.includes(row.variant_id),
   );
   await requireContactToOffer(req.scope, sellerId, productId, prices, publish === true);
+  const atOnce =
+    access.draft ||
+    (access.status === "published" && access.direct && req.permissions?.products === "manage");
   let actions;
+  let sizes: SizePlan | null = null;
   try {
+    sizes = variants ? await planSizes(query, productId, current, variants) : null;
+    if (sizes && !atOnce)
+      throw new Error(
+        "Solo el propietario o la administración de la tienda pueden dar tallas a un producto publicado sin ellas.",
+      );
+    if (sizes && variants?.remove?.length)
+      throw new Error("Guarda primero las tallas y retira la variante después.");
+    // The size of the one it had is given with the list; here only its name is left to change.
+    const own = variants?.update?.find(({ id }) => id === sizes?.variant?.id)?.options;
+    if (own)
+      current.variants = current.variants?.map((variant) => ({
+        ...variant,
+        options: Object.entries(own).map(([title, value]) => ({ value, option: { title } })),
+      }));
     actions = productChangeActions(current, {
       product: {
         ...product,
@@ -559,15 +623,13 @@ async function save(req: ProductRequest): Promise<{ status: number; body: object
 
   let status: string | null = null;
   if (actions.length) {
-    await allowOptionValues(
-      req.scope,
-      productId,
-      [...(variants?.add ?? []), ...(variants?.update ?? [])],
-      variants?.size_list_id,
-    );
-    const atOnce =
-      access.draft ||
-      (access.status === "published" && access.direct && req.permissions?.products === "manage");
+    if (!sizes)
+      await allowOptionValues(
+        req.scope,
+        productId,
+        [...(variants?.add ?? []), ...(variants?.update ?? [])],
+        variants?.size_list_id,
+      );
     const change = {
       product_id: productId,
       created_by: sellerId,
@@ -591,7 +653,11 @@ async function save(req: ProductRequest): Promise<{ status: number; body: object
             },
           });
         })
-      : await stageProductChangeWorkflow(req.scope).run({ input: change });
+      : sizes
+        ? await giveSizesWorkflow(req.scope).run({
+            input: { ...sizes, product_id: productId, change },
+          })
+        : await stageProductChangeWorkflow(req.scope).run({ input: change });
     // Drafts are confirmed inside the workflow, after the returned record was created.
     const { data: changes } = await query.graph({
       entity: "product_change",

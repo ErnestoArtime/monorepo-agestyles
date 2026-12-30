@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {
   canAddDefaultVariant,
+  canGetSizes,
   deriveVariantAxes,
   remainingValues,
   sizeChoices,
@@ -91,4 +92,12 @@ test("a size already used in another color remains available", () => {
   ];
   assert.deepEqual(remainingValues(axes, 0, {}, [], staged), ["Rojo"]);
   assert.deepEqual(remainingValues(axes, 1, { Color: "Rojo" }, [], staged), ["S", "M"]);
+});
+
+test("a product created without sizes can get them with one variant at most", () => {
+  const bare = { options: [{ value: "__default__", option: { title: "__default__" } }] };
+  assert.equal(canGetSizes([]), true);
+  assert.equal(canGetSizes([bare]), true);
+  assert.equal(canGetSizes([bare, bare]), false);
+  assert.equal(canGetSizes([{ options: [{ value: "M", option: { title: "Talla" } }] }]), false);
 });

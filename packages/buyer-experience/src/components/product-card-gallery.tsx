@@ -1,7 +1,8 @@
 import { Icon } from "@agestyles/icons";
 import { CoverPhoto, useReducedMotion, useUiTheme } from "@agestyles/ui-native";
-import React, { useRef, useState } from "react";
+import React, { useRef, useState, useSyncExternalStore } from "react";
 import {
+  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -10,6 +11,21 @@ import {
   type NativeScrollEvent,
   type NativeSyntheticEvent,
 } from "react-native";
+
+const MOUSE = "(hover: hover) and (pointer: fine)";
+const watchMouse = (changed: () => void) => {
+  if (Platform.OS !== "web") return () => {};
+  const query = window.matchMedia(MOUSE);
+  query.addEventListener("change", changed);
+  return () => query.removeEventListener("change", changed);
+};
+/** A finger slides the photos, so the arrows are only for who has a mouse (AG-273). */
+const useMouse = () =>
+  useSyncExternalStore(
+    watchMouse,
+    () => Platform.OS === "web" && window.matchMedia(MOUSE).matches,
+    () => false,
+  );
 
 /** Only mounted for a card with several photos. Vertical scroll and card actions stay separate. */
 export function ProductCardGallery({
@@ -23,6 +39,7 @@ export function ProductCardGallery({
 }) {
   const { color } = useUiTheme();
   const reducedMotion = useReducedMotion();
+  const mouse = useMouse();
   const scroll = useRef<ScrollView>(null);
   const lastScrollAt = useRef(0);
   const [width, setWidth] = useState(0);
@@ -99,6 +116,14 @@ export function ProductCardGallery({
               focusable={index === active}
               accessibilityRole="button"
               accessibilityLabel={`Abrir ${title}. Foto ${index + 1} de ${images.length}`}
+              // What the arrows did for who uses a screen reader on the phone.
+              accessibilityActions={[
+                ...(index > 0 ? [{ name: "previous", label: "Foto anterior" }] : []),
+                ...(index < images.length - 1 ? [{ name: "next", label: "Foto siguiente" }] : []),
+              ]}
+              onAccessibilityAction={({ nativeEvent }) =>
+                select(nativeEvent.actionName === "previous" ? -1 : 1)
+              }
               onPress={() => {
                 // Some browsers synthesize a click at the end of a horizontal touch scroll.
                 if (Date.now() - lastScrollAt.current > 180) onOpen();
@@ -112,8 +137,8 @@ export function ProductCardGallery({
       ) : (
         <CoverPhoto uri={images[0]!} />
       )}
-      {control(-1)}
-      {control(1)}
+      {mouse ? control(-1) : null}
+      {mouse ? control(1) : null}
       <View
         pointerEvents="none"
         style={[styles.status, { backgroundColor: color.surface, borderColor: color.border }]}
