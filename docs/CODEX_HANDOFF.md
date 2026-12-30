@@ -3905,3 +3905,9 @@ Pasaron 80 pruebas de Tienda, TypeScript, ESLint, Prettier y exportación web Ex
 7f23dd4c separa la vista rápida del enlace subrayado al pulsar el título, también en productos relacionados. En la ruta de producto se ocultan las pestañas y se reserva el margen seguro inferior. La información de la ficha y el carrito usa la tasa que produjo el equivalente, respetando los precios fijos en CUP.
 
 Verificados ESLint, Prettier, TypeScript de buyer-experience y ui-native, 80 pruebas de Tienda, dos archivos de pruebas de moneda y exportación web Expo. Chromium táctil de 390 px con datos simulados comprobó vista rápida, subrayado durante la pulsación, ficha sin pestañas y regreso a la selección con menú. Pasaron los casos de tasa de plataforma, tasa propia decimal y precio fijo en CUP. Capturas locales en ~/proyectos/agestyles-vistas/AG-264/. Pendientes CI, revisión cruzada y Android físico. Sin despliegue.
+
+## 30 dic 2026 · Codex · AG-265 Municipio o barrio
+
+12b408ba cambia el selector de Entrega y recogida y de la dirección de tienda por un campo de texto con lista en BottomSheet. Se puede escribir un barrio directamente o elegir uno de los 15 municipios con búsqueda sin tildes. El panel evita recortes dentro de las tarjetas. La dirección respeta el permiso de edición.
+
+TypeScript de Negocio, ESLint, Prettier y cinco pruebas de home-delivery correctas. Chromium táctil a 360 px con el formulario y selector reales, contenedor de prueba y solicitudes simuladas. Probados escritura y envío de Vedado, selección y envío de Plaza de la Revolución, búsqueda de Miramar como barrio y cierre sin perder el dato. Pendientes CI, revisión cruzada y Android físico. Sin cambios de producción.

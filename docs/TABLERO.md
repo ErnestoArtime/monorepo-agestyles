@@ -38,7 +38,7 @@ Estados: `pendiente` · `en curso` · `bloqueada` · `hecha · revisión pendien
 
 | ID | Tarea | Responsable | Estado | Siguiente paso |
 |---|---|---|---|---|
-| AG-265 | Negocio · escribir un barrio o elegir municipio en recogida y dirección | codex | en curso (30 dic 2026 05:03 UTC) | apps/business-app/app/store-delivery.tsx, components/store-address-fields.tsx y store-area-field.tsx. Sin despliegue. |
+| AG-265 | Negocio · escribir un barrio o elegir municipio en recogida y dirección | codex | en curso (30 dic 2026 05:03 UTC) | 12b408ba. Prueba táctil a 360 px, tipos y pruebas locales correctas. Pendientes CI, revisión y Android físico. Sin despliegue. |
 | AG-264 | Tienda · tasa visible, navegación de ficha y vista rápida | codex | en curso (30 dic 2026 04:48 UTC) | 7f23dd4c. Pruebas locales y Chromium táctil correctos. Pendientes CI, revisión y teléfono físico. Sin despliegue. |
 | AG-263 | Tienda · salir de la selección compartida al catálogo de la tienda | codex | en curso (30 dic 2026 04:40 UTC) | f19acbd1. Pruebas locales y Chromium a 390 y 1100 px correctos. Pendientes CI, revisión y teléfono físico. Sin despliegue. |
 | AG-262 | Mapa de entrega y tienda con estilos claro y oscuro de Rutas | codex | en curso (30 dic 2026 04:34 UTC) | a4ff44bb. Verificados ambos estilos y el modo alternativo con Chromium táctil. Pendientes CI, revisión y Android. Sin despliegue. |
