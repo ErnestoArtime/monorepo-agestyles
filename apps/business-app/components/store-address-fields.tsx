@@ -1,11 +1,12 @@
 import { explainError } from "@agestyles/api-client/error-cause";
 import { HAVANA_MUNICIPALITIES, HAVANA_PROVINCE } from "@agestyles/api-client/havana";
 import { inHavana, lookupPlaces, placeAddress, type Place } from "@agestyles/api-client/places";
-import { AppSwitch, Button, ComboBox, MapPicker, useToast } from "@agestyles/ui-native";
+import { AppSwitch, Button, MapPicker, useToast } from "@agestyles/ui-native";
 import { useEffect, useRef, useState } from "react";
 import { Linking, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import { buyerSdk } from "../context/buyer-actor";
 import { useBusinessTheme } from "../hooks/use-business-theme";
+import { StoreAreaField } from "./store-area-field";
 import { currentPosition } from "../lib/geolocate";
 
 export type StoreAddress = {
@@ -198,13 +199,10 @@ export function StoreAddressFields({
       <View style={styles.columns}>
         <View style={[styles.field, styles.half]}>
           <Text style={styles.label}>Municipio o barrio</Text>
-          <ComboBox
+          <StoreAreaField
             value={value.area}
             onChange={(area) => onChange({ area })}
-            options={HAVANA_MUNICIPALITIES}
-            placeholder="Buscar"
-            accessibilityLabel="Municipio o barrio"
-            inputStyle={input}
+            editable={editable}
           />
         </View>
         <View style={[styles.field, styles.half]}>

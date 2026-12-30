@@ -4,8 +4,8 @@ import {
   type DeliverySettings,
   type StoreDelivery,
 } from "@agestyles/api-client/delivery";
-import { HAVANA_MUNICIPALITIES } from "@agestyles/api-client/havana";
-import { AppSwitch, ComboBox } from "@agestyles/ui-native";
+import { StoreAreaField } from "../components/store-area-field";
+import { AppSwitch } from "@agestyles/ui-native";
 import { Link } from "expo-router";
 import { useCallback, useEffect, useState } from "react";
 import { StyleSheet, Text, TextInput, View } from "react-native";
@@ -129,7 +129,7 @@ export default function StoreDeliveryScreen() {
     !pickup && !offered
       ? "Elige al menos una forma de entregar: recogida o domicilio."
       : pickup && showPlace && !(area.trim() && reference.trim())
-        ? "Pon el municipio y una referencia, o elige no publicar la ubicación."
+        ? "Pon el municipio o barrio y una referencia, o elige no publicar la ubicación."
         : fixed && offered && !/^\d{1,4}([.,]\d{1,2})?$/.test(price.trim())
           ? "Escribe cuánto cobras por la entrega. Pon 0 si es gratis."
           : "";
@@ -232,14 +232,7 @@ export default function StoreDeliveryScreen() {
                     Municipio o barrio{showPlace ? "" : " (opcional)"}
                   </Text>
                   {home.can_edit ? (
-                    <ComboBox
-                      value={area}
-                      onChange={setArea}
-                      options={HAVANA_MUNICIPALITIES}
-                      placeholder="Buscar"
-                      accessibilityLabel="Municipio o barrio"
-                      inputStyle={styles.wide}
-                    />
+                    <StoreAreaField value={area} onChange={setArea} />
                   ) : (
                     <Text style={styles.hint}>{area || "Sin poner"}</Text>
                   )}
