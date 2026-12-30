@@ -51,7 +51,12 @@ export default function AdminOrdersScreen() {
   const theme = useBusinessTheme();
   const { adminRequest, adminFile } = useAdmin();
   const router = useRouter();
-  const { pedido, tienda } = useLocalSearchParams<{ pedido?: string; tienda?: string }>();
+  const { pedido, tienda, buscar } = useLocalSearchParams<{
+    pedido?: string;
+    tienda?: string;
+    /** «Ver sus pedidos» of a person (AG-253). */
+    buscar?: string;
+  }>();
   const store = typeof tienda === "string" && /^sel_\w+$/.test(tienda) ? tienda : "";
   const detailId =
     typeof pedido === "string" && /^order_[a-z0-9_-]+$/i.test(pedido) ? pedido : null;
@@ -79,6 +84,9 @@ export default function AdminOrdersScreen() {
     return () => clearTimeout(timer);
   }, [change, filters.q, text]);
   useEffect(() => setOffset(0), [store]);
+  useEffect(() => {
+    if (typeof buscar === "string" && buscar) setText(buscar.slice(0, 60));
+  }, [buscar]);
 
   const params = new URLSearchParams(filtersQuery(filters));
   if (choosingDates) {
