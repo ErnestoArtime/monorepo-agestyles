@@ -1,13 +1,15 @@
 import { DirectorySuggestions } from "../../components/admin-choices";
+import { AdminNewStore } from "../../components/admin-new-store";
+import { AdminStoreActions } from "../../components/admin-store-actions";
 import { inviteIssue, type DirectoryEntry } from "../../lib/admin-choices";
 import { StoreAvatar } from "../../components/store-avatar";
 import { ManagementPanel, ResponsiveManagementList } from "../../components/management-list";
 import { useNotice } from "../../hooks/use-notice";
 import { useResponsive } from "../../hooks/use-responsive";
-import { useRouter, type Href } from "expo-router";
-import { Button, Card, PillGroup, SearchField, StatusBadge } from "@agestyles/ui-native";
+import { useLocalSearchParams, useRouter, type Href } from "expo-router";
+import { Button, Card, PillGroup, SearchField, StatusBadge, useDialog } from "@agestyles/ui-native";
 import { useCallback, useEffect, useMemo, useState, useRef } from "react";
-import { StyleSheet, Text, TextInput, View, useWindowDimensions } from "react-native";
+import { Share, StyleSheet, Text, TextInput, View, useWindowDimensions } from "react-native";
 import { CardGrid } from "../../components/card-grid";
 import { OperationList } from "../../components/operation-list";
 import { useAdmin } from "../../context/admin-context";
@@ -20,6 +22,7 @@ import {
   shortDate,
   STORE_ROLES,
 } from "../../lib/admin";
+import { publicEmail, type StoreSummary } from "../../lib/admin-store";
 import { memberRoleLabel } from "../../lib/roles";
 
 type Store = {
@@ -40,12 +43,13 @@ type StoreMember = {
   role_id?: string | null;
   member?: { email?: string | null; first_name?: string | null; last_name?: string | null };
 };
-type Lifecycle = "approve" | "suspend" | "unsuspend" | "terminate" | "unterminate";
+type Lifecycle = "reject" | "approve" | "suspend" | "unsuspend" | "terminate" | "unterminate";
 type RemovalCheck = { orders: number; offers: number; can_delete: boolean; reason: string | null };
 
 const FILTERS = [
   { value: "all", label: "Todas" },
   { value: "pending_approval", label: "Pendientes" },
+  { value: "rejected", label: "Con cambios pedidos" },
   { value: "open", label: "Abiertas" },
   { value: "suspended", label: "Suspendidas" },
   { value: "terminated", label: "Cerradas" },
@@ -57,14 +61,21 @@ const ACTION_COPY: Record<Lifecycle, { title: string; message: string; done: str
     message: "La tienda podrá publicar productos y vender en el marketplace.",
     done: "Tienda aprobada.",
   },
+  reject: {
+    title: "Pedir cambios",
+    message:
+      "No se aprueba todavía. La persona recibe el motivo por aviso y por correo, corrige sus datos y vuelve a enviar la misma solicitud.",
+    done: "Solicitud devuelta con el motivo.",
+  },
   suspend: {
     title: "Suspender tienda",
-    message: "Sus productos dejan de venderse hasta que la reactives.",
+    message:
+      "Sus productos dejan de venderse hasta que la reactives. Su equipo solo podrá terminar los pedidos que ya tiene, y recibirá un aviso con el motivo.",
     done: "Tienda suspendida.",
   },
   unsuspend: {
     title: "Reactivar tienda",
-    message: "La tienda vuelve a vender con normalidad.",
+    message: "La tienda vuelve a vender con normalidad y su equipo recibe un aviso.",
     done: "Tienda reactivada.",
   },
   terminate: {
@@ -88,6 +99,8 @@ export default function AdminStoresScreen() {
   const { isWideWeb } = useResponsive();
   const { adminRequest } = useAdmin();
   const router = useRouter();
+  const dialog = useDialog();
+  const params = useLocalSearchParams<{ estado?: string; tienda?: string }>();
   const [stores, setStores] = useState<Store[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -95,6 +108,8 @@ export default function AdminStoresScreen() {
   const [filter, setFilter] = useState("all");
   const [query, setQuery] = useState("");
   const [open, setOpen] = useState<Store | null>(null);
+  const [summary, setSummary] = useState<StoreSummary | null>(null);
+  const [creating, setCreating] = useState(false);
   const [members, setMembers] = useState<StoreMember[]>([]);
   const [action, setAction] = useState<{ store: Store; kind: Lifecycle } | null>(null);
   const [inviteEmail, setInviteEmail] = useState("");
@@ -121,10 +136,22 @@ export default function AdminStoresScreen() {
     setLoading(true);
     setError("");
     try {
-      const data = await adminRequest<{ sellers: Store[] }>(
-        "/admin/sellers?limit=200&order=-created_at&fields=id,name,description,handle,logo,email,phone,status,status_reason,created_at",
+      const [data, { rejected }] = await Promise.all([
+        adminRequest<{ sellers: Store[] }>(
+          "/admin/sellers?limit=200&order=-created_at&fields=id,name,description,handle,logo,email,phone,status,status_reason,created_at",
+        ),
+        // Without it they only look like pending ones.
+        adminRequest<{ rejected: string[] }>("/admin/agestyles/stores").catch(() => ({
+          rejected: [] as string[],
+        })),
+      ]);
+      setStores(
+        (data.sellers ?? []).map((store) =>
+          store.status === "pending_approval" && rejected.includes(store.id)
+            ? { ...store, status: "rejected" }
+            : store,
+        ),
       );
-      setStores(data.sellers ?? []);
     } catch (cause) {
       setError(adminError(cause, "No se pudieron cargar las tiendas."));
     } finally {
@@ -145,6 +172,13 @@ export default function AdminStoresScreen() {
     setNotice("");
     setOpen(store);
     setMembers([]);
+    setSummary(null);
+    void adminRequest<{ store: StoreSummary }>(`/admin/agestyles/stores/${store.id}`).then(
+      (result) => version === currentTeam.current && setSummary(result.store),
+      (cause) =>
+        version === currentTeam.current &&
+        setError(adminError(cause, "No se pudieron cargar los datos de la tienda.")),
+    );
     try {
       const data = await adminRequest<{ seller_members: StoreMember[] }>(
         `/admin/sellers/${store.id}/members?fields=id,is_owner,role_id,member.email,member.first_name,member.last_name`,
@@ -158,6 +192,21 @@ export default function AdminStoresScreen() {
       setError(adminError(cause, "No se pudieron cargar los miembros de la tienda."));
     }
   };
+
+  // Links from the summary and from a notice (AG-254): a state, or one store.
+  useEffect(() => {
+    if (FILTERS.some(({ value }) => value === params.estado)) setFilter(params.estado!);
+  }, [params.estado]);
+  const linked = useRef("");
+  useEffect(() => {
+    const id = params.tienda;
+    if (!id) linked.current = "";
+    const store = stores.find((item) => item.id === id);
+    if (!store || linked.current === id) return;
+    linked.current = store.id;
+    void openStore(store);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- opens once per link
+  }, [params.tienda, stores]);
 
   const visible = useMemo(
     () =>
@@ -182,9 +231,13 @@ export default function AdminStoresScreen() {
       const why = reason.trim();
       const change = (kind: Lifecycle) =>
         adminRequest(
-          `/admin/sellers/${current.store.id}/${kind}`,
+          kind === "reject"
+            ? `/admin/agestyles/stores/${current.store.id}/reject`
+            : `/admin/sellers/${current.store.id}/${kind}`,
           "POST",
-          why && (kind === "suspend" || kind === "terminate") ? { reason: why } : {},
+          why && (kind === "suspend" || kind === "terminate" || kind === "reject")
+            ? { reason: why }
+            : {},
         );
       // Mercur only closes a store that is not open, so an open one is suspended first (AG-203).
       if (current.kind === "terminate" && current.store.status === "open") await change("suspend");
@@ -195,7 +248,7 @@ export default function AdminStoresScreen() {
     } catch (cause) {
       // Closing takes two steps: the list shows which one was reached.
       await load();
-      setError(adminError(cause, "No se pudo cambiar el estado de la tienda."));
+      setError(serverMessage(cause, "No se pudo cambiar el estado de la tienda."));
     } finally {
       setBusy(false);
     }
@@ -232,6 +285,59 @@ export default function AdminStoresScreen() {
       await load();
     } catch (cause) {
       setError(serverMessage(cause, "No se pudo eliminar la tienda."));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function makeOwner(store: Store, item: StoreMember) {
+    const email = item.member?.email;
+    const name = personName(item.member ?? {});
+    if (!email) return;
+    const accepted = await dialog.confirm({
+      tone: "warning",
+      icon: "user",
+      title: `¿Hacer propietario a ${name}?`,
+      message: `Tendrá todos los permisos de ${store.name}. Quien es propietario ahora seguirá en el equipo como Administración, y los dos recibirán un aviso.`,
+      confirmLabel: "Hacer propietario",
+    });
+    if (!accepted) return;
+    setBusy(true);
+    setError("");
+    try {
+      await adminRequest("/admin/agestyles/people", "POST", {
+        action: "make_owner",
+        email,
+        seller_member_id: item.id,
+      });
+      await openStore(store);
+      setNotice(`${name} es ahora propietario de ${store.name}.`);
+    } catch (cause) {
+      setError(serverMessage(cause, "No se pudo cambiar el propietario."));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  /** The store still has nobody: the invitation goes to who will own it. */
+  async function inviteOwner(store: Store, email: string) {
+    if (busy || !email) return;
+    setBusy(true);
+    setError("");
+    try {
+      const { link } = await adminRequest<{ link: string | null }>(
+        `/admin/agestyles/stores/${store.id}/owner-invite`,
+        "POST",
+        { email },
+      );
+      await openStore(store);
+      setNotice(`Invitación enviada a ${email}.`);
+      if (link)
+        await Share.share({
+          message: `Entra en ${store.name} como propietario: ${link}`,
+        }).catch(() => undefined);
+    } catch (cause) {
+      setError(serverMessage(cause, "No se pudo enviar la invitación."));
     } finally {
       setBusy(false);
     }
@@ -276,6 +382,9 @@ export default function AdminStoresScreen() {
         </Text>
       ) : null}
       <View style={styles.toolbar}>
+        <View style={styles.actions}>
+          <Button icon="plus" title="Nueva tienda" onPress={() => setCreating(true)} />
+        </View>
         <SearchField value={query} onChangeText={setQuery} placeholder="Buscar tienda" />
         <PillGroup
           accessibilityLabel="Estado de la tienda"
@@ -343,7 +452,8 @@ export default function AdminStoresScreen() {
               id: "contact",
               label: "Contacto",
               width: "29%",
-              render: (store) => [store.email, store.phone].filter(Boolean).join(" · ") || "—",
+              render: (store) =>
+                [publicEmail(store.email), store.phone].filter(Boolean).join(" · ") || "—",
             },
             {
               id: "status",
@@ -420,18 +530,31 @@ export default function AdminStoresScreen() {
             />
             <Text style={styles.muted}>
               @{open.handle}
-              {open.email ? ` · ${open.email}` : ""}
+              {publicEmail(open.email) ? ` · ${open.email}` : ""}
               {open.phone ? ` · ${open.phone}` : ""}
             </Text>
             {open.description ? <Text style={styles.muted}>{open.description}</Text> : null}
             {open.status_reason ? (
               <Text style={styles.muted}>Motivo: {open.status_reason}</Text>
             ) : null}
+            {summary?.application?.rejected_at && open.status === "rejected" ? (
+              <Text style={styles.muted}>
+                Cambios pedidos el {shortDate(summary.application.rejected_at)}:{" "}
+                {summary.application.reason}
+              </Text>
+            ) : null}
             <View style={styles.actions}>
-              {open.status === "pending_approval" ? (
+              {open.status === "pending_approval" || open.status === "rejected" ? (
                 <Button
                   title="Aprobar"
                   onPress={() => setAction({ store: open, kind: "approve" })}
+                />
+              ) : null}
+              {open.status === "pending_approval" && summary?.application ? (
+                <Button
+                  title="Pedir cambios"
+                  variant="secondary"
+                  onPress={() => setAction({ store: open, kind: "reject" })}
                 />
               ) : null}
               {open.status === "open" ? (
@@ -459,13 +582,27 @@ export default function AdminStoresScreen() {
                   onPress={() => setAction({ store: open, kind: "terminate" })}
                 />
               )}
-              <Button
-                title="Eliminar tienda"
-                variant="danger"
-                onPress={() => void openRemoval(open)}
-              />
             </View>
 
+            {summary ? (
+              <AdminStoreActions
+                store={open}
+                summary={summary}
+                onLeave={() => setOpen(null)}
+                onChanged={() => void openStore(open)}
+                onError={setError}
+              />
+            ) : null}
+
+            <Button
+              title="Nombre, logo y dirección"
+              variant="secondary"
+              onPress={() => {
+                const target = open;
+                setOpen(null);
+                router.push(`/admin/tienda-perfil?id=${encodeURIComponent(target.id)}` as Href);
+              }}
+            />
             <Button
               title="Editar información pública"
               variant="secondary"
@@ -487,6 +624,14 @@ export default function AdminStoresScreen() {
                     <Text style={styles.muted}>{item.member?.email}</Text>
                   </View>
                   <StatusBadge label={memberRoleLabel(item)} tone="neutral" />
+                  {item.is_owner ? null : (
+                    <Button
+                      title="Hacer propietario"
+                      variant="secondary"
+                      disabled={busy}
+                      onPress={() => void makeOwner(open, item)}
+                    />
+                  )}
                 </View>
               ))
             ) : teamState === "failed" ? (
@@ -501,6 +646,36 @@ export default function AdminStoresScreen() {
               </Text>
             )}
 
+            {summary && !summary.has_owner && open.status !== "terminated" ? (
+              <>
+                <Text style={styles.heading}>Sin propietario</Text>
+                <Text style={styles.muted}>
+                  {summary.owner_invite
+                    ? `Invitación para ${summary.owner_invite.email}, ${
+                        Date.parse(summary.owner_invite.expires_at) > Date.now()
+                          ? `válida hasta el ${shortDate(summary.owner_invite.expires_at)}`
+                          : "ya caducada"
+                      }. Para invitar a otra persona, escribe su correo abajo.`
+                    : "Escribe abajo el correo de quien será propietario."}
+                </Text>
+                <Button
+                  title={
+                    inviteEmail.trim() || !summary.owner_invite
+                      ? "Invitar como propietario"
+                      : "Volver a enviar la invitación"
+                  }
+                  variant="secondary"
+                  loading={busy}
+                  disabled={!inviteEmail.trim() && !summary.owner_invite}
+                  onPress={() =>
+                    void inviteOwner(
+                      open,
+                      inviteEmail.trim().toLowerCase() || summary.owner_invite!.email,
+                    )
+                  }
+                />
+              </>
+            ) : null}
             {teamState === "ready" && open.status !== "terminated" ? (
               <>
                 <Text style={styles.heading}>Invitar a la tienda</Text>
@@ -543,8 +718,26 @@ export default function AdminStoresScreen() {
                 />
               </>
             ) : null}
+            <View style={styles.apart}>
+              <Button
+                title="Eliminar tienda"
+                variant="danger"
+                onPress={() => void openRemoval(open)}
+              />
+            </View>
           </View>
         </ManagementPanel>
+      ) : null}
+
+      {creating ? (
+        <AdminNewStore
+          onClose={() => setCreating(false)}
+          onCreated={(store) => {
+            setCreating(false);
+            setNotice(`${store.name} ya está abierta. Hemos invitado a su propietario.`);
+            void load();
+          }}
+        />
       ) : null}
 
       {removal ? (
@@ -623,13 +816,41 @@ export default function AdminStoresScreen() {
             <Text style={styles.muted}>
               {action.store.name}: {ACTION_COPY[action.kind].message}
             </Text>
-            {action.kind === "suspend" || action.kind === "terminate" ? (
+            {(action.kind === "suspend" || action.kind === "terminate") && summary?.orders.open ? (
+              <>
+                <Text style={styles.warning}>
+                  {summary.orders.open === 1
+                    ? "Tiene 1 pedido sin entregar."
+                    : `Tiene ${summary.orders.open} pedidos sin entregar.`}{" "}
+                  {action.kind === "suspend"
+                    ? "Su equipo podrá terminarlos."
+                    : "Si la cierras, solo podrás terminarlos tú desde Pedidos."}
+                </Text>
+                <Button
+                  title="Ver sus pedidos"
+                  variant="secondary"
+                  onPress={() => {
+                    const id = action.store.id;
+                    setAction(null);
+                    setOpen(null);
+                    router.push(`/admin/pedidos?tienda=${id}` as Href);
+                  }}
+                />
+              </>
+            ) : null}
+            {action.kind === "suspend" ||
+            action.kind === "terminate" ||
+            action.kind === "reject" ? (
               <TextInput
                 value={reason}
                 onChangeText={setReason}
                 maxLength={300}
                 multiline
-                placeholder="Motivo (lo verá el equipo de la tienda)"
+                placeholder={
+                  action.kind === "reject"
+                    ? "Qué tiene que corregir"
+                    : "Motivo (lo verá el equipo de la tienda)"
+                }
                 placeholderTextColor={theme.muted}
                 accessibilityLabel="Motivo, lo verá el equipo de la tienda"
                 style={styles.input}
@@ -637,7 +858,11 @@ export default function AdminStoresScreen() {
             ) : null}
             <View style={styles.actions}>
               <Button title="Cancelar" variant="secondary" onPress={() => setAction(null)} />
-              <Button title="Confirmar" onPress={() => void runAction()} />
+              <Button
+                title="Confirmar"
+                disabled={action.kind === "reject" && reason.trim().length < 5}
+                onPress={() => void runAction()}
+              />
             </View>
           </View>
         </ManagementPanel>
@@ -665,7 +890,15 @@ const createStyles = (theme: ReturnType<typeof useBusinessTheme>) =>
     sheet: { gap: 10, padding: 16 },
     actions: { flexDirection: "row", gap: 10, flexWrap: "wrap", marginTop: 4 },
     heading: { color: theme.text, fontSize: 16, fontWeight: "700", marginTop: 14 },
-    memberRow: { flexDirection: "row", alignItems: "center", gap: 10, paddingVertical: 6 },
-    flex: { flex: 1 },
+    memberRow: {
+      flexDirection: "row",
+      flexWrap: "wrap",
+      alignItems: "center",
+      gap: 10,
+      paddingVertical: 6,
+    },
+    flex: { flex: 1, minWidth: 140 },
+    warning: { color: theme.warning, fontSize: 14, lineHeight: 20 },
+    apart: { marginTop: 18, alignItems: "flex-start" },
     input: theme.field,
   });

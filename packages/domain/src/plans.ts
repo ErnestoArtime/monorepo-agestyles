@@ -694,6 +694,17 @@ export type PlanPayment = {
   reason: string | null;
   created_at: string;
   decided_at: string | null;
+  /** How it was paid, when the administration recorded it (AG-253). */
+  method?: PaymentMethod;
+  /** The plan's name when it was decided, in case the plan is deleted later. */
+  plan_name?: string;
+};
+export const PAYMENT_METHODS = ["cash", "transfer", "other"] as const;
+export type PaymentMethod = (typeof PAYMENT_METHODS)[number];
+export const PAYMENT_METHOD_LABEL: Record<PaymentMethod, string> = {
+  cash: "Efectivo",
+  transfer: "Transferencia",
+  other: "Otro",
 };
 
 export const PAYMENT_STATUS_LABEL: Record<PlanPayment["status"], string> = {
@@ -709,6 +720,7 @@ export function parsePaymentReport(
   cupRate: number | null,
   now: Date,
   id: string,
+  method?: PaymentMethod,
 ): PlanPayment {
   const raw = (body && typeof body === "object" ? body : {}) as Record<string, unknown>;
   const plan = payablePlans(plans).find((candidate) => candidate.id === raw.plan_id);
@@ -723,8 +735,10 @@ export function parsePaymentReport(
       "Ahora no hay tasa de cambio para pagar en CUP. Paga en USD o inténtalo luego.",
     );
   }
-  const reference = text(raw.reference, "La referencia del pago", 80);
-  if (reference.length < 3)
+  // Money in hand has no reference; everything else must be found later in an account.
+  const cash = method === "cash";
+  const reference = text(raw.reference, "La referencia del pago", 80, !cash);
+  if (reference.length < 3 && !(cash && !reference))
     throw new PlanError("Escribe la referencia o el número de la transferencia.");
   return {
     id,
@@ -740,6 +754,38 @@ export function parsePaymentReport(
     created_at: now.toISOString(),
     decided_at: null,
   };
+}
+
+/** A payment the administration received by itself (AG-253). */
+export function parseRegisteredPayment(
+  body: unknown,
+  plans: readonly Plan[],
+  cupRate: number | null,
+  now: Date,
+): PlanPayment {
+  const raw = (body && typeof body === "object" ? body : {}) as Record<string, unknown>;
+  const attempt = typeof raw.request_id === "string" ? raw.request_id : "";
+  if (!/^[A-Za-z0-9-]{8,60}$/.test(attempt))
+    throw new PlanError("Vuelve a abrir el cobro y regístralo de nuevo.");
+  const method = raw.method as PaymentMethod;
+  if (!PAYMENT_METHODS.includes(method)) throw new PlanError("Elige cómo pagó la tienda.");
+  return {
+    ...parsePaymentReport(body, plans, cupRate, now, `ppay_${attempt}`, method),
+    method,
+  };
+}
+
+/** Out of the list. The trial and the plan of who does not pay are part of how plans work. */
+export function removePlan(plans: readonly Plan[], id: unknown, used: ReadonlySet<string>): Plan[] {
+  const plan = plans.find((item) => item.id === id);
+  if (!plan) throw new PlanError("Ese plan ya no existe.");
+  if (plan.id === FALLBACK_PLAN_ID || plan.id === TRIAL_PLAN_ID)
+    throw new PlanError(`«${plan.name}» no se puede eliminar: lo usa el propio sistema de planes.`);
+  if (used.has(plan.id))
+    throw new PlanError(
+      `«${plan.name}» lo tiene alguna tienda. Cámbiales el plan o archívalo para no asignarlo más.`,
+    );
+  return plans.filter((item) => item !== plan);
 }
 
 export function readPayments(value: unknown): PlanPayment[] {

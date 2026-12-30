@@ -4,13 +4,21 @@ import { ContainerRegistrationKeys, Modules } from "@medusajs/framework/utils";
 import { z } from "zod";
 import { createUsersWorkflow, removeUserAccountWorkflow } from "@medusajs/medusa/core-flows";
 import {
-  acceptMemberInviteWorkflow,
   addSellerMemberWorkflow,
-  createMemberInvitesWorkflow,
   removeSellerMemberWorkflow,
   updateMemberRoleWorkflow,
 } from "@mercurjs/core/workflows";
 import {
+  blockAccount,
+  readBlock,
+  sendPasswordLink,
+  unblockAccount,
+} from "../../../../lib/blocked-accounts";
+import { requireAdministrator } from "../../../../lib/codifiers";
+import { notifySafely, notifySellerMembers } from "../../../../lib/notifications";
+import { leaveManagedStores, makeOwner, memberOf } from "../../../../lib/store-membership";
+import {
+  blockProblem,
   mergePeople,
   parsePeopleAction,
   PeopleError,
@@ -31,7 +39,13 @@ type Auth = {
   listProviderIdentities(
     filters: Record<string, unknown>,
     config?: Record<string, unknown>,
-  ): Promise<{ entity_id: string; auth_identity_id: string }[]>;
+  ): Promise<
+    {
+      entity_id: string;
+      auth_identity_id: string;
+      auth_identity?: { app_metadata?: Record<string, unknown> | null } | null;
+    }[]
+  >;
   retrieveAuthIdentity(
     id: string,
   ): Promise<{ id: string; app_metadata: Record<string, unknown> | null }>;
@@ -70,13 +84,22 @@ async function loadPeople(scope: MedusaContainer) {
       ],
       pagination: { take: 2000 },
     }),
-    auth.listProviderIdentities({ provider: "emailpass" }, { take: 5000 }),
+    auth.listProviderIdentities(
+      { provider: "emailpass" },
+      { take: 5000, relations: ["auth_identity"] },
+    ),
   ]);
   return mergePeople({
     customers: customers.data as CustomerRow[],
     users: users.data as UserRow[],
     sellerMembers: sellerMembers.data as SellerMemberRow[],
     passwordEmails: identities.map((identity) => identity.entity_id),
+    blocked: new Map(
+      identities.flatMap(({ entity_id, auth_identity }) => {
+        const block = readBlock(auth_identity?.app_metadata);
+        return block ? [[entity_id.trim().toLowerCase(), block.reason]] : [];
+      }),
+    ),
   });
 }
 
@@ -98,15 +121,24 @@ const peopleActionBodySchema = z.object({
   seller_id: z.string().max(120).optional(),
   role_id: z.string().max(120).optional(),
   seller_member_id: z.string().max(120).optional(),
+  reason: z.string().max(400).optional(),
 });
 
 /**
  * Administrative actions on one person. Every rule is checked here, not in the screen:
  * an account needs its own password before it can be an administrator or join a store,
- * nobody removes their own administration or the last administrator, and store owners
- * keep their role (ownership is changed only from the store).
+ * nobody removes or blocks themselves or the last administrator, and an owner only stops
+ * being it when somebody else is made one. One at a time: two administrators could otherwise
+ * block each other at once.
  */
 export async function POST(req: AuthenticatedMedusaRequest, res: MedusaResponse) {
+  requireAdministrator(req);
+  await req.scope
+    .resolve(Modules.LOCKING)
+    .execute("agestyles-people", async () => void (await act(req, res)), { timeout: 20 });
+}
+
+async function act(req: AuthenticatedMedusaRequest, res: MedusaResponse) {
   if (!peopleActionBodySchema.safeParse(req.body ?? {}).success) {
     return res.status(400).json({ message: "La acción no tiene un formato válido." });
   }
@@ -168,7 +200,9 @@ export async function POST(req: AuthenticatedMedusaRequest, res: MedusaResponse)
         return fail(409, "No puedes quitarte la administración a ti mismo.");
       if (people.filter((entry) => entry.user_id).length <= 1)
         return fail(409, "Debe quedar al menos un administrador.");
+      const account = await identity();
       await removeUserAccountWorkflow(req.scope).run({ input: { userId: person.user_id } });
+      await leaveManagedStores(req.scope, account?.app_metadata?.member_id);
       break;
     }
     case "add_to_store": {
@@ -176,24 +210,55 @@ export async function POST(req: AuthenticatedMedusaRequest, res: MedusaResponse)
         return fail(409, "Ya forma parte del equipo de esa tienda.");
       const account = await identity();
       if (!account) return fail(409, noPassword);
-      const memberId = account.app_metadata?.member_id as string | undefined;
-      if (memberId) {
-        await addSellerMemberWorkflow(req.scope).run({
-          input: { seller_id: action.seller_id, member_id: memberId, role_id: action.role_id },
-        });
-      } else {
-        const { result: invites } = await createMemberInvitesWorkflow(req.scope).run({
-          input: [{ seller_id: action.seller_id, email: person.email, role_id: action.role_id }],
-        });
-        await acceptMemberInviteWorkflow(req.scope).run({
-          input: {
-            invite_token: (invites as { token?: string }[])[0].token as string,
-            auth_identity_id: account.id,
-            first_name: person.first_name ?? undefined,
-            last_name: person.last_name ?? undefined,
-          },
-        });
-      }
+      await addSellerMemberWorkflow(req.scope).run({
+        input: {
+          seller_id: action.seller_id,
+          member_id: await memberOf(req.scope, account, person),
+          role_id: action.role_id,
+        },
+      });
+      break;
+    }
+    case "make_owner": {
+      const store = person.stores.find(
+        (entry) => entry.seller_member_id === action.seller_member_id,
+      );
+      if (!store) return fail(404, "Esa persona no está en esa tienda.");
+      if (person.blocked) return fail(409, "Esta cuenta está bloqueada. Desbloquéala antes.");
+      if (await makeOwner(req.scope, store.seller_id, store.seller_member_id))
+        await notifySafely("store owner changed", () =>
+          notifySellerMembers(req.scope, {
+            event_code: "seller_owner_changed",
+            seller_id: store.seller_id,
+            params: {
+              store: store.seller_name,
+              owner:
+                [person.first_name, person.last_name].filter(Boolean).join(" ") || person.email,
+            },
+            key: ["owner_changed", store.seller_id, new Date().toISOString()],
+          }),
+        );
+      break;
+    }
+    case "send_password_link": {
+      const account = await identity();
+      if (!account) return fail(409, noPassword);
+      if (person.blocked) return fail(409, "Esta cuenta está bloqueada. Desbloquéala antes.");
+      await sendPasswordLink(req.scope, person.email, account);
+      break;
+    }
+    case "block": {
+      const problem = blockProblem(people, person, req.auth_context.actor_id);
+      if (problem) return fail(409, problem);
+      if (person.blocked) break;
+      const account = await identity();
+      if (!account) return fail(409, "Esta persona no tiene contraseña: no puede entrar.");
+      await blockAccount(req.scope, account, action.reason, req.auth_context.actor_id);
+      break;
+    }
+    case "unblock": {
+      const account = await identity();
+      if (account && person.blocked) await unblockAccount(req.scope, account);
       break;
     }
     case "change_role":
@@ -203,7 +268,10 @@ export async function POST(req: AuthenticatedMedusaRequest, res: MedusaResponse)
       );
       if (!store) return fail(404, "Esa persona no está en esa tienda.");
       if (store.is_owner)
-        return fail(409, "El propietario de la tienda conserva su rol; cámbialo desde la tienda.");
+        return fail(
+          409,
+          "Es quien tiene la tienda. Haz propietaria a otra persona del equipo antes de cambiarle el rol.",
+        );
       if (action.action === "change_role") {
         await updateMemberRoleWorkflow(req.scope).run({
           input: { seller_member_id: store.seller_member_id, role_id: action.role_id },

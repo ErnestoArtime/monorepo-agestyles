@@ -1,16 +1,18 @@
-import { errorCause, explainError } from "@agestyles/api-client/error-cause";
+import { apiMessage, errorCause, explainError } from "@agestyles/api-client/error-cause";
 import { Button } from "@agestyles/ui-native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import { Link, useLocalSearchParams } from "expo-router";
-import { useEffect, useState } from "react";
+import { Link, useLocalSearchParams, useRouter } from "expo-router";
+import { useEffect, useRef, useState } from "react";
 import { ActivityIndicator, StyleSheet, Text, TextInput, View } from "react-native";
 import { AuthFrame } from "../components/auth-frame";
 import { PasswordInput } from "../components/password-input";
+import { useBusiness } from "../context/business-context";
 import { buyerSdk } from "../context/buyer-actor";
+import { native } from "../context/device-access";
 import { useBusinessTheme } from "../hooks/use-business-theme";
 
-type Draft = { name: string; description: string; public_email: string };
-type Application = Draft & { status: string };
+type Draft = { name: string; description: string; whatsapp: string };
+type Application = Draft & { status: string; reason?: string | null };
 type Response = { application: Application | null };
 type LoadState = "loading" | "guest" | "ready" | "failed";
 type AccountMode = "choose" | "login" | "register";
@@ -36,7 +38,8 @@ function accountError(cause: unknown, mode: AccountMode) {
   if (mode === "login") {
     return errorCause(cause) === "session" || /unauthorized|invalid/i.test(message)
       ? "El correo y la contraseña no coinciden. Inténtalo de nuevo."
-      : explainError(cause, "No se pudo iniciar sesión. Revisa tus datos e inténtalo de nuevo.");
+      : ((httpStatus(cause) === 403 ? apiMessage(cause) : null) ??
+          explainError(cause, "No se pudo iniciar sesión. Revisa tus datos e inténtalo de nuevo."));
   }
   return /exist/i.test(message)
     ? "Ya hay una cuenta con ese correo. Entra con «Ya tengo cuenta»."
@@ -44,14 +47,14 @@ function accountError(cause: unknown, mode: AccountMode) {
 }
 
 const endpoint = "/store/agestyles/store-application";
-const emptyDraft = { name: "", description: "", public_email: "" };
+const emptyDraft = { name: "", description: "", whatsapp: "" };
 
 const statusMessage: Record<string, string> = {
   pending_approval:
-    "Administración recibió tu solicitud. Tu tienda aparecerá en el catálogo cuando la apruebe.",
-  open: "Administración aprobó tu tienda. Entra en Negocio con el mismo correo y contraseña para configurarla.",
-  suspended: "Tu tienda está suspendida. Puedes consultar el motivo con Administración.",
-  terminated: "La tienda asociada a esta solicitud fue cerrada.",
+    "AgeStyles está revisando tu tienda. Te avisaremos por correo. Mientras tanto puedes prepararla: productos, precios y entrega. Los compradores la verán en la Tienda cuando se apruebe.",
+  open: "Tu tienda está aprobada y ya puede vender.",
+  suspended: "Tu tienda está suspendida: no vende nada nuevo.",
+  terminated: "AgeStyles cerró esta tienda.",
 };
 
 function httpStatus(cause: unknown) {
@@ -62,6 +65,10 @@ const REFERRAL_KEY = "agestyles_referral";
 
 export default function MerchantOnboardingScreen() {
   const theme = useBusinessTheme();
+  const router = useRouter();
+  const { login, sellers } = useBusiness();
+  // Only while this page is open, to go into Negocio without writing them again (AG-253).
+  const credentials = useRef<{ email: string; password: string } | null>(null);
   // AG-80: an invitation from another store arrives as `?ref=<handle>`. It is remembered, because
   // the person may have to sign in or register before submitting.
   const { ref } = useLocalSearchParams<{ ref?: string }>();
@@ -85,7 +92,7 @@ export default function MerchantOnboardingScreen() {
   const [retry, setRetry] = useState(0);
   const [application, setApplication] = useState<Application | null>(null);
   const [draft, setDraft] = useState<Draft>(emptyDraft);
-  const [busy, setBusy] = useState<"save" | "submit" | null>(null);
+  const [busy, setBusy] = useState<"submit" | "enter" | null>(null);
   const [error, setError] = useState("");
   // AG-82 (revisión): signing in or registering happens here, inside the onboarding card, so the
   // person never lands in the Tienda with its own menus halfway through creating a store.
@@ -146,6 +153,7 @@ export default function MerchantOnboardingScreen() {
         });
       }
       await signIn(email, account.password);
+      credentials.current = { email, password: account.password };
       setAccount({ firstName: "", lastName: "", email: "", password: "" });
       setAccountMode("choose");
       setLoadState("loading");
@@ -163,7 +171,7 @@ export default function MerchantOnboardingScreen() {
       ({ application: current }) => {
         if (!active) return;
         setApplication(current);
-        setDraft(current ?? emptyDraft);
+        setDraft(current ? { ...current, whatsapp: current.whatsapp ?? "" } : emptyDraft);
         setLoadState("ready");
       },
       (cause: unknown) => {
@@ -178,53 +186,50 @@ export default function MerchantOnboardingScreen() {
 
   const name = draft.name.trim();
   const description = draft.description.trim();
-  const publicEmail = draft.public_email.trim().toLowerCase();
-  const validPublicEmail = /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(publicEmail);
-  const changed =
-    !application ||
-    name !== application.name ||
-    description !== application.description ||
-    publicEmail !== application.public_email;
-  const submitted = application && application.status !== "draft";
+  const whatsapp = draft.whatsapp.trim();
+  const rejected = application?.status === "rejected";
+  const submitted = application && application.status !== "draft" && !rejected;
   const linkStyle = { color: theme.action, ...styles.link };
 
-  async function update(action: "save" | "submit") {
-    setBusy(action);
+  async function submit() {
+    setBusy("submit");
     setError("");
     try {
-      const { application: current } = await buyerSdk.client.fetch<Response>(
-        action === "submit" ? `${endpoint}/submit` : endpoint,
-        {
-          method: "POST",
-          body: {
-            name,
-            description,
-            public_email: publicEmail,
-            ...(action === "submit" && referral ? { referral } : {}),
-          },
-        },
-      );
+      const { application: current } = await buyerSdk.client.fetch<Response>(`${endpoint}/submit`, {
+        method: "POST",
+        body: { name, description, whatsapp, ...(referral ? { referral } : {}) },
+      });
       if (!current) throw new Error("Missing application");
       setApplication(current);
-      setDraft(current);
     } catch (cause) {
-      const status = httpStatus(cause);
-      if (status === 401) {
-        setLoadState("guest");
-      } else {
+      if (httpStatus(cause) === 401) setLoadState("guest");
+      else
         setError(
-          status === 409
-            ? "La solicitud cambió o el correo ya pertenece a un equipo. Vuelve a abrir la solicitud para comprobar su estado."
-            : status === 400
-              ? "Revisa los datos de la tienda antes de continuar."
-              : action === "submit"
-                ? "No pudimos confirmar el envío. Vuelve a intentarlo para comprobar su estado."
-                : "No se pudo guardar el borrador. Inténtalo de nuevo.",
+          apiMessage(cause) ??
+            explainError(cause, "No pudimos confirmar el envío. Pulsa otra vez: no se duplicará."),
         );
-      }
     } finally {
       setBusy(null);
     }
+  }
+
+  /** With the session that is already open, or the password written a moment ago in this page. */
+  async function enter() {
+    if (!sellers.length && credentials.current) {
+      setBusy("enter");
+      setError("");
+      try {
+        const { email, password } = credentials.current;
+        await login(email, password, native ? "remember" : "once");
+        credentials.current = null;
+      } catch (cause) {
+        setError(explainError(cause, "No se pudo entrar. Prueba desde la entrada de Negocio."));
+        return;
+      } finally {
+        setBusy(null);
+      }
+    }
+    router.replace("/entrada");
   }
 
   return (
@@ -239,8 +244,8 @@ export default function MerchantOnboardingScreen() {
         {loadState === "guest" && accountMode === "choose" ? (
           <>
             <Text style={{ color: theme.muted }}>
-              Usa tu cuenta de AgeStyles para guardar el borrador y enviarlo a revisión cuando esté
-              listo.
+              Primero, tu cuenta de AgeStyles. Después solo faltan el nombre de la tienda, qué vende
+              y su WhatsApp.
             </Text>
             <Button title="Crear cuenta" onPress={() => setAccountMode("register")} />
             <Button
@@ -255,7 +260,7 @@ export default function MerchantOnboardingScreen() {
             <Text style={{ color: theme.muted }}>
               {accountMode === "login"
                 ? "Entra con tu cuenta de AgeStyles para continuar el alta de tu tienda."
-                : "Crea tu cuenta de AgeStyles. Con ella guardas el borrador y entras luego en Negocio."}
+                : "Crea tu cuenta de AgeStyles. Es la misma con la que entrarás en Negocio."}
             </Text>
             {accountMode === "register" ? (
               <View style={styles.row}>
@@ -384,15 +389,47 @@ export default function MerchantOnboardingScreen() {
           <View style={[styles.status, { backgroundColor: theme.quietSurface }]}>
             <Text style={[styles.statusTitle, { color: theme.text }]}>{application.name}</Text>
             <Text accessibilityLiveRegion="polite" style={{ color: theme.text }}>
-              {statusMessage[application.status] ?? "La solicitud ya fue enviada a Administración."}
+              {statusMessage[application.status] ?? "Tu solicitud ya está enviada."}
+              {application.reason ? ` Motivo: ${application.reason}` : ""}
             </Text>
+            {error ? (
+              <Text accessibilityRole="alert" style={{ color: theme.error }}>
+                {error}
+              </Text>
+            ) : null}
+            {application.status === "terminated" ? null : (
+              <Button
+                title={
+                  application.status === "pending_approval"
+                    ? "Preparar mi tienda"
+                    : "Entrar en Negocio"
+                }
+                loading={busy === "enter"}
+                disabled={Boolean(busy)}
+                onPress={() => void enter()}
+              />
+            )}
           </View>
         ) : null}
         {loadState === "ready" && !submitted ? (
           <>
-            <Text style={{ color: theme.muted }}>
-              El borrador es privado. Administración verá la tienda cuando envíes la solicitud.
-            </Text>
+            {rejected ? (
+              <View style={[styles.status, { backgroundColor: theme.warningSoft }]}>
+                <Text style={[styles.statusTitle, { color: theme.text }]}>
+                  Tu solicitud necesita cambios
+                </Text>
+                <Text accessibilityRole="alert" style={{ color: theme.text }}>
+                  {application.reason}
+                </Text>
+                <Text style={{ color: theme.text }}>
+                  Corrige los datos y vuelve a enviarla. No tienes que empezar de nuevo.
+                </Text>
+              </View>
+            ) : (
+              <Text style={{ color: theme.muted }}>
+                AgeStyles revisa cada tienda antes de abrirla.
+              </Text>
+            )}
             <View style={styles.field}>
               <Text style={[styles.label, { color: theme.text }]}>Nombre de la tienda</Text>
               <TextInput
@@ -425,23 +462,19 @@ export default function MerchantOnboardingScreen() {
                   { color: theme.text, backgroundColor: theme.surface, borderColor: theme.border },
                 ]}
               />
-              <Text style={{ color: theme.muted }}>
-                Escribe al menos 10 caracteres para enviarla a revisión.
-              </Text>
+              <Text style={{ color: theme.muted }}>Al menos 10 caracteres.</Text>
             </View>
             <View style={styles.field}>
-              <Text style={[styles.label, { color: theme.text }]}>Correo público de la tienda</Text>
+              <Text style={[styles.label, { color: theme.text }]}>WhatsApp de la tienda</Text>
               <TextInput
-                accessibilityLabel="Correo público de la tienda"
-                keyboardType="email-address"
-                autoComplete="email"
-                autoCapitalize="none"
-                autoCorrect={false}
-                value={draft.public_email}
-                maxLength={254}
-                onChangeText={(value) =>
-                  setDraft((current) => ({ ...current, public_email: value }))
-                }
+                accessibilityLabel="WhatsApp de la tienda"
+                keyboardType="phone-pad"
+                autoComplete="tel"
+                placeholder="5 123 4567"
+                placeholderTextColor={theme.muted}
+                value={draft.whatsapp}
+                maxLength={40}
+                onChangeText={(value) => setDraft((current) => ({ ...current, whatsapp: value }))}
                 editable={!busy}
                 style={[
                   styles.input,
@@ -449,7 +482,7 @@ export default function MerchantOnboardingScreen() {
                 ]}
               />
               <Text style={{ color: theme.muted }}>
-                Se hará público al aprobarse la tienda. Puedes dejarlo vacío en el borrador.
+                Lo verán los compradores para acordar contigo el pago y la entrega.
               </Text>
             </View>
             {error ? (
@@ -457,28 +490,17 @@ export default function MerchantOnboardingScreen() {
                 {error}
               </Text>
             ) : null}
-            {application && !changed ? (
-              <Text accessibilityLiveRegion="polite" style={{ color: theme.text }}>
-                Borrador guardado
-              </Text>
-            ) : null}
             <Button
-              title="Guardar borrador"
-              variant={application && !changed ? "secondary" : "primary"}
-              loading={busy === "save"}
+              title={rejected ? "Volver a enviar" : "Enviar a revisión"}
+              loading={busy === "submit"}
               disabled={
-                Boolean(busy) || !changed || name.length < 2 || (!!publicEmail && !validPublicEmail)
+                Boolean(busy) ||
+                name.length < 2 ||
+                description.length < 10 ||
+                whatsapp.replace(/\D/g, "").length < 8
               }
-              onPress={() => void update("save")}
+              onPress={() => void submit()}
             />
-            {application ? (
-              <Button
-                title="Enviar a revisión"
-                loading={busy === "submit"}
-                disabled={Boolean(busy) || changed || description.length < 10 || !validPublicEmail}
-                onPress={() => void update("submit")}
-              />
-            ) : null}
           </>
         ) : null}
         <Link href="/" style={linkStyle}>

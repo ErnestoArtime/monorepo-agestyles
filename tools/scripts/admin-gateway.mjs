@@ -118,6 +118,13 @@ const rules = [
   ["GET POST", /^\/admin\/agestyles\/home$/],
   // A store's public information, editable by the administration (AG-55).
   ["GET POST", new RegExp(`^/admin/agestyles/stores/sel_[A-Za-z0-9]+/info$`)],
+  // One store: its figures, its profile, managing it, its application and its owner (AG-253).
+  ["GET POST", /^\/admin\/agestyles\/stores$/],
+  ["POST", /^\/admin\/agestyles\/announcements$/],
+  ["GET", /^\/admin\/agestyles\/stores\/sel_[A-Za-z0-9]+$/],
+  ["GET POST", /^\/admin\/agestyles\/stores\/sel_[A-Za-z0-9]+\/profile$/],
+  ["POST DELETE", /^\/admin\/agestyles\/stores\/sel_[A-Za-z0-9]+\/manage$/],
+  ["POST", /^\/admin\/agestyles\/stores\/sel_[A-Za-z0-9]+\/(reject|owner-invite)$/],
   // How a store gets paid (AG-257); its owner is told of every change.
   ["GET POST", new RegExp(`^/admin/agestyles/stores/sel_[A-Za-z0-9]+/payment-details$`)],
   // Deleting a store without orders (the API refuses otherwise and asks to close it for good).

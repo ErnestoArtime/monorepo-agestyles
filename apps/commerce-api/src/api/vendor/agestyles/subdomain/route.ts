@@ -1,4 +1,5 @@
 import type { MedusaResponse } from "@medusajs/framework/http";
+import { notifyAdmins, notifySafely, sellerName } from "../../../../lib/notifications";
 import { readStoreSubdomain, requestSubdomain } from "../../../../lib/store-subdomain";
 import {
   requireManager,
@@ -22,7 +23,19 @@ export async function GET(req: CommissionRequest, res: MedusaResponse) {
 export async function POST(req: CommissionRequest, res: MedusaResponse) {
   const actor = await resolveCommissionActor(req);
   requireManager(actor);
-  await requestSubdomain(req.scope, actor.sellerId, (req.body as { name?: unknown } | null)?.name);
+  const name = await requestSubdomain(
+    req.scope,
+    actor.sellerId,
+    (req.body as { name?: unknown } | null)?.name,
+  );
+  await notifySafely("subdomain requested", async () =>
+    notifyAdmins(req.scope, {
+      event_code: "admin_subdomain_request",
+      params: { store: await sellerName(req.scope, actor.sellerId), name },
+      // Asking again for the same name on the same day says nothing new.
+      key: ["subdomain_request", actor.sellerId, name, new Date().toISOString().slice(0, 10)],
+    }),
+  );
   res.json({
     ...(await readStoreSubdomain(req.scope, actor.sellerId, DOMAIN)),
     can_edit: true,

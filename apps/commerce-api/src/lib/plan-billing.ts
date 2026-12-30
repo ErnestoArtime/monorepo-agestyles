@@ -32,7 +32,8 @@ const NOTICES_KEY = "agestyles_plan_notices";
 const BILLING_KEY = "agestyles_plan_billing";
 const REFERRAL_KEY = "agestyles_referral";
 const SCAN_LIMIT = 2000;
-const MAX_PAYMENTS = 24;
+/** Twenty years of monthly payments: in practice the history is never cut. */
+const MAX_PAYMENTS = 240;
 const VIEWS_DAYS = 90;
 
 type Rules = typeof import("@agestyles/domain/plans", { with: { "resolution-mode": "import" } });
@@ -222,8 +223,19 @@ export async function readStorePlan(scope: Scope, sellerId: string, now = new Da
   };
 }
 
+/** One change of a store's payments at a time: approving twice at once gave two periods (AG-203). */
+const withPayments = <T>(scope: Scope, sellerId: string, work: () => Promise<T>) =>
+  (scope.resolve(Modules.LOCKING) as ILockingModule).execute(
+    `agestyles-plan-payment:${sellerId}`,
+    work,
+    { timeout: 20 },
+  );
+
 /** «Ya pagué»: the store reports a payment; the administration checks it. */
-export async function reportPayment(scope: Scope, sellerId: string, body: unknown) {
+export const reportPayment = (scope: Scope, sellerId: string, body: unknown) =>
+  withPayments(scope, sellerId, () => reportPaymentAlone(scope, sellerId, body));
+
+async function reportPaymentAlone(scope: Scope, sellerId: string, body: unknown) {
   const { readPlans, readPayments, parsePaymentReport } = await loadRules();
   const [store, seller, rate] = await Promise.all([
     baseStore(scope),
@@ -294,18 +306,55 @@ export async function listPendingPayments(scope: Scope) {
  * Approves (extends the plan, rewards the inviter on the store's first payment, shows hidden
  * products again) or rejects (with a reason the store reads) one reported payment.
  */
-/** One decision at a time: approving the same payment twice at once gave two periods (AG-203). */
-export async function decidePayment(scope: Scope, sellerId: string, body: unknown) {
-  return (scope.resolve(Modules.LOCKING) as ILockingModule).execute(
-    `agestyles-plan-payment:${sellerId}`,
-    () => decidePaymentAlone(scope, sellerId, body),
-    { timeout: 20 },
-  );
+export const decidePayment = (scope: Scope, sellerId: string, body: unknown) =>
+  withPayments(scope, sellerId, () => decidePaymentAlone(scope, sellerId, body));
+
+/** A payment in hand (AG-253): recorded and approved at once, on the same path as the others. */
+export const registerPayment = (scope: Scope, sellerId: string, body: unknown) =>
+  withPayments(scope, sellerId, async () => {
+    const { readPlans, readPayments, parseRegisteredPayment } = await loadRules();
+    const [store, seller, rate] = await Promise.all([
+      baseStore(scope),
+      findSeller(scope, sellerId),
+      cupRate(scope),
+    ]);
+    const payments = readPayments(seller.metadata?.[PAYMENTS_KEY]);
+    const payment = await validated(() =>
+      parseRegisteredPayment(body, readPlans(store.metadata?.[PLANS_KEY]), rate, new Date()),
+    );
+    // The same press sent twice: it is already there and the plan already lasts longer.
+    if (payments.some(({ id }) => id === payment.id)) return;
+    if (payments.some(({ status }) => status === "pending"))
+      throw new MedusaError(
+        MedusaError.Types.NOT_ALLOWED,
+        "La tienda ha informado de un pago que espera tu revisión. Decide ese primero para no cobrarlo dos veces.",
+      );
+    await approve(scope, seller, [payment, ...payments].slice(0, MAX_PAYMENTS), payment);
+  });
+
+/** Every payment that extended a plan, newest first (AG-253). */
+export async function listCollectedPayments(scope: Scope) {
+  const { readPayments } = await loadRules();
+  const { data } = await graphOf(scope).graph({
+    entity: "seller",
+    fields: ["id", "name", "metadata"],
+    pagination: { take: SCAN_LIMIT },
+  });
+  return data
+    .flatMap((seller) =>
+      readPayments(seller.metadata?.[PAYMENTS_KEY])
+        .filter((payment) => payment.status === "approved")
+        .map((payment) => ({
+          ...payment,
+          seller_id: String(seller.id),
+          store: String(seller.name),
+        })),
+    )
+    .sort((a, b) => (b.decided_at ?? "").localeCompare(a.decided_at ?? ""));
 }
 
 async function decidePaymentAlone(scope: Scope, sellerId: string, body: unknown) {
-  const { readPayments, readAssignment, extendAssignment, PERIOD_MONTHS, readPlans } =
-    await loadRules();
+  const { readPayments } = await loadRules();
   const raw = (body ?? {}) as { payment_id?: unknown; decision?: unknown; reason?: unknown };
   const seller = await findSeller(scope, sellerId);
   const payments = readPayments(seller.metadata?.[PAYMENTS_KEY]);
@@ -342,6 +391,18 @@ async function decidePaymentAlone(scope: Scope, sellerId: string, body: unknown)
   if (raw.decision !== "approve") {
     throw new MedusaError(MedusaError.Types.INVALID_DATA, "Elige aprobar o rechazar.");
   }
+  await approve(scope, seller, payments, payment, now);
+}
+
+async function approve(
+  scope: Scope,
+  seller: Row,
+  payments: PlanPayment[],
+  payment: PlanPayment,
+  now = new Date(),
+) {
+  const { readAssignment, extendAssignment, PERIOD_MONTHS, readPlans } = await loadRules();
+  const sellerId = String(seller.id);
   const plans = readPlans((await baseStore(scope)).metadata?.[PLANS_KEY]);
   const plan = plans.find((item) => item.id === payment.plan_id);
   if (!plan) {
@@ -361,7 +422,7 @@ async function decidePaymentAlone(scope: Scope, sellerId: string, body: unknown)
     [CREDIT_KEY]: 0,
     [PAYMENTS_KEY]: payments.map((item) =>
       item.id === payment.id
-        ? { ...item, status: "approved", decided_at: now.toISOString() }
+        ? { ...item, status: "approved", plan_name: plan.name, decided_at: now.toISOString() }
         : item,
     ),
   });

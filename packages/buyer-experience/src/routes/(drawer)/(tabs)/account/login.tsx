@@ -1,4 +1,4 @@
-import { errorCause, explainError } from "@agestyles/api-client/error-cause";
+import { apiMessage, errorCause, explainError } from "@agestyles/api-client/error-cause";
 import { validContactEmail } from "../../../../lib/delivery-validation";
 import { AccessPanel, styles } from "../../../../components/account/access";
 import { useToast } from "@agestyles/ui-native";
@@ -13,6 +13,9 @@ import { KeyboardAvoidingView, Platform, ScrollView, Text, TextInput, View } fro
 import { buyerHref, merchantOnboardingHref } from "../../../../config";
 
 function signInError(error: unknown) {
+  // A blocked account reads why (AG-253).
+  if ((error as { status?: number } | null)?.status === 403 && apiMessage(error))
+    return apiMessage(error)!;
   const message = error instanceof Error ? error.message : "";
   return errorCause(error) === "session" ||
     /unauthorized|invalid.*(email|password|credential)/i.test(message)

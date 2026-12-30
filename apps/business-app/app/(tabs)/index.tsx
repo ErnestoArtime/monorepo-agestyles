@@ -8,7 +8,7 @@ import {
   View,
 } from "react-native";
 import { palette, colors } from "@agestyles/design-tokens";
-import { useFocusEffect, useRouter } from "expo-router";
+import { useFocusEffect, useRouter, type Href } from "expo-router";
 import { Button } from "@agestyles/ui-native";
 import { Icon, type IconName } from "@agestyles/icons";
 import { OperationList, Section, hasPermission } from "../../components/operation-list";
@@ -145,6 +145,15 @@ export default function OverviewScreen() {
     }, [pending, reloadSellers]),
   );
   const starting = !loading && !error && manages && summary.products === 0;
+  // Approved and ready, but nobody has bought yet: what is missing is that people know (AG-253).
+  const unsold =
+    status === "open" &&
+    !loading &&
+    !error &&
+    manages &&
+    !starting &&
+    Boolean(summary.products) &&
+    summary.orders?.orders === 0;
 
   const alerts = useMemo(() => {
     const items: { title: string; detail: string; icon: IconName; action: () => void }[] = [];
@@ -263,6 +272,30 @@ export default function OverviewScreen() {
           {manages ? (
             <Button title="Ver los pasos" onPress={() => router.push("/store-setup")} />
           ) : null}
+        </View>
+      ) : null}
+      {unsold && seller ? (
+        <View style={styles.welcome}>
+          <Text style={styles.alertTitle}>Tu tienda está abierta: dala a conocer</Text>
+          <Text style={styles.alertDetail}>
+            Comparte el enlace por WhatsApp o imprime su código QR para tener tu primera venta.
+          </Text>
+          <Button title="Compartir mi tienda" onPress={() => router.push("/store-share")} />
+          <Button
+            title="Ver mi tienda"
+            variant="secondary"
+            onPress={() =>
+              router.push({
+                pathname: "/tienda/(drawer)/(tabs)/(home)",
+                params: { filtro: "tienda", tienda: seller.id, nombre: seller.name },
+              } as unknown as Href)
+            }
+          />
+          <Button
+            title="Revisar los pasos"
+            variant="secondary"
+            onPress={() => router.push("/store-setup")}
+          />
         </View>
       ) : null}
       {loading ? (

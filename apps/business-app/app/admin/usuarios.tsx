@@ -4,6 +4,7 @@ import { ManagementPanel } from "../../components/management-list";
 import { useNotice } from "../../hooks/use-notice";
 import { Icon } from "@agestyles/icons";
 import { Button, PillGroup, SearchField, StatusBadge, useDialog } from "@agestyles/ui-native";
+import { useRouter, type Href } from "expo-router";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Platform, Pressable, Share, StyleSheet, Text, TextInput, View } from "react-native";
 import { OperationList, Section } from "../../components/operation-list";
@@ -27,13 +28,14 @@ type Person = {
   customer_id: string | null;
   user_id: string | null;
   has_password: boolean;
+  blocked: string | null;
   legacy_role: string | null;
   created_at: string | null;
   stores: PersonStore[];
 };
 type Invite = { id: string; email: string; accepted: boolean; token: string; expires_at?: string };
 type Store = { id: string; name: string; status?: string };
-type Filter = "all" | "admins" | "teams" | "customers" | "legacy";
+type Filter = "all" | "admins" | "teams" | "customers" | "legacy" | "blocked";
 
 const FILTERS: { value: Filter; label: string; test: (p: Person) => boolean }[] = [
   { value: "all", label: "Todas", test: () => true },
@@ -41,6 +43,7 @@ const FILTERS: { value: Filter; label: string; test: (p: Person) => boolean }[] 
   { value: "teams", label: "Equipos de tienda", test: (p) => p.stores.length > 0 },
   { value: "customers", label: "Clientes", test: (p) => Boolean(p.customer_id) },
   { value: "legacy", label: "Catálogo antiguo", test: (p) => Boolean(p.legacy_role) },
+  { value: "blocked", label: "Bloqueadas", test: (p) => Boolean(p.blocked) },
 ];
 
 const PAGE_SIZE = 20;
@@ -88,6 +91,7 @@ function actionError(cause: unknown, fallback: string) {
 export default function AdminUsersScreen() {
   const theme = useBusinessTheme();
   const dialog = useDialog();
+  const router = useRouter();
   const styles = createStyles(theme);
   const { adminRequest, admin } = useAdmin();
   const [filter, setFilter] = useState<Filter>("all");
@@ -110,6 +114,8 @@ export default function AdminUsersScreen() {
   const [inviteEmail, setInviteEmail] = useState("");
   const [addStore, setAddStore] = useState<string | null>(null);
   const [addRole, setAddRole] = useState<string | null>(null);
+  /** Why it is being blocked, while it is written. */
+  const [blocking, setBlocking] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -191,7 +197,7 @@ export default function AdminUsersScreen() {
     done: string,
     question?: Parameters<typeof dialog.confirm>[0],
   ) {
-    if (question && !(await dialog.confirm(question))) return;
+    if (question && !(await dialog.confirm(question))) return false;
     setBusy(true);
     setError("");
     setNotice("");
@@ -204,8 +210,10 @@ export default function AdminUsersScreen() {
       if (person)
         setPeople((current) => current.map((p) => (p.email === person.email ? person : p)));
       setNotice(done);
+      return true;
     } catch (cause) {
       setError(actionError(cause, "No se pudo completar la acción."));
+      return false;
     } finally {
       setBusy(false);
     }
@@ -282,6 +290,7 @@ export default function AdminUsersScreen() {
     setOpen(person.email);
     setAddStore(null);
     setAddRole(null);
+    setBlocking(null);
   }
 
   function renderActions(person: Person) {
@@ -295,6 +304,97 @@ export default function AdminUsersScreen() {
             Aún no tiene contraseña en AgeStyles. Si viene del catálogo antiguo, se activa cuando
             entre una vez en la Tienda; si es nueva, invítala.
           </Text>
+        ) : null}
+
+        <Text style={styles.panelTitle}>Cuenta</Text>
+        {person.blocked ? (
+          <Text style={styles.warning}>
+            Bloqueada: no puede entrar ni hacer pedidos. Motivo: {person.blocked}
+          </Text>
+        ) : null}
+        <View style={styles.inline}>
+          <Button
+            title="Ver sus pedidos"
+            icon="list"
+            variant="secondary"
+            onPress={() => {
+              setOpen(null);
+              router.push(`/admin/pedidos?buscar=${encodeURIComponent(person.email)}` as Href);
+            }}
+          />
+          {person.has_password && !person.blocked ? (
+            <Button
+              title="Enviar enlace de contraseña"
+              variant="secondary"
+              disabled={busy}
+              onPress={() =>
+                void act(
+                  { action: "send_password_link", email: person.email },
+                  `Enlace enviado a ${person.email}. Si no lo ve, que mire en el correo no deseado.`,
+                  {
+                    title: "¿Enviar el enlace para cambiar la contraseña?",
+                    message: `Le llegará a ${person.email}. La contraseña de ahora sigue valiendo hasta que la cambie.`,
+                    confirmLabel: "Enviar enlace",
+                  },
+                )
+              }
+            />
+          ) : null}
+          {person.blocked ? (
+            <Button
+              title="Desbloquear"
+              disabled={busy}
+              onPress={() =>
+                void act(
+                  { action: "unblock", email: person.email },
+                  `${name} ya puede volver a entrar.`,
+                )
+              }
+            />
+          ) : person.has_password && !isMe && blocking === null ? (
+            <Button
+              title="Bloquear"
+              variant="danger"
+              disabled={busy}
+              onPress={() => setBlocking("")}
+            />
+          ) : null}
+        </View>
+        {blocking !== null && !person.blocked ? (
+          <View style={styles.storeBlock}>
+            <Text style={styles.muted}>
+              Se cierran sus sesiones y no podrá entrar en la Tienda, en Negocio ni en
+              Administración. Sus tiendas y pedidos no cambian. El motivo lo leerá al intentar
+              entrar.
+            </Text>
+            <TextInput
+              value={blocking}
+              onChangeText={setBlocking}
+              maxLength={200}
+              multiline
+              placeholder="Motivo"
+              placeholderTextColor={theme.muted}
+              accessibilityLabel="Motivo del bloqueo"
+              style={styles.input}
+            />
+            <View style={styles.inline}>
+              <Button title="Cancelar" variant="secondary" onPress={() => setBlocking(null)} />
+              <Button
+                title="Bloquear cuenta"
+                variant="danger"
+                loading={busy}
+                disabled={busy || blocking.trim().length < 5}
+                onPress={() =>
+                  void act(
+                    { action: "block", email: person.email, reason: blocking.trim() },
+                    `${name} está bloqueada y sus sesiones, cerradas.`,
+                  ).then((done) => {
+                    if (done) setBlocking(null);
+                  })
+                }
+              />
+            </View>
+          </View>
         ) : null}
 
         <Text style={styles.panelTitle}>Administración del marketplace</Text>
@@ -394,27 +494,54 @@ export default function AdminUsersScreen() {
               </View>
               {store.is_owner ? (
                 <Text style={styles.muted}>
-                  El propietario conserva todos los permisos de su tienda.
+                  Tiene todos los permisos. Para cambiarlo, haz propietaria a otra persona de su
+                  equipo.
                 </Text>
               ) : (
-                <PillGroup
-                  accessibilityLabel={`Rol en ${store.seller_name}`}
-                  wrap
-                  value={store.role_id}
-                  onChange={(role) =>
-                    role !== store.role_id &&
-                    void act(
-                      {
-                        action: "change_role",
-                        email: person.email,
-                        seller_member_id: store.seller_member_id,
-                        role_id: role,
-                      },
-                      `${name} ahora es ${memberRoleLabel({ role_id: role }).toLowerCase()} en ${store.seller_name}.`,
-                    )
-                  }
-                  options={STORE_ROLES.map((role) => ({ ...role, disabled: busy }))}
-                />
+                <>
+                  <PillGroup
+                    accessibilityLabel={`Rol en ${store.seller_name}`}
+                    wrap
+                    value={store.role_id}
+                    onChange={(role) =>
+                      role !== store.role_id &&
+                      void act(
+                        {
+                          action: "change_role",
+                          email: person.email,
+                          seller_member_id: store.seller_member_id,
+                          role_id: role,
+                        },
+                        `${name} ahora es ${memberRoleLabel({ role_id: role }).toLowerCase()} en ${store.seller_name}.`,
+                      )
+                    }
+                    options={STORE_ROLES.map((role) => ({ ...role, disabled: busy }))}
+                  />
+                  <Button
+                    title="Hacer propietario"
+                    variant="secondary"
+                    disabled={busy}
+                    onPress={() =>
+                      void act(
+                        {
+                          action: "make_owner",
+                          email: person.email,
+                          seller_member_id: store.seller_member_id,
+                        },
+                        `${name} es ahora propietario de ${store.seller_name}.`,
+                        {
+                          tone: "warning",
+                          icon: "user",
+                          title: `¿Hacer propietario a ${name}?`,
+                          message: `Tendrá todos los permisos de ${store.seller_name}. Quien es propietario ahora seguirá en el equipo como Administración, y los dos recibirán un aviso.`,
+                          confirmLabel: "Hacer propietario",
+                        },
+                      ).then((done) => {
+                        if (done) void load();
+                      })
+                    }
+                  />
+                </>
               )}
             </View>
           ))
@@ -614,6 +741,7 @@ export default function AdminUsersScreen() {
                   access: accessLabel(person),
                   stores: person.stores.length ? storeCount(person) : "—",
                   active: person.has_password,
+                  blocked: Boolean(person.blocked),
                   date: person.created_at ? shortDate(person.created_at) : null,
                   edit: () => showPerson(person),
                 }))}
@@ -650,8 +778,14 @@ export default function AdminUsersScreen() {
                       {person.stores.length ? ` · ${storeCount(person)}` : ""}
                     </Text>
                     <StatusBadge
-                      label={person.has_password ? "Activo" : "Sin activar"}
-                      tone={person.has_password ? "success" : "warning"}
+                      label={
+                        person.blocked
+                          ? "Bloqueada"
+                          : person.has_password
+                            ? "Activo"
+                            : "Sin activar"
+                      }
+                      tone={person.blocked ? "error" : person.has_password ? "success" : "warning"}
                     />
                   </View>
                 </Pressable>

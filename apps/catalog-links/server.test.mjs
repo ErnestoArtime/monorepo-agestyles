@@ -29,6 +29,8 @@ const answers = {
   "/store/sellers?handle=la-casita": {
     sellers: [{ id: "sel_1", handle: "la-casita", name: "La Casita & Co" }],
   },
+  "/store/agestyles/store-address": null,
+  "/store/agestyles/store-address?antes=la-casita-01mb18": { handle: "la-casita" },
   "/store/sellers": { sellers: [{ id: "sel_9", handle: "otra", name: "Otra" }] },
 };
 const fetcher = async (url) => {
@@ -38,7 +40,7 @@ const fetcher = async (url) => {
   const key = Object.keys(answers)
     .filter((k) => path.startsWith(k))
     .sort((a, b) => b.length - a.length)[0];
-  return { ok: true, json: async () => answers[key] };
+  return { ok: answers[key] !== null, status: 404, json: async () => answers[key] };
 };
 const server = http.createServer(
   createLinks({
@@ -101,6 +103,12 @@ test("the other pages forward to their equivalent", async () => {
   }
   assert.equal((await open("/", "POST")).status, 405);
   assert.match((await open("/sw.js")).body, /unregister/);
+});
+
+test("an address the administration changed leads to the store it has now (AG-253)", async () => {
+  const answer = await open("/tiendas/la-casita-01mb18");
+  assert.equal(answer.status, 200);
+  assert.match(answer.body, /tienda=sel_1/);
 });
 
 test("without the API a link still reaches Tienda, and the failure is not remembered", async () => {

@@ -20,7 +20,12 @@ export const closureRules = () =>
   (rules ??= import("@agestyles/domain/store-closure") as unknown as Promise<Rules>);
 
 type Scope = Pick<MedusaContainer, "resolve">;
-type Row = { id: string; name?: string | null; metadata?: Record<string, unknown> | null };
+type Row = {
+  id: string;
+  name?: string | null;
+  status?: string | null;
+  metadata?: Record<string, unknown> | null;
+};
 type Graph = {
   graph(input: { entity: string; fields: string[]; filters: object }): Promise<{ data: any[] }>;
 };
@@ -31,7 +36,7 @@ async function sellers(scope: Scope, ids: string[]): Promise<Row[]> {
   if (!ids.length) return [];
   const { data } = await graphOf(scope).graph({
     entity: "seller",
-    fields: ["id", "name", "metadata"],
+    fields: ["id", "name", "status", "metadata"],
     filters: { id: ids },
   });
   return data;
@@ -81,11 +86,16 @@ export async function writeClosure(scope: Scope, sellerId: string, body: unknown
   return closure;
 }
 
-/** Stops a purchase in any store that is closed now. Hiding the button is not the protection. */
+/** Stops a purchase in any store that is closed now, or that AgeStyles suspended (AG-253). Hiding the button is not the protection. */
 export async function assertStoresOpen(scope: Scope, sellerIds: (string | null | undefined)[]) {
   const ids = [...new Set(sellerIds.filter((id): id is string => Boolean(id)))];
   const { activeClosure, closedMessage } = await closureRules();
-  for (const { name, metadata } of await sellers(scope, ids)) {
+  for (const { name, status, metadata } of await sellers(scope, ids)) {
+    if (status === "suspended" || status === "terminated")
+      throw new MedusaError(
+        MedusaError.Types.NOT_ALLOWED,
+        `${name ?? "Esta tienda"} no está vendiendo ahora. Quita sus productos para continuar.`,
+      );
     const closure = activeClosure(metadata?.[CLOSURE_KEY]);
     if (closure) throw new MedusaError(MedusaError.Types.NOT_ALLOWED, closedMessage(closure, name));
   }

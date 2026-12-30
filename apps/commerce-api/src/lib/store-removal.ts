@@ -154,7 +154,13 @@ export async function deleteStore(scope: Scope, sellerId: string, body: unknown)
   const onboarding = scope.resolve<MerchantOnboardingService>(MERCHANT_ONBOARDING_MODULE);
   const applications = await onboarding.listStoreApplications({ seller_id: sellerId });
   for (const { id } of applications)
-    await onboarding.updateStoreApplications({ id, seller_id: null });
+    await onboarding.updateStoreApplications({
+      id,
+      seller_id: null,
+      handle: null,
+      rejected_at: null,
+      rejection_reason: null,
+    });
   // 5. The catalogue files it sent (AG-223).
   await catalogRequests(scope).eraseStore(sellerId);
   return {

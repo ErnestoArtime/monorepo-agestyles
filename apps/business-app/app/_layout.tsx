@@ -38,10 +38,11 @@ const AUTH_PATHS = [
   "/alta-negocio",
 ];
 /** What can be opened without a session: the entry, the account pages and the Tienda. */
+/** Finishing the orders of a suspended store needs a session, but no open store (AG-253). */
 const isPublicPath = (path: string) =>
   path === "" ||
   path === "/" ||
-  [...AUTH_PATHS, "/entrada", "/tienda"].some(
+  [...AUTH_PATHS, "/entrada", "/tienda", "/closing-orders"].some(
     (open) => path === open || path.startsWith(`${open}/`),
   );
 
@@ -112,6 +113,7 @@ function Shell() {
       <Stack.Screen name="store-sections" options={{ title: "Secciones" }} />
       <Stack.Screen name="store-template" options={{ title: "Diseño" }} />
       <Stack.Screen name="store-subdomain" options={{ title: "Dirección web" }} />
+      <Stack.Screen name="closing-orders" options={{ title: "Pedidos por terminar" }} />
       <Stack.Screen name="my-plan" options={{ title: "Mi plan" }} />
       <Stack.Screen name="agent-sale" options={{ title: "Nuevo pedido manual" }} />
       <Stack.Screen name="manual-sale" options={{ title: "Venta manual" }} />

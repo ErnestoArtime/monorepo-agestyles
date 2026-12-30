@@ -9,6 +9,7 @@ type UserDirectoryRow = {
   access: string;
   stores: string;
   active: boolean;
+  blocked: boolean;
   date: string | null;
   edit: () => void;
 };
@@ -48,8 +49,8 @@ export function UserDirectoryTable({
       render: (user) => (
         <div style={{ display: "inline-flex" }}>
           <StatusBadge
-            label={user.active ? "Activo" : "Sin activar"}
-            tone={user.active ? "success" : "warning"}
+            label={user.blocked ? "Bloqueada" : user.active ? "Activo" : "Sin activar"}
+            tone={user.blocked ? "error" : user.active ? "success" : "warning"}
           />
         </div>
       ),

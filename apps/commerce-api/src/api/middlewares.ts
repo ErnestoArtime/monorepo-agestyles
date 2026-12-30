@@ -9,6 +9,7 @@ import {
 import { MedusaError } from "@medusajs/framework/utils";
 import { accountDeleted } from "../lib/account-deletion";
 import { recordAdminWrites } from "../lib/admin-log";
+import { blockedLoginGate, identityBlocked } from "../lib/blocked-accounts";
 import { openSessionGate } from "../lib/business-sessions";
 import { refreshStalePrices } from "../lib/cart-prices";
 import { deliveryNoteProblem } from "../lib/delivery-note-rules";
@@ -96,16 +97,20 @@ async function currentAdministratorGate(
   }
 }
 
-/** A deleted account answers like an expired session on any other device (AG-215). */
+/** A deleted account, or a blocked one (AG-253), answers like an expired session (AG-215). */
 async function deletedAccountGate(
   req: MedusaRequest,
   res: MedusaResponse,
   next: MedusaNextFunction,
 ) {
   try {
-    const actorId = (req as Partial<AuthenticatedMedusaRequest>).auth_context?.actor_id;
-    if (actorId && (await accountDeleted(req.scope, actorId))) {
+    const auth = (req as Partial<AuthenticatedMedusaRequest>).auth_context;
+    if (auth?.actor_id && (await accountDeleted(req.scope, auth.actor_id))) {
       res.status(401).json({ message: "Esta cuenta se ha borrado." });
+      return;
+    }
+    if (await identityBlocked(req.scope, auth?.auth_identity_id)) {
+      res.status(401).json({ message: "Esta cuenta está bloqueada." });
       return;
     }
     next();
@@ -126,6 +131,11 @@ function ownMetadataOnly(req: MedusaRequest, _res: MedusaResponse, next: MedusaN
 
 export default defineMiddlewares({
   routes: [
+    {
+      matcher: "/auth/:actor_type/:auth_provider",
+      method: "POST",
+      middlewares: [blockedLoginGate],
+    },
     {
       matcher: "/business-session/member/start",
       method: "POST",

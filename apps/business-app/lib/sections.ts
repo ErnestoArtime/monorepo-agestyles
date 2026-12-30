@@ -292,7 +292,12 @@ export const ADMIN_SECTIONS: SectionGroup[] = [
         label: "Tiendas",
         icon: "store",
         href: "/admin/tiendas",
-        match: at("/admin/tiendas", "/admin/tienda-info", "/admin/tienda-cobro"),
+        match: at(
+          "/admin/tiendas",
+          "/admin/tienda-info",
+          "/admin/tienda-cobro",
+          "/admin/tienda-perfil",
+        ),
         pending: ["stores"],
       },
       {
@@ -394,6 +399,12 @@ export const ADMIN_SECTIONS: SectionGroup[] = [
         href: "/admin/subdominios",
         match: at("/admin/subdominios"),
         pending: ["subdomains"],
+      },
+      {
+        label: "Escribir a las tiendas",
+        icon: "send",
+        href: "/admin/aviso-tiendas",
+        match: at("/admin/aviso-tiendas"),
       },
       { label: "Notificaciones", icon: "bell", href: "/admin/avisos", match: at("/admin/avisos") },
       {

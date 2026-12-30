@@ -1,6 +1,6 @@
 import type { MedusaNextFunction, MedusaRequest, MedusaResponse } from "@medusajs/framework/http";
 import type { MedusaContainer } from "@medusajs/framework/types";
-import { ContainerRegistrationKeys, MedusaError } from "@medusajs/framework/utils";
+import { ContainerRegistrationKeys, MedusaError, Modules } from "@medusajs/framework/utils";
 import { updateStoresWorkflow } from "@medusajs/medusa/core-flows";
 import { updateSellersWorkflow } from "@mercurjs/core/workflows";
 import type {
@@ -90,6 +90,44 @@ export async function savePlan(scope: Scope, body: unknown): Promise<Plan[]> {
     },
   });
   return plans;
+}
+
+/** Deletes a plan no store has (AG-253); one in use is archived instead. */
+export async function deletePlan(scope: Scope, id: unknown): Promise<void> {
+  await scope.resolve(Modules.LOCKING).execute(
+    "agestyles-plans",
+    async () => {
+      const [store, { data: sellers }, { readPlans, readAssignment, readPayments }] =
+        await Promise.all([
+          baseStore(scope),
+          graphOf(scope).graph({
+            entity: "seller",
+            fields: ["metadata"],
+            pagination: { take: SCAN_LIMIT },
+          }),
+          loadRules(),
+        ]);
+      // A payment waiting for a decision still needs its plan.
+      const used = new Set(
+        sellers.flatMap(({ metadata }) => [
+          readAssignment(metadata?.[ASSIGNMENT_KEY])?.plan_id ?? "",
+          ...readPayments(metadata?.agestyles_plan_payments)
+            .filter(({ status }) => status === "pending")
+            .map(({ plan_id }) => plan_id),
+        ]),
+      );
+      const plans = await validated(({ removePlan }) =>
+        removePlan(readPlans(store.metadata?.[PLANS_KEY]), id, used),
+      );
+      await updateStoresWorkflow(scope as MedusaContainer).run({
+        input: {
+          selector: { id: store.id },
+          update: { metadata: { ...(store.metadata ?? {}), [PLANS_KEY]: plans } },
+        },
+      });
+    },
+    { timeout: 10 },
+  );
 }
 
 /** What one store can use now. */
@@ -221,7 +259,7 @@ async function countMembers(scope: Scope, sellerId: string): Promise<number> {
   const [members, invites] = await Promise.all([
     graphOf(scope).graph({
       entity: "seller_member",
-      fields: ["id"],
+      fields: ["id", "metadata"],
       filters: { seller_id: sellerId },
     }),
     graphOf(scope).graph({
@@ -233,7 +271,9 @@ async function countMembers(scope: Scope, sellerId: string): Promise<number> {
   const waiting = invites.data.filter(
     ({ accepted, expires_at }) => !accepted && new Date(expires_at) > new Date(),
   );
-  return members.data.length + waiting.length;
+  // An administrator of AgeStyles who manages the store takes no place of its team (AG-253).
+  const team = members.data.filter(({ metadata }) => !metadata?.agestyles_managed);
+  return team.length + waiting.length;
 }
 
 async function enforceLimit(scope: Scope, sellerId: string, key: LimitKey, current: number) {
