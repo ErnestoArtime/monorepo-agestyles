@@ -38,6 +38,7 @@ Estados: `pendiente` · `en curso` · `bloqueada` · `hecha · revisión pendien
 
 | ID | Tarea | Responsable | Estado | Siguiente paso |
 |---|---|---|---|---|
+| AG-267 | Análisis de inventario y exportación por filtros | codex | en curso (2026-12-30 05:25 UTC) | Inventario de Negocio, análisis, pruebas y consulta de catálogo. Sin despliegue. |
 | AG-266 | Recogida exacta, aproximada o por WhatsApp y municipio desde mapa | codex | en curso (30 dic 2026 05:11 UTC) | c0dd34e5 · 15 pruebas API, 80 comprador, dominio, cliente y Chromium táctil OK. TypeScript desde raíz OK, script API con errores ajenos. Pendientes CI y revisión cruzada. Sin despliegue. |
 | AG-265 | Negocio · escribir un barrio o elegir municipio en recogida y dirección | codex | en curso (30 dic 2026 05:03 UTC) | 12b408ba. Prueba táctil a 360 px, tipos y pruebas locales correctas. Pendientes CI, revisión y Android físico. Sin despliegue. |
 | AG-264 | Tienda · tasa visible, navegación de ficha y vista rápida | codex | en curso (30 dic 2026 04:48 UTC) | 7f23dd4c. Pruebas locales y Chromium táctil correctos. Pendientes CI, revisión y teléfono físico. Sin despliegue. |
