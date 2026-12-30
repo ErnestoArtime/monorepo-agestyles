@@ -16,6 +16,7 @@ import { deliveryNoteProblem } from "../lib/delivery-note-rules";
 import { renewableInvite } from "../lib/member-invites";
 import { memberLimit, planModuleGate, productCreateLimit, productUpdateLimit } from "../lib/plans";
 import { administratorExists } from "../lib/people";
+import { publicMetadataOnly } from "../lib/public-metadata";
 import { WITHDRAWN_KEY } from "../lib/product-withdrawal";
 import { assertOfferCanBeCarted } from "../lib/sales-mode";
 import { profileOnly } from "../lib/store-name";
@@ -131,6 +132,7 @@ function ownMetadataOnly(req: MedusaRequest, _res: MedusaResponse, next: MedusaN
 
 export default defineMiddlewares({
   routes: [
+    { matcher: "/store/*", middlewares: [publicMetadataOnly] },
     {
       matcher: "/auth/:actor_type/:auth_provider",
       method: "POST",
