@@ -160,6 +160,9 @@ const rules = [
   ["GET", /^\/vendor\/orders\/order_[a-z0-9_-]+$/i],
   // The list with its filters, its counts and its CSV (AG-251).
   ["GET", /^\/vendor\/agestyles\/orders(?:\/(?:summary|export))?$/],
+  // The orders a suspended store still has to finish (AG-253); the API checks who and which.
+  ["GET", /^\/vendor\/agestyles\/closing-orders$/],
+  ["POST", /^\/vendor\/agestyles\/closing-orders\/order_[a-z0-9]+\/(advance|cancel|collect)$/i],
   // State of the manual payments of the store's orders (AG-179).
   ["GET", /^\/vendor\/agestyles\/order-payments$/],
   ["GET", /^\/vendor\/agestyles\/order-payments\/mpay_[a-z0-9_-]+\/receipt$/i],

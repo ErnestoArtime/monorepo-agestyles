@@ -27,6 +27,8 @@ export type Person = {
   customer_id: string | null;
   user_id: string | null;
   has_password: boolean;
+  /** Why the administration blocked the account, when it did (AG-253). */
+  blocked: string | null;
   legacy_role: string | null;
   created_at: string | null;
   stores: PersonStore[];
@@ -56,6 +58,8 @@ export function mergePeople(input: {
   users: UserRow[];
   sellerMembers: SellerMemberRow[];
   passwordEmails: Iterable<string>;
+  /** Reason by email. */
+  blocked?: Map<string, string>;
 }): Person[] {
   const passwords = new Set([...input.passwordEmails].map(normal));
   const people = new Map<string, Person>();
@@ -71,6 +75,7 @@ export function mergePeople(input: {
         customer_id: null,
         user_id: null,
         has_password: passwords.has(email),
+        blocked: input.blocked?.get(email) ?? null,
         legacy_role: null,
         created_at: null,
         stores: [],
@@ -124,7 +129,11 @@ export type PeopleAction =
   | { action: "revoke_admin"; email: string }
   | { action: "add_to_store"; email: string; seller_id: string; role_id: string }
   | { action: "change_role"; email: string; seller_member_id: string; role_id: string }
-  | { action: "remove_from_store"; email: string; seller_member_id: string };
+  | { action: "remove_from_store"; email: string; seller_member_id: string }
+  | { action: "make_owner"; email: string; seller_member_id: string }
+  | { action: "send_password_link"; email: string }
+  | { action: "block"; email: string; reason: string }
+  | { action: "unblock"; email: string };
 
 export class PeopleError extends Error {}
 
@@ -143,7 +152,15 @@ export function parsePeopleAction(body: unknown): PeopleAction {
   switch (input.action) {
     case "grant_admin":
     case "revoke_admin":
+    case "send_password_link":
+    case "unblock":
       return { action: input.action, email };
+    case "block": {
+      const reason = text(input.reason);
+      if (reason.length < 5 || reason.length > 200)
+        throw new PeopleError("Escribe por qué la bloqueas (de 5 a 200 caracteres).");
+      return { action: "block", email, reason };
+    }
     case "add_to_store": {
       const seller = text(input.seller_id);
       if (!seller.startsWith("sel_")) throw new PeopleError("Elige una tienda.");
@@ -151,17 +168,29 @@ export function parsePeopleAction(body: unknown): PeopleAction {
       return { action: "add_to_store", email, seller_id: seller, role_id: role };
     }
     case "change_role":
+    case "make_owner":
     case "remove_from_store": {
       const membership = text(input.seller_member_id);
       if (!membership) throw new PeopleError("Falta la tienda de la persona.");
-      if (input.action === "remove_from_store")
-        return { action: "remove_from_store", email, seller_member_id: membership };
+      if (input.action !== "change_role")
+        return { action: input.action, email, seller_member_id: membership };
       checkRole();
       return { action: "change_role", email, seller_member_id: membership, role_id: role };
     }
     default:
       throw new PeopleError("Acción no reconocida.");
   }
+}
+
+/** Why this person cannot be blocked now, or null when it can be. */
+export function blockProblem(people: Person[], person: Person, actorId: string): string | null {
+  if (person.user_id && person.user_id === actorId) return "No puedes bloquearte a ti mismo.";
+  if (
+    person.user_id &&
+    !people.some((other) => other.user_id && !other.blocked && other.email !== person.email)
+  )
+    return "Debe quedar al menos un administrador sin bloquear.";
+  return null;
 }
 
 /** Whether that administrator still has an account, asked on every administration request. */

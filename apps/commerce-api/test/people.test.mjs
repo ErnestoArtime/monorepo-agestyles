@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { mergePeople, parsePeopleAction, PeopleError } from "../src/lib/people.ts";
+import { blockProblem, mergePeople, parsePeopleAction, PeopleError } from "../src/lib/people.ts";
 
 test("merges customers, administrators and store members by email", () => {
   const people = mergePeople({
@@ -82,4 +82,27 @@ test("validates people actions", () => {
   ]) {
     assert.throws(() => parsePeopleAction(body), PeopleError);
   }
+});
+
+test("blocking needs a reason, and never leaves the marketplace without administrators", () => {
+  assert.throws(() => parsePeopleAction({ action: "block", email: "a@b.com" }), PeopleError);
+  assert.equal(
+    parsePeopleAction({ action: "block", email: "a@b.com", reason: " No recoge nunca " }).reason,
+    "No recoge nunca",
+  );
+  const people = mergePeople({
+    customers: [{ id: "cus_1", email: "ana@example.com" }],
+    users: [
+      { id: "user_1", email: "jefa@example.com" },
+      { id: "user_2", email: "otra@example.com" },
+    ],
+    sellerMembers: [],
+    passwordEmails: [],
+    blocked: new Map([["otra@example.com", "Se fue"]]),
+  });
+  const of = (email) => people.find((person) => person.email === email);
+  assert.equal(of("otra@example.com").blocked, "Se fue");
+  assert.match(blockProblem(people, of("jefa@example.com"), "user_1"), /ti mismo/);
+  assert.match(blockProblem(people, of("jefa@example.com"), "user_2"), /al menos un/);
+  assert.equal(blockProblem(people, of("ana@example.com"), "user_1"), null);
 });
