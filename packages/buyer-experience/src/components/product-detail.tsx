@@ -37,6 +37,15 @@ import {
 } from "@agestyles/api-client/offer-discounts";
 import { useRestockAlert } from "../hooks/use-restock-alert";
 import { StoreClosedNotice } from "./store-closed-notice";
+import { PurchaseFacts } from "./purchase-facts";
+import { SizeGuideLink } from "./size-guide";
+import { similarHref } from "../lib/similar-products";
+import {
+  colorPhotoIndex,
+  getProductPage,
+  guideFor,
+  type ProductPage,
+} from "@agestyles/api-client/product-page";
 import { useStoreDirectory } from "../hooks/use-store-directory";
 import { RESTOCK_COPY } from "@agestyles/api-client/restock-alerts";
 import { productLink } from "@agestyles/api-client/share-links";
@@ -119,6 +128,8 @@ export function ProductDetail(
   const [offersRevision, refreshOffers] = useState(0);
   /** Sales and quantity prices of the product's offers (AG-225). */
   const [discounts, setDiscounts] = useState<ReadonlyMap<string, OfferDiscount>>(new Map());
+  /** Photo of each colour, measures and how each store delivers and charges (AG-256). */
+  const [page, setPage] = useState<{ id: string; found: ProductPage | null }>();
   const [loading, setLoading] = useState(true);
   const [purchaseError, setPurchaseError] = useState("");
   const [adding, setAdding] = useState(false);
@@ -164,6 +175,20 @@ export function ProductDetail(
   useEffect(() => {
     void fetchProduct();
   }, [fetchProduct]);
+
+  // After the product itself: the page is already useful without it.
+  const loadedId = product?.id;
+  useEffect(() => {
+    if (!loadedId) return;
+    let active = true;
+    void getProductPage(sdk.client, loadedId).then((found) => {
+      if (active) setPage({ id: loadedId, found });
+    });
+    return () => {
+      active = false;
+    };
+  }, [loadedId]);
+  const details = page && page.id === productId ? page.found : null;
 
   const onTitle = props.layout === "screen" ? props.onTitle : undefined;
   useEffect(() => {
@@ -269,6 +294,7 @@ export function ProductDetail(
     const list = product?.images?.map((image) => image.url).filter(Boolean) ?? [];
     return list.length ? list : product?.thumbnail ? [product.thumbnail] : [];
   }, [product]);
+  const colorPhoto = colorPhotoIndex(images, details?.color_photos, Object.values(selectedOptions));
   const pendingOptions = (product?.options ?? []).filter(
     (option) => (option.values?.length ?? 0) > 1 && !selectedOptions[option.id!],
   );
@@ -292,8 +318,16 @@ export function ProductDetail(
     variantId,
     Boolean(product && variantId && !loading && !offersLoading && !offersFailed && !inStock),
   );
+  // Before choosing the size, the store is already known when only one sells it.
+  const sellers = new Map((allOffers ?? []).map((offer) => [offer.seller_id, offer.seller]));
+  const soldBy = selectedOffer?.seller ?? (sellers.size === 1 ? [...sellers.values()][0] : null);
+  const storeDetails = details?.stores.find((store) => store.seller_id === soldBy?.id);
+  const directory = useStoreDirectory();
+  const closed = Boolean(directory.get(soldBy?.id ?? "")?.closure);
+  const categoryIds = (product?.categories ?? []).map((category) => category.id);
+  const similar = restock.refused && categoryIds.length > 0;
   // A store that only shows its catalog takes orders by WhatsApp instead of the cart (AG-80).
-  const orderStore = useStoreDirectory().get(selectedOffer?.seller.id ?? "");
+  const orderStore = directory.get(selectedOffer?.seller.id ?? "");
   const byWhatsapp = orderStore?.sales_mode === "catalog_whatsapp";
   const inCart =
     byWhatsapp || !selectedOffer
@@ -432,24 +466,44 @@ export function ProductDetail(
 
   const gallery = (
     <View style={[styles.gallery, { backgroundColor: color.placeholder }]}>
-      <ProductImageSlider images={images} square={wide || dialog} thumbnails={wide || dialog} />
+      <ProductImageSlider
+        images={images}
+        square={wide || dialog}
+        thumbnails={wide || dialog}
+        focus={colorPhoto}
+      />
     </View>
   );
 
-  const storeRow = selectedOffer ? (
+  const storeRow = soldBy ? (
     <View style={[styles.soldByRow, { borderColor: color.border, backgroundColor: color.surface }]}>
       <View style={{ flex: 1, gap: 4 }}>
         <Text style={[styles.soldBy, { color: color.muted }]}>Vendido por</Text>
-        <StoreLink
-          seller={selectedOffer.seller}
-          onBeforeOpen={closeSheet}
-          inline
-          fromQuickView={!!closeSheet}
-        />
+        <StoreLink seller={soldBy} onBeforeOpen={closeSheet} inline fromQuickView={!!closeSheet} />
       </View>
-      <FollowStoreButton store={selectedOffer.seller} />
+      <FollowStoreButton store={soldBy} />
     </View>
   ) : null;
+  const facts = storeDetails ? <PurchaseFacts store={storeDetails} /> : null;
+  const optionHeading = (option: { title?: string | null }, note = "") => {
+    const guide = guideFor(storeDetails?.size_guides, option.title);
+    return (
+      <View style={styles.optionHeading}>
+        <Text
+          accessibilityLiveRegion="polite"
+          style={[
+            styles.groupTitle,
+            styles.optionTitle,
+            { color: missing && note ? color.error : color.text },
+          ]}
+        >
+          {option.title}
+          {note}
+        </Text>
+        {guide ? <SizeGuideLink guide={guide} /> : null}
+      </View>
+    );
+  };
   const info = product ? (
     <>
       <View style={styles.titleRow}>
@@ -512,16 +566,7 @@ export function ProductDetail(
       {showOptions
         ? product.options?.map((option) => (
             <View key={option.id} style={styles.group}>
-              <Text
-                accessibilityLiveRegion="polite"
-                style={[
-                  styles.groupTitle,
-                  { color: missing && pendingOptions.includes(option) ? color.error : color.text },
-                ]}
-              >
-                {option.title}
-                {pendingOptions.includes(option) ? " · Elige una opción" : ""}
-              </Text>
+              {optionHeading(option, pendingOptions.includes(option) ? " · Elige una opción" : "")}
               <PillGroup
                 accessibilityLabel={option.title ?? "Opción"}
                 value={selectedOptions[option.id!]}
@@ -537,7 +582,20 @@ export function ProductDetail(
               />
             </View>
           ))
-        : null}
+        : // A single size is not chosen, but the buyer has to know which one it is.
+          product.options
+            ?.filter((option) => /^talla/i.test(option.title ?? "") && option.values?.length === 1)
+            .map((option) => (
+              <View key={option.id}>
+                {optionHeading({ title: option.title }, `: ${option.values![0]!.value}`)}
+              </View>
+            ))}
+      {details?.measures ? (
+        <Text style={[styles.measures, { color: color.text }]}>
+          <Text style={styles.groupTitle}>Medidas: </Text>
+          {details.measures}
+        </Text>
+      ) : null}
       {offers.length > 1 ? (
         <View style={styles.group}>
           {/* Each store in the list, and below it a link to the chosen one's page. */}
@@ -582,6 +640,12 @@ export function ProductDetail(
       ) : (
         storeRow
       )}
+      {choosing && sellers.size > 1 ? (
+        <Text style={[styles.restock, { color: color.muted }]}>
+          Lo venden {sellers.size} tiendas. Al elegir verás cuáles y cómo lo entregan.
+        </Text>
+      ) : null}
+      {facts}
       {/* After the choices: a long text pushed color and size out of sight (AG-203). */}
       {product.description ? (
         <Text style={[styles.description, { color: color.muted }]}>{product.description}</Text>
@@ -612,9 +676,9 @@ export function ProductDetail(
               : "Ahora está agotado. Te avisamos en cuanto vuelva."}
           </Text>
         ) : null}
-        {orderStore?.closure ? <StoreClosedNotice sellerId={orderStore.id} /> : null}
+        {closed && soldBy ? <StoreClosedNotice sellerId={soldBy.id} /> : null}
         <View style={styles.purchaseRow}>
-          {restock.offered || offersFailed || orderStore?.closure ? null : (
+          {restock.offered || similar || offersFailed || closed ? null : (
             <Stepper
               value={quantity}
               onChange={setQuantity}
@@ -639,7 +703,17 @@ export function ProductDetail(
               loading={restock.busy}
               style={styles.addButton}
             />
-          ) : orderStore?.closure ? null : byWhatsapp ? (
+          ) : similar ? (
+            <Button
+              title="Agotado · Ver parecidos"
+              variant="secondary"
+              onPress={() => {
+                closeSheet?.();
+                router.navigate(similarHref(categoryIds));
+              }}
+              style={styles.addButton}
+            />
+          ) : closed ? null : byWhatsapp ? (
             <Button
               title={whatsappUrl ? "Pedir por WhatsApp" : "Esta tienda no tiene WhatsApp"}
               onPress={() => whatsappUrl && void Linking.openURL(whatsappUrl)}
@@ -669,14 +743,14 @@ export function ProductDetail(
       </View>
     ) : null;
 
-  const storeSeller = selectedOffer?.seller ?? offers[0]?.seller ?? null;
+  const storeSeller = selectedOffer?.seller ?? offers[0]?.seller ?? soldBy ?? null;
   const extras =
     props.layout === "screen" && product && !loading && !error ? (
       <>
         <ProductReviews reviews={reviews} />
         <ProductExtras
           productId={product.id}
-          categoryIds={(product.categories ?? []).map((category) => category.id)}
+          categoryIds={categoryIds}
           seller={storeSeller ? { id: storeSeller.id, name: storeSeller.name } : null}
         />
       </>
@@ -876,6 +950,9 @@ const styles = StyleSheet.create({
   description: { fontSize: 14, lineHeight: 21 },
   group: { gap: 8 },
   groupTitle: { fontSize: 15, fontWeight: "600" },
+  optionHeading: { flexDirection: "row", alignItems: "center", flexWrap: "wrap", columnGap: 12 },
+  optionTitle: { flexGrow: 1 },
+  measures: { fontSize: 15, lineHeight: 22 },
   seller: {
     minHeight: 48,
     gap: 9,

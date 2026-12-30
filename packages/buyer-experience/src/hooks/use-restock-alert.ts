@@ -26,6 +26,7 @@ export function useRestockAlert(
   const router = useRouter();
   const customerId = customer?.id ?? null;
   const [offeredFor, setOfferedFor] = useState<string | null>(null);
+  const [checkedFor, setCheckedFor] = useState<string | null>(null);
   const [waiting, setWaiting] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
   const wanted = soldOut && productId && variantId ? variantId : null;
@@ -48,6 +49,7 @@ export function useRestockAlert(
         setWaiting(list.map((item) => item.variant_id));
         // A shop switching off new alerts keeps existing requests. The buyer can still cancel.
         if (enabled || list.some((item) => item.variant_id === wanted)) setOfferedFor(wanted);
+        setCheckedFor(wanted);
       };
       void read().catch(() => {
         if (generation.current === current)
@@ -93,5 +95,7 @@ export function useRestockAlert(
     }
   }
 
-  return { offered, isWaiting, busy, toggle };
+  /** It is sold out and nobody will say when it is back: there is something else to offer. */
+  const refused = Boolean(wanted && checkedFor === wanted && !offered);
+  return { offered, refused, isWaiting, busy, toggle };
 }
