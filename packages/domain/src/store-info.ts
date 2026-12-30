@@ -59,9 +59,11 @@ export type StoreInfo = {
   location: { lat: number; lng: number } | null;
   /**
    * Whether buyers see the exact place (AG-178). When false, what they receive has no point,
-   * street nor reference: only the municipality.
+   * street or private reference. A separate public landmark may be shared.
    */
   location_public: boolean;
+  /** A landmark deliberately supplied for approximate pickup, never the private reference. */
+  pickup_reference?: string | null;
   /** Null when the store has not published a schedule. */
   hours: DayHours[] | null;
   timezone: string;
@@ -261,6 +263,9 @@ export function parseStoreInfo(body: unknown): StoreInfo {
     },
     location: normalizeLocation(body.location),
     location_public: body.location_public !== false,
+    ...(body.location_public === false && body.pickup_reference
+      ? { pickup_reference: text(body.pickup_reference, 160, "La referencia pública") }
+      : {}),
     hours: normalizeHours(body.hours),
     timezone: normalizeTimezone(body.timezone),
     socials: Object.fromEntries(

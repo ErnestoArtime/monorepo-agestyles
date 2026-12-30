@@ -9,7 +9,14 @@ import {
 /** Whether the store takes orders home and its fixed price (AG-212). In every plan. */
 export async function GET(req: CommissionRequest, res: MedusaResponse) {
   const actor = await resolveCommissionActor(req);
-  res.json({ ...(await readHomeDelivery(req.scope, actor.sellerId)), can_edit: actor.isManager });
+  const delivery = await readHomeDelivery(req.scope, actor.sellerId);
+  res.json({
+    ...delivery,
+    ...(!actor.isManager && !delivery.location_public
+      ? { location: null, line: null, reference: null }
+      : {}),
+    can_edit: actor.isManager,
+  });
 }
 
 export async function POST(req: CommissionRequest, res: MedusaResponse) {

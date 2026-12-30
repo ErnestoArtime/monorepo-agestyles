@@ -105,3 +105,19 @@ test("pickup needs to say where, or to keep the place private", () => {
   assert.equal(hasPickupPlace({ location_public: true, address: {} }), false);
   assert.equal(hasPickupPlace({ location_public: false, address: {} }), true);
 });
+
+test("an approximate pickup needs a separate public landmark, WhatsApp clears it", () => {
+  const data = { pickup: true, pickup_mode: "approximate", area: "Vedado", reference: "Puerta 33" };
+  assert.throws(() => parsePickup(data, true), /referencia pública/);
+  assert.throws(
+    () => parsePickup({ ...data, pickup_reference: "a".repeat(161) }, true),
+    /referencia pública/,
+  );
+  const input = { ...data, pickup_reference: "  Parque  central " };
+  const saved = parsePickup(input, true);
+  assert.equal(saved.location_public, false);
+  assert.equal(saved.pickup_reference, "Parque central");
+  assert.equal(parsePickup({ ...input, pickup_mode: "whatsapp" }, true).pickup_reference, null);
+  assert.throws(() => parsePickup({ ...input, area: " " }, true), /municipio/);
+  assert.throws(() => parsePickup({ ...input, pickup_mode: "other" }, true), /ubicación/);
+});

@@ -4,9 +4,13 @@ import {
   type DeliverySettings,
   type StoreDelivery,
 } from "@agestyles/api-client/delivery";
-import { StoreAreaField } from "../components/store-area-field";
+import {
+  StoreAddressFields,
+  pickupMode,
+  type StoreAddress,
+} from "../components/store-address-fields";
 import { AppSwitch } from "@agestyles/ui-native";
-import { Link } from "expo-router";
+import { Link, useFocusEffect } from "expo-router";
 import { useCallback, useEffect, useState } from "react";
 import { StyleSheet, Text, TextInput, View } from "react-native";
 import {
@@ -29,6 +33,11 @@ type HomeDelivery = {
   price: number | null;
   delivery_note: string | null;
   pickup: boolean;
+  line?: string | null;
+  city?: string | null;
+  location?: { lat: number; lng: number } | null;
+  pickup_reference?: string | null;
+  has_whatsapp?: boolean;
   area: string | null;
   reference: string | null;
   location_public: boolean;
@@ -64,9 +73,16 @@ export default function StoreDeliveryScreen() {
   const [price, setPrice] = useState("");
   const [note, setNote] = useState("");
   const [pickup, setPickup] = useState(false);
-  const [area, setArea] = useState("");
-  const [reference, setReference] = useState("");
-  const [showPlace, setShowPlace] = useState(true);
+  const [address, setAddress] = useState<StoreAddress>({
+    area: "",
+    line: "",
+    city: "",
+    reference: "",
+    lat: "",
+    lng: "",
+    pickupMode: "exact",
+    publicReference: "",
+  });
   const [useOwn, setUseOwn] = useState(false);
   const [tariff, setTariff] = useState<TariffDraft>(tariffToDraft());
   const [loading, setLoading] = useState(true);
@@ -75,7 +91,7 @@ export default function StoreDeliveryScreen() {
   const [notice, setNotice] = useNotice();
 
   const unsaved = useUnsaved(
-    [offered, price, note, pickup, area, reference, showPlace, useOwn, tariff],
+    [offered, price, note, pickup, address, useOwn, tariff],
     Boolean(home),
   );
   const { reset } = unsaved;
@@ -87,9 +103,16 @@ export default function StoreDeliveryScreen() {
       setOffered(delivery.offered);
       setNote(delivery.delivery_note ?? "");
       setPickup(delivery.pickup);
-      setArea(delivery.area ?? "");
-      setReference(delivery.reference ?? "");
-      setShowPlace(delivery.location_public);
+      setAddress({
+        area: delivery.area ?? "",
+        reference: delivery.reference ?? "",
+        line: delivery.line ?? "",
+        city: delivery.city ?? "",
+        lat: delivery.location ? String(delivery.location.lat) : "",
+        lng: delivery.location ? String(delivery.location.lng) : "",
+        pickupMode: pickupMode(delivery),
+        publicReference: delivery.pickup_reference ?? "",
+      });
       setPrice(delivery.price === null ? "" : String(delivery.price).replace(".", ","));
       if (!response) return;
       setUseOwn(response.store.use_own);
@@ -122,17 +145,43 @@ export default function StoreDeliveryScreen() {
     void load();
   }, [load]);
 
+  // Adding a WhatsApp in store information should not discard this screen's unsaved address.
+  const needsContact = pickup && address.pickupMode === "whatsapp" && home?.has_whatsapp === false;
+  useFocusEffect(
+    useCallback(() => {
+      if (!needsContact) return;
+      let active = true;
+      void request<HomeDelivery>("/vendor/agestyles/home-delivery")
+        .then((updated) => {
+          if (active && updated.has_whatsapp)
+            setHome((previous) => previous && { ...previous, has_whatsapp: true });
+        })
+        .catch(() => undefined);
+      return () => {
+        active = false;
+      };
+    }, [needsContact, request]),
+  );
+
   const mode = home?.mode ?? "fixed";
   const fixed = mode === "fixed";
   const amount = Number(price.trim().replace(",", "."));
   const problem =
     !pickup && !offered
       ? "Elige al menos una forma de entregar: recogida o domicilio."
-      : pickup && showPlace && !(area.trim() && reference.trim())
-        ? "Pon el municipio o barrio y una referencia, o elige no publicar la ubicación."
-        : fixed && offered && !/^\d{1,4}([.,]\d{1,2})?$/.test(price.trim())
-          ? "Escribe cuánto cobras por la entrega. Pon 0 si es gratis."
-          : "";
+      : pickup && !address.area.trim()
+        ? "Indica el municipio o barrio."
+        : pickup &&
+            address.pickupMode === "exact" &&
+            !(address.line.trim() && address.lat && address.lng && address.reference.trim())
+          ? "Completa la calle, el número, la referencia y el pin."
+          : pickup && address.pickupMode === "approximate" && !address.publicReference.trim()
+            ? "Indica una referencia pública."
+            : pickup && address.pickupMode === "whatsapp" && !home?.has_whatsapp
+              ? "Añade un WhatsApp en Información de la tienda."
+              : fixed && offered && !/^\d{1,4}([.,]\d{1,2})?$/.test(price.trim())
+                ? "Escribe cuánto cobras por la entrega. Pon 0 si es gratis."
+                : "";
   const editable = Boolean(offered && data?.can_edit && data.settings.allow_store_prices);
 
   async function save() {
@@ -149,9 +198,14 @@ export default function StoreDeliveryScreen() {
         await request<HomeDelivery>("/vendor/agestyles/home-delivery", "POST", {
           offered,
           pickup,
-          area,
-          reference,
-          location_public: showPlace,
+          area: address.area,
+          reference: address.reference,
+          line: address.line,
+          city: address.city,
+          location: address.lat && address.lng ? { lat: address.lat, lng: address.lng } : null,
+          location_public: address.pickupMode === "exact",
+          pickup_mode: address.pickupMode,
+          pickup_reference: address.pickupMode === "approximate" ? address.publicReference : null,
           delivery_note: note,
           ...(fixed && offered ? { price: amount } : {}),
         }),
@@ -209,53 +263,19 @@ export default function StoreDeliveryScreen() {
                 onValueChange={setPickup}
               />
             </View>
-            {pickup ? (
-              <>
-                <View style={styles.switchRow}>
-                  <View style={styles.switchText}>
-                    <Text style={styles.label}>Publicar la ubicación</Text>
-                    <Text style={styles.hint}>
-                      {showPlace
-                        ? "El comprador ve dónde recoger antes de comprar."
-                        : "El comprador solo ve tu municipio: dile tú dónde por WhatsApp."}
-                    </Text>
-                  </View>
-                  <AppSwitch
-                    accessibilityLabel="Publicar la ubicación"
-                    value={showPlace}
-                    disabled={!home.can_edit}
-                    onValueChange={setShowPlace}
-                  />
-                </View>
-                <View style={styles.field}>
-                  <Text style={styles.label}>
-                    Municipio o barrio{showPlace ? "" : " (opcional)"}
-                  </Text>
-                  {home.can_edit ? (
-                    <StoreAreaField value={area} onChange={setArea} />
-                  ) : (
-                    <Text style={styles.hint}>{area || "Sin poner"}</Text>
-                  )}
-                </View>
-                <View style={styles.field}>
-                  <Text style={styles.label}>Referencia{showPlace ? "" : " (opcional)"}</Text>
-                  <TextInput
-                    accessibilityLabel="Referencia"
-                    value={reference}
-                    onChangeText={setReference}
-                    editable={home.can_edit}
-                    maxLength={160}
-                    placeholder="Al lado del antiguo DHL"
-                    placeholderTextColor={theme.muted}
-                    style={styles.wide}
-                  />
-                </View>
-                <Link href="/store-info" style={styles.link}>
-                  Poner la calle y el punto en el mapa
-                </Link>
-              </>
+            {pickup && address.pickupMode === "whatsapp" && !home.has_whatsapp ? (
+              <Link href="/store-info" style={styles.link}>
+                Añadir WhatsApp de la tienda
+              </Link>
             ) : null}
           </View>
+          {pickup ? (
+            <StoreAddressFields
+              value={address}
+              editable={home.can_edit && !saving}
+              onChange={(patch) => setAddress((previous) => ({ ...previous, ...patch }))}
+            />
+          ) : null}
         </Section>
       ) : null}
       {home ? (
@@ -317,7 +337,7 @@ export default function StoreDeliveryScreen() {
           <Section icon="info" title="Cómo se calcula en el marketplace">
             <View style={styles.form}>
               <Text style={styles.label}>La entrega se calcula {MODE_NAME[mode]}.</Text>
-              {mode === "distance" && !data.has_location ? (
+              {mode === "distance" && !(pickup ? address.lat && address.lng : data.has_location) ? (
                 <Text accessibilityRole="alert" style={styles.warning}>
                   Tu tienda aún no tiene ubicación en el mapa, así que no se puede calcular la
                   distancia y los compradores no verán la entrega a domicilio.{" "}

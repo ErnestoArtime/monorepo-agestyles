@@ -39,7 +39,9 @@ export function PurchaseFacts({ store }: { store: ProductPageStore }) {
   );
   return (
     <View style={styles.facts}>
-      {receiving ? row("truck", receiving, [cost, store.delivery_note]) : null}
+      {receiving
+        ? row("truck", receiving, [cost, store.delivery_note, store.pickup_note ?? null])
+        : null}
       {row("creditCard", payingLine(store), [])}
     </View>
   );

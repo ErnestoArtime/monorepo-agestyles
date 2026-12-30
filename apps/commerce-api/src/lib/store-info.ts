@@ -163,6 +163,27 @@ export async function requireSalesContact(scope: Scope, sellerId: string) {
     );
 }
 
+/** New editors choose a mode explicitly. Older stores can still edit unrelated information. */
+export function validatePickupMode(info: StoreInfo, mode: unknown) {
+  if (mode === undefined) return;
+  const invalid = (message: string) => {
+    throw new MedusaError(MedusaError.Types.INVALID_DATA, message);
+  };
+  if (mode !== "exact" && mode !== "approximate" && mode !== "whatsapp")
+    invalid("Elige cómo mostrar la ubicación.");
+  if (
+    info.location_public !== (mode === "exact") ||
+    Boolean(info.pickup_reference) !== (mode === "approximate")
+  )
+    invalid("Revisa la modalidad y la referencia pública.");
+  if (!info.fulfillment.pickup) return;
+  if (!info.address.area) invalid("Indica el municipio o barrio.");
+  if (mode === "exact" && !(info.address.line && info.location && info.address.reference))
+    invalid("Escribe la calle, el número y una referencia y marca el punto en el mapa.");
+  if (mode === "whatsapp" && !info.whatsapp)
+    invalid("Añade el WhatsApp de la tienda para coordinar la recogida.");
+}
+
 /** Turns the domain's validation error into a 400 with its Spanish message. */
 export async function parseInfoBody(body: unknown): Promise<StoreInfo> {
   const { parseStoreInfo, StoreInfoError } = await loadRules();
@@ -209,9 +230,14 @@ export async function writeEditedInfo(
 ): Promise<StoreInfo> {
   const parsed = await parseInfoBody(body);
   const current = await readSellerInfo(scope, sellerId);
-  const sent = body as { fulfillment?: unknown; location_public?: unknown };
+  const sent = body as { fulfillment?: unknown; location_public?: unknown; pickup_mode?: unknown };
   const info = {
     ...parsed,
+    pickup_reference:
+      sent.pickup_mode === undefined &&
+      !(sent.location_public === undefined ? current.location_public : parsed.location_public)
+        ? current.pickup_reference
+        : parsed.pickup_reference,
     // Apps from before AG-178 do not send the choice: saving from one must not publish the place.
     location_public:
       sent.location_public === undefined ? current.location_public : parsed.location_public,
@@ -220,6 +246,17 @@ export async function writeEditedInfo(
       ...(sent.fulfillment ? { delivery_note: parsed.fulfillment.delivery_note } : {}),
     },
   };
+  // Editing hours or a contact must not force a legacy shop to complete its pickup details.
+  const changedPlace =
+    current.location_public !== info.location_public ||
+    (current.pickup_reference ?? null) !== (info.pickup_reference ?? null) ||
+    current.address.area !== info.address.area ||
+    current.address.line !== info.address.line ||
+    current.address.reference !== info.address.reference ||
+    current.location?.lat !== info.location?.lat ||
+    current.location?.lng !== info.location?.lng;
+  if (changedPlace || (current.whatsapp && !info.whatsapp && sent.pickup_mode === "whatsapp"))
+    validatePickupMode(info, sent.pickup_mode);
   // A store that already had no place is not stopped from changing its phone.
   if (info.fulfillment.pickup && hasPickupPlace(current) && !hasPickupPlace(info))
     throw new MedusaError(MedusaError.Types.INVALID_DATA, NO_PLACE);
@@ -273,5 +310,10 @@ export async function readPublicInfo(
     withLegacyWhatsapp(readStoreInfo(seller.metadata?.[KEY]), seller.metadata),
     await storeFulfillment(scope, seller.id),
   );
+  // Project only the explicitly public landmark, even if a legacy record still has a street.
+  if (!info.location_public) {
+    info.location = null;
+    info.address = { ...info.address, line: null, reference: info.pickup_reference ?? null };
+  }
   return hasStoreInfo(info) ? { seller_id: seller.id, info } : null;
 }

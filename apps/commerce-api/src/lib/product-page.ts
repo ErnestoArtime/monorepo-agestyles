@@ -51,6 +51,14 @@ export async function productPage(scope: Pick<MedusaContainer, "resolve">, produ
           delivery_note: delivery.delivery_note,
           pickup: delivery.pickup,
           pickup_area: delivery.pickup ? delivery.area : null,
+          pickup_note:
+            delivery.pickup && !delivery.location_public
+              ? delivery.pickup_reference
+                ? `Referencia aproximada · ${delivery.pickup_reference}`
+                : delivery.has_whatsapp
+                  ? "Coordina la recogida por WhatsApp"
+                  : "Coordina la recogida con la tienda"
+              : null,
           pays,
           size_guides: readSizeGuides(metadata?.[SIZE_GUIDES_KEY]),
         };

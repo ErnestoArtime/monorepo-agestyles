@@ -12,6 +12,7 @@ export type ProductPageStore = {
   delivery_note: string | null;
   pickup: boolean;
   pickup_area: string | null;
+  pickup_note?: string | null;
   pays: { cash: boolean; transfer: boolean };
   size_guides: SizeGuide[];
 };

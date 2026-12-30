@@ -1,7 +1,7 @@
 import { explainError } from "@agestyles/api-client/error-cause";
 import { HAVANA_MUNICIPALITIES, HAVANA_PROVINCE } from "@agestyles/api-client/havana";
 import { inHavana, lookupPlaces, placeAddress, type Place } from "@agestyles/api-client/places";
-import { AppSwitch, Button, MapPicker, useToast } from "@agestyles/ui-native";
+import { Button, MapPicker, useToast } from "@agestyles/ui-native";
 import { useEffect, useRef, useState } from "react";
 import { Linking, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import { buyerSdk } from "../context/buyer-actor";
@@ -17,8 +17,32 @@ export type StoreAddress = {
   lat: string;
   lng: string;
   /** Whether buyers see the exact place or only the municipality. */
-  locationPublic: boolean;
+  pickupMode: "exact" | "approximate" | "whatsapp";
+  publicReference: string;
 };
+export function pickupMode(info: {
+  location_public: boolean;
+  pickup_reference?: string | null;
+}): StoreAddress["pickupMode"] {
+  return info.location_public !== false
+    ? "exact"
+    : info.pickup_reference
+      ? "approximate"
+      : "whatsapp";
+}
+const choices = [
+  ["exact", "Ubicación exacta", "Se publican la calle, la referencia y el punto en el mapa."],
+  [
+    "approximate",
+    "Ubicación aproximada",
+    "Se muestran la zona y una referencia pública. La calle y el pin quedan privados.",
+  ],
+  [
+    "whatsapp",
+    "Coordinar por WhatsApp",
+    "Solo se muestra la zona. Acuerda el punto de recogida con el comprador.",
+  ],
+] as const;
 type Suggestion = { line: string; area: string };
 
 /**
@@ -38,6 +62,9 @@ export function StoreAddressFields({
   const theme = useBusinessTheme();
   const styles = createStyles(theme);
   const toast = useToast();
+  const [privateOpen, setPrivateOpen] = useState(false);
+  const exact = value.pickupMode === "exact";
+  const details = exact || privateOpen;
   const [places, setPlaces] = useState<Place[]>([]);
   const [hint, setHint] = useState("");
   const [suggestion, setSuggestion] = useState<Suggestion | null>(null);
@@ -107,14 +134,24 @@ export function StoreAddressFields({
       const next = { line: found.line, area: found.area as string };
       const { line, area } = latest.current;
       const auto = filled.current;
-      const untouched =
-        (!line.trim() && !area.trim()) || (!!auto && line === auto.line && area === auto.area);
-      if (untouched) {
-        fill(next);
-        setHint("Dirección tomada del mapa. Añade el número si falta.");
-      } else {
+      // Fill each part independently. A house number or a manually named barrio stays intact.
+      const fillArea = !area.trim() || area === auto?.area;
+      const fillLine = !!next.line && (!line.trim() || line === auto?.line);
+      const patch = {
+        ...(fillArea ? { area: next.area } : {}),
+        ...(fillLine ? { line: next.line } : {}),
+        city: latest.current.city.trim() || HAVANA_PROVINCE,
+      };
+      onChange(patch);
+      filled.current = { area: fillArea ? next.area : "", line: fillLine ? next.line : "" };
+      if (
+        (!fillArea && next.area !== area.trim()) ||
+        (!fillLine && next.line && next.line !== line.trim())
+      ) {
         setHint("");
-        if (next.line !== line.trim() || next.area !== area.trim()) setSuggestion(next);
+        setSuggestion(next);
+      } else {
+        setHint("Municipio tomado del mapa. Revisa la calle y el número.");
       }
     } catch (cause) {
       if (!request.signal.aborted)
@@ -156,46 +193,39 @@ export function StoreAddressFields({
 
   return (
     <View style={styles.block}>
-      <View style={styles.field}>
-        <Text style={styles.label}>Calle y número</Text>
-        <TextInput
-          value={value.line}
-          onChangeText={(line) => {
-            onChange({ line });
-            setSuggestion(null);
-            setTyped(line);
-          }}
-          editable={editable}
-          maxLength={120}
-          placeholder="Calle 26 #102A e/ 1ra y 3ra"
-          placeholderTextColor={theme.muted}
-          accessibilityLabel="Calle y número"
-          style={input}
-        />
-        {places.length ? (
-          <View style={styles.list} accessibilityLabel="Direcciones encontradas">
-            {places.map((place, index) => {
-              const { line, area } = placeAddress(place);
-              return (
-                <Pressable
-                  key={`${place.lat}:${place.lng}:${index}`}
-                  onPress={() => choose(place)}
-                  accessibilityRole="button"
-                  accessibilityLabel={`Usar ${line || area}, ${area}`}
-                  style={({ pressed }) => [
-                    styles.option,
-                    index > 0 && styles.divider,
-                    pressed && styles.disabled,
-                  ]}
-                >
-                  <Text style={styles.text}>{line || area}</Text>
-                  <Text style={styles.hint}>{area}</Text>
-                </Pressable>
-              );
-            })}
-          </View>
-        ) : null}
-      </View>
+      <Text style={styles.label}>¿Qué verá el comprador?</Text>
+      {choices.map(([mode, label, detail]) => {
+        const active = mode === value.pickupMode;
+        if (!editable && !active) return null;
+        return (
+          <Pressable
+            key={mode}
+            accessibilityRole="radio"
+            accessibilityLabel={label}
+            accessibilityState={{ checked: active, disabled: !editable }}
+            disabled={!editable}
+            onPress={() => {
+              setPrivateOpen(false);
+              onChange({ pickupMode: mode });
+            }}
+            style={[
+              styles.choice,
+              {
+                borderColor: active ? theme.action : theme.border,
+                backgroundColor: active ? theme.quietSurface : theme.surface,
+              },
+            ]}
+          >
+            <View style={[styles.dot, { borderColor: active ? theme.action : theme.muted }]}>
+              {active ? <View style={[styles.center, { backgroundColor: theme.action }]} /> : null}
+            </View>
+            <View style={styles.column}>
+              <Text style={styles.label}>{label}</Text>
+              {active ? <Text style={styles.hint}>{detail}</Text> : null}
+            </View>
+          </Pressable>
+        );
+      })}
       <View style={styles.columns}>
         <View style={[styles.field, styles.half]}>
           <Text style={styles.label}>Municipio o barrio</Text>
@@ -205,125 +235,200 @@ export function StoreAddressFields({
             editable={editable}
           />
         </View>
-        <View style={[styles.field, styles.half]}>
-          <Text style={styles.label}>Provincia o ciudad</Text>
+        {details ? (
+          <View style={[styles.field, styles.half]}>
+            <Text style={styles.label}>Provincia o ciudad</Text>
+            <TextInput
+              value={value.city}
+              onChangeText={(city) => onChange({ city })}
+              editable={editable}
+              maxLength={80}
+              placeholder={HAVANA_PROVINCE}
+              placeholderTextColor={theme.muted}
+              accessibilityLabel="Provincia o ciudad"
+              style={input}
+            />
+          </View>
+        ) : null}
+      </View>
+      {value.pickupMode === "approximate" ? (
+        <View style={styles.field}>
+          <Text style={styles.label}>Referencia pública</Text>
           <TextInput
-            value={value.city}
-            onChangeText={(city) => onChange({ city })}
+            value={value.publicReference}
+            onChangeText={(publicReference) => onChange({ publicReference })}
             editable={editable}
-            maxLength={80}
-            placeholder={HAVANA_PROVINCE}
+            maxLength={160}
+            placeholder="Ej. Frente al parque"
             placeholderTextColor={theme.muted}
-            accessibilityLabel="Provincia o ciudad"
+            accessibilityLabel="Referencia pública"
             style={input}
           />
+          <Text style={styles.hint}>Evita incluir tu calle, número o apartamento.</Text>
         </View>
-      </View>
-      <Text style={styles.hint}>
-        Con el municipio apareces cuando los compradores buscan tiendas por zona.
-      </Text>
-      <View style={styles.field}>
-        <Text style={styles.label}>Referencia</Text>
-        <TextInput
-          value={value.reference}
-          onChangeText={(reference) => onChange({ reference })}
-          editable={editable}
-          maxLength={160}
-          placeholder="Al lado del antiguo DHL"
-          placeholderTextColor={theme.muted}
-          accessibilityLabel="Referencia"
-          style={input}
-        />
-      </View>
-
-      {editable ? (
+      ) : null}
+      {!exact && editable ? (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityState={{ expanded: privateOpen }}
+          style={styles.action}
+          onPress={() => setPrivateOpen((v) => !v)}
+        >
+          <Text style={styles.link}>
+            {privateOpen ? "Ocultar dirección privada" : "Dirección privada y mapa"}
+          </Text>
+          <Text style={styles.hint}>
+            El pin privado sirve para calcular la entrega por distancia.
+          </Text>
+        </Pressable>
+      ) : null}
+      {details ? (
         <>
-          <Text style={styles.label}>Punto en el mapa</Text>
-          <Text style={styles.hint}>Toca el mapa y rellenamos la dirección por ti.</Text>
-          <Button
-            title="Usar mi ubicación actual"
-            icon="mapPin"
-            variant="secondary"
-            onPress={() => void locate()}
-          />
-          <MapPicker
-            scheme={theme.scheme}
-            value={point}
-            onChange={(next) => void mark(next)}
-            showSearch={false}
-          />
-          {hint ? (
-            <Text accessibilityLiveRegion="polite" style={styles.hint}>
-              {hint}
-            </Text>
-          ) : null}
-          {suggestion ? (
-            <View style={styles.suggestion} accessibilityLiveRegion="polite">
-              <Text style={styles.hint}>El punto está en:</Text>
-              <Text style={styles.text}>
-                {[suggestion.line, suggestion.area].filter(Boolean).join(", ")}
-              </Text>
-              <View style={styles.actions}>
+          <View style={styles.field}>
+            <Text style={styles.label}>Calle y número</Text>
+            <TextInput
+              value={value.line}
+              onChangeText={(line) => {
+                onChange({ line });
+                setSuggestion(null);
+                setTyped(line);
+              }}
+              editable={editable}
+              maxLength={120}
+              placeholder="Calle 26 #102A e/ 1ra y 3ra"
+              placeholderTextColor={theme.muted}
+              accessibilityLabel="Calle y número"
+              style={input}
+            />
+            {places.length ? (
+              <View style={styles.list} accessibilityLabel="Direcciones encontradas">
+                {places.map((place, index) => {
+                  const { line, area } = placeAddress(place);
+                  return (
+                    <Pressable
+                      key={`${place.lat}:${place.lng}:${index}`}
+                      onPress={() => choose(place)}
+                      accessibilityRole="button"
+                      accessibilityLabel={`Usar ${line || area}, ${area}`}
+                      style={({ pressed }) => [
+                        styles.option,
+                        index > 0 && styles.divider,
+                        pressed && styles.disabled,
+                      ]}
+                    >
+                      <Text style={styles.text}>{line || area}</Text>
+                      <Text style={styles.hint}>{area}</Text>
+                    </Pressable>
+                  );
+                })}
+              </View>
+            ) : null}
+          </View>
+          <View style={styles.field}>
+            <Text style={styles.label}>{exact ? "Referencia" : "Referencia privada"}</Text>
+            <TextInput
+              value={value.reference}
+              onChangeText={(reference) => onChange({ reference })}
+              editable={editable}
+              maxLength={160}
+              placeholder="Al lado del antiguo DHL"
+              placeholderTextColor={theme.muted}
+              accessibilityLabel={exact ? "Referencia" : "Referencia privada"}
+              style={input}
+            />
+          </View>
+
+          {editable ? (
+            <>
+              <Text style={styles.label}>Punto en el mapa</Text>
+              <Text style={styles.hint}>Toca el mapa y rellenamos la dirección por ti.</Text>
+              <Button
+                title="Usar mi ubicación actual"
+                icon="mapPin"
+                variant="secondary"
+                onPress={() => void locate()}
+              />
+              <MapPicker
+                scheme={theme.scheme}
+                value={point}
+                onChange={(next) => void mark(next)}
+                showSearch={false}
+              />
+              {hint ? (
+                <Text accessibilityLiveRegion="polite" style={styles.hint}>
+                  {hint}
+                </Text>
+              ) : null}
+              {suggestion ? (
+                <View style={styles.suggestion} accessibilityLiveRegion="polite">
+                  <Text style={styles.hint}>El punto está en:</Text>
+                  <Text style={styles.text}>
+                    {[suggestion.line, suggestion.area].filter(Boolean).join(", ")}
+                  </Text>
+                  <View style={styles.actions}>
+                    <Pressable
+                      onPress={() => {
+                        // Keeps the written street when the map only knows the municipality.
+                        fill({ ...suggestion, line: suggestion.line || latest.current.line });
+                        setHint("Dirección tomada del mapa. Añade el número si falta.");
+                      }}
+                      accessibilityRole="button"
+                      style={styles.action}
+                    >
+                      <Text style={styles.link}>Usar esta dirección</Text>
+                    </Pressable>
+                    <Pressable
+                      onPress={() => setSuggestion(null)}
+                      accessibilityRole="button"
+                      style={styles.action}
+                    >
+                      <Text style={styles.hint}>Dejar la mía</Text>
+                    </Pressable>
+                  </View>
+                </View>
+              ) : null}
+              {point ? (
                 <Pressable
                   onPress={() => {
-                    // Keeps the written street when the map only knows the municipality.
-                    fill({ ...suggestion, line: suggestion.line || latest.current.line });
-                    setHint("Dirección tomada del mapa. Añade el número si falta.");
+                    reverse.current?.abort();
+                    setHint("");
+                    setSuggestion(null);
+                    onChange({ lat: "", lng: "" });
                   }}
                   accessibilityRole="button"
                   style={styles.action}
                 >
-                  <Text style={styles.link}>Usar esta dirección</Text>
+                  <Text style={styles.link}>Quitar el punto del mapa</Text>
                 </Pressable>
-                <Pressable
-                  onPress={() => setSuggestion(null)}
-                  accessibilityRole="button"
-                  style={styles.action}
-                >
-                  <Text style={styles.hint}>Dejar la mía</Text>
-                </Pressable>
-              </View>
-            </View>
-          ) : null}
-          {point ? (
-            <Pressable
-              onPress={() => {
-                reverse.current?.abort();
-                setHint("");
-                setSuggestion(null);
-                onChange({ lat: "", lng: "" });
-              }}
-              accessibilityRole="button"
-              style={styles.action}
-            >
-              <Text style={styles.link}>Quitar el punto del mapa</Text>
-            </Pressable>
+              ) : null}
+            </>
           ) : null}
         </>
       ) : null}
-
-      <View style={styles.privacy}>
-        <View style={styles.column}>
-          <Text style={styles.label}>Mostrar la ubicación exacta a los clientes</Text>
-          <Text style={styles.hint}>
-            {value.locationPublic
-              ? "Ven tu dirección, el botón «Cómo llegar» y a qué distancia estás."
-              : "Solo ven tu municipio. La dirección y el punto quedan guardados para tu equipo y para calcular la entrega."}
-          </Text>
-        </View>
-        <AppSwitch
-          value={value.locationPublic}
-          onValueChange={(locationPublic) => onChange({ locationPublic })}
-          disabled={!editable}
-          accessibilityLabel="Mostrar la ubicación exacta a los clientes"
-        />
-      </View>
     </View>
   );
 }
 
 const createStyles = (theme: ReturnType<typeof useBusinessTheme>) =>
   StyleSheet.create({
+    choice: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 10,
+      padding: 12,
+      minHeight: 48,
+      borderWidth: 1,
+      borderRadius: 12,
+    },
+    dot: {
+      width: 20,
+      height: 20,
+      borderRadius: 10,
+      borderWidth: 2,
+      alignItems: "center",
+      justifyContent: "center",
+    },
+    center: { width: 10, height: 10, borderRadius: 5 },
     block: { padding: 14, gap: 12 },
     field: { gap: 6 },
     label: { color: theme.text, fontSize: 14, fontWeight: "600" },
@@ -347,12 +452,4 @@ const createStyles = (theme: ReturnType<typeof useBusinessTheme>) =>
     actions: { flexDirection: "row", flexWrap: "wrap", columnGap: 20 },
     action: { minHeight: 44, justifyContent: "center", alignSelf: "flex-start" },
     link: { color: theme.action, fontSize: 14, fontWeight: "600" },
-    privacy: {
-      flexDirection: "row",
-      alignItems: "center",
-      gap: 12,
-      paddingTop: 12,
-      borderTopWidth: StyleSheet.hairlineWidth,
-      borderTopColor: theme.border,
-    },
   });

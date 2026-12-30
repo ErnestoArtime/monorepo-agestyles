@@ -1,8 +1,7 @@
 import { MedusaError } from "@medusajs/framework/utils";
 
 const MAX_PRICE = 1000;
-export const NO_PLACE =
-  "Para ofrecer recogida, pon el municipio y una referencia, o elige no publicar la ubicación.";
+export const NO_PLACE = "Indica el municipio o barrio y una referencia para la recogida.";
 
 const text = (value: unknown, max: number, label: string) => {
   if (value !== undefined && value !== null && typeof value !== "string")
@@ -29,13 +28,23 @@ export function parsePickup(body: unknown, offered: boolean) {
   if (typeof input.pickup !== "boolean") return invalid("Indica si se puede recoger en tu tienda.");
   if (!input.pickup && !offered)
     return invalid("Elige al menos una forma de entregar: recogida o domicilio.");
+  const mode = input.pickup_mode;
+  if (mode !== undefined && mode !== "exact" && mode !== "approximate" && mode !== "whatsapp")
+    return invalid("Elige cómo mostrar la ubicación.");
   const place = {
+    pickup_mode: mode,
+    pickup_reference:
+      mode === "approximate" ? text(input.pickup_reference, 160, "La referencia pública") : null,
     pickup: input.pickup,
-    location_public: input.location_public !== false,
+    location_public: mode === undefined ? input.location_public !== false : mode === "exact",
     area: text(input.area, 80, "El municipio o barrio"),
     reference: text(input.reference, 160, "La referencia"),
     delivery_note: text(input.delivery_note, 160, "La nota de envío"),
   };
+  if (place.pickup && mode !== undefined && !place.area)
+    return invalid("Indica el municipio o barrio.");
+  if (place.pickup && mode === "approximate" && !place.pickup_reference)
+    return invalid("Escribe una referencia pública sin la dirección exacta.");
   if (place.pickup && place.location_public && !(place.area && place.reference))
     return invalid(NO_PLACE);
   return place;

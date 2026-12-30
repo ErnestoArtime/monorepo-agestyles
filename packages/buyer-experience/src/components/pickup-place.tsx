@@ -40,6 +40,7 @@ export function PickupPlace({
   if (info === undefined)
     return <Text style={{ color: color.muted }}>Buscando la dirección de la tienda…</Text>;
   const shown = info && info.location_public !== false ? info : null;
+  const landmark = !shown ? info?.pickup_reference : null;
   const { line, reference, area } = info?.address ?? {};
   const place = shown && (line || reference) ? addressLine(shown) : null;
   const map = shown && place ? mapsHref(shown) : null;
@@ -63,7 +64,16 @@ export function PickupPlace({
         <Text style={[styles.strong, { color: color.text }]}>
           {name ? `Lo recoges en ${name}` : "Lo recoges aquí"}
         </Text>
-        {place ? (
+        {landmark ? (
+          <>
+            <Text selectable style={{ color: color.text }}>
+              {[area, landmark].filter(Boolean).join(" · ")}
+            </Text>
+            <Text style={{ color: color.muted }}>
+              Ubicación aproximada. Confirma el punto con la tienda.
+            </Text>
+          </>
+        ) : place ? (
           <>
             <Text selectable style={{ color: color.text }}>
               {place}
@@ -89,7 +99,9 @@ export function PickupPlace({
           </Text>
         ) : null}
         {map ? link("Cómo llegar", map) : null}
-        {!place && contact && whatsapp ? link("Preguntar dónde", whatsappHref(whatsapp)) : null}
+        {!place && whatsapp && (contact || !landmark)
+          ? link("Coordinar por WhatsApp", whatsappHref(whatsapp))
+          : null}
       </View>
     </View>
   );

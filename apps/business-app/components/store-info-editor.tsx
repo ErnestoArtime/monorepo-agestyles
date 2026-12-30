@@ -17,7 +17,7 @@ import { Link, type Href } from "expo-router";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { StyleSheet, Text, TextInput, View, type KeyboardTypeOptions } from "react-native";
 import { OperationList, Section } from "./operation-list";
-import { StoreAddressFields } from "./store-address-fields";
+import { StoreAddressFields, pickupMode, type StoreAddress } from "./store-address-fields";
 import { useBusinessTheme, type BusinessTheme } from "../hooks/use-business-theme";
 import { useResponsive } from "../hooks/use-responsive";
 import { serverMessage } from "../lib/admin";
@@ -39,17 +39,10 @@ export type StoreInfoEditorProps = {
   paymentHref?: Href;
 };
 
-type Draft = {
+type Draft = StoreAddress & {
   phones: string[];
   whatsapp: string;
   email: string;
-  line: string;
-  area: string;
-  city: string;
-  reference: string;
-  lat: string;
-  lng: string;
-  locationPublic: boolean;
   publishHours: boolean;
   hours: DayHours[];
   socials: Record<SocialKey, string>;
@@ -65,7 +58,8 @@ const toDraft = (info: StoreInfo): Draft => ({
   reference: info.address.reference ?? "",
   lat: info.location ? String(info.location.lat) : "",
   lng: info.location ? String(info.location.lng) : "",
-  locationPublic: info.location_public !== false,
+  pickupMode: pickupMode(info),
+  publicReference: info.pickup_reference ?? "",
   publishHours: info.hours !== null,
   hours: info.hours ?? defaultHours(),
   socials: Object.fromEntries(
@@ -85,7 +79,9 @@ const toPayload = (draft: Draft, timezone: string) => ({
     reference: draft.reference,
   },
   location: draft.lat.trim() || draft.lng.trim() ? { lat: draft.lat, lng: draft.lng } : null,
-  location_public: draft.locationPublic,
+  location_public: draft.pickupMode === "exact",
+  pickup_mode: draft.pickupMode,
+  pickup_reference: draft.pickupMode === "approximate" ? draft.publicReference : null,
   hours: draft.publishHours ? draft.hours : null,
   timezone,
   socials: draft.socials,

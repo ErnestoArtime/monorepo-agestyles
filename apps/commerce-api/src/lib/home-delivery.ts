@@ -5,7 +5,13 @@ import { createSellerShippingOptionsWorkflow } from "@mercurjs/core/workflows";
 import { DELIVERY_PROVIDER, isHomeDelivery, readDeliverySettings } from "./delivery";
 import { parseHomeDelivery, parsePickup } from "./home-delivery-rules";
 import { isPickup, isShown, VISIBLE, type ShippingRule } from "./store-fulfillment";
-import { hasPickupPlace, readSellerInfo, writeSellerInfo } from "./store-info";
+import {
+  hasPickupPlace,
+  parseInfoBody,
+  readSellerInfo,
+  validatePickupMode,
+  writeSellerInfo,
+} from "./store-info";
 import {
   alreadyLinked,
   CURRENCY,
@@ -121,6 +127,11 @@ export async function readHomeDelivery(scope: Scope, sellerId: string) {
     area: info.address.area,
     reference: info.address.reference,
     location_public: info.location_public,
+    pickup_reference: info.pickup_reference ?? null,
+    has_whatsapp: Boolean(info.whatsapp),
+    line: info.address.line,
+    city: info.address.city,
+    location: info.location,
     price: mode === "fixed" && amount !== undefined ? Number(amount) : null,
     // «Solo recogida» is also an answer, once the buyer knows where (AG-257).
     decided: pickup ? placed : offered,
@@ -146,6 +157,30 @@ export async function writeHomeDelivery(scope: Scope, sellerId: string, body: un
           MedusaError.Types.NOT_ALLOWED,
           "Tu tienda no tiene preparada la recogida. Escribe a AgeStyles.",
         );
+      const info = await readSellerInfo(scope, sellerId);
+      const input = body as Record<string, unknown>;
+      const next = place?.pickup
+        ? {
+            ...info,
+            location_public: place.location_public,
+            pickup_reference:
+              place.pickup_mode === undefined && !place.location_public
+                ? info.pickup_reference
+                : place.pickup_reference,
+            address: { ...info.address, area: place.area, reference: place.reference },
+            fulfillment: { ...info.fulfillment, pickup: true },
+          }
+        : info;
+      if (place?.pickup && place.pickup_mode !== undefined) {
+        const updated = await parseInfoBody({
+          address: { line: input.line, city: input.city },
+          location: input.location,
+        });
+        if ("line" in input) next.address.line = updated.address.line;
+        if ("city" in input) next.address.city = updated.address.city;
+        if ("location" in input) next.location = updated.location;
+        validatePickupMode(next, place.pickup_mode);
+      }
       const graph = graphOf(scope);
       const { data: regions } = await graph.graph({ entity: "region", fields: ["id"] });
       const prices =
@@ -205,15 +240,8 @@ export async function writeHomeDelivery(scope: Scope, sellerId: string, body: un
           });
       }
       // «Información de la tienda» keeps the same: it is what a store without options shows.
-      const info = await readSellerInfo(scope, sellerId);
       await writeSellerInfo(scope, sellerId, {
-        ...info,
-        ...(place?.pickup
-          ? {
-              location_public: place.location_public,
-              address: { ...info.address, area: place.area, reference: place.reference },
-            }
-          : {}),
+        ...next,
         fulfillment: {
           delivery: offered,
           pickup: pickup ?? info.fulfillment.pickup,

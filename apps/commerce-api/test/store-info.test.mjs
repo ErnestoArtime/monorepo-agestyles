@@ -9,6 +9,7 @@ const {
   readPublicInfo,
   readSellerInfo,
   storedStoreInfo,
+  validatePickupMode,
 } = await import("../src/lib/store-info.ts");
 
 const info = {
@@ -130,4 +131,38 @@ test("a store that shows its place keeps it readable, as before", async () => {
   const own = await parseInfoBody({ ...info, location: { lat: 23.1, lng: -82.3 } });
   assert.equal(own.location_public, true);
   assert.equal(storedStoreInfo("sel_ABC", own), own);
+});
+
+test("pickup modes isolate private directions from the public landmark", async () => {
+  process.env.JWT_SECRET = "secreto-de-prueba";
+  const own = await parseInfoBody({
+    ...info,
+    location_public: false,
+    pickup_reference: " Frente al parque ",
+    address: { ...info.address, reference: "Puerta 33" },
+    location: { lat: 23.144444, lng: -82.386549 },
+  });
+  validatePickupMode(own, "approximate");
+  const stored = storedStoreInfo("sel_ABC", own);
+  const scope = scopeWith([seller({ metadata: { agestyles_info: stored } })]);
+  const seen = (await readPublicInfo(scope, { sellerId: "sel_ABC" })).info;
+  assert.equal(seen.address.reference, "Frente al parque");
+  assert.equal(seen.location, null);
+  assert.doesNotMatch(JSON.stringify([seen, stored]), /Calle 26|Puerta 33|23\.144|82\.386/);
+  assert.deepEqual(await fullStoreInfo("sel_ABC", stored), own);
+  const hidden = { ...own, pickup_reference: null, whatsapp: null };
+  assert.throws(() => validatePickupMode(hidden, "whatsapp"), /WhatsApp/);
+  const contact = { ...hidden, whatsapp: "+5352497039" };
+  validatePickupMode(contact, "whatsapp");
+  const privateScope = scopeWith([
+    seller({ metadata: { agestyles_info: storedStoreInfo("sel_ABC", contact) } }),
+  ]);
+  const visible = (await readPublicInfo(privateScope, { sellerId: "sel_ABC" })).info;
+  assert.equal(visible.address.reference, null);
+  assert.equal(visible.location, null);
+  assert.equal(visible.address.area, "Miramar");
+  const exact = { ...hidden, location_public: true };
+  validatePickupMode(exact, "exact");
+  assert.throws(() => validatePickupMode({ ...exact, location: null }, "exact"), /mapa/);
+  assert.throws(() => validatePickupMode(own, "exact"), /modalidad/);
 });

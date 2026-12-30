@@ -170,6 +170,15 @@ export function StoreInfoPanel({ sellerId }: { sellerId: string }) {
                     "mapPin",
                     <>
                       <Text style={styles.strong}>{address}</Text>
+                      {!info.location_public && info.fulfillment.pickup ? (
+                        <Text style={styles.muted}>
+                          {info.pickup_reference
+                            ? "Ubicación aproximada"
+                            : info.whatsapp
+                              ? "Coordina la recogida por WhatsApp"
+                              : "Coordina la recogida con la tienda"}
+                        </Text>
+                      ) : null}
                       {info.address.reference ? (
                         <Text style={styles.muted}>{info.address.reference}</Text>
                       ) : null}
