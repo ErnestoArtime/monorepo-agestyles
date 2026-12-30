@@ -38,6 +38,7 @@ Estados: `pendiente` · `en curso` · `bloqueada` · `hecha · revisión pendien
 
 | ID | Tarea | Responsable | Estado | Siguiente paso |
 |---|---|---|---|---|
+| AG-272 | Negocio · dar tallas a un producto creado sin ellas (con ninguna o una sola variante) | claude | en curso (30 dic 2026 UTC) | `products/[id]/changes`, `variant-size-list.ts`, workflow nuevo y «Añadir variante» en `product-sheet.tsx`. Sin migraciones. |
 | AG-271 | «Sugerir con IA» en borradores sin precio guardado: el servidor los daba por no encontrados | claude | hecha · revisión pendiente (30 dic 2026 UTC) | Fallo visto por Ernesto; afecta a 20 borradores de la tienda oficial. Solo API (`product-ownership.ts` y `ai-studio/specifications`), sin migraciones. Sin desplegar: falta la autorización de Ernesto. **Codex:** si la da antes de que termines AG-270, puede ir en la misma imagen. |
 | AG-270 | Publicar AG-261 a AG-266 y AG-269 | codex | en curso (2026-12-30 06:49 UTC) | API, ambas webs y OTA. Autorizado por Ernesto. |
 | AG-269 | Pulsación larga, tallas ordenadas y accesos compactos en Resumen | codex | hecha · revisión pendiente | f0049216 · 138 pruebas, tipos Negocio y UI, ESLint, Chromium táctil. Pendientes CI y Android físico. Sin desplegar. |
