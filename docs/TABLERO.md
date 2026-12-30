@@ -38,6 +38,7 @@ Estados: `pendiente` · `en curso` · `bloqueada` · `hecha · revisión pendien
 
 | ID | Tarea | Responsable | Estado | Siguiente paso |
 |---|---|---|---|---|
+| AG-274 | Publicar AG-271, AG-272 y AG-273 | claude | en curso (30 dic 2026 UTC) | API, ambas webs y OTA desde `e90ef35e`. Autorizado por Ernesto. **Codex:** no despliegues hasta que cierre. |
 | AG-273 | Tienda · flechas de las fotos en las tarjetas solo con ratón; en el móvil bastan los puntos | claude | hecha · revisión pendiente (30 dic 2026 UTC) | `product-card-gallery.tsx`. Chromium táctil y de escritorio. Sin desplegar. |
 | AG-272 | Negocio · dar tallas a un producto creado sin ellas (con ninguna o una sola variante) | claude | hecha · revisión pendiente (30 dic 2026 UTC) | `products/[id]/changes`, workflow `give-sizes`, `sizePlan` y «Añadir variante». Sin migraciones. Probada en copia de producción: API, vuelta atrás ante un fallo y pantallas. Sin desplegar; publicar la API antes que Negocio. |
 | AG-271 | «Sugerir con IA» en borradores sin precio guardado: el servidor los daba por no encontrados | claude | hecha · revisión pendiente (30 dic 2026 UTC) | Fallo visto por Ernesto; afecta a 20 borradores de la tienda oficial. Solo API (`product-ownership.ts` y `ai-studio/specifications`), sin migraciones. Sin desplegar: falta la autorización de Ernesto. **Codex:** si la da antes de que termines AG-270, puede ir en la misma imagen. |
