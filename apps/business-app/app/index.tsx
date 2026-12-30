@@ -1,5 +1,5 @@
 import { StoreAvatar } from "../components/store-avatar";
-import { errorCause, explainError } from "@agestyles/api-client/error-cause";
+import { apiMessage, errorCause, explainError } from "@agestyles/api-client/error-cause";
 import { Button, useAndroidTracking } from "@agestyles/ui-native";
 import { AndroidAppLink } from "@agestyles/buyer-experience/components/android-app-link";
 import { Link, useRouter } from "expo-router";
@@ -21,6 +21,8 @@ import { PasswordInput } from "../components/password-input";
 import { useAdmin } from "../context/admin-context";
 import { isStoreBlocked, Seller, useBusiness } from "../context/business-context";
 import { useBusinessTheme } from "../hooks/use-business-theme";
+
+const httpStatus = (cause: unknown) => (cause as { status?: number } | null)?.status;
 
 export default function EntryScreen() {
   const theme = useBusinessTheme();
@@ -87,7 +89,9 @@ export default function EntryScreen() {
             ? ""
             : errorCause(cause) === "session"
               ? "El correo y la contraseña no coinciden."
-              : explainError(cause, "No se pudo entrar. Revisa tus datos e inténtalo de nuevo."),
+              : // A blocked account reads why (AG-253).
+                ((httpStatus(cause) === 403 ? apiMessage(cause) : null) ??
+                explainError(cause, "No se pudo entrar. Revisa tus datos e inténtalo de nuevo.")),
       );
     }
   }
@@ -176,8 +180,12 @@ export default function EntryScreen() {
         sellers.map((item) => (
           <Pressable
             key={item.id}
-            disabled={loading || isStoreBlocked(item)}
-            onPress={() => void onSelect(item)}
+            disabled={loading || item.status === "terminated"}
+            onPress={() =>
+              item.status === "suspended"
+                ? router.push(`/closing-orders?tienda=${encodeURIComponent(item.id)}`)
+                : void onSelect(item)
+            }
             style={({ pressed }) => [styles.seller, pressed && styles.pressed]}
             accessibilityRole="button"
           >
@@ -190,18 +198,19 @@ export default function EntryScreen() {
               {isStoreBlocked(item) ? (
                 <Text style={styles.error}>
                   {item.status === "suspended"
-                    ? "AgeStyles ha suspendido esta tienda y no se puede abrir."
+                    ? "AgeStyles ha suspendido esta tienda: no vende nada nuevo."
                     : "AgeStyles ha cerrado esta tienda."}
                   {item.status_reason
                     ? ` Motivo: ${item.status_reason.trim().replace(/\.$/, "")}.`
                     : ""}{" "}
                   Escribe a la administración para resolverlo.
+                  {item.status === "suspended" ? " Toca aquí para terminar tus pedidos." : ""}
                 </Text>
               ) : item.status === "pending_approval" ? (
                 <Text style={styles.muted}>Pendiente de aprobación</Text>
               ) : null}
             </View>
-            {isStoreBlocked(item) ? null : (
+            {item.status === "terminated" ? null : (
               <Icon name="chevronRight" size={20} color={theme.muted} />
             )}
           </Pressable>

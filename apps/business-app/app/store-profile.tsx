@@ -3,15 +3,14 @@ import { mediaVariant } from "@agestyles/api-client/media";
 import { useNotice } from "../hooks/use-notice";
 import { Button } from "@agestyles/ui-native";
 import { Icon } from "@agestyles/icons";
-import { manipulateAsync, SaveFormat } from "expo-image-manipulator";
-import * as ImagePicker from "expo-image-picker";
 import { useCallback, useEffect, useState } from "react";
-import { Image, Platform, StyleSheet, Text, TextInput, View } from "react-native";
+import { Image, StyleSheet, Text, TextInput, View } from "react-native";
 import { OperationList, Section } from "../components/operation-list";
 import { useBusiness } from "../context/business-context";
 import { useBusinessTheme } from "../hooks/use-business-theme";
 import { serverMessage } from "../lib/admin";
 import { hasPermission } from "../lib/permissions";
+import { pickStoreImage, type StoreImage } from "../lib/store-image";
 
 type Profile = {
   id: string;
@@ -20,9 +19,6 @@ type Profile = {
   logo: string | null;
   banner: string | null;
 };
-
-/** Longest side after resizing: logos are small squares, covers are wide. */
-const EDGE = { logo: 600, banner: 2000 } as const;
 
 /**
  * «Logo y descripción»: logo, cover photo and description that buyers see in Tienda
@@ -67,32 +63,12 @@ export default function StoreProfileScreen() {
     void load();
   }, [load, seller?.id]);
 
-  async function pick(kind: "logo" | "banner") {
-    const picked = await ImagePicker.launchImageLibraryAsync({
-      mediaTypes: ["images"],
-      quality: 1,
-      allowsEditing: Platform.OS !== "web",
-      aspect: kind === "logo" ? [1, 1] : [16, 6],
-    });
-    if (picked.canceled || !picked.assets[0]) return;
-    const asset = picked.assets[0];
-    setBusy(kind);
+  async function pick(kind: StoreImage) {
     setError("");
     setNotice("");
     try {
-      const edge = EDGE[kind];
-      const longest = Math.max(asset.width, asset.height);
-      const resize =
-        longest > edge ? (asset.width >= asset.height ? { width: edge } : { height: edge }) : null;
-      const photo = await manipulateAsync(asset.uri, resize ? [{ resize }] : [], {
-        compress: 0.85,
-        format: SaveFormat.JPEG,
-      });
-      const form = new FormData();
-      const file = `${kind === "logo" ? "logo" : "portada"}-${Date.now()}.jpg`;
-      if (Platform.OS === "web") form.append("files", await (await fetch(photo.uri)).blob(), file);
-      else
-        form.append("files", { uri: photo.uri, name: file, type: "image/jpeg" } as unknown as Blob);
+      const form = await pickStoreImage(kind, () => setBusy(kind));
+      if (!form) return;
       const { files } = await upload(form);
       if (!files[0]?.url) throw new Error("upload");
       if (kind === "logo") setLogo(files[0].url);

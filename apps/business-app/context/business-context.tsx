@@ -3,6 +3,7 @@ import Medusa from "@medusajs/js-sdk";
 import {
   actorStorage,
   forgetAccess,
+  openStoreAccess,
   rememberAccess,
   renewAccess,
   type LoginMode,
@@ -90,6 +91,15 @@ type BusinessContextValue = {
    */
   closeOthers: (currentPassword: string, newPassword?: string) => Promise<boolean>;
   selectSeller: (seller: Seller) => Promise<void>;
+  /**
+   * After «Gestionar esta tienda» (AG-253): opens it with the session the administration gave.
+   * False when it cannot be opened now, because it is suspended.
+   */
+  openManaged: (sellerId: string, token: string) => Promise<boolean>;
+  /** After «Dejar de gestionarla»: the store is no longer among the ones of this person. */
+  leaveManaged: (sellerId: string) => Promise<void>;
+  /** For a store that is not open here: a suspended one still has orders to finish (AG-253). */
+  requestFor: <T>(sellerId: string, path: string, method?: string, body?: unknown) => Promise<T>;
   request: <T>(path: string, method?: string, body?: unknown) => Promise<T>;
   /** Non-JSON downloads (CSV exports) for the selected seller. */
   requestText: (path: string, accept?: string) => Promise<string>;
@@ -425,6 +435,50 @@ export function BusinessProvider({ children }: { children: React.ReactNode }) {
     [selection],
   );
 
+  const openManaged = useCallback(
+    async (sellerId: string, token: string) => {
+      await openStoreAccess(token);
+      const choices = await reloadSellers();
+      setSessionUnreachable(false);
+      const choice = choices.find(({ id }: Seller) => id === sellerId);
+      if (!choice || isStoreBlocked(choice)) return false;
+      await selectSeller(choice);
+      return true;
+    },
+    [reloadSellers, selectSeller],
+  );
+  const leaveManaged = useCallback(
+    async (sellerId: string) => {
+      if (openSeller.current === sellerId) {
+        await selection.cancel();
+        await AsyncStorage.removeItem(SELECTED_SELLER_KEY).catch(() => undefined);
+        await forgetOffline();
+        setSeller(null);
+        setMember(null);
+      }
+      // Without a team session there is no list to read.
+      if (await sdk.client.getToken()) await reloadSellers().catch(() => undefined);
+    },
+    [reloadSellers, selection],
+  );
+  const requestFor = useCallback(
+    async <T,>(sellerId: string, path: string, method = "GET", body?: unknown) => {
+      const send = () =>
+        sdk.client.fetch(path, {
+          method,
+          ...(body === undefined ? {} : { body }),
+          headers: { "x-seller-id": sellerId },
+        });
+      try {
+        return unwrap<T>(await (method === "GET" ? withNetworkRetry(send) : send()));
+      } catch (cause) {
+        if (isRejected(cause)) void closeIfRejected();
+        throw cause;
+      }
+    },
+    [closeIfRejected],
+  );
+
   const logout = useCallback(async () => {
     await selection.cancel();
     // A cancelled selection no longer clears it, and the sign-in button waits for it.
@@ -681,6 +735,9 @@ export function BusinessProvider({ children }: { children: React.ReactNode }) {
       saveName,
       closeOthers,
       selectSeller,
+      openManaged,
+      leaveManaged,
+      requestFor,
       request,
       requestText,
       requestImage,
@@ -706,6 +763,9 @@ export function BusinessProvider({ children }: { children: React.ReactNode }) {
       saveName,
       closeOthers,
       selectSeller,
+      openManaged,
+      leaveManaged,
+      requestFor,
       request,
       requestText,
       requestImage,

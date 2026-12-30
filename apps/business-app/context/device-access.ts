@@ -172,6 +172,35 @@ export async function renewAccess(tokens: Partial<Record<Actor, string>>): Promi
   }
 }
 
+/**
+ * An administrator who starts to manage a store gets its team session without signing in again
+ * (AG-253). On a phone that remembers the access, this one is remembered too; if that fails it
+ * lasts until the app is closed.
+ */
+export async function openStoreAccess(token: string) {
+  const storage = actorStorage("member");
+  if (!native) return storage.setItem("medusa_auth_token", token);
+  // A remembered session renews itself.
+  if (sessions.member.grant()) return;
+  await sessions.member.setItem("medusa_auth_token", token);
+  try {
+    const mode = await SecureStore.getItemAsync(prefix + "mode");
+    if (mode !== "remember" && mode !== "biometric") return;
+    const devices = await readDevices(biometric);
+    const grant: Grant | null = await exchange("member", "start", undefined, token);
+    if (!grant?.device || !grant.proof) return;
+    await SecureStore.setItemAsync(
+      prefix + "devices",
+      JSON.stringify({ ...devices, member: grant.device }),
+      biometric ? protectedOptions : undefined,
+    );
+    await SecureStore.setItemAsync(proofKey("member"), grant.proof);
+    sessions.member.attach(grant, token);
+  } catch {
+    // Still signed in for now.
+  }
+}
+
 export async function rememberAccess(mode: LoginMode) {
   if (!native || mode === "once") return;
   const devices: Partial<Record<Actor, string>> = {};

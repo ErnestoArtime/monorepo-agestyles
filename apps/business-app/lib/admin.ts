@@ -6,6 +6,7 @@ import type { BadgeTone } from "@agestyles/ui-native";
 export const SELLER_STATUS: Record<string, { label: string; tone: BadgeTone }> = {
   open: { label: "Abierta", tone: "success" },
   pending_approval: { label: "Pendiente de aprobación", tone: "warning" },
+  rejected: { label: "Con cambios pedidos", tone: "neutral" },
   suspended: { label: "Suspendida", tone: "error" },
   terminated: { label: "Cerrada", tone: "neutral" },
 };

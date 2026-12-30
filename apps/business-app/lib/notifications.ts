@@ -20,6 +20,8 @@ const ROUTES: Record<string, string> = {
   "store-subdomain": "/store-subdomain",
   "store-payment": "/store-payment",
   "admin-stores": "/admin/tiendas",
+  "admin-subdomains": "/admin/subdominios",
+  "store-application": "/alta-negocio",
   "admin-plans": "/admin/planes",
   plan: "/my-plan",
   "admin-review": "/admin/revision",
@@ -37,5 +39,6 @@ export function routeForTarget(target: NotificationTarget): string | null {
   if (!id) return route;
   if (target.screen === "orders" || target.screen === "admin-orders")
     return `${route}?pedido=${encodeURIComponent(id)}`;
+  if (target.screen === "admin-stores") return `${route}?tienda=${encodeURIComponent(id)}`;
   return target.screen === "admin-catalogs" ? `${route}?id=${encodeURIComponent(id)}` : route;
 }
