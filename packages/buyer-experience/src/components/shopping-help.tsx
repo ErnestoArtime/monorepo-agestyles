@@ -1,4 +1,5 @@
 import { useKeyboardCover } from "@agestyles/ui-native";
+import { emailHref, whatsappHref } from "@agestyles/api-client/store-info";
 import { Icon, type IconName } from "@agestyles/icons";
 import { useRouter } from "expo-router";
 import { createContext, useContext, useState, useRef, useEffect, type ReactNode } from "react";
@@ -8,13 +9,14 @@ import {
   ScrollView,
   TextInput,
   Pressable,
+  Linking,
   Modal,
   KeyboardAvoidingView,
   Platform,
   Keyboard,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { buyerHref } from "../config";
+import { buyerHref, publicStoreUrl, support } from "../config";
 import { Colors } from "../constants/theme";
 import { useCustomer } from "../context/customer-context";
 import { useRegion } from "../context/region-context";
@@ -23,26 +25,28 @@ import { useResponsive } from "../hooks/use-responsive";
 import { fetchCatalog, type CatalogPage } from "../lib/storefront";
 import { BuyerChatDialog } from "./buyer-chat";
 
-const Help = createContext<(query?: string) => void>(() => {});
+const Help = createContext<(query?: string, topic?: Topic) => void>(() => {});
 export const useShoppingHelp = () => useContext(Help);
 const home = "/(drawer)/(tabs)/(home)";
-type Topic = "start" | "search" | "delivery" | "orders" | "chat";
+const open = (url: string) => void Linking.openURL(url).catch(() => undefined);
+type Topic = "start" | "search" | "delivery" | "orders" | "contact" | "chat";
 
 export function ShoppingHelpProvider({ children }: { children: ReactNode }) {
-  const [initial, show] = useState<string | null>(null);
+  const [initial, show] = useState<{ query: string; topic: Topic } | null>(null);
   const { customer, loading } = useCustomer();
   return (
     <Help.Provider
-      value={(query = "") => {
+      value={(query = "", topic = query ? "search" : "start") => {
         Keyboard.dismiss();
-        show(query);
+        show({ query, topic });
       }}
     >
       {children}
       {initial !== null && (
         <Guide
           key={customer?.id ?? "guest"}
-          initial={initial}
+          initial={initial.query}
+          initialTopic={initial.topic}
           signedIn={!!customer}
           loading={loading}
           close={() => show(null)}
@@ -54,11 +58,13 @@ export function ShoppingHelpProvider({ children }: { children: ReactNode }) {
 
 function Guide({
   initial,
+  initialTopic,
   signedIn,
   loading,
   close,
 }: {
   initial: string;
+  initialTopic: Topic;
   signedIn: boolean;
   loading: boolean;
   close: () => void;
@@ -69,7 +75,7 @@ function Guide({
   const { cover, onLayout } = useKeyboardCover();
   const { selectedRegion } = useRegion();
   const router = useRouter();
-  const [topic, choose] = useState<Topic>(initial ? "search" : "start");
+  const [topic, choose] = useState<Topic>(initialTopic);
   const [draft, edit] = useState(initial);
   const [page, setPage] = useState<CatalogPage>();
   const [busy, setBusy] = useState(false);
@@ -228,6 +234,7 @@ function Guide({
                   search: "Encuentra un producto",
                   delivery: "Envío y recogida",
                   orders: "Mis pedidos",
+                  contact: "Contactar con AgeStyles",
                 }[topic]
               }
             </Text>
@@ -249,9 +256,28 @@ function Guide({
                 {row("search", "Buscar en todas las tiendas", () => choose("search"))}
                 {row("truck", "¿Cómo recibo mi compra?", () => choose("delivery"))}
                 {row("package", "¿Dónde está mi pedido?", () => choose("orders"))}
+                {row("send", "Contactar con AgeStyles", () => choose("contact"))}
                 {process.env.EXPO_PUBLIC_BUYER_CHAT_ENABLED === "true" &&
                   !loading &&
                   row("help", "Escribir al asistente", () => choose("chat"))}
+              </>
+            )}
+            {topic === "contact" && (
+              <>
+                {note(
+                  "Escríbenos si algo falla en la app o si una tienda no te responde. Si es por un pedido, dinos su número.",
+                )}
+                {support.whatsapp &&
+                  row("phone", "Escribir por WhatsApp", () =>
+                    open(whatsappHref(support.whatsapp!)),
+                  )}
+                {row("send", "Escribir un correo", () => open(emailHref(support.email)))}
+                {/* Without a mail app the button does nothing: the address can be copied. */}
+                <Text selectable style={{ color: c.text, fontSize: 15 }}>
+                  {support.email}
+                </Text>
+                {row("info", "Términos", () => open(publicStoreUrl("/terminos")))}
+                {row("shieldCheck", "Privacidad", () => open(publicStoreUrl("/privacidad")))}
               </>
             )}
             {topic === "orders" && (

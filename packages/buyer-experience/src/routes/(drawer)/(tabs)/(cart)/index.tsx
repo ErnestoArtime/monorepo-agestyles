@@ -8,6 +8,7 @@ import { useCart } from "../../../../context/cart-context";
 import { useCartOffers } from "../../../../hooks/use-cart-offers";
 import { useOfferDiscounts } from "../../../../hooks/use-offer-discounts";
 import { lineDiscount } from "../../../../lib/line-discount";
+import { similarHref } from "../../../../lib/similar-products";
 import { cartProblems, linesByStore, problemMessage } from "../../../../lib/cart-stock";
 import { StoreLink } from "../../../../components/product-extras";
 import { useCurrency } from "../../../../hooks/use-currency";
@@ -172,19 +173,7 @@ export default function CartScreen() {
                 item={item}
                 problem={problems.get(item.id)}
                 onSimilar={
-                  categories.length
-                    ? () =>
-                        router.navigate(
-                          buyerHref({
-                            pathname: "/(drawer)/(tabs)/(home)",
-                            params: {
-                              filtro: "categoria",
-                              nombre: "Parecidos",
-                              ids: categories.join(","),
-                            },
-                          }),
-                        )
-                    : undefined
+                  categories.length ? () => router.navigate(similarHref(categories)) : undefined
                 }
                 discount={lineDiscount(item, discounts)}
                 onOpen={

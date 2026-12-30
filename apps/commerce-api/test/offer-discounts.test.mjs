@@ -1,19 +1,17 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import {
-  basePrice,
-  quantityPrices,
-  withBasePrice,
-  withTiers,
-} from "../src/lib/product-sale-rules.ts";
-import {
+import "./fixtures/relative-ts.mjs";
+
+const { basePrice, quantityPrices, withBasePrice, withTiers } =
+  await import("../src/lib/product-sale-rules.ts");
+const {
   catalogIndex,
   catalogMaxAge,
   catalogWithSoldOut,
   clearCatalogCache,
   parseCatalogQuery,
   queryCatalog,
-} from "../src/lib/storefront-catalog.ts";
+} = await import("../src/lib/storefront-catalog.ts");
 
 const price = (id, amount, extra = {}) => ({
   id,

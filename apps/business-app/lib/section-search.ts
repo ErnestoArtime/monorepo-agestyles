@@ -29,6 +29,7 @@ const ALSO: Record<string, string> = {
   "/store-delivery": "domicilio envios mensajeria repartir recoger domicilios",
   "/store-payment":
     "tarjeta efectivo transferencia transfermovil enzona cobrar cobros cuenta banco mlc pagos",
+  "/store-size-guides": "medidas centimetros numeros",
   "/store-closure": "cerrar cerrada descanso pausar abrir",
   "/store-currency": "dolar cup usd mlc cambio",
   "/store-profile": "foto imagen banner",

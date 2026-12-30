@@ -1,14 +1,16 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import {
+import "./fixtures/relative-ts.mjs";
+
+const {
   watchedResponse,
   cancelResponse,
   demandResponse,
   notifyRestocked,
   requestResponse,
   setWatchedResponse,
-} from "../src/lib/restock-alerts.ts";
-import { parseCatalogQuery, queryCatalog } from "../src/lib/storefront-catalog.ts";
+} = await import("../src/lib/restock-alerts.ts");
+const { parseCatalogQuery, queryCatalog } = await import("../src/lib/storefront-catalog.ts");
 
 /** AG-164/AG-184: server flow with in-memory stand-ins for the query graph, the module and the avisos. */
 const SHIRT = "prod_01SHIRT0001";
@@ -36,24 +38,25 @@ function world() {
   const offers = [
     { seller_id: OWN, product_id: SHIRT, variant_id: S },
     { seller_id: OWN, product_id: SHIRT, variant_id: M },
-    { seller_id: OWN, product_id: HAT, variant_id: ONE },
+    {
+      seller_id: OWN,
+      product_id: HAT,
+      variant_id: ONE,
+      inventory_item_link: { inventory_item_id: "i_hat" },
+    },
     { seller_id: OTHER, product_id: SHIRT, variant_id: S },
   ];
   const watched = [];
   const requests = [];
   const sent = [];
+  const movements = [];
   const open = (row) => !row.notified_at && !row.canceled_at;
   const service = {
-    watchScopes: async (id) =>
-      new Map([
-        [id, new Set(watched.filter(([, product]) => product === id).map(([owner]) => owner))],
-      ]),
-    watchedProductIds: async (seller) =>
-      watched.filter(([owner]) => !seller || owner === seller).map(([, product]) => product),
-    setWatched: async (seller, id, on) => {
-      const at = watched.findIndex(([owner, product]) => owner === seller && product === id);
-      if (on && at < 0) watched.push([seller, id]);
-      if (!on && at >= 0) watched.splice(at, 1);
+    choicesOf: async (ids) => watched.filter((row) => ids.includes(row.product_id)),
+    setWatched: async (seller_id, product_id, mode) => {
+      const row = watched.find((w) => w.seller_id === seller_id && w.product_id === product_id);
+      if (row) row.mode = mode;
+      else watched.push({ seller_id, product_id, mode });
     },
     pendingOf: async (customer) => requests.filter((r) => r.customer_id === customer && open(r)),
     request: async (customer_id, product_id, variant_id) => {
@@ -86,6 +89,11 @@ function world() {
       if (name === "locking") return { execute: (_, fn) => fn() };
       if (name === "logger") return { warn: () => {} };
       if (name === "agestylesRestockAlerts") return service;
+      if (name === "agestylesInventoryMovements")
+        return {
+          listInventoryMovements: async ({ inventory_item_id }) =>
+            movements.filter((row) => inventory_item_id.includes(row.inventory_item_id)),
+        };
       if (name === "agestylesNotifications")
         return { notify: async (input) => void sent.push(input) };
       return {
@@ -97,12 +105,13 @@ function world() {
       };
     },
   };
-  return { scope, products, sent, requests, service, offers };
+  return { scope, products, sent, requests, service, offers, movements };
 }
 
-test("only products chosen by a store accept requests", async () => {
+test("a product with the alert off does not accept requests", async () => {
   const { scope } = world();
   const ask = () => requestResponse(scope, "cus_ana", { product_id: SHIRT, variant_id: M });
+  await setWatchedResponse(scope, OWN, "mem_1", { product_id: SHIRT, enabled: false });
   await assert.rejects(ask, /no ofrece avisos/);
   await setWatchedResponse(scope, OWN, "mem_1", { product_id: SHIRT, enabled: true });
   assert.deepEqual((await ask()).requests, [{ product_id: SHIRT, variant_id: M }]);
@@ -159,7 +168,7 @@ test("a store sees what is sold out and how much it is wanted", async () => {
     products.map((p) => [p.title, p.sold_out, p.enabled, p.waiting]),
     [
       ["Sombrero", true, true, 2],
-      ["Camisa", true, false, 0],
+      ["Camisa", true, true, 0],
     ],
   );
 });
@@ -230,6 +239,7 @@ test("the catalog can be sorted by name in both directions", () => {
 
 test("a shop opting into alerts only covers the sizes it actually sells", async () => {
   const { scope, offers } = world();
+  await setWatchedResponse(scope, OWN, null, { product_id: SHIRT, enabled: false });
   await setWatchedResponse(scope, OTHER, null, { product_id: SHIRT, enabled: true });
   assert.deepEqual((await watchedResponse(scope, SHIRT)).variant_ids, [S]);
   await assert.rejects(
@@ -272,5 +282,21 @@ test("a failure and a cancellation during a batch do not block later customers",
   assert.deepEqual(
     sent.map((row) => row.recipient_id),
     ["last", "first"],
+  );
+});
+
+test("the alert is on for several sizes or units, and off for a single piece", async () => {
+  const { scope, movements } = world();
+  const status = (id) => watchedResponse(scope, id);
+  assert.deepEqual((await status(SHIRT)).variant_ids, [S, M]);
+  assert.equal((await status(HAT)).enabled, false);
+  movements.push({ inventory_item_id: "i_hat" });
+  assert.equal((await status(HAT)).enabled, true, "it once had more than one unit");
+  // The default offers the alert but does not keep the product in the lists.
+  const [shirt] = (await demandResponse(scope, OWN, new Set())).products;
+  assert.deepEqual([shirt.enabled, shirt.shown], [true, false]);
+  assert.deepEqual(
+    await setWatchedResponse(scope, OWN, null, { product_id: HAT, enabled: true, shown: false }),
+    { product_id: HAT, enabled: true, shown: false },
   );
 });

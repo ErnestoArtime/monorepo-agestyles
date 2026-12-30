@@ -59,6 +59,12 @@ async function authorName(scope: Scope, { changed_by_type, changed_by }: Row) {
   return [first_name, last_name].filter(Boolean).join(" ") || email || "Alguien del equipo";
 }
 
+/** Public: only how it can be paid. The accounts are seen in an order already placed. */
+export async function paymentMethods(scope: Scope, sellerId: string) {
+  const { accepts_cash, accounts } = await current(scope, sellerId);
+  return { cash: accepts_cash, transfer: accounts.length > 0 };
+}
+
 /** For who runs the store: what is in force and the last changes, without the old numbers. */
 export async function readStorePayment(scope: Scope, sellerId: string) {
   const changes = await rows(scope, sellerId, 5);

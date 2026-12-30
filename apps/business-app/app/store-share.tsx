@@ -2,10 +2,10 @@ import {
   SALES_MODES,
   SALES_MODE_HINT,
   SALES_MODE_LABEL,
-  storeShareUrl,
   type SalesMode,
 } from "@agestyles/api-client/sales-mode";
 import { qrMatrix } from "@agestyles/api-client/qr";
+import { storeLink } from "@agestyles/api-client/share-links";
 import { Button, QrCode } from "@agestyles/ui-native";
 import { Link, Stack } from "expo-router";
 import { useCallback, useEffect, useMemo, useState } from "react";
@@ -16,8 +16,6 @@ import { useBusinessTheme } from "../hooks/use-business-theme";
 import { useNotice } from "../hooks/use-notice";
 import { serverMessage } from "../lib/admin";
 import { usePlan } from "../hooks/use-plan";
-
-const CATALOG = "https://catalogo.eav-labs.com";
 
 type Referrals = { link: string | null; referred: { name: string; label: string }[] };
 
@@ -64,7 +62,7 @@ export default function StoreShareScreen() {
     void load();
   }, [load]);
 
-  const link = data ? storeShareUrl(CATALOG, data.handle) : null;
+  const link = data ? storeLink(data.handle) : null;
   const matrix = useMemo(() => (link ? qrMatrix(link) : null), [link]);
 
   async function choose(mode: SalesMode) {

@@ -97,6 +97,7 @@ await watch({ token: foreign.token, seller: own.seller }, true, [401, 403]);
 // The administration no longer has this list.
 await call("/admin/agestyles/restock-alerts", { expect: [401, 404] });
 
+await watch(own, false);
 assert.equal((await status()).enabled, false);
 await call(path, { method: "POST", token: ana, body, expect: 404 });
 await watch(own, undefined, 400);

@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { stillSold } from "../src/lib/storefront-catalog.ts";
+import "./fixtures/relative-ts.mjs";
+
+const { stillSold } = await import("../src/lib/storefront-catalog.ts");
 
 test("filters only offer sizes and colors that can still be bought", () => {
   const variants = [

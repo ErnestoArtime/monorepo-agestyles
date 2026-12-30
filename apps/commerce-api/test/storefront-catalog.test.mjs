@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import {
+import "./fixtures/relative-ts.mjs";
+
+const {
   catalogCardImages,
   catalogGallery,
   outfitProducts,
@@ -9,7 +11,7 @@ import {
   compareSizes,
   parseCatalogQuery,
   queryCatalog,
-} from "../src/lib/storefront-catalog.ts";
+} = await import("../src/lib/storefront-catalog.ts");
 
 const card = (id, extra) => ({
   id,
@@ -110,7 +112,7 @@ test("public catalog indexes photos but does not add products without a buyable 
   let reads = 0;
   const ratings = async () => (reads++, new Map([["buyable", rating]]));
   const rows = await catalogIndex("region_test_gallery", "pk_test_gallery", undefined, ratings);
-  assert.equal(mock.mock.callCount(), 3);
+  assert.equal(mock.mock.callCount(), 4);
   assert.deepEqual(
     rows.map(({ id, images, rating }) => ({ id, images, rating })),
     [{ id: "buyable", images: [cover, side], rating }],
@@ -331,4 +333,86 @@ test("una talla con stock basta y el stock de otra tienda no activa el conjunto"
     ).map((c) => c.id);
   assert.deepEqual(await read("a"), ["jeans"]);
   assert.deepEqual(await read("b"), []);
+});
+
+test("la búsqueda mira cada palabra en título, categoría, marca, tienda y opciones", () => {
+  const cards = [
+    card("Vestido de lino", {
+      categories: [{ id: "c1", name: "Ropa" }],
+      sellers: [{ id: "sel_2", name: "Moda Malecón" }],
+      colors: ["Azul"],
+    }),
+    card("Zapatillas urbanas", { categories: [{ id: "c2", name: "Calzado" }], brand: "Nike" }),
+    card("Teléfono Samsung"),
+    card("Camisa de mezclilla", { categories: [{ id: "c1", name: "Ropa" }], sizes: ["M"] }),
+    card("Pantalones vaqueros de hombre"),
+    card("Caja de luces"),
+  ];
+  const found = (q) => queryCatalog(cards, parseCatalogQuery({ q })).products.map((c) => c.id);
+  assert.deepEqual(found("ropa").sort(), ["Camisa de mezclilla", "Vestido de lino"]);
+  for (const q of ["moda malecon", "lino vestido", "vestidos azules", "vestido para la moda"])
+    assert.deepEqual(found(q), ["Vestido de lino"], q);
+  for (const q of ["tenis", "zapatos", "nike", "TENIS nike"])
+    assert.deepEqual(found(q), ["Zapatillas urbanas"], q);
+  for (const q of ["celular", "móviles"]) assert.deepEqual(found(q), ["Teléfono Samsung"], q);
+  for (const q of ["jean", "pantalón de mezclilla", "pantalon hombre", "pitusas"])
+    assert.deepEqual(found(q), ["Pantalones vaqueros de hombre"], q);
+  assert.deepEqual(found("camisa m"), ["Camisa de mezclilla"]);
+  assert.deepEqual(found("luz"), ["Caja de luces"]);
+  assert.deepEqual(found("vestido rojo"), []);
+});
+
+test("lo que lleva la palabra en el título va antes; el precio pedido manda", () => {
+  const cards = [
+    card("Collar", { price: 1, sellers: [{ id: "sel_1", name: "Casa Vestido" }] }),
+    card("Vestido corto", { price: 5 }),
+  ];
+  const ids = (extra) =>
+    queryCatalog(cards, parseCatalogQuery({ q: "vestido", ...extra }), ["Collar"]).products.map(
+      (c) => c.id,
+    );
+  assert.deepEqual(ids({}), ["Vestido corto", "Collar"]);
+  assert.deepEqual(ids({ sort: "price_asc" }), ["Collar", "Vestido corto"]);
+});
+
+test("una categoría madre encuentra lo que está en sus partes", async (t) => {
+  t.mock.method(globalThis, "fetch", async (url) => {
+    const rows = {
+      "/store/products": {
+        products: [
+          {
+            id: "p1",
+            title: "Blusa",
+            categories: [{ id: "c2", name: "Blusas" }],
+            options: [{ title: "Tela", values: [{ value: "Hilo" }] }],
+            variants: [{ id: "v1" }],
+            metadata: { catalog_specifications: { Género: "Mujer" } },
+          },
+        ],
+      },
+      "/store/offers": {
+        offers: [
+          {
+            id: "o1",
+            product_id: "p1",
+            variant_id: "v1",
+            seller_id: "s1",
+            in_stock: true,
+            calculated_price: { calculated_amount: 3, currency_code: "usd" },
+          },
+        ],
+      },
+      "/store/product-categories": {
+        product_categories: [
+          { id: "c1", name: "Ropa", parent_category_id: null },
+          { id: "c2", name: "Blusas", parent_category_id: "c1" },
+        ],
+      },
+    }[url.pathname];
+    return Response.json(rows ?? { sellers: [] });
+  });
+  const cards = await catalogIndex("region_search", "pk_search");
+  for (const q of ["ropa", "blusa hilo", "blusa de mujer"])
+    assert.equal(queryCatalog(cards, parseCatalogQuery({ q })).count, 1, q);
+  assert.ok(!JSON.stringify(cards).includes("Hilo"), "the extra names stay on the server");
 });

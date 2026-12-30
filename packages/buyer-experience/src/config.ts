@@ -15,7 +15,7 @@ export type BuyerExperienceConfig = {
   basePath: string;
   /** Link to the Android APK shown on the web; omit where the app is already installed. */
   androidApkUrl?: string;
-  /** Public Tienda address used in shared product links (Negocio shares Tienda, not itself). */
+  /** Public Tienda address of its web-only pages, such as the legal ones. */
   publicStoreUrl?: string;
   /** Exit from the store back to the host app (Negocio's «Mi negocio»). */
   exit?: { label: string; href: Href };
@@ -78,6 +78,15 @@ export function merchantOnboardingHref(intent: string | undefined) {
   return intent === "merchant" ? current().merchantOnboardingHref : undefined;
 }
 
+/**
+ * How to reach AgeStyles itself (AG-256). The address is the one the legal pages already publish;
+ * a WhatsApp number only appears once it is configured.
+ */
+export const support = {
+  email: process.env.EXPO_PUBLIC_SUPPORT_EMAIL?.trim() || "hola@agestyles.com",
+  whatsapp: process.env.EXPO_PUBLIC_SUPPORT_WHATSAPP?.trim() || null,
+};
+
 /** A page of the public Tienda website, such as the legal ones (AG-162). */
 export function publicStoreUrl(path: string): string {
   const configured = current().publicStoreUrl?.trim();
@@ -87,9 +96,4 @@ export function publicStoreUrl(path: string): string {
       ? window.location.origin
       : "https://tienda.eav-labs.com");
   return origin.replace(/\/+$/, "") + path;
-}
-
-/** Public link to a product page, for sharing. */
-export function publicProductUrl(productId: string): string {
-  return publicStoreUrl(`/product/${encodeURIComponent(productId)}`);
 }

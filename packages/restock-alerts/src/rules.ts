@@ -27,13 +27,30 @@ export function parseRequestInput(body: unknown): { product_id: string; variant_
   return { product_id: item.product_id, variant_id: item.variant_id };
 }
 
-export function parseWatchInput(body: unknown): { product_id: string; enabled: boolean } {
+/**
+ * What a store chose for a sold-out product: `shown` keeps it in the lists with the alert,
+ * `alerts` only offers the alert on its page and `off` nothing.
+ */
+export type WatchMode = "shown" | "alerts" | "off";
+
+/** Apps from before AG-256 only send `enabled`, and for them on meant «kept on show». */
+export function parseWatchInput(body: unknown): { product_id: string; mode: WatchMode } {
   const item = (body ?? {}) as Record<string, unknown>;
   if (!isProductId(item.product_id) || typeof item.enabled !== "boolean") {
     throw new RestockValidationError("Indica el producto y si se ofrece el aviso.");
   }
-  return { product_id: item.product_id, enabled: item.enabled };
+  return {
+    product_id: item.product_id,
+    mode: !item.enabled ? "off" : item.shown === false ? "alerts" : "shown",
+  };
 }
+
+/**
+ * The alert when the store said nothing: on for what can come back, several sizes or a product
+ * that once had more than one unit. A single piece will not, so its page shows similar ones.
+ */
+export const alertsByDefault = (sizes: number, hadSeveralUnits: boolean) =>
+  sizes > 1 || hadSeveralUnits;
 
 export type RestockRequestRecord = {
   id: string;

@@ -2,8 +2,9 @@ import { mediaVariant } from "@agestyles/api-client/media";
 import { Colors } from "../constants/theme";
 import { useColorScheme } from "../hooks/use-color-scheme";
 import { Image } from "expo-image";
-import React, { useRef, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { FlatList, Pressable, StyleSheet, View, type LayoutChangeEvent } from "react-native";
+import { PhotoViewer } from "./photo-viewer";
 
 interface ProductImageSliderProps {
   images: string[];
@@ -11,14 +12,22 @@ interface ProductImageSliderProps {
   square?: boolean;
   /** Clickable thumbnails under the main image instead of dots. */
   thumbnails?: boolean;
+  /** Photo to show, such as the one of the chosen colour; -1 leaves the gallery where it is. */
+  focus?: number;
 }
 
 /** Swipeable gallery sized to its container, so it works in sheets, phones and wide pages. */
-export function ProductImageSlider({ images, square, thumbnails }: ProductImageSliderProps) {
+export function ProductImageSlider({
+  images,
+  square,
+  thumbnails,
+  focus = -1,
+}: ProductImageSliderProps) {
   const colorScheme = useColorScheme();
   const colors = Colors[colorScheme ?? "light"];
   const [currentImageIndex, setCurrentImageIndex] = useState(0);
   const [width, setWidth] = useState(0);
+  const [enlarged, setEnlarged] = useState<number | null>(null);
   const imageListRef = useRef<FlatList<string>>(null);
   const height = square ? width : Math.min(360, Math.round(width * 0.9));
 
@@ -29,6 +38,13 @@ export function ProductImageSlider({ images, square, thumbnails }: ProductImageS
   ).current;
 
   const viewabilityConfig = useRef({ itemVisiblePercentThreshold: 50 }).current;
+
+  const measured = width > 0;
+  useEffect(() => {
+    if (!measured || focus < 0 || focus >= images.length) return;
+    setCurrentImageIndex(focus);
+    imageListRef.current?.scrollToIndex({ index: focus, animated: true });
+  }, [measured, focus, images.length]);
 
   if (images.length === 0) return null;
 
@@ -46,13 +62,21 @@ export function ProductImageSlider({ images, square, thumbnails }: ProductImageS
         <FlatList
           ref={imageListRef}
           data={images}
-          renderItem={({ item }) => (
-            <Image
-              // Phones get the 800 px variant; wide galleries the full 1600 px image.
-              source={{ uri: mediaVariant(item, width <= 520 ? 800 : 1600) }}
-              style={{ width, height, backgroundColor: colors.imagePlaceholder }}
-              contentFit={square ? "contain" : "cover"}
-            />
+          // Known before the first drawing: Android ignores a scroll asked for that early.
+          initialScrollIndex={focus > 0 && focus < images.length ? focus : undefined}
+          renderItem={({ item, index }) => (
+            <Pressable
+              onPress={() => setEnlarged(index)}
+              accessibilityRole="button"
+              accessibilityLabel={`Ampliar la foto ${index + 1} de ${images.length}`}
+            >
+              <Image
+                // Phones get the 800 px variant; wide galleries the full 1600 px image.
+                source={{ uri: mediaVariant(item, width <= 520 ? 800 : 1600) }}
+                style={{ width, height, backgroundColor: colors.imagePlaceholder }}
+                contentFit={square ? "contain" : "cover"}
+              />
+            </Pressable>
           )}
           keyExtractor={(_, index) => `image-${index}`}
           getItemLayout={(_, index) => ({ length: width, offset: width * index, index })}
@@ -103,6 +127,9 @@ export function ProductImageSlider({ images, square, thumbnails }: ProductImageS
           ))}
         </View>
       ) : null}
+      {enlarged === null ? null : (
+        <PhotoViewer images={images} start={enlarged} onClose={() => setEnlarged(null)} />
+      )}
     </View>
   );
 }

@@ -187,6 +187,8 @@ const rules = [
   // Followed stores (AG-70): list, follow, unfollow and the new-product alert of the signed-in customer.
   ["GET POST", /^\/store\/agestyles\/store-follows$/],
   // «Avísame cuando vuelva» (AG-164): the public status and the signed-in customer's requests.
+  // What a product's page says of its colours, measures and stores (AG-256).
+  ["GET", /^\/store\/agestyles\/product-page\/prod_[a-z0-9]+$/i],
   ["GET", /^\/store\/agestyles\/restock-status\/prod_[a-z0-9]+$/i],
   ["GET POST", /^\/store\/agestyles\/restock-alerts$/],
   ["DELETE", /^\/store\/agestyles\/restock-alerts\/variant_[a-z0-9]+$/i],

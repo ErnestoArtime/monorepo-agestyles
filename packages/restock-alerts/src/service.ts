@@ -1,9 +1,14 @@
 import { MedusaError, MedusaService } from "@medusajs/framework/utils";
 import RestockRequest from "./models/restock-request";
 import RestockWatch from "./models/restock-watch";
-import { MAX_PENDING_PER_CUSTOMER, type RestockRequestRecord } from "./rules";
+import { MAX_PENDING_PER_CUSTOMER, type RestockRequestRecord, type WatchMode } from "./rules";
 
-type WatchRecord = { id: string; product_id: string; seller_id: string | null };
+type WatchRecord = {
+  id: string;
+  product_id: string;
+  seller_id: string | null;
+  mode: WatchMode;
+};
 
 const PAGE = 500;
 const PENDING = { notified_at: null, canceled_at: null };
@@ -26,10 +31,10 @@ class RestockAlertsService extends MedusaService({ RestockWatch, RestockRequest 
     }
   }
 
-  /** Null represents a legacy marketplace-wide choice. */
-  async watchScopes(productId?: string): Promise<Map<string, Set<string | null>>> {
+  /** The products kept in the lists. Null represents a legacy marketplace-wide choice. */
+  async watchScopes(): Promise<Map<string, Set<string | null>>> {
     const scopes = new Map<string, Set<string | null>>();
-    for (const row of await this.watches(productId ? { product_id: productId } : {})) {
+    for (const row of await this.watches({ mode: "shown" })) {
       const sellers = scopes.get(row.product_id) ?? new Set<string | null>();
       sellers.add(row.seller_id);
       scopes.set(row.product_id, sellers);
@@ -37,17 +42,9 @@ class RestockAlertsService extends MedusaService({ RestockWatch, RestockRequest 
     return scopes;
   }
 
-  /** Every product some store keeps on show; with a store, only the ones that count for it. */
-  async watchedProductIds(sellerId?: string): Promise<string[]> {
-    const rows = (await this.watches({})).filter(
-      (row) => !sellerId || row.seller_id === sellerId || row.seller_id === null,
-    );
-    return [...new Set(rows.map((row) => row.product_id))];
-  }
-
-  async isWatched(productId: string): Promise<boolean> {
-    const rows = await this.listRestockWatches({ product_id: productId }, { take: 1 });
-    return rows.length > 0;
+  /** What was chosen for these products, by any store and by the administration (null). */
+  choicesOf(productIds: string[]): Promise<WatchRecord[]> {
+    return productIds.length ? this.watches({ product_id: productIds }) : Promise.resolve([]);
   }
 
   /**
@@ -57,27 +54,30 @@ class RestockAlertsService extends MedusaService({ RestockWatch, RestockRequest 
   async setWatched(
     sellerId: string,
     productId: string,
-    enabled: boolean,
+    mode: WatchMode,
     memberId: string | null,
   ): Promise<void> {
-    const rows = (await this.watches({ product_id: productId })).filter(
-      (row) => row.seller_id === sellerId || row.seller_id === null,
-    );
-    if (!enabled) {
-      if (rows.length) await this.deleteRestockWatches(rows.map((row) => row.id));
+    const rows = await this.watches({ product_id: productId });
+    const legacy = rows.filter((row) => row.seller_id === null);
+    if (legacy.length && mode !== "shown")
+      await this.deleteRestockWatches(legacy.map((row) => row.id));
+    const own = rows.find((row) => row.seller_id === sellerId);
+    if (own) {
+      if (own.mode !== mode) await this.updateRestockWatches({ id: own.id, mode });
       return;
     }
-    if (rows.length) return;
     try {
       await this.createRestockWatches({
         product_id: productId,
         seller_id: sellerId,
         created_by: memberId,
+        mode,
       });
     } catch (error) {
       // Two clicks at once: the unique index let one through.
-      const saved = await this.watches({ product_id: productId, seller_id: sellerId });
-      if (!saved.length) throw error;
+      const [saved] = await this.watches({ product_id: productId, seller_id: sellerId });
+      if (!saved) throw error;
+      if (saved.mode !== mode) await this.updateRestockWatches({ id: saved.id, mode });
     }
   }
 

@@ -775,12 +775,18 @@ export default function HomeScreen() {
               ) : null}
               {searchFirst ? searchArea : null}
               {isWideWeb || isListing || searching ? null : (
-                <View style={[styles.betaNotice, { backgroundColor: colors.surfaceMuted }]}>
+                <TouchableOpacity
+                  accessibilityRole="button"
+                  accessibilityHint="Abre cómo contactar con AgeStyles"
+                  onPress={() => help("", "contact")}
+                  style={[styles.betaNotice, { backgroundColor: colors.surfaceMuted }]}
+                >
                   <Icon name="help" size={16} color={colors.tint} />
                   <Text style={[styles.betaCopy, { color: colors.text }]}>
-                    AgeStyles está en fase piloto. Los pedidos son reales; si algo falla, avísanos.
+                    AgeStyles está en fase piloto. Los pedidos son reales; si algo falla,{" "}
+                    <Text style={{ color: colors.tint, fontWeight: "700" }}>avísanos</Text>.
                   </Text>
-                </View>
+                </TouchableOpacity>
               )}
               {isListing || searching ? null : banners.length ? (
                 <>
@@ -1139,6 +1145,7 @@ const styles = StyleSheet.create({
   },
   searchArea: { marginHorizontal: 16, marginBottom: 12 },
   betaNotice: {
+    minHeight: 44,
     marginHorizontal: 16,
     marginTop: 4,
     marginBottom: 18,

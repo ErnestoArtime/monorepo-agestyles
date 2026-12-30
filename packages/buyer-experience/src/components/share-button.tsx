@@ -1,13 +1,13 @@
+import { productLink } from "@agestyles/api-client/share-links";
 import { Icon } from "@agestyles/icons";
 import { useUiTheme } from "@agestyles/ui-native";
 import React, { useState } from "react";
 import { Platform, Pressable, Share, StyleSheet, Text, View } from "react-native";
-import { publicProductUrl } from "../config";
 
-type Shareable = { id: string; title?: string | null };
+type Shareable = { id: string; handle?: string | null; title?: string | null };
 
 /**
- * Shares a product like the legacy catalog did: the device's share sheet when there is one
+ * Shares a product with the address that shows its photo and price in the chat (AG-256): the device's share sheet when there is one
  * (phones, most mobile browsers), otherwise the link is copied and the button says so.
  */
 export function ShareButton({
@@ -22,7 +22,7 @@ export function ShareButton({
   const { color } = useUiTheme();
   const [copied, setCopied] = useState(false);
   const title = product.title ?? "Producto";
-  const url = publicProductUrl(product.id);
+  const url = productLink(product);
   const text = price ? `${title} · ${price}` : title;
 
   async function share() {
