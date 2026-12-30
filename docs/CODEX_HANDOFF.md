@@ -3860,3 +3860,14 @@ AG-247 cubre borradores con oferta y AG-248 amplía la publicación directa a Ad
 Pasaron 19 pruebas de commerce-api y 13 de business-app, ESLint, Prettier y pnpm exec tsc --noEmit -p apps/commerce-api desde la raíz con TypeScript 5.9.3 fijado. Desde la app se resolvía TS 6.0.3 con errores ajenos en devoluciones y middleware. Con datos de solo lectura y las funciones de agregación de servidor y app se recuperaron 31 unidades en 22 variantes de 15 borradores sin inventar precios. Pendientes CI 52583450448 y revisión cruzada. Sin despliegue ni prueba en móvil.
 
 AG-259 registra la limitación en la primera entrada. En la tienda oficial hay 71 variantes de 32 productos sin nivel de almacén, incluida AS-P24-012-S. Inventario oculta los botones y el endpoint de movimientos exige un nivel previo. No asumir cantidades físicas ni crear niveles sin una entrada explícita.
+
+## 30 dic 2026 · Claude · AG-248 a AG-257 y AG-259
+
+- **Base (AG-248)** · La administración del marketplace actúa sobre cualquier producto; el rol Administración de una tienda, sobre los exclusivos de ella (cambia la regla de AG-194 por decisión de Ernesto). Cancelar un pedido vive en `lib/order-cancel.ts`. `lib/public-metadata.ts` deja de publicar los metadatos internos de tiendas y productos en `/store/*`. Quien administra el marketplace y tiene varias tiendas entra en Administración desde la elección de tienda.
+- **Bloques** · 249 ficha, 250 alta y lote, 251 pedidos, 252 ventas y gestores, 253 tiendas, personas y planes, 254 pedidos, productos y registro en Administración, 255 compra, 256 búsqueda y ficha en Tienda, 257 ajustes y cuenta, 259 primera entrada de existencias (hallazgo de Codex).
+- **Migraciones, todas aditivas** · `agestyles_product_cost`, `agestyles_store_payment`, `agestyles_order_note`, `agestyles_admin_log`, y columnas en cobros, comisiones, altas y avisos de reposición. Hay que aplicarlas antes de arrancar la API.
+- **Pasarelas** · Muchas rutas nuevas en las tres; `/admin/product-changes/:id/(confirm|cancel)` se retira. `catalog-links` también cambia (direcciones antiguas de tienda).
+- **Laboratorio** · 41 bloques anteriores y 10 nuevos. Fallos restantes explicados por reglas cambiadas a propósito: Administración publica sin revisión, días de La Habana, recogida con lugar. Unas 60 pantallas vistas en Android 14, en claro y oscuro, con compra en dos tiendas sin cuenta.
+- **Ensayo con copia de producción sin red** · Migraciones en 37 s y mismas cantidades (142 productos, 216 ofertas, 480 unidades, 3 reservadas, 7 pedidos). 
+- **Sin comprobar** · Avisos push y correos reales, huella, y vincular pedidos de invitado con un enlace auténtico.
+- **Sin desplegar.** Orden: copia, migraciones, API, pasarelas, `catalog-links`, webs y OTA. Sin otra APK.

@@ -17,6 +17,7 @@ import {
   Text,
   View,
 } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { BrandLockup } from "../components/brand-lockup";
 import { PickupPlace } from "../components/pickup-place";
 import { StoreLink } from "../components/product-extras";
@@ -110,6 +111,7 @@ export default function MarketplaceConfirmation() {
       ? params.groupId
       : undefined;
   const { color } = useUiTheme();
+  const { top } = useSafeAreaInsets();
   const { customer, loading } = useCustomer();
   const customerId = customer?.id ?? null;
   const router = useRouter();
@@ -189,178 +191,185 @@ export default function MarketplaceConfirmation() {
   ]);
 
   return (
-    <ScrollView
-      style={{ backgroundColor: color.background }}
-      contentContainerStyle={styles.content}
-    >
-      <Stack.Screen options={{ title: "Confirmación del pedido" }} />
-      <Card style={styles.card}>
-        <View style={styles.brand}>
-          <BrandLockup ink={color.text} />
-        </View>
-        {confirmed ? (
-          <>
-            <View style={styles.hero}>
-              <View style={[styles.successMark, { backgroundColor: color.successSoft }]}>
-                <Icon name="check" size={29} color={color.success} />
+    // Without a header, the page would go under the phone's clock.
+    <View style={{ flex: 1, paddingTop: top, backgroundColor: color.background }}>
+      <ScrollView contentContainerStyle={styles.content}>
+        <Stack.Screen options={{ title: "Confirmación del pedido" }} />
+        <Card style={styles.card}>
+          <View style={styles.brand}>
+            <BrandLockup ink={color.text} />
+          </View>
+          {confirmed ? (
+            <>
+              <View style={styles.hero}>
+                <View style={[styles.successMark, { backgroundColor: color.successSoft }]}>
+                  <Icon name="check" size={29} color={color.success} />
+                </View>
+                {localStores && groupId ? <Celebration receiptId={groupId} /> : null}
+                <Text accessibilityRole="header" style={[styles.heading, { color: color.text }]}>
+                  ¡Pedido confirmado!
+                </Text>
+                <Text style={[styles.intro, { color: color.muted }]}>
+                  {storeCount && storeCount > 1
+                    ? "Cada tienda gestiona su parte de la compra."
+                    : "Tu pedido quedó registrado."}
+                </Text>
               </View>
-              {localStores && groupId ? <Celebration receiptId={groupId} /> : null}
-              <Text accessibilityRole="header" style={[styles.heading, { color: color.text }]}>
-                ¡Pedido confirmado!
-              </Text>
-              <Text style={[styles.intro, { color: color.muted }]}>
-                {storeCount && storeCount > 1
-                  ? "Cada tienda gestiona su parte de la compra."
-                  : "Tu pedido quedó registrado."}
-              </Text>
-            </View>
-            <View style={[styles.section, { backgroundColor: color.quietSurface }]}>
-              <Text style={[styles.meta, { color: color.muted }]}>
-                {listed.length > 1 ? "Números de pedido" : "Número de pedido"}
-              </Text>
-              <Text
-                selectable
-                style={[listed.length ? styles.number : styles.reference, { color: color.text }]}
-              >
-                {listed.length ? listed.map((number) => `#${number}`).join(" · ") : groupId}
-              </Text>
-              {listed.length ? (
-                <Text style={[styles.help, { color: color.muted }]}>
-                  Díselo a la tienda si le escribes: ella lo ve con el mismo número.
+              <View style={[styles.section, { backgroundColor: color.quietSurface }]}>
+                <Text style={[styles.meta, { color: color.muted }]}>
+                  {listed.length > 1 ? "Números de pedido" : "Número de pedido"}
                 </Text>
-              ) : null}
-            </View>
-            {total ? <PurchaseTotal value={total} /> : null}
-            <PurchasePaymentDetails groupId={groupId} />
-            <View style={styles.stores}>
-              <Text accessibilityRole="header" style={[styles.sectionTitle, { color: color.text }]}>
-                {storeCount ? `Tiendas · ${storeCount}` : "Tiendas"}
-              </Text>
-              {knownSellers.map(({ id, seller, payment_status }) => (
-                <View key={id} style={[styles.storeRow, { borderColor: color.border }]}>
-                  <Icon name="store" size={18} color={color.muted} />
-                  <View style={styles.storeText}>
-                    <Text style={[styles.reference, { color: color.text }]}>
-                      {seller?.name?.trim()}
-                      {listed.length > 1 && seller && numbers[seller.id]
-                        ? ` · Pedido #${numbers[seller.id]}`
-                        : ""}
-                    </Text>
-                    {payment_status &&
-                    payment_status !== "authorized" &&
-                    PAYMENT_STATUS_LABELS[payment_status] ? (
-                      <Text style={[styles.help, { color: color.muted }]}>
-                        {PAYMENT_STATUS_LABELS[payment_status]}
-                      </Text>
-                    ) : null}
-                  </View>
-                  {seller ? <StoreLink seller={seller} label="Ver tienda" fromQuickView /> : null}
-                </View>
-              ))}
-              {localSellers.map(({ id, name }) => (
-                <View key={id} style={[styles.storeRow, { borderColor: color.border }]}>
-                  <Icon name="store" size={18} color={color.muted} />
-                  <Text style={[styles.reference, styles.storeText, { color: color.text }]}>
-                    {name}
-                    {listed.length > 1 && numbers[id] ? ` · Pedido #${numbers[id]}` : ""}
-                  </Text>
-                  <StoreLink seller={{ id, name }} label="Ver tienda" fromQuickView />
-                </View>
-              ))}
-              {knownSellerIds.size + localSellers.length < (storeCount || 1) ? (
                 <Text
-                  accessibilityLiveRegion="polite"
-                  style={[styles.help, { color: color.muted }]}
+                  selectable
+                  style={[listed.length ? styles.number : styles.reference, { color: color.text }]}
                 >
-                  {pending
-                    ? "Cargando los nombres de las tiendas…"
-                    : "No se pudieron mostrar todos los nombres de las tiendas."}
+                  {listed.length ? listed.map((number) => `#${number}`).join(" · ") : groupId}
+                </Text>
+                {listed.length ? (
+                  <Text style={[styles.help, { color: color.muted }]}>
+                    Díselo a la tienda si le escribes: ella lo ve con el mismo número.
+                  </Text>
+                ) : null}
+              </View>
+              {total ? <PurchaseTotal value={total} /> : null}
+              <PurchasePaymentDetails groupId={groupId} />
+              <View style={styles.stores}>
+                <Text
+                  accessibilityRole="header"
+                  style={[styles.sectionTitle, { color: color.text }]}
+                >
+                  {storeCount ? `Tiendas · ${storeCount}` : "Tiendas"}
+                </Text>
+                {knownSellers.map(({ id, seller, payment_status }) => (
+                  <View key={id} style={[styles.storeRow, { borderColor: color.border }]}>
+                    <Icon name="store" size={18} color={color.muted} />
+                    <View style={styles.storeText}>
+                      <Text style={[styles.reference, { color: color.text }]}>
+                        {seller?.name?.trim()}
+                        {listed.length > 1 && seller && numbers[seller.id]
+                          ? ` · Pedido #${numbers[seller.id]}`
+                          : ""}
+                      </Text>
+                      {payment_status &&
+                      payment_status !== "authorized" &&
+                      PAYMENT_STATUS_LABELS[payment_status] ? (
+                        <Text style={[styles.help, { color: color.muted }]}>
+                          {PAYMENT_STATUS_LABELS[payment_status]}
+                        </Text>
+                      ) : null}
+                    </View>
+                    {seller ? <StoreLink seller={seller} label="Ver tienda" fromQuickView /> : null}
+                  </View>
+                ))}
+                {localSellers.map(({ id, name }) => (
+                  <View key={id} style={[styles.storeRow, { borderColor: color.border }]}>
+                    <Icon name="store" size={18} color={color.muted} />
+                    <Text style={[styles.reference, styles.storeText, { color: color.text }]}>
+                      {name}
+                      {listed.length > 1 && numbers[id] ? ` · Pedido #${numbers[id]}` : ""}
+                    </Text>
+                    <StoreLink seller={{ id, name }} label="Ver tienda" fromQuickView />
+                  </View>
+                ))}
+                {knownSellerIds.size + localSellers.length < (storeCount || 1) ? (
+                  <Text
+                    accessibilityLiveRegion="polite"
+                    style={[styles.help, { color: color.muted }]}
+                  >
+                    {pending
+                      ? "Cargando los nombres de las tiendas…"
+                      : "No se pudieron mostrar todos los nombres de las tiendas."}
+                  </Text>
+                ) : null}
+              </View>
+              <View style={styles.stores}>
+                <Text
+                  accessibilityRole="header"
+                  style={[styles.sectionTitle, { color: color.text }]}
+                >
+                  Qué hacer ahora
+                </Text>
+                {steps.map((step, index) => (
+                  <View key={step} style={styles.step}>
+                    <View style={[styles.stepMark, { backgroundColor: color.quietSurface }]}>
+                      <Text style={[styles.reference, { color: color.text }]}>{index + 1}</Text>
+                    </View>
+                    <Text style={[styles.stepText, { color: color.text }]}>{step}</Text>
+                  </View>
+                ))}
+              </View>
+              {pickups.map((sellerId) => (
+                <PickupPlace
+                  key={sellerId}
+                  sellerId={sellerId}
+                  name={several ? names.get(sellerId) : undefined}
+                  contact
+                />
+              ))}
+              {links.map((link) => (
+                <Button
+                  key={link.sellerId}
+                  icon="send"
+                  title={`Consultar a ${link.sellerName} por WhatsApp`}
+                  onPress={() => void Linking.openURL(link.url).catch(() => undefined)}
+                />
+              ))}
+            </>
+          ) : (
+            <>
+              <Text accessibilityRole="header" style={[styles.heading, { color: color.text }]}>
+                {pending ? "Consultando el pedido…" : "No podemos confirmar este pedido"}
+              </Text>
+              {!pending ? (
+                <Text style={[styles.help, { color: color.text }]}>
+                  {customer
+                    ? "Revisa Mis pedidos antes de volver a comprar."
+                    : "Si ya compraste, mira «Mis pedidos» en este dispositivo o tu correo antes de repetirla."}
                 </Text>
               ) : null}
-            </View>
-            <View style={styles.stores}>
-              <Text accessibilityRole="header" style={[styles.sectionTitle, { color: color.text }]}>
-                Qué hacer ahora
+            </>
+          )}
+          {guest ? (
+            <View style={[styles.section, { backgroundColor: color.quietSurface }]}>
+              <Text style={[styles.reference, { color: color.text }]}>Compraste sin cuenta</Text>
+              <Text style={[styles.help, { color: color.muted }]}>
+                Guardamos el pedido en este dispositivo, en «Mis pedidos». Para seguirlo desde
+                cualquier sitio, crea una cuenta con el mismo correo y abre el enlace que te
+                enviamos
+                {summary?.email ? ` a ${summary.email}` : ""}.
               </Text>
-              {steps.map((step, index) => (
-                <View key={step} style={styles.step}>
-                  <View style={[styles.stepMark, { backgroundColor: color.quietSurface }]}>
-                    <Text style={[styles.reference, { color: color.text }]}>{index + 1}</Text>
-                  </View>
-                  <Text style={[styles.stepText, { color: color.text }]}>{step}</Text>
-                </View>
-              ))}
-            </View>
-            {pickups.map((sellerId) => (
-              <PickupPlace
-                key={sellerId}
-                sellerId={sellerId}
-                name={several ? names.get(sellerId) : undefined}
-                contact
-              />
-            ))}
-            {links.map((link) => (
               <Button
-                key={link.sellerId}
-                icon="send"
-                title={`Consultar a ${link.sellerName} por WhatsApp`}
-                onPress={() => void Linking.openURL(link.url).catch(() => undefined)}
+                title="Crear cuenta para seguir este pedido"
+                variant="secondary"
+                onPress={() =>
+                  router.push(
+                    buyerHref({
+                      pathname: "/(drawer)/(tabs)/account/register",
+                      params: summary?.email ? { correo: summary.email } : {},
+                    }),
+                  )
+                }
               />
-            ))}
-          </>
-        ) : (
-          <>
-            <Text accessibilityRole="header" style={[styles.heading, { color: color.text }]}>
-              {pending ? "Consultando el pedido…" : "No podemos confirmar este pedido"}
-            </Text>
-            {!pending ? (
-              <Text style={[styles.help, { color: color.text }]}>
-                {customer
-                  ? "Revisa Mis pedidos antes de volver a comprar."
-                  : "Si ya compraste, mira «Mis pedidos» en este dispositivo o tu correo antes de repetirla."}
-              </Text>
+            </View>
+          ) : null}
+          <View style={styles.actions}>
+            {customer && detail && groupId ? <OrderReceiptButton groupId={groupId} /> : null}
+            {customer || guest ? (
+              <Button
+                title="Ver mis pedidos"
+                variant={links.length ? "secondary" : "primary"}
+                onPress={() => router.replace(buyerHref(ordersPath), { withAnchor: true })}
+              />
             ) : null}
-          </>
-        )}
-        {guest ? (
-          <View style={[styles.section, { backgroundColor: color.quietSurface }]}>
-            <Text style={[styles.reference, { color: color.text }]}>Compraste sin cuenta</Text>
-            <Text style={[styles.help, { color: color.muted }]}>
-              Guardamos el pedido en este dispositivo, en «Mis pedidos». Para seguirlo desde
-              cualquier sitio, crea una cuenta con el mismo correo y abre el enlace que te enviamos
-              {summary?.email ? ` a ${summary.email}` : ""}.
-            </Text>
             <Button
-              title="Crear cuenta para seguir este pedido"
+              title={confirmed ? "Seguir comprando" : "Volver al catálogo"}
               variant="secondary"
-              onPress={() =>
-                router.push(
-                  buyerHref({
-                    pathname: "/(drawer)/(tabs)/account/register",
-                    params: summary?.email ? { correo: summary.email } : {},
-                  }),
-                )
-              }
+              onPress={() => router.replace(buyerHref(homePath))}
             />
           </View>
-        ) : null}
-        <View style={styles.actions}>
-          {customer && detail && groupId ? <OrderReceiptButton groupId={groupId} /> : null}
-          {customer || guest ? (
-            <Button
-              title="Ver mis pedidos"
-              variant={links.length ? "secondary" : "primary"}
-              onPress={() => router.replace(buyerHref(ordersPath), { withAnchor: true })}
-            />
-          ) : null}
-          <Button
-            title={confirmed ? "Seguir comprando" : "Volver al catálogo"}
-            variant="secondary"
-            onPress={() => router.replace(buyerHref(homePath))}
-          />
-        </View>
-      </Card>
-    </ScrollView>
+        </Card>
+      </ScrollView>
+    </View>
   );
 }
 
