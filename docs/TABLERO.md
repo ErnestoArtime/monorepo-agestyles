@@ -38,6 +38,7 @@ Estados: `pendiente` · `en curso` · `bloqueada` · `hecha · revisión pendien
 
 | ID | Tarea | Responsable | Estado | Siguiente paso |
 |---|---|---|---|---|
+| AG-271 | «Sugerir con IA» en borradores sin precio guardado: el servidor los daba por no encontrados | claude | hecha · revisión pendiente (30 dic 2026 UTC) | Fallo visto por Ernesto; afecta a 20 borradores de la tienda oficial. Solo API (`product-ownership.ts` y `ai-studio/specifications`), sin migraciones. Sin desplegar: falta la autorización de Ernesto. **Codex:** si la da antes de que termines AG-270, puede ir en la misma imagen. |
 | AG-270 | Publicar AG-261 a AG-266 y AG-269 | codex | en curso (2026-12-30 06:49 UTC) | API, ambas webs y OTA. Autorizado por Ernesto. |
 | AG-269 | Pulsación larga, tallas ordenadas y accesos compactos en Resumen | codex | hecha · revisión pendiente | f0049216 · 138 pruebas, tipos Negocio y UI, ESLint, Chromium táctil. Pendientes CI y Android físico. Sin desplegar. |
 | AG-268 | Publicar análisis de inventario AG-267 en Negocio | codex | publicada · revisión pendiente | Web vps-ag268 y OTA 17717518 de Negocio sobre 784dd109 con solo 3b9ede20. Verificados HTTPS, firma, inventario y Excel de demostración. Pendiente teléfono físico. |

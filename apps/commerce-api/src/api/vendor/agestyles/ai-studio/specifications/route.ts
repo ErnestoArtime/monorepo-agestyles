@@ -16,7 +16,7 @@ import {
   toMedusaError,
   type AiStudioRequest,
 } from "../../../../../lib/ai-studio";
-import { queryGraph } from "../../../../../lib/vendor-commissions";
+import { worksWithProduct } from "../../../../../lib/product-ownership";
 
 const draftSchema = z.object({
   category_id: z.string().regex(/^pcat_[A-Za-z0-9]+$/),
@@ -36,16 +36,11 @@ type ProductRecord = {
 };
 
 /**
- * An existing product of this store (it has an offer from the seller), with what the prompt
+ * An existing product of this store, also a draft without a price yet, with what the prompt
  * needs. Other stores' products answer «not found», as in the specifications route.
  */
 async function ownProduct(req: AiStudioRequest, sellerId: string, productId: string) {
-  const { data } = await queryGraph(req).graph({
-    entity: "offer",
-    fields: ["product_id"],
-    filters: { seller_id: sellerId, product_id: productId },
-  });
-  if (!(data as unknown[]).length) {
+  if (!(await worksWithProduct(req.scope, sellerId, req.auth_context.actor_id, productId))) {
     throw new MedusaError(MedusaError.Types.NOT_FOUND, "Producto no encontrado en esta tienda.");
   }
   const products = req.scope.resolve(Modules.PRODUCT) as unknown as {

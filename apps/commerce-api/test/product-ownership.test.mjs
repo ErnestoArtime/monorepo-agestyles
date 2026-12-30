@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { productAccess } from "../src/lib/product-ownership.ts";
+import { productAccess, worksWithProduct } from "../src/lib/product-ownership.ts";
 
 async function access({
   owner = true,
@@ -11,6 +11,7 @@ async function access({
   member = "m",
   role = null,
   admin = false,
+  ask = productAccess,
 } = {}) {
   const rows = {
     product: status ? [{ status }] : [],
@@ -18,7 +19,7 @@ async function access({
     offer: offers.map((seller_id) => ({ seller_id })),
     product_change_action: authors.map((created_by) => ({ product_change: { created_by } })),
   };
-  return productAccess(
+  return ask(
     {
       resolve(name) {
         if (name === "auth")
@@ -79,4 +80,13 @@ test("la administración de la tienda lleva sus fichas exclusivas, no las compar
 test("la administración del marketplace cambia cualquier producto que exista", async () => {
   assert.equal((await access({ owner: false, admin: true, links: ["a", "b"] })).direct, true);
   assert.equal((await access({ admin: true, status: null })).direct, false);
+});
+
+test("una tienda trabaja con sus borradores sin precio y con lo que vende, no con lo de otra", async () => {
+  const works = (entry) => access({ ask: worksWithProduct, owner: false, ...entry });
+  assert.equal(await works({ status: "draft", links: [] }), true);
+  assert.equal(await works({ links: [], authors: [], offers: ["a", "b"] }), true);
+  assert.equal(await works({ status: "draft", links: ["b"], authors: ["b"] }), false);
+  assert.equal(await works({ links: [], authors: [], offers: ["b"] }), false);
+  assert.equal(await works({ status: null }), false);
 });

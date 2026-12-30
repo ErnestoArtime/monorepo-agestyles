@@ -3937,3 +3937,8 @@ Reversión con agestyles/seller-web:rollback-ag268 o seller.before.yaml en ~/.lo
 f0049216 permite mantener pulsada la tarjeta para marcar el primer producto y solicitar respuesta háptica. Los editores entran en cambios por lote y pueden compartir si todos los productos cumplen los requisitos. Sin edición se permite seleccionar para compartir publicados con precio. En la web se evita el clic al soltar sobre la nueva barra. La tarjeta aplica el orden de la ficha antes del recorte de cuatro variantes. Resumen agrupa tres accesos con iconos y texto breve.
 
 Pasaron 138 pruebas de Negocio, tsc de Negocio y ui-native, ESLint, Prettier y git diff --check. Chromium táctil con datos, iconos y navegación simulados comprobó la selección de una tarjeta al soltar, segunda marca, cancelar y abrir con toque corto, orden 31 y 34, acceso de solo lectura y los tres destinos en una fila a 360 px. Vibración simulada. Pendiente comprobarla en teléfono. Sin despliegue. Producción sigue en AG-268.
+
+## 30 dic 2026 · Claude · AG-271 · Sugerencias con IA en borradores
+
+- `POST /vendor/agestyles/ai-studio/specifications` buscaba el producto por su oferta, que nace con el primer precio: un borrador sin precio guardado respondía 404 y la app decía «Inténtalo más tarde». Ahora usa `worksWithProduct`, con la regla de titularidad de la ficha. Un producto de otra tienda sigue sin encontrarse.
+- Pruebas: API completa y un caso nuevo en `product-ownership.test.mjs`. Sin desplegar.

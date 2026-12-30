@@ -86,3 +86,23 @@ export async function productAccess(
     direct: !!product && (admin || (manager && exclusive)),
   };
 }
+
+/**
+ * Whether the store works with this product: it sells it, or it is its own and still has no price.
+ * The offer is born with the first price, so asking only for it left out the new drafts (AG-271).
+ */
+export async function worksWithProduct(
+  scope: MedusaContainer,
+  sellerId: string,
+  memberId: string,
+  productId: string,
+) {
+  const access = await productAccess(scope, sellerId, memberId, productId);
+  if (access.exclusive || access.direct) return true;
+  const { data } = await scope.resolve(ContainerRegistrationKeys.QUERY).graph({
+    entity: "offer",
+    fields: ["seller_id"],
+    filters: { product_id: productId },
+  });
+  return data.some((row) => row.seller_id === sellerId);
+}
