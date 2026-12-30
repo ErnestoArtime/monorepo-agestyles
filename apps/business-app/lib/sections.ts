@@ -154,6 +154,12 @@ export function storeSections(member: Member | null, commissions: boolean): Sect
           match: at("/store-delivery"),
         },
         {
+          label: "Guía de tallas",
+          icon: "ruler",
+          href: "/store-size-guides",
+          match: at("/store-size-guides"),
+        },
+        {
           label: "Vacaciones y cierre",
           icon: "sun",
           href: "/store-closure",

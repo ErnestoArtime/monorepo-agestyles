@@ -57,6 +57,7 @@ import FolderPlus from "lucide-react-native/icons/folder-plus";
 import Globe from "lucide-react-native/icons/globe";
 import History from "lucide-react-native/icons/history";
 import ImageIcon from "lucide-react-native/icons/image";
+import Ruler from "lucide-react-native/icons/ruler";
 import LayoutTemplate from "lucide-react-native/icons/layout-template";
 import LayoutGrid from "lucide-react-native/icons/layout-grid";
 import ListChecks from "lucide-react-native/icons/list-checks";
@@ -130,6 +131,7 @@ const glyphs = {
   globe: Globe,
   history: History,
   image: ImageIcon,
+  ruler: Ruler,
   layout: LayoutTemplate,
   grid: LayoutGrid,
   listChecks: ListChecks,
