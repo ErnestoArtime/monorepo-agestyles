@@ -7,7 +7,7 @@ import { Button, ChipRow, PopWhen, Reveal, SearchField } from "@agestyles/ui-nat
 import { mediaVariant } from "@agestyles/api-client/media";
 import { Icon } from "@agestyles/icons";
 import { useLocalSearchParams, useRouter } from "expo-router";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Image, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import { OperationList, Section, hasPermission } from "../../components/operation-list";
 import { useBusiness } from "../../context/business-context";
@@ -20,40 +20,29 @@ import { fetchAll } from "../../lib/pages";
 import { plain } from "../../lib/product-list";
 import { freeUnits } from "../../lib/stock-edit";
 import {
+  movementQuery,
+  type InventoryMovement,
   MOVEMENT_PATH,
   MOVEMENT_TYPE_OPTIONS,
   movementErrorMessage,
   type MovementType,
 } from "../../lib/inventory-movements";
 
-type InventoryItem = {
-  id: string;
-  title?: string;
-  sku?: string;
-  /** Its product, on sale or not: the drafts of an import have no offer yet (AG-238). */
-  variants?: {
-    title?: string;
-    product?: { id: string; title?: string; thumbnail?: string | null } | null;
-  }[];
-  location_levels?: {
-    id?: string;
-    location_id?: string;
-    stocked_quantity?: number;
-    /** Held by open orders: still in the warehouse, no longer for sale. */
-    reserved_quantity?: number;
-    location?: { name?: string };
-  }[];
-};
-/** Which product an item is of, and which of its variants. */
-type ItemName = {
-  id: string;
-  product: string;
-  variant: string | null;
-  thumbnail?: string | null;
-};
+import { InventoryInsights } from "../../components/inventory-insights";
+import {
+  catalogIndex,
+  levelFact,
+  admits,
+  type CatalogProduct,
+  type InventoryItem,
+  type Filters,
+  type Level,
+} from "../../lib/inventory-analysis";
+import type { StoreOffer } from "../../lib/offer-skus";
+
+type ItemName = ReturnType<ReturnType<typeof catalogIndex>>["name"];
 const fullName = (name?: ItemName) =>
   name?.product ? [name.product, name.variant].filter(Boolean).join(" · ") : "";
-type Level = NonNullable<InventoryItem["location_levels"]>[number];
 
 /** Rows drawn at once: a store can have hundreds, and each one has its own buttons. */
 const PAGE = 40;
@@ -64,8 +53,19 @@ export default function InventoryScreen() {
   const router = useRouter();
   const { request, seller, member } = useBusiness();
   const [items, setItems] = useState<InventoryItem[]>([]);
-  // Offer inventory items carry the variant name («Default»); show the product instead.
-  const [names, setNames] = useState<Map<string, ItemName>>(new Map());
+  const [catalog, setCatalog] = useState<CatalogProduct[]>([]);
+  const [offers, setOffers] = useState<StoreOffer[]>([]);
+  const [warning, setWarning] = useState("");
+  const [analysis, setAnalysis] = useState(false);
+  const [filters, setFilters] = useState<Filters>({});
+  const [activity, setActivity] = useState("");
+  const [moved, setMoved] = useState<Set<string>>();
+  const generation = useRef(0);
+  const canPrice = hasPermission(member, "offers");
+  const identify = useMemo(
+    () => catalogIndex(catalog, canPrice ? offers : offers.map((o) => ({ ...o, price: null }))),
+    [catalog, offers, canPrice],
+  );
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [truncated, setTruncated] = useState(false);
@@ -97,75 +97,141 @@ export default function InventoryScreen() {
     setDetailKey("");
     setItems([]);
     setStock(asked === "empty" || asked === "low" ? asked : "all");
-    setNames(new Map());
+    setCatalog([]);
+    setOffers([]);
+    setQuery("");
+    setFilters({});
+    setAnalysis(false);
+    setUndo(null);
   }, [seller?.id, asked]);
 
   const load = useCallback(async () => {
     if (!seller) return;
+    const rev = ++generation.current;
     setLoading(true);
     setError("");
+    setActivity("");
+    setMoved(undefined);
+    setFilters((f) => ({ ...f, activity: undefined }));
     try {
-      const { rows, complete } = await fetchAll<InventoryItem>(
-        request,
-        "/vendor/inventory-items?fields=id,title,sku,variants.title,variants.product.id,variants.product.title,variants.product.thumbnail,location_levels.id,location_levels.location_id,location_levels.stocked_quantity,location_levels.reserved_quantity,location_levels.location.name",
-        "inventory_items",
-      );
-      setItems(rows);
-      setTruncated(!complete);
-      try {
-        const { regions } = await request<{ regions: { id: string }[] }>("/store/regions");
-        const [offerData, productData] = await Promise.all([
-          fetchAll<{
+      const [inventory, products, prices] = await Promise.all([
+        fetchAll<InventoryItem>(
+          request,
+          "/vendor/inventory-items?fields=id,title,sku,variants.id,variants.title,variants.product.id,variants.product.title,variants.product.thumbnail,location_levels.id,location_levels.location_id,location_levels.stocked_quantity,location_levels.reserved_quantity,location_levels.location.name",
+          "inventory_items",
+        ),
+        seesProducts
+          ? fetchAll<CatalogProduct>(
+              request,
+              "/vendor/products?fields=id,title,status,thumbnail,categories.name,variants.id,variants.title,variants.sku,product_attribute_values.id,product_attribute_values.name,product_attribute_values.attribute.id,product_attribute_values.attribute.name",
+              "products",
+            ).catch(() => null)
+          : null,
+        canPrice
+          ? request<{ offers: StoreOffer[] }>("/vendor/agestyles/discounts").catch(() => null)
+          : null,
+      ]);
+      if (rev !== generation.current) return;
+
+      const catalogRows = products?.rows ?? [];
+      const priceRows = prices?.offers ?? [];
+      // Preserve the public name of an offer-only item for roles without catalog or price access.
+      if (
+        inventory.rows.some((i) => i.sku && !i.variants?.some((v) => v.product?.title)) &&
+        (!products || !prices?.offers)
+      ) {
+        try {
+          const { regions } = await request<{ regions: { id: string }[] }>("/store/regions");
+          const publicOffers = await fetchAll<{
             id: string;
-            sku?: string;
+            sku: string;
             product_id: string;
-            product?: { title?: string; thumbnail?: string | null };
-            product_variant?: { title?: string };
+            product?: CatalogProduct;
+            product_variant?: { id: string; title: string };
           }>(
             request,
-            `/store/offers?region_id=${regions[0]?.id ?? ""}&seller_id=${seller.id}&fields=id,sku,product_id,product.title,product.thumbnail,product_variant.title`,
+            `/store/offers?region_id=${regions[0]?.id ?? ""}&seller_id=${seller.id}&fields=id,sku,product_id,product.title,product.thumbnail,product_variant.id,product_variant.title`,
             "offers",
-          ),
-          fetchAll<{ id: string; title?: string }>(
-            request,
-            "/vendor/products?fields=id,title",
-            "products",
-          ).catch(() => ({ rows: [] as { id: string; title?: string }[] })),
-        ]);
-        const productTitles = new Map(
-          productData.rows.map((product) => [product.id, product.title ?? ""]),
-        );
-        setNames(
-          new Map(
-            offerData.rows
-              .filter((offer) => offer.sku)
-              .map((offer) => {
-                const product = productTitles.get(offer.product_id) || offer.product?.title || "";
-                return [
-                  offer.sku as string,
-                  {
-                    id: offer.product_id,
-                    product,
-                    variant: variantLabel(offer.product_variant?.title),
-                    thumbnail: offer.product?.thumbnail,
-                  },
-                ];
-              }),
-          ),
-        );
-      } catch {
-        // Names are a convenience; the inventory still lists SKUs.
+          );
+          const known = new Map(catalogRows.map((p) => [p.id, p]));
+          const skus = new Set(priceRows.map((o) => o.sku));
+          for (const o of publicOffers.rows) {
+            if (!o.sku || !o.product?.title) continue;
+            if (!known.has(o.product_id)) {
+              const product = { ...o.product, id: o.product_id, variants: [] };
+              known.set(o.product_id, product);
+              catalogRows.push(product);
+            }
+            const v = o.product_variant;
+            if (v && !known.get(o.product_id)?.variants?.some((variant) => variant.id === v.id))
+              known.get(o.product_id)?.variants?.push(v);
+            if (!skus.has(o.sku))
+              priceRows.push({
+                sku: o.sku,
+                variant_id: v?.id ?? o.id,
+                product_id: o.product_id,
+                price: null,
+                currency_code: "usd",
+                available: null,
+              });
+          }
+        } catch {
+          /* The inventory can still be managed by SKU. */
+        }
       }
+      if (rev !== generation.current) return;
+      setItems(inventory.rows);
+      setTruncated(!inventory.complete);
+      setCatalog(catalogRows);
+      setOffers(priceRows);
+      setWarning(
+        [
+          seesProducts && !products?.complete
+            ? "Catálogo incompleto. Pueden faltar atributos."
+            : "",
+          canPrice && !prices?.offers ? "No se pudieron consultar los precios." : "",
+        ]
+          .filter(Boolean)
+          .join(" "),
+      );
     } catch (cause) {
-      setError(explainError(cause, "No se pudo consultar el inventario de esta tienda."));
+      if (rev === generation.current)
+        setError(explainError(cause, "No se pudo consultar el inventario de esta tienda."));
     } finally {
-      setLoading(false);
+      if (rev === generation.current) setLoading(false);
     }
-  }, [request, seller]);
+  }, [request, seller, canPrice, seesProducts]);
   useEffect(() => {
+    const invalidate = () => {
+      generation.current++;
+    };
     void load();
-  }, [load]);
-
+    return invalidate;
+  }, [load, asked]);
+  async function loadActivity() {
+    const rev = generation.current;
+    setActivity("loading");
+    try {
+      const result = await fetchAll<InventoryMovement>(
+        request,
+        MOVEMENT_PATH + movementQuery({ period: "30", asOf: Date.now() }),
+        "inventory_movements",
+        { max: 5000 },
+      );
+      if (rev !== generation.current) return;
+      if (!result.complete) throw new Error();
+      setMoved(new Set(result.rows.map((m) => m.inventory_item_id + "-" + m.location_id)));
+      setActivity("ready");
+    } catch {
+      if (rev === generation.current) setActivity("error");
+    }
+  }
+  function clear() {
+    setFilters({});
+    setQuery("");
+    setStock("all");
+    setShown(PAGE);
+  }
   async function record(
     item: InventoryItem,
     level: Level,
@@ -185,7 +251,7 @@ export default function InventoryScreen() {
       );
       attempt.done();
       setNotice(
-        `Movimiento registrado: ${fullName(nameOf(item)) || variantLabel(item.title) || item.sku || "artículo"}.`,
+        `Movimiento registrado: ${fullName(identify(item).name) || variantLabel(item.title) || item.sku || "artículo"}.`,
       );
       setUndo(
         movement.type !== "ajuste"
@@ -214,7 +280,7 @@ export default function InventoryScreen() {
     }
   }
 
-  function openProduct(name: ItemName) {
+  function openProduct(name: NonNullable<ItemName>) {
     setDetailKey("");
     router.push({ pathname: "/(tabs)/products", params: { q: name.product, open: name.id } });
   }
@@ -248,32 +314,42 @@ export default function InventoryScreen() {
     if (done) setOpen("");
   }
 
-  /** By its variant, as the drafts have no offer; the offer for the items without that link. */
-  function nameOf(item: InventoryItem): ItemName | undefined {
-    const linked = item.variants?.find(({ product }) => product?.title);
-    if (linked?.product?.title)
-      return {
-        id: linked.product.id,
-        product: linked.product.title,
-        variant: variantLabel(linked.title),
-        thumbnail: linked.product.thumbnail,
-      };
-    return item.sku ? names.get(item.sku) : undefined;
-  }
-  const rows = items.flatMap((item) =>
-    (item.location_levels?.length ? item.location_levels : [{} as Level]).map((level, index) => ({
-      key: `${item.id}-${level.location_id ?? index}`,
-      item,
-      level,
-      title: fullName(nameOf(item)) || variantLabel(item.title) || item.sku || "Artículo",
-      name: nameOf(item),
-    })),
+  const rows = useMemo(
+    () =>
+      items.flatMap((item) => {
+        const { name, fields } = identify(item);
+        return (item.location_levels?.length ? item.location_levels : [{} as Level]).map(
+          (level, index) => {
+            const key = item.id + "-" + (level.location_id ?? index);
+            return {
+              key,
+              item,
+              level,
+              title: fullName(name) || variantLabel(item.title) || item.sku || "Artículo",
+              name,
+              fact: levelFact(fields, level, moved?.has(key)),
+            };
+          },
+        );
+      }),
+    [items, identify, moved],
   );
-  // As in Productos: without accents and in any order.
   const words = plain(query).split(/\s+/).filter(Boolean);
-  const matches = rows.filter(({ item, level, title }) => {
-    const text = plain(`${title} ${item.sku ?? ""} ${level.location?.name ?? ""}`);
-    return words.every((word) => text.includes(word));
+  const matches = rows.filter(({ item, title, fact }) => {
+    if (!admits(fact, filters)) return false;
+    const text = plain(
+      [
+        title,
+        item.sku,
+        fact.warehouse,
+        fact.size,
+        fact.kind,
+        fact.brand,
+        fact.color,
+        fact.category,
+      ].join(" "),
+    );
+    return words.every((w) => text.includes(w));
   });
   function stockState(level: Level) {
     const n = freeUnits(level);
@@ -336,20 +412,26 @@ export default function InventoryScreen() {
               {first.name.product}
             </Text>
           )}
-          <Text style={styles.itemSub}>{total === 1 ? "1 unidad" : `${total} unidades`}</Text>
+          <Text style={styles.itemSub}>
+            {group.every((r) => r.fact.physical === null)
+              ? "Sin datos"
+              : total === 1
+                ? "1 unidad"
+                : `${total} unidades`}
+          </Text>
         </View>
         {group.map((row) => renderLevel({ ...row, title: row.name?.variant ?? "Única" }, true))}
       </View>
     );
   }
-  function renderLevel({ item, level, key, title }: (typeof rows)[number], inside = false) {
+  function renderLevel({ item, level, key, title, name }: (typeof rows)[number], inside = false) {
     const busy = saving === key;
     const help = MOVEMENT_TYPE_OPTIONS.find((option) => option.value === type)?.help;
     return (
       <Reveal key={key} id={`stock-${key}`} style={inside ? undefined : styles.itemBlock}>
         <View style={styles.itemRow}>
           <View style={styles.itemTop}>
-            {inside ? null : <Photo url={nameOf(item)?.thumbnail} />}
+            {inside ? null : <Photo url={name?.thumbnail} />}
             <View style={styles.itemDetails}>
               <Text style={[styles.itemTitle, inside && styles.variantTitle]}>{title}</Text>
               <Text style={styles.itemSub}>
@@ -380,24 +462,22 @@ export default function InventoryScreen() {
                   pathname: "/movements",
                   params: {
                     inventory_item_id: item.id,
-                    title: fullName(nameOf(item)) || title,
-                    ...(seesProducts && nameOf(item)
-                      ? { product_id: nameOf(item)!.id, product: nameOf(item)!.product }
-                      : {}),
+                    title: fullName(identify(item).name) || title,
+                    ...(seesProducts && name ? { product_id: name.id, product: name.product } : {}),
                   },
                 });
               }}
               accessibilityRole="link"
-              accessibilityLabel={`Historial de ${fullName(nameOf(item)) || title}`}
+              accessibilityLabel={`Historial de ${fullName(identify(item).name) || title}`}
               style={styles.inlineLink}
             >
               <Text style={styles.linkText}>Historial</Text>
             </Pressable>
-            {seesProducts && !inside && nameOf(item) ? (
+            {seesProducts && !inside && name ? (
               <Pressable
-                onPress={() => openProduct(nameOf(item)!)}
+                onPress={() => openProduct(name)}
                 accessibilityRole="link"
-                accessibilityLabel={`Ver el producto ${nameOf(item)!.product}`}
+                accessibilityLabel={`Ver el producto ${name.product}`}
                 style={styles.inlineLink}
               >
                 <Text style={styles.linkText}>Ver producto</Text>
@@ -409,7 +489,7 @@ export default function InventoryScreen() {
                   onPress={() => void record(item, level, { type: "baja", quantity: 1 })}
                   disabled={busy || !freeUnits(level)}
                   accessibilityRole="button"
-                  accessibilityLabel={`Registrar baja de una unidad de ${fullName(nameOf(item)) || title}`}
+                  accessibilityLabel={`Registrar baja de una unidad de ${fullName(identify(item).name) || title}`}
                   style={[styles.adjustButton, busy && styles.disabled]}
                 >
                   <Icon name="minus" size={20} color={theme.action} />
@@ -418,7 +498,7 @@ export default function InventoryScreen() {
                   onPress={() => void record(item, level, { type: "alta", quantity: 1 })}
                   disabled={busy}
                   accessibilityRole="button"
-                  accessibilityLabel={`Registrar alta de una unidad de ${fullName(nameOf(item)) || title}`}
+                  accessibilityLabel={`Registrar alta de una unidad de ${fullName(identify(item).name) || title}`}
                   style={[styles.adjustButton, busy && styles.disabled]}
                 >
                   <Icon name="plus" size={20} color={theme.action} />
@@ -438,10 +518,10 @@ export default function InventoryScreen() {
           {editable && !level.location_id ? (
             <FirstEntry
               piece={{ inventory_item_id: item.id }}
-              name={fullName(nameOf(item)) || title}
+              name={fullName(identify(item).name) || title}
               disabled={busy}
               onSaved={() => {
-                setNotice(`Primera entrada registrada: ${fullName(nameOf(item)) || title}.`);
+                setNotice(`Primera entrada registrada: ${fullName(identify(item).name) || title}.`);
                 setUndo(null);
                 setDetailKey("");
                 void load();
@@ -528,22 +608,6 @@ export default function InventoryScreen() {
       isEmpty={!items.length}
       onRefresh={() => void load()}
     >
-      {items.length ? (
-        <OperationSummary
-          store={seller?.name}
-          scope={query.trim() ? "Búsqueda" : "Registros cargados"}
-          states={matches.map((row) => stockState(row.level))}
-          options={[
-            { value: "all", label: "Todos" },
-            { value: "empty", label: "Sin stock" },
-            { value: "low", label: "1–2 uds." },
-            { value: "available", label: "Más de 2" },
-            { value: "unknown", label: "Sin datos" },
-          ]}
-          value={stock}
-          onChange={setStock}
-        />
-      ) : null}
       <Pressable
         onPress={() => router.push("/movements")}
         accessibilityRole="button"
@@ -576,12 +640,48 @@ export default function InventoryScreen() {
               setQuery(text);
               setShown(PAGE);
             }}
-            placeholder="Buscar artículo, SKU o almacén"
+            placeholder="Buscar prenda, talla, SKU o almacén"
           />
         </View>
       ) : null}
       {items.length ? (
-        <Section first title={`Existencias · ${visible.length}`}>
+        <InventoryInsights
+          key={seller?.id}
+          rows={visible}
+          analysis={analysis}
+          setAnalysis={setAnalysis}
+          filters={filters}
+          change={(f) => {
+            setFilters(f);
+            setShown(PAGE);
+          }}
+          clear={clear}
+          filtered={!!query || stock !== "all" || Object.values(filters).some(Boolean)}
+          prices={canPrice}
+          warning={warning}
+          partial={truncated}
+          activity={activity}
+          loadActivity={() => void loadActivity()}
+        />
+      ) : null}
+      {items.length ? (
+        <OperationSummary
+          store={seller?.name}
+          scope="Registros por estado"
+          states={matches.map((row) => stockState(row.level))}
+          options={[
+            { value: "all", label: "Todos" },
+            { value: "empty", label: "Sin stock" },
+            { value: "low", label: "1–2 uds." },
+            { value: "available", label: "Más de 2" },
+            { value: "unknown", label: "Sin datos" },
+          ]}
+          value={stock}
+          onChange={setStock}
+        />
+      ) : null}
+      {items.length && !analysis ? (
+        <Section first title={`Registros · ${visible.length}`}>
           {visible.length ? (
             <ResponsiveManagementList
               caption="Inventario por almacén"
@@ -613,19 +713,12 @@ export default function InventoryScreen() {
           ) : (
             <View style={{ padding: 12, gap: 8 }}>
               <Text style={styles.itemSub}>Ningún artículo coincide con la búsqueda.</Text>
-              <Button
-                title="Limpiar filtros"
-                variant="secondary"
-                onPress={() => {
-                  setQuery("");
-                  setStock("all");
-                }}
-              />
+              <Button title="Limpiar filtros" variant="secondary" onPress={clear} />
             </View>
           )}
         </Section>
       ) : null}
-      {products.length > drawn.length ? (
+      {!analysis && products.length > drawn.length ? (
         <Button
           title={`Ver más · quedan ${products.length - drawn.length}`}
           variant="secondary"
