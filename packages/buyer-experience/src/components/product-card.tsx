@@ -106,13 +106,12 @@ export const ProductCard = React.memo(function ProductCard({
       setTimeout(() => setAdding((state) => (state === "busy" ? state : "idle")), 2000);
     }
   }
-  const open = () =>
-    onOpen
-      ? onOpen(product)
-      : router.push({
-          pathname: buyerPath(`/(drawer)/(tabs)/(home)/product/${product.id}`),
-          params: { title: product.title },
-        } as unknown as Href);
+  const open = () => (onOpen ? onOpen(product) : openPage());
+  const openPage = () =>
+    router.push({
+      pathname: buyerPath(`/(drawer)/(tabs)/(home)/product/${product.id}`),
+      params: { title: product.title },
+    } as unknown as Href);
 
   const busy = loading || adding === "busy";
   const step = (delta: -1 | 1) => {
@@ -204,6 +203,7 @@ export const ProductCard = React.memo(function ProductCard({
             contentPadding,
           }}
           onPress={open}
+          onTitlePress={openPage}
           accessory={
             <PressScale
               scaleTo={0.88}

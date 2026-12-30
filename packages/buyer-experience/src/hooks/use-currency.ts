@@ -74,7 +74,7 @@ export type Currency = {
     offerId?: string | null,
     /** The amount is a sale or quantity price (AG-225), not the offer's normal one. */
     reduced?: boolean,
-  ) => { primary: string; secondary: string | null } | null;
+  ) => { primary: string; secondary: string | null; appliedRate: number | null } | null;
 };
 
 export function useCurrency(): Currency {
@@ -109,7 +109,8 @@ export function useCurrency(): Currency {
         found?.rounding ?? 1,
         reduced,
       );
-      return priceLines(usd, display, found?.rate, found?.rounding ?? 1, fixed);
+      const result = priceLines(usd, display, found?.rate, found?.rounding ?? 1, fixed);
+      return result && { ...result, appliedRate: fixed ? null : (found?.rate ?? null) };
     },
     [rateFor, rates, display],
   );

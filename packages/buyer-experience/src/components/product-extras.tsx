@@ -64,10 +64,12 @@ export function StoreLink({
  * bought now appears.
  */
 export function ProductExtras({
+  onPreview,
   productId,
   categoryIds,
   seller,
 }: {
+  onPreview: (id: string) => void;
   productId: string;
   categoryIds: string[];
   seller: { id: string; name: string } | null;
@@ -142,6 +144,7 @@ export function ProductExtras({
     <View style={styles.extras}>
       {outfit.length ? (
         <FeaturedRow
+          onOpen={(item) => onPreview(item.id)}
           title="Completa el conjunto"
           hideStore
           cards={outfit}
@@ -150,6 +153,7 @@ export function ProductExtras({
       ) : null}
       {seller && sameStore.length ? (
         <FeaturedRow
+          onOpen={(item) => onPreview(item.id)}
           title="Más de esta tienda"
           hideStore
           cards={sameStore}
@@ -165,6 +169,7 @@ export function ProductExtras({
               // A fixed width per column: the card itself grows to fill it.
               <View key={card.id} style={{ width: `${100 / columns}%` }}>
                 <ProductCard
+                  onOpen={(item) => onPreview(item.id)}
                   product={cardAsProduct(card)}
                   columns={1}
                   directOfferId={card.direct_offer_id ?? undefined}

@@ -22,6 +22,7 @@ import {
 import { RateInfo } from "./rate-info";
 import { WebFooter } from "./web-footer";
 import { FollowStoreButton } from "./follow-store-button";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { ProductExtras, StoreLink } from "./product-extras";
 import { ProductReviews, RatingSummary } from "./reviews";
 import { useReviews } from "../hooks/use-reviews";
@@ -100,6 +101,8 @@ export function ProductDetail(
   const { cart, addToCart } = useCart();
   const { selectedRegion } = useRegion();
   const money = useCurrency();
+  const { bottom } = useSafeAreaInsets();
+  const [previewId, setPreviewId] = useState<string | null>(null);
   const productId = props.productId;
   const reviews = useReviews("product", productId);
   const initialVariantId = props.initialVariantId;
@@ -381,17 +384,15 @@ export function ProductDetail(
   const oneUnit = discount ? offeredPrice(discount, 1).amount : 0;
   const tiers = from ? [] : (discount?.tiers ?? []).filter((tier) => tier.amount < oneUnit);
   const platformRate = money.rates?.platform ?? null;
-  const ownRate = selectedOffer ? money.rates?.stores[selectedOffer.seller.id] : undefined;
+  const priceSeller = from?.seller_id ?? selectedOffer?.seller.id;
+  const ownRate = priceSeller ? money.rates?.stores[priceSeller] : undefined;
   const cup = priceLines?.secondary ?? null;
-  const fixedCup =
-    offered?.before == null &&
-    Boolean(selectedOffer && money.rates?.offer_prices?.[selectedOffer.id]);
-  const cupSource = !priceLines
+  const cupSource = !cup
     ? null
-    : fixedCup
+    : !priceLines?.appliedRate
       ? "Precio en CUP fijado por la tienda"
-      : ownRate
-        ? `Tasa de la tienda: ${ownRate.rate} CUP por USD`
+      : ownRate && ownRate.basis !== "platform"
+        ? "Tasa de la tienda"
         : platformRate
           ? rateSourceLine({ base_currency: "usd", currency_code: "cup", ...platformRate })
           : null;
@@ -533,7 +534,7 @@ export function ProductDetail(
             </>
           )}
           {cup && cupSource ? (
-            <RateInfo text={cupSource}>
+            <RateInfo text={cupSource} rate={priceLines?.appliedRate}>
               <Text style={[styles.cup, { color: color.muted }]}>{cup}</Text>
             </RateInfo>
           ) : cup ? (
@@ -748,7 +749,11 @@ export function ProductDetail(
     props.layout === "screen" && product && !loading && !error ? (
       <>
         <ProductReviews reviews={reviews} />
+        {previewId ? (
+          <ProductDetail layout="sheet" productId={previewId} onClose={() => setPreviewId(null)} />
+        ) : null}
         <ProductExtras
+          onPreview={setPreviewId}
           productId={product.id}
           categoryIds={categoryIds}
           seller={storeSeller ? { id: storeSeller.id, name: storeSeller.name } : null}
@@ -891,6 +896,7 @@ export function ProductDetail(
         <View
           style={[
             styles.screenBar,
+            { paddingBottom: Math.max(20, bottom + 8) },
             { borderTopColor: color.border, backgroundColor: color.surface },
           ]}
         >
@@ -926,7 +932,6 @@ const styles = StyleSheet.create({
     gap: 12,
     paddingHorizontal: 16,
     paddingTop: 12,
-    paddingBottom: 20,
     borderTopWidth: StyleSheet.hairlineWidth,
   },
   center: { alignItems: "center", gap: 12, paddingVertical: 32 },

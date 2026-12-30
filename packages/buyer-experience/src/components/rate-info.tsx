@@ -13,10 +13,12 @@ import {
 
 export function RateInfo({
   text,
+  rate,
   children,
   align = "flex-end",
 }: {
   text: string;
+  rate?: number | null;
   children?: React.ReactNode;
   align?: "flex-end" | "flex-start";
 }) {
@@ -37,7 +39,7 @@ export function RateInfo({
   }, [position]);
   useEffect(() => {
     setPosition(null);
-  }, [width, height, text]);
+  }, [width, height, text, rate]);
   return (
     <View style={{ alignItems: align }}>
       <View style={styles.row}>
@@ -85,7 +87,9 @@ export function RateInfo({
               ]}
             >
               <Text style={{ fontWeight: "600", color: color.text, fontSize: 14 }}>
-                Tasa de cambio
+                {rate && Number.isFinite(rate) && rate > 0
+                  ? `1 USD = ${new Intl.NumberFormat("es-ES", { maximumFractionDigits: 6, useGrouping: true }).format(rate)} CUP`
+                  : "Precio en CUP"}
               </Text>
               <Text style={{ fontSize: 13, lineHeight: 19, color: color.muted }}>{text}</Text>
             </View>

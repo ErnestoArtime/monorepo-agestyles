@@ -447,6 +447,7 @@ export function ProductTile({
   imageUrl,
   media,
   onPress,
+  onTitlePress,
   badge,
   accessory,
   edgeToEdge,
@@ -467,6 +468,7 @@ export function ProductTile({
   /** Interactive media is kept outside the details button (no nested controls). */
   media?: React.ReactNode;
   onPress: () => void;
+  onTitlePress: () => void;
   badge?: React.ReactNode;
   accessory?: React.ReactNode;
   /** In a bordered card, the image reaches the top corners while text stays inset. */
@@ -475,34 +477,64 @@ export function ProductTile({
   const { color } = useUiTheme();
   const details = (
     <>
-      <Text numberOfLines={2} style={[styles.tileTitle, { color: color.text }]}>
-        {title}
-      </Text>
-      {store ? (
-        <View style={styles.tileStore}>
-          <Icon name="store" size={12} color={color.muted} />
-          <Text numberOfLines={2} style={[styles.tileStoreText, { color: color.muted }]}>
-            {store}
+      <Pressable
+        onPress={onTitlePress}
+        accessibilityRole="link"
+        accessibilityLabel={`Ver ficha de ${title}`}
+        hitSlop={{ top: 3, bottom: 3 }}
+      >
+        {({ pressed }) => (
+          <Text
+            numberOfLines={2}
+            style={[
+              styles.tileTitle,
+              { color: color.text, textDecorationLine: pressed ? "underline" : "none" },
+            ]}
+          >
+            {title}
           </Text>
-        </View>
-      ) : null}
-      {rating ? (
-        <View style={styles.tileStore}>
-          <Icon name="star" size={13} color={color.warning} fill={color.warning} />
-          <Text style={[styles.tileStoreText, { color: color.muted }]}>{rating.text}</Text>
-        </View>
-      ) : null}
-      {previousPrice ? (
-        <PriceNow price={price} previousPrice={previousPrice} style={styles.tilePrice} />
-      ) : (
-        <Text style={[styles.tilePrice, { color: color.text }]}>{price}</Text>
-      )}
-      {priceNote ? (
-        <Text style={[styles.tileNote, { color: color.error }]}>{priceNote}</Text>
-      ) : null}
-      {secondaryPrice ? (
-        <Text style={[styles.tileSecondary, { color: color.muted }]}>{secondaryPrice}</Text>
-      ) : null}
+        )}
+      </Pressable>
+      <Pressable
+        onPress={onPress}
+        accessibilityRole="button"
+        accessibilityLabel={[
+          `Vista rápida de ${title}`,
+          previousPrice ? spokenPrice(previousPrice, price) : price,
+          priceNote,
+          secondaryPrice,
+          rating?.label,
+        ]
+          .filter(Boolean)
+          .join(". ")}
+        style={styles.tileDetails}
+      >
+        {store ? (
+          <View style={styles.tileStore}>
+            <Icon name="store" size={12} color={color.muted} />
+            <Text numberOfLines={2} style={[styles.tileStoreText, { color: color.muted }]}>
+              {store}
+            </Text>
+          </View>
+        ) : null}
+        {rating ? (
+          <View style={styles.tileStore}>
+            <Icon name="star" size={13} color={color.warning} fill={color.warning} />
+            <Text style={[styles.tileStoreText, { color: color.muted }]}>{rating.text}</Text>
+          </View>
+        ) : null}
+        {previousPrice ? (
+          <PriceNow price={price} previousPrice={previousPrice} style={styles.tilePrice} />
+        ) : (
+          <Text style={[styles.tilePrice, { color: color.text }]}>{price}</Text>
+        )}
+        {priceNote ? (
+          <Text style={[styles.tileNote, { color: color.error }]}>{priceNote}</Text>
+        ) : null}
+        {secondaryPrice ? (
+          <Text style={[styles.tileSecondary, { color: color.muted }]}>{secondaryPrice}</Text>
+        ) : null}
+      </Pressable>
     </>
   );
   const image = (
@@ -517,54 +549,33 @@ export function ProductTile({
         },
       ]}
     >
-      {media ??
-        (imageUrl ? (
-          <CoverPhoto uri={imageUrl} />
-        ) : (
-          <Icon name="package" size={28} color={color.muted} />
-        ))}
+      {media ?? (
+        <PressScale
+          onPress={onPress}
+          accessibilityRole="button"
+          accessibilityLabel={`Vista rápida de ${title}`}
+          style={[StyleSheet.absoluteFill, { alignItems: "center", justifyContent: "center" }]}
+        >
+          {imageUrl ? (
+            <CoverPhoto uri={imageUrl} />
+          ) : (
+            <Icon name="package" size={28} color={color.muted} />
+          )}
+        </PressScale>
+      )}
       {badge ? <View style={styles.tileBadge}>{badge}</View> : null}
       {accessory ? <View style={styles.tileAccessory}>{accessory}</View> : null}
     </View>
   );
-  const detailContent = edgeToEdge ? (
-    <View style={[styles.tileDetails, { paddingHorizontal: edgeToEdge.contentPadding }]}>
-      {details}
-    </View>
-  ) : (
-    details
-  );
-  const action = (contents: React.ReactNode, wholeTile: boolean) => (
-    <PressScale
-      onPress={onPress}
-      scaleTo={0.96}
-      hoverScale={wholeTile ? 1.015 : 1}
-      accessibilityRole="button"
-      accessibilityLabel={[
-        previousPrice ? `${title}. ${spokenPrice(previousPrice, price)}` : `${title}, ${price}`,
-        priceNote,
-        rating?.label,
-      ]
-        .filter(Boolean)
-        .join(". ")}
-      style={({ pressed }) => [wholeTile && styles.tile, pressed && { opacity: 0.8 }]}
-    >
-      {contents}
-    </PressScale>
-  );
-  return media ? (
+  return (
     <View style={styles.tile}>
       {image}
-      {action(detailContent, false)}
+      <View
+        style={[styles.tileDetails, edgeToEdge && { paddingHorizontal: edgeToEdge.contentPadding }]}
+      >
+        {details}
+      </View>
     </View>
-  ) : (
-    action(
-      <>
-        {image}
-        {detailContent}
-      </>,
-      true,
-    )
   );
 }
 

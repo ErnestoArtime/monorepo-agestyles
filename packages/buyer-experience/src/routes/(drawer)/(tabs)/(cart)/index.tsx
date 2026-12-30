@@ -216,7 +216,7 @@ export default function CartScreen() {
         <PurchaseTotal value={formatPrice(cart.total, currency)} />
         {cup ? (
           cupSource ? (
-            <RateInfo text={cupSource}>
+            <RateInfo text={cupSource} rate={totalLines?.appliedRate}>
               <Text style={[styles.cup, { color: color.muted }]}>
                 {cup}
                 {" · referencia"}

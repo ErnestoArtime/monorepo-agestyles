@@ -2,7 +2,7 @@ import { PopWhen, useAndroidTracking } from "@agestyles/ui-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Platform, useWindowDimensions } from "react-native";
 import { useColorScheme } from "../../../hooks/use-color-scheme";
-import { Tabs } from "expo-router";
+import { Tabs, useSegments } from "expo-router";
 import React from "react";
 
 import { WebScrollFrame } from "../../../components/web-scroll-frame";
@@ -15,6 +15,8 @@ import { useResponsive } from "../../../hooks/use-responsive";
 import { webContentStyle, webPageHeaderOption } from "../../../components/web-page-header";
 
 export default function TabLayout() {
+  const segments: readonly string[] = useSegments();
+  const productPage = segments.at(-2) === "product";
   const tracking = useAndroidTracking();
   const colorScheme = useColorScheme();
   const { cart } = useCart();
@@ -39,7 +41,7 @@ export default function TabLayout() {
         tabBarInactiveTintColor: Colors[colorScheme ?? "light"].tabIconDefault,
         tabBarStyle: {
           // Wide browsers get the website top bar instead of the app's tab bar.
-          ...(isWideWeb ? { display: "none" as const } : {}),
+          ...(isWideWeb || productPage ? { display: "none" as const } : {}),
           backgroundColor: Colors[colorScheme ?? "light"].cardBackground,
           borderTopColor: Colors[colorScheme ?? "light"].border,
           height: (fontScale >= 1.2 ? 76 : 68) + bottom,
