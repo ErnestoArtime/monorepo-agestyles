@@ -38,7 +38,7 @@ Estados: `pendiente` · `en curso` · `bloqueada` · `hecha · revisión pendien
 
 | ID | Tarea | Responsable | Estado | Siguiente paso |
 |---|---|---|---|---|
-| AG-283 | Baja 089 y comprobar duplicado o portada 006 | codex | en curso (31 dic 2026 UTC) | Autorizado por Ernesto. Conservar fotos y existencias. |
+| AG-283 | Baja 089 y comprobar duplicado o portada 006 | codex | hecha · revisión pendiente (31 dic 2026 UTC) | 506314b · 089 retirada, 006 portada actualizada en borrador, sin cambios de inventario. |
 | AG-282 | Verificar y retirar camiseta gris AS-P24-075 si no hay incidencias | codex | hecha · revisión pendiente (31 dic 2026 UTC) | 185f7b13 · Baja de AS-P24-075 en producción comprobada. 177 niveles de stock idénticos. |
 | AG-281 | Publicar webs y OTA pendientes de Tienda y Negocio | codex | hecha · revisión pendiente (31 dic 2026 UTC) | f988bb00 · CI 52901119153, API, webs y OTA verificadas. Falta Android físico. |
 | AG-280 | Lotes de marca, características y tallas, agotadas en Tienda | codex | hecha · revisión pendiente (31 dic 2026 UTC) | bb5e3576 · 240 pruebas, tipos, lint y CI 52899231012 verdes. Pendiente comprobar móvil y autorizar publicación. |
