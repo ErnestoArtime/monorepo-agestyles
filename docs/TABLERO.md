@@ -38,6 +38,7 @@ Estados: `pendiente` · `en curso` · `bloqueada` · `hecha · revisión pendien
 
 | ID | Tarea | Responsable | Estado | Siguiente paso |
 |---|---|---|---|---|
+| AG-293 | Negocio · IA al editar y portada AS-P24-057 | codex | en curso (31 dic 2026 UTC) | Archivos de edición, fotos, características y pruebas de business-app. |
 | AG-292 | Tirantes gris y azul grisácea | codex | hecha · revisión pendiente (31 dic 2026 UTC) | f60cf1ad · 8 unidades verificadas en dos borradores. |
 | AG-291 | Quitar fondo | codex | hecha · revisión pendiente (31 dic 2026 UTC) | 633a068f · Prueba lenta de 32,5 s correcta. Sin desplegar. |
 | AG-290 | Seleccionar varias tallas al editar | codex | hecha · revisión pendiente (31 dic 2026 UTC) | 993f6609 · Prueba táctil en Chromium. Sin desplegar. |
