@@ -38,6 +38,7 @@ Estados: `pendiente` · `en curso` · `bloqueada` · `hecha · revisión pendien
 
 | ID | Tarea | Responsable | Estado | Siguiente paso |
 |---|---|---|---|---|
+| AG-289 | Cantidades por variante en el listado de Productos | codex | en curso (31 dic 2026 UTC) | Negocio, listado y pruebas. |
 | AG-288 | Alta tirantes Jack & Jones | codex | hecha · revisión pendiente (31 dic 2026 UTC) | a0035c2 · Cuatro borradores, ocho variantes y doce unidades verificadas. |
 | AG-287 | Sustituir portadas de polos 030, 031 y 032 | codex | hecha · revisión pendiente (31 dic 2026 UTC) | a529165 · Tres portadas actualizadas en producción y verificadas en Chromium. |
 | AG-286 | Conciliar talla L, 009, 076 y nueva grafito | codex | hecha · revisión pendiente (31 dic 2026 UTC) | d78a546 · 29 L verificadas en producción, AS-P26-002 en borrador. |
