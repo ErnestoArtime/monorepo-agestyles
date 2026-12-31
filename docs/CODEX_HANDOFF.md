@@ -4053,3 +4053,8 @@ Run 52890344879, segundo intento, resultado success para 6b60dd2e. Primer intent
 ### 31 dic 2026 · AG-285
 - Autorización explícita de Ernesto. Copia privada en ~/.local/share/agestyles-deploy/ag285 y ensayo aislado. Restauradas mediante Medusa la ficha AS-P24-057 en borrador, foto, opciones, variantes y relaciones. Tres altas con recordFirstEntry, actor system:ag285, una M por cada referencia 050, 057 y 081. Sin modificar precios.
 - Producción verificada contra la copia. Los 179 niveles anteriores conservan cantidades y reservas. Tres niveles nuevos. Camisetas normales S 6, M 19, L 27, XL 24, XXL 5. Hoja actualizada verificada en Chromium. Laboratorio retirado.
+
+### 31 dic 2026 · AG-286
+- Autorizado por Ernesto. Tras pg_dump y ensayo aislado, medusa exec creó AS-P26-002 en borrador, Lefties, 10 USD, talla L, con la foto de estudio 45. Dos unidades por recordFirstEntry. Ajustes por recordInventoryMovementWorkflow de 009-L a una y 076-L a dos. Actor system:ag286.
+- Consultas de lectura y compare.py contra la copia en ~/.local/share/agestyles-deploy/ag286 confirman 29 L y 83 camisetas normales, sin otros cambios de existencias ni reservas. Portada HTTPS 200 WebP 1200 px, original conservado en ~/AgeStyles-fotos/AS-P26-002-estudio.jpg. Hoja interactiva probada en Chromium a 360 px. Laboratorio retirado.
+- CI 52910694304 de AG-284 terminó correctamente. Sin despliegue de código.
