@@ -4058,3 +4058,7 @@ Run 52890344879, segundo intento, resultado success para 6b60dd2e. Primer intent
 - Autorizado por Ernesto. Tras pg_dump y ensayo aislado, medusa exec creó AS-P26-002 en borrador, Lefties, 10 USD, talla L, con la foto de estudio 45. Dos unidades por recordFirstEntry. Ajustes por recordInventoryMovementWorkflow de 009-L a una y 076-L a dos. Actor system:ag286.
 - Consultas de lectura y compare.py contra la copia en ~/.local/share/agestyles-deploy/ag286 confirman 29 L y 83 camisetas normales, sin otros cambios de existencias ni reservas. Portada HTTPS 200 WebP 1200 px, original conservado en ~/AgeStyles-fotos/AS-P26-002-estudio.jpg. Hoja interactiva probada en Chromium a 360 px. Laboratorio retirado.
 - CI 52910694304 de AG-284 terminó correctamente. Sin despliegue de código.
+
+### 31 dic 2026 · AG-287
+- Por solicitud de Ernesto, tres nuevas portadas de estudio a partir de sus fotos. Copia de originales, portadas anteriores y resultados en ~/AgeStyles-fotos/Polos-030-032. Respaldo de referencias y script en ~/.local/share/agestyles-deploy/ag287.
+- Medusa exec con updateProductsWorkflow para los polos AS-P24-030, 031 y 032. Verificados titular, imagen única y estado draft. Consulta posterior confirma las tres URL. urllib recibió 403, curl obtuvo 200 WebP y Chromium cargó las tres a 1254 px. Sin cambios de stock, precios ni publicación.
