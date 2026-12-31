@@ -81,6 +81,7 @@ import {
 import { CategoryPicker, categoryPath, type CategoryNode } from "./category-picker";
 import { FirstEntry } from "./first-entry";
 import { ProductDiscounts } from "./product-discounts";
+import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { ProductPhotoEditor, type ProductMedia } from "./product-photo-editor";
 import { ProductShare } from "./product-share";
 import { ProductSpecifications, type SpecificationsView } from "./product-specifications";
@@ -213,75 +214,78 @@ export function ProductSheet({
         onClose={leave}
         title={editing ? "Editar producto" : item.title || "Producto"}
       >
-        {items.length > 1 && !hold ? (
-          <View style={styles.pager}>
-            <IconAction
-              icon="arrowLeft"
-              label="Producto anterior"
-              color={theme.action}
-              disabled={index === 0}
-              onPress={() => go(-1)}
-            />
-            <Text accessibilityLiveRegion="polite" style={styles.hint}>
-              {index + 1} de {items.length}
-            </Text>
-            <IconAction
-              icon="arrowRight"
-              label="Producto siguiente"
-              color={theme.action}
-              disabled={index === items.length - 1}
-              onPress={() => go(1)}
-            />
-          </View>
-        ) : null}
-        <ScrollView
-          ref={scroller}
-          horizontal
-          pagingEnabled
-          scrollEnabled={!hold}
-          showsHorizontalScrollIndicator={false}
-          keyboardShouldPersistTaps="handled"
-          scrollEventThrottle={16}
-          onLayout={({ nativeEvent }) => setWidth(nativeEvent.layout.width)}
-          onScroll={onScroll}
-          onScrollBeginDrag={() => {
-            if (heading.current) clearTimeout(heading.current);
-            heading.current = null;
-            arrived.current = true;
-          }}
-          style={styles.flex}
-        >
-          {width
-            ? items.map((product, at) => {
-                const active = at === index;
-                return (
-                  <View
-                    key={product.id}
-                    // Out of sight, but not of the keyboard nor of a screen reader.
-                    aria-hidden={!active}
-                    // Nothing can be written in a product that is not the one of the title.
-                    pointerEvents={active ? "auto" : "none"}
-                    ref={(node) => setInert(node, !active)}
-                    style={{ width }}
-                  >
-                    {active || (neighbours && Math.abs(at - index) === 1) ? (
-                      <ProductPage
-                        {...page}
-                        item={product}
-                        price={prices.get(product.id)}
-                        active={active}
-                        startEditing={startEditing && product.id === first}
-                        editor={editor}
-                        onLeave={leave}
-                        onHold={setHold}
-                        onReady={() => setNeighbours(true)}
-                      />
-                    ) : null}
-                  </View>
-                );
-              })
-            : null}
-        </ScrollView>
+        {/* The native sheet is its own Android window, so it needs its own gesture root. */}
+        <GestureHandlerRootView style={styles.flex}>
+          {items.length > 1 && !hold ? (
+            <View style={styles.pager}>
+              <IconAction
+                icon="arrowLeft"
+                label="Producto anterior"
+                color={theme.action}
+                disabled={index === 0}
+                onPress={() => go(-1)}
+              />
+              <Text accessibilityLiveRegion="polite" style={styles.hint}>
+                {index + 1} de {items.length}
+              </Text>
+              <IconAction
+                icon="arrowRight"
+                label="Producto siguiente"
+                color={theme.action}
+                disabled={index === items.length - 1}
+                onPress={() => go(1)}
+              />
+            </View>
+          ) : null}
+          <ScrollView
+            ref={scroller}
+            horizontal
+            pagingEnabled
+            scrollEnabled={!hold}
+            showsHorizontalScrollIndicator={false}
+            keyboardShouldPersistTaps="handled"
+            scrollEventThrottle={16}
+            onLayout={({ nativeEvent }) => setWidth(nativeEvent.layout.width)}
+            onScroll={onScroll}
+            onScrollBeginDrag={() => {
+              if (heading.current) clearTimeout(heading.current);
+              heading.current = null;
+              arrived.current = true;
+            }}
+            style={styles.flex}
+          >
+            {width
+              ? items.map((product, at) => {
+                  const active = at === index;
+                  return (
+                    <View
+                      key={product.id}
+                      // Out of sight, but not of the keyboard nor of a screen reader.
+                      aria-hidden={!active}
+                      // Nothing can be written in a product that is not the one of the title.
+                      pointerEvents={active ? "auto" : "none"}
+                      ref={(node) => setInert(node, !active)}
+                      style={{ width }}
+                    >
+                      {active || (neighbours && Math.abs(at - index) === 1) ? (
+                        <ProductPage
+                          {...page}
+                          item={product}
+                          price={prices.get(product.id)}
+                          active={active}
+                          startEditing={startEditing && product.id === first}
+                          editor={editor}
+                          onLeave={leave}
+                          onHold={setHold}
+                          onReady={() => setNeighbours(true)}
+                        />
+                      ) : null}
+                    </View>
+                  );
+                })
+              : null}
+          </ScrollView>
+        </GestureHandlerRootView>
       </BottomSheet>
       <ConfirmDialog
         visible={discarding}

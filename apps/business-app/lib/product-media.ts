@@ -50,6 +50,17 @@ export function movePhoto(photos: readonly ProductPhoto[], url: string, step: -1
   return next;
 }
 
+/** Move across several slots through the same ordering rule as the accessible buttons. */
+export function movePhotoTo(photos: readonly ProductPhoto[], url: string, target: number) {
+  const from = photos.findIndex((photo) => photo.url === url);
+  if (from < 0 || !Number.isInteger(target) || target < 0 || target >= photos.length)
+    return [...photos];
+  const step = target < from ? -1 : 1;
+  let next = [...photos];
+  for (let index = from; index !== target; index += step) next = movePhoto(next, url, step);
+  return next;
+}
+
 /** The colour of each photo that is still there; undefined when none changed. */
 export function photoColorsUpdate(
   original: Record<string, string>,

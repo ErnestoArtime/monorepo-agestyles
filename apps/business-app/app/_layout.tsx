@@ -6,6 +6,7 @@ import { ThemePreferenceProvider } from "@agestyles/buyer-experience/context/the
 import { Stack, usePathname, useRouter } from "expo-router";
 import { useEffect } from "react";
 import { View } from "react-native";
+import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { StatusBar } from "expo-status-bar";
 import { configurePushStorage } from "@agestyles/features-notifications";
 import { MobileMenuProvider } from "../components/mobile-menu";
@@ -160,9 +161,11 @@ function Shell() {
 
 export default function RootLayout() {
   return (
-    <ThemePreferenceProvider>
-      <App />
-    </ThemePreferenceProvider>
+    <GestureHandlerRootView style={{ flex: 1 }}>
+      <ThemePreferenceProvider>
+        <App />
+      </ThemePreferenceProvider>
+    </GestureHandlerRootView>
   );
 }
 

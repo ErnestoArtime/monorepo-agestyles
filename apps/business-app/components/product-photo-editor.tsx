@@ -11,15 +11,24 @@ import {
   View,
 } from "react-native";
 import { mediaVariant } from "@agestyles/api-client/media";
-import { palette } from "@agestyles/design-tokens";
+import { motion, palette } from "@agestyles/design-tokens";
+import { Gesture, GestureDetector } from "react-native-gesture-handler";
+import Animated, {
+  runOnJS,
+  useAnimatedStyle,
+  useSharedValue,
+  withSpring,
+  type SharedValue,
+} from "react-native-reanimated";
 import { aiErrorMessage } from "../lib/ai-errors";
 import { photoAction } from "../lib/photo-action";
 import { Icon, type IconName } from "@agestyles/icons";
-import { Button, PillGroup } from "@agestyles/ui-native";
+import { Button, PillGroup, useReducedMotion } from "@agestyles/ui-native";
 import { useBusiness } from "../context/business-context";
 import { useBusinessTheme } from "../hooks/use-business-theme";
 import {
   movePhoto,
+  movePhotoTo,
   photoColorsUpdate,
   productMediaUpdate,
   productPhotos,
@@ -27,6 +36,114 @@ import {
   type ProductMediaUpdate,
   type ProductPhoto,
 } from "../lib/product-media";
+
+import {
+  PHOTO_THUMB_SIZE,
+  PHOTO_THUMB_GAP,
+  photoColumns,
+  photoSlot,
+  photoDragTarget,
+  displacedPhotoIndex,
+} from "../lib/photo-drag";
+
+type DragState = { from: number; to: number; x: number; y: number };
+const idleDrag: DragState = { from: -1, to: -1, x: 0, y: 0 };
+
+function SortableThumb({
+  url,
+  index,
+  count,
+  columns,
+  enabled,
+  borderColor,
+  selected,
+  reduced,
+  drag,
+  onSelect,
+  onDrop,
+}: {
+  url: string;
+  index: number;
+  count: number;
+  columns: number;
+  enabled: boolean;
+  borderColor: string;
+  selected: boolean;
+  reduced: boolean;
+  drag: SharedValue<DragState>;
+  onSelect: () => void;
+  onDrop: (url: string, target: number) => void;
+}) {
+  const pan = Gesture.Pan()
+    .enabled(enabled)
+    // Moving immediately is scrolling, not sorting. Only a held photo can lift.
+    .activateAfterLongPress(350)
+    .maxPointers(1)
+    .onStart(() => {
+      drag.value = { from: index, to: index, x: 0, y: 0 };
+    })
+    .onUpdate(({ translationX: x, translationY: y }) => {
+      if (drag.value.from !== index) return;
+      drag.value = { from: index, to: photoDragTarget(index, x, y, count, columns), x, y };
+    })
+    .onEnd((_event, success) => {
+      if (success && drag.value.from === index && drag.value.to !== index)
+        runOnJS(onDrop)(url, drag.value.to);
+    })
+    .onFinalize(() => {
+      if (drag.value.from === index) drag.value = idleDrag;
+    });
+
+  const position = useAnimatedStyle(() => {
+    const { from, to, x, y } = drag.value;
+    const lifted = from === index;
+    const original = photoSlot(index, columns);
+    const next = photoSlot(displacedPhotoIndex(index, from, to), columns);
+    return {
+      zIndex: lifted ? 2 : 0,
+      opacity: lifted && !reduced ? 0.88 : 1,
+      transform: [
+        {
+          translateX: lifted
+            ? x
+            : reduced
+              ? next.x - original.x
+              : withSpring(next.x - original.x, motion.spring),
+        },
+        {
+          translateY: lifted
+            ? y
+            : reduced
+              ? next.y - original.y
+              : withSpring(next.y - original.y, motion.spring),
+        },
+        { scale: reduced ? 1 : withSpring(lifted ? 1.08 : 1, motion.spring) },
+      ],
+    };
+  }, [index, columns, reduced]);
+
+  const thumb = (
+    <Animated.View style={[styles.thumbSlot, position]}>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={index === 0 ? "Ver foto 1, portada" : `Ver foto ${index + 1}`}
+        accessibilityHint={enabled ? "Mantén pulsado para ordenar" : undefined}
+        accessibilityState={{ selected }}
+        onPress={onSelect}
+        style={[styles.thumb, { borderColor }]}
+      >
+        <Image source={{ uri: mediaVariant(url, 400) }} style={styles.thumbImage} />
+      </Pressable>
+    </Animated.View>
+  );
+  return enabled ? (
+    <GestureDetector gesture={pan} touchAction="pan-y">
+      {thumb}
+    </GestureDetector>
+  ) : (
+    thumb
+  );
+}
 
 export type ProductMedia = {
   images: ProductPhoto[];
@@ -101,6 +218,31 @@ export function ProductPhotoEditor({
   const [uses, setUses] = useState(0);
   const [candidate, setCandidate] = useState<string | null>(null);
   const locked = disabled || busy || !!candidate;
+  const reduced = useReducedMotion();
+  const [columns, setColumns] = useState(1);
+  const drag = useSharedValue<DragState>(idleDrag);
+  const canDrag = !preview && !!original && !locked && photos.length > 1;
+  // A reload, an edit to membership, or locking the editor while dragging invalidates the drop.
+  const dragIdentity = JSON.stringify([
+    id,
+    generation.current,
+    photos.map(({ url }) => url),
+    columns,
+  ]);
+  const dropState = useRef({ canDrag, dragIdentity });
+  dropState.current = { canDrag, dragIdentity };
+  useEffect(() => {
+    drag.value = idleDrag;
+  }, [canDrag, dragIdentity, drag]);
+
+  function dropPhoto(url: string, target: number) {
+    if (!dropState.current.canDrag || dropState.current.dragIdentity !== dragIdentity) return;
+    const next = movePhotoTo(photos, url, target);
+    if (next.every((photo, index) => photo === photos[index])) return;
+    apply(next);
+    select(url);
+    setMessage("");
+  }
 
   useEffect(() => {
     const version = ++generation.current;
@@ -336,21 +478,28 @@ export function ProductPhotoEditor({
         <Text style={{ color: theme.muted }}>{original ? "Sin fotos." : "Cargando fotos…"}</Text>
       ) : null}
       {photos.length > 1 || (!preview && original) ? (
-        <View style={styles.grid}>
+        <View
+          style={styles.grid}
+          onLayout={({ nativeEvent }) => setColumns(photoColumns(nativeEvent.layout.width))}
+        >
           {photos.map(({ url }, i) => (
-            <Pressable
+            <SortableThumb
               key={url}
-              accessibilityRole="button"
-              accessibilityLabel={i === 0 ? "Ver foto 1, portada" : `Ver foto ${i + 1}`}
-              accessibilityState={{ selected: url === current }}
-              onPress={() => {
+              url={url}
+              index={i}
+              count={photos.length}
+              columns={columns}
+              enabled={canDrag}
+              selected={url === current}
+              borderColor={url === current ? theme.action : theme.border}
+              reduced={reduced}
+              drag={drag}
+              onSelect={() => {
                 select(url);
                 setMessage("");
               }}
-              style={[styles.thumb, { borderColor: url === current ? theme.action : theme.border }]}
-            >
-              <Image source={{ uri: mediaVariant(url, 400) }} style={styles.thumbImage} />
-            </Pressable>
+              onDrop={dropPhoto}
+            />
           ))}
           {!preview ? (
             <Pressable
@@ -514,8 +663,16 @@ const styles = StyleSheet.create({
   coverText: { color: palette.white, fontSize: 13, fontWeight: "600" },
   order: { flexDirection: "row", flexWrap: "wrap", justifyContent: "center", gap: 16 },
   move: { minHeight: 44, flexDirection: "row", alignItems: "center", gap: 6 },
-  grid: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
-  thumb: { width: 56, height: 56, padding: 2, borderWidth: 2, borderRadius: 10 },
+  grid: { flexDirection: "row", flexWrap: "wrap", gap: PHOTO_THUMB_GAP },
+  thumbSlot: { width: PHOTO_THUMB_SIZE, height: PHOTO_THUMB_SIZE, flexShrink: 0 },
+  thumb: {
+    width: PHOTO_THUMB_SIZE,
+    height: PHOTO_THUMB_SIZE,
+    flexShrink: 0,
+    padding: 2,
+    borderWidth: 2,
+    borderRadius: 10,
+  },
   thumbImage: { flex: 1, borderRadius: 6 },
   add: { borderStyle: "dashed", alignItems: "center", justifyContent: "center" },
 });
