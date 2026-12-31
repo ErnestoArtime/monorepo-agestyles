@@ -4046,3 +4046,10 @@ Run 52890344879, segundo intento, resultado success para 6b60dd2e. Primer intent
 ### 31 dic 2026 · AG-283
 - Autorización para retirar AS-P24-089 y sustituir portada de AS-P24-006 si no se identificaba duplicado. Revisadas 115 imágenes. Medusa updateProductsWorkflow con versión de estudio preexistente de 20261225_232815.jpg y baja de la 089 con deleteOffersWorkflow y deleteProductsWorkflow. Copia privada en ~/.local/share/agestyles-deploy/ag283, originales en ~/AgeStyles-fotos. Verificados HTTPS y estado de ambas fichas, 502 unidades y 3 reservadas globales sin cambios.
 - Recuento por variante y por oferta, 78 camisetas normales, 9 deportivas, polos y 006 pendientes de recuento. Hoja HTML verificada en Chromium.
+
+### 31 dic 2026 · AG-284
+- 0d6f265e fija Cancelar y Registrar entrada en lugar de Editar producto durante el alta desde la ficha. Inventario mantiene su formulario. TypeScript, ESLint y 155 pruebas correctas. Chromium con altura reducida a 420 px, cero, uno y dos almacenes, cancelación y reintento verificados. Pendientes Android físico y despliegue. [CI en curso al cierre](https://github.com/ErnestoArtime/monorepo-agestyles/actions/runs/52910694304).
+
+### 31 dic 2026 · AG-285
+- Autorización explícita de Ernesto. Copia privada en ~/.local/share/agestyles-deploy/ag285 y ensayo aislado. Restauradas mediante Medusa la ficha AS-P24-057 en borrador, foto, opciones, variantes y relaciones. Tres altas con recordFirstEntry, actor system:ag285, una M por cada referencia 050, 057 y 081. Sin modificar precios.
+- Producción verificada contra la copia. Los 179 niveles anteriores conservan cantidades y reservas. Tres niveles nuevos. Camisetas normales S 6, M 19, L 27, XL 24, XXL 5. Hoja actualizada verificada en Chromium. Laboratorio retirado.

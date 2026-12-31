@@ -38,8 +38,8 @@ Estados: `pendiente` · `en curso` · `bloqueada` · `hecha · revisión pendien
 
 | ID | Tarea | Responsable | Estado | Siguiente paso |
 |---|---|---|---|---|
-| AG-285 | Recuperar 057 y registrar 050, 057 y 081 en talla M | codex | en curso (31 dic 2026 UTC) | Autorizado por Ernesto, una unidad M cada una. |
-| AG-284 | Primera entrada en la barra fija del producto | codex | en curso (31 dic 2026 UTC) | Archivos product-sheet.tsx, first-entry.tsx y pruebas. |
+| AG-285 | Recuperar 057 y registrar 050, 057 y 081 en talla M | codex | hecha · revisión pendiente (31 dic 2026 UTC) | Recuperada 057 en borrador y tres altas verificadas en producción. 19 M. |
+| AG-284 | Primera entrada en la barra fija del producto | codex | hecha · revisión pendiente (31 dic 2026 UTC) | 0d6f265e · Acciones fijas durante la primera entrada. Sin desplegar. |
 | AG-283 | Baja 089 y comprobar duplicado o portada 006 | codex | hecha · revisión pendiente (31 dic 2026 UTC) | 506314b · 089 retirada, 006 portada actualizada en borrador, sin cambios de inventario. |
 | AG-282 | Verificar y retirar camiseta gris AS-P24-075 si no hay incidencias | codex | hecha · revisión pendiente (31 dic 2026 UTC) | 185f7b13 · Baja de AS-P24-075 en producción comprobada. 177 niveles de stock idénticos. |
 | AG-281 | Publicar webs y OTA pendientes de Tienda y Negocio | codex | hecha · revisión pendiente (31 dic 2026 UTC) | f988bb00 · CI 52901119153, API, webs y OTA verificadas. Falta Android físico. |
