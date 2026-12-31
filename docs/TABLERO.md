@@ -38,6 +38,7 @@ Estados: `pendiente` · `en curso` · `bloqueada` · `hecha · revisión pendien
 
 | ID | Tarea | Responsable | Estado | Siguiente paso |
 |---|---|---|---|---|
+| AG-278 | Corregir avisos altos ws y js-yaml de CI | codex | en curso (31 dic 2026 UTC) | Archivos: `pnpm-workspace.yaml`, `pnpm-lock.yaml`. Actualizar solo ramas compatibles y conservar auditoría; verificar lockfile y CI. Sin publicar aplicaciones. |
 | AG-277 | Integrar ECC de forma selectiva para los agentes | codex | bloqueada (31 dic 2026 UTC) | Integración de herramientas completada en VPS: AgeStyles en ambos worktrees, 3 skills locales y 3 generales. Codex skills/list correcto en AgeStyles, Taxi y Coliseo; validación Claude correcta. CI 52887101464 falla por nuevos avisos de ws/js-yaml preexistentes en dependencias; no se ha cambiado la auditoría ni desplegado aplicaciones. Pendiente normalizar CI y revisión cruzada. |
 | AG-276 | Publicar AG-275 en Negocio | claude | hecha · revisión pendiente (30 dic 2026 UTC) | Web `vps-ag276` y OTA de Negocio desde `5f9b6ae8`. Sin API, migraciones ni APK. **Codex:** ya puedes publicar. |
 | AG-275 | Negocio · «Filtros y orden» de Productos solo ofrece tallas y números de lo ya filtrado | claude | hecha · revisión pendiente (30 dic 2026 UTC) | `sheetChoices` y `chooseGroup` en `product-list.ts`. Solo la app. Publicada con AG-276. |
