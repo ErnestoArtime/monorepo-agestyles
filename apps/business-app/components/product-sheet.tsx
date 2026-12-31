@@ -79,7 +79,7 @@ import {
   sortVariants,
 } from "../lib/variant-options";
 import { CategoryPicker, categoryPath, type CategoryNode } from "./category-picker";
-import { FirstEntry } from "./first-entry";
+import { useFirstEntry } from "./first-entry";
 import { ProductDiscounts } from "./product-discounts";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { ProductPhotoEditor, type ProductMedia } from "./product-photo-editor";
@@ -265,7 +265,8 @@ export function ProductSheet({
                       // Nothing can be written in a product that is not the one of the title.
                       pointerEvents={active ? "auto" : "none"}
                       ref={(node) => setInert(node, !active)}
-                      style={{ width }}
+                      // Keep the footer inside the pager when the keyboard shrinks the viewport.
+                      style={{ width, height: "100%" }}
                     >
                       {active || (neighbours && Math.abs(at - index) === 1) ? (
                         <ProductPage
@@ -458,7 +459,14 @@ function ProductPage({
   const dirty =
     changedBrand || changedCategory || hasEdits(item, edit, known, details?.costs) || adding;
   const movements = canStock && !editing ? stockChanges(sale ?? [], stockDrafts) : [];
-  const counting = movements.length > 0 || unsure !== null;
+  const adjusting = movements.length > 0 || unsure !== null;
+  const entry = useFirstEntry(saving || publishing || adjusting || reading !== "ready", () => {
+    setNotice("Primera entrada registrada.");
+    setReading("loading");
+    setRevision((count) => count + 1);
+    onApplied();
+  });
+  const counting = adjusting || entry.active;
   const priced = (sale ?? []).filter((row) => row.price != null).length;
 
   useEffect(() => {
@@ -534,9 +542,10 @@ function ProductPage({
   useEffect(() => {
     if (!active) return;
     editor.current = {
-      busy: saving || mediaBusy,
-      dirty: editing ? dirty : counting,
+      busy: saving || mediaBusy || entry.busy,
+      dirty: editing ? dirty : adjusting || entry.dirty,
       discard: () => {
+        entry.cancel();
         dropStock();
         setEditing(false);
       },
@@ -775,6 +784,15 @@ function ProductPage({
               />
             </View>
           </View>
+        ) : entry.active ? (
+          <View style={styles.footer}>
+            {entry.error ? (
+              <Text accessibilityRole="alert" style={styles.error}>
+                {entry.error}
+              </Text>
+            ) : null}
+            {entry.actions ?? <Text style={styles.hint}>Consultando almacenes…</Text>}
+          </View>
         ) : counting ? (
           <View style={styles.footer}>
             {error ? (
@@ -859,7 +877,7 @@ function ProductPage({
           </Text>
         ) : null}
 
-        {!editing && canEdit && canSell && sale && variants.length && !priced ? (
+        {!editing && !counting && canEdit && canSell && sale && variants.length && !priced ? (
           <View style={styles.pending}>
             <Icon name="info" size={18} color={theme.warning} />
             <Text style={[styles.text, styles.flex]}>
@@ -877,6 +895,7 @@ function ProductPage({
         priced ? (
           <Button
             title="Publicar en la Tienda"
+            disabled={counting}
             loading={publishing}
             onPress={() => void publish()}
           />
@@ -893,7 +912,11 @@ function ProductPage({
           disabled={!full || saving}
           onChange={setMedia}
           onBusy={setMediaBusy}
-          onEdit={!editing && canEdit && !pending && reading !== "loading" ? begin : undefined}
+          onEdit={
+            !editing && !counting && canEdit && !pending && reading !== "loading"
+              ? begin
+              : undefined
+          }
         />
 
         <SheetSection title="Información">
@@ -1005,12 +1028,8 @@ function ProductPage({
               removed={editing && removed.includes(variant.id)}
               canRemove={canManage}
               onlyPrices={pending}
-              onEntry={() => {
-                setNotice("Primera entrada registrada.");
-                setRevision((count) => count + 1);
-                onApplied();
-              }}
-              disabled={saving}
+              entryField={entry.field}
+              disabled={saving || entry.active}
               sale={sale?.find((row) => row.variant_id === variant.id)}
               canSell={canSell}
               canStock={canStock}
@@ -1223,7 +1242,7 @@ function VariantRow({
   removed,
   canRemove,
   onlyPrices,
-  onEntry,
+  entryField,
   disabled,
   sale,
   canSell,
@@ -1259,8 +1278,7 @@ function VariantRow({
   canRemove: boolean;
   /** The rest of the variant waits for a review. */
   onlyPrices: boolean;
-  /** Its first units were just recorded. */
-  onEntry: () => void;
+  entryField: ReturnType<typeof useFirstEntry>["field"];
   disabled: boolean;
   sale?: VariantSale;
   canSell: boolean;
@@ -1349,14 +1367,7 @@ function VariantRow({
           </>
         ) : null}
       </View>
-      {!editing && needsEntry ? (
-        <FirstEntry
-          piece={{ variant_id: variant.id }}
-          name={name}
-          disabled={disabled || !counted}
-          onSaved={onEntry}
-        />
-      ) : null}
+      {!editing && needsEntry ? entryField({ variant_id: variant.id }, name) : null}
       {!editing && canStock && !needsEntry && sale?.stock_at && sale.available != null ? (
         <View style={styles.units}>
           <Text style={[styles.hint, styles.flex]}>Existencias</Text>
