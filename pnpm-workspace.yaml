@@ -26,6 +26,12 @@ overrides:
   "react-router-dom@>=7.0.0 <7.18.5": "7.18.5"
   # tar: auditoría de CI del 30 dic 2026 (GHSA-q6pp-gp3x-fc7h, GHSA-qxp6-2fh7-hvwj). Solo la usa @expo/cli al compilar.
   "tar@>=7.5.22 <8.1.5": "8.1.9"
+  # AG-278: avisos de seguridad de CI del 31 dic 2026. Mantener las ramas de Expo/Metro y ESLint/Jest.
+  "ws@>=6.0.0 <6.2.9": "6.2.9"
+  "ws@>=7.0.0 <7.5.16": "7.5.16"
+  "ws@>=8.0.0 <8.23.4": "8.23.4"
+  "js-yaml@>=3.0.0 <3.15.3": "3.15.3"
+  "js-yaml@>=4.0.0 <4.3.3": "4.3.3"
 
 # AG-160: domutils 3.2.2 no tiene corrección y css-select 5 falla con la rama 4. Solo llega a las
 # apps por react-native-svg/css, que ninguna pantalla usa. La API queda corregida arriba. Retirar
