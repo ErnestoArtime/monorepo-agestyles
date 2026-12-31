@@ -1,3 +1,4 @@
+import { motion } from "@agestyles/design-tokens";
 import { useShoppingHelp } from "./shopping-help";
 import { AppVersion } from "@agestyles/app-updates";
 import { Icon, type IconName } from "@agestyles/icons";
@@ -42,8 +43,8 @@ function useExpansion(open: boolean, onEnd?: (open: boolean) => void, native = f
   useEffect(() => {
     const animation = Animated.timing(progress, {
       toValue: open ? 1 : 0,
-      duration: reduced ? 0 : open ? 250 : 190,
-      easing: Easing.out(Easing.cubic),
+      duration: reduced ? 0 : open ? motion.standard : motion.brief,
+      easing: open ? Easing.bezier(...motion.easeOut) : Easing.bezier(...motion.easeIn),
       useNativeDriver: native && Platform.OS !== "web",
     });
     animation.start(({ finished }) => {
@@ -65,28 +66,21 @@ function CategoryArrow({ open, color }: { open: boolean; color: string }) {
 }
 
 function CategoryList({ open, children }: React.PropsWithChildren<{ open: boolean }>) {
-  const [height, setHeight] = useState(0);
   // Keep the content during collapse, then remove its links from keyboard navigation.
   const [mounted, setMounted] = useState(open);
   const progress = useExpansion(open, setMounted);
   useEffect(() => {
     if (open) setMounted(true);
   }, [open]);
-  const animatedHeight = useMemo(() => Animated.multiply(progress, height), [height, progress]);
   if (!open && !mounted) return null;
   return (
     <Animated.View
       pointerEvents={open ? "auto" : "none"}
       accessibilityElementsHidden={!open}
       importantForAccessibility={open ? "auto" : "no-hide-descendants"}
-      style={{ overflow: "hidden", height: animatedHeight, opacity: progress }}
+      style={{ opacity: progress }}
     >
-      <View
-        style={{ position: "absolute", top: 0, left: 0, right: 0 }}
-        onLayout={(e) => setHeight(e.nativeEvent.layout.height)}
-      >
-        {children}
-      </View>
+      {children}
     </Animated.View>
   );
 }

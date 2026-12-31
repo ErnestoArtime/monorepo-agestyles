@@ -1,7 +1,9 @@
+import { motion } from "@agestyles/design-tokens";
 import { useColorScheme } from "../../hooks/use-color-scheme";
 import { Colors } from "../../constants/theme";
 import React, { useCallback, useEffect, useRef } from "react";
-import { Animated, StyleSheet, Text, View } from "react-native";
+import { useReducedMotion } from "@agestyles/ui-native";
+import { Animated, Easing, StyleSheet, Text, View } from "react-native";
 
 interface ToastProps {
   message: string;
@@ -13,6 +15,7 @@ interface ToastProps {
 
 export function Toast({ message, visible, onHide, duration = 3000, type = "success" }: ToastProps) {
   const colorScheme = useColorScheme();
+  const reduced = useReducedMotion();
   const colors = Colors[colorScheme ?? "light"];
   const opacity = useRef(new Animated.Value(0)).current;
   const translateY = useRef(new Animated.Value(50)).current;
@@ -21,18 +24,20 @@ export function Toast({ message, visible, onHide, duration = 3000, type = "succe
     Animated.parallel([
       Animated.timing(opacity, {
         toValue: 0,
-        duration: 300,
+        duration: reduced ? 0 : motion.shared,
+        easing: Easing.bezier(...motion.easeIn),
         useNativeDriver: true,
       }),
       Animated.timing(translateY, {
-        toValue: 50,
-        duration: 300,
+        toValue: reduced ? 0 : 50,
+        duration: reduced ? 0 : motion.shared,
+        easing: Easing.bezier(...motion.easeIn),
         useNativeDriver: true,
       }),
-    ]).start(() => {
-      onHide();
+    ]).start(({ finished }) => {
+      if (finished) onHide();
     });
-  }, [opacity, translateY, onHide]);
+  }, [opacity, translateY, onHide, reduced]);
 
   useEffect(() => {
     if (visible) {
@@ -40,12 +45,14 @@ export function Toast({ message, visible, onHide, duration = 3000, type = "succe
       Animated.parallel([
         Animated.timing(opacity, {
           toValue: 1,
-          duration: 300,
+          duration: reduced ? 0 : motion.shared,
+          easing: Easing.bezier(...motion.easeOut),
           useNativeDriver: true,
         }),
         Animated.timing(translateY, {
           toValue: 0,
-          duration: 300,
+          duration: reduced ? 0 : motion.shared,
+          easing: Easing.bezier(...motion.easeOut),
           useNativeDriver: true,
         }),
       ]).start();
@@ -55,9 +62,13 @@ export function Toast({ message, visible, onHide, duration = 3000, type = "succe
         hideToast();
       }, duration);
 
-      return () => clearTimeout(timer);
+      return () => {
+        clearTimeout(timer);
+        opacity.stopAnimation();
+        translateY.stopAnimation();
+      };
     }
-  }, [visible, duration, opacity, translateY, hideToast]);
+  }, [visible, duration, opacity, translateY, hideToast, reduced]);
 
   if (!visible) {
     return null;

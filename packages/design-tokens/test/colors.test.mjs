@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
-import { colors, storeAccents } from "../src/index.ts";
+import { colors, motion, storeAccents } from "../src/index.ts";
 
 function luminance(hex) {
   const rgb = hex.match(/[\da-f]{2}/gi)?.map((part) => Number.parseInt(part, 16) / 255);
@@ -81,3 +81,18 @@ for (const [name, schemes] of Object.entries(storeAccents)) {
     }
   }
 }
+
+// The exported native and CSS timing contracts must stay in sync.
+for (const key of ["brief", "standard", "shared"]) {
+  assert.ok(motion[key] > 0);
+  assert.ok(css.includes(`--as-motion-${key}: ${motion[key]}ms;`));
+}
+assert.ok(motion.brief < motion.standard && motion.standard < motion.shared);
+for (const [key, curve] of [
+  ["ease-out", motion.easeOut],
+  ["ease-in", motion.easeIn],
+]) {
+  assert.ok(css.includes(`--as-motion-${key}: cubic-bezier(${curve.join(", ")});`));
+}
+assert.ok(Object.values(motion.spring).every((value) => Number.isFinite(value) && value > 0));
+console.log("PASS: motion duration, easing and spring tokens");

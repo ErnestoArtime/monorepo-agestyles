@@ -74,6 +74,16 @@ export const spacing = { xs: 4, sm: 8, md: 12, lg: 16, xl: 24, "2xl": 32, "3xl":
 export const radius = { sm: 6, md: 10, lg: 16, pill: 999 } as const;
 export const touchTarget = { minimum: 44 } as const;
 
+/** Shared interaction timing. Narrative and celebratory effects can keep their own rhythm. */
+export const motion = {
+  brief: 160,
+  standard: 240,
+  shared: 300,
+  easeOut: [0.22, 0.74, 0.27, 1],
+  easeIn: [0.4, 0, 1, 1],
+  spring: { stiffness: 400, damping: 28, mass: 0.8 },
+} as const;
+
 export type ColorScheme = keyof typeof colors;
 export type SemanticColor = keyof typeof colors.light;
 

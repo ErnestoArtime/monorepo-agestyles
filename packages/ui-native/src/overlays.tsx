@@ -1,3 +1,4 @@
+import { motion } from "@agestyles/design-tokens";
 import { Icon, type IconName } from "@agestyles/icons";
 import React from "react";
 import {
@@ -96,8 +97,8 @@ export function BottomSheet({
     }
     const show = Animated.timing(progress, {
       toValue: 1,
-      duration: reduced ? 0 : 260,
-      easing: Easing.bezier(0.22, 0.74, 0.27, 1),
+      duration: reduced ? 0 : motion.shared,
+      easing: Easing.bezier(...motion.easeOut),
       useNativeDriver: true,
     });
     show.start();

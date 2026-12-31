@@ -1,3 +1,4 @@
+import { motion } from "@agestyles/design-tokens";
 import { Icon } from "@agestyles/icons";
 import React, {
   createContext,
@@ -80,24 +81,38 @@ function ToastView({
     if (!entry) return;
     opacity.setValue(0);
     lift.setValue(reduced ? 0 : 12);
-    Animated.parallel([
-      Animated.timing(opacity, { toValue: 1, duration: 160, useNativeDriver: true }),
-      Animated.timing(lift, {
-        toValue: 0,
-        duration: 180,
-        easing: Easing.out(Easing.cubic),
+    const entrance = Animated.parallel([
+      Animated.timing(opacity, {
+        toValue: 1,
+        duration: reduced ? 0 : motion.brief,
+        easing: Easing.bezier(...motion.easeOut),
         useNativeDriver: true,
       }),
-    ]).start();
+      Animated.timing(lift, {
+        toValue: 0,
+        duration: reduced ? 0 : motion.standard,
+        easing: Easing.bezier(...motion.easeOut),
+        useNativeDriver: true,
+      }),
+    ]);
+    entrance.start();
     const timer = setTimeout(
       () => {
-        Animated.timing(opacity, { toValue: 0, duration: 200, useNativeDriver: true }).start(
-          ({ finished }) => finished && onDone(),
-        );
+        Animated.timing(opacity, {
+          toValue: 0,
+          duration: reduced ? 0 : motion.brief,
+          easing: Easing.bezier(...motion.easeIn),
+          useNativeDriver: true,
+        }).start(({ finished }) => finished && onDone());
       },
       entry.action ? 7000 : entry.tone === "error" ? 4200 : 2600,
     );
-    return () => clearTimeout(timer);
+    return () => {
+      clearTimeout(timer);
+      entrance.stop();
+      opacity.stopAnimation();
+      lift.stopAnimation();
+    };
     // The effect restarts for each new message only.
   }, [entry?.id, reduced]);
 

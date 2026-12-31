@@ -1,3 +1,4 @@
+import { motion } from "@agestyles/design-tokens";
 import { mediaVariant } from "@agestyles/api-client/media";
 import { Icon, type IconName } from "@agestyles/icons";
 import { useReducedMotion } from "@agestyles/ui-native";
@@ -5,6 +6,7 @@ import { Image } from "expo-image";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   Animated,
+  Easing,
   Modal,
   Platform,
   Pressable,
@@ -55,7 +57,8 @@ export function PhotoViewer({
       if (animated && !reduced)
         Animated.timing(values[key], {
           toValue: next[key],
-          duration: 180,
+          duration: motion.standard,
+          easing: Easing.bezier(...motion.easeOut),
           useNativeDriver: false,
         }).start();
       else {

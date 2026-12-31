@@ -1,8 +1,10 @@
+import { motion } from "@agestyles/design-tokens";
 import React, { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import {
   AccessibilityInfo,
   Animated,
   Easing,
+  Platform,
   Pressable,
   type PressableProps,
   type StyleProp,
@@ -30,6 +32,22 @@ function subscribeMotion(listener: () => void) {
       reducedMotion = value;
       listeners.forEach((notify) => notify());
     };
+    if (Platform.OS === "web" && typeof window !== "undefined" && window.matchMedia) {
+      const media = window.matchMedia("(prefers-reduced-motion: reduce)");
+      update(media.matches);
+      const changed = (event: MediaQueryListEvent) => update(event.matches);
+      if (typeof media.addEventListener === "function") {
+        media.addEventListener("change", changed);
+        unsubscribe = () => media.removeEventListener("change", changed);
+      } else {
+        media.addListener(changed);
+        unsubscribe = () => media.removeListener(changed);
+      }
+      return () => {
+        listeners.delete(listener);
+        if (!listeners.size) unsubscribe?.();
+      };
+    }
     const subscription = AccessibilityInfo.addEventListener("reduceMotionChanged", (value) => {
       current = false;
       update(value);
@@ -94,9 +112,9 @@ export function Reveal({
     }
     const entrance = Animated.timing(progress, {
       toValue: 1,
-      duration: 240,
+      duration: motion.standard,
       delay: Math.min(index, MAX_STAGGER_STEPS) * STAGGER_MS,
-      easing: Easing.out(Easing.cubic),
+      easing: Easing.bezier(...motion.easeOut),
       isInteraction: false,
       useNativeDriver: true,
     });
@@ -153,8 +171,7 @@ export function PressScale({
     if (reduced) return;
     Animated.spring(scale, {
       toValue: to,
-      speed: 42,
-      bounciness: 7,
+      ...motion.spring,
       isInteraction: false,
       useNativeDriver: true,
     }).start();
