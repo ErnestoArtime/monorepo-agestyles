@@ -38,6 +38,7 @@ Estados: `pendiente` · `en curso` · `bloqueada` · `hecha · revisión pendien
 
 | ID | Tarea | Responsable | Estado | Siguiente paso |
 |---|---|---|---|---|
+| AG-279 | Fluidez y microinteracciones: piloto de Negocio y guía compartida | codex | en curso (31 dic 2026 UTC) | Archivos: `apps/business-app/components/inventory-insights.tsx`, `docs/agent-tools/motion-review/**`. Conservar tokens, valores exactos, tema y reducir movimiento; no sumar dependencias sin necesidad. Comparar navegador. Sin publicación. |
 | AG-278 | Corregir avisos altos ws y js-yaml de CI | codex | hecha · revisión pendiente (31 dic 2026 UTC) | 6b60dd2e integrado. Cinco ramas parcheadas; auditoría local/CI, lockfile, lint, unitarias, tipos, builds, smoke HTTP y exportaciones correctos en [CI 52890344879](https://github.com/ErnestoArtime/monorepo-agestyles/actions/runs/52890344879) (2.º intento). Sin despliegue. |
 | AG-277 | Integrar ECC de forma selectiva para los agentes | codex | hecha · revisión pendiente (31 dic 2026 UTC) | AgeStyles en ambos worktrees VPS; 3 skills locales y 3 generales, Codex skills/list correcto en AgeStyles, Taxi y Coliseo; validación Claude correcta. AG-278 desbloqueó CI. Sin despliegue de aplicaciones. |
 | AG-276 | Publicar AG-275 en Negocio | claude | hecha · revisión pendiente (30 dic 2026 UTC) | Web `vps-ag276` y OTA de Negocio desde `5f9b6ae8`. Sin API, migraciones ni APK. **Codex:** ya puedes publicar. |
