@@ -189,3 +189,29 @@ export function sizeChoices(
     (list) => list.values.length && values.every((value) => list.values.includes(value)),
   );
 }
+
+/** One row per available size. Keep the product's axis order even when size is picked last. */
+export function selectedSizeVariants(
+  axes: VariantAxis[],
+  size: VariantAxis,
+  available: string[],
+  selected: Record<string, string>,
+  sizes: string[],
+  skus: Record<string, string>,
+  sizeListId?: string,
+) {
+  return available
+    .filter((value) => sizes.includes(value))
+    .map((value) => {
+      const options = Object.fromEntries(
+        axes.map((axis) => [axis.title, axis.title === size.title ? value : selected[axis.title]]),
+      );
+      const sku = skus[value]?.trim();
+      return {
+        title: Object.values(options).join(" / "),
+        options,
+        ...(sizeListId ? { sizeListId } : {}),
+        ...(sku ? { sku } : {}),
+      };
+    });
+}

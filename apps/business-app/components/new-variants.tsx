@@ -6,6 +6,46 @@ import { useBusinessTheme } from "../hooks/use-business-theme";
 import { activeValues, type Attribute } from "../lib/codifiers";
 import { combinations, ONLY, type SaleText, type VariantForm } from "../lib/new-product";
 
+export function VariantChips({
+  values,
+  selected,
+  name,
+  disabled,
+  onChange,
+}: {
+  values: string[];
+  selected: string[];
+  name: string;
+  disabled: boolean;
+  onChange: (next: string[]) => void;
+}) {
+  const theme = useBusinessTheme();
+  const styles = createStyles(theme);
+  return (
+    <View style={styles.wrap}>
+      {values.map((value) => {
+        const on = selected.includes(value);
+        return (
+          <Pressable
+            key={value}
+            accessibilityRole="checkbox"
+            aria-checked={on}
+            accessibilityState={{ checked: on, disabled }}
+            accessibilityLabel={name + " " + value}
+            disabled={disabled}
+            onPress={() =>
+              onChange(values.filter((other) => (other === value ? !on : selected.includes(other))))
+            }
+            style={[styles.chip, on && styles.chipOn]}
+          >
+            <Text style={[styles.chipText, on && { color: theme.onAction }]}>{value}</Text>
+          </Pressable>
+        );
+      })}
+    </View>
+  );
+}
+
 const NONE = "__none__";
 
 /** Sizes, colours, price and units of a product that is being created (AG-250). */
@@ -44,32 +84,13 @@ export function NewVariants({
     });
 
   const chips = (values: string[], key: "sizes" | "colors", name: string) => (
-    <View style={styles.wrap}>
-      {values.map((value) => {
-        const on = form[key].includes(value);
-        return (
-          <Pressable
-            key={value}
-            accessibilityRole="checkbox"
-            aria-checked={on}
-            accessibilityLabel={`${name} ${value}`}
-            disabled={disabled}
-            onPress={() =>
-              onChange({
-                ...form,
-                // In the order of the list, whatever the order they were pressed in.
-                [key]: values.filter((other) =>
-                  other === value ? !on : form[key].includes(other),
-                ),
-              })
-            }
-            style={[styles.chip, on && styles.chipOn]}
-          >
-            <Text style={[styles.chipText, on && { color: theme.onAction }]}>{value}</Text>
-          </Pressable>
-        );
-      })}
-    </View>
+    <VariantChips
+      values={values}
+      selected={form[key]}
+      name={name}
+      disabled={disabled}
+      onChange={(next) => onChange({ ...form, [key]: next })}
+    />
   );
   const input = (
     label: string,

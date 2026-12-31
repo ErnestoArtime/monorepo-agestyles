@@ -5,6 +5,7 @@ import {
   canGetSizes,
   deriveVariantAxes,
   remainingValues,
+  selectedSizeVariants,
   sizeChoices,
   withListedValues,
   hasEveryCombination,
@@ -100,4 +101,62 @@ test("a product created without sizes can get them with one variant at most", ()
   assert.equal(canGetSizes([bare]), true);
   assert.equal(canGetSizes([bare, bare]), false);
   assert.equal(canGetSizes([{ options: [{ value: "M", option: { title: "Talla" } }] }]), false);
+});
+
+test("several sizes use list order, separate optional SKUs and skip taken sizes", () => {
+  const axis = { title: "Talla", values: ["XS", "S", "M", "L", "XL"] };
+  const available = remainingValues(
+    [axis],
+    0,
+    {},
+    [{ options: [{ option: { title: "Talla" }, value: "XL" }] }],
+    [{ options: { Talla: "M" } }],
+  );
+  assert.deepEqual(
+    selectedSizeVariants(
+      [axis],
+      axis,
+      available,
+      {},
+      ["L", "S", "M", "XL", "S"],
+      { S: " ref-S ", L: " " },
+      "shirt",
+    ),
+    [
+      { title: "S", options: { Talla: "S" }, sku: "ref-S", sizeListId: "shirt" },
+      { title: "L", options: { Talla: "L" }, sizeListId: "shirt" },
+    ],
+  );
+});
+test("multiple sizes respect the chosen colour and the size assigned to an existing piece", () => {
+  const size = { title: "Talla de jeans", values: ["30", "31", "32"] },
+    color = { title: "Color", values: ["Azul", "Negro"] };
+  const options = { Color: "Azul" };
+  const available = remainingValues(
+    [color, size],
+    1,
+    options,
+    [],
+    [
+      { options: { Color: "Azul", "Talla de jeans": "31" } },
+      { options: { Color: "Negro", "Talla de jeans": "32" } },
+    ],
+  );
+  assert.deepEqual(
+    selectedSizeVariants([size, color], size, available, options, ["32", "31", "30"], {}).map(
+      (v) => v.title,
+    ),
+    ["30 / Azul", "32 / Azul"],
+  );
+  assert.deepEqual(
+    selectedSizeVariants(
+      [size],
+      size,
+      remainingValues([size], 0, {}, [], [{ options: { "Talla de jeans": "30" } }]),
+      {},
+      ["30"],
+      {},
+    ),
+    [],
+  );
 });

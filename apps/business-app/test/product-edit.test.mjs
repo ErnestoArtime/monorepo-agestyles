@@ -133,3 +133,15 @@ test("units travel with the first price only; later they are an entry of their o
   assert.deepEqual(stocks([{ variant_id: "a", price: 5, available: null }]), [undefined]);
   assert.deepEqual(stocks([{ variant_id: "a", price: null, available: 0 }]), [undefined]);
 });
+
+test("selected sizes are saved in one request with a single size list", () => {
+  const rows = [
+    { title: "M", options: { Talla: "M" }, sku: "REF-M" },
+    { title: "L", options: { Talla: "L" } },
+    { title: "XL", options: { Talla: "XL" } },
+  ];
+  const added = rows.map((row) => ({ ...row, sizeListId: "shirt" }));
+  assert.deepEqual(productEditBody(item, edit({ added })), {
+    variants: { size_list_id: "shirt", add: rows },
+  });
+});

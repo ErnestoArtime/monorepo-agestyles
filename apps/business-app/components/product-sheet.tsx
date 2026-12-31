@@ -35,6 +35,7 @@ import { useRouter } from "expo-router";
 import { useBusiness } from "../context/business-context";
 import { useBusinessTheme } from "../hooks/use-business-theme";
 import { useNotice } from "../hooks/use-notice";
+import { VariantChips } from "./new-variants";
 import { useVariantAxes } from "../hooks/use-variant-axes";
 import type { OfferPrice } from "../lib/offer-skus";
 import {
@@ -74,6 +75,7 @@ import {
   canAddDefaultVariant,
   chooseValue,
   hasVariantCombination,
+  selectedSizeVariants,
   optionsName,
   remainingValues,
   sortVariants,
@@ -557,8 +559,7 @@ function ProductPage({
     setError("");
     if (brands.adding) return;
     if (!title.trim()) return setError("El nombre del producto no puede quedar vacío.");
-    if (adding)
-      return setError("Termina de añadir la variante nueva o cancélala antes de guardar.");
+    if (adding) return setError("Añade la selección a la lista o cancélala antes de guardar.");
     if (variants.some(({ id }) => drafts[id] && !drafts[id].title.trim()))
       return setError("El nombre de la variante no puede quedar vacío.");
     const problem =
@@ -1089,8 +1090,8 @@ function ProductPage({
               direct={directEdit || !published}
               removed={removed}
               ownSize={bareVariant ? drafts[bareVariant.id]?.options : undefined}
-              onAdd={(variant, own) => {
-                setAdded((all) => [...all, variant]);
+              onAdd={(rows, own) => {
+                setAdded((all) => [...all, ...rows]);
                 if (own && bareVariant)
                   setDrafts((all) => ({
                     ...all,
@@ -1100,7 +1101,7 @@ function ProductPage({
                         sku: bareVariant.sku ?? "",
                       }),
                       options: own,
-                      sizeListId: variant.sizeListId,
+                      sizeListId: rows[0].sizeListId,
                     },
                   }));
               }}
@@ -1791,7 +1792,7 @@ function AddVariant({
   removed: string[];
   /** The size already given in this edit to the only variant of a product without them. */
   ownSize?: Record<string, string>;
-  onAdd: (variant: NewVariant, own?: Record<string, string>) => void;
+  onAdd: (rows: NewVariant[], own?: Record<string, string>) => void;
 }) {
   const theme = useBusinessTheme();
   const styles = createStyles(theme);
@@ -1822,6 +1823,23 @@ function AddVariant({
   const [title, setTitle] = useState("");
   const [sku, setSku] = useState("");
 
+  const [sizes, setSizes] = useState<string[]>([]);
+  const [showSkus, setShowSkus] = useState(false);
+  const [sizeSkus, setSizeSkus] = useState<Record<string, string>>({});
+  const size = axes.find((axis) => unsized || /^(tallas?|sizes?)(\s|$)/i.test(axis.title));
+  const fields = size ? [...axes.filter((axis) => axis !== size), size] : axes;
+  const available = size
+    ? remainingValues(fields, fields.length - 1, options, existing, taken)
+    : [];
+  const batch = size
+    ? selectedSizeVariants(axes, size, available, options, sizes, sizeSkus, listId)
+    : [];
+  function resetSizes() {
+    setSizes([]);
+    setSizeSkus({});
+    setShowSkus(false);
+  }
+
   async function begin() {
     const found = await load(sizeListId);
     if (!found) return;
@@ -1839,6 +1857,7 @@ function AddVariant({
       return;
     }
     setOptions({});
+    resetSizes();
     setOwn({});
     setPlain(!found.axes.length && !found.sizes);
     setTitle("");
@@ -1850,6 +1869,18 @@ function AddVariant({
     if (needsList) return setError("Elige el tipo de talla.");
     if (asksOwn && axes.some((axis) => !own[axis.title]))
       return setError("Elige qué talla es la que ya tenías.");
+    if (added.length + (size ? batch.length : 1) > 50)
+      return setError("Puedes añadir hasta 50 variantes por guardado.");
+    if (size) {
+      if (!batch.length) return setError("Elige al menos una talla disponible.");
+      const codes = [...added, ...batch].flatMap((row) => (row.sku ? [row.sku.toUpperCase()] : []));
+      if (new Set(codes).size !== codes.length)
+        return setError("Usa un SKU distinto para cada variante.");
+      setError("");
+      onAdd(batch, asksOwn ? own : undefined);
+      onOpen(false);
+      return;
+    }
     if (axes.some((axis) => !options[axis.title]))
       return setError("Elige un valor para cada opción.");
     // The options name the variant; a product without them needs one typed.
@@ -1862,12 +1893,14 @@ function AddVariant({
       return setError("Ya existe una variante con esa combinación de opciones.");
     setError("");
     onAdd(
-      {
-        title: name,
-        ...(listId ? { sizeListId: listId } : {}),
-        ...(sku.trim() ? { sku: sku.trim() } : {}),
-        ...(axes.length ? { options } : {}),
-      },
+      [
+        {
+          title: name,
+          ...(listId ? { sizeListId: listId } : {}),
+          ...(sku.trim() ? { sku: sku.trim() } : {}),
+          ...(axes.length ? { options } : {}),
+        },
+      ],
       asksOwn ? own : undefined,
     );
     onOpen(false);
@@ -1877,7 +1910,10 @@ function AddVariant({
     disabled ||
     loading ||
     (open &&
-      (needsList || full || axes.some((a) => !options[a.title] || (asksOwn && !own[a.title]))));
+      (needsList ||
+        full ||
+        (asksOwn && axes.some((a) => !own[a.title])) ||
+        (size ? !batch.length : axes.some((a) => !options[a.title]))));
   return (
     <View style={styles.fields}>
       {open ? (
@@ -1892,6 +1928,8 @@ function AddVariant({
                   ...(canBePlain ? [{ label: "Sin talla", value: NO_SIZE }] : []),
                 ]}
                 onChange={(value) => {
+                  if (value === (plain ? NO_SIZE : listId)) return;
+                  resetSizes();
                   setPlain(value === NO_SIZE);
                   setListId(value === NO_SIZE ? "" : value);
                   setOptions({});
@@ -1914,7 +1952,7 @@ function AddVariant({
                     onChange={(value) => {
                       setError("");
                       setOwn({ [axis.title]: value });
-                      if (options[axis.title] === value) setOptions({});
+                      setSizes((current) => current.filter((t) => t !== value));
                     }}
                   />
                   <Text style={styles.hint}>
@@ -1924,8 +1962,24 @@ function AddVariant({
               ))
             : null}
           {!needsList && !full
-            ? axes.map((axis, index) => {
-                const values = remainingValues(axes, index, options, existing, taken);
+            ? fields.map((axis, index) => {
+                if (axis === size)
+                  return available.length ? (
+                    <Field key={axis.title} label={asksOwn ? "Tallas nuevas" : "Tallas"}>
+                      <Text style={styles.hint}>Puedes marcar varias tallas.</Text>
+                      <VariantChips
+                        name="Talla"
+                        values={available}
+                        selected={sizes}
+                        disabled={disabled}
+                        onChange={(next) => {
+                          setError("");
+                          setSizes(next);
+                        }}
+                      />
+                    </Field>
+                  ) : null;
+                const values = remainingValues(fields, index, options, existing, taken);
                 if (!values.length) return null;
                 return (
                   <Field key={axis.title} label={asksOwn ? "Talla nueva" : axis.title}>
@@ -1935,9 +1989,11 @@ function AddVariant({
                       options={values.map((value) => ({ value, label: value }))}
                       onChange={(value) => {
                         setError("");
+                        if (options[axis.title] === value) return;
+                        resetSizes();
                         setOptions(
                           Object.fromEntries(
-                            axes
+                            fields
                               .slice(0, index + 1)
                               .map((a) => [
                                 a.title,
@@ -1966,20 +2022,54 @@ function AddVariant({
           )}
           {!needsList && !full ? (
             <>
-              <Field label="SKU (opcional)">
-                <TextInput
-                  accessibilityLabel="SKU de la nueva variante"
-                  value={sku}
-                  onChangeText={setSku}
-                  maxLength={100}
-                  autoCapitalize="characters"
-                  placeholder="Sin SKU"
-                  placeholderTextColor={theme.placeholderText}
-                  style={styles.input}
-                />
-              </Field>
+              {size ? (
+                batch.length > 1 && !showSkus && !batch.some((row) => row.sku) ? (
+                  <Pressable
+                    accessibilityRole="button"
+                    onPress={() => setShowSkus(true)}
+                    style={styles.textAction}
+                  >
+                    <Text style={styles.link}>Asignar SKU por talla (opcional)</Text>
+                  </Pressable>
+                ) : (
+                  batch.map((row) => {
+                    const value = row.options[size.title];
+                    return (
+                      <Field key={value} label={"SKU de " + row.title + " (opcional)"}>
+                        <TextInput
+                          accessibilityLabel={"SKU de " + row.title}
+                          value={sizeSkus[value] ?? ""}
+                          onChangeText={(text) => {
+                            setError("");
+                            setSizeSkus((current) => ({ ...current, [value]: text }));
+                          }}
+                          editable={!disabled}
+                          maxLength={100}
+                          autoCapitalize="characters"
+                          placeholder="Sin SKU"
+                          placeholderTextColor={theme.placeholderText}
+                          style={styles.input}
+                        />
+                      </Field>
+                    );
+                  })
+                )
+              ) : (
+                <Field label="SKU (opcional)">
+                  <TextInput
+                    accessibilityLabel="SKU de la nueva variante"
+                    value={sku}
+                    onChangeText={setSku}
+                    maxLength={100}
+                    autoCapitalize="characters"
+                    placeholder="Sin SKU"
+                    placeholderTextColor={theme.placeholderText}
+                    style={styles.input}
+                  />
+                </Field>
+              )}
               <Text style={styles.hint}>
-                Al guardar podrás asignar precio y existencias cuando la variante esté disponible.
+                Después de guardar podrás asignar precio y existencias a cada variante disponible.
               </Text>
             </>
           ) : null}
@@ -2012,7 +2102,13 @@ function AddVariant({
         >
           <Icon name="plus" size={18} color={theme.action} />
           <Text style={styles.link}>
-            {loading ? "Cargando opciones…" : open ? "Añadir a la lista" : "Añadir variante"}
+            {loading
+              ? "Cargando opciones…"
+              : open
+                ? batch.length > 1
+                  ? `Añadir ${batch.length} tallas`
+                  : "Añadir a la lista"
+                : "Añadir variante"}
           </Text>
         </Pressable>
       </View>
