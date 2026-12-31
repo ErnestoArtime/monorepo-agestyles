@@ -3980,3 +3980,8 @@ Autorizada por Ernesto para AG-261 a AG-266 y AG-269. Conserva Inventario. CI 52
 - Autorizada por Ernesto. CI 52710407584 correcta sobre `5f9b6ae8`. Web `vps-ag276` y OTA de Negocio `e1fdd732-ec8a-476c-9ab0-53086610cb08`, misma huella. Tienda y API siguen en AG-274.
 - Comprobado con la tienda de demostración, solo lectura: sin filtro, Ropa y Accesorios ofrecen tallas distintas.
 - **Vuelta atrás** · web `vps-ag274` (`~/.local/share/agestyles-deploy/ag274/seller.yaml`) y OTA `1ca34477-9dea-4223-8678-61b005558244`. Pendiente Android físico.
+
+
+## 31 dic 2026 · Dot · AG-277 · ECC selectivo
+
+Autorizado por Ernesto, prioridad AgeStyles. d3b62894 incorpora tres skills ECC adaptadas (verificación, TDD y revisión de seguridad), con fuente ECC e6e43109 fijada, licencia MIT y entradas de proyecto Codex/Claude. Preserva tablero, AGENTS.md, flujos de Git, dependencias y permisos existentes. No se instalan hooks, memoria automática, plugins hospedados o paquetes ejecutables. Diff comprobado contra el commit de reclamación: nueve archivos de documentación/skills, sin cambios de runtime. Lectura de los nueve blobs exactos y validación de las seis cabeceras correctas. CI del commit pendiente. El acceso SSH de Dot por Cloudflare requiere reautenticación; no se ha sincronizado ni comprobado la detección en los clientes del VPS. No se ha desplegado ni generado APK/OTA, ni usado datos de producción. Próximo paso: sincronizar los worktrees de agentes sin pisar cambios y abrir nueva sesión para verificar las skills; después extender el mismo enfoque al resto de proyectos con sus reglas.
