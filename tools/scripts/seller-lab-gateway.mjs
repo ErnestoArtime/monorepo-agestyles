@@ -372,7 +372,8 @@ createServer({ requestTimeout: 300_000, headersTimeout: 10_000 }, (incoming, out
       method: incoming.method,
       path: path + url.search,
       headers,
-      timeout: 30_000,
+      // The remover may take 120 s. Allow time to store the result, too.
+      timeout: path === "/vendor/agestyles/ai-studio/remove-background" ? 135_000 : 30_000,
     },
     (response) => {
       if (

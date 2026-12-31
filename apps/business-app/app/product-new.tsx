@@ -146,6 +146,8 @@ export default function NewProductScreen() {
   const [photos, setPhotos] = useState<StoredPhoto[]>([]);
   const [ai, setAi] = useState<AiStatus | null>(null);
   const [aiBusy, setAiBusy] = useState<string | null>(null);
+  const [photoError, setPhotoError] = useState("");
+  const cutting = aiBusy === "studio" || aiBusy?.startsWith("cutout-") === true;
   const [aiNotice, setAiNotice] = useState("");
   const [suggestion, setSuggestion] = useState<{ title: string; description: string } | null>(null);
   const [review, setReview] = useState<{ rule: string; detail: string }[]>([]);
@@ -513,7 +515,8 @@ export default function NewProductScreen() {
 
   async function removeBackground(index: number, studio = false) {
     const photo = photos[index];
-    if (!photo) return;
+    if (!photo?.url || aiBusy || saving || preparing) return;
+    setPhotoError("");
     setAiBusy(studio ? "studio" : `cutout-${index}`);
     setAiNotice("");
     try {
@@ -522,9 +525,15 @@ export default function NewProductScreen() {
         "POST",
         { image_url: photo.url, ...(studio ? { style: "studio" } : {}) },
       );
+      if (!result.url || result.url === photo.url) throw new Error("Missing cutout");
       setCutout({ studio, index, original: photo.url, url: result.url });
     } catch (cause) {
-      setAiNotice(aiErrorMessage(cause, "No se pudo quitar el fondo de esta foto."));
+      setPhotoError(
+        aiErrorMessage(
+          cause,
+          "No se pudo preparar el recorte. Conservamos la foto original. Vuelve a intentarlo.",
+        ),
+      );
     } finally {
       setAi((current) => (current ? { ...current, used: current.used + 1 } : current));
       setAiBusy(null);
@@ -656,7 +665,7 @@ export default function NewProductScreen() {
 
   async function submit() {
     const name = title.trim();
-    if (brands.adding) return;
+    if (brands.adding || cutting) return;
     if (brandValueId && !brandAttribute?.values.some((v) => v.id === brandValueId))
       return setError("Revisa la marca seleccionada antes de guardar.");
     if (!name) {
@@ -860,7 +869,7 @@ export default function NewProductScreen() {
             {canCutout && cover.url ? (
               <Pressable
                 onPress={() => void removeBackground(0)}
-                disabled={!!aiBusy}
+                disabled={!!aiBusy || saving || preparing}
                 accessibilityRole="button"
                 accessibilityLabel="Quitar el fondo de la portada"
                 style={styles.chipAction}
@@ -871,7 +880,11 @@ export default function NewProductScreen() {
               </Pressable>
             ) : null}
             <Pressable
-              onPress={() => setPhotos((current) => current.slice(1))}
+              disabled={cutting}
+              onPress={() => {
+                setPhotoError("");
+                setPhotos((current) => current.slice(1));
+              }}
               accessibilityRole="button"
               accessibilityLabel="Quitar la portada"
               style={styles.chipAction}
@@ -906,6 +919,16 @@ export default function NewProductScreen() {
           </View>
         </Pressable>
       )}
+      {cutting ? (
+        <Text accessibilityLiveRegion="polite" style={styles.aiNotice}>
+          El recorte puede tardar hasta dos minutos. Al terminar podrás compararlo con la foto
+          original.
+        </Text>
+      ) : photoError && cover ? (
+        <Text accessibilityRole="alert" style={[styles.aiNotice, { color: theme.error }]}>
+          {photoError}
+        </Text>
+      ) : null}
       {ai?.studio_photo && canCutout && cover?.url ? (
         <Button
           title={aiBusy === "studio" ? "Preparando portada…" : "Fondo de estudio"}
@@ -922,7 +945,11 @@ export default function NewProductScreen() {
               return (
                 <View key={`${photo.uri}-${index}`} style={styles.thumb}>
                   <Pressable
-                    onPress={() => movePhoto(index)}
+                    disabled={cutting}
+                    onPress={() => {
+                      setPhotoError("");
+                      movePhoto(index);
+                    }}
                     accessibilityRole="button"
                     accessibilityLabel={`Usar la foto ${index + 1} como portada`}
                     style={StyleSheet.absoluteFill}
@@ -1404,7 +1431,7 @@ export default function NewProductScreen() {
             }
             style={isWideWeb && styles.desktopSubmit}
             loading={saving}
-            disabled={saving || copying || preparing || brands.adding || !title.trim()}
+            disabled={saving || copying || preparing || cutting || brands.adding || !title.trim()}
             onPress={() => void submit()}
           />
         </View>

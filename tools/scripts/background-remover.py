@@ -19,7 +19,8 @@ def infer():
     from rembg import new_session, remove
 
     session = new_session(os.environ.get("MODEL", "isnet-general-use"))
-    remove(image, session=session).save(sys.stdout.buffer, "PNG", optimize=True)
+    # This lossless PNG only crosses loopback. Avoid expensive compression before storage.
+    remove(image, session=session).save(sys.stdout.buffer, "PNG", compress_level=1)
 
 
 class Handler(BaseHTTPRequestHandler):

@@ -16,6 +16,8 @@ test("seller gateway: solo los archivos del catálogo admiten 10 MB y se descarg
     let size = 0;
     for await (const chunk of req) size += chunk.length;
     calls.push([req.method, req.url, size]);
+    if (req.url.startsWith("/vendor/agestyles/ai-studio/") && process.env.SLOW_GATEWAY_TEST === "1")
+      await new Promise((resolve) => setTimeout(resolve, 32_500));
     res.setHeader("content-disposition", 'attachment; filename="lista.pdf"');
     res.end("%PDF-");
   });
@@ -73,4 +75,13 @@ test("seller gateway: solo los archivos del catálogo admiten 10 MB y se descarg
   assert.equal(await status("DELETE", "/vendor/agestyles/brands"), 404);
   assert.equal(await status("GET", "/vendor/agestyles/colors"), 200);
   assert.equal(await status("POST", "/vendor/agestyles/colors", 32), 404);
+  // SLOW_GATEWAY_TEST=1 exercises the real socket deadlines against a delayed API.
+  const ai = "/vendor/agestyles/ai-studio";
+  assert.deepEqual(
+    await Promise.all([
+      status("POST", ai + "/remove-background", 32),
+      status("POST", ai + "/describe", 32),
+    ]),
+    [200, process.env.SLOW_GATEWAY_TEST === "1" ? 502 : 200],
+  );
 });
