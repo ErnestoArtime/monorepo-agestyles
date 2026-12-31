@@ -1,6 +1,6 @@
 import { palette, colors } from "@agestyles/design-tokens";
 import { Icon } from "@agestyles/icons";
-import { Button, Card, PillGroup, StatusBadge } from "@agestyles/ui-native";
+import { AnimatedNumber, Button, Card, PillGroup, StatusBadge } from "@agestyles/ui-native";
 import { router } from "expo-router";
 import { useRef, useCallback, useEffect, useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
@@ -188,14 +188,22 @@ export default function OverviewScreen() {
               codes.map((code) => (
                 <View key={code} style={styles.revenue}>
                   <Text style={styles.caption}>Pedido</Text>
-                  <Text style={styles.amount}>{money(data.revenue.current[code] ?? 0, code)}</Text>
+                  <AnimatedNumber
+                    value={data.revenue.current[code] ?? 0}
+                    format={(value) => money(value, code)}
+                    enabled={!error && typeof data.revenue.current[code] === "number"}
+                    style={styles.amount}
+                  />
                   <Text style={styles.caption}>
                     {trend(data.revenue.current[code] ?? 0, data.revenue.previous[code] ?? 0)}
                   </Text>
                   <Text style={[styles.caption, styles.second]}>Cobrado</Text>
-                  <Text style={styles.collected}>
-                    {money(data.collected.current[code] ?? 0, code)}
-                  </Text>
+                  <AnimatedNumber
+                    value={data.collected.current[code] ?? 0}
+                    format={(value) => money(value, code)}
+                    enabled={!error && typeof data.collected.current[code] === "number"}
+                    style={styles.collected}
+                  />
                   <Text style={styles.caption}>
                     {trend(data.collected.current[code] ?? 0, data.collected.previous[code] ?? 0)}
                   </Text>
@@ -325,7 +333,13 @@ export default function OverviewScreen() {
                         {store.orders} {store.orders === 1 ? "pedido" : "pedidos"}
                       </Text>
                     </View>
-                    <Text style={styles.rowTitle}>{money(store.revenue, currencies[0])}</Text>
+                    <AnimatedNumber
+                      key={currencies[0] ?? "USD"}
+                      value={store.revenue}
+                      format={(value) => money(value, currencies[0])}
+                      enabled={!error && currencies.length === 1}
+                      style={styles.rowTitle}
+                    />
                   </View>
                 ))
               ) : (

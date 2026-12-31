@@ -30,3 +30,4 @@ export { reverseGeocode, type ReverseAddress } from "./geocode";
 export { RatingInput, RatingStars } from "./rating";
 export { ComboBox } from "./combo-box";
 export { useAndroidTracking } from "./use-android-tracking";
+export { AnimatedNumber } from "./animated-number";

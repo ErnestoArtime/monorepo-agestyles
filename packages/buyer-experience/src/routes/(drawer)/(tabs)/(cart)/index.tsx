@@ -213,7 +213,19 @@ export default function CartScreen() {
           </Text>
         ) : null}
         {tight ? null : breakdown}
-        <PurchaseTotal value={formatPrice(cart.total, currency)} />
+        <PurchaseTotal
+          value={formatPrice(cart.total, currency)}
+          animation={
+            typeof cart.total === "number" && currency
+              ? {
+                  value: cart.total,
+                  format: (value) => formatPrice(value, currency),
+                  scope: `${cart.id}:${cart.region_id}:${currency.toUpperCase()}`,
+                  enabled: !error,
+                }
+              : undefined
+          }
+        />
         {cup ? (
           cupSource ? (
             <RateInfo text={cupSource} rate={totalLines?.appliedRate}>
