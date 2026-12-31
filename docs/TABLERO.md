@@ -38,6 +38,7 @@ Estados: `pendiente` · `en curso` · `bloqueada` · `hecha · revisión pendien
 
 | ID | Tarea | Responsable | Estado | Siguiente paso |
 |---|---|---|---|---|
+| AG-288 | Alta camiseta de tirantes Jack & Jones S, M, L | codex | en curso (31 dic 2026 UTC) | Cinco unidades, foto de Ernesto. |
 | AG-287 | Sustituir portadas de polos 030, 031 y 032 | codex | hecha · revisión pendiente (31 dic 2026 UTC) | a529165 · Tres portadas actualizadas en producción y verificadas en Chromium. |
 | AG-286 | Conciliar talla L, 009, 076 y nueva grafito | codex | hecha · revisión pendiente (31 dic 2026 UTC) | d78a546 · 29 L verificadas en producción, AS-P26-002 en borrador. |
 | AG-285 | Recuperar 057 y registrar 050, 057 y 081 en talla M | codex | hecha · revisión pendiente (31 dic 2026 UTC) | Recuperada 057 en borrador y tres altas verificadas en producción. 19 M. |
