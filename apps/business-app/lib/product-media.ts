@@ -94,3 +94,22 @@ export function variantSummary(
   const more = variants.length - shown.length;
   return labels.join(" · ") + (more ? " · +" + more : "");
 }
+
+/** A processed image has its own identity, but the same position and colour as the source. */
+export function replaceProcessedPhoto(
+  photos: readonly ProductPhoto[],
+  colors: Record<string, string>,
+  original: string | null,
+  url: string,
+) {
+  if (!url || photos.some((photo) => photo.url === url)) return null;
+  if (!original) return photos.length ? null : { photos: [{ url }], colors };
+  if (!photos.some((photo) => photo.url === original)) return null;
+  const next = { ...colors };
+  if (next[original]) next[url] = next[original];
+  delete next[original];
+  return {
+    photos: photos.map((photo) => (photo.url === original ? { url } : photo)),
+    colors: next,
+  };
+}

@@ -1,3 +1,4 @@
+import { specificationInput } from "../lib/ai-product-input";
 import { Button, PillGroup } from "@agestyles/ui-native";
 import { useEffect, useState } from "react";
 import { StyleSheet, Text, TextInput, View } from "react-native";
@@ -27,12 +28,24 @@ export type SpecificationsView = {
  */
 export function ProductSpecifications({
   productId,
+  canSuggest,
+  draft,
+  onSuggesting,
   loaded,
   editing,
   disabled,
   onChange,
 }: {
   productId: string;
+  canSuggest: boolean;
+  onSuggesting: (busy: boolean) => void;
+  draft: {
+    title: string;
+    description: string;
+    brand: string;
+    category: string;
+    category_id?: string;
+  };
   /** Already read with the sheet; null while it comes. Without it, it asks for its own. */
   loaded?: SpecificationsView | null;
   editing: boolean;
@@ -78,19 +91,23 @@ export function ProductSpecifications({
     onChange(touched ? next : undefined);
   }
 
-  /**
-   * «Sugerir con IA» (AG-127) on an existing product: the server reads its name, description
-   * and category. Only empty fields are filled, marked until edited; nothing is saved until
-   * «Guardar cambios». Uses one AI request of the month.
-   */
   async function suggest() {
     setSuggesting(true);
+    onSuggesting(true);
     setMessage("");
     try {
       const result = await request<{ suggestions: Record<string, string> }>(
         "/vendor/agestyles/ai-studio/specifications",
         "POST",
-        { product_id: productId },
+        draft.category_id
+          ? specificationInput(
+              draft.category_id,
+              draft.title,
+              draft.description,
+              draft.brand,
+              draft.category,
+            )
+          : { product_id: productId },
       );
       const fresh = Object.entries(result.suggestions).filter(([key]) => !values[key]?.trim());
       change({ ...values, ...Object.fromEntries(fresh) });
@@ -106,6 +123,7 @@ export function ProductSpecifications({
       );
     } finally {
       setSuggesting(false);
+      onSuggesting(false);
     }
   }
 
@@ -135,7 +153,7 @@ export function ProductSpecifications({
               {message}
             </Text>
           ) : null}
-          {filled.length < fields.length ? (
+          {canSuggest && filled.length < fields.length ? (
             <Button
               title="Sugerir con IA"
               variant="secondary"

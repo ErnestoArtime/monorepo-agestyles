@@ -89,3 +89,17 @@ test("variant quantities follow IDs, including zero and unknown, and expand inli
     "REF\u00a0×\u00a02",
   );
 });
+
+test("AI edits only the chosen photo and carries its colour, without reusing the old image id", async () => {
+  const { replaceProcessedPhoto } = await import("../lib/product-media.ts");
+  const photos = [a, { ...b, id: "original" }, c];
+  const colors = { [b.url]: "Negro" };
+  const url = "https://media.test/clean.png";
+  const result = replaceProcessedPhoto(photos, colors, b.url, url);
+  assert.deepEqual(result.photos, [a, { url }, c]);
+  assert.deepEqual(result.colors, { [url]: "Negro" });
+  assert.equal(photos[1].id, "original");
+  assert.equal(replaceProcessedPhoto([a], colors, b.url, url), null);
+  assert.equal(replaceProcessedPhoto(photos, colors, b.url, a.url), null);
+  assert.deepEqual(replaceProcessedPhoto([], {}, null, url).photos, [{ url }]);
+});

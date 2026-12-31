@@ -1,3 +1,5 @@
+import { ProductWritingHelp, type AiStatus } from "./product-writing-help";
+import type { ProductCopyTone } from "@agestyles/domain/product-copy";
 import { type Brand, BrandPicker, useBrands } from "./brand-picker";
 import { explainError } from "@agestyles/api-client/error-cause";
 import { Icon, type IconName } from "@agestyles/icons";
@@ -395,6 +397,27 @@ function ProductPage({
   const [description, setDescription] = useState(item.description ?? "");
   const [media, setMedia] = useState<ProductMediaUpdate>({});
   const [mediaBusy, setMediaBusy] = useState(false);
+  const [tone, setTone] = useState<ProductCopyTone>("commercial");
+  const [ai, setAi] = useState<AiStatus | null>(null);
+  const [aiBusy, setAiBusy] = useState<string | null>(null);
+  const busyEditing = mediaBusy || !!aiBusy;
+  useEffect(() => {
+    setAi(null);
+    if (!full) return;
+    let current = true;
+    request<AiStatus>("/vendor/agestyles/ai-studio")
+      .then((status) => {
+        if (current) setAi(status);
+      })
+      .catch(() => {});
+    return () => {
+      current = false;
+    };
+  }, [full, item.id, request]);
+  function consumeUse() {
+    setAi((a) => (a ? { ...a, used: a.used + 1 } : null));
+  }
+  const hasUses = !!ai?.allowed && ai.used < ai.limit;
   const [drafts, setDrafts] = useState<Record<string, VariantDraft>>({});
   const [removed, setRemoved] = useState<string[]>([]);
   const [added, setAdded] = useState<NewVariant[]>([]);
@@ -445,6 +468,11 @@ function ProductPage({
   const brands = useBrands(editing && directEdit);
   const [currentBrand, setCurrentBrand] = useState<Brand | null>(null);
   const [brand, setBrand] = useState<Brand | null | undefined>();
+  const brandName = (brand === undefined ? currentBrand : brand)?.name ?? "";
+  const categoryName =
+    categoryPath(categories, categoryId ?? currentCategory?.id ?? "") ||
+    currentCategory?.name ||
+    "";
   const changedBrand = brand !== undefined && brand?.id !== currentBrand?.id;
   const edit = {
     title,
@@ -544,7 +572,7 @@ function ProductPage({
   useEffect(() => {
     if (!active) return;
     editor.current = {
-      busy: saving || mediaBusy || entry.busy,
+      busy: saving || busyEditing || entry.busy,
       dirty: editing ? dirty : adjusting || entry.dirty,
       discard: () => {
         entry.cancel();
@@ -555,7 +583,7 @@ function ProductPage({
   });
 
   async function save() {
-    if (submitting.current || mediaBusy) return;
+    if (submitting.current || busyEditing) return;
     setError("");
     if (brands.adding) return;
     if (!title.trim()) return setError("El nombre del producto no puede quedar vacío.");
@@ -773,13 +801,13 @@ function ProductPage({
               <Button
                 title="Cancelar"
                 variant="secondary"
-                disabled={saving || brands.adding || mediaBusy}
+                disabled={saving || brands.adding || busyEditing}
                 onPress={onLeave}
               />
               <Button
                 title="Guardar cambios"
                 loading={saving}
-                disabled={mediaBusy || brands.adding || !dirty}
+                disabled={busyEditing || brands.adding || !dirty}
                 onPress={() => void save()}
                 style={styles.flex}
               />
@@ -910,7 +938,10 @@ function ProductPage({
           colors={colors}
           thumbnail={item.thumbnail}
           limit={photoLimit}
-          disabled={!full || saving}
+          disabled={!full || saving || !!aiBusy}
+          canCutout={hasUses && !!ai?.remove_background}
+          canStudio={hasUses && !!ai?.remove_background && !!ai.studio_photo}
+          consumeUse={consumeUse}
           onChange={setMedia}
           onBusy={setMediaBusy}
           onEdit={
@@ -986,6 +1017,29 @@ function ProductPage({
                   style={[styles.input, styles.description]}
                 />
               </Field>
+              <ProductWritingHelp
+                title={title}
+                description={description}
+                brand={brandName}
+                category={categoryName}
+                cover={
+                  media.thumbnail !== undefined
+                    ? media.thumbnail
+                    : (details?.media?.thumbnail ?? item.thumbnail)
+                }
+                tone={tone}
+                setTone={setTone}
+                setTitle={setTitle}
+                setDescription={setDescription}
+                ai={ai}
+                setAi={setAi}
+                aiBusy={aiBusy}
+                setAiBusy={setAiBusy}
+                disabled={saving || mediaBusy || aiBusy === "specs"}
+              />
+              {ai?.allowed && !hasUses ? (
+                <Text style={styles.hint}>Has agotado los usos de IA de este mes.</Text>
+              ) : null}
             </>
           ) : (
             <Text style={item.description ? styles.text : styles.hint}>
@@ -1130,7 +1184,19 @@ function ProductPage({
             productId={item.id}
             loaded={part("specifications")}
             editing={full}
-            disabled={saving}
+            disabled={saving || busyEditing}
+            canSuggest={hasUses && !!ai?.describe && !!title.trim()}
+            draft={{
+              title,
+              description,
+              brand: brandName,
+              category: categoryName,
+              category_id: currentCategory?.id,
+            }}
+            onSuggesting={(busy) => {
+              setAiBusy(busy ? "specs" : null);
+              if (!busy) consumeUse();
+            }}
             onChange={setSpecifications}
           />
         )}

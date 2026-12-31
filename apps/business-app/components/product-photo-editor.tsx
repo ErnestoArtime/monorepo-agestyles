@@ -28,6 +28,7 @@ import { Button, PillGroup, useReducedMotion } from "@agestyles/ui-native";
 import { useBusiness } from "../context/business-context";
 import { useBusinessTheme } from "../hooks/use-business-theme";
 import {
+  replaceProcessedPhoto,
   movePhoto,
   movePhotoTo,
   photoColorsUpdate,
@@ -279,6 +280,9 @@ export type ProductMedia = {
 };
 
 type Props = {
+  canCutout: boolean;
+  canStudio: boolean;
+  consumeUse: () => void;
   id: string;
   preview?: boolean;
   /** Photos already read with the sheet; null while they come. Without them it asks for its own. */
@@ -297,6 +301,9 @@ type Props = {
 const NO_COLORS: Record<string, string> = {};
 
 export function ProductPhotoEditor({
+  canCutout,
+  canStudio,
+  consumeUse,
   id,
   disabled,
   limit,
@@ -341,8 +348,12 @@ export function ProductPhotoEditor({
   const picking = useRef(false);
   const max = Math.min(limit ?? 6, 6);
   const canAdd = photos.length < max && !offline;
-  const [uses, setUses] = useState(0);
-  const [candidate, setCandidate] = useState<string | null>(null);
+
+  const [candidate, setCandidate] = useState<{
+    url: string;
+    original: string | null;
+    studio: boolean;
+  } | null>(null);
   const locked = disabled || busy || !!candidate;
   const reduced = useReducedMotion();
   // This grid is absolutely positioned: guessing one column before layout creates a tall flash.
@@ -386,16 +397,6 @@ export function ProductPhotoEditor({
     const version = ++generation.current;
     setOriginal(null);
     setCandidate(null);
-    setUses(0);
-    if (!preview)
-      void request<{ allowed: boolean; studio_photo?: boolean; used: number; limit: number }>(
-        "/vendor/agestyles/ai-studio",
-      )
-        .then((status) => {
-          if (version === generation.current && status.allowed && status.studio_photo)
-            setUses(status.limit - status.used);
-        })
-        .catch(() => {});
     setPhotos([]);
     setColorOf(savedColors);
     select("");
@@ -435,8 +436,54 @@ export function ProductPhotoEditor({
     });
   }
 
+  async function processPhoto(
+    source: string,
+    original: string | null,
+    studio: boolean,
+    version: number,
+  ) {
+    try {
+      const result = await request<{ url: string }>(
+        "/vendor/agestyles/ai-studio/remove-background",
+        "POST",
+        { image_url: source, ...(studio ? { style: "studio" } : {}) },
+      );
+      if (version !== generation.current) return;
+      if (!result.url || result.url === source || photos.some((p) => p.url === result.url))
+        throw new Error("Missing processed photo");
+      setCandidate({ url: result.url, original, studio });
+    } catch (error) {
+      if (version === generation.current)
+        setFailure(
+          aiErrorMessage(
+            error,
+            "No se pudo tratar la foto. Prueba con la prenda completa sobre un fondo de otro color.",
+          ),
+        );
+    } finally {
+      if (version === generation.current) consumeUse();
+    }
+  }
+  async function processSelected(studio: boolean) {
+    if (!current || locked || offline || picking.current || !(studio ? canStudio : canCutout))
+      return;
+    const version = generation.current;
+    picking.current = true;
+    setBusy(true);
+    onBusy(true);
+    setFailure("");
+    try {
+      await processPhoto(current, current, studio, version);
+    } finally {
+      picking.current = false;
+      if (version === generation.current) {
+        setBusy(false);
+        onBusy(false);
+      }
+    }
+  }
   async function choosePhotos(studio = false) {
-    if ((studio ? offline || uses <= 0 || max < 1 : !canAdd) || locked || picking.current) return;
+    if ((studio ? offline || !canStudio || max < 1 : !canAdd) || locked || picking.current) return;
     const version = generation.current;
     picking.current = true;
     setBusy(true);
@@ -482,25 +529,7 @@ export function ProductPhotoEditor({
         throw new Error("missing uploaded photos");
       }
       if (studio) {
-        try {
-          const result = await request<{ url: string }>(
-            "/vendor/agestyles/ai-studio/remove-background",
-            "POST",
-            { image_url: files[0].url, style: "studio" },
-          );
-          if (version === generation.current) {
-            setCandidate(result.url);
-            setUses((n) => n - 1);
-          }
-        } catch (error) {
-          if (version === generation.current)
-            setFailure(
-              aiErrorMessage(
-                error,
-                "No se pudo preparar la portada. Prueba con la prenda completa sobre un fondo de otro color.",
-              ),
-            );
-        }
+        await processPhoto(files[0].url, photos[0]?.url ?? null, true, version);
         return;
       }
       // Upload IDs identify files, not Medusa product-image rows.
@@ -741,35 +770,72 @@ export function ProductPhotoEditor({
       ) : null}
       {!preview && original && candidate ? (
         <View style={styles.section}>
-          <Text style={{ color: theme.text }}>Nueva portada de estudio</Text>
+          <Text style={{ color: theme.text }}>
+            {candidate.studio ? "Fondo de estudio" : "Foto sin fondo"}
+          </Text>
           <Image
-            source={{ uri: candidate }}
+            source={{ uri: candidate.url }}
             resizeMode="contain"
-            accessibilityLabel="Vista previa de la nueva portada"
+            accessibilityLabel="Vista previa del tratamiento"
             style={[styles.photoBox, { aspectRatio: 1 }]}
           />
           <Text style={{ color: theme.muted }}>
-            Revisa los bordes y el estampado. Al guardar se cambiará solo la portada y se
-            conservarán las demás fotos.
+            Revisa los bordes y el estampado. Al guardar se cambiará solo esta foto y se conservarán
+            las demás fotos.
           </Text>
           <Button
-            title="Usar de portada"
+            title={
+              candidate.original === photos[0]?.url || !photos.length
+                ? "Usar de portada"
+                : "Usar esta foto"
+            }
             disabled={disabled}
             onPress={() => {
-              apply([{ url: candidate }, ...photos.slice(1)]);
-              select(candidate);
+              const next = replaceProcessedPhoto(
+                photos,
+                colorOf,
+                candidate.original,
+                candidate.url,
+              );
+              if (!next) {
+                setFailure("La foto ha cambiado. Vuelve a seleccionarla.");
+                setCandidate(null);
+                return;
+              }
+              apply(next.photos, next.colors);
+              select(candidate.url);
               setCandidate(null);
             }}
           />
           <Button title="Descartar" variant="secondary" onPress={() => setCandidate(null)} />
         </View>
-      ) : !preview && original && uses > 0 && max > 0 ? (
-        <Button
-          title="Elegir portada de estudio"
-          variant="secondary"
-          disabled={locked || offline}
-          onPress={() => void choosePhotos(true)}
-        />
+      ) : !preview && original && canCutout && max > 0 ? (
+        <>
+          {current ? (
+            <Button
+              title="Quitar fondo"
+              variant="secondary"
+              disabled={locked || offline}
+              onPress={() => void processSelected(false)}
+            />
+          ) : null}
+          {current && canStudio ? (
+            <Button
+              title="Fondo de estudio"
+              variant="secondary"
+              disabled={locked || offline}
+              onPress={() => void processSelected(true)}
+            />
+          ) : null}
+          {canStudio ? (
+            <Button
+              title="Elegir portada de estudio"
+              variant="secondary"
+              disabled={locked || offline}
+              onPress={() => void choosePhotos(true)}
+            />
+          ) : null}
+        </>
       ) : null}
       {message ? (
         <Text accessibilityRole="alert" style={{ color: theme.text }}>
