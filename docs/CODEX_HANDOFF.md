@@ -4062,3 +4062,7 @@ Run 52890344879, segundo intento, resultado success para 6b60dd2e. Primer intent
 ### 31 dic 2026 · AG-287
 - Por solicitud de Ernesto, tres nuevas portadas de estudio a partir de sus fotos. Copia de originales, portadas anteriores y resultados en ~/AgeStyles-fotos/Polos-030-032. Respaldo de referencias y script en ~/.local/share/agestyles-deploy/ag287.
 - Medusa exec con updateProductsWorkflow para los polos AS-P24-030, 031 y 032. Verificados titular, imagen única y estado draft. Consulta posterior confirma las tres URL. urllib recibió 403, curl obtuvo 200 WebP y Chromium cargó las tres a 1254 px. Sin cambios de stock, precios ni publicación.
+
+### 31 dic 2026 · AG-288
+- Solicitud de Ernesto ampliada a cuatro colores. Fotos originales y de estudio en ~/AgeStyles-fotos/Tirantes-JJ. Copia pg_dump en ~/.local/share/agestyles-deploy/ag288 y ensayo aislado previo.
+- Medusa exec registró Jack & Jones y los borradores AS-T26-001 a 004 sin precio. Ocho altas recordFirstEntry, 3 S, 4 M, 3 L y 2 XL. Verificados movimientos, marca y existencias en producción. compare.py confirmó intactos los niveles anteriores. Chromium cargó las cuatro portadas. Laboratorio retirado.
