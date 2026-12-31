@@ -345,10 +345,11 @@ export function ProductPhotoEditor({
   const [candidate, setCandidate] = useState<string | null>(null);
   const locked = disabled || busy || !!candidate;
   const reduced = useReducedMotion();
-  const [columns, setColumns] = useState(1);
+  // This grid is absolutely positioned: guessing one column before layout creates a tall flash.
+  const [columns, setColumns] = useState<number | null>(null);
   const drag = useSharedValue<DragState>(idleDrag);
   const progress = useSharedValue(1);
-  const canDrag = !preview && !!original && !locked && photos.length > 1;
+  const canDrag = columns !== null && !preview && !!original && !locked && photos.length > 1;
   // A reload, an edit to membership, a new grid width, or locking the editor invalidates the drop.
   const order = photos.map(({ url }) => url);
   const dragScope = JSON.stringify([id, generation.current, columns]);
@@ -616,35 +617,46 @@ export function ProductPhotoEditor({
       ) : null}
       {photos.length > 1 || (!preview && original) ? (
         <View
+          testID="product-photo-grid"
           style={[
             styles.grid,
-            { height: photoGridHeight(photos.length + (preview ? 0 : 1), columns) },
+            {
+              // Reserve one row, but mount the thumbnails only when the real width is known.
+              height:
+                columns === null
+                  ? PHOTO_THUMB_SIZE
+                  : photoGridHeight(photos.length + (preview ? 0 : 1), columns),
+            },
           ]}
-          onLayout={({ nativeEvent }) => setColumns(photoColumns(nativeEvent.layout.width))}
+          onLayout={({ nativeEvent }) => {
+            const { width } = nativeEvent.layout;
+            if (Number.isFinite(width) && width > 0) setColumns(photoColumns(width));
+          }}
         >
-          {photos.map(({ url }, i) => (
-            <SortableThumb
-              key={url}
-              url={url}
-              index={i}
-              order={order}
-              scope={dragScope}
-              identity={dragIdentity}
-              columns={columns}
-              enabled={canDrag}
-              selected={url === current}
-              borderColor={url === current ? theme.action : theme.border}
-              reduced={reduced}
-              drag={drag}
-              progress={progress}
-              onSelect={() => {
-                select(url);
-                setMessage("");
-              }}
-              onDrop={dropPhoto}
-            />
-          ))}
-          {!preview ? (
+          {columns !== null &&
+            photos.map(({ url }, i) => (
+              <SortableThumb
+                key={url}
+                url={url}
+                index={i}
+                order={order}
+                scope={dragScope}
+                identity={dragIdentity}
+                columns={columns}
+                enabled={canDrag}
+                selected={url === current}
+                borderColor={url === current ? theme.action : theme.border}
+                reduced={reduced}
+                drag={drag}
+                progress={progress}
+                onSelect={() => {
+                  select(url);
+                  setMessage("");
+                }}
+                onDrop={dropPhoto}
+              />
+            ))}
+          {columns !== null && !preview ? (
             <Pressable
               onPress={() => void choosePhotos()}
               disabled={locked || !canAdd}
