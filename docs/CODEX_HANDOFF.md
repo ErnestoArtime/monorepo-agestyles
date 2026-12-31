@@ -4066,3 +4066,7 @@ Run 52890344879, segundo intento, resultado success para 6b60dd2e. Primer intent
 ### 31 dic 2026 · AG-288
 - Solicitud de Ernesto ampliada a cuatro colores. Fotos originales y de estudio en ~/AgeStyles-fotos/Tirantes-JJ. Copia pg_dump en ~/.local/share/agestyles-deploy/ag288 y ensayo aislado previo.
 - Medusa exec registró Jack & Jones y los borradores AS-T26-001 a 004 sin precio. Ocho altas recordFirstEntry, 3 S, 4 M, 3 L y 2 XL. Verificados movimientos, marca y existencias en producción. compare.py confirmó intactos los niveles anteriores. Chromium cargó las cuatro portadas. Laboratorio retirado.
+
+### 31 dic 2026 · AG-289
+- a535eb0f muestra cantidades disponibles por variante en las tarjetas de Productos de Negocio, conserva el total y permite desplegar más de cuatro variantes. Combina los datos existentes de ofertas públicas y privadas, incluidos borradores sin precio. El guion indica cantidad desconocida.
+- pnpm --filter @agestyles/business-app test (158 correctas), typecheck, ESLint de los archivos afectados y git diff --check correctos. Verificado el formato de la grafito con sortVariants y variantSummary en Node. Quedan CI remoto, revisión, comprobación en móvil físico y despliegue autorizado.
