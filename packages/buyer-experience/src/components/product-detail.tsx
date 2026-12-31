@@ -565,24 +565,29 @@ export function ProductDetail(
         <StatusBadge label="Disponible" tone="success" icon="check" />
       )}
       {showOptions
-        ? product.options?.map((option) => (
-            <View key={option.id} style={styles.group}>
-              {optionHeading(option, pendingOptions.includes(option) ? " · Elige una opción" : "")}
-              <PillGroup
-                accessibilityLabel={option.title ?? "Opción"}
-                value={selectedOptions[option.id!]}
-                onChange={(value) =>
-                  setSelectedOptions((current) => ({ ...current, [option.id!]: value }))
-                }
-                options={(option.values ?? []).map((value) => ({
-                  value: value.value!,
-                  label: soldOut(option.id!).has(value.value!)
-                    ? `${value.value} · Agotada`
-                    : value.value!,
-                }))}
-              />
-            </View>
-          ))
+        ? product.options?.map((option) => {
+            const unavailable = soldOut(option.id!);
+            return (
+              <View key={option.id} style={styles.group}>
+                {optionHeading(
+                  option,
+                  pendingOptions.includes(option) ? " · Elige una opción" : "",
+                )}
+                <PillGroup
+                  accessibilityLabel={option.title ?? "Opción"}
+                  value={selectedOptions[option.id!]}
+                  onChange={(value) =>
+                    setSelectedOptions((current) => ({ ...current, [option.id!]: value }))
+                  }
+                  options={(option.values ?? []).map((value) => ({
+                    value: value.value!,
+                    label: value.value!,
+                    soldOut: unavailable.has(value.value!),
+                  }))}
+                />
+              </View>
+            );
+          })
         : // A single size is not chosen, but the buyer has to know which one it is.
           product.options
             ?.filter((option) => /^talla/i.test(option.title ?? "") && option.values?.length === 1)

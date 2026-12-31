@@ -1,3 +1,6 @@
+import type { IconName } from "@agestyles/icons";
+import type { CatalogAction } from "../lib/batch-catalog";
+import { useCatalogEditor, catalogPath, ChangedSheet } from "./batch-catalog";
 import { havanaDay } from "@agestyles/api-client/havana";
 import { apiMessage, explainError } from "@agestyles/api-client/error-cause";
 import { BottomSheet, Button, PillGroup } from "@agestyles/ui-native";
@@ -18,8 +21,34 @@ import type { SellerProduct } from "../lib/product-edit";
 import { CategoryPicker, categoryPath, type CategoryNode } from "./category-picker";
 
 type Action =
-  "price" | "sale" | "end_sale" | "category" | "publish" | "hide" | "archive" | "unarchive";
+  | CatalogAction
+  | "price"
+  | "sale"
+  | "end_sale"
+  | "category"
+  | "publish"
+  | "hide"
+  | "archive"
+  | "unarchive";
+const icons: Record<Action, IconName> = {
+  price: "tag",
+  sale: "ticket",
+  end_sale: "ticket",
+  category: "grid",
+  publish: "eye",
+  hide: "eyeOff",
+  archive: "packageOut",
+  unarchive: "package",
+  brand: "store",
+  attributes: "sliders",
+  copy: "listChecks",
+  sizes: "ruler",
+};
 const LABELS: Record<Action, string> = {
+  brand: "Cambiar marca",
+  attributes: "Editar características",
+  copy: "Copiar características",
+  sizes: "Completar tallas",
   price: "Cambiar precio",
   sale: "Rebajar",
   end_sale: "Terminar rebajas",
@@ -41,7 +70,13 @@ const inDays = (days: number) => havanaDay(new Date(Date.now() + days * 86_400_0
 const count = (total: number) => (total === 1 ? "1 producto" : `${total} productos`);
 
 /** What is sent for each product, fixed when it is confirmed: a retry repeats exactly the same. */
-type Job = { title: string; done: string; ids: string[]; send: (id: string) => [string, object] };
+type Job = {
+  check?: (id: string) => Promise<void>;
+  title: string;
+  done: string;
+  ids: string[];
+  send: (id: string) => [string, object];
+};
 
 /** «Cambiar varios a la vez» (AG-250): one action over the products marked in the list. */
 export function ProductBatch({
@@ -50,6 +85,7 @@ export function ProductBatch({
   onSale,
   canSell,
   canManage,
+  canEditCatalog,
   onClose,
   onApplied,
 }: {
@@ -59,6 +95,7 @@ export function ProductBatch({
   onSale: ReadonlySet<string>;
   canSell: boolean;
   canManage: boolean;
+  canEditCatalog: boolean;
   onClose: () => void;
   onApplied: () => void;
 }) {
@@ -66,6 +103,11 @@ export function ProductBatch({
   const styles = createStyles(theme);
   const { request } = useBusiness();
   const [action, setAction] = useState<Action | null>(null);
+  const catalogAction =
+    action === "brand" || action === "attributes" || action === "copy" || action === "sizes"
+      ? action
+      : null;
+  const { editor, patches, check } = useCatalogEditor(catalogAction, products);
   const [kind, setKind] = useState<PriceKind>("percent");
   const [down, setDown] = useState(false);
   const [value, setValue] = useState("");
@@ -107,6 +149,14 @@ export function ProductBatch({
         ] as [Action, SellerProduct[]][])
       : []),
     ["category", products],
+    ["sizes", products],
+    ...(canEditCatalog
+      ? ([
+          ["brand", products],
+          ["attributes", products],
+          ["copy", products],
+        ] as [Action, SellerProduct[]][])
+      : []),
     ...(canManage
       ? ([
           ["publish", drafts],
@@ -123,6 +173,14 @@ export function ProductBatch({
   function prepare(): Job | string {
     const changes = (id: string) => `/vendor/agestyles/products/${id}/changes`;
     const ids = targets.map(({ id }) => id);
+    if (catalogAction)
+      return {
+        title: LABELS[catalogAction],
+        done: "Guardado",
+        ids: [...patches.keys()],
+        check,
+        send: (id) => [catalogPath(id), patches.get(id)!.body],
+      };
     if (action === "price") {
       if (!prices || prices.problem) return prices?.problem ?? "";
       const rows = new Map(prices.plan.map((product) => [product.id, product.rows]));
@@ -194,13 +252,17 @@ export function ProductBatch({
     setProgress({ done: 0, total: next.ids.length });
     const result = await runBatch(
       next.ids,
-      (id) => {
+      async (id) => {
+        await next.check?.(id);
         const [path, body] = next.send(id);
         return request(path, "POST", body);
       },
       {
         onProgress: (done) => setProgress({ done, total: next.ids.length }),
-        explain: (cause) => apiMessage(cause) ?? explainError(cause, "No se pudo guardar."),
+        explain: (cause) =>
+          cause instanceof ChangedSheet
+            ? "La ficha cambió. Vuelve a abrir el lote para revisarla."
+            : (apiMessage(cause) ?? explainError(cause, "No se pudo guardar.")),
         isOffline: isNetworkError,
       },
     );
@@ -240,12 +302,14 @@ export function ProductBatch({
       <Button title="Atrás" variant="secondary" onPress={back} />
       <Button
         title={
-          action === "price" && prices?.plan.length
-            ? `Cambiar en ${count(prices.plan.length)}`
-            : `${LABELS[action]} · ${targets.length}`
+          catalogAction
+            ? `Aplicar · ${patches.size}`
+            : action === "price" && prices?.plan.length
+              ? `Cambiar en ${count(prices.plan.length)}`
+              : `${LABELS[action]} · ${targets.length}`
         }
         style={styles.grow}
-        disabled={action === "price" && !!prices?.problem}
+        disabled={catalogAction ? !patches.size : action === "price" && !!prices?.problem}
         onPress={confirm}
       />
     </View>
@@ -305,22 +369,27 @@ export function ProductBatch({
             ))}
           </>
         ) : !action ? (
-          available
-            .filter(([, list]) => list.length)
-            .map(([name, list]) => (
-              <Button
-                key={name}
-                title={
-                  list.length === products.length
-                    ? LABELS[name]
-                    : `${LABELS[name]} · ${list.length}`
-                }
-                variant="secondary"
-                onPress={() => setAction(name)}
-              />
-            ))
+          <View style={styles.menu}>
+            {available
+              .filter(([, list]) => list.length)
+              .map(([name, list]) => (
+                <Button
+                  key={name}
+                  style={styles.tile}
+                  icon={icons[name]}
+                  title={
+                    list.length === products.length
+                      ? LABELS[name]
+                      : `${LABELS[name]} · ${list.length}`
+                  }
+                  variant="secondary"
+                  onPress={() => setAction(name)}
+                />
+              ))}
+          </View>
         ) : (
           <>
+            {catalogAction ? editor : null}
             {HINTS[action] ? <Text style={styles.text}>{HINTS[action]}</Text> : null}
             {targets.length < products.length ? (
               <Text style={styles.hint}>
@@ -443,6 +512,14 @@ export function ProductBatch({
 const createStyles = (theme: ReturnType<typeof useBusinessTheme>) =>
   StyleSheet.create({
     box: { gap: 12 },
+    menu: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
+    tile: {
+      flexBasis: "47%",
+      flexGrow: 1,
+      minWidth: 142,
+      paddingHorizontal: 6,
+      paddingVertical: 8,
+    },
     footer: { flexDirection: "row", flexWrap: "wrap", gap: 10, flex: 1 },
     grow: { flexGrow: 1 },
     field: { gap: 6 },

@@ -839,6 +839,7 @@ export default function ProductsScreen() {
       ) : null}
       {changing && marked ? (
         <ProductBatch
+          canEditCatalog={canManageProducts}
           products={items
             .filter(({ id }) => marked.includes(id))
             .map((item) => ({ ...item, archived: isArchived(item) }))}

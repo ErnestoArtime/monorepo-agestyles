@@ -218,7 +218,7 @@ export function PillGroup<T extends string>({
   accessibilityLabel,
   wrap,
 }: {
-  options: { value: T; label: string; disabled?: boolean }[];
+  options: { value: T; label: string; disabled?: boolean; soldOut?: boolean }[];
   value: T | null | undefined;
   onChange: (value: T) => void;
   accessibilityLabel: string;
@@ -238,6 +238,7 @@ export function PillGroup<T extends string>({
           <Pressable
             key={option.value}
             onPress={() => onChange(option.value)}
+            accessibilityLabel={option.soldOut ? option.label + " · Agotada" : option.label}
             disabled={option.disabled}
             accessibilityRole="radio"
             aria-checked={selected}
@@ -255,6 +256,10 @@ export function PillGroup<T extends string>({
               style={[
                 styles.pillText,
                 { color: selected ? color.onAction : color.text },
+                option.soldOut && {
+                  textDecorationLine: "line-through",
+                  color: selected ? color.onAction : color.muted,
+                },
                 selected && styles.pillTextSelected,
               ]}
             >
