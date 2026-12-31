@@ -51,3 +51,7 @@ Codex, Claude Code and OpenCode work on this repository together toward one goal
 
 
 Codex integrates changes directly into `main` using Git. Open a new pull request only if the user requests one.
+
+## Selective ECC workflows (AG-277)
+
+Use the project-local `ecc-verification-loop`, `ecc-tdd-workflow` and `ecc-security-review` when relevant. Their canonical instructions are under `.agents/skills/` and mirrored as entry points for Claude Code in `.claude/skills/`. See `docs/agent-tools/ECC.md` for scope, provenance and update policy. These optional workflows do not override AgeStyles coordination, security, deployment or authorization rules; no global installation, automatic hooks or new permissions.
