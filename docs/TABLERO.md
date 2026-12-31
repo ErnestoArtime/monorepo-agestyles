@@ -38,6 +38,7 @@ Estados: `pendiente` · `en curso` · `bloqueada` · `hecha · revisión pendien
 
 | ID | Tarea | Responsable | Estado | Siguiente paso |
 |---|---|---|---|---|
+| AG-292 | Registrar tirantes gris Jack & Jones | codex | en curso (31 dic 2026 UTC) | 3 S, 2 M, 1 L. |
 | AG-291 | Diagnosticar y corregir Quitar fondo | codex | en curso (31 dic 2026 UTC) | Nuevo producto y procesamiento. |
 | AG-290 | Seleccionar varias tallas al editar un producto | codex | en curso (31 dic 2026 UTC) | Negocio, product-sheet y pruebas. |
 | AG-289 | Cantidades por variante en Productos | codex | hecha · revisión pendiente (31 dic 2026 UTC) | a535eb0f · 158 pruebas, TypeScript y ESLint correctos. Sin desplegar. |
