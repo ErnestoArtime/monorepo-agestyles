@@ -1,6 +1,6 @@
 import { manipulateAsync, SaveFormat } from "expo-image-manipulator";
 import * as ImagePicker from "expo-image-picker";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,
   Image,
@@ -14,6 +14,7 @@ import { mediaVariant } from "@agestyles/api-client/media";
 import { motion, palette } from "@agestyles/design-tokens";
 import { Gesture, GestureDetector } from "react-native-gesture-handler";
 import Animated, {
+  cancelAnimation,
   runOnJS,
   useAnimatedStyle,
   useSharedValue,
@@ -39,88 +40,213 @@ import {
 
 import {
   PHOTO_THUMB_SIZE,
-  PHOTO_THUMB_GAP,
   photoColumns,
+  photoGridHeight,
+  photoDragIdentity,
+  photoOrderAfterDrop,
+  photoDropFrame,
+  photoDragOriginalIndex,
   photoSlot,
   photoDragTarget,
   displacedPhotoIndex,
 } from "../lib/photo-drag";
 
-type DragState = { from: number; to: number; x: number; y: number };
-const idleDrag: DragState = { from: -1, to: -1, x: 0, y: 0 };
+type DragState = {
+  phase: "idle" | "dragging" | "released" | "returning";
+  identity: string;
+  nextIdentity: string;
+  order: readonly string[];
+  from: number;
+  to: number;
+  x: number;
+  y: number;
+};
+const idleDrag: DragState = {
+  phase: "idle",
+  identity: "",
+  nextIdentity: "",
+  order: [],
+  from: -1,
+  to: -1,
+  x: 0,
+  y: 0,
+};
 
 function SortableThumb({
   url,
   index,
-  count,
+  order,
+  scope,
+  identity,
   columns,
   enabled,
   borderColor,
   selected,
   reduced,
   drag,
+  progress,
   onSelect,
   onDrop,
 }: {
   url: string;
   index: number;
-  count: number;
+  order: readonly string[];
+  scope: string;
+  identity: string;
   columns: number;
   enabled: boolean;
   borderColor: string;
   selected: boolean;
   reduced: boolean;
   drag: SharedValue<DragState>;
+  progress: SharedValue<number>;
   onSelect: () => void;
   onDrop: (url: string, target: number) => void;
 }) {
+  function settle(state: DragState, x: number, y: number, target: number, commit: boolean) {
+    "worklet";
+    // The frame is expressed in the final slot's coordinates, not the old React layout.
+    drag.value = {
+      ...state,
+      phase: commit ? "released" : "returning",
+      nextIdentity: commit
+        ? photoDragIdentity(scope, photoOrderAfterDrop(state.order, state.from, target))
+        : identity,
+      to: target,
+      x,
+      y,
+    };
+    progress.value = reduced ? 1 : withSpring(1, { ...motion.spring, overshootClamping: true });
+    if (commit) runOnJS(onDrop)(url, target);
+  }
+
   const pan = Gesture.Pan()
     .enabled(enabled)
     // Moving immediately is scrolling, not sorting. Only a held photo can lift.
     .activateAfterLongPress(350)
     .maxPointers(1)
     .onStart(() => {
-      drag.value = { from: index, to: index, x: 0, y: 0 };
+      const state = drag.value;
+      // Do not start a second edit before the first drop has committed or settled.
+      if (
+        state.phase === "dragging" ||
+        (state.phase === "released" && state.identity === identity) ||
+        (state.phase !== "idle" && progress.value < 1)
+      )
+        return;
+      cancelAnimation(progress);
+      progress.value = 0;
+      drag.value = {
+        phase: "dragging",
+        identity,
+        nextIdentity: identity,
+        order,
+        from: index,
+        to: index,
+        x: 0,
+        y: 0,
+      };
     })
     .onUpdate(({ translationX: x, translationY: y }) => {
-      if (drag.value.from !== index) return;
-      drag.value = { from: index, to: photoDragTarget(index, x, y, count, columns), x, y };
+      const state = drag.value;
+      if (
+        state.phase !== "dragging" ||
+        state.identity !== identity ||
+        state.order[state.from] !== url
+      )
+        return;
+      drag.value = {
+        ...state,
+        to: photoDragTarget(state.from, x, y, state.order.length, columns),
+        x,
+        y,
+      };
     })
-    .onEnd((_event, success) => {
-      if (success && drag.value.from === index && drag.value.to !== index)
-        runOnJS(onDrop)(url, drag.value.to);
+    .onEnd((event, success) => {
+      const state = drag.value;
+      if (
+        state.phase !== "dragging" ||
+        state.identity !== identity ||
+        state.order[state.from] !== url
+      )
+        return;
+      const { translationX: x, translationY: y } = event;
+      const target = photoDragTarget(state.from, x, y, state.order.length, columns);
+      const commit = success && target !== state.from;
+      settle(state, x, y, commit ? target : state.from, commit);
     })
     .onFinalize(() => {
-      if (drag.value.from === index) drag.value = idleDrag;
+      const state = drag.value;
+      // Successful releases stay in their final coordinates across React's order commit.
+      // A cancelled recognizer returns home without touching the product.
+      if (
+        state.phase === "dragging" &&
+        state.identity === identity &&
+        state.order[state.from] === url
+      )
+        settle(state, state.x, state.y, state.from, false);
     });
 
   const position = useAnimatedStyle(() => {
-    const { from, to, x, y } = drag.value;
-    const lifted = from === index;
-    const original = photoSlot(index, columns);
-    const next = photoSlot(displacedPhotoIndex(index, from, to), columns);
+    const state = drag.value;
+    const originalIndex = photoDragOriginalIndex(
+      url,
+      identity,
+      state.identity,
+      state.nextIdentity,
+      state.order,
+    );
+    const active = state.phase !== "idle" && originalIndex >= 0;
+    const lifted = active && originalIndex === state.from;
+    const slot = photoSlot(index, columns);
+    let x = slot.x;
+    let y = slot.y;
+    let scale = 1;
+    let opacity = 1;
+    let zIndex = 0;
+    if (active && state.phase === "dragging") {
+      const target = photoSlot(displacedPhotoIndex(originalIndex, state.from, state.to), columns);
+      if (lifted) {
+        const origin = photoSlot(originalIndex, columns);
+        x = origin.x + state.x;
+        y = origin.y + state.y;
+        zIndex = 2;
+        if (!reduced) {
+          scale = withSpring(1.08, motion.spring);
+          opacity = 0.88;
+        }
+      } else {
+        x = reduced ? target.x : withSpring(target.x, motion.spring);
+        y = reduced ? target.y : withSpring(target.y, motion.spring);
+      }
+    } else if (active) {
+      // Every thumbnail's containing view stays at (0, 0). React can commit the new order
+      // before, during or after this spring without adding the old transforms twice.
+      const t = reduced ? 1 : progress.value;
+      const frame = photoDropFrame(
+        originalIndex,
+        state.from,
+        state.to,
+        state.x,
+        state.y,
+        columns,
+        t,
+      );
+      const returningNeighbour = state.phase === "returning" && !lifted && !reduced;
+      x = returningNeighbour ? withSpring(frame.x, motion.spring) : frame.x;
+      y = returningNeighbour ? withSpring(frame.y, motion.spring) : frame.y;
+      if (lifted && t < 1) {
+        zIndex = 2;
+        scale = 1 + 0.08 * (1 - t);
+        opacity = 1 - 0.12 * (1 - t);
+      }
+    }
     return {
-      zIndex: lifted ? 2 : 0,
-      opacity: lifted && !reduced ? 0.88 : 1,
-      transform: [
-        {
-          translateX: lifted
-            ? x
-            : reduced
-              ? next.x - original.x
-              : withSpring(next.x - original.x, motion.spring),
-        },
-        {
-          translateY: lifted
-            ? y
-            : reduced
-              ? next.y - original.y
-              : withSpring(next.y - original.y, motion.spring),
-        },
-        { scale: reduced ? 1 : withSpring(lifted ? 1.08 : 1, motion.spring) },
-      ],
+      zIndex,
+      opacity,
+      transform: [{ translateX: x }, { translateY: y }, { scale }],
     };
-  }, [index, columns, reduced]);
+  }, [url, index, identity, columns, reduced]);
 
   const thumb = (
     <Animated.View style={[styles.thumbSlot, position]}>
@@ -221,24 +347,35 @@ export function ProductPhotoEditor({
   const reduced = useReducedMotion();
   const [columns, setColumns] = useState(1);
   const drag = useSharedValue<DragState>(idleDrag);
+  const progress = useSharedValue(1);
   const canDrag = !preview && !!original && !locked && photos.length > 1;
-  // A reload, an edit to membership, or locking the editor while dragging invalidates the drop.
-  const dragIdentity = JSON.stringify([
-    id,
-    generation.current,
-    photos.map(({ url }) => url),
-    columns,
-  ]);
+  // A reload, an edit to membership, a new grid width, or locking the editor invalidates the drop.
+  const order = photos.map(({ url }) => url);
+  const dragScope = JSON.stringify([id, generation.current, columns]);
+  const dragIdentity = photoDragIdentity(dragScope, order);
   const dropState = useRef({ canDrag, dragIdentity });
+  const acceptedDrop = useRef<string | null>(null);
   dropState.current = { canDrag, dragIdentity };
-  useEffect(() => {
+  useLayoutEffect(() => {
+    if (canDrag && acceptedDrop.current === dragIdentity) {
+      // The UI thread already shows the committed target. Keep its landing spring alive.
+      acceptedDrop.current = null;
+      return;
+    }
+    acceptedDrop.current = null;
+    cancelAnimation(progress);
     drag.value = idleDrag;
-  }, [canDrag, dragIdentity, drag]);
+    progress.value = 1;
+  }, [canDrag, dragIdentity, drag, progress]);
 
   function dropPhoto(url: string, target: number) {
     if (!dropState.current.canDrag || dropState.current.dragIdentity !== dragIdentity) return;
     const next = movePhotoTo(photos, url, target);
     if (next.every((photo, index) => photo === photos[index])) return;
+    acceptedDrop.current = photoDragIdentity(
+      dragScope,
+      next.map((photo) => photo.url),
+    );
     apply(next);
     select(url);
     setMessage("");
@@ -479,7 +616,10 @@ export function ProductPhotoEditor({
       ) : null}
       {photos.length > 1 || (!preview && original) ? (
         <View
-          style={styles.grid}
+          style={[
+            styles.grid,
+            { height: photoGridHeight(photos.length + (preview ? 0 : 1), columns) },
+          ]}
           onLayout={({ nativeEvent }) => setColumns(photoColumns(nativeEvent.layout.width))}
         >
           {photos.map(({ url }, i) => (
@@ -487,13 +627,16 @@ export function ProductPhotoEditor({
               key={url}
               url={url}
               index={i}
-              count={photos.length}
+              order={order}
+              scope={dragScope}
+              identity={dragIdentity}
               columns={columns}
               enabled={canDrag}
               selected={url === current}
               borderColor={url === current ? theme.action : theme.border}
               reduced={reduced}
               drag={drag}
+              progress={progress}
               onSelect={() => {
                 select(url);
                 setMessage("");
@@ -511,6 +654,11 @@ export function ProductPhotoEditor({
               style={[
                 styles.thumb,
                 styles.add,
+                {
+                  position: "absolute",
+                  left: photoSlot(photos.length, columns).x,
+                  top: photoSlot(photos.length, columns).y,
+                },
                 { borderColor: theme.action },
                 (locked || !canAdd) && { opacity: 0.45 },
               ]}
@@ -663,8 +811,14 @@ const styles = StyleSheet.create({
   coverText: { color: palette.white, fontSize: 13, fontWeight: "600" },
   order: { flexDirection: "row", flexWrap: "wrap", justifyContent: "center", gap: 16 },
   move: { minHeight: 44, flexDirection: "row", alignItems: "center", gap: 6 },
-  grid: { flexDirection: "row", flexWrap: "wrap", gap: PHOTO_THUMB_GAP },
-  thumbSlot: { width: PHOTO_THUMB_SIZE, height: PHOTO_THUMB_SIZE, flexShrink: 0 },
+  grid: { position: "relative", width: "100%" },
+  thumbSlot: {
+    position: "absolute",
+    left: 0,
+    top: 0,
+    width: PHOTO_THUMB_SIZE,
+    height: PHOTO_THUMB_SIZE,
+  },
   thumb: {
     width: PHOTO_THUMB_SIZE,
     height: PHOTO_THUMB_SIZE,

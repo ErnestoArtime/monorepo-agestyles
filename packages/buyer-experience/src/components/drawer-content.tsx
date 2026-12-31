@@ -66,21 +66,31 @@ function CategoryArrow({ open, color }: { open: boolean; color: string }) {
 }
 
 function CategoryList({ open, children }: React.PropsWithChildren<{ open: boolean }>) {
+  const reduced = useReducedMotion();
+  const [height, setHeight] = useState(0);
   // Keep the content during collapse, then remove its links from keyboard navigation.
   const [mounted, setMounted] = useState(open);
   const progress = useExpansion(open, setMounted);
   useEffect(() => {
     if (open) setMounted(true);
   }, [open]);
+  const animatedHeight = useMemo(() => Animated.multiply(progress, height), [height, progress]);
+  // Reduced motion uses the natural layout immediately, without height or opacity transitions.
+  if (reduced) return open ? <View>{children}</View> : null;
   if (!open && !mounted) return null;
   return (
     <Animated.View
       pointerEvents={open ? "auto" : "none"}
       accessibilityElementsHidden={!open}
       importantForAccessibility={open ? "auto" : "no-hide-descendants"}
-      style={{ opacity: progress }}
+      style={{ overflow: "hidden", height: animatedHeight, opacity: progress }}
     >
-      {children}
+      <View
+        style={{ position: "absolute", top: 0, left: 0, right: 0 }}
+        onLayout={(e) => setHeight(e.nativeEvent.layout.height)}
+      >
+        {children}
+      </View>
     </Animated.View>
   );
 }
