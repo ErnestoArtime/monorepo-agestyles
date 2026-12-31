@@ -43,7 +43,7 @@ import {
 } from "../../lib/product-list";
 import * as Haptics from "expo-haptics";
 import { sortVariants } from "../../lib/variant-options";
-import { variantSummary } from "../../lib/product-media";
+import { variantSummary, VARIANT_PREVIEW } from "../../lib/product-media";
 import { managesStore } from "../../lib/sections";
 import {
   addStoreOffers,
@@ -105,6 +105,8 @@ export default function ProductsScreen() {
   // Búsqueda que llega desde el sidebar: ?q=texto (web-sidebar.tsx).
   const { q, edit, open } = useLocalSearchParams<{ q?: string; edit?: string; open?: string }>();
   const [items, setItems] = useState<SellerProduct[]>([]);
+  const [variantStock, setVariantStock] = useState<Map<string, number>>(new Map());
+  const [expandedId, setExpandedId] = useState<string | null>(null);
   const [stock, setStock] = useState<Map<string, number>>(new Map());
   const [prices, setPrices] = useState<Map<string, OfferPrice>>(new Map());
   const [sales, setSales] = useState<Map<string, string>>(new Map());
@@ -172,6 +174,8 @@ export default function ProductsScreen() {
           skus: new Map<string, string>(),
           prices: new Map<string, OfferPrice>(),
           stock: new Map<string, number>(),
+          variantStock: new Map<string, number>(),
+          unattributed: new Set<string>(),
         })),
         // A role without prices, or a failure, only leaves the list without this label.
         request<{ sales: ProductSale[]; offers?: StoreOffer[] }>(
@@ -185,12 +189,14 @@ export default function ProductsScreen() {
         skus,
         prices: offerPrices,
         stock: offerStock,
+        variantStock: units,
       } = addStoreOffers(index, reduced.offers);
       if (sequence !== latest.current) return;
       setSales(salesByProduct(reduced.sales));
       setPrices(offerPrices);
       setOffers(reduced.offers ?? []);
       setStock(offerStock);
+      setVariantStock(units);
       setItems(
         Array.from(products.values()).map((product) => ({
           ...product,
@@ -207,6 +213,7 @@ export default function ProductsScreen() {
 
   useEffect(() => {
     setItems([]);
+    setExpandedId(null);
     setMarked(null);
     setSharing(false);
     setChanging(false);
@@ -718,6 +725,9 @@ export default function ProductsScreen() {
           {visibleItems.map((item, index) => {
             const price = prices.get(item.id);
             const left = stock.get(item.id);
+            const variants = sortVariants(item.variants ?? []);
+            const expanded = expandedId === item.id;
+            const summary = variantSummary(variants, variantStock, expanded);
             const reducedLabel = sales.get(item.id);
             const selected = marked?.includes(item.id) ?? false;
             const blocked = Boolean(marked) && purpose === "share" && !shareable(item);
@@ -738,6 +748,7 @@ export default function ProductsScreen() {
                   }}
                   accessibilityLabel={[
                     item.title ?? "Producto",
+                    summary.replaceAll("×", "disponibles").replaceAll("—", "sin datos"),
                     !marked
                       ? isArchived(item)
                         ? "Archivado"
@@ -776,9 +787,22 @@ export default function ProductsScreen() {
                       <Text style={styles.cardTitle} numberOfLines={2}>
                         {item.title ?? "Producto sin título"}
                       </Text>
-                      <Text style={styles.cardDetail}>
-                        {variantSummary(sortVariants(item.variants ?? []))}
-                      </Text>
+                      <Text style={styles.cardDetail}>{summary}</Text>
+                      {!marked && variants.length > VARIANT_PREVIEW ? (
+                        <Pressable
+                          accessibilityRole="button"
+                          accessibilityState={{ expanded }}
+                          hitSlop={4}
+                          onPress={(event) => {
+                            event.stopPropagation();
+                            setExpandedId(expanded ? null : item.id);
+                          }}
+                        >
+                          <Text style={styles.variantToggle}>
+                            {expanded ? "Ver menos" : "Ver todas las variantes"}
+                          </Text>
+                        </Pressable>
+                      ) : null}
                       <View style={styles.cardFacts}>
                         {price ? (
                           <Text style={styles.cardPrice}>
@@ -940,6 +964,7 @@ const createStyles = (theme: ReturnType<typeof useBusinessTheme>) =>
     badges: { flexDirection: "row", flexWrap: "wrap", gap: 6 },
     cardFacts: { flexDirection: "row", flexWrap: "wrap", alignItems: "baseline", columnGap: 10 },
     cardPrice: { color: theme.text, fontSize: 15, fontWeight: "700" },
+    variantToggle: { color: theme.action, fontSize: 13, fontWeight: "600", paddingVertical: 6 },
     cardDetail: { color: theme.muted, fontSize: 13 },
     importButton: { marginBottom: 14 },
     readOnlyNote: { color: theme.muted, fontSize: 13, lineHeight: 19, marginTop: 10 },

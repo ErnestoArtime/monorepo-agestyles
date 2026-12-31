@@ -37,11 +37,15 @@ export async function loadOfferIndex(
   prices: Map<string, OfferPrice>;
   /** Units left of each product, adding its variants. */
   stock: Map<string, number>;
+  variantStock: Map<string, number>;
+  unattributed: Set<string>;
 }> {
   const { regions } = await request<{ regions: { id: string }[] }>("/store/regions");
   const skus = new Map<string, string>();
   const prices = new Map<string, OfferPrice>();
   const stock = new Map<string, number>();
+  const variantStock = new Map<string, number>();
+  const unattributed = new Set<string>();
   const limit = 100;
   for (let offset = 0; offset < 5000; offset += limit) {
     const page = await request<{ offers?: Offer[]; count?: number }>(
@@ -50,11 +54,16 @@ export async function loadOfferIndex(
     for (const offer of page.offers ?? []) {
       const variantId = offer.variant_id ?? offer.product_variant?.id;
       if (variantId && offer.sku && !skus.has(variantId)) skus.set(variantId, offer.sku);
-      if (offer.product_id && offer.inventory_quantity != null)
-        stock.set(
-          offer.product_id,
-          (stock.get(offer.product_id) ?? 0) + Math.max(0, Number(offer.inventory_quantity)),
-        );
+      if (
+        offer.product_id &&
+        offer.inventory_quantity != null &&
+        Number.isFinite(Number(offer.inventory_quantity))
+      ) {
+        const units = Math.max(0, Number(offer.inventory_quantity));
+        stock.set(offer.product_id, (stock.get(offer.product_id) ?? 0) + units);
+        if (variantId) variantStock.set(variantId, (variantStock.get(variantId) ?? 0) + units);
+        else unattributed.add(offer.product_id);
+      }
       const price = offer.calculated_price;
       const amount = Number(price?.calculated_amount);
       if (offer.product_id && price && Number.isFinite(amount)) {
@@ -72,7 +81,7 @@ export async function loadOfferIndex(
     }
     if (!page.offers?.length || offset + limit >= (page.count ?? 0)) break;
   }
-  return { skus, prices, stock };
+  return { skus, prices, stock, variantStock, unattributed };
 }
 
 /** One offer of the store as its own list reads it, also for products not published yet. */
@@ -96,11 +105,18 @@ export function addStoreOffers(
   const skus = new Map(index.skus);
   const prices = new Map(index.prices);
   const stock = new Map(index.stock);
+  const variantStock = new Map(index.variantStock);
+  const unattributed = new Set(index.unattributed);
   for (const offer of offers) {
     if (offer.sku && !skus.has(offer.variant_id)) skus.set(offer.variant_id, offer.sku);
     const id = offer.product_id;
+    // A public product can also have variants absent from the storefront.
+    if (offer.available != null && !variantStock.has(offer.variant_id)) {
+      variantStock.set(offer.variant_id, offer.available);
+      // Without a public variant ID we cannot tell which units were already counted.
+      if (!unattributed.has(id)) stock.set(id, (stock.get(id) ?? 0) + offer.available);
+    }
     if (index.prices.has(id) || index.stock.has(id)) continue;
-    if (offer.available != null) stock.set(id, (stock.get(id) ?? 0) + offer.available);
     if (offer.price == null) continue;
     const current = prices.get(id);
     prices.set(id, {
@@ -109,7 +125,7 @@ export function addStoreOffers(
       from: current ? current.from || current.amount !== offer.price : false,
     });
   }
-  return { skus, prices, stock };
+  return { skus, prices, stock, variantStock, unattributed };
 }
 
 /** Fills empty variant SKUs from the offers map (does not overwrite real variant SKUs). */

@@ -68,3 +68,24 @@ test("replacing a studio cover retains the secondary image identity and order", 
     images: [c, model],
   });
 });
+
+test("variant quantities follow IDs, including zero and unknown, and expand inline", () => {
+  const rows = ["S", "M", "L", "XL", "XXL"].map((title) => ({ id: title, title }));
+  const stock = new Map([
+    ["XL", 1],
+    ["L", 2],
+    ["S", 0],
+  ]);
+  assert.equal(
+    variantSummary(rows, stock),
+    "S\u00a0×\u00a00 · M\u00a0×\u00a0— · L\u00a0×\u00a02 · XL\u00a0×\u00a01 · +1",
+  );
+  assert.equal(
+    variantSummary(rows, stock, true),
+    "S\u00a0×\u00a00 · M\u00a0×\u00a0— · L\u00a0×\u00a02 · XL\u00a0×\u00a01 · XXL\u00a0×\u00a0—",
+  );
+  assert.equal(
+    variantSummary([{ id: "L", title: "Default", sku: "REF" }], stock),
+    "REF\u00a0×\u00a02",
+  );
+});

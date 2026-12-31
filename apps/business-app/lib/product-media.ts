@@ -76,13 +76,21 @@ export function photoColorsUpdate(
   return same ? undefined : kept;
 }
 
+export const VARIANT_PREVIEW = 4;
+
 export function variantSummary(
-  variants: readonly { title?: string | null; sku?: string | null }[] = [],
+  variants: readonly { id?: string; title?: string | null; sku?: string | null }[] = [],
+  stock?: ReadonlyMap<string, number>,
+  expanded = false,
 ) {
   if (!variants.length) return "Sin variantes";
-  const labels = variants.slice(0, 4).map(({ title, sku }) => {
+  const shown = expanded ? variants : variants.slice(0, VARIANT_PREVIEW);
+  const labels = shown.map(({ id, title, sku }) => {
     const name = title?.trim();
-    return name && !/^default( variant)?$/i.test(name) ? name : sku?.trim() || "Única";
+    const label = name && !/^default( variant)?$/i.test(name) ? name : sku?.trim() || "Única";
+    if (!stock || !id) return label;
+    return label + "\u00a0×\u00a0" + (stock.get(id) ?? "—");
   });
-  return labels.join(" · ") + (variants.length > 4 ? " · +" + (variants.length - 4) : "");
+  const more = variants.length - shown.length;
+  return labels.join(" · ") + (more ? " · +" + more : "");
 }
