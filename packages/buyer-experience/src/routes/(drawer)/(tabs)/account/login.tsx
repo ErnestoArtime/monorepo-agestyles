@@ -7,8 +7,8 @@ import { Button } from "../../../../components/ui/button";
 import { Colors } from "../../../../constants/theme";
 import { useCustomer } from "../../../../context/customer-context";
 import { useColorScheme } from "../../../../hooks/use-color-scheme";
-import { Link, Redirect, router, useLocalSearchParams } from "expo-router";
-import { useRef, useState } from "react";
+import { Link, Redirect, router, useFocusEffect, useLocalSearchParams } from "expo-router";
+import { useCallback, useRef, useState } from "react";
 import { KeyboardAvoidingView, Platform, ScrollView, Text, TextInput, View } from "react-native";
 import { buyerHref, merchantOnboardingHref } from "../../../../config";
 
@@ -24,13 +24,23 @@ function signInError(error: unknown) {
 }
 
 export default function LoginScreen() {
-  const { intent, pedido, volver } = useLocalSearchParams<{
+  const { intent, pedido, volver, producto, variante } = useLocalSearchParams<{
     intent?: string;
     pedido?: string;
     volver?: string;
+    producto?: string;
+    variante?: string;
   }>();
   const onboarding = merchantOnboardingHref(intent);
-  const { login } = useCustomer();
+  const { login, customer } = useCustomer();
+  // Signing in to go on elsewhere leaves this page in its tab: coming back to it, the account.
+  const signedIn = useRef(false);
+  signedIn.current = Boolean(customer);
+  useFocusEffect(
+    useCallback(() => {
+      if (signedIn.current && !onboarding) router.replace(buyerHref("/(drawer)/(tabs)/account"));
+    }, [onboarding]),
+  );
   const passwordField = useRef<TextInput>(null);
   const colorScheme = useColorScheme();
   const colors = Colors[colorScheme ?? "light"];
@@ -58,6 +68,13 @@ export default function LoginScreen() {
           buyerHref({ pathname: "/(drawer)/(tabs)/account/orders/[id]", params: { id: pedido } }),
         );
       else if (volver && router.canGoBack()) router.back();
+      else if (producto)
+        router.replace(
+          buyerHref({
+            pathname: "/(drawer)/(tabs)/(home)/product/[id]",
+            params: { id: producto, variant: variante },
+          }),
+        );
       else router.replace(buyerHref("/(drawer)/(tabs)/account"));
     } catch (cause) {
       setError(signInError(cause));
