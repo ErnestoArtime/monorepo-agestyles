@@ -38,7 +38,7 @@ Estados: `pendiente` · `en curso` · `bloqueada` · `hecha · revisión pendien
 
 | ID | Tarea | Responsable | Estado | Siguiente paso |
 |---|---|---|---|---|
-| AG-294 | Tienda · Tarjetas con variantes disponibles en vez de equivalente CUP | codex | en curso (1 ene 2027 UTC) | Archivos: `apps/commerce-api/src/lib/storefront-catalog.ts`, `apps/commerce-api/test/storefront-catalog.test.mjs`, `packages/buyer-experience/src/lib/storefront.ts`, `packages/buyer-experience/src/components/product-card.tsx`, `packages/buyer-experience/src/lib/card-variant-labels.ts`, ruta `favorites.tsx` y pruebas de buyer-experience. No cambiar ficha ni pago; sin despliegue/OTA. |
+| AG-294 | Tienda · Tarjetas con variantes disponibles en vez de equivalente CUP | codex | en curso · CI y revisión pendientes (1 ene 2027 UTC) | `84d0297f` · 16 pruebas catálogo + 83 comprador, typecheck comprador, ESLint, Prettier, exportación web y Chromium 360/390/1280 con datos ficticios OK. [CI 53083916325](https://github.com/ErnestoArtime/monorepo-agestyles/actions/runs/53083916325) en curso; no despliegue ni OTA. |
 | AG-293 | IA en edición, portada 057 y género | codex | bloqueada · Decide: usuario (31 dic 2026 UTC) | 72784106. Género verificado en producción, revisión cruzada pendiente. Portada y despliegue de Negocio pendientes de autorización. |
 | AG-292 | Tirantes gris y azul grisácea | codex | hecha · revisión pendiente (31 dic 2026 UTC) | f60cf1ad · 8 unidades verificadas en dos borradores. |
 | AG-291 | Quitar fondo | codex | hecha · revisión pendiente (31 dic 2026 UTC) | 633a068f · Prueba lenta de 32,5 s correcta. Sin desplegar. |
