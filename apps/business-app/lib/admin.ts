@@ -84,12 +84,15 @@ export function serverMessage(cause: unknown, fallback: string) {
   return apiMessage(cause) ?? adminError(cause, fallback);
 }
 
-/** Address of Negocio where an invited administrator accepts the invitation. */
-export function inviteLink(token: string) {
+/** Address of Negocio where an invited person accepts: an administrator, or a store's team. */
+export function inviteLink(
+  token: string,
+  page: "aceptar-invitacion" | "aceptar-equipo" = "aceptar-invitacion",
+) {
   const base =
     process.env.EXPO_PUBLIC_BUSINESS_WEB_URL ||
     (typeof window !== "undefined" && window.location?.origin
       ? window.location.origin
       : "https://negocio.eav-labs.com");
-  return `${base.replace(/\/+$/, "")}/aceptar-invitacion?token=${encodeURIComponent(token)}`;
+  return `${base.replace(/\/+$/, "")}/${page}?token=${encodeURIComponent(token)}`;
 }

@@ -24,6 +24,7 @@ export default function AcceptInviteScreen() {
 
   async function submit() {
     setError("");
+    if (busy) return;
     if (!token) return setError("El enlace no es válido. Pide una invitación nueva.");
     if (!firstName.trim()) return setError("Escribe tu nombre.");
     if (!EMAIL.test(email.trim())) return setError("Escribe el correo al que llegó la invitación.");
@@ -53,7 +54,6 @@ export default function AcceptInviteScreen() {
       title="Únete a la administración"
       subtitle="Te han invitado a administrar el marketplace AgeStyles. Elige tu contraseña para entrar."
     >
-      {error ? <AuthNotice tone="error">{error}</AuthNotice> : null}
       <AuthInput
         label="Nombre"
         value={firstName}
@@ -74,6 +74,7 @@ export default function AcceptInviteScreen() {
         keyboardType="email-address"
         autoComplete="email"
         placeholder="El correo de la invitación"
+        onSubmitEditing={() => void submit()}
       />
       <AuthInput
         label="Contraseña"
@@ -82,7 +83,10 @@ export default function AcceptInviteScreen() {
         secureTextEntry
         autoComplete="new-password"
         placeholder="Al menos 8 caracteres"
+        returnKeyType="go"
+        onSubmitEditing={() => void submit()}
       />
+      {error ? <AuthNotice tone="error">{error}</AuthNotice> : null}
       <Button title="Crear mi acceso" onPress={() => void submit()} loading={busy} />
     </AuthScreen>
   );
