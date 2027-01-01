@@ -38,7 +38,7 @@ Estados: `pendiente` · `en curso` · `bloqueada` · `hecha · revisión pendien
 
 | ID | Tarea | Responsable | Estado | Siguiente paso |
 |---|---|---|---|---|
-| AG-302 | Fluidez de Productos, pie de Inventario y barrios de Ruta Habana con área de entrega | codex | en curso | Negocio y servicios de ubicación. |
+| AG-302 | Fluidez de Productos, pie de Inventario y barrios de Ruta Habana con área de entrega | codex | hecha · revisión pendiente | af8385d2. Export Android y pruebas locales correctas. Faltan teléfono, autorización y despliegue. |
 | AG-301 | Fallos graves de escritorio: ventanas tras el panel, enlaces externos, «Atrás» en Tienda, Mi cuenta, textos legales, volver a mis tiendas, plan sin elegir y etapa deshecha | claude | hecha · revisión pendiente (1 ene 2027 UTC) | Solo apps. Recorrida en copia de producción con Chromium. Sin desplegar: falta la autorización de Ernesto. |
 | AG-300 | Borradores de burlete y protectores GEYA con fotos de Drive | codex | hecha · revisión pendiente (1 ene 2027 UTC) | AS-E27-002 corregido a ATS GEYA G2R-63. Cinco imágenes verificadas. Sigue en borrador. |
 | AG-297 | API del Publicador y programación desde Negocio para administradores autorizados | codex | hecha · revisión pendiente (1 ene 2027 UTC) | 76cf129a, Publicador 615ae08, CI 53167100189. Pasarela, web y OTA 1dad0526 activadas. Verificación con la sesión personal y teléfono pendiente. |
