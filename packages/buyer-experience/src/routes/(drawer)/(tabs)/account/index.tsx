@@ -1,10 +1,9 @@
-import { explainError } from "@agestyles/api-client/error-cause";
-import { palette, colors as tokens } from "@agestyles/design-tokens";
+import { apiMessage, explainError } from "@agestyles/api-client/error-cause";
+import { palette } from "@agestyles/design-tokens";
 import { useSectionHeader } from "../../../../components/use-section-header";
 import { HAVANA_COUNTRY_CODE } from "@agestyles/api-client/havana";
-import { Icon, type IconName } from "@agestyles/icons";
+import { Icon } from "@agestyles/icons";
 import type { BuyerOrderGroup } from "@agestyles/api-client/buyer-orders";
-import { unreadLabel } from "@agestyles/api-client/notifications";
 import { useOptionalNotifications } from "@agestyles/features-notifications";
 import {
   useToast,
@@ -18,14 +17,20 @@ import {
 } from "@agestyles/ui-native";
 import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import {
+  AccountIdentity,
+  AccountLink,
+  AccountNav,
+  SignOutButton,
+} from "../../../../components/account/account-nav";
 import { FormField } from "../../../../components/account/form-field";
 import { OrderGroupRow } from "../../../../components/account/order-group-row";
 import { loadOrderGroups } from "../../../../lib/order-groups";
 import { validPhone } from "../../../../lib/delivery-validation";
 import { AddressForm } from "../../../../components/checkout/address-form";
 import { Button } from "../../../../components/ui/button";
-import { buyerHref, buyerPath, sdk } from "../../../../config";
+import { buyerHref, buyerPath } from "../../../../config";
 import { Colors } from "../../../../constants/theme";
 import { useCustomer } from "../../../../context/customer-context";
 import { SessionUnreachable } from "../../../../components/session-unreachable";
@@ -44,24 +49,17 @@ import {
 type Section = "resumen" | "datos" | "direcciones";
 type Palette = (typeof Colors)[keyof typeof Colors];
 
-const SECTIONS: { value: Section; label: string; icon: IconName }[] = [
-  { value: "resumen", label: "Resumen", icon: "home" },
-  { value: "datos", label: "Datos personales", icon: "user" },
-  { value: "direcciones", label: "Direcciones de entrega", icon: "mapPin" },
+const SECTIONS: { value: Section; label: string }[] = [
+  { value: "resumen", label: "Resumen" },
+  { value: "datos", label: "Datos personales" },
+  { value: "direcciones", label: "Direcciones de entrega" },
 ];
-
-function initials(name: string, email: string) {
-  const parts = name.trim().split(/\s+/).filter(Boolean);
-  const letters = parts.length ? parts.slice(0, 2).map((p) => p[0]) : [email[0] ?? "?"];
-  return letters.join("").toUpperCase();
-}
 
 /**
  * «Mi cuenta»: horizontal account links on wide browsers and summary first on phones.
  */
 export default function AccountScreen() {
-  const toast = useToast();
-  const { customer, loading, logout, unreachable } = useCustomer();
+  const { customer, loading, unreachable } = useCustomer();
   const colors = Colors[useColorScheme() ?? "light"];
   const styles = useMemo(() => createStyles(colors), [colors]);
   const { isWideWeb } = useResponsive();
@@ -69,7 +67,6 @@ export default function AccountScreen() {
   const section: Section = SECTIONS.some((s) => s.value === params.seccion)
     ? (params.seccion as Section)
     : "resumen";
-  const [signingOut, setSigningOut] = useState(false);
   const unread = useOptionalNotifications()?.unreadCount ?? 0;
   const addressBook = useSavedAddresses();
 
@@ -84,17 +81,6 @@ export default function AccountScreen() {
     "Mi cuenta",
     backToAccount,
   );
-
-  const handleSignOut = async () => {
-    setSigningOut(true);
-    try {
-      await logout();
-    } catch {
-      toast.show("No se pudo cerrar sesión. Comprueba tu conexión.", "error");
-    } finally {
-      setSigningOut(false);
-    }
-  };
 
   if (loading) {
     return (
@@ -135,83 +121,6 @@ export default function AccountScreen() {
     );
   }
 
-  const name = [customer.first_name, customer.last_name].filter(Boolean).join(" ");
-
-  const notifications = (
-    <NavItem
-      styles={styles}
-      colors={colors}
-      icon="bell"
-      label="Notificaciones"
-      badge={unread}
-      accessibilityLabel={unreadLabel(unread)}
-      onPress={() => router.push(buyerHref("/notifications"))}
-    />
-  );
-  const preferences = (
-    <NavItem
-      styles={styles}
-      colors={colors}
-      icon="settings"
-      label="Preferencias de avisos"
-      onPress={() => router.push(buyerHref("/notification-preferences"))}
-    />
-  );
-  const signOut = (
-    <Button
-      title="Cerrar sesión"
-      variant="secondary"
-      loading={signingOut}
-      onPress={() => void handleSignOut()}
-    />
-  );
-
-  const identity = (
-    <View style={styles.identity}>
-      <View style={styles.avatar}>
-        <Text style={styles.avatarText}>{initials(name, customer.email)}</Text>
-      </View>
-      <View style={styles.flex}>
-        <Text style={styles.identityName} numberOfLines={1}>
-          {name || "Tu cuenta"}
-        </Text>
-        <Text style={styles.identityEmail} numberOfLines={1}>
-          {customer.email}
-        </Text>
-      </View>
-    </View>
-  );
-  const nav = (
-    <View style={[styles.card, styles.aside]}>
-      <View style={styles.identityRow}>
-        <View style={styles.flex}>{identity}</View>
-        {signOut}
-      </View>
-      <View style={styles.navList} role="navigation" accessibilityLabel="Secciones de tu cuenta">
-        {SECTIONS.map((item) => (
-          <NavItem
-            key={item.value}
-            styles={styles}
-            colors={colors}
-            icon={item.icon}
-            label={item.label}
-            active={section === item.value}
-            onPress={() => go(item.value)}
-          />
-        ))}
-        <NavItem
-          styles={styles}
-          colors={colors}
-          icon="package"
-          label="Mis pedidos"
-          onPress={() => router.push(buyerHref("/(drawer)/(tabs)/account/orders"))}
-        />
-        {notifications}
-        {preferences}
-      </View>
-    </View>
-  );
-
   const content =
     section === "datos" ? (
       <ProfileSection styles={styles} />
@@ -235,78 +144,41 @@ export default function AccountScreen() {
     >
       {isWideWeb ? (
         <View style={styles.columns}>
-          {nav}
+          <AccountNav
+            page={section}
+            onOpen={(page) => {
+              const inside = SECTIONS.some(({ value }) => value === page);
+              if (inside) go(page as Section);
+              return inside;
+            }}
+          />
           <View style={styles.main}>{content}</View>
         </View>
       ) : (
         <View style={styles.stack}>
-          {section === "resumen" ? identity : null}
+          {section === "resumen" ? <AccountIdentity /> : null}
           {content}
           {section === "resumen" ? (
             <View style={styles.card}>
-              <NavItem
-                styles={styles}
-                colors={colors}
-                label="Datos personales"
-                icon="user"
-                onPress={() => go("datos")}
+              <AccountLink label="Datos personales" icon="user" onPress={() => go("datos")} />
+              <AccountLink
+                icon="bell"
+                label="Avisos"
+                badge={unread}
+                onPress={() => router.push(buyerHref("/notifications"))}
               />
-              {notifications}
-              {preferences}
+              <AccountLink
+                icon="settings"
+                label="Preferencias de avisos"
+                onPress={() => router.push(buyerHref("/notification-preferences"))}
+              />
               <View style={styles.separator} />
-              {signOut}
+              <SignOutButton />
             </View>
           ) : null}
         </View>
       )}
     </ScrollView>
-  );
-}
-
-function NavItem({
-  styles,
-  colors,
-  icon,
-  label,
-  active,
-  badge,
-  accessibilityLabel,
-  onPress,
-}: {
-  styles: ReturnType<typeof createStyles>;
-  colors: Palette;
-  icon: IconName;
-  label: string;
-  active?: boolean;
-  badge?: number;
-  accessibilityLabel?: string;
-  onPress: () => void;
-}) {
-  const { isWideWeb } = useResponsive();
-  return (
-    <Pressable
-      onPress={onPress}
-      accessibilityRole="link"
-      accessibilityLabel={accessibilityLabel ?? label}
-      accessibilityState={{ selected: active }}
-      style={({ hovered, pressed }: { hovered?: boolean; pressed: boolean }) => [
-        styles.navItem,
-        (hovered || pressed) && { backgroundColor: colors.surfaceMuted },
-        active && styles.navItemActive,
-      ]}
-    >
-      <Icon name={icon} size={18} color={active ? colors.tint : colors.icon} />
-      <Text style={[styles.navText, isWideWeb && { flex: 0 }, active && styles.navTextActive]}>
-        {label}
-      </Text>
-      {badge ? (
-        <View style={styles.badge}>
-          <Text style={styles.badgeText}>{badge > 99 ? "99+" : badge}</Text>
-        </View>
-      ) : isWideWeb ? null : (
-        <Icon name="chevronRight" size={16} color={colors.icon} />
-      )}
-    </Pressable>
   );
 }
 
@@ -459,7 +331,7 @@ function ProfileSection({ styles }: { styles: ReturnType<typeof createStyles> })
   };
 
   return (
-    <View style={styles.stack}>
+    <View style={[styles.stack, styles.narrow]}>
       <View style={styles.heading}>
         {isWideWeb && <Text style={styles.h1}>Datos personales</Text>}
         <View style={styles.addressTitle}>
@@ -507,7 +379,121 @@ function ProfileSection({ styles }: { styles: ReturnType<typeof createStyles> })
           <Button title="Guardar cambios" loading={saving} onPress={() => void save()} />
         </View>
       </View>
+      <ChangePassword styles={styles} />
       <DeleteAccount styles={styles} />
+    </View>
+  );
+}
+
+/** The password, with the current one: until now it took signing out and an email (AG-304). */
+function ChangePassword({ styles }: { styles: ReturnType<typeof createStyles> }) {
+  const { changePassword } = useCustomer();
+  const toast = useToast();
+  const [open, setOpen] = useState(false);
+  const [current, setCurrent] = useState("");
+  const [next, setNext] = useState("");
+  const [repeated, setRepeated] = useState("");
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
+  const nextField = useRef<TextInput>(null);
+  const repeatedField = useRef<TextInput>(null);
+
+  const close = () => {
+    setOpen(false);
+    setCurrent("");
+    setNext("");
+    setRepeated("");
+    setError("");
+  };
+  const save = async () => {
+    if (saving) return;
+    if (!current) return setError("Escribe tu contraseña actual.");
+    if (next.length < 8) return setError("La contraseña nueva debe tener al menos 8 caracteres.");
+    if (next !== repeated) return setError("Las contraseñas nuevas no coinciden.");
+    setSaving(true);
+    setError("");
+    try {
+      const stays = await changePassword(current, next);
+      close();
+      toast.show(
+        stays
+          ? "Contraseña cambiada. Cerramos la sesión en tus otros dispositivos."
+          : "Contraseña cambiada. Entra con la nueva.",
+      );
+    } catch (cause) {
+      setError(
+        apiMessage(cause) ??
+          explainError(cause, "No se pudo cambiar la contraseña. Inténtalo de nuevo."),
+      );
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <View style={[styles.card, styles.form]}>
+      <Text style={styles.body}>Contraseña</Text>
+      <Text style={styles.muted}>
+        Al cambiarla se cierra la sesión en los demás dispositivos donde hayas entrado.
+      </Text>
+      {open ? (
+        <>
+          <FormField
+            label="Contraseña actual"
+            value={current}
+            onChangeText={setCurrent}
+            secureTextEntry
+            autoFocus
+            autoCapitalize="none"
+            autoComplete="current-password"
+            textContentType="password"
+            returnKeyType="next"
+            submitBehavior="submit"
+            onSubmitEditing={() => nextField.current?.focus()}
+          />
+          <FormField
+            ref={nextField}
+            label="Contraseña nueva"
+            placeholder="Al menos 8 caracteres"
+            value={next}
+            onChangeText={setNext}
+            secureTextEntry
+            autoCapitalize="none"
+            autoComplete="new-password"
+            textContentType="newPassword"
+            returnKeyType="next"
+            submitBehavior="submit"
+            onSubmitEditing={() => repeatedField.current?.focus()}
+          />
+          <FormField
+            ref={repeatedField}
+            label="Repite la contraseña nueva"
+            value={repeated}
+            onChangeText={setRepeated}
+            secureTextEntry
+            autoCapitalize="none"
+            autoComplete="new-password"
+            textContentType="newPassword"
+            returnKeyType="go"
+            onSubmitEditing={() => void save()}
+          />
+          {error ? (
+            <Text accessibilityRole="alert" style={styles.error}>
+              {error}
+            </Text>
+          ) : null}
+        </>
+      ) : null}
+      <View style={styles.actionsRow}>
+        {open ? (
+          <>
+            <Button title="Cancelar" variant="secondary" disabled={saving} onPress={close} />
+            <Button title="Guardar contraseña" loading={saving} onPress={() => void save()} />
+          </>
+        ) : (
+          <Button title="Cambiar contraseña" variant="secondary" onPress={() => setOpen(true)} />
+        )}
+      </View>
     </View>
   );
 }
@@ -719,7 +705,7 @@ function AddressesSection({
       </View>
 
       {editing !== null ? (
-        <View style={[styles.card, styles.form]}>
+        <View style={[styles.card, styles.form, styles.narrow]}>
           <Text style={styles.h2}>
             {editing === "new" ? "Nueva dirección" : "Editar dirección"}
           </Text>
@@ -742,6 +728,7 @@ function AddressesSection({
             onAddressChange={set("address")}
             onCityChange={set("city")}
             onPhoneChange={set("phone")}
+            onSubmit={() => void save()}
           />
           <View style={styles.switchRow}>
             <Text style={[styles.body, styles.flex]}>Usar como dirección principal</Text>
@@ -850,10 +837,8 @@ const createStyles = (colors: Palette) =>
     page: { flexGrow: 1, padding: 16, paddingBottom: 40 },
     centered: { textAlign: "center" },
     signedOutPage: { justifyContent: "center", alignItems: "center" },
-    center: { flex: 1, justifyContent: "center", alignItems: "center", gap: 12 },
-    columns: { gap: 20, width: "100%", maxWidth: 1000, alignSelf: "center" },
-    identityRow: { flexDirection: "row", alignItems: "center", gap: 14 },
-    aside: { padding: 12 },
+    columns: { gap: 20 },
+    narrow: { maxWidth: 720 },
     main: { flex: 1, minWidth: 0 },
     stack: { gap: 12 },
     stackSmall: { gap: 10 },
@@ -876,15 +861,6 @@ const createStyles = (colors: Palette) =>
       justifyContent: "center",
       backgroundColor: palette.nightBlue,
     },
-    identity: {
-      flexDirection: "row",
-      alignItems: "center",
-      gap: 12,
-      padding: 16,
-      borderRadius: 16,
-      backgroundColor: palette.nightBlue,
-    },
-    identityEmail: { color: tokens.dark.action, fontSize: 13, marginTop: 4 },
     pin: {
       width: 38,
       height: 38,
@@ -896,39 +872,7 @@ const createStyles = (colors: Palette) =>
     addressLink: { flexDirection: "row", alignItems: "center", padding: 14 },
     seeAll: { minHeight: 44, justifyContent: "center" },
 
-    avatar: {
-      width: 44,
-      height: 44,
-      borderRadius: 22,
-      alignItems: "center",
-      justifyContent: "center",
-      backgroundColor: palette.nightBlueHover,
-    },
-    avatarText: { color: palette.white, fontSize: 16, fontWeight: "700" },
-    identityName: { color: palette.white, fontSize: 19, fontWeight: "700" },
-    navList: { flexDirection: "row", flexWrap: "wrap", gap: 3 },
-    navItem: {
-      minHeight: 48,
-      paddingHorizontal: 10,
-      borderRadius: 10,
-      flexDirection: "row",
-      alignItems: "center",
-      gap: 12,
-    },
-    navItemActive: { backgroundColor: colors.surfaceMuted },
-    navText: { flex: 1, color: colors.text, fontSize: 15 },
-    navTextActive: { fontWeight: "700" },
     separator: { height: StyleSheet.hairlineWidth, backgroundColor: colors.border },
-    badge: {
-      minWidth: 22,
-      height: 22,
-      paddingHorizontal: 6,
-      borderRadius: 11,
-      alignItems: "center",
-      justifyContent: "center",
-      backgroundColor: colors.error,
-    },
-    badgeText: { color: colors.onError, fontSize: 12, fontWeight: "700" },
     heading: { gap: 6 },
     headingRow: { flexDirection: "row", alignItems: "flex-end", flexWrap: "wrap", gap: 12 },
     h1: { color: colors.text, fontSize: 26, fontWeight: "700" },
@@ -939,7 +883,6 @@ const createStyles = (colors: Palette) =>
     link: { color: colors.tint, fontSize: 14, fontWeight: "600" },
     danger: { color: colors.error, fontSize: 14, fontWeight: "600" },
     error: { color: colors.error, fontSize: 14 },
-    success: { color: colors.success, fontSize: 14 },
     cardHeader: {
       flexDirection: "row",
       flexWrap: "wrap",
@@ -972,5 +915,4 @@ const createStyles = (colors: Palette) =>
       borderColor: colors.border,
     },
     emptyCard: { alignItems: "center", paddingVertical: 32 },
-    backLink: { flexDirection: "row", alignItems: "center", gap: 6, alignSelf: "flex-start" },
   });

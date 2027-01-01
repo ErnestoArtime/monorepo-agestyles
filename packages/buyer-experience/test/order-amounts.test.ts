@@ -13,9 +13,8 @@ const order = (changes = {}) => ({
   ...changes,
 });
 const adds = (amounts: ReturnType<typeof orderAmounts>) =>
-  Math.round(
-    (amounts.subtotal + amounts.shipping - amounts.discount + amounts.adjustment) * 100,
-  ) / 100;
+  Math.round((amounts.subtotal + amounts.shipping - amounts.discount + amounts.adjustment) * 100) /
+  100;
 
 test("without discount there is nothing to explain", () => {
   const { lines, discount, adjustment } = orderAmounts(order());

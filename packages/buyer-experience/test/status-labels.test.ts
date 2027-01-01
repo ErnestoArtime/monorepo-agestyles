@@ -25,8 +25,14 @@ test("a product that is ready is not said to be still in preparation", () => {
     "En preparación · 1 de 3 listas",
   );
   assert.equal(
-    lineStatusText({ ...line, status: "partially_shipped", quantity: 3, shipped_quantity: 2 }, false),
+    lineStatusText(
+      { ...line, status: "partially_shipped", quantity: 3, shipped_quantity: 2 },
+      false,
+    ),
     "Enviado en parte · 2 de 3 unidades",
   );
-  assert.equal(lineStatusText({ ...line, status: "delivered", shipped_quantity: 1 }, true), "Recogido");
+  assert.equal(
+    lineStatusText({ ...line, status: "delivered", shipped_quantity: 1 }, true),
+    "Recogido",
+  );
 });

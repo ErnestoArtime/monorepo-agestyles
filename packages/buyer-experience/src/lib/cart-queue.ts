@@ -2,7 +2,9 @@
  * Changes to the cart, one after another (AG-304). The server locks a cart while it changes it, so
  * two at once ended in a 409; and several clicks on «+» are one change to the last number.
  */
-export function createCartQueue(wait = (ms: number) => new Promise<void>((r) => setTimeout(r, ms))) {
+export function createCartQueue(
+  wait = (ms: number) => new Promise<void>((r) => setTimeout(r, ms)),
+) {
   let tail: Promise<unknown> = Promise.resolve();
   const latest = new Map<string, symbol>();
 

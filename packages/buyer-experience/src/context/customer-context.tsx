@@ -1,4 +1,4 @@
-import { unregisterThisDevice } from "@agestyles/features-notifications";
+import { thisDeviceId, unregisterThisDevice } from "@agestyles/features-notifications";
 import { notificationsFetcher } from "../lib/notifications-fetcher";
 import { redeemGuestLink } from "../lib/guest-link";
 import { sdk } from "../config";
@@ -34,6 +34,10 @@ type CustomerContextValue = {
   logout: () => Promise<void>;
   /** Deletes the account for good and forgets it on this device (AG-215). */
   deleteAccount: (password: string) => Promise<void>;
+  /**
+   * Changes the password and closes the other devices. False when this one has to sign in again.
+   */
+  changePassword: (current: string, next: string) => Promise<boolean>;
   /** Saves name and phone of the signed-in customer (Mi cuenta). */
   updateProfile: (input: { firstName: string; lastName: string; phone: string }) => Promise<void>;
 };
@@ -229,6 +233,29 @@ export function CustomerProvider({ children }: { children: ReactNode }) {
     [clearCart, customer],
   );
 
+  const changePassword = useCallback(async (current: string, next: string) => {
+    const { token } = await sdk.client.fetch<{ token?: string }>(
+      "/store/agestyles/account/password",
+      {
+        method: "POST",
+        body: {
+          current_password: current,
+          new_password: next,
+          device_id: await thisDeviceId("store").catch(() => null),
+        },
+      },
+    );
+    if (token) {
+      await sdk.client.setToken(token);
+      return true;
+    }
+    // A login with a second step takes it again: the old session no longer counts.
+    await sdk.client.clearToken();
+    setCustomer(null);
+    linkedCartId.current = null;
+    return false;
+  }, []);
+
   const updateProfile = useCallback(
     async ({
       firstName,
@@ -260,6 +287,7 @@ export function CustomerProvider({ children }: { children: ReactNode }) {
         register,
         logout,
         deleteAccount,
+        changePassword,
         updateProfile,
       }}
     >
