@@ -73,7 +73,7 @@ export function AdminRegisterPayment({
         {payable.length ? (
           <>
             <Text style={styles.label}>Tienda</Text>
-            <StoreFilter value={store} onChange={setStore} />
+            <StoreFilter required value={store} onChange={setStore} />
             <Text style={styles.label}>Plan</Text>
             <PillGroup
               accessibilityLabel="Plan que pagó"

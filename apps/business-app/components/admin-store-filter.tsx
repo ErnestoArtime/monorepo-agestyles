@@ -10,13 +10,18 @@ type Store = { id: string; name: string; status?: string };
 const plain = (text: string) => text.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 const SHOWN = 40;
 
-/** Chooses one store, or all of them, for the administration's lists (AG-254). */
+/**
+ * Chooses one store, or all of them, for the administration's lists (AG-254). With `required` it is
+ * the field of a form, which needs one: until then it asks for it, and «todas» is not a choice.
+ */
 export function StoreFilter({
   value,
   onChange,
+  required = false,
 }: {
   value: string;
   onChange: (id: string) => void;
+  required?: boolean;
 }) {
   const theme = useBusinessTheme();
   const { adminRequest } = useAdmin();
@@ -40,20 +45,27 @@ export function StoreFilter({
     setOpen(false);
     setQuery("");
   };
+  const none = required ? "Elegir tienda" : "Todas las tiendas";
   return (
     <View style={styles.row}>
       <Button
-        title={value ? (chosen?.name ?? "Una tienda") : "Todas las tiendas"}
+        title={value ? (chosen?.name ?? "Una tienda") : none}
         icon="store"
         variant="secondary"
-        accessibilityLabel={`Tienda: ${value ? (chosen?.name ?? "una") : "todas"}. Cambiar`}
+        accessibilityLabel={
+          value || !required
+            ? `Tienda: ${value ? (chosen?.name ?? "una") : "todas"}. Cambiar`
+            : none
+        }
         onPress={() => setOpen(true)}
       />
-      {value ? <Button title="Ver todas" variant="secondary" onPress={() => choose("")} /> : null}
+      {value && !required ? (
+        <Button title="Ver todas" variant="secondary" onPress={() => choose("")} />
+      ) : null}
       <BottomSheet visible={open} onClose={() => setOpen(false)} title="Elegir tienda">
         <SearchField value={query} onChangeText={setQuery} placeholder="Buscar tienda" />
         <View>
-          {[{ id: "", name: "Todas las tiendas" } as Store, ...found.slice(0, SHOWN)].map(
+          {[...(required ? [] : [{ id: "", name: none } as Store]), ...found.slice(0, SHOWN)].map(
             (store) => (
               <Pressable
                 key={store.id || "all"}
