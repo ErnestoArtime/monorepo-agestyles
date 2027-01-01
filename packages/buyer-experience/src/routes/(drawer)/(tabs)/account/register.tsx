@@ -22,11 +22,13 @@ function registrationError(error: unknown) {
 }
 
 export default function RegisterScreen() {
-  const { intent, correo, volver } = useLocalSearchParams<{
+  const { intent, correo, volver, producto, variante } = useLocalSearchParams<{
     intent?: string;
     /** Of a purchase just made without an account (AG-255). */
     correo?: string;
     volver?: string;
+    producto?: string;
+    variante?: string;
   }>();
   const onboarding = merchantOnboardingHref(intent);
   const lastNameField = useRef<TextInput>(null);
@@ -68,6 +70,14 @@ export default function RegisterScreen() {
         password,
       });
       if (volver && !onboarding && router.canGoBack()) router.back();
+      // To the product whose notice was asked for without an account (AG-304).
+      else if (producto && !onboarding)
+        router.replace(
+          buyerHref({
+            pathname: "/(drawer)/(tabs)/(home)/product/[id]",
+            params: { id: producto, variant: variante },
+          }),
+        );
       else router.replace(onboarding ?? buyerHref("/(drawer)/(tabs)/account"));
     } catch (cause) {
       setError(registrationError(cause));

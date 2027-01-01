@@ -156,7 +156,7 @@ export default function LoginScreen() {
             <Link
               href={buyerHref({
                 pathname: "/(drawer)/(tabs)/account/register",
-                params: onboarding ? { intent: "merchant" } : undefined,
+                params: onboarding ? { intent: "merchant" } : { producto, variante },
               })}
               style={{ color: colors.tint }}
             >

@@ -340,7 +340,7 @@ export function WebTopBar() {
                           } as Href,
                         ],
                         ["Favoritos", "heart", buyerHref("/(drawer)/(tabs)/favorites")],
-                        ["Notificaciones", "bell", buyerHref("/notifications")],
+                        ["Avisos", "bell", buyerHref("/notifications")],
                       ] as [string, IconName, Href][]
                     ).map(([label, icon, href]) => (
                       <Pressable
@@ -434,8 +434,9 @@ const createStyles = (colors: (typeof Colors)[keyof typeof Colors], bar: string,
     actionText: { color: ink, fontSize: 14, fontWeight: "500" },
     badge: {
       position: "absolute",
-      top: -6,
-      right: -9,
+      // Over the corner of the icon, clear of it and of the word beside it.
+      top: -9,
+      right: -12,
       minWidth: 18,
       height: 18,
       paddingHorizontal: 4,
