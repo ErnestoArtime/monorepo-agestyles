@@ -1,4 +1,8 @@
-import { activeTotal, type BuyerOrderGroupDetail } from "@agestyles/api-client/buyer-orders";
+import {
+  activeTotal,
+  orderAmounts,
+  type BuyerOrderGroupDetail,
+} from "@agestyles/api-client/buyer-orders";
 
 type Row = { text: string; strong?: boolean };
 const acknowledgment = "No es factura ni comprobante de pago.";
@@ -85,8 +89,9 @@ export function createOrderReceiptPdf(group: BuyerOrderGroupDetail, expectedId: 
   add("");
   for (const order of group.orders) {
     add(printable(order.seller?.name) || "Tienda no disponible", true);
-    add("Pedido: " + (order.display_id ?? order.id));
-    for (const item of order.items ?? []) {
+    add("Pedido #" + order.display_id);
+    const { lines, shipping, discount, adjustment } = orderAmounts(order);
+    for (const { item, amount: cost } of lines) {
       const quantity =
         typeof item.quantity === "number" && Number.isFinite(item.quantity)
           ? item.quantity + " x "
@@ -95,12 +100,15 @@ export function createOrderReceiptPdf(group: BuyerOrderGroupDetail, expectedId: 
         quantity +
           (printable(item.title) || "Producto") +
           " | " +
-          amount(item.total, order.currency_code),
+          amount(cost, order.currency_code),
       );
     }
+    if (shipping) add("Entrega | " + amount(shipping, order.currency_code));
+    if (discount) add("Descuento | " + amount(-discount, order.currency_code));
+    if (adjustment) add("Ajuste | " + amount(adjustment, order.currency_code));
     add(
       order.status === "canceled"
-        ? "Pedido cancelado"
+        ? "Pedido cancelado: no se cobra"
         : "Total de la tienda: " + amount(order.total, order.currency_code),
       true,
     );
@@ -110,8 +118,12 @@ export function createOrderReceiptPdf(group: BuyerOrderGroupDetail, expectedId: 
   if (currency && group.orders.every((order) => order.currency_code === currency)) {
     add("Total del pedido: " + amount(activeTotal(group), currency), true);
   }
-  const reference = printable(group.display_id ?? group.id);
-  const idLine = "Referencia: " + reference;
+  // The numbers the buyer and the stores know; the purchase's own one appears nowhere else.
+  const numbers = group.orders.map(({ display_id }) => `#${display_id}`);
+  const idLine =
+    numbers.length === 1
+      ? `Pedido ${numbers[0]}`
+      : `Pedidos ${numbers.slice(0, -1).join(", ")} y ${numbers.at(-1)}`;
   const perPage = 36;
   const pages = Array.from({ length: Math.ceil(rows.length / perPage) }, (_, i) =>
     rows.slice(i * perPage, (i + 1) * perPage),

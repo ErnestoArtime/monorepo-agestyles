@@ -38,7 +38,10 @@ export type BuyerOrderGroupDetail = Omit<BuyerOrderGroup, "orders"> & {
       variant_title?: string | null;
       thumbnail?: string | null;
       quantity: number;
+      /** What is paid for the line, with its discount already taken off. */
       total: number;
+      /** What it cost before the discount; units returned no longer count in either. */
+      original_total?: number;
     }[];
   })[];
 };

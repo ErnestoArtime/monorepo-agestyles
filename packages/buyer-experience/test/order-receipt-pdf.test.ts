@@ -75,6 +75,31 @@ test("the summary and receipt use the stores' current totals after a return", ()
   assert.doesNotMatch(zero, /Total de la tienda: 16,00 USD/);
 });
 
+test("the receipt adds up: delivery and discount have their own line, with the known numbers", () => {
+  const [first, second] = group.orders;
+  const pdf = createOrderReceiptPdf(
+    {
+      ...group,
+      orders: [
+        {
+          ...first,
+          total: 0,
+          items: [{ id: "i", title: "Galletas", quantity: 1, total: 0, original_total: 2.5 }],
+        },
+        { ...second, total: 21, shipping_total: 5 },
+      ],
+    },
+    group.id,
+  );
+  assert.match(pdf, /Galletas \| 2,50 USD/);
+  assert.match(pdf, /Descuento \| -2,50 USD/);
+  assert.match(pdf, /Miel natural \| 16,00 USD/);
+  assert.match(pdf, /Entrega \| 5,00 USD/);
+  assert.match(pdf, /Total de la tienda: 21,00 USD/);
+  assert.match(pdf, /\(Pedidos #17 y #18\)/);
+  assert.doesNotMatch(pdf, /Referencia|725/);
+});
+
 test("lots of lines produce several valid page offsets and retain the last line", () => {
   const long = {
     ...group,

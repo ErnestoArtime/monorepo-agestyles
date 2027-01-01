@@ -1,5 +1,9 @@
-import { activeTotal, type BuyerOrderGroupDetail } from "@agestyles/api-client/buyer-orders";
-import { formatPrice, lineAmount } from "./format-price";
+import {
+  activeTotal,
+  orderAmounts,
+  type BuyerOrderGroupDetail,
+} from "@agestyles/api-client/buyer-orders";
+import { formatPrice } from "./format-price";
 
 /** The purchase as a message (AG-255): what was bought, in which store and for how much. */
 export function orderSummaryText(group: BuyerOrderGroupDetail): string {
@@ -11,27 +15,29 @@ export function orderSummaryText(group: BuyerOrderGroupDetail): string {
         ? ` · ${new Intl.DateTimeFormat("es-ES", { dateStyle: "long", timeZone: "America/Havana" }).format(date)}`
         : ""
     }`,
-    ...group.orders.map((order) =>
-      [
+    ...group.orders.map((order) => {
+      const { lines, shipping, discount, adjustment, total } = orderAmounts(order);
+      const price = (value: number) => formatPrice(value, order.currency_code);
+      return [
         "",
         `${order.seller?.name ?? "Tienda"} · Pedido #${order.display_id}`,
-        ...order.items.map((item) => {
+        ...lines.map(({ item, amount }) => {
           const variant =
             item.variant_title && !/^default/i.test(item.variant_title)
               ? ` (${item.variant_title})`
               : "";
-          return `${item.quantity} × ${item.title}${variant} · ${formatPrice(lineAmount(item, "total"), order.currency_code)}`;
+          return `${item.quantity} × ${item.title}${variant} · ${price(amount)}`;
         }),
         order.status === "canceled"
           ? "Pedido cancelado"
           : [
-              Number(order.shipping_total) > 0
-                ? `Entrega: ${formatPrice(Number(order.shipping_total), order.currency_code)}. `
-                : "",
-              `Total de la tienda: ${formatPrice(Number(order.total), order.currency_code)}`,
-            ].join(""),
-      ].join("\n"),
-    ),
+              ...(shipping ? [`Entrega: ${price(shipping)}`] : []),
+              ...(discount ? [`Descuento: ${price(-discount)}`] : []),
+              ...(adjustment ? [`Ajuste: ${price(adjustment)}`] : []),
+              `Total de la tienda: ${price(total)}`,
+            ].join("\n"),
+      ].join("\n");
+    }),
     ...(group.orders.length > 1 && group.orders.every((order) => order.currency_code === currency)
       ? ["", `Total: ${formatPrice(activeTotal(group), currency)}`]
       : []),
