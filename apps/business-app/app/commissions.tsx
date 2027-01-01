@@ -38,6 +38,16 @@ import {
 type Member = { id: string; member?: { id?: string; email?: string } };
 type Product = { id: string; title?: string };
 
+/** One thing at a time: nine blocks in a column hid the agents and the rules (AG-304). */
+type Tab = "mine" | "payments" | "agents" | "rules" | "sales" | "report";
+const MANAGER_TABS: { value: Tab; label: string }[] = [
+  { value: "payments", label: "Pagos" },
+  { value: "agents", label: "Gestores" },
+  { value: "rules", label: "Reglas" },
+  { value: "sales", label: "Ventas" },
+  { value: "report", label: "Informe" },
+];
+
 type ReportPeriod = "7" | "30" | "90";
 const REPORT_PERIODS: { value: ReportPeriod; label: string }[] = [
   { value: "7", label: "7 días" },
@@ -78,6 +88,7 @@ function StoreCommissions() {
   const [notice, setNotice] = useNotice();
   const [busy, setBusy] = useState("");
   const [isManager, setIsManager] = useState(false);
+  const [tab, setTab] = useState<Tab>("payments");
   const [ownAgentId, setOwnAgentId] = useState<string | null>(null);
   const [agents, setAgents] = useState<SalesAgent[]>([]);
   const [rules, setRules] = useState<CommissionRule[]>([]);
@@ -133,7 +144,7 @@ function StoreCommissions() {
       setOwnAgentId(who.own_agent_id);
       setAgents(who.sales_agents);
       if (!who.is_manager && !who.own_agent_id) {
-        setError("Esta sección es para gestores de venta y para el titular de la tienda.");
+        setError("Esta sección es para gestores de venta y para el propietario de la tienda.");
         return;
       }
       const [ruleData, productData] = await Promise.all([
@@ -252,7 +263,7 @@ function StoreCommissions() {
         .slice(0, 6)
     : [];
   useEffect(() => {
-    if (!isManager || !seller) return;
+    if (!isManager || !seller || tab !== "report") return;
     let current = true;
     const query = periodDays(period);
     setReportFailed(false);
@@ -263,7 +274,7 @@ function StoreCommissions() {
     return () => {
       current = false;
     };
-  }, [isManager, period, request, seller, revision, retry]);
+  }, [isManager, period, request, seller, revision, retry, tab]);
 
   async function exportSales() {
     if (!reportData) return;
@@ -301,7 +312,19 @@ function StoreCommissions() {
         </Text>
       ) : null}
 
-      {ownAgentId && balance ? (
+      {isManager ? (
+        <PillGroup
+          accessibilityLabel="Apartado de Comisiones"
+          value={tab}
+          onChange={setTab}
+          options={[
+            ...(ownAgentId && balance ? [{ value: "mine" as const, label: "Mi saldo" }] : []),
+            ...MANAGER_TABS,
+          ]}
+        />
+      ) : null}
+
+      {ownAgentId && balance && (!isManager || tab === "mine") ? (
         <>
           <Section icon="creditCard" title="Mi saldo">
             <View style={styles.block}>
@@ -351,30 +374,30 @@ function StoreCommissions() {
                   placeholderTextColor={theme.placeholderText}
                   style={[styles.input, styles.flex]}
                 />
-                <Pressable
-                  disabled={busy === "withdraw"}
+                <Button
+                  title="Solicitar"
+                  variant="secondary"
+                  loading={busy === "withdraw"}
                   onPress={async () => {
                     const amount = Number(withdrawAmount.replace(",", "."));
                     if (
                       await run(
                         "withdraw",
                         () => request(COMMISSIONS.withdrawals, "POST", { amount }),
-                        "Retiro solicitado. El titular confirmará la entrega.",
+                        "Retiro solicitado. El propietario confirmará la entrega.",
                         "No se pudo solicitar el retiro.",
                       )
                     )
                       setWithdrawAmount("");
                   }}
-                  accessibilityRole="button"
-                  style={[styles.secondary, busy === "withdraw" && styles.disabled]}
-                >
-                  <Text style={styles.link}>Solicitar</Text>
-                </Pressable>
+                />
               </View>
               {balance.progress.map((item) => (
                 <Text key={item.product_id} style={styles.muted}>
-                  {productTitle.get(item.product_id) ?? "Producto"}: {item.units_sold} vendidas,
-                  faltan {item.units_to_next} para la próxima comisión.
+                  {productTitle.get(item.product_id) ?? "Producto"}: {item.units_sold}{" "}
+                  {item.units_sold === 1 ? "vendida" : "vendidas"},{" "}
+                  {item.units_to_next === 1 ? "falta" : "faltan"} {item.units_to_next} para la
+                  próxima comisión.
                 </Text>
               ))}
             </View>
@@ -400,7 +423,7 @@ function StoreCommissions() {
           </Section>
         </>
       ) : null}
-      {isManager ? (
+      {isManager && tab === "payments" ? (
         <>
           <Section title="Retiros pendientes">
             <History key={revision} styles={styles} kind="withdrawals">
@@ -452,395 +475,395 @@ function StoreCommissions() {
               )}
             </History>
           </Section>
-          <Section title="Ventas de la tienda">
-            <SalesHistory
-              key={revision}
-              styles={styles}
-              labels={agentEmail}
-              onReverse={(sale) =>
-                // A manual one is opened, to give its units back too (AG-252).
-                sale.source === "manual"
-                  ? router.push({ pathname: "/manual-sale", params: { id: sale.id } })
-                  : setReversal(sale)
-              }
-              busy={busy}
+        </>
+      ) : null}
+      {isManager && tab === "sales" ? (
+        <Section title="Ventas de la tienda">
+          <SalesHistory
+            key={revision}
+            styles={styles}
+            labels={agentEmail}
+            onReverse={(sale) =>
+              // A manual one is opened, to give its units back too (AG-252).
+              sale.source === "manual"
+                ? router.push({ pathname: "/manual-sale", params: { id: sale.id } })
+                : setReversal(sale)
+            }
+            busy={busy}
+          />
+        </Section>
+      ) : null}
+      {isManager && tab === "report" ? (
+        <Section title="Informe de ventas">
+          <View style={styles.block}>
+            <PillGroup
+              accessibilityLabel="Periodo del informe"
+              value={period}
+              onChange={setPeriod}
+              options={REPORT_PERIODS}
             />
-          </Section>
-
-          <Section title="Informe de ventas">
-            <View style={styles.block}>
-              <PillGroup
-                accessibilityLabel="Periodo del informe"
-                value={period}
-                onChange={setPeriod}
-                options={REPORT_PERIODS}
-              />
-              {salesReport ? (
-                <View style={styles.figures}>
-                  <Figure label="Ventas" value={String(salesReport.totals.count)} styles={styles} />
-                  <Figure
-                    label="Ingresos"
-                    value={money(salesReport.totals.total)}
-                    styles={styles}
-                    strong
-                  />
-                  <Figure
-                    label="Comisiones"
-                    value={money(salesReport.totals.commission)}
-                    styles={styles}
-                  />
-                </View>
-              ) : reportFailed ? (
-                <>
-                  <Text accessibilityRole="alert" style={styles.muted}>
-                    No se pudo cargar el informe.
-                  </Text>
-                  <Button
-                    title="Reintentar"
-                    variant="secondary"
-                    onPress={() => setRetry((value) => value + 1)}
-                  />
-                </>
-              ) : (
-                <Text style={styles.muted}>Cargando el informe…</Text>
-              )}
-              {reportData?.truncated ? (
-                <Text style={styles.muted}>
-                  Informe parcial de las 10.000 ventas cobradas más recientes.
-                </Text>
-              ) : null}
-              <Text style={styles.muted}>
-                El informe solo suma ventas cobradas. El CSV también incluye las pendientes y
-                anuladas.
-              </Text>
-              <Button
-                icon="arrowDown"
-                variant="secondary"
-                title={exporting ? "Exportando…" : "Exportar ventas (CSV)"}
-                disabled={exporting || !reportData}
-                onPress={() => void exportSales()}
-              />
-            </View>
-            {salesReport?.days.length ? (
-              <View style={styles.block}>
-                <Text style={styles.label}>Ingresos por día</Text>
-                {salesReport.days
-                  .slice(-14)
-                  .reverse()
-                  .map((day) => (
-                    <View
-                      key={day.date}
-                      style={styles.dayRow}
-                      accessibilityLabel={`${shortDay(day.date)}: ${money(day.total)} en ${day.count} ventas`}
-                    >
-                      <Text style={[styles.muted, styles.dayLabel]}>{shortDay(day.date)}</Text>
-                      <View style={styles.barTrack}>
-                        <View
-                          style={[
-                            styles.bar,
-                            { width: `${Math.max(4, (day.total / bestDay) * 100)}%` },
-                          ]}
-                        />
-                      </View>
-                      <Text style={[styles.rowTitle, styles.dayValue]}>{money(day.total)}</Text>
-                    </View>
-                  ))}
-              </View>
-            ) : null}
             {salesReport ? (
-              <View style={styles.block}>
-                <Text style={styles.label}>Ranking de gestores</Text>
-                {salesReport.agents.length ? (
-                  salesReport.agents.map((row, index) => (
-                    <View key={row.agent_id} style={styles.rankRow}>
-                      <Text style={styles.rank}>{index + 1}</Text>
-                      <View style={styles.flex}>
-                        <Text style={styles.rowTitle}>
-                          {agentEmail.get(row.agent_id) ??
-                            (row.agent_id.startsWith("member:") ? "Venta directa" : "Gestor")}
-                        </Text>
-                        <Text style={styles.muted}>
-                          {row.count} ventas · {money(row.total)}
-                        </Text>
-                      </View>
-                      <Text style={styles.rowTitle}>{money(row.commission)}</Text>
-                    </View>
-                  ))
-                ) : (
-                  <Text style={styles.muted}>Sin ventas en este periodo.</Text>
-                )}
-                <Text style={[styles.label, styles.spaced]}>Productos más vendidos</Text>
-                {salesReport.products.length ? (
-                  salesReport.products.map((row, index) => (
-                    <View key={row.product_id} style={styles.rankRow}>
-                      <Text style={styles.rank}>{index + 1}</Text>
-                      <View style={styles.flex}>
-                        <Text style={styles.rowTitle}>
-                          {row.title ?? productTitle.get(row.product_id) ?? "Producto"}
-                        </Text>
-                        <Text style={styles.muted}>
-                          {row.units} uds · {money(row.total)}
-                        </Text>
-                      </View>
-                    </View>
-                  ))
-                ) : (
-                  <Text style={styles.muted}>Sin ventas en este periodo.</Text>
-                )}
+              <View style={styles.figures}>
+                <Figure label="Ventas" value={String(salesReport.totals.count)} styles={styles} />
+                <Figure
+                  label="Ingresos"
+                  value={money(salesReport.totals.total)}
+                  styles={styles}
+                  strong
+                />
+                <Figure
+                  label="Comisiones"
+                  value={money(salesReport.totals.commission)}
+                  styles={styles}
+                />
               </View>
+            ) : reportFailed ? (
+              <>
+                <Text accessibilityRole="alert" style={styles.muted}>
+                  No se pudo cargar el informe.
+                </Text>
+                <Button
+                  title="Reintentar"
+                  variant="secondary"
+                  onPress={() => setRetry((value) => value + 1)}
+                />
+              </>
+            ) : (
+              <Text style={styles.muted}>Cargando el informe…</Text>
+            )}
+            {reportData?.truncated ? (
+              <Text style={styles.muted}>
+                Informe parcial de las 10.000 ventas cobradas más recientes.
+              </Text>
             ) : null}
-          </Section>
-
-          <Section icon="userCircle" title="Gestores de venta">
-            {agents.map((agent) => (
-              <View key={agent.id} style={styles.row}>
-                <View style={styles.flex}>
-                  <Text style={styles.rowTitle}>{agent.member_email ?? "Miembro"}</Text>
-                  <StatusBadge
-                    label={agent.active ? "Activo" : "Inactivo"}
-                    tone={agent.active ? "success" : "neutral"}
-                  />
-                  <Text style={styles.muted}>Código {agent.code}</Text>
-                </View>
-                <Pressable
-                  disabled={!!busy}
-                  onPress={() =>
-                    void run(
-                      agent.id,
-                      () =>
-                        request(`${COMMISSIONS.agents}/${agent.id}`, "POST", {
-                          active: !agent.active,
-                        }),
-                      agent.active ? "Gestor desactivado." : "Gestor activado.",
-                      "No se pudo cambiar el gestor.",
-                    )
-                  }
-                  accessibilityRole="button"
-                  style={styles.secondary}
-                >
-                  <Text style={styles.link}>{agent.active ? "Desactivar" : "Activar"}</Text>
-                </Pressable>
-              </View>
-            ))}
+            <Text style={styles.muted}>
+              El informe solo suma ventas cobradas. El CSV también incluye las pendientes y
+              anuladas.
+            </Text>
+            <Button
+              icon="arrowDown"
+              variant="secondary"
+              title={exporting ? "Exportando…" : "Exportar ventas (CSV)"}
+              disabled={exporting || !reportData}
+              onPress={() => void exportSales()}
+            />
+          </View>
+          {salesReport?.days.length ? (
             <View style={styles.block}>
-              <Text style={styles.label}>Nuevo gestor (miembro de la tienda)</Text>
-              {memberOptions.length ? (
-                <PillGroup
-                  accessibilityLabel="Miembro que será gestor"
-                  value={newMemberId}
-                  onChange={setNewMemberId}
-                  options={memberOptions
-                    .filter((person) => person.member?.id)
-                    .map((person) => ({
-                      value: person.member?.id ?? "",
-                      label: person.member?.email ?? "Miembro",
-                    }))}
-                />
+              <Text style={styles.label}>Ingresos por día</Text>
+              {salesReport.days
+                .slice(-14)
+                .reverse()
+                .map((day) => (
+                  <View
+                    key={day.date}
+                    style={styles.dayRow}
+                    accessibilityLabel={`${shortDay(day.date)}: ${money(day.total)} en ${day.count} ${day.count === 1 ? "venta" : "ventas"}`}
+                  >
+                    <Text style={[styles.muted, styles.dayLabel]}>{shortDay(day.date)}</Text>
+                    <View style={styles.barTrack}>
+                      <View
+                        style={[
+                          styles.bar,
+                          { width: `${Math.max(4, (day.total / bestDay) * 100)}%` },
+                        ]}
+                      />
+                    </View>
+                    <Text style={[styles.rowTitle, styles.dayValue]}>{money(day.total)}</Text>
+                  </View>
+                ))}
+            </View>
+          ) : null}
+          {salesReport ? (
+            <View style={styles.block}>
+              <Text style={styles.label}>Ranking de gestores</Text>
+              {salesReport.agents.length ? (
+                salesReport.agents.map((row, index) => (
+                  <View key={row.agent_id} style={styles.rankRow}>
+                    <Text style={styles.rank}>{index + 1}</Text>
+                    <View style={styles.flex}>
+                      <Text style={styles.rowTitle}>
+                        {agentEmail.get(row.agent_id) ??
+                          (row.agent_id.startsWith("member:") ? "Venta directa" : "Gestor")}
+                      </Text>
+                      <Text style={styles.muted}>
+                        {row.count} {row.count === 1 ? "venta" : "ventas"} · {money(row.total)}
+                      </Text>
+                    </View>
+                    <Text style={styles.rowTitle}>{money(row.commission)}</Text>
+                  </View>
+                ))
               ) : (
-                <Text style={styles.muted}>
-                  Invita primero a la persona desde Equipo y permisos.
-                </Text>
+                <Text style={styles.muted}>Sin ventas en este periodo.</Text>
               )}
-              <TextInput
-                value={newCode}
-                onChangeText={(text) => setNewCode(text.toUpperCase())}
-                autoCapitalize="characters"
-                maxLength={12}
-                accessibilityLabel="Código del gestor"
-                placeholder="Código para ventas online (p. ej. ANA2026)"
-                placeholderTextColor={theme.placeholderText}
-                style={styles.input}
-              />
-              <Button
-                title="Añadir gestor"
-                disabled={!newMemberId || busy === "agent"}
-                onPress={async () => {
-                  if (
-                    await run(
-                      "agent",
-                      () =>
-                        request(COMMISSIONS.agents, "POST", {
-                          member_id: newMemberId,
-                          code: newCode,
-                        }),
-                      "Gestor de venta añadido.",
-                      "No se pudo añadir el gestor.",
-                    )
-                  ) {
-                    setNewMemberId("");
-                    setNewCode("");
-                  }
-                }}
-              />
+              <Text style={[styles.label, styles.spaced]}>Productos más vendidos</Text>
+              {salesReport.products.length ? (
+                salesReport.products.map((row, index) => (
+                  <View key={row.product_id} style={styles.rankRow}>
+                    <Text style={styles.rank}>{index + 1}</Text>
+                    <View style={styles.flex}>
+                      <Text style={styles.rowTitle}>
+                        {row.title ?? productTitle.get(row.product_id) ?? "Producto"}
+                      </Text>
+                      <Text style={styles.muted}>
+                        {row.units} {row.units === 1 ? "unidad" : "unidades"} · {money(row.total)}
+                      </Text>
+                    </View>
+                  </View>
+                ))
+              ) : (
+                <Text style={styles.muted}>Sin ventas en este periodo.</Text>
+              )}
             </View>
-          </Section>
-
-          <Section icon="settings" title="Reglas de comisión">
-            <View style={styles.block}>
-              <Text style={styles.label}>Porcentaje general de la tienda</Text>
-              <Text style={styles.muted}>Se aplica a los productos sin comisión propia.</Text>
-              <View style={styles.inline}>
-                <TextInput
-                  value={generalPercent}
-                  onChangeText={setGeneralPercent}
-                  keyboardType="decimal-pad"
-                  inputMode="decimal"
-                  accessibilityLabel="Porcentaje general"
-                  placeholder="Ej.: 5"
-                  placeholderTextColor={theme.placeholderText}
-                  style={[styles.input, styles.flex]}
+          ) : null}
+        </Section>
+      ) : null}
+      {isManager && tab === "agents" ? (
+        <Section icon="userCircle" title="Gestores de venta">
+          {agents.map((agent) => (
+            <View key={agent.id} style={styles.row}>
+              <View style={styles.flex}>
+                <Text style={styles.rowTitle}>{agent.member_email ?? "Miembro"}</Text>
+                <StatusBadge
+                  label={agent.active ? "Activo" : "Inactivo"}
+                  tone={agent.active ? "success" : "neutral"}
                 />
-                <Text style={styles.rowTitle}>%</Text>
-                <Pressable
-                  disabled={busy === "general"}
-                  onPress={() =>
-                    void run(
-                      "general",
-                      () =>
-                        request(COMMISSIONS.rules, "POST", {
-                          kind: "percent",
-                          value: Number(generalPercent.replace(",", ".")),
-                        }),
-                      "Porcentaje general guardado.",
-                      "No se pudo guardar el porcentaje.",
-                    )
-                  }
-                  accessibilityRole="button"
-                  style={styles.secondary}
-                >
-                  <Text style={styles.link}>Guardar</Text>
-                </Pressable>
+                <Text style={styles.muted}>Código {agent.code}</Text>
               </View>
+              <Pressable
+                disabled={!!busy}
+                onPress={() =>
+                  void run(
+                    agent.id,
+                    () =>
+                      request(`${COMMISSIONS.agents}/${agent.id}`, "POST", {
+                        active: !agent.active,
+                      }),
+                    agent.active ? "Gestor desactivado." : "Gestor activado.",
+                    "No se pudo cambiar el gestor.",
+                  )
+                }
+                accessibilityRole="button"
+                style={styles.secondary}
+              >
+                <Text style={styles.link}>{agent.active ? "Desactivar" : "Activar"}</Text>
+              </Pressable>
             </View>
-            {productRules.map((rule) => (
-              <View key={rule.id} style={styles.row}>
-                <View style={styles.flex}>
-                  <Text style={styles.rowTitle}>
-                    {productTitle.get(rule.product_id as string) ?? "Producto"}
-                  </Text>
-                  <Text style={styles.muted}>{ruleLabel(rule)}</Text>
-                </View>
-                <Pressable
-                  disabled={!!busy}
-                  onPress={() =>
-                    void dialog
-                      .confirm({
-                        tone: "danger",
-                        title: "¿Eliminar la comisión de este producto?",
-                        message: "Las ventas ya registradas conservan la suya.",
-                        confirmLabel: "Eliminar comisión",
-                      })
-                      .then(
-                        (ok) =>
-                          ok &&
-                          run(
-                            rule.id,
-                            () => request(`${COMMISSIONS.rules}/${rule.id}`, "DELETE"),
-                            "Comisión del producto eliminada.",
-                            "No se pudo eliminar la comisión.",
-                          ),
-                      )
-                  }
-                  accessibilityRole="button"
-                  accessibilityLabel="Eliminar comisión del producto"
-                  style={styles.secondary}
-                >
-                  <Text style={styles.danger}>Quitar</Text>
-                </Pressable>
-              </View>
-            ))}
-            <View style={styles.block}>
-              <Text style={styles.label}>Comisión propia de un producto</Text>
-              <TextInput
-                value={productQuery}
-                onChangeText={(text) => {
-                  setProductQuery(text);
-                  setRuleProductId("");
-                }}
-                accessibilityLabel="Buscar producto"
-                placeholder="Busca el producto por nombre"
-                placeholderTextColor={theme.placeholderText}
-                style={styles.input}
-              />
-              {!productsComplete ? (
-                <Text style={styles.muted}>
-                  La búsqueda incluye los primeros {products.length} productos.
-                </Text>
-              ) : null}
-              {productQuery.trim() && !matchingProducts.length ? (
-                <Text style={styles.muted}>No se encontraron productos con ese nombre.</Text>
-              ) : null}
-              {matchingProducts.length ? (
-                <PillGroup
-                  accessibilityLabel="Producto"
-                  value={ruleProductId}
-                  onChange={setRuleProductId}
-                  options={matchingProducts.map((product) => ({
-                    value: product.id,
-                    label: product.title ?? "Producto",
-                  }))}
-                />
-              ) : null}
+          ))}
+          <View style={styles.block}>
+            <Text style={styles.label}>Nuevo gestor (miembro de la tienda)</Text>
+            {memberOptions.length ? (
               <PillGroup
-                accessibilityLabel="Tipo de comisión"
-                value={ruleKind}
-                onChange={setRuleKind}
-                options={[
-                  { value: "fixed", label: "Importe por unidad" },
-                  { value: "percent", label: "Porcentaje" },
-                ]}
+                accessibilityLabel="Miembro que será gestor"
+                value={newMemberId}
+                onChange={setNewMemberId}
+                options={memberOptions
+                  .filter((person) => person.member?.id)
+                  .map((person) => ({
+                    value: person.member?.id ?? "",
+                    label: person.member?.email ?? "Miembro",
+                  }))}
               />
+            ) : (
+              <Text style={styles.muted}>Invita primero a la persona desde Equipo y permisos.</Text>
+            )}
+            <TextInput
+              value={newCode}
+              onChangeText={(text) => setNewCode(text.toUpperCase())}
+              autoCapitalize="characters"
+              maxLength={12}
+              accessibilityLabel="Código del gestor"
+              placeholder="Código para ventas online (p. ej. ANA2026)"
+              placeholderTextColor={theme.placeholderText}
+              style={styles.input}
+            />
+            <Button
+              title="Añadir gestor"
+              disabled={!newMemberId || busy === "agent"}
+              onPress={async () => {
+                if (
+                  await run(
+                    "agent",
+                    () =>
+                      request(COMMISSIONS.agents, "POST", {
+                        member_id: newMemberId,
+                        code: newCode,
+                      }),
+                    "Gestor de venta añadido.",
+                    "No se pudo añadir el gestor.",
+                  )
+                ) {
+                  setNewMemberId("");
+                  setNewCode("");
+                }
+              }}
+            />
+          </View>
+        </Section>
+      ) : null}
+      {isManager && tab === "rules" ? (
+        <Section icon="settings" title="Reglas de comisión">
+          <View style={styles.block}>
+            <Text style={styles.label}>Porcentaje general de la tienda</Text>
+            <Text style={styles.muted}>Se aplica a los productos sin comisión propia.</Text>
+            <View style={styles.inline}>
               <TextInput
-                value={ruleValue}
-                onChangeText={setRuleValue}
+                value={generalPercent}
+                onChangeText={setGeneralPercent}
                 keyboardType="decimal-pad"
                 inputMode="decimal"
-                accessibilityLabel={ruleKind === "fixed" ? "Importe en USD" : "Porcentaje"}
-                placeholder={ruleKind === "fixed" ? "Importe en USD" : "Porcentaje"}
+                accessibilityLabel="Porcentaje general"
+                placeholder="Ej.: 5"
+                placeholderTextColor={theme.placeholderText}
+                style={[styles.input, styles.flex]}
+              />
+              <Text style={styles.rowTitle}>%</Text>
+              <Button
+                title="Guardar"
+                loading={busy === "general"}
+                onPress={() =>
+                  void run(
+                    "general",
+                    () =>
+                      request(COMMISSIONS.rules, "POST", {
+                        kind: "percent",
+                        value: Number(generalPercent.replace(",", ".")),
+                      }),
+                    "Porcentaje general guardado.",
+                    "No se pudo guardar el porcentaje.",
+                  )
+                }
+              />
+            </View>
+          </View>
+          {productRules.map((rule) => (
+            <View key={rule.id} style={styles.row}>
+              <View style={styles.flex}>
+                <Text style={styles.rowTitle}>
+                  {productTitle.get(rule.product_id as string) ?? "Producto"}
+                </Text>
+                <Text style={styles.muted}>{ruleLabel(rule)}</Text>
+              </View>
+              <Pressable
+                disabled={!!busy}
+                onPress={() =>
+                  void dialog
+                    .confirm({
+                      tone: "danger",
+                      title: "¿Eliminar la comisión de este producto?",
+                      message: "Las ventas ya registradas conservan la suya.",
+                      confirmLabel: "Eliminar comisión",
+                    })
+                    .then(
+                      (ok) =>
+                        ok &&
+                        run(
+                          rule.id,
+                          () => request(`${COMMISSIONS.rules}/${rule.id}`, "DELETE"),
+                          "Comisión del producto eliminada.",
+                          "No se pudo eliminar la comisión.",
+                        ),
+                    )
+                }
+                accessibilityRole="button"
+                accessibilityLabel="Eliminar comisión del producto"
+                style={styles.secondary}
+              >
+                <Text style={styles.danger}>Quitar</Text>
+              </Pressable>
+            </View>
+          ))}
+          <View style={styles.block}>
+            <Text style={styles.label}>Comisión propia de un producto</Text>
+            <TextInput
+              value={productQuery}
+              onChangeText={(text) => {
+                setProductQuery(text);
+                setRuleProductId("");
+              }}
+              accessibilityLabel="Buscar producto"
+              placeholder="Busca el producto por nombre"
+              placeholderTextColor={theme.placeholderText}
+              style={styles.input}
+            />
+            {!productsComplete ? (
+              <Text style={styles.muted}>
+                La búsqueda incluye los primeros {products.length} productos.
+              </Text>
+            ) : null}
+            {productQuery.trim() && !matchingProducts.length ? (
+              <Text style={styles.muted}>No se encontraron productos con ese nombre.</Text>
+            ) : null}
+            {matchingProducts.length ? (
+              <PillGroup
+                accessibilityLabel="Producto"
+                value={ruleProductId}
+                onChange={setRuleProductId}
+                options={matchingProducts.map((product) => ({
+                  value: product.id,
+                  label: product.title ?? "Producto",
+                }))}
+              />
+            ) : null}
+            <PillGroup
+              accessibilityLabel="Tipo de comisión"
+              value={ruleKind}
+              onChange={setRuleKind}
+              options={[
+                { value: "fixed", label: "Importe por unidad" },
+                { value: "percent", label: "Porcentaje" },
+              ]}
+            />
+            <TextInput
+              value={ruleValue}
+              onChangeText={setRuleValue}
+              keyboardType="decimal-pad"
+              inputMode="decimal"
+              accessibilityLabel={ruleKind === "fixed" ? "Importe en USD" : "Porcentaje"}
+              placeholder={ruleKind === "fixed" ? "Importe en USD" : "Porcentaje"}
+              placeholderTextColor={theme.placeholderText}
+              style={styles.input}
+            />
+            {ruleKind === "fixed" ? (
+              <TextInput
+                value={ruleThreshold}
+                onChangeText={setRuleThreshold}
+                keyboardType="number-pad"
+                inputMode="numeric"
+                accessibilityLabel="Umbral acumulable en unidades"
+                placeholder="Umbral acumulable (opcional): cada cuántas unidades"
                 placeholderTextColor={theme.placeholderText}
                 style={styles.input}
               />
-              {ruleKind === "fixed" ? (
-                <TextInput
-                  value={ruleThreshold}
-                  onChangeText={setRuleThreshold}
-                  keyboardType="number-pad"
-                  inputMode="numeric"
-                  accessibilityLabel="Umbral acumulable en unidades"
-                  placeholder="Umbral acumulable (opcional): cada cuántas unidades"
-                  placeholderTextColor={theme.placeholderText}
-                  style={styles.input}
-                />
-              ) : null}
-              <Button
-                title="Guardar comisión del producto"
-                disabled={!ruleProductId || busy === "rule"}
-                onPress={async () => {
-                  if (
-                    await run(
-                      "rule",
-                      () =>
-                        request(COMMISSIONS.rules, "POST", {
-                          product_id: ruleProductId,
-                          kind: ruleKind,
-                          value: Number(ruleValue.replace(",", ".")),
-                          unit_threshold:
-                            ruleKind === "fixed" && ruleThreshold ? Number(ruleThreshold) : null,
-                        }),
-                      "Comisión del producto guardada.",
-                      "No se pudo guardar la comisión.",
-                    )
-                  ) {
-                    setProductQuery("");
-                    setRuleProductId("");
-                    setRuleValue("");
-                    setRuleThreshold("");
-                  }
-                }}
-              />
-            </View>
-          </Section>
-        </>
+            ) : null}
+            <Button
+              title="Guardar comisión del producto"
+              disabled={!ruleProductId || busy === "rule"}
+              onPress={async () => {
+                if (
+                  await run(
+                    "rule",
+                    () =>
+                      request(COMMISSIONS.rules, "POST", {
+                        product_id: ruleProductId,
+                        kind: ruleKind,
+                        value: Number(ruleValue.replace(",", ".")),
+                        unit_threshold:
+                          ruleKind === "fixed" && ruleThreshold ? Number(ruleThreshold) : null,
+                      }),
+                    "Comisión del producto guardada.",
+                    "No se pudo guardar la comisión.",
+                  )
+                ) {
+                  setProductQuery("");
+                  setRuleProductId("");
+                  setRuleValue("");
+                  setRuleThreshold("");
+                }
+              }}
+            />
+          </View>
+        </Section>
       ) : null}
       <ConfirmDialog
         visible={!!reversal}
@@ -988,7 +1011,15 @@ function History<T extends AgentSale | Withdrawal>({
       {page.rows.map(children)}
 
       {!page.rows.length ? (
-        <Text style={[styles.muted, styles.pad]}>No hay {noun} para mostrar.</Text>
+        <Text style={[styles.muted, styles.pad]}>
+          {kind === "sales"
+            ? "Todavía no hay ventas."
+            : agentId
+              ? "Todavía no has pedido ningún retiro."
+              : status === "paid"
+                ? "Todavía no has registrado ningún pago."
+                : "No hay retiros pendientes."}
+        </Text>
       ) : null}
       {offset > 0 || page.count > limit ? (
         <View style={styles.block}>
