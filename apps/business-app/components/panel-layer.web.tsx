@@ -23,14 +23,16 @@ export function PanelLayer({ onEscape, children }: { onEscape: () => void; child
     page()?.setAttribute("inert", "");
     host.querySelector<HTMLElement>("dialog")?.focus();
     const onKey = (event: KeyboardEvent) => {
-      // What is over the panel closes first, and it does on its own.
-      if (event.key !== "Escape" || event.defaultPrevented || open.at(-1) !== host) return;
+      if (event.key !== "Escape" || open.at(-1) !== host) return;
+      // What is over the panel closes first, and it does on its own: a question, an open list.
+      if (event.target instanceof Element && event.target.closest('[aria-expanded="true"]')) return;
       if (document.querySelector('[role="dialog"][aria-modal="true"]')) return;
       escape.current();
     };
-    document.addEventListener("keydown", onKey);
+    // On the way down: a text field keeps its keys to itself.
+    document.addEventListener("keydown", onKey, true);
     return () => {
-      document.removeEventListener("keydown", onKey);
+      document.removeEventListener("keydown", onKey, true);
       open.splice(open.indexOf(host), 1);
       host.remove();
       if (!open.length) page()?.removeAttribute("inert");

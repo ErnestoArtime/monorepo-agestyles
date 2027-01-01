@@ -165,8 +165,10 @@ export default function HomeScreen() {
     return Array.from(labels, ([value, label]) => ({ value, label }));
   }, [categoryOptions, categoryList, menuFilter]);
   // A browser adds a step for «Atrás»; the app stays on its screen, which has its own way back.
+  // So does the browser with the filters open: they belong to this page and are still in use.
+  const newPage = Platform.OS === "web" && !filtersOpen;
   const openList = (target: { filtro: string; nombre?: string; ids?: string; tienda?: string }) =>
-    Platform.OS === "web"
+    newPage
       ? router.push(buyerHref({ pathname: "/(drawer)/(tabs)/(home)", params: target }))
       : router.setParams(target);
   const changeFilters = (next: CatalogFilters) => {
@@ -185,7 +187,7 @@ export default function HomeScreen() {
       : undefined;
     const kept = { ...next, category: null, color: null, size: null, brand: null, specs: {} };
     changingCategory = { to: ids ?? "todos", filters: kept };
-    if (Platform.OS !== "web") setFilters(kept);
+    if (!newPage) setFilters(kept);
     openList({ filtro: target ? "categoria" : "todos", nombre: target?.label, ids });
   };
   const setSelectedCategory = (category: string | null) =>
