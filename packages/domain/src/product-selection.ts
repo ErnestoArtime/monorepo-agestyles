@@ -5,7 +5,7 @@
 import { cupToCharge } from "@agestyles/domain/currency";
 
 export const MAX_SELECTION = 30;
-export const MAX_PRICE_PHOTOS = 20;
+export const MAX_PRICE_PHOTOS = MAX_SELECTION;
 
 /** Valid product ids of a link, in order and without repeats; anything else is ignored. */
 export function parseSelectionIds(value: unknown): string[] {
@@ -18,10 +18,11 @@ export function selectionUrl(
   siteUrl: string,
   store: { id: string; name: string },
   productIds: string[],
+  option?: { key: "talla" | "color"; label: string },
 ): string {
   // Commas are left as they are: the link is read by people and every «%2C» makes it longer.
   const ids = parseSelectionIds(productIds.join(",")).join(",");
-  return `${siteUrl.replace(/\/+$/, "")}/?filtro=seleccion&tienda=${encodeURIComponent(store.id)}&nombre=${encodeURIComponent(store.name)}&ids=${ids}`;
+  return `${siteUrl.replace(/\/+$/, "")}/?filtro=seleccion&tienda=${encodeURIComponent(store.id)}&nombre=${encodeURIComponent(store.name)}&ids=${ids}${option ? "&" + option.key + "=" + encodeURIComponent(option.label) : ""}`;
 }
 
 const LISTED = 10;

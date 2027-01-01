@@ -545,6 +545,7 @@ export async function catalogWithSoldOut(
   sellerId?: string,
   loadSales: LoadSales = noSales,
   loadRatings: LoadRatings = noRatings,
+  selection?: Pick<CatalogQuery, "size" | "color">,
 ): Promise<CatalogCard[]> {
   const index = await cachedIndex(regionId, publishableKey, loadSales, loadRatings);
   if (!sellerId && !shown.size) return index.available;
@@ -554,7 +555,18 @@ export async function catalogWithSoldOut(
       cards.push(card);
       continue;
     }
-    const local = available.filter((offer) => offer.seller_id === sellerId);
+    const options = [selection?.size, selection?.color].filter((v): v is string => !!v);
+    const local = available.filter((offer) => {
+      if (offer.seller_id !== sellerId) return false;
+      if (!options.length) return true;
+      const title = card[variantNames]?.find((v) => v.id === offer.variant_id)?.title;
+      return (
+        offer.in_stock === true &&
+        Number.isFinite(offer.calculated_price?.calculated_amount) &&
+        options.every((o) => matchesVariant(title, o))
+      );
+    });
+    if (options.length && !local.length) continue;
     const sellers = shown.get(card.id);
     const offers = local.length
       ? local
@@ -569,6 +581,8 @@ export async function catalogWithSoldOut(
         // Another store's sale must not stay on the card of this one.
         sale: undefined,
         on_sale: undefined,
+        ...(selection?.size ? { sizes: [selection.size] } : {}),
+        ...(selection?.color ? { colors: [selection.color] } : {}),
         ...offerDetails(offers, !local.length, card.variants_count, card[variantNames]),
       });
   }
@@ -576,10 +590,17 @@ export async function catalogWithSoldOut(
 }
 
 /** Public offers of one product in one store, with the price a buyer sees now. Not cached. */
+export function matchesVariant(title: string | null | undefined, option: string) {
+  return (
+    title?.split("/").some((part) => normalize(part.trim()) === normalize(option.trim())) ?? false
+  );
+}
+
 export async function publicOffers(
   publishableKey: string,
   sellerId: string,
   productId: string,
+  variants?: ReadonlySet<string>,
 ): Promise<{ id: string; usd: number }[]> {
   const [region] = await fetchAll<{ id: string }>("/store/regions", "regions", publishableKey, {});
   const offers = await fetchAll<StoreOffer>("/store/offers", "offers", publishableKey, {
@@ -591,6 +612,10 @@ export async function publicOffers(
   const priced = offers.flatMap((offer) =>
     offer.seller_id === sellerId &&
     offer.product_id === productId &&
+    (!variants ||
+      (variants.has(offer.variant_id) &&
+        offer.in_stock === true &&
+        Number.isFinite(offer.calculated_price?.calculated_amount))) &&
     offer.calculated_price?.currency_code === "usd"
       ? [
           {

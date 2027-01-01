@@ -43,16 +43,35 @@ export type SharedProduct = { id: string; title: string; price?: string };
  * Tienda that shows only these products.
  */
 export function ShareProducts({
-  products,
+  products: all,
+  option,
   onClose,
 }: {
   products: SharedProduct[];
+  option?: { key: "talla" | "color"; label: string };
   onClose: () => void;
 }) {
   const theme = useBusinessTheme();
   const styles = createStyles(theme);
   const [mode, setMode] = useState<"photos" | "link">("photos");
-  const tooMany = products.length > MAX_PRICE_PHOTOS;
+  const { seller } = useBusiness();
+  const [page, setPage] = useState(0);
+  const pages = Math.ceil(all.length / MAX_PRICE_PHOTOS);
+  const current = Math.min(page, pages - 1);
+  const products = all.slice(current * MAX_PRICE_PHOTOS, (current + 1) * MAX_PRICE_PHOTOS);
+  if (!seller) return null;
+  const link = selectionUrl(
+    STORE_WEB_URL,
+    seller,
+    products.map((p) => p.id),
+    option,
+  );
+  const label = option ? `${option.key === "talla" ? "Talla" : "Color"}: ${option.label}` : "";
+  const message = buildSelectionMessage({
+    store: [seller.name, label].filter(Boolean).join(" · "),
+    products,
+    link,
+  });
   return (
     <BottomSheet
       visible
@@ -62,6 +81,26 @@ export function ShareProducts({
       }
     >
       <View style={styles.body}>
+        {label ? <Text style={styles.hint}>{label}</Text> : null}
+        {pages > 1 ? (
+          <View style={styles.pager}>
+            <Button
+              variant="secondary"
+              title="Anterior"
+              disabled={!current}
+              onPress={() => setPage(current - 1)}
+            />
+            <Text style={styles.hint}>
+              Grupo {current + 1} de {pages}
+            </Text>
+            <Button
+              variant="secondary"
+              title="Siguiente"
+              disabled={current + 1 >= pages}
+              onPress={() => setPage(current + 1)}
+            />
+          </View>
+        ) : null}
         <PillGroup
           accessibilityLabel="Qué compartir"
           value={mode}
@@ -72,21 +111,29 @@ export function ShareProducts({
           ]}
         />
         {mode === "link" ? (
-          <SelectionLink products={products} />
-        ) : tooMany ? (
-          <Text style={styles.hint}>
-            Las fotos se preparan de {MAX_PRICE_PHOTOS} en {MAX_PRICE_PHOTOS}. Marca menos productos
-            o comparte el enlace.
-          </Text>
+          <SelectionLink products={products} link={link} message={message} />
         ) : (
-          <PricePhotos products={products} />
+          <PricePhotos
+            key={link}
+            products={products}
+            option={option?.label}
+            text={`${seller.name} ${label}\n${link}`}
+          />
         )}
       </View>
     </BottomSheet>
   );
 }
 
-function PricePhotos({ products }: { products: SharedProduct[] }) {
+function PricePhotos({
+  products,
+  option,
+  text,
+}: {
+  products: SharedProduct[];
+  option?: string;
+  text: string;
+}) {
   const theme = useBusinessTheme();
   const styles = createStyles(theme);
   const { requestImage } = useBusiness();
@@ -111,7 +158,7 @@ function PricePhotos({ products }: { products: SharedProduct[] }) {
   }, []);
 
   const options = settings
-    ? `currency=${settings.currency}&position=${settings.position}&name=${settings.name}`
+    ? `currency=${settings.currency}&position=${settings.position}&name=${settings.name}&option=${encodeURIComponent(option ?? "")}`
     : "";
   const keyOf = (id: string) => `${id}?${options}`;
   const product = products[index]!;
@@ -149,16 +196,17 @@ function PricePhotos({ products }: { products: SharedProduct[] }) {
   }
 
   const missing = products.filter(({ id }) => !ready[keyOf(id)]);
-  const photos = (list: SharedProduct[]): PricePhoto[] =>
+  const photos = (list: SharedProduct[], images = ready): PricePhoto[] =>
     list.map((item) => ({
       name: photoFileName(item.title, products.indexOf(item)),
-      dataUrl: ready[keyOf(item.id)]!,
+      dataUrl: images[keyOf(item.id)]!,
     }));
 
   /** One at a time: a browser only shares right after a touch, so they have to be made before. */
   async function prepare() {
     setBusy(true);
     setError("");
+    const batch = { ...ready };
     try {
       for (const [at, item] of missing.entries()) {
         if (!alive.current) return;
@@ -166,7 +214,13 @@ function PricePhotos({ products }: { products: SharedProduct[] }) {
         const image = await make(item.id).catch((cause) => {
           throw new Error(`${item.title}: ${serverMessage(cause, "no se pudo preparar su foto.")}`);
         });
+        batch[keyOf(item.id)] = image;
         setReady((known) => ({ ...known, [keyOf(item.id)]: image }));
+      }
+      if (alive.current && Platform.OS === "android" && SHARES_TOGETHER) {
+        await sharePhotos(photos(products, batch), text).catch(() => {
+          throw Error("No se pudieron compartir las fotos. Guárdalas y envíalas desde tu galería.");
+        });
       }
     } catch (cause) {
       setError((cause as Error).message);
@@ -190,7 +244,7 @@ function PricePhotos({ products }: { products: SharedProduct[] }) {
   }
   const share = (list: SharedProduct[]) =>
     run(async () => {
-      await sharePhotos(photos(list));
+      await sharePhotos(photos(list), text);
       // One by one on the phone: the next is already on screen.
       if (!SHARES_TOGETHER && index < products.length - 1) setIndex(index + 1);
       return "";
@@ -278,6 +332,12 @@ function PricePhotos({ products }: { products: SharedProduct[] }) {
         />
       </View>
 
+      {SHARES_TOGETHER ? (
+        <Text style={styles.hint}>
+          Elige WhatsApp para enviar las fotos. Si falta el texto al abrir el chat, usa la pestaña
+          Enlace para enviarlo aparte.
+        </Text>
+      ) : null}
       {!SHARES_TOGETHER ? (
         <Button
           icon="share"
@@ -292,7 +352,9 @@ function PricePhotos({ products }: { products: SharedProduct[] }) {
           title={
             preparing
               ? `Preparando ${preparing} de ${missing.length + preparing - 1}…`
-              : `Preparar las ${count}`
+              : Platform.OS === "android" && SHARES_TOGETHER
+                ? `Compartir ${count} y enlace`
+                : `Preparar las ${count}`
           }
           disabled={busy}
           onPress={() => void prepare()}
@@ -302,7 +364,7 @@ function PricePhotos({ products }: { products: SharedProduct[] }) {
           {SHARES_TOGETHER && canShareFiles() ? (
             <Button
               icon="share"
-              title={several ? `Compartir las ${count}` : "Compartir foto"}
+              title={several ? `Compartir ${count} y enlace` : "Compartir foto y enlace"}
               disabled={missing.length > 0 || busy}
               onPress={() => void share(products)}
             />
@@ -325,19 +387,18 @@ function PricePhotos({ products }: { products: SharedProduct[] }) {
   );
 }
 
-function SelectionLink({ products }: { products: SharedProduct[] }) {
+function SelectionLink({
+  products,
+  link,
+  message,
+}: {
+  products: SharedProduct[];
+  link: string;
+  message: string;
+}) {
   const theme = useBusinessTheme();
   const styles = createStyles(theme);
-  const { seller } = useBusiness();
   const [notice, setNotice] = useState("");
-  if (!seller) return null;
-  const link = selectionUrl(
-    STORE_WEB_URL,
-    seller,
-    products.map(({ id }) => id),
-  );
-  const message = buildSelectionMessage({ store: seller.name, products, link });
-
   async function copy(text: string, done: string) {
     try {
       if (Platform.OS === "web") {

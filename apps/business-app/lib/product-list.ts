@@ -41,7 +41,10 @@ function kindKeys(items: SellerProduct[]) {
 
 /** Every word written has to be somewhere: the name, a SKU, a size or colour, or the category. */
 export function searchProducts(items: SellerProduct[], query: string) {
-  const words = plain(query).split(/\s+/).filter(Boolean);
+  const tokens = plain(query).split(/\s+/).filter(Boolean);
+  const words = tokens.filter(
+    (word, i) => word !== "talla" || !SIZES.includes(tokens[i + 1]?.toUpperCase()),
+  );
   if (!words.length) return items;
   return items.filter((item) => {
     const text = plain(
@@ -53,7 +56,13 @@ export function searchProducts(items: SellerProduct[], query: string) {
         .filter(Boolean)
         .join(" "),
     );
-    return words.every((word) => text.includes(word));
+    return words.every((word) => {
+      if (/^(pullover|pulover)(es|s)?$|^camisetas?$/.test(word))
+        return /\b(pullover|pulover)(es|s)?\b|\bcamisetas?\b/.test(text);
+      if (SIZES.includes(word.toUpperCase()))
+        return optionsOf(item).some((label) => plain(label) === word);
+      return text.includes(word);
+    });
   });
 }
 
@@ -96,6 +105,39 @@ export function kindChoices(items: SellerProduct[]) {
 }
 
 const SIZES = ["XXS", "XS", "S", "M", "L", "XL", "XXL", "XXXL"];
+export function shareOption(items: SellerProduct[], option: string | null, query: string) {
+  const value =
+    option ??
+    plain(query)
+      .split(/\s+/)
+      .find((w) => SIZES.includes(w.toUpperCase()));
+  if (!value) return undefined;
+  const label = items.flatMap(optionsOf).find((o) => plain(o) === value);
+  if (!label) return undefined;
+  return {
+    key:
+      SIZES.includes(label.toUpperCase()) || /^\d/.test(label)
+        ? ("talla" as const)
+        : ("color" as const),
+    label,
+  };
+}
+
+export function sharePrice<T extends { amount: number; from: boolean }>(
+  item: SellerProduct,
+  prices: ReadonlyMap<string, T>,
+  option?: string,
+) {
+  if (item.status?.toLowerCase() !== "published" || isArchived(item)) return;
+  const matching = (item.variants ?? []).flatMap((v) => {
+    if (option && !v.title?.split("/").some((part) => plain(part) === plain(option))) return [];
+    const price = prices.get(v.id);
+    return price ? [price] : [];
+  });
+  const first = matching.sort((a, b) => a.amount - b.amount)[0];
+  return first && { ...first, from: matching.some((p) => p.from || p.amount !== first.amount) };
+}
+
 const sizeRank = (label: string) => {
   const at = SIZES.indexOf(label.toUpperCase());
   return at >= 0 ? at : /^\d/.test(label) ? 50 : 100;

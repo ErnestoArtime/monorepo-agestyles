@@ -8,7 +8,7 @@ const SYNONYMS = [
   "tenis|zapatilla|zapato deportivo",
   "zapato|calzado",
   "celular|movil|telefono|smartphone",
-  "pulover|camiseta|t shirt",
+  "pulover|pullover|camiseta|t shirt",
   "short|bermuda|pantalon corto",
   "jean|pitusa|vaquero|pantalon mezclilla",
   "saya|falda",

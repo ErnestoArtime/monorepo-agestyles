@@ -58,3 +58,15 @@ assert.deepEqual(
 assert.deepEqual(photoPrices(two, { rate: null, rounding: 5 }, "cup"), ["Desde 28 USD"]);
 assert.deepEqual(photoPrices([], rates, "both"), []);
 console.log("product-selection ok");
+
+for (const option of [
+  { key: "talla", label: "L" },
+  { key: "color", label: "Azul & gris" },
+] as const) {
+  const target = new URL(
+    selectionUrl("https://tienda.example", { id: "sel_1", name: "Mi tienda" }, many, option),
+  );
+  assert.equal(target.searchParams.get(option.key), option.label);
+  assert.equal(target.searchParams.get("tienda"), "sel_1");
+  assert.equal(parseSelectionIds(target.searchParams.get("ids")).length, 30);
+}

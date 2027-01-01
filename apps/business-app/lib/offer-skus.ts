@@ -6,6 +6,7 @@
 type Request = <T>(path: string, method?: string, body?: unknown) => Promise<T>;
 
 type Offer = {
+  in_stock?: boolean;
   sku?: string | null;
   variant_id?: string | null;
   product_id?: string | null;
@@ -32,6 +33,7 @@ export async function loadOfferSkus(
 export async function loadOfferIndex(
   request: Request,
   sellerId: string,
+  publicPrices?: Map<string, OfferPrice>,
 ): Promise<{
   skus: Map<string, string>;
   prices: Map<string, OfferPrice>;
@@ -49,7 +51,7 @@ export async function loadOfferIndex(
   const limit = 100;
   for (let offset = 0; offset < 5000; offset += limit) {
     const page = await request<{ offers?: Offer[]; count?: number }>(
-      `/store/offers?limit=${limit}&offset=${offset}&region_id=${regions[0]?.id ?? ""}&seller_id=${sellerId}&fields=%2Binventory_quantity`,
+      `/store/offers?limit=${limit}&offset=${offset}&region_id=${regions[0]?.id ?? ""}&seller_id=${sellerId}&fields=%2Binventory_quantity,%2Bin_stock,%2Bcalculated_price`,
     );
     for (const offer of page.offers ?? []) {
       const variantId = offer.variant_id ?? offer.product_variant?.id;
@@ -67,6 +69,14 @@ export async function loadOfferIndex(
       const price = offer.calculated_price;
       const amount = Number(price?.calculated_amount);
       if (offer.product_id && price && Number.isFinite(amount)) {
+        if (variantId && offer.in_stock === true && amount >= 0 && price.currency_code === "usd") {
+          const prior = publicPrices?.get(variantId);
+          publicPrices?.set(variantId, {
+            amount: Math.min(amount, prior?.amount ?? amount),
+            currency_code: price.currency_code,
+            from: !!prior && (prior.from || prior.amount !== amount),
+          });
+        }
         const current = prices.get(offer.product_id);
         if (!current) {
           prices.set(offer.product_id, { amount, currency_code: price.currency_code, from: false });

@@ -54,6 +54,7 @@ export async function GET(req: MedusaRequest, res: MedusaResponse) {
       query.seller_id,
       () => currentSales(req.scope),
       () => readRatings(req.scope, "product"),
+      selection && sellerId ? query : undefined,
     ),
     sellerId ? readSellerHome(req.scope, sellerId) : readHomeContent(req.scope),
     sellerId && query.section ? readSections(req.scope, sellerId) : Promise.resolve([]),

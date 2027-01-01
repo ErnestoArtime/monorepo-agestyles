@@ -3,7 +3,7 @@ import { ContainerRegistrationKeys, MedusaError } from "@medusajs/framework/util
 import { mediaBaseUrl, readOwnMedia } from "../../../../../../lib/ai-studio";
 import { pricePhoto } from "../../../../../../lib/price-photo";
 import { readStoreCurrency } from "../../../../../../lib/store-currency";
-import { publicOffers } from "../../../../../../lib/storefront-catalog";
+import { matchesVariant, publicOffers } from "../../../../../../lib/storefront-catalog";
 
 type Request = AuthenticatedMedusaRequest & {
   seller_context?: { seller_id?: string };
@@ -71,16 +71,21 @@ export async function GET(req: Request, res: MedusaResponse) {
   const { photoPrices, readPhotoSettings } = await import("@agestyles/domain/product-selection");
   const settings = readPhotoSettings(req.query);
   const query = req.scope.resolve(ContainerRegistrationKeys.QUERY);
-  const [offers, { data: products }, { data: sellers }] = await Promise.all([
-    publicOffers(key, sellerId, req.params.id),
+  const [{ data: products }, { data: sellers }] = await Promise.all([
     query.graph({
       entity: "product",
-      fields: ["title", "thumbnail", "status", "images.url"],
+      fields: ["title", "thumbnail", "status", "images.url", "variants.id", "variants.title"],
       filters: { id: req.params.id },
     }),
     query.graph({ entity: "seller", fields: ["name"], filters: { id: sellerId } }),
   ]);
   const product = products[0];
+  const option = typeof req.query.option === "string" ? req.query.option.trim() : "";
+  const rows: ({ id: string; title?: string | null } | null)[] = product?.variants ?? [];
+  const variants = option
+    ? new Set(rows.flatMap((v) => (v && matchesVariant(v.title, option) ? [v.id] : [])))
+    : undefined;
+  const offers = await publicOffers(key, sellerId, req.params.id, variants);
   // Another store's product and one that does not exist look the same.
   if (!product || product.status !== "published" || !offers.length)
     throw new MedusaError(

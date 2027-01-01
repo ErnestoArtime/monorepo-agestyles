@@ -4,6 +4,7 @@ import "./fixtures/relative-ts.mjs";
 
 const {
   catalogCardImages,
+  publicOffers,
   catalogGallery,
   outfitProducts,
   catalogIndex,
@@ -473,7 +474,51 @@ test("las tarjetas muestran solo variantes de ofertas con existencias en la tien
   assert.deepEqual((await read("b")).available_variant_labels, ["M", "XL"]);
   assert.deepEqual((await read("c")).available_variant_labels, []);
   assert.equal((await read("c")).sold_out, true);
+  const selection = (size) =>
+    catalogWithSoldOut("reg_labels", "pk_labels", new Map(), "a", undefined, undefined, { size });
+  for (const size of ["XL", "L", "XXL", "XS"]) assert.deepEqual(await selection(size), []);
+  assert.deepEqual((await selection("M"))[0].available_variant_labels, ["M"]);
   const other = await catalogIndex("reg_labels_other", "pk_labels");
   assert.deepEqual(other[0].available_variant_labels, ["L"]);
   assert.deepEqual((await read()).available_variant_labels, ["S", "M", "XL"]);
+});
+
+test("pullover matches camisetas and the chosen size", () => {
+  const cards = [
+    card("a", { title: "Camiseta", sizes: ["L"] }),
+    card("b", { title: "Pulóver", sizes: ["XL"] }),
+  ];
+  for (const q of ["pullover", "pullovers", "pulóver", "camiseta"]) {
+    assert.deepEqual(
+      queryCatalog(cards, parseCatalogQuery({ q, size: "L" })).products.map((p) => p.id),
+      ["a"],
+    );
+  }
+});
+
+test("the price photo excludes another store, other sizes and sold out variants", async (t) => {
+  const offer = (id, seller_id, variant_id, in_stock, amount) => ({
+    id,
+    seller_id,
+    variant_id,
+    in_stock,
+    product_id: "p",
+    calculated_price: { calculated_amount: amount, currency_code: "usd" },
+  });
+  t.mock.method(globalThis, "fetch", async (url) =>
+    Response.json(
+      url.pathname === "/store/regions"
+        ? { regions: [{ id: "r" }] }
+        : {
+            offers: [
+              offer("a", "seller", "XL", true, 3),
+              offer("b", "seller", "L", true, 9),
+              offer("c", "other", "L", true, 2),
+              offer("d", "seller", "L", false, 5),
+            ],
+          },
+    ),
+  );
+  assert.deepEqual(await publicOffers("pk", "seller", "p", new Set(["L"])), [{ id: "b", usd: 9 }]);
+  assert.deepEqual(await publicOffers("pk", "seller", "p", new Set(["M"])), []);
 });

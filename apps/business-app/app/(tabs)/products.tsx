@@ -36,6 +36,8 @@ import {
   sheetChoices,
   PRODUCT_SORTS,
   searchProducts,
+  shareOption,
+  sharePrice,
   sortProducts,
   type Choice,
   type ProductSort,
@@ -129,6 +131,7 @@ export default function ProductsScreen() {
   const [marked, setMarked] = useState<string[] | null>(null);
   const [purpose, setPurpose] = useState<"share" | "change">("share");
   const [changing, setChanging] = useState(false);
+  const [publicPrices, setPublicPrices] = useState(new Map<string, OfferPrice>());
   const [sharing, setSharing] = useState(false);
   const canEdit = hasPermission(member, "products", "edit");
   const canImport = canEdit && plan.has("catalog_import");
@@ -169,14 +172,18 @@ export default function ProductsScreen() {
       }
       // Variants have no SKU in production; show the offer SKU instead (AG-29). The same
       // offers give the price used when sharing a product (AG-127).
+      const confirmed = new Map<string, OfferPrice>();
       const [index, reduced] = await Promise.all([
-        loadOfferIndex(request, seller.id).catch(() => ({
-          skus: new Map<string, string>(),
-          prices: new Map<string, OfferPrice>(),
-          stock: new Map<string, number>(),
-          variantStock: new Map<string, number>(),
-          unattributed: new Set<string>(),
-        })),
+        loadOfferIndex(request, seller.id, confirmed).catch(() => {
+          confirmed.clear();
+          return {
+            skus: new Map<string, string>(),
+            prices: new Map<string, OfferPrice>(),
+            stock: new Map<string, number>(),
+            variantStock: new Map<string, number>(),
+            unattributed: new Set<string>(),
+          };
+        }),
         // A role without prices, or a failure, only leaves the list without this label.
         request<{ sales: ProductSale[]; offers?: StoreOffer[] }>(
           "/vendor/agestyles/discounts",
@@ -194,6 +201,7 @@ export default function ProductsScreen() {
       if (sequence !== latest.current) return;
       setSales(salesByProduct(reduced.sales));
       setPrices(offerPrices);
+      setPublicPrices(confirmed);
       setOffers(reduced.offers ?? []);
       setStock(offerStock);
       setVariantStock(units);
@@ -298,22 +306,23 @@ export default function ProductsScreen() {
   const openItems = openItem
     ? sequence.flatMap((id) => items.find((item) => item.id === id) ?? [])
     : [];
-  /** Buyers can only see what is published and has a price. */
-  const shareable = (item: SellerProduct) =>
-    item.status?.toLowerCase() === "published" && prices.has(item.id);
-  const chosen = (marked ?? []).flatMap((id) => {
-    const item = items.find((product) => product.id === id);
-    const price = prices.get(id);
-    return item && price && shareable(item)
+  const option = shareOption(visibleItems, filters.option, query);
+  const shareable = (item: SellerProduct) => !!sharePrice(item, publicPrices, option?.label);
+  const results = visibleItems.flatMap((item) => {
+    const price = sharePrice(item, publicPrices, option?.label);
+    return price
       ? [
           {
-            id,
-            title: item.title ?? "Producto",
+            id: item.id,
+            title: item.title,
             price: `${price.from ? "desde " : ""}${money(price.amount, price.currency_code)}`,
           },
         ]
       : [];
   });
+  const chosen = marked
+    ? marked.flatMap((id) => results.filter((item) => item.id === id))
+    : results;
   function mark(id: string) {
     setMarked((current) =>
       !current
@@ -650,7 +659,20 @@ export default function ProductsScreen() {
           ) : null}
         </BottomSheet>
       ) : null}
-      {items.some(shareable) && !marked ? (
+      {filtered && !marked && visibleItems.length > 0 ? (
+        results.length ? (
+          <Button
+            title={`Compartir resultados por WhatsApp (${results.length})`}
+            icon="share"
+            onPress={() => setSharing(true)}
+          />
+        ) : (
+          <Text style={styles.readOnlyNote}>
+            No hay productos publicados con precio y existencias confirmadas para estos filtros.
+          </Text>
+        )
+      ) : null}
+      {results.length && !marked ? (
         <Pressable
           accessibilityRole="button"
           onPress={() => choose("share")}
@@ -674,7 +696,7 @@ export default function ProductsScreen() {
         <View style={styles.toolbar}>
           <Text style={styles.readOnlyNote}>
             {purpose === "share"
-              ? "Marca los productos que quieres compartir. Solo se pueden marcar los publicados con precio."
+              ? "Marca los productos que quieres compartir. Solo se incluyen los publicados con precio y existencias para los filtros actuales."
               : "Marca los productos para cambiarles el precio, la categoría o su estado."}
           </Text>
           {purpose === "change" &&
@@ -859,7 +881,7 @@ export default function ProductsScreen() {
         </Text>
       ) : null}
       {sharing && chosen.length ? (
-        <ShareProducts products={chosen} onClose={() => setSharing(false)} />
+        <ShareProducts option={option} products={chosen} onClose={() => setSharing(false)} />
       ) : null}
       {changing && marked ? (
         <ProductBatch

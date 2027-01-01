@@ -9,6 +9,8 @@ import {
   NO_FILTERS,
   optionChoices,
   searchProducts,
+  shareOption,
+  sharePrice,
   sheetChoices,
   sortProducts,
 } from "../lib/product-list.ts";
@@ -145,4 +147,36 @@ test("another kind keeps the size only if some of its products have it", () => {
   const pick = (from, kind) => chooseGroup(items, from, { category: null, kind }, facts).option;
   assert.equal(pick(chosen, "pantalon"), "m");
   assert.equal(pick({ ...chosen, option: "32" }, "pantalon"), null);
+});
+
+test("pullover and Cuban spellings find camisetas without confusing L and XL", () => {
+  for (const q of ["pullover", "pulóver", "pullovers", "pulóveres", "camisetas"])
+    assert.deepEqual(
+      searchProducts(items.slice(0, 4), q).map((p) => p.id),
+      ["3", "4"],
+    );
+  assert.deepEqual(
+    searchProducts(
+      [product("a", "Pullover", ["XL"]), product("b", "Camiseta", ["L"])],
+      "pullover talla L",
+    ).map((p) => p.id),
+    ["b"],
+  );
+});
+
+test("an L selection uses only L prices of published products", () => {
+  const shirt = {
+    ...product("shirt", "Pulóver", ["XL", "L / Azul", "L / Rojo"]),
+    status: "published",
+  };
+  const prices = new Map([["shirt-0", { amount: 4, from: false }]]);
+  assert.deepEqual(shareOption([shirt], "l", "pullover"), { key: "talla", label: "L" });
+  assert.deepEqual(shareOption([shirt], null, "pullover L"), { key: "talla", label: "L" });
+  assert.deepEqual(shareOption([shirt], "azul", ""), { key: "color", label: "Azul" });
+  assert.equal(sharePrice(shirt, prices, "L"), undefined);
+  prices.set("shirt-1", { amount: 8, from: false });
+  assert.deepEqual(sharePrice(shirt, prices, "L"), { amount: 8, from: false });
+  prices.set("shirt-2", { amount: 10, from: false });
+  assert.deepEqual(sharePrice(shirt, prices, "L"), { amount: 8, from: true });
+  assert.equal(sharePrice({ ...shirt, status: "draft" }, prices, "L"), undefined);
 });

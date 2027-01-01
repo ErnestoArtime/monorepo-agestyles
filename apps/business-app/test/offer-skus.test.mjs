@@ -88,3 +88,23 @@ test("an anonymous public quantity is not added again when the store identifies 
   assert.equal(result.stock.get("p"), 2);
   assert.equal(result.variantStock.get("L"), 2);
 });
+
+test("only confirmed public prices of in-stock variants enter a shared result", async () => {
+  const prices = new Map();
+  await loadOfferIndex(
+    async (path) =>
+      path === "/store/regions"
+        ? { regions: [] }
+        : {
+            offers: [true, false, undefined, true].map((in_stock, i) => ({
+              product_id: "p",
+              variant_id: "v" + i,
+              in_stock,
+              calculated_price: i === 3 ? null : { currency_code: "usd", calculated_amount: 7 },
+            })),
+          },
+    "seller",
+    prices,
+  );
+  assert.deepEqual([...prices.keys()], ["v0"]);
+});

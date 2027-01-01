@@ -1,13 +1,17 @@
+import { requireOptionalNativeModule } from "expo";
 import { Platform, Share } from "react-native";
 
-/**
- * Sharing and saving the «fotos con precio» (AG-227) with what the installed app already has. The
- * browser shares several files at once; Android's `expo-sharing` takes one, so there they go one by
- * one or are saved together in a folder.
- */
+// Older binaries retain expo-sharing's single-photo path.
+const android =
+  Platform.OS === "android"
+    ? requireOptionalNativeModule<{
+        share(names: string[], text: string): Promise<void>;
+      }>("AgeStylesPriceShare")
+    : null;
+
 export type PricePhoto = { name: string; dataUrl: string };
 
-export const SHARES_TOGETHER = Platform.OS === "web";
+export const SHARES_TOGETHER = Platform.OS === "web" || !!android;
 export const SAVES_PHOTOS = Platform.OS !== "ios";
 
 const base64 = ({ dataUrl }: PricePhoto) => dataUrl.slice(dataUrl.indexOf(",") + 1);
@@ -30,15 +34,35 @@ export function canShareFiles() {
   );
 }
 
-export async function sharePhotos(photos: PricePhoto[]) {
+export async function sharePhotos(photos: PricePhoto[], text: string) {
   if (Platform.OS === "web") {
-    await navigator.share({ files: await webFiles(photos) }).catch((cause) => {
+    await navigator.share({ files: await webFiles(photos), text }).catch((cause) => {
       // Closing the share sheet is not an error.
       if ((cause as Error)?.name !== "AbortError") throw cause;
     });
     return;
   }
   const fs = await import("expo-file-system/legacy");
+  if (android) {
+    const dir = fs.cacheDirectory;
+    if (!dir) throw Error("Falta almacenamiento temporal");
+    const now = Date.now();
+    const names = photos.map((_, i) => `age-photo-${now}-${i}.jpg`);
+    try {
+      for (const [i, photo] of photos.entries()) {
+        await fs.writeAsStringAsync(dir + names[i], base64(photo), {
+          encoding: fs.EncodingType.Base64,
+        });
+      }
+      await android.share(names, text);
+    } finally {
+      setTimeout(() => {
+        for (const name of names)
+          void fs.deleteAsync(dir + name, { idempotent: true }).catch(() => undefined);
+      }, 300000);
+    }
+    return;
+  }
   const sharing = await import("expo-sharing");
   const [photo] = photos;
   if (!photo || !fs.cacheDirectory) return;

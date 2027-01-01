@@ -3,6 +3,7 @@ import { registerHooks } from "node:module";
 import test from "node:test";
 
 const modules = {
+  expo: "export const requireOptionalNativeModule=()=>globalThis.priceShareMock;",
   "react-native": 'export const Platform={OS:"android"},Share={};',
   "expo-file-system/legacy": `
  export const cacheDirectory="file:///cache/", EncodingType={Base64:"base64"};
@@ -50,4 +51,23 @@ test("several are saved together after choosing the folder once", async () => {
 test("file names are plain", () => {
   assert.equal(photoFileName("Zapatillas «Ñandú» / 42", 1), "02-zapatillas-nandu-42.jpg");
   assert.equal(photoFileName("🔥", 0), "01-producto.jpg");
+});
+
+test("the new Android binary receives all images and the filtered link in one call", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const calls = [];
+  globalThis.priceShareMock = { share: async (names, text) => calls.push({ names, text }) };
+  const { sharePhotos } = await import("../lib/price-photos.ts?native");
+  delete globalThis.priceShareMock;
+  const text = "AgeStyles\nhttps://tienda.example/?talla=L";
+  await sharePhotos([photo("a"), photo("b")], text);
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0].text, text);
+  const paths = calls[0].names.map((n) => "file:///cache/" + n);
+  assert.deepEqual(
+    paths.map((p) => files.get(p)),
+    ["/9j/a", "/9j/b"],
+  );
+  t.mock.timers.tick(300000);
+  assert.ok(paths.every((p) => !files.has(p)));
 });
