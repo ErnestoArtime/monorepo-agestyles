@@ -1,4 +1,5 @@
 import { ChoiceEditor, Suggestions } from "./admin-choices";
+import { tellApart } from "../lib/admin-categories";
 import { chosen, emptyChoices, type Choices } from "../lib/admin-choices";
 import { activeValues, isGlobal, type Attribute } from "../lib/codifiers";
 import {
@@ -205,6 +206,7 @@ export function FamiliesTab({
 
   const family = families.find((item) => item.id === selected) ?? null;
   const published = versions.find((version) => version.status === "published") ?? null;
+  const choices = useMemo(() => tellApart(categories), [categories]);
   const usedCategories = useMemo(
     () => new Set(families.map((item) => item.category_id)),
     [families],
@@ -467,7 +469,7 @@ export function FamiliesTab({
           <Row
             key={item.id}
             title={item.name}
-            detail={`${categoryPath(categories, item.category_id) || "Categoría"}${
+            detail={`${categoryPath(choices, item.category_id) || "Categoría"}${
               item.is_active ? "" : " · sin ofrecer"
             }`}
             action={() => void open(item)}
@@ -496,7 +498,7 @@ export function FamiliesTab({
         {problem}
         <CategoryPicker
           label="Categoría"
-          categories={categories.filter((category) => !usedCategories.has(category.id))}
+          categories={choices.filter((category) => !usedCategories.has(category.id))}
           value={categoryId}
           onChange={setCategoryId}
         />
@@ -513,9 +515,7 @@ export function FamiliesTab({
 
       <BottomSheet
         visible={!!family}
-        onClose={() =>
-          void discard(editing ? changed() : renamed.current, () => setSelected(null))
-        }
+        onClose={() => void discard(editing ? changed() : renamed.current, () => setSelected(null))}
         title={family?.name}
         footer={
           editing ? (

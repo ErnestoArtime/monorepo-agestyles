@@ -111,9 +111,9 @@ export default function DeliveryScreen() {
         : {
             tone: "warning",
             icon: "truck",
-            title: "¿Volver al precio fijo?",
+            title: "¿Volver a precios fijos?",
             message: "Las entregas a domicilio vuelven a su precio fijo de siempre.",
-            confirmLabel: "Volver al precio fijo",
+            confirmLabel: "Volver a precios fijos",
           },
     );
     if (!ok) return;

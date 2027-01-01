@@ -7,6 +7,7 @@ import { OperationList, Section } from "../../components/operation-list";
 import { useAdmin } from "../../context/admin-context";
 import { useBusinessTheme } from "../../hooks/use-business-theme";
 import { adminError, shortDate } from "../../lib/admin";
+import { tellApart } from "../../lib/admin-categories";
 
 type CategoryRequest = {
   id: string;
@@ -61,7 +62,7 @@ export default function AdminCategoriesScreen() {
         categories: CategoryNode[];
       }>(`/admin/agestyles/category-requests?status=${status}`);
       setRequests(data.category_requests ?? []);
-      setCategories(data.categories ?? []);
+      setCategories(tellApart(data.categories ?? []));
     } catch (cause) {
       setError(adminError(cause, "No se pudieron cargar las solicitudes."));
     } finally {
@@ -119,8 +120,8 @@ export default function AdminCategoriesScreen() {
 
   return (
     <OperationList
-      title="Categorías"
-      subtitle="Solicitudes de categorías de las tiendas. Decide dónde van en el catálogo."
+      title="Solicitudes de categoría"
+      subtitle="Las que piden las tiendas. Decide dónde van en el catálogo."
       loading={loading}
       error={error}
       empty={status === "pending" ? "No hay solicitudes pendientes." : "No hay solicitudes."}
@@ -286,7 +287,7 @@ const createStyles = (theme: ReturnType<typeof useBusinessTheme>) =>
     ok: { color: theme.successText, fontSize: 13, lineHeight: 18 },
     label: { color: theme.text, fontSize: 14, fontWeight: "600" },
     link: { color: theme.action, fontSize: 14, fontWeight: "600" },
-    decision: { gap: 10, marginTop: 10 },
+    decision: { gap: 10, marginTop: 10, maxWidth: 720 },
     actions: { flexDirection: "row", alignItems: "center", gap: 14, marginTop: 8 },
     input: theme.field,
   });

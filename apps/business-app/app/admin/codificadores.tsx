@@ -41,6 +41,7 @@ import { useAdmin } from "../../context/admin-context";
 import { useBusinessTheme } from "../../hooks/use-business-theme";
 import { useDiscard } from "../../hooks/use-discard";
 import { adminError } from "../../lib/admin";
+import { tellApart } from "../../lib/admin-categories";
 import {
   ATTRIBUTE_FIELDS,
   byRank,
@@ -267,6 +268,7 @@ function CategoriesTab({ categories, onDone, onFail }: TabProps & { categories: 
     return out;
   }, [byParent, categories, open, search]);
 
+  const choices = useMemo(() => tellApart(categories), [categories]);
   const selected = categories.find((category) => category.id === chosen) ?? null;
   const siblings = selected
     ? ([...byParent.values()].find((group) => group.some((item) => item.id === selected.id)) ?? [])
@@ -672,7 +674,7 @@ function CategoriesTab({ categories, onDone, onFail }: TabProps & { categories: 
             </Text>
             <CategoryPicker
               label="Pasan a"
-              categories={categories.filter(({ id }) => id !== emptying.id)}
+              categories={choices.filter(({ id }) => id !== emptying.id)}
               value={target}
               onChange={setTarget}
             />
@@ -707,7 +709,7 @@ function CategoriesTab({ categories, onDone, onFail }: TabProps & { categories: 
             />
             <CategoryPicker
               label="Dentro de"
-              categories={categories.filter((c) => !exclude.has(c.id))}
+              categories={choices.filter((c) => !exclude.has(c.id))}
               value={editing.parent_category_id ?? null}
               onChange={(parent) => setEditing({ ...editing, parent_category_id: parent })}
               rootLabel="Categoría principal"
