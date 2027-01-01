@@ -391,7 +391,20 @@ export default function ProductsScreen() {
     }
   }
   const visibleIds = visibleItems.map(({ id }) => id);
-  const allMarked = visibleIds.length > 0 && visibleIds.every((id) => marked?.includes(id));
+  // What can be marked at once: everything in the list, or what can be shared of it, up to its limit.
+  const markable =
+    purpose === "share" ? results.slice(0, MAX_SELECTION).map(({ id }) => id) : visibleIds;
+  const allMarked = markable.length > 0 && markable.every((id) => marked?.includes(id));
+  const labelOf = (choices: Choice[], value: string | null) =>
+    choices.find((choice) => choice.value === value)?.label;
+  const filterSummary = [
+    query.trim() && `«${query.trim()}»`,
+    labelOf(categories, filters.category),
+    labelOf(kinds, filters.kind),
+    labelOf(options, filters.option),
+    labelOf(stockChoices, filters.stock),
+    statusFilter !== "all" && STATUS_FILTERS.find(({ value }) => value === statusFilter)?.label,
+  ].filter(Boolean);
   const shareBar = marked ? (
     <View style={styles.shareBar}>
       <Text accessibilityLiveRegion="polite" style={styles.shareCount}>
@@ -835,41 +848,42 @@ export default function ProductsScreen() {
             ) : null}
           </BottomSheet>
         ) : null}
-        {filtered && !marked && visibleItems.length > 0 ? (
-          results.length ? (
-            <Button
-              title={`Compartir resultados por WhatsApp (${results.length})`}
-              icon="share"
-              onPress={() => setSharing(true)}
-            />
-          ) : (
-            <Text style={styles.readOnlyNote}>
-              No hay productos publicados con precio y existencias confirmadas para estos filtros.
-            </Text>
-          )
+        {filtered && !marked && visibleItems.length > 0 && !results.length ? (
+          <Text style={styles.readOnlyNote}>
+            No hay productos publicados con precio y existencias confirmadas para estos filtros.
+          </Text>
         ) : null}
-        <View style={isWideWeb && styles.entriesWide}>
-          {results.length && !marked ? (
-            <Pressable
-              accessibilityRole="button"
-              onPress={() => choose("share")}
-              style={styles.shareEntry}
-            >
-              <Icon name="share" size={18} color={theme.action} />
-              <Text style={styles.actionLabel}>Compartir fotos con precio o un enlace</Text>
-            </Pressable>
-          ) : null}
-          {canEdit && items.length > 1 && !marked ? (
-            <Pressable
-              accessibilityRole="button"
-              onPress={() => choose("change")}
-              style={styles.shareEntry}
-            >
-              <Icon name="edit" size={18} color={theme.action} />
-              <Text style={styles.actionLabel}>Cambiar varios a la vez</Text>
-            </Pressable>
-          ) : null}
-        </View>
+        {marked ? null : (
+          <View style={styles.entries}>
+            {filtered && results.length ? (
+              <Button
+                icon="share"
+                title={
+                  results.length === 1
+                    ? "Compartir el resultado"
+                    : `Compartir los ${results.length} resultados`
+                }
+                onPress={() => setSharing(true)}
+              />
+            ) : null}
+            {results.length ? (
+              <Button
+                icon="check"
+                variant="secondary"
+                title="Elegir y compartir"
+                onPress={() => choose("share")}
+              />
+            ) : null}
+            {canEdit && items.length > 1 ? (
+              <Button
+                icon="edit"
+                variant="secondary"
+                title="Cambiar varios a la vez"
+                onPress={() => choose("change")}
+              />
+            ) : null}
+          </View>
+        )}
         {marked ? (
           <View style={styles.toolbar}>
             <Text style={styles.readOnlyNote}>
@@ -890,24 +904,44 @@ export default function ProductsScreen() {
                 <Text style={styles.actionLabel}>Compartir selección</Text>
               </Pressable>
             ) : null}
-            {purpose === "change" && visibleIds.length ? (
-              <Pressable
-                accessibilityRole="button"
-                onPress={() =>
-                  setMarked(
-                    allMarked
-                      ? marked.filter((id) => !visibleIds.includes(id))
-                      : [...new Set([...marked, ...visibleIds])],
-                  )
-                }
-                style={styles.shareEntry}
-              >
-                <Text style={styles.actionLabel}>
-                  {allMarked
-                    ? "Quitar todas las marcas"
-                    : `Marcar los ${visibleIds.length} de la lista`}
+            {filterSummary.length ? (
+              <View style={styles.summary}>
+                <Icon name="sliders" size={17} color={theme.action} />
+                <Text style={styles.summaryText}>
+                  Filtros: {filterSummary.join(" · ")} ({visibleItems.length})
                 </Text>
-              </Pressable>
+                <Pressable
+                  accessibilityRole="button"
+                  onPress={clearFilters}
+                  style={styles.summaryAction}
+                >
+                  <Text style={styles.actionLabel}>Quitar</Text>
+                </Pressable>
+              </View>
+            ) : null}
+            {markable.length ? (
+              <View style={styles.entries}>
+                <Button
+                  icon={allMarked ? "close" : "check"}
+                  variant="secondary"
+                  title={
+                    allMarked
+                      ? "Quitar todas las marcas"
+                      : purpose === "share" && results.length > MAX_SELECTION
+                        ? `Marcar los ${MAX_SELECTION} primeros`
+                        : `Marcar todos (${markable.length})`
+                  }
+                  onPress={() =>
+                    setMarked(
+                      allMarked
+                        ? marked.filter((id) => !markable.includes(id))
+                        : purpose === "share"
+                          ? [...new Set([...marked, ...markable])].slice(0, MAX_SELECTION)
+                          : [...new Set([...marked, ...markable])],
+                    )
+                  }
+                />
+              </View>
             ) : null}
             {isWideWeb ? shareBar : null}
           </View>
@@ -1003,7 +1037,17 @@ const createStyles = (theme: ReturnType<typeof useBusinessTheme>) =>
       gap: 8,
       marginBottom: 8,
     },
-    entriesWide: { flexDirection: "row", flexWrap: "wrap", columnGap: 24 },
+    entries: { flexDirection: "row", flexWrap: "wrap", gap: 10, marginBottom: 12 },
+    summary: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 8,
+      paddingHorizontal: 12,
+      borderRadius: 12,
+      backgroundColor: theme.quietSurface,
+    },
+    summaryText: { flex: 1, color: theme.text, fontSize: 14, lineHeight: 20, paddingVertical: 10 },
+    summaryAction: { minHeight: 44, justifyContent: "center", paddingHorizontal: 6 },
     shareBar: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 10 },
     shareCount: { color: theme.text, fontSize: 14, fontWeight: "600", flexGrow: 1 },
     mark: {

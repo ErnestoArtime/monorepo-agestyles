@@ -10,8 +10,10 @@ services:
     user: node
     read_only: true
     init: true
-    # The VPS has no free address ranges for another network; it talks to no other container.
-    network_mode: bridge
+    # Tienda's web server reaches it for the shared links (AG-304). Its network, and not one of its
+    # own: the VPS has no free address ranges for another.
+    networks:
+      - tienda
     command: ["node", "/app/server.mjs"]
     env_file:
       - ../../.env.storefront-web
@@ -26,3 +28,8 @@ services:
       timeout: 5s
       retries: 3
       start_period: 10s
+
+networks:
+  tienda:
+    external: true
+    name: agestyles-buyer-web_default

@@ -511,9 +511,29 @@ export function ProductDetail(
       </View>
     );
   };
+  const brand = details?.brand;
   const info = product ? (
     <>
       <View style={styles.titleRow}>
+        {brand ? (
+          <Pressable
+            accessibilityRole="link"
+            accessibilityLabel={`Marca ${brand}. Ver sus productos`}
+            hitSlop={10}
+            onPress={() => {
+              closeSheet?.();
+              router.push(
+                buyerHref({
+                  pathname: "/(drawer)/(tabs)/(home)",
+                  params: { filtro: "todos", marca: brand },
+                }),
+              );
+            }}
+            style={styles.brand}
+          >
+            <Text style={[styles.brandText, { color: color.action }]}>{brand}</Text>
+          </Pressable>
+        ) : null}
         <View style={styles.heading}>
           <Text style={[styles.title, (wide || dialog) && styles.titleWide, { color: color.text }]}>
             {product.title}
@@ -953,6 +973,8 @@ const styles = StyleSheet.create({
   error: { fontSize: 16, textAlign: "center" },
   body: { gap: 12 },
   gallery: { borderRadius: 14, overflow: "hidden" },
+  brand: { alignSelf: "flex-start" },
+  brandText: { fontSize: 15, fontWeight: "700" },
   titleRow: { gap: 6 },
   heading: { flexDirection: "row", alignItems: "center", gap: 6 },
   title: {

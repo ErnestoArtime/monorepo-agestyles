@@ -2,6 +2,7 @@ import type { MedusaContainer } from "@medusajs/framework/types";
 import { ContainerRegistrationKeys } from "@medusajs/framework/utils";
 import { readHomeDelivery } from "./home-delivery";
 import { colorPhotos } from "./product-photo-colors";
+import { productBrand } from "./product-brands";
 import { productMeasures, readSizeGuides } from "./size-guide-rules";
 import { SIZE_GUIDES_KEY } from "./size-guides";
 import { paymentMethods } from "./store-payment";
@@ -17,13 +18,14 @@ export async function productPage(scope: Pick<MedusaContainer, "resolve">, produ
   const query = scope.resolve(ContainerRegistrationKeys.QUERY) as unknown as {
     graph(input: { entity: string; fields: string[]; filters: object }): Promise<{ data: any[] }>;
   };
-  const [{ data: products }, { data: offers }] = await Promise.all([
+  const [{ data: products }, { data: offers }, brand] = await Promise.all([
     query.graph({
       entity: "product",
       fields: ["id", "metadata"],
       filters: { id: productId, status: "published" },
     }),
     query.graph({ entity: "offer", fields: ["seller_id"], filters: { product_id: productId } }),
+    productBrand(scope, productId),
   ]);
   if (!products[0]) return null;
   const ids = [...new Set(offers.map((offer) => offer.seller_id))].slice(0, MAX_STORES);
@@ -37,6 +39,7 @@ export async function productPage(scope: Pick<MedusaContainer, "resolve">, produ
   return {
     color_photos: colorPhotos(products[0].metadata),
     measures: productMeasures(products[0].metadata),
+    brand: brand?.name ?? null,
     stores: await Promise.all(
       sellers.map(async ({ id, metadata }) => {
         const [delivery, pays] = await Promise.all([

@@ -38,7 +38,7 @@ export async function brandList(scope: MedusaContainer) {
   return list?.is_active ? list : null;
 }
 
-export async function productBrand(scope: MedusaContainer, id: string) {
+export async function productBrand(scope: Pick<MedusaContainer, "resolve">, id: string) {
   const query = scope.resolve(ContainerRegistrationKeys.QUERY);
   const { data } = await query.graph({
     entity: "product",

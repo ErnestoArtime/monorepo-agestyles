@@ -20,6 +20,8 @@ export type ProductPage = {
   /** Which colour each photo shows: `{ address: colour }`. */
   color_photos: Record<string, string>;
   measures: string | null;
+  /** Absent from older API versions. */
+  brand?: string | null;
   stores: ProductPageStore[];
 };
 

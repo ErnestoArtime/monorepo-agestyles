@@ -1,9 +1,10 @@
 /**
- * Public links to a product or a store (AG-256), the only place that builds them. This address
- * answers with the photo, name and price WhatsApp and Facebook show in the chat, and takes the
- * person to Tienda at once (`apps/catalog-links`). Tienda itself has no preview.
+ * Public links to a product or a store (AG-256), the only place that builds them. At Tienda's own
+ * address since AG-304: its web server hands these two paths to `apps/catalog-links`, which answers
+ * with the photo, name and price WhatsApp and Facebook show in the chat and takes the person to the
+ * page at once. The ones already shared with the old address keep working.
  */
-export const SHARE_ORIGIN = "https://catalogo.eav-labs.com";
+export const SHARE_ORIGIN = "https://tienda.eav-labs.com";
 
 const usable = (value: string | null | undefined): value is string =>
   !!value && /^[A-Za-z0-9][A-Za-z0-9_-]{0,200}$/.test(value);
