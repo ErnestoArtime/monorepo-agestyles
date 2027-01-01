@@ -29,6 +29,7 @@ export type Membership = {
 };
 type Invite = {
   id: string;
+  seller_id: string;
   email: string;
   expires_at: string | Date;
   metadata?: Record<string, unknown> | null;

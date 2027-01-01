@@ -118,9 +118,11 @@ export async function listAdminLog(scope: Scope, raw: Record<string, unknown>) {
   const ids = [...new Set(rows.flatMap(({ target_id: id }) => (id ? [id as string] : [])))];
   const { rows: named } = ids.length ? await db.raw(NAMES, { ids }) : { rows: [] as Row[] };
   // The change is told even if the plans cannot be read.
-  const plans = new Map(
+  const plans = new Map<string, string>(
     rows.some(({ detail }) => detail?.plan)
-      ? (await readPlanList(scope).catch(() => [])).map(({ id, name }) => [id, name])
+      ? (await readPlanList(scope).catch(() => [])).map(
+          ({ id, name }) => [id, name] as [string, string],
+        )
       : [],
   );
   const names = new Map(named.map((row) => [row.id as string, row]));
