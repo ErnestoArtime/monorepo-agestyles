@@ -18,6 +18,7 @@ import {
   View,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { Colors } from "../constants/theme";
 import { BrandLockup } from "../components/brand-lockup";
 import { PickupPlace } from "../components/pickup-place";
 import { StoreLink } from "../components/product-extras";
@@ -27,12 +28,16 @@ import { formatPrice } from "../lib/format-price";
 import { OrderReceiptButton } from "../components/order-receipt-button";
 import { useCustomer } from "../context/customer-context";
 import { buyerHref, sdk } from "../config";
+import type { DeviceOrder } from "../lib/device-orders";
+import { deviceOrders } from "../lib/device-orders-store";
+import { orderWhatsAppUrl } from "../components/order-store-actions";
 import { orderSellerNames, orderWhatsAppLinks } from "../lib/order-whatsapp";
 import {
   confirmedOrderNumbers,
   confirmedSummary,
   confirmedStoreCount,
   orderNumbers,
+  restorePurchase,
 } from "../lib/purchase-confirmation";
 import { PAYMENT_STATUS_LABELS } from "../lib/status-labels";
 
@@ -110,7 +115,7 @@ export default function MarketplaceConfirmation() {
     typeof params.groupId === "string" && /^og_[a-z0-9]+$/i.test(params.groupId)
       ? params.groupId
       : undefined;
-  const { color } = useUiTheme();
+  const { color, scheme } = useUiTheme();
   const { top } = useSafeAreaInsets();
   const { customer, loading } = useCustomer();
   const customerId = customer?.id ?? null;
@@ -136,13 +141,45 @@ export default function MarketplaceConfirmation() {
     };
   }, [customerId, groupId, loading]);
 
+  // A guest who reloads: the purchase is no longer in memory, but this device kept it (AG-304).
+  const [kept, setKept] = useState<{ groupId: string; order: DeviceOrder | null } | null>(null);
+  const asksDevice =
+    !loading && !customerId && Boolean(groupId) && !confirmedStoreCount(groupId, null);
+  useEffect(() => {
+    if (!asksDevice || !groupId) return;
+    let current = true;
+    void deviceOrders.list().then((orders) => {
+      if (!current) return;
+      const order = orders.find((entry) => entry.groupId === groupId) ?? null;
+      if (order) restorePurchase(order);
+      setKept({ groupId, order });
+    });
+    return () => {
+      current = false;
+    };
+  }, [asksDevice, groupId]);
+  const restored = !customerId && kept?.groupId === groupId ? kept?.order : null;
+
   const matchingLookup =
     !loading && lookup?.customerId === customerId && lookup?.groupId === groupId ? lookup : null;
   const detail = matchingLookup?.detail;
-  const pending = loading || Boolean(customerId && groupId && !matchingLookup);
+  const pending =
+    loading ||
+    Boolean(customerId && groupId && !matchingLookup) ||
+    (asksDevice && kept?.groupId !== groupId);
   const localStores = loading ? undefined : confirmedStoreCount(groupId, customerId);
   const confirmed = Boolean(localStores || detail);
-  const links = localStores ? orderWhatsAppLinks(groupId) : [];
+  const links = !localStores
+    ? []
+    : restored
+      ? restored.stores.flatMap(({ id, name, number, whatsapp }) => {
+          const url = orderWhatsAppUrl(
+            { sellerId: id, name, number, currency: null, total: null, lines: [] },
+            whatsapp,
+          );
+          return url ? [{ sellerId: id, sellerName: name ?? "la tienda", url }] : [];
+        })
+      : orderWhatsAppLinks(groupId);
   const storeCount = detail?.seller_count || localStores;
   const sellerOrders = detail?.orders ?? [];
   // The number of each store's order is the one its team sees; the group's id means nothing to it.
@@ -150,7 +187,7 @@ export default function MarketplaceConfirmation() {
     ...confirmedOrderNumbers(loading ? undefined : groupId, customerId),
     ...orderNumbers(sellerOrders),
   };
-  const listed = Object.values(numbers);
+  const listed = Object.values(numbers).sort((a, b) => a - b);
   const knownSellers = sellerOrders.filter((order) => order.seller?.name?.trim());
   // Guest and temporarily offline receipts may include verified contacts in memory, but
   // a missing contact never means the store was absent from the order.
@@ -182,7 +219,12 @@ export default function MarketplaceConfirmation() {
   // Not in the account yet: without one, this device and the email are all that is left of it.
   const guest = !loading && !customer && Boolean(localStores);
   const localSellers = localStores
-    ? orderSellerNames(groupId).filter((seller) => !knownSellerIds.has(seller.id))
+    ? (restored
+        ? restored.stores.flatMap(({ id, name }) => (name ? [{ id, name }] : []))
+        : orderSellerNames(groupId)
+      )
+        .filter((seller) => !knownSellerIds.has(seller.id))
+        .sort((a, b) => (numbers[a.id] ?? 0) - (numbers[b.id] ?? 0))
     : [];
 
   const names = new Map([
@@ -192,7 +234,7 @@ export default function MarketplaceConfirmation() {
 
   return (
     // Without a header, the page would go under the phone's clock.
-    <View style={{ flex: 1, paddingTop: top, backgroundColor: color.background }}>
+    <View style={{ flex: 1, paddingTop: top, backgroundColor: Colors[scheme].background }}>
       <ScrollView contentContainerStyle={styles.content}>
         <Stack.Screen options={{ title: "Confirmación del pedido" }} />
         <Card style={styles.card}>
@@ -205,7 +247,7 @@ export default function MarketplaceConfirmation() {
                 <View style={[styles.successMark, { backgroundColor: color.successSoft }]}>
                   <Icon name="check" size={29} color={color.success} />
                 </View>
-                {localStores && groupId ? <Celebration receiptId={groupId} /> : null}
+                {localStores && groupId && !restored ? <Celebration receiptId={groupId} /> : null}
                 <Text accessibilityRole="header" style={[styles.heading, { color: color.text }]}>
                   ¡Pedido confirmado!
                 </Text>
@@ -258,7 +300,9 @@ export default function MarketplaceConfirmation() {
                         </Text>
                       ) : null}
                     </View>
-                    {seller ? <StoreLink seller={seller} label="Ver tienda" fromQuickView /> : null}
+                    {seller ? (
+                      <StoreLink seller={seller} label="Ver tienda" fromQuickView inline />
+                    ) : null}
                   </View>
                 ))}
                 {localSellers.map(({ id, name }) => (
@@ -268,7 +312,7 @@ export default function MarketplaceConfirmation() {
                       {name}
                       {listed.length > 1 && numbers[id] ? ` · Pedido #${numbers[id]}` : ""}
                     </Text>
-                    <StoreLink seller={{ id, name }} label="Ver tienda" fromQuickView />
+                    <StoreLink seller={{ id, name }} label="Ver tienda" fromQuickView inline />
                   </View>
                 ))}
                 {knownSellerIds.size + localSellers.length < (storeCount || 1) ? (
@@ -354,7 +398,7 @@ export default function MarketplaceConfirmation() {
           ) : null}
           <View style={styles.actions}>
             {customer && detail && groupId ? <OrderReceiptButton groupId={groupId} /> : null}
-            {customer || guest ? (
+            {!pending || confirmed ? (
               <Button
                 title="Ver mis pedidos"
                 variant={links.length ? "secondary" : "primary"}

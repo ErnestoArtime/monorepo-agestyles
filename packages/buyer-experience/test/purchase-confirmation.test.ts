@@ -3,7 +3,9 @@ import test from "node:test";
 import {
   confirmedOrderNumbers,
   confirmedStoreCount,
+  confirmedSummary,
   rememberPurchase,
+  restorePurchase,
 } from "../src/lib/purchase-confirmation.ts";
 
 test("only the most recent completed checkout can display a receipt", () => {
@@ -46,4 +48,32 @@ test("each store's order keeps the number its team sees", () => {
   assert.deepEqual(confirmedOrderNumbers("og_numbers"), { sel_a: 12, sel_b: 13 });
   assert.deepEqual(confirmedOrderNumbers("og_other"), {});
   assert.deepEqual(confirmedOrderNumbers("og_numbers", "cus_a"), {});
+});
+
+test("a guest who reloads gets back the purchase this device kept", () => {
+  const store = { name: "Bodega", whatsapp: null };
+  const kept = {
+    groupId: "og_kept",
+    at: "2027-01-01T12:00:00Z",
+    email: "ana@example.test",
+    total: 17,
+    currency: "usd",
+    stores: [
+      { ...store, id: "sel_a", number: 10, pickup: false },
+      { ...store, id: "sel_b", number: 9, pickup: true },
+    ],
+  };
+  restorePurchase(kept);
+  assert.equal(confirmedStoreCount("og_kept"), 2);
+  assert.equal(confirmedStoreCount("og_kept", "cus_a"), undefined);
+  assert.deepEqual(confirmedOrderNumbers("og_kept"), { sel_a: 10, sel_b: 9 });
+  assert.deepEqual(confirmedSummary("og_kept"), {
+    total: 17,
+    currency: "usd",
+    email: "ana@example.test",
+    pickups: ["sel_b"],
+    pickup: false,
+  });
+  restorePurchase({ ...kept, total: null, currency: null });
+  assert.equal(confirmedSummary("og_kept"), undefined);
 });
