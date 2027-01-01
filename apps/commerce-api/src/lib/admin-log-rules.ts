@@ -26,7 +26,7 @@ const ACTIONS: [string, LogArea, string][] = [
   ["POST /admin/agestyles/stores/:id/reject", "stores", "Pidió cambios en la solicitud"],
   ["POST /admin/agestyles/stores/:id/profile", "stores", "Cambió nombre, imagen o dirección"],
   ["POST /admin/agestyles/stores/:id/owner-invite", "stores", "Invitó al propietario"],
-  ["POST /admin/agestyles/announcements", "stores", "Envió un aviso a las tiendas"],
+  ["POST /admin/agestyles/announcements", "stores", "Escribió a las tiendas"],
   ["POST /admin/agestyles/stores/:id/info", "stores", "Cambió la información de la tienda"],
   ["POST /admin/agestyles/stores/:id/payment-details", "stores", "Cambió los datos de cobro"],
   ["POST /admin/agestyles/stores/:id/delete", "stores", "Eliminó la tienda"],
@@ -128,8 +128,35 @@ const DETAILS = [
   "from",
   "method",
   "currency",
+  "audience",
 ];
-const TARGETS = ["seller_id", "order_id", "product_id", "customer_id", "user_id", "plan_id"];
+const TARGETS = [
+  "seller_id",
+  "seller_member_id",
+  "order_id",
+  "product_id",
+  "customer_id",
+  "user_id",
+  "plan_id",
+  // The list whose values are put in order, and the only store a notice goes to.
+  "list",
+  "audience",
+];
+
+/** Plans are told apart by a short name of their own, which a new one takes from its name. */
+function planOf(input: Record<string, unknown>) {
+  const plan = input.plan as { id?: unknown; name?: unknown } | null | undefined;
+  const said = input.plan_id ?? plan?.id ?? plan?.name;
+  return typeof said === "string"
+    ? said
+        .normalize("NFD")
+        .replace(/[\u0300-\u036f]/g, "")
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, "-")
+        .replace(/^-+|-+$/g, "")
+        .slice(0, 40)
+    : "";
+}
 
 export type LogEntry = {
   area: LogArea;
@@ -149,15 +176,17 @@ export function describeWrite(method: string, path: string, body: unknown): LogE
     .replace(/\/$/, "")}`;
   if (["GET", "HEAD", "OPTIONS"].includes(method.toUpperCase()) || SKIPPED.has(action)) return null;
   const input = (body && typeof body === "object" ? body : {}) as Record<string, unknown>;
-  const detail = Object.fromEntries(
-    DETAILS.flatMap((key) => {
+  const plan = action.endsWith("/agestyles/plans") ? planOf(input) : "";
+  const detail = Object.fromEntries([
+    ...DETAILS.flatMap((key) => {
       const value = input[key];
       return typeof value === "boolean" ||
         (typeof value === "string" && /^[a-z][a-z_]{1,30}$/.test(value))
         ? [[key, value]]
         : [];
     }),
-  );
+    ...(plan ? [["plan", plan]] : []),
+  ]);
   const named = TARGETS.map((key) => input[key]).find(
     (value) => typeof value === "string" && ID.test(value),
   ) as string | undefined;
@@ -196,10 +225,16 @@ const CHOICES: Record<string, string> = {
   decide_payment: "decidir un pago",
   register_payment: "registrar un cobro",
   save_billing: "cómo se paga",
+  all: "a todas",
+  open: "a las abiertas",
 };
 
-/** «Moderó una opinión · ocultar». */
-export function logLabel(action: string, detail?: Record<string, unknown> | null) {
+/** «Moderó una opinión · ocultar». `plans` are the names of today; one deleted keeps its own. */
+export function logLabel(
+  action: string,
+  detail?: Record<string, unknown> | null,
+  plans?: ReadonlyMap<string, string>,
+) {
   const label = BY_ACTION.get(action)?.label ?? "Otro cambio";
   const active = detail?.is_active;
   const extra =
@@ -207,6 +242,9 @@ export function logLabel(action: string, detail?: Record<string, unknown> | null
       ? active
         ? "activar"
         : "desactivar"
-      : CHOICES[String(detail?.decision ?? detail?.action ?? detail?.method ?? "")];
-  return extra ? `${label} · ${extra}` : label;
+      : CHOICES[
+          String(detail?.decision ?? detail?.action ?? detail?.method ?? detail?.audience ?? "")
+        ];
+  const plan = detail?.plan ? `«${plans?.get(String(detail.plan)) ?? String(detail.plan)}»` : "";
+  return [label, extra, plan].filter(Boolean).join(" · ");
 }
