@@ -82,8 +82,8 @@ assert.deepEqual(displayNotification({ title: "Pedido listo", body: "Tu pedido e
   title: "Pedido listo",
   body: "Tu pedido está listo.",
 });
-assert.equal(unreadLabel(0), "Notificaciones");
-assert.equal(unreadLabel(3), "Notificaciones, 3 sin leer");
+assert.equal(unreadLabel(0), "Avisos");
+assert.equal(unreadLabel(3), "Avisos, 3 sin leer");
 assert.equal(badgeText(7), "7");
 assert.equal(badgeText(120), "99+");
 

@@ -50,15 +50,19 @@ export function parseName(body: unknown) {
  * Who is asking, once the password has been checked. The token alone is not enough: with a phone
  * left open, anyone could keep the account.
  */
-async function confirmed(req: AuthenticatedMedusaRequest, password: unknown) {
+async function confirmed(
+  req: AuthenticatedMedusaRequest,
+  password: unknown,
+  actor: "member" | "customer" = "member",
+) {
   const expired = new MedusaError(MedusaError.Types.UNAUTHORIZED, "Vuelve a entrar en tu cuenta.");
-  const { actor_id: memberId, auth_identity_id: identityId, actor_type } = req.auth_context ?? {};
-  if (!memberId || !identityId || actor_type !== "member") throw expired;
+  const { actor_id: actorId, auth_identity_id: identityId, actor_type } = req.auth_context ?? {};
+  if (!actorId || !identityId || actor_type !== actor) throw expired;
   if (typeof password !== "string" || !password || password.length > MAX_PASSWORD)
     throw invalid("Escribe tu contraseña actual.");
 
   const cache = req.scope.resolve(Modules.CACHE);
-  const failuresKey = `negocio-password-failures:${identityId}`;
+  const failuresKey = `${actor === "member" ? "negocio" : "tienda"}-password-failures:${identityId}`;
   const failures = (await cache.get<number>(failuresKey)) ?? 0;
   if (failures >= MAX_FAILURES)
     throw new MedusaError(
@@ -71,7 +75,7 @@ async function confirmed(req: AuthenticatedMedusaRequest, password: unknown) {
     relations: ["provider_identities"],
   });
   const provider = identity.provider_identities?.find((row) => row.provider === "emailpass");
-  if (!provider || identity.app_metadata?.member_id !== memberId) throw expired;
+  if (!provider || identity.app_metadata?.[`${actor}_id`] !== actorId) throw expired;
   const checked = await auth.authenticate("emailpass", {
     body: { email: provider.entity_id, password },
   });
@@ -81,20 +85,32 @@ async function confirmed(req: AuthenticatedMedusaRequest, password: unknown) {
     throw invalid("La contraseña actual no es correcta.");
   }
   await cache.invalidate(failuresKey);
-  return { auth, identity, provider, memberId };
+  return { auth, identity, provider, actorId };
 }
 
-/** The closed phones stop receiving the notices of the store too; the one that asks keeps them. */
-async function silenceOthers(req: AuthenticatedMedusaRequest, memberId: string) {
+/** The closed phones stop receiving the notices too; the one that asks keeps them. */
+async function silenceOthers(
+  req: AuthenticatedMedusaRequest,
+  actor: { actor_type: "member" | "customer"; actor_id: string },
+) {
   const keep = (req.body as { device_id?: unknown } | undefined)?.device_id;
   await notifySafely("close other devices", async () => {
     const service = notificationsService(req.scope);
-    const devices = await service.activeDevices({ actor_type: "member", actor_id: memberId });
+    const devices = await service.activeDevices(actor);
     for (const { id } of devices) if (id !== keep) await service.revokeDevice(id);
   });
 }
 
 type Confirmed = Awaited<ReturnType<typeof confirmed>>;
+
+/** Same as with the remembered devices: a login with a second step must take it again. */
+const needsSecondStep = async (auth: AuthModule, identityId: string) =>
+  (
+    await auth.listAuthMfa(
+      { auth_identity_id: identityId, status: "enabled" },
+      { select: ["id"] },
+    )
+  ).length > 0;
 
 /**
  * Ends every session of this login and opens new ones for the device that asked, for each part of
@@ -102,16 +118,12 @@ type Confirmed = Awaited<ReturnType<typeof confirmed>>;
  */
 async function onlyHere(
   req: AuthenticatedMedusaRequest,
-  { auth, identity, provider, memberId }: Confirmed,
+  { auth, identity, provider, actorId }: Confirmed,
 ) {
-  // Same as with the remembered devices: a login with a second step must take it again.
-  const mfa = await auth.listAuthMfa(
-    { auth_identity_id: identity.id, status: "enabled" },
-    { select: ["id"] },
-  );
+  const secondStep = await needsSecondStep(auth, identity.id);
   await cutSessions(req.scope, identity.id);
-  await silenceOthers(req, memberId);
-  if (mfa.length) return {};
+  await silenceOthers(req, { actor_type: "member", actor_id: actorId });
+  if (secondStep) return {};
   const claims = {
     identity: identity.id,
     metadata: identity.app_metadata,
@@ -120,19 +132,26 @@ async function onlyHere(
   const userId = identity.app_metadata?.user_id;
   const admin = typeof userId === "string" && (await administratorExists(req.scope, userId));
   return {
-    member: businessToken(req.scope, { ...claims, actor: "member", id: memberId }),
+    member: businessToken(req.scope, { ...claims, actor: "member", id: actorId }),
     ...(admin ? { user: businessToken(req.scope, { ...claims, actor: "user", id: userId }) } : {}),
   };
 }
 
-export async function changePassword(req: AuthenticatedMedusaRequest) {
+/** Checks both passwords and saves the new one. */
+async function savePassword(req: AuthenticatedMedusaRequest, actor: "member" | "customer") {
   const { current_password, new_password } = (req.body ?? {}) as Record<string, unknown>;
   if (typeof new_password !== "string" || new_password.length < MIN_PASSWORD)
     throw invalid(`La contraseña nueva debe tener al menos ${MIN_PASSWORD} caracteres.`);
   if (new_password.length > MAX_PASSWORD) throw invalid("La contraseña nueva es demasiado larga.");
   if (new_password === current_password)
     throw invalid("La contraseña nueva es igual que la actual.");
-  const person = await confirmed(req, current_password);
+  const person = await confirmed(req, current_password, actor);
+  // In the Tienda, closing the sessions of Negocio from here would leave a store without its till.
+  if (actor === "customer" && worksInNegocio(person.identity))
+    throw new MedusaError(
+      MedusaError.Types.NOT_ALLOWED,
+      "Con esta cuenta también entras en Negocio. Cambia la contraseña allí, en «Mi cuenta», o con «¿Olvidaste tu contraseña?».",
+    );
   const { success } = await person.auth.updateProvider("emailpass", {
     entity_id: person.provider.entity_id,
     password: new_password,
@@ -142,7 +161,35 @@ export async function changePassword(req: AuthenticatedMedusaRequest) {
       MedusaError.Types.UNEXPECTED_STATE,
       "No se pudo cambiar la contraseña. Sigue valiendo la de antes.",
     );
-  return onlyHere(req, person);
+  return person;
+}
+
+const worksInNegocio = ({ app_metadata }: Identity) =>
+  Boolean(app_metadata?.member_id || app_metadata?.user_id);
+
+export async function changePassword(req: AuthenticatedMedusaRequest) {
+  return onlyHere(req, await savePassword(req, "member"));
+}
+
+/**
+ * The buyer's own password, from the account of the Tienda (AG-304). Every other session ends; the
+ * device that asked goes on with the token it gets back (none if the login has a second step).
+ */
+export async function changeBuyerPassword(req: AuthenticatedMedusaRequest) {
+  const { auth, identity, provider, actorId } = await savePassword(req, "customer");
+  const secondStep = await needsSecondStep(auth, identity.id);
+  await cutSessions(req.scope, identity.id, "tienda");
+  await silenceOthers(req, { actor_type: "customer", actor_id: actorId });
+  if (secondStep) return {};
+  return {
+    token: businessToken(req.scope, {
+      actor: "customer",
+      id: actorId,
+      identity: identity.id,
+      metadata: identity.app_metadata,
+      user: provider.user_metadata,
+    }),
+  };
 }
 
 export async function closeOtherSessions(req: AuthenticatedMedusaRequest) {

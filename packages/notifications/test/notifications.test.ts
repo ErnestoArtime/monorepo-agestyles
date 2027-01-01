@@ -47,6 +47,14 @@ assert.equal(
   renderNotification("order_dispatched", {}).body,
   "Tu pedido de la tienda va en camino.",
 );
+// The number tells one order of the buyer from another (AG-304).
+assert.equal(
+  renderNotification("order_dispatched", { store: "Tienda Sol", number: 23 }).body,
+  "Tu pedido #23 de Tienda Sol va en camino.",
+);
+assert.match(renderNotification("order_placed", { numbers: "#9 y #10" }).body, /compra: #9 y #10\./);
+assert.match(renderNotification("order_placed", {}).body, /^Hemos recibido tu pedido\./);
+assert.match(renderNotification("payment_rejected", { number: 7 }).body, /de tu pedido #7\./);
 assert.deepEqual(renderNotification("order_delivered", { order_id: "order_9" }).target, {
   screen: "order",
   params: { id: "order_9" },

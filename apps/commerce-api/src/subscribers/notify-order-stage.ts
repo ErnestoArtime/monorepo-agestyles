@@ -3,11 +3,9 @@ import type { EventCode } from "@agestyles/notifications";
 import {
   AGESTYLES_EVENTS,
   notifyCustomer,
-  orderCustomerId,
-  orderSellerId,
-  sellerName,
   withNotificationRetries,
 } from "../lib/notifications";
+import { orderNotice } from "../lib/order-notice";
 import { customerTracking } from "../lib/order-tracking";
 
 const STAGES: Record<string, EventCode> = {
@@ -34,9 +32,8 @@ type StageEvent = {
 async function notifyOrderStage({ event, container }: SubscriberArgs<StageEvent>) {
   const code = STAGES[event.data.action];
   if (!code) return;
-  const customerId = await orderCustomerId(container, event.data.order_id);
+  const { customerId, params } = await orderNotice(container, event.data.order_id);
   if (!customerId) return;
-  const sellerId = await orderSellerId(container, event.data.order_id);
   // An order may arrive in several parcels: only when it is complete does the notice invite to
   // review it, and then it is keyed by the order, so there is never a second invitation (AG-224).
   const [order] =
@@ -48,8 +45,7 @@ async function notifyOrderStage({ event, container }: SubscriberArgs<StageEvent>
     event_code: code,
     customer_id: customerId,
     params: {
-      store: sellerId ? await sellerName(container, sellerId) : null,
-      order_id: event.data.order_id,
+      ...params,
       ...(complete ? { review: 1 } : {}),
       stage: event.data.to,
     },
