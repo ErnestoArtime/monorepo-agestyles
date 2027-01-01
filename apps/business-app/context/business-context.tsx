@@ -90,7 +90,8 @@ type BusinessContextValue = {
    * when this phone could not be remembered again.
    */
   closeOthers: (currentPassword: string, newPassword?: string) => Promise<boolean>;
-  selectSeller: (seller: Seller) => Promise<void>;
+  /** The membership in the store it opens, or nothing when another choice took its place. */
+  selectSeller: (seller: Seller) => Promise<Member | undefined>;
   /**
    * After «Gestionar esta tienda» (AG-253): opens it with the session the administration gave.
    * False when it cannot be opened now, because it is suspended.
@@ -120,6 +121,11 @@ type BusinessContextValue = {
 
 const baseUrl = process.env.EXPO_PUBLIC_MEDUSA_URL || "http://127.0.0.1:19081";
 const publishableKey = process.env.EXPO_PUBLIC_MEDUSA_PUBLISHABLE_API_KEY || "";
+/** Why a session the server refused is over: it says when another device closed it (AG-304). */
+const sessionOver = (cause: unknown) =>
+  /otro dispositivo/i.test((cause as Error)?.message ?? "")
+    ? "Tu sesión se cerró desde otro dispositivo. Vuelve a entrar."
+    : "Tu sesión ha caducado. Vuelve a entrar.";
 /** Last store opened, so a reload or a shared link reopens it (AG-41). */
 const SELECTED_SELLER_KEY = "agestyles.business.selected-seller";
 const storage = actorStorage("member");
@@ -206,6 +212,10 @@ export function BusinessProvider({ children }: { children: React.ReactNode }) {
   }, [seller]);
   const { admin, adminUnreachable, loginAdmin, logoutAdmin, refreshAdmin } = useAdmin();
   const toast = useToast();
+  const adminOpen = useRef(false);
+  useEffect(() => {
+    adminOpen.current = Boolean(admin);
+  }, [admin]);
 
   /** Closes the store session only if the server rejects it: not every 401 means that. */
   const closeIfRejected = useCallback(async () => {
@@ -218,7 +228,9 @@ export function BusinessProvider({ children }: { children: React.ReactNode }) {
       setSeller(null);
       setMember(null);
       setSellers([]);
-      toast.show("Tu sesión ha caducado. Vuelve a entrar.", "info");
+      // The entry writes it; an administrator stays inside without going through it.
+      setError(sessionOver(cause));
+      if (adminOpen.current) toast.show(sessionOver(cause), "info");
     }
   }, [toast]);
 
@@ -419,6 +431,7 @@ export function BusinessProvider({ children }: { children: React.ReactNode }) {
             seller: choice,
             member: { id, is_owner, role_id, permissions, member: { id: membership.member?.id } },
           } satisfies OfflineSession);
+          return membership;
         } catch (cause) {
           if (!current()) return;
           // Without connection the store that was open stays, to keep selling (AG-226).
@@ -499,6 +512,7 @@ export function BusinessProvider({ children }: { children: React.ReactNode }) {
     setSeller(null);
     setMember(null);
     setSellers([]);
+    setError("");
     setSessionUnreachable(false);
     // Still ready: there is no session to read any more, and the sign-in waits for this (AG-202).
     setReady(true);
@@ -653,6 +667,7 @@ export function BusinessProvider({ children }: { children: React.ReactNode }) {
       await forgetOffline();
       setSeller(null);
       setMember(null);
+      setError(sessionOver(cause));
       setSessionUnreachable(false);
       return true;
     }

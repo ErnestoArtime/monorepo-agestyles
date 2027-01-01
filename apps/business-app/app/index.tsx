@@ -69,7 +69,7 @@ export default function EntryScreen() {
   }, [admin, loading, ready, seller, sellers, router]);
 
   async function onLogin() {
-    // The answer is written under the button, where the keyboard is.
+    // The answer is written over the button, next to the fields.
     if (loading) return;
     Keyboard.dismiss();
     setLocalError("");
@@ -167,6 +167,12 @@ export default function EntryScreen() {
       </AuthFrame>
     );
 
+  const problem =
+    localError || error ? (
+      <Text accessibilityRole="alert" style={styles.error}>
+        {localError || error}
+      </Text>
+    ) : null;
   return (
     <AuthFrame>
       <Text style={styles.title}>{sellers.length ? "Elige una tienda" : "Gestiona tu tienda"}</Text>
@@ -319,6 +325,7 @@ export default function EntryScreen() {
               ) : null}
             </View>
           ) : null}
+          {problem}
           <Pressable
             onPress={() => void onLogin()}
             disabled={loading || !email || !password}
@@ -357,11 +364,7 @@ export default function EntryScreen() {
           ) : null}
         </View>
       )}
-      {error || localError ? (
-        <Text accessibilityRole="alert" style={styles.error}>
-          {localError || error}
-        </Text>
-      ) : null}
+      {sellers.length > 0 ? problem : null}
       {sellers.length > 0 ? (
         <Button title="Cerrar sesión" variant="secondary" onPress={() => void logout()} />
       ) : null}
@@ -464,7 +467,7 @@ const createStyles = (theme: ReturnType<typeof useBusinessTheme>, tracking: numb
       letterSpacing: tracking,
       fontSize: 14,
       lineHeight: 20,
-      marginTop: 15,
+      marginTop: 8,
     },
     note: {
       flexDirection: "row",
