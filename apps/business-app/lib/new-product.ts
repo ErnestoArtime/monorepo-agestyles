@@ -64,23 +64,46 @@ export function saleRows(form: VariantForm, onlyTitle: string) {
   });
 }
 
-/** What has to be corrected before creating it, or null. The price itself may wait. */
-export function variantsProblem(form: VariantForm): string | null {
+/** Where a mistake is: the price of all (`price:`), one variant's (`stock:M / Azul`) or the lists. */
+export type VariantIssue = { field: string; message: string };
+export const saleField = (kind: "price" | "stock", title: string) => `${kind}:${title}`;
+
+/** What has to be corrected before creating it, in the order of the form. The price may wait. */
+export function variantIssues(form: VariantForm): VariantIssue[] {
   const all = combinations(form);
   const kept = keptVariants(form);
-  if (all.length && !kept.length) return "Deja al menos una talla o un color.";
+  if (all.length && !kept.length)
+    return [{ field: "", message: "Deja al menos una talla o un color." }];
   if (kept.length > MAX_NEW_VARIANTS)
-    return `Son ${kept.length} variantes y el máximo es ${MAX_NEW_VARIANTS}. Quita tallas o colores.`;
-  const bare = (all.length ? kept : [{ title: ONLY }]).find(
-    ({ title }) => form.sales[title]?.stock.trim() && !priceOf(form, title).trim(),
-  );
-  if (bare)
-    return bare.title
-      ? `Escribe también el precio de «${bare.title}».`
-      : "Escribe también el precio.";
-  return saleProblem(
-    saleRows(form, "Única").map(({ title, ...row }) => ({ variant_id: title, ...row })),
-  );
+    return [
+      {
+        field: "",
+        message: `Son ${kept.length} variantes y el máximo es ${MAX_NEW_VARIANTS}. Quita tallas o colores.`,
+      },
+    ];
+  const issues = new Map<string, string>();
+  const note = (field: string, message: string | null) => {
+    if (message && !issues.has(field)) issues.set(field, message);
+  };
+  for (const { title } of all.length ? kept : [{ title: ONLY }]) {
+    const price = priceOf(form, title).trim();
+    const stock = form.sales[title]?.stock.trim() ?? "";
+    // With one price for all, its mistakes belong to that one field.
+    const shared = title === ONLY || form.samePrice;
+    const field = saleField("price", shared ? ONLY : title);
+    if (price) note(field, saleProblem([{ variant_id: title, price: toNumber(price) }]));
+    else if (stock)
+      note(
+        field,
+        title ? `Escribe también el precio de «${title}».` : "Escribe también el precio.",
+      );
+    if (stock)
+      note(
+        saleField("stock", title),
+        saleProblem([{ variant_id: title, price: 1, stock: toNumber(stock) }]),
+      );
+  }
+  return [...issues].map(([field, message]) => ({ field, message }));
 }
 
 const skuPart = (text: string) =>

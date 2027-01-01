@@ -197,6 +197,8 @@ export function SpecificationFields({
   onChange,
   editable = true,
   suggested = [],
+  errors = {},
+  fieldRef,
 }: {
   fields: SpecField[];
   values: Record<string, string>;
@@ -204,6 +206,10 @@ export function SpecificationFields({
   editable?: boolean;
   /** Keys filled by the AI and not yet touched by the seller (AG-127). */
   suggested?: string[];
+  /** What is wrong with each one, by its key. */
+  errors?: Record<string, string>;
+  /** To take the focus to the one that has to be corrected. */
+  fieldRef?: (key: string, node: View | TextInput | null) => void;
 }) {
   const theme = useBusinessTheme();
   const styles = createStyles(theme);
@@ -214,7 +220,13 @@ export function SpecificationFields({
         const label = `${field.key}${unit}${field.required ? " *" : ""}`;
         const value = values[field.key] ?? "";
         return (
-          <View key={field.key} style={styles.field}>
+          <View
+            key={field.key}
+            ref={(node) => {
+              if (!["text", "number"].includes(field.type)) fieldRef?.(field.key, node);
+            }}
+            style={styles.field}
+          >
             <Text style={styles.label}>
               {label}
               {suggested.includes(field.key) ? (
@@ -259,15 +271,22 @@ export function SpecificationFields({
               />
             ) : (
               <TextInput
+                ref={(node) => fieldRef?.(field.key, node)}
                 value={value}
                 onChangeText={(text) => onChange(field.key, text)}
                 editable={editable}
                 keyboardType={field.type === "number" ? "decimal-pad" : "default"}
                 accessibilityLabel={field.key}
                 placeholderTextColor={theme.placeholderText}
-                style={styles.input}
+                aria-invalid={!!errors[field.key]}
+                style={[styles.input, !!errors[field.key] && { borderColor: theme.error }]}
               />
             )}
+            {errors[field.key] ? (
+              <Text accessibilityRole="alert" style={styles.error}>
+                {errors[field.key]}
+              </Text>
+            ) : null}
           </View>
         );
       })}
@@ -293,4 +312,5 @@ const createStyles = (theme: ReturnType<typeof useBusinessTheme>) =>
     label: { color: theme.text, fontSize: 14, fontWeight: "600" },
     suggested: { color: theme.muted, fontSize: 13, fontWeight: "400" },
     input: theme.field,
+    error: { color: theme.error, fontSize: 13, lineHeight: 18 },
   });
