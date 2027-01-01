@@ -4116,3 +4116,14 @@ Tras la reserva b051b36, se probó el flujo de alta en copia aislada y se ejecut
 ### AG-300 · Corrección del tercer artículo
 
 El usuario confirmó que AS-E27-002 corresponde al ATS GEYA G2R-63, no al GPS6-VAK. Tras 75df2ac se probó en copia aislada y se ejecutó mediante medusa exec la corrección del mismo borrador con los datos de la caja, portada de estudio generada y cuatro imágenes originales. Se comprobó el estado draft y el orden de galería. Las cinco consultas HTTPS con curl devolvieron 200 image/webp. Sin publicación ni cambios de precio o inventario.
+
+## 1 ene 2027 · Claude · AG-299 y AG-301 · Revisión de escritorio y fallos graves
+
+- **Revisión** · Seis informes sobre una copia de producción sin red, con las webs publicadas ese día: `~/.local/share/agestyles-deploy/ag299/informes/1..6/INFORME.md`. Guiones reutilizables en la misma carpeta (`web.cjs`, `montar.sh`). Laboratorio retirado.
+- **Panel lateral de Negocio** · `ManagementPanel` usaba `showModal()`, y las hojas y preguntas que abría se pintaban detrás, sin poder pulsarse. Ahora `PanelLayer` (solo web) lo pone al final de la página por debajo de los `Modal`, con la página inerte, el foco dentro y Escape. Afectaba a pedidos, inventario y casi toda Administración.
+- **Enlaces externos en Negocio web** · `var open` en `public/index.html` pisaba `window.open`.
+- **«Atrás» en la web de Tienda** · Pestañas con `backBehavior="fullHistory"`, y las categorías, banners y tiendas abren una página nueva en el navegador. Con los filtros abiertos se queda en la misma. En la app no cambia.
+- **Mi cuenta** · Los campos se montan con la persona ya cargada; antes, tras recargar, guardar el nombre borraba los apellidos.
+- **Administración** · «Mi tienda» aparece para quien entró por Administración y tiene tiendas; una tienda sin plan no preselecciona Gratis; deshacer una etapa no se lee como pedido cancelado.
+- **Textos legales** · Fuera las notas internas de Términos y Privacidad. Faltan el responsable, su domicilio y la política de devoluciones: los da Ernesto.
+- Sin desplegar. Pendiente Android físico y revisión cruzada.
