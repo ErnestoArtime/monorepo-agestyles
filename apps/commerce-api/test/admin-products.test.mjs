@@ -39,7 +39,8 @@ registerHooks({
     return next(name, context);
   },
 });
-const { parseProductQuery, saleByProduct, visibilityStep } = await import("../src/lib/admin-products-rules.ts");
+const { parseProductQuery, saleByProduct, visibilityStep } =
+  await import("../src/lib/admin-products-rules.ts");
 const { assertNotWithdrawn, readWithdrawal } = await import("../src/lib/product-withdrawal.ts");
 const { changeAdminVisibility, editAdminProduct } = await import("../src/lib/admin-products.ts");
 const { moveCategoryProducts } = await import("../src/lib/category-move.ts");

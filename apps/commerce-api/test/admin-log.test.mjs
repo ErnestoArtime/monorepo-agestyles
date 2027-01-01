@@ -43,7 +43,10 @@ test("reading is not a change, and an unknown route is recorded too", () => {
 test("a change says which plan, store or list it was about, and nobody's email", () => {
   const plans = (body) => describeWrite("POST", "/admin/agestyles/plans", body);
   const given = plans({ action: "assign", seller_id: "sel_1", plan_id: "negocio", note: "Ana" });
-  assert.deepEqual([given.target_id, given.detail], ["sel_1", { action: "assign", plan: "negocio" }]);
+  assert.deepEqual(
+    [given.target_id, given.detail],
+    ["sel_1", { action: "assign", plan: "negocio" }],
+  );
   assert.equal(
     logLabel(given.action, given.detail, new Map([["negocio", "Negocio"]])),
     "Cambió los planes · plan de una tienda · «Negocio»",
@@ -55,7 +58,10 @@ test("a change says which plan, store or list it was about, and nobody's email",
   const notice = (audience) =>
     describeWrite("POST", "/admin/agestyles/announcements", { audience, title: "Hola" });
   assert.equal(notice("sel_1AB").target_id, "sel_1AB");
-  assert.equal(logLabel(notice("all").action, notice("all").detail), "Escribió a las tiendas · a todas");
+  assert.equal(
+    logLabel(notice("all").action, notice("all").detail),
+    "Escribió a las tiendas · a todas",
+  );
   const role = describeWrite("POST", "/admin/agestyles/people", {
     action: "change_role",
     email: "ana@correo.cu",
