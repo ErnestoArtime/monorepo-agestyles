@@ -1,4 +1,4 @@
-import { money, shortDate } from "./admin";
+import { money, ORDER_STATUS, shortDate } from "./admin";
 
 export const CUSTOMERS = "/vendor/agestyles/customers";
 
@@ -56,6 +56,9 @@ export type CustomerDetail = {
     id: string;
     display_id: number | null;
     status: string;
+    /** As Pedidos says it; absent in an older API (AG-304). */
+    stage?: string;
+    payment?: string;
     created_at: string;
     currency_code: string;
     total: number;
@@ -70,6 +73,31 @@ export type CustomerDetail = {
     title: string;
   }[];
 };
+
+const ORDER_STAGE: Record<string, string> = {
+  pending: "Sin preparar",
+  preparing: "En preparación",
+  ready: "Listo",
+  dispatched: "Despachado",
+  partial: "Entrega parcial",
+  delivered: "Entregado",
+  canceled: "Cancelado",
+};
+const ORDER_PAYMENT: Record<string, string> = {
+  due: "Por cobrar",
+  review: "Comprobante por revisar",
+  rejected: "Comprobante rechazado",
+  paid: "Cobrado",
+};
+/** «Entregado · Cobrado». The order's own status stays «pending» all its life (AG-304). */
+export const customerOrderStatus = (order: CustomerDetail["orders"][number]) =>
+  (order.stage
+    ? [ORDER_STAGE[order.stage], ORDER_PAYMENT[order.payment ?? ""]]
+    : // «pending» alone would say less than nothing.
+      [order.status === "pending" ? "" : ORDER_STATUS[order.status]]
+  )
+    .filter(Boolean)
+    .join(" · ");
 
 export const customerName = ({ name }: StoreCustomer) => name || "Comprador sin nombre";
 

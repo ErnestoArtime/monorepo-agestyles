@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
+  cancelObstacle,
   canCancelOrder,
   deliveryLines,
   orderDeliveryStatus,
@@ -124,6 +125,24 @@ test("only unpaid orders without dispatch or open proofs offer cancellation", ()
     assert.equal(canCancelOrder({ ...pending, ...change }), false);
   assert.equal(orderPaymentStatus("authorized", undefined, "canceled").label, "Cancelado");
   assert.equal(orderPaymentStatus("refunded", undefined, "canceled").label, "Reembolsado");
+});
+
+test("an order that left asks to go back a stage before canceling, as the server does (AG-304)", () => {
+  const fulfilled = (timestamps) => ({
+    ...order,
+    fulfillment_status: "fulfilled",
+    fulfillments: [shipment("first", "one", 3, timestamps)],
+  });
+  const ready = fulfilled({ packed_at: delivered });
+  const sent = fulfilled({ packed_at: delivered, shipped_at: delivered });
+  assert.deepEqual([canCancelOrder(ready), cancelObstacle(ready)], [true, null]);
+  assert.deepEqual([canCancelOrder(sent), cancelObstacle(sent)], [false, "sent"]);
+  assert.equal(cancelObstacle({ ...sent, proof: "verified" }), "paid");
+  assert.equal(cancelObstacle({ ...sent, proof: "pending" }), "proof");
+  assert.equal(cancelObstacle(fulfilled({ shipped_at: delivered, delivered_at: delivered })), null);
+  assert.equal(cancelObstacle({ ...sent, status: "canceled" }), null);
+  const till = { ...order, metadata: { pos_payment_method: "cash" } };
+  assert.equal(canCancelOrder({ ...till, fulfillment_status: "not_fulfilled" }), false);
 });
 
 test("going back a stage leaves the order to be prepared, not canceled", () => {

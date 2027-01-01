@@ -4,7 +4,7 @@ import { Button, StatusBadge, useToast } from "@agestyles/ui-native";
 import { Linking, StyleSheet, Text, View } from "react-native";
 import { Image } from "expo-image";
 import { useBusinessTheme } from "../hooks/use-business-theme";
-import { money, shortDate } from "../lib/admin";
+import { dateTime, money, shortDate } from "../lib/admin";
 import {
   cancellation,
   collectionLabel,
@@ -244,6 +244,21 @@ export function OrderDetails({
           </View>
         ) : null}
       </Section>
+      {order.agent ? (
+        <Section title="Gestor de venta">
+          <Row
+            title={order.agent.name}
+            detail={
+              {
+                pending: "Su comisión cuenta cuando se cobre el pedido",
+                paid: "Comisión ya sumada a su saldo",
+                reversed: "Comisión anulada",
+              }[order.agent.status]
+            }
+            trailing={money(order.agent.commission, order.currency_code)}
+          />
+        </Section>
+      ) : null}
       {children}
       {events.length ? (
         <Section title="Seguimiento de entrega">
@@ -251,7 +266,7 @@ export function OrderDetails({
             <Row
               key={`${id}-${label}`}
               title={label}
-              detail={pickup ? shortDate(date) : `Envío ${index + 1} · ${shortDate(date)}`}
+              detail={pickup ? dateTime(date) : `Envío ${index + 1} · ${dateTime(date)}`}
             />
           ))}
         </Section>

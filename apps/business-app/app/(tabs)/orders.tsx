@@ -13,7 +13,12 @@ import { deliverCsv } from "../../lib/inventory-movements";
 import { isNetworkError } from "../../lib/network";
 import { readOrdersCopy, saveOrdersCopy } from "../../lib/offline-store";
 import { managesStore } from "../../lib/sections";
-import { ManualOrders } from "../../components/manual-orders";
+import {
+  ManualOrders,
+  NewManualOrderButton,
+  useManualOrders,
+} from "../../components/manual-orders";
+import { COMMISSIONS, type AgentSale } from "../../lib/commissions";
 import { apiMessage, explainError } from "@agestyles/api-client/error-cause";
 import { money, shortDate } from "../../lib/admin";
 import { ManagementPager, ManagementPanel } from "../../components/management-list";
@@ -32,11 +37,13 @@ import { useResponsive } from "../../hooks/use-responsive";
 import {
   agreedCup,
   amountDue,
+  cancelObstacle,
   canCancelOrder,
   currentStage,
   deliveryLines,
   isPickup,
   needsCollection,
+  orderDeliveryStatus,
   orderTitle,
   ORDER_DETAIL_FIELDS,
   type BusinessOrder as Order,
@@ -95,11 +102,9 @@ export default function OrdersScreen() {
   const [locationId, setLocationId] = useState("");
   const canFulfill = hasPermission(member, "orders", "edit");
   const canOperate = canFulfill && !detailStale && selectedOrder?.status !== "canceled";
-  const canCancel =
-    canOperate &&
-    hasPermission(member, "orders", "manage") &&
-    selectedOrder &&
-    canCancelOrder(selectedOrder);
+  const mayCancel = canOperate && hasPermission(member, "orders", "manage");
+  const canCancel = mayCancel && selectedOrder && canCancelOrder(selectedOrder);
+  const obstacle = mayCancel && selectedOrder ? cancelObstacle(selectedOrder) : null;
   const [collecting, setCollecting] = useState(false);
   const [savingCollection, setSavingCollection] = useState(false);
   const [method, setMethod] = useState<"cash" | "transfer" | "other">("cash");
@@ -112,6 +117,11 @@ export default function OrdersScreen() {
   const memberId = member?.member?.id;
   const lastCopy = useRef({ at: 0, open: "" });
   const filtering = JSON.stringify(filters) !== JSON.stringify(NO_FILTERS);
+
+  const manual = useManualOrders({
+    query: useMemo(() => filtersQuery(filters), [filters]),
+    refreshing: loading,
+  });
 
   const changeFilters = useCallback((change: Partial<OrderFilters>) => {
     setFilters((current) => ({ ...current, ...change }));
@@ -259,7 +269,24 @@ export default function OrdersScreen() {
       `/vendor/orders/${id}?fields=${ORDER_DETAIL_FIELDS}`,
     );
     if (!detail.order) throw new Error("Pedido no disponible");
-    return (await withProofs([detail.order]))[0];
+    const [[order], agent] = await Promise.all([withProofs([detail.order]), fetchAgent(id)]);
+    return { ...order, agent };
+  }
+
+  /** The server answers only to who may see the sale; for the rest nothing is said (AG-304). */
+  async function fetchAgent(id: string): Promise<Order["agent"]> {
+    const sales = await request<{ agent_sales: (AgentSale & { agent_name?: string })[] }>(
+      `${COMMISSIONS.sales}?order_id=${encodeURIComponent(id)}&limit=1`,
+    ).catch(() => null);
+    // An API that does not know this filter answers with any sale.
+    const sale = sales?.agent_sales.find(({ order_id }) => order_id === id);
+    return sale?.agent_name
+      ? {
+          name: sale.agent_name,
+          status: sale.status,
+          commission: sale.lines.reduce((sum, line) => sum + Number(line.commission ?? 0), 0),
+        }
+      : undefined;
   }
 
   async function openOrder(order: Order) {
@@ -354,7 +381,9 @@ export default function OrdersScreen() {
       void: [
         `/vendor/agestyles/orders/${order.id}/void-payment`,
         { reason, payment_id: order.payment?.id },
-        "Cobro anulado. El pedido vuelve a estar por cobrar y ya se puede cancelar.",
+        currentStage(order)?.from === "dispatched"
+          ? "Cobro anulado. El pedido vuelve a estar por cobrar. Para cancelarlo, vuelve antes a la etapa anterior."
+          : "Cobro anulado. El pedido vuelve a estar por cobrar.",
       ] as const,
     }[asking];
     setCanceling(true);
@@ -594,20 +623,21 @@ export default function OrdersScreen() {
   const paid = selectedOrder?.proof === "verified";
   const canVoid = Boolean(canOperate && paid && (managesStore(member) || admin));
 
+  // With only manual ones they can be searched too.
+  const searching = items.length > 0 || filtering || !!manual.page?.count;
+  const addManual = manual.canAdd ? <NewManualOrderButton /> : null;
+
   return (
     <OperationList
       title="Pedidos"
       subtitle="Busca un pedido, prepáralo, entrégalo y registra su cobro."
       loading={loading}
       error={selectedOrder ? "" : error}
-      scope={!items.length && seller ? "Tienda · " + seller.name : undefined}
+      scope={!items.length && !filtering && seller ? "Tienda · " + seller.name : undefined}
       empty="Aún no hay pedidos en línea."
       isEmpty={!items.length && !filtering}
       onRefresh={() => void load()}
     >
-      {sellerId && !filtering && (
-        <ManualOrders key={sellerId} onRetry={load} refreshing={loading} />
-      )}
       {notice && !selectedOrder ? (
         <Text accessibilityRole="alert" style={styles.notice}>
           {notice}
@@ -620,8 +650,9 @@ export default function OrdersScreen() {
           {new Date(copyDate).toLocaleTimeString("es-ES", { hour: "2-digit", minute: "2-digit" })}.
           Puedes consultarlos, pero no cambiarlos.
         </Text>
-      ) : items.length || filtering ? (
+      ) : searching ? (
         <OrderFilterBar
+          action={addManual}
           store={seller?.name}
           text={text}
           onText={setText}
@@ -632,6 +663,14 @@ export default function OrdersScreen() {
           exporting={exporting}
         />
       ) : null}
+      {(copyDate || !searching) && addManual ? (
+        <View style={styles.filters}>{addManual}</View>
+      ) : null}
+      <ManualOrders
+        orders={manual}
+        opened={!!filters.q || !items.length}
+        onRetry={() => void load()}
+      />
       {items.length || filtering ? (
         <Section first plain title={`Pedidos · ${count}`}>
           <OrderDirectory
@@ -643,7 +682,11 @@ export default function OrdersScreen() {
           />
           {!items.length && !loading ? (
             <View style={styles.filters}>
-              <Text style={styles.muted}>Ningún pedido coincide con lo que buscas.</Text>
+              <Text style={styles.muted}>
+                {manual.page?.count
+                  ? "Ningún pedido en línea coincide con lo que buscas."
+                  : "Ningún pedido coincide con lo que buscas."}
+              </Text>
               <Button
                 title="Ver todos los pedidos"
                 variant="secondary"
@@ -727,8 +770,11 @@ export default function OrdersScreen() {
                 {error}
               </Text>
             ) : null}
-            {selectedOrder.status !== "canceled" ? (
-              <Section title="Artículos por preparar">
+            {selectedOrder.status !== "canceled" &&
+            (orderDeliveryStatus(selectedOrder).stage !== "delivered" || canStepBack) ? (
+              <Section
+                title={outstanding.length ? "Artículos por preparar" : "Etapa de la entrega"}
+              >
                 {outstanding.length ? (
                   outstanding.map((item) => (
                     <Row
@@ -743,7 +789,9 @@ export default function OrdersScreen() {
                   ))
                 ) : (
                   <Text style={styles.muted}>
-                    Todos los artículos de este pedido ya tienen preparación registrada.
+                    {orderDeliveryStatus(selectedOrder).stage === "delivered"
+                      ? "Todos los artículos se han entregado."
+                      : "Todos los artículos de este pedido ya están preparados o en camino."}
                   </Text>
                 )}
                 {canOperate &&
@@ -870,14 +918,16 @@ export default function OrdersScreen() {
                   />
                 </View>
               </Section>
-            ) : canOperate && (paid || proofWaiting) && stage?.from !== "delivered" ? (
+            ) : obstacle ? (
               <Section title="Cancelar pedido">
                 <Text style={styles.muted}>
-                  {proofWaiting
+                  {obstacle === "proof"
                     ? "Hay un comprobante sin revisar. Recházalo antes de cancelar."
-                    : canVoid
-                      ? "Este pedido está cobrado. Para cancelarlo, anula antes el cobro y devuelve el dinero al cliente."
-                      : "Este pedido está cobrado. Quien lleva la tienda puede anular el cobro y después cancelarlo."}
+                    : obstacle === "sent"
+                      ? `El pedido ya ${pickup ? "está listo para recoger" : "salió de la tienda"}. Para cancelarlo, pulsa antes «Volver a la etapa anterior».`
+                      : canVoid
+                        ? "Este pedido está cobrado. Para cancelarlo, anula antes el cobro y devuelve el dinero al cliente."
+                        : "Este pedido está cobrado. Quien lleva la tienda puede anular el cobro y después cancelarlo."}
                 </Text>
               </Section>
             ) : null}
@@ -945,7 +995,7 @@ const createStyles = (theme: ReturnType<typeof useBusinessTheme>) =>
     locationSelected: { borderColor: theme.action, backgroundColor: theme.selectedSurface },
     locationText: { color: theme.text, fontSize: 14, flex: 1 },
     notice: { color: theme.successText, fontSize: 14, lineHeight: 20, marginBottom: 12 },
-    filters: { marginBottom: 12 },
+    filters: { marginBottom: 14, alignItems: "stretch" },
     footer: { flexDirection: "row", gap: 10 },
     grow: { flex: 1 },
     collect: { gap: 14 },

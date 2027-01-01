@@ -50,17 +50,30 @@ export function personName(person: {
 }
 
 export function money(amount: number | string | null | undefined, currency?: string | null) {
+  const value = Number(amount ?? 0);
+  const code = (currency || "usd").toUpperCase();
   return new Intl.NumberFormat("es-ES", {
     style: "currency",
-    currency: (currency || "usd").toUpperCase(),
+    currency: code,
     currencyDisplay: "code",
-  }).format(Number(amount ?? 0));
+    // Pesos are charged whole: «16.490 CUP» (AG-304).
+    ...(code === "CUP" && Number.isInteger(value)
+      ? { minimumFractionDigits: 0, maximumFractionDigits: 0, useGrouping: true }
+      : {}),
+  }).format(value);
 }
 
 export function shortDate(value?: string | null) {
   return value
     ? new Intl.DateTimeFormat("es-ES", { dateStyle: "medium" }).format(new Date(value))
     : "";
+}
+
+/** «1 ene 2027, 15:04»: two steps of the same day can be told apart (AG-304). */
+export function dateTime(value: string) {
+  return new Intl.DateTimeFormat("es-ES", { dateStyle: "medium", timeStyle: "short" }).format(
+    new Date(value),
+  );
 }
 
 /** API errors in Spanish; the server's own text is not shown to the administrator. */
