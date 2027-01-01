@@ -1,6 +1,9 @@
 import { Icon } from "@agestyles/icons";
+import { router } from "expo-router";
 import React from "react";
 import { Pressable, StyleSheet, Text, View, type ViewStyle } from "react-native";
+import { BrandLockup } from "./brand-lockup";
+import { buyerHref } from "../config";
 import { Colors } from "../constants/theme";
 import { useColorScheme } from "../hooks/use-color-scheme";
 import { CONTENT_MAX } from "../hooks/use-responsive";
@@ -15,7 +18,8 @@ type HeaderProps = {
 /**
  * In a wide browser a screen's header is a page heading, not a second app bar under the
  * website top bar: title aligned with the content, no background or border.
- * Only standalone flows without that navigation opt into a «Volver» control.
+ * Only standalone flows without that navigation opt into the brand, which leads home, and a
+ * «Volver» control: on a reload there is nothing to go back to, and it leads home too (AG-304).
  */
 export function WebPageHeader({
   options,
@@ -26,19 +30,31 @@ export function WebPageHeader({
 }: HeaderProps & { showBack?: boolean }) {
   const colors = Colors[useColorScheme() ?? "light"];
   const title = options.title ?? route.name;
-  const canGoBack =
-    showBack && options.headerBackVisible !== false && Boolean(back) && navigation.canGoBack();
+  const canGoBack = Boolean(back) && navigation.canGoBack();
+  const goHome = () => router.replace(buyerHref("/(drawer)/(tabs)/(home)"));
   return (
     <View style={[styles.host, { backgroundColor: colors.background }]}>
       <View style={styles.inner}>
-        {canGoBack ? (
+        {showBack ? (
           <Pressable
-            onPress={() => navigation.goBack()}
+            onPress={goHome}
+            accessibilityRole="link"
+            accessibilityLabel="AgeStyles, ir al inicio"
+            style={styles.brand}
+          >
+            <BrandLockup />
+          </Pressable>
+        ) : null}
+        {showBack && options.headerBackVisible !== false ? (
+          <Pressable
+            onPress={canGoBack ? () => navigation.goBack() : goHome}
             accessibilityRole="link"
             style={styles.back}
           >
             <Icon name="arrowLeft" size={16} color={colors.tint} />
-            <Text style={[styles.backText, { color: colors.tint }]}>Volver</Text>
+            <Text style={[styles.backText, { color: colors.tint }]}>
+              {canGoBack ? "Volver" : "Ir al inicio"}
+            </Text>
           </Pressable>
         ) : null}
         <Text accessibilityRole="header" style={[styles.title, { color: colors.text }]}>
@@ -77,6 +93,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     gap: 8,
   },
+  brand: { alignSelf: "flex-start", minHeight: 40, justifyContent: "center" },
   back: {
     flexDirection: "row",
     alignItems: "center",

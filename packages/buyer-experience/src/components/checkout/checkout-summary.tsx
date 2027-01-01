@@ -7,6 +7,7 @@ import { useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { Colors } from "../../constants/theme";
 import { useColorScheme } from "../../hooks/use-color-scheme";
+import { useCurrency } from "../../hooks/use-currency";
 import { useOfferDiscounts } from "../../hooks/use-offer-discounts";
 import { formatPrice, lineAmount } from "../../lib/format-price";
 import { lineDiscount } from "../../lib/line-discount";
@@ -28,6 +29,10 @@ export function CheckoutSummary({
   const [expanded, setExpanded] = useState(false);
   const items = cart.items ?? [];
   const discounts = useOfferDiscounts(items);
+  const money = useCurrency();
+  // As in the cart: the exact amount in CUP of each store is fixed when the order is placed.
+  const inCup = currency?.toLowerCase() === "usd" ? money.lines(amounts.total) : null;
+  const cup = money.display === "cup" ? inCup?.primary : inCup?.secondary;
   const visible = compact && !expanded ? items.slice(0, 1) : items;
   return (
     <Card style={[styles.card, compact ? styles.compact : styles.wide]}>
@@ -105,6 +110,9 @@ export function CheckoutSummary({
       {amounts.total === undefined ? null : (
         <PurchaseTotal value={formatPrice(amounts.total, currency)} />
       )}
+      {amounts.total !== undefined && cup ? (
+        <Text style={[styles.cup, { color: colors.icon }]}>{cup} · referencia</Text>
+      ) : null}
     </Card>
   );
 }
@@ -120,5 +128,6 @@ const styles = StyleSheet.create({
   thumbnail: { width: 36, height: 36, borderRadius: 6 },
   amount: { maxWidth: "35%", textAlign: "right", fontWeight: "600", fontVariant: ["tabular-nums"] },
   more: { minHeight: 44, justifyContent: "center", alignSelf: "flex-start" },
+  cup: { fontSize: 12, textAlign: "right" },
   divider: { height: StyleSheet.hairlineWidth },
 });

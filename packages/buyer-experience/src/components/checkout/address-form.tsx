@@ -166,7 +166,9 @@ export function AddressForm({
           addressRef.current = node;
           onInputRef?.("address", node);
         }}
-        onLayout={({ nativeEvent }) => setStreetBottom(nativeEvent.layout.y + nativeEvent.layout.height)}
+        onLayout={({ nativeEvent }) =>
+          setStreetBottom(nativeEvent.layout.y + nativeEvent.layout.height)
+        }
         {...inputFeedback("address")}
         style={[field, border("address")]}
         {...autofill("street-address")}
