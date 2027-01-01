@@ -15,22 +15,25 @@ import { OrderReviews } from "../../../../../components/order-reviews";
 import { Colors } from "../../../../../constants/theme";
 import { useCustomer } from "../../../../../context/customer-context";
 import { SessionUnreachable } from "../../../../../components/session-unreachable";
-import { formatPrice, lineAmount } from "../../../../../lib/format-price";
+import { formatPrice } from "../../../../../lib/format-price";
 import { activeTotal, orderNumbers } from "../../../../../lib/order-groups";
 import { fulfillmentStatusView } from "../../../../../lib/order-status";
 import { Button, Card, KeyValueRow, StatusBadge } from "@agestyles/ui-native";
 import { buyerHref, sdk } from "../../../../../config";
 import {
   findOrderGroupId,
+  orderAmounts,
   getBuyerOrderGroup,
   BuyerOrderGroupDetail,
 } from "@agestyles/api-client/buyer-orders";
 import { getOrderTracking, OrderTracking } from "@agestyles/api-client/order-tracking";
 import { useColorScheme } from "../../../../../hooks/use-color-scheme";
+import { useResponsive } from "../../../../../hooks/use-responsive";
 import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,
+  AppState,
   Linking,
   Pressable,
   RefreshControl,
@@ -40,14 +43,22 @@ import {
   View,
 } from "react-native";
 
-import { getStatusLabel, PAYMENT_STATUS_LABELS } from "../../../../../lib/status-labels";
+import {
+  getStatusLabel,
+  lineStatusText,
+  PAYMENT_STATUS_LABELS,
+} from "../../../../../lib/status-labels";
 type ThemeColors = (typeof Colors)[keyof typeof Colors];
+
+/** How often an open order asks how it goes while it is on screen. */
+const REFRESH_MS = 60_000;
 
 export default function PurchaseDetailsScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { customer, loading: customerLoading, unreachable, checkSession } = useCustomer();
   const colorScheme = useColorScheme();
   const colors = Colors[colorScheme ?? "light"];
+  const { isWideWeb } = useResponsive();
   const [group, setGroup] = useState<BuyerOrderGroupDetail | null>(null);
   const [trackingByOrder, setTrackingByOrder] = useState<
     Record<string, (OrderTracking & { pickup?: boolean }) | null>
@@ -58,12 +69,32 @@ export default function PurchaseDetailsScreen() {
   const [attempt, setAttempt] = useState(0);
   const [refreshing, setRefreshing] = useState(false);
   const reload = useCallback(() => setAttempt((value) => value + 1), []);
-  // The store may have moved the order on while this was in the background.
+  // The store may move the order on meanwhile: it is asked for again on coming back to this page
+  // or to the tab of the browser, and now and then while it is in sight (AG-304).
   const seen = useRef(false);
+  const finished = useRef(false);
+  finished.current = Boolean(
+    group?.orders.every(
+      (order) => order.status === "canceled" || trackingByOrder[order.id]?.status === "delivered",
+    ),
+  );
   useFocusEffect(
     useCallback(() => {
       if (seen.current) reload();
       seen.current = true;
+      let visible = AppState.currentState === "active";
+      const opened = AppState.addEventListener("change", (state) => {
+        const now = state === "active";
+        if (now && !visible) reload();
+        visible = now;
+      });
+      const timer = setInterval(() => {
+        if (visible && !finished.current) reload();
+      }, REFRESH_MS);
+      return () => {
+        opened.remove();
+        clearInterval(timer);
+      };
     }, [reload]),
   );
 
@@ -77,7 +108,6 @@ export default function PurchaseDetailsScreen() {
     }
 
     let active = true;
-    setError(null);
     // Notices name one order; this page shows the whole purchase it belongs to (AG-200).
     const purchase = id.startsWith("order_")
       ? findOrderGroupId(sdk.client, id).then((groupId) => {
@@ -88,6 +118,7 @@ export default function PurchaseDetailsScreen() {
     purchase
       .then(async ({ order_group }) => {
         if (!active) return;
+        setError(null);
         setGroup(order_group);
         const entries = await Promise.all(
           order_group.orders.map(async (order) => {
@@ -99,7 +130,11 @@ export default function PurchaseDetailsScreen() {
             }
           }),
         );
-        if (active) setTrackingByOrder(Object.fromEntries(entries));
+        // What could not be read again stays as it was.
+        if (active)
+          setTrackingByOrder((before) =>
+            Object.fromEntries(entries.map(([key, found]) => [key, found ?? before[key] ?? null])),
+          );
       })
       .catch((cause: { status?: number }) => {
         if (cause?.status === 401) void checkSession();
@@ -129,19 +164,27 @@ export default function PurchaseDetailsScreen() {
     );
   }
 
-  if (error === "failed") {
+  // A failed update does not take away the order already on screen.
+  const shown = group && (group.id === id || group.orders.some((order) => order.id === id));
+  if (error === "failed" && !shown) {
     return (
       <View style={[styles.center, { backgroundColor: colors.background }]}>
         <Text style={[styles.title, { color: colors.text }]}>No pudimos cargar la compra</Text>
         <Text style={[styles.muted, { color: colors.icon }]}>
           Revisa tu conexión e inténtalo de nuevo
         </Text>
-        <Button title="Reintentar" onPress={reload} />
+        <Button
+          title="Reintentar"
+          onPress={() => {
+            setLoading(true);
+            reload();
+          }}
+        />
       </View>
     );
   }
 
-  if (error || !group) {
+  if (error === "missing" || !group) {
     return (
       <View style={[styles.center, { backgroundColor: colors.background }]}>
         <Text style={[styles.title, { color: colors.text }]}>Compra no disponible</Text>
@@ -153,10 +196,11 @@ export default function PurchaseDetailsScreen() {
   }
 
   const currency = group.orders[0]?.currency_code;
+  const canceled = group.orders.every((order) => order.status === "canceled");
   return (
     <ScrollView
       style={{ backgroundColor: colors.background }}
-      contentContainerStyle={styles.content}
+      contentContainerStyle={[styles.content, isWideWeb && styles.contentWide]}
       refreshControl={
         <RefreshControl
           refreshing={refreshing}
@@ -168,17 +212,24 @@ export default function PurchaseDetailsScreen() {
         />
       }
     >
-      <View style={styles.summary}>
-        <Text accessibilityRole="header" style={[styles.title, { color: colors.text }]}>
-          {orderNumbers(group.orders)}
-        </Text>
-        <Text style={{ color: colors.icon }}>
-          {new Intl.DateTimeFormat("es-ES", { dateStyle: "long" }).format(
-            new Date(group.created_at),
-          )}
-        </Text>
-        <PurchaseTotal value={formatPrice(activeTotal(group), currency)} />
-        <OrderReceiptButton groupId={group.id} />
+      <View style={[styles.summary, isWideWeb && styles.summaryWide]}>
+        <View style={isWideWeb && styles.flex}>
+          <Text accessibilityRole="header" style={[styles.title, { color: colors.text }]}>
+            {orderNumbers(group.orders)}
+          </Text>
+          <Text style={{ color: colors.icon }}>
+            {new Intl.DateTimeFormat("es-ES", { dateStyle: "long" }).format(
+              new Date(group.created_at),
+            )}
+          </Text>
+        </View>
+        {/* Of a purchase cancelled whole there is nothing to pay: its card says what it was. */}
+        {canceled ? null : (
+          <View style={isWideWeb && styles.totalWide}>
+            <PurchaseTotal value={formatPrice(activeTotal(group), currency)} />
+          </View>
+        )}
+        <OrderReceiptButton groupId={group.id} row={isWideWeb} />
       </View>
 
       {group.orders.map((order) => (
@@ -227,47 +278,28 @@ function SellerOrder({
       active = false;
     };
   }, [order.id, revision]);
-  return (
-    <Card style={styles.sellerSection}>
-      <View style={styles.sellerHeading}>
-        <Text style={[styles.sellerName, { color: colors.text }]}>
-          {order.seller?.name ?? "Tienda"}
-        </Text>
-        <Text style={[styles.muted, { color: colors.icon }]}>Pedido #{order.display_id}</Text>
-      </View>
-      <View style={styles.badges}>
-        {(() => {
-          const view = fulfillmentStatusView(
-            order.status === "canceled"
-              ? "canceled"
-              : (tracking?.status ?? order.fulfillment_status ?? order.status),
-          );
-          return <StatusBadge label={view.label} tone={view.tone} icon={view.icon} />;
-        })()}
-        {/* «authorized» stays after a manual payment is verified: its section below tells. */}
-        {order.payment_status && order.payment_status !== "authorized" ? (
-          <StatusBadge
-            label={getStatusLabel(order.payment_status, PAYMENT_STATUS_LABELS)}
-            tone={order.payment_status === "captured" ? "success" : "neutral"}
-            icon="creditCard"
-          />
-        ) : null}
-      </View>
+  const { isWideWeb } = useResponsive();
+  const pickup = tracking?.pickup === true;
+  const canceled = order.status === "canceled";
+  const progress = (
+    <>
       <OrderSteps
         statuses={(tracking?.lines ?? []).map((line) => line.status)}
-        fallback={
-          order.status === "canceled" ? "canceled" : (order.fulfillment_status ?? order.status)
-        }
-        pickup={tracking?.pickup === true}
+        fallback={canceled ? "canceled" : (order.fulfillment_status ?? order.status)}
+        pickup={pickup}
         colors={colors}
       />
       <OrderPayment order={order} onRefresh={onChanged} revision={revision} phone={phone} />
-      {order.items.map((item) => (
+    </>
+  );
+  const items = (
+    <>
+      {orderAmounts(order).lines.map(({ item, amount }, index) => (
         <View
           key={item.id}
           style={[
             styles.item,
-            {
+            (index > 0 || !isWideWeb) && {
               borderTopWidth: StyleSheet.hairlineWidth,
               borderColor: colors.border,
               paddingTop: 12,
@@ -280,41 +312,96 @@ function SellerOrder({
             variantId={actions?.lines.find(({ id }) => id === item.id)?.variant_id ?? null}
             colors={colors}
           />
-          <Text style={{ color: colors.text }}>
-            {formatPrice(lineAmount(item, "total"), order.currency_code)}
-          </Text>
-          <View style={styles.itemTracking}>
-            <Text style={[styles.trackingHeading, { color: colors.text }]}>
-              Seguimiento del artículo
-            </Text>
-            {trackingLoading ? (
-              <Text style={{ color: colors.icon }}>Cargando seguimiento…</Text>
-            ) : tracking ? (
-              <TrackingLine tracking={tracking} itemId={item.id} colors={colors} />
-            ) : (
-              <Text style={{ color: colors.icon }}>
-                No se pudo cargar el seguimiento. Inténtalo de nuevo más tarde.
+          <Text style={{ color: colors.text }}>{formatPrice(amount, order.currency_code)}</Text>
+          {canceled ? null : (
+            <View style={styles.itemTracking}>
+              <Text style={[styles.trackingHeading, { color: colors.text }]}>
+                Seguimiento del artículo
               </Text>
-            )}
-          </View>
+              {trackingLoading ? (
+                <Text style={{ color: colors.icon }}>Cargando seguimiento…</Text>
+              ) : tracking ? (
+                <TrackingLine
+                  tracking={tracking}
+                  itemId={item.id}
+                  pickup={pickup}
+                  colors={colors}
+                />
+              ) : (
+                <Text style={{ color: colors.icon }}>
+                  No se pudo cargar el seguimiento. Inténtalo de nuevo más tarde.
+                </Text>
+              )}
+            </View>
+          )}
         </View>
       ))}
       {tracking?.status === "delivered" ? (
         <OrderReviews orderId={order.id} revision={revision} />
       ) : null}
-      <OrderBreakdown
-        order={order}
-        pickup={tracking?.pickup === true}
-        note={actions?.delivery_note ?? null}
-        colors={colors}
-      />
-      <BuyerOrderTools
-        order={order}
-        actions={actions}
-        phone={phone}
-        stage={tracking?.status}
-        onChanged={onChanged}
-      />
+    </>
+  );
+  const breakdown = (
+    <OrderBreakdown
+      order={order}
+      pickup={pickup}
+      note={actions?.delivery_note ?? null}
+      colors={colors}
+    />
+  );
+  const tools = (
+    <BuyerOrderTools
+      order={order}
+      actions={actions}
+      phone={phone}
+      stage={tracking?.status}
+      onChanged={onChanged}
+    />
+  );
+  return (
+    <Card style={styles.sellerSection}>
+      <View style={styles.sellerHeading}>
+        <Text style={[styles.sellerName, { color: colors.text }]}>
+          {order.seller?.name ?? "Tienda"}
+        </Text>
+        <Text style={[styles.muted, { color: colors.icon }]}>Pedido #{order.display_id}</Text>
+      </View>
+      <View style={styles.badges}>
+        {(() => {
+          const view = fulfillmentStatusView(
+            canceled ? "canceled" : (tracking?.status ?? order.fulfillment_status ?? order.status),
+          );
+          return <StatusBadge label={view.label} tone={view.tone} icon={view.icon} />;
+        })()}
+        {/* «authorized» stays after a manual payment is verified: its section below tells. */}
+        {order.payment_status && order.payment_status !== "authorized" ? (
+          <StatusBadge
+            label={getStatusLabel(order.payment_status, PAYMENT_STATUS_LABELS)}
+            tone={order.payment_status === "captured" ? "success" : "neutral"}
+            icon="creditCard"
+          />
+        ) : null}
+      </View>
+      {isWideWeb ? (
+        // Wide browsers: what was bought on the left; how it goes and what can be done, beside it.
+        <View style={styles.columns}>
+          <View style={styles.mainColumn}>
+            {items}
+            {breakdown}
+          </View>
+          <View style={styles.sideColumn}>
+            {progress}
+            {tools}
+          </View>
+        </View>
+      ) : (
+        <>
+          {progress}
+          {items}
+          {breakdown}
+          {tools}
+        </>
+      )}
     </Card>
   );
 }
@@ -388,11 +475,8 @@ function OrderBreakdown({
   order: Order;
   colors: ThemeColors;
 }) {
-  const shipping = Number(order.shipping_total ?? 0);
-  const discount =
-    order.item_total === undefined
-      ? 0
-      : Math.round((Number(order.item_total) + shipping - Number(order.total)) * 100) / 100;
+  const { subtotal, shipping, discount, adjustment, total } = orderAmounts(order);
+  const canceled = order.status === "canceled";
   const address = order.shipping_address;
   const who = [address?.first_name, address?.last_name].filter(Boolean).join(" ");
   return (
@@ -404,14 +488,23 @@ function OrderBreakdown({
         borderColor: colors.border,
       }}
     >
+      {shipping || discount || adjustment ? (
+        <KeyValueRow label="Subtotal" value={formatPrice(subtotal, order.currency_code)} />
+      ) : null}
       {shipping > 0 ? (
         <KeyValueRow label="Entrega" value={formatPrice(shipping, order.currency_code)} />
       ) : null}
       {discount > 0 ? (
         <KeyValueRow label="Descuento" value={`-${formatPrice(discount, order.currency_code)}`} />
       ) : null}
-      <KeyValueRow label="Total" value={formatPrice(order.total, order.currency_code)} />
-      {pickup ? (
+      {adjustment ? (
+        <KeyValueRow label="Ajuste" value={formatPrice(adjustment, order.currency_code)} />
+      ) : null}
+      <KeyValueRow
+        label={canceled ? "Importe cancelado" : "Total"}
+        value={formatPrice(total, order.currency_code)}
+      />
+      {canceled ? null : pickup ? (
         order.seller ? (
           <PickupPlace sellerId={order.seller.id} contact />
         ) : null
@@ -426,11 +519,11 @@ function OrderBreakdown({
   );
 }
 
-const STEPS = ["Pedido recibido", "En preparación", "Listo", "Despachado", "Entregado"] as const;
+const STEPS = ["Pedido recibido", "En preparación", "Listo", "Enviado", "Entregado"] as const;
 const NEXT_HINT = [
   "La tienda empezará a preparar tu pedido.",
   "La tienda está preparando tus artículos.",
-  "Tu pedido está listo; la tienda lo despachará pronto.",
+  "Tu pedido está listo; la tienda lo enviará pronto.",
   "Tu pedido va en camino. Confirma la recepción con la tienda.",
   "",
 ];
@@ -513,10 +606,12 @@ function OrderSteps({
 function TrackingLine({
   tracking,
   itemId,
+  pickup,
   colors,
 }: {
   tracking: OrderTracking;
   itemId: string;
+  pickup: boolean;
   colors: ThemeColors;
 }) {
   const line = tracking.lines.find((entry) => entry.line_item_id === itemId);
@@ -533,14 +628,7 @@ function TrackingLine({
 
   return (
     <View style={styles.trackingDetails}>
-      <Text style={{ color: colors.icon }}>
-        {line.status === "shipped" ? "Enviado" : getStatusLabel(line.status)}
-        {line.shipped_quantity > 0
-          ? ` · ${line.shipped_quantity} de ${line.quantity} ${line.quantity === 1 ? "unidad" : "unidades"}`
-          : line.preparing_quantity + line.ready_quantity > 0
-            ? ` · ${Math.min(line.quantity, line.preparing_quantity + line.ready_quantity)} de ${line.quantity} en preparación`
-            : ""}
-      </Text>
+      <Text style={{ color: colors.icon }}>{lineStatusText(line, pickup)}</Text>
       {shipments.map(({ number, url }, index) => {
         const safeUrl = url && /^https:\/\//i.test(url) ? url : null;
         return safeUrl ? (
@@ -567,6 +655,14 @@ function TrackingLine({
 
 const styles = StyleSheet.create({
   content: { width: "100%", maxWidth: 760, alignSelf: "center", padding: 16, gap: 8 },
+  // Aligned with the heading of the page.
+  contentWide: { maxWidth: undefined },
+  flex: { flex: 1 },
+  summaryWide: { flexDirection: "row", alignItems: "center", gap: 16 },
+  totalWide: { minWidth: 260 },
+  columns: { flexDirection: "row", alignItems: "flex-start", gap: 32, paddingTop: 8 },
+  mainColumn: { flex: 3, minWidth: 0, gap: 12 },
+  sideColumn: { flex: 2, minWidth: 0, gap: 12 },
   summary: { gap: 8, paddingBottom: 14 },
   title: { fontSize: 24, fontWeight: "700", letterSpacing: -0.4, marginBottom: 6 },
   sellerSection: { marginBottom: 12 },
