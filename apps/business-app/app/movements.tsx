@@ -14,6 +14,7 @@ import {
   MOVEMENT_TYPE_OPTIONS,
   movementErrorMessage,
   movementQuery,
+  nameActors,
   PERIOD_OPTIONS,
   type InventoryMovement,
   type MovementType,
@@ -83,13 +84,7 @@ function StoreMovements() {
         );
         if (!offset) setOrders(data.orders ?? []);
         setCount(data.count);
-        setActors((current) => {
-          const next = new Map(current);
-          for (const movement of data.inventory_movements) {
-            if (movement.actor_id) next.set(movement.actor_id, movement.actor_email ?? "Usuario");
-          }
-          return next.size === current.size ? current : next;
-        });
+        setActors((current) => nameActors(current, data.inventory_movements));
       } catch (cause) {
         if (currentRequest !== latest.current) return;
         setError(movementErrorMessage(cause, "No se pudo consultar el historial de movimientos."));
@@ -215,7 +210,11 @@ function StoreMovements() {
         <Section title={count === 1 ? "1 movimiento" : `${count} movimientos`}>
           {history.map((entry) =>
             entry.kind === "movement" ? (
-              <MovementRow key={entry.movement.id} movement={entry.movement} />
+              <MovementRow
+                key={entry.movement.id}
+                movement={entry.movement}
+                actor={actors.get(entry.movement.actor_id)}
+              />
             ) : (
               <View key={`${entry.kind}-${entry.order.order_id}`} style={styles.row}>
                 <View style={styles.rowText}>
@@ -252,7 +251,7 @@ function StoreMovements() {
   );
 }
 
-function MovementRow({ movement }: { movement: InventoryMovement }) {
+function MovementRow({ movement, actor }: { movement: InventoryMovement; actor?: string }) {
   const styles = createStyles(useBusinessTheme());
   return (
     <View style={styles.row}>
@@ -263,7 +262,7 @@ function MovementRow({ movement }: { movement: InventoryMovement }) {
         <Text style={styles.rowDetail}>
           {formatMovementDate(movement.created_at)}
           {movement.location_name ? ` · ${movement.location_name}` : ""}
-          {movement.actor_email ? ` · ${movement.actor_email}` : ""}
+          {actor ? ` · ${actor}` : ""}
         </Text>
         {movement.reason ? <Text style={styles.rowDetail}>Motivo: {movement.reason}</Text> : null}
       </View>

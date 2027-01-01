@@ -5,7 +5,7 @@ import test from "node:test";
 const hooks = registerHooks({
   resolve(name, context, next) {
     return next(
-      /\/(vendor-commissions|notifications|vendor-inventory-movements|agent-payments|product-ownership)$/.test(
+      /\/(vendor-commissions|notifications|vendor-inventory-movements|movement-skus|agent-payments|product-ownership)$/.test(
         name,
       ) && name.startsWith(".")
         ? name + ".ts"

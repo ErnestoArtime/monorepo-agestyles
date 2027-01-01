@@ -5,6 +5,7 @@ import {
   parseMovementFilters,
   type MovementFilters,
 } from "@agestyles/inventory-movements";
+import { currentSkus } from "./movement-skus";
 
 export type SellerRequest = AuthenticatedMedusaRequest & {
   seller_context?: { seller_id?: string };
@@ -69,4 +70,27 @@ export function toServiceFilters(sellerId: string, filters: MovementFilters) {
 
 export function queryGraph(req: SellerRequest): QueryGraph {
   return req.scope.resolve(ContainerRegistrationKeys.QUERY) as unknown as QueryGraph;
+}
+
+/** The movements with the SKU their pieces have now, the one the sheet and Inventario show. */
+export async function withCurrentSkus<T extends { inventory_item_id: string; sku: string | null }>(
+  query: QueryGraph,
+  sellerId: string,
+  movements: T[],
+): Promise<T[]> {
+  if (!movements.length) return movements;
+  const [{ data: items }, { data: offers }] = await Promise.all([
+    query.graph({
+      entity: "inventory_item",
+      fields: ["id", "sku", "variants.id", "variants.sku"],
+      filters: { id: [...new Set(movements.map((row) => row.inventory_item_id))] },
+    }),
+    query.graph({
+      entity: "offer",
+      fields: ["sku", "product_variant.sku", "inventory_item_link.inventory_item_id"],
+      filters: { seller_id: sellerId },
+    }),
+  ]);
+  const skus = currentSkus(items as Parameters<typeof currentSkus>[0], offers);
+  return movements.map((row) => ({ ...row, sku: skus.get(row.inventory_item_id) ?? row.sku }));
 }

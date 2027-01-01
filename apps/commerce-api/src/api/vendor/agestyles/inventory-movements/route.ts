@@ -13,6 +13,7 @@ import {
   readFilters,
   requireInventoryAccess,
   toServiceFilters,
+  withCurrentSkus,
   type SellerRequest,
 } from "../../../../lib/vendor-inventory-movements";
 import { recordFirstEntry } from "../../../../lib/first-stock";
@@ -41,7 +42,13 @@ export async function GET(req: SellerRequest, res: MedusaResponse) {
     req.query.with_orders === "1" && filters.inventory_item_id
       ? await itemOrders(req, sellerId, filters.inventory_item_id)
       : undefined;
-  res.json({ inventory_movements: movements, count, limit, offset, orders });
+  res.json({
+    inventory_movements: await withCurrentSkus(queryGraph(req), sellerId, movements),
+    count,
+    limit,
+    offset,
+    orders,
+  });
 }
 
 /** The first units of a piece without a level in any warehouse (AG-259). */
