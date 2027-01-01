@@ -17,6 +17,7 @@ export type InventoryItem = {
   variants?: {
     id?: string;
     title?: string;
+    sku?: string | null;
     product?: { id: string; title?: string; thumbnail?: string | null } | null;
   }[];
   location_levels?: Level[];
@@ -101,10 +102,8 @@ export function catalogIndex(products: CatalogProduct[], offers: StoreOffer[]) {
     const id = linked?.product?.id ?? offer?.product_id;
     const p = id ? byId.get(id) : undefined;
     const product = p?.title || linked?.product?.title || "";
-    const variant =
-      linked?.title ||
-      p?.variants?.find((v) => v.id === (linked?.id ?? offer?.variant_id))?.title ||
-      "";
+    const listed = p?.variants?.find((v) => v.id === (linked?.id ?? offer?.variant_id));
+    const variant = linked?.title || listed?.title || "";
     const parts = clean(variant).split(/\s*\/\s*/);
     const size = parts.find(
       (v) =>
@@ -117,6 +116,8 @@ export function catalogIndex(products: CatalogProduct[], offers: StoreOffer[]) {
     const title = product || item.title || "";
     const explicitKind = attribute(p, /^tipo( de (producto|prenda))?$/, parts);
     return {
+      // The one of the sheet; the offer and the item keep the one they were created with (AG-304).
+      sku: linked?.sku || listed?.sku || offer?.sku || item.sku || "",
       name:
         id && product
           ? {
@@ -178,7 +179,7 @@ export function levelFact(
     physical,
     reserved,
     available: physical === null ? null : Math.max(0, physical - (reserved ?? 0)),
-    warehouse: level.location?.name || level.location_id || "Sin almacén",
+    warehouse: level.location?.name || (level.location_id ? "Almacén" : "Sin almacén"),
     quality:
       physical !== null ? "Con cantidad" : level.location_id ? "Sin cantidad" : "Sin almacén",
     activity:

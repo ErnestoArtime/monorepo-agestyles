@@ -203,7 +203,7 @@ export default function ProductPhotosScreen() {
     : !included
       ? "El Estudio con IA no está incluido en el plan de tu tienda. Mira qué incluye en Mi plan."
       : ai && !ai.allowed
-        ? "La IA está disponible para el titular y la administración de la tienda."
+        ? "La IA está disponible para el propietario y la administración de la tienda."
         : "La lectura de fotos con IA todavía no está activada en el servidor.";
   const finished = rows.length > 0 && !pending.length && created > 0;
 

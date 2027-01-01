@@ -69,6 +69,8 @@ export default function InventoryScreen() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [truncated, setTruncated] = useState(false);
+  /** With a single one, naming it in every row says nothing. */
+  const [severalPlaces, setSeveralPlaces] = useState(false);
   const [shown, setShown] = useState(PAGE);
   const [saving, setSaving] = useState("");
   const attempt = useAttempt();
@@ -114,10 +116,10 @@ export default function InventoryScreen() {
     setMoved(undefined);
     setFilters((f) => ({ ...f, activity: undefined }));
     try {
-      const [inventory, products, prices] = await Promise.all([
+      const [inventory, products, prices, places] = await Promise.all([
         fetchAll<InventoryItem>(
           request,
-          "/vendor/inventory-items?fields=id,title,sku,variants.id,variants.title,variants.product.id,variants.product.title,variants.product.thumbnail,location_levels.id,location_levels.location_id,location_levels.stocked_quantity,location_levels.reserved_quantity,location_levels.location.name",
+          "/vendor/inventory-items?fields=id,title,sku,variants.id,variants.title,variants.sku,variants.product.id,variants.product.title,variants.product.thumbnail,location_levels.id,location_levels.location_id,location_levels.stocked_quantity,location_levels.reserved_quantity",
           "inventory_items",
         ),
         seesProducts
@@ -130,6 +132,10 @@ export default function InventoryScreen() {
         canPrice
           ? request<{ offers: StoreOffer[] }>("/vendor/agestyles/discounts").catch(() => null)
           : null,
+        // The levels come without the name of their warehouse (AG-304).
+        request<{ stock_locations?: { id: string; name?: string | null }[] }>(
+          "/vendor/stock-locations?limit=50&fields=id,name",
+        ).catch(() => null),
       ]);
       if (rev !== generation.current) return;
 
@@ -180,7 +186,22 @@ export default function InventoryScreen() {
         }
       }
       if (rev !== generation.current) return;
-      setItems(inventory.rows);
+      const names = new Map((places?.stock_locations ?? []).map(({ id, name }) => [id, name]));
+      const used = new Set(
+        inventory.rows.flatMap((item) =>
+          (item.location_levels ?? []).flatMap(({ location_id }) => location_id ?? []),
+        ),
+      );
+      setSeveralPlaces(new Set([...names.keys(), ...used]).size > 1);
+      setItems(
+        inventory.rows.map((item) => ({
+          ...item,
+          location_levels: item.location_levels?.map((level) => ({
+            ...level,
+            location: { name: names.get(level.location_id ?? "") || undefined },
+          })),
+        })),
+      );
       setTruncated(!inventory.complete);
       setCatalog(catalogRows);
       setOffers(priceRows);
@@ -251,7 +272,7 @@ export default function InventoryScreen() {
       );
       attempt.done();
       setNotice(
-        `Movimiento registrado: ${fullName(identify(item).name) || variantLabel(item.title) || item.sku || "artículo"}.`,
+        `Movimiento registrado: ${fullName(identify(item).name) || variantLabel(item.title) || identify(item).sku || "artículo"}.`,
       );
       setUndo(
         movement.type !== "ajuste"
@@ -293,12 +314,13 @@ export default function InventoryScreen() {
   }
 
   async function submit(item: InventoryItem, level: Level) {
+    if (saving) return;
     const value = Number(quantity);
     if (!Number.isInteger(value) || value < 0 || (type !== "ajuste" && value === 0)) {
       setError(
         type === "ajuste"
-          ? "Indica el stock contado con un número entero."
-          : "Indica una cantidad entera mayor que cero.",
+          ? "Escribe el stock contado con un número entero."
+          : "Escribe una cantidad entera mayor que cero.",
       );
       return;
     }
@@ -317,7 +339,7 @@ export default function InventoryScreen() {
   const rows = useMemo(
     () =>
       items.flatMap((item) => {
-        const { name, fields } = identify(item);
+        const { name, fields, sku } = identify(item);
         return (item.location_levels?.length ? item.location_levels : [{} as Level]).map(
           (level, index) => {
             const key = item.id + "-" + (level.location_id ?? index);
@@ -325,7 +347,8 @@ export default function InventoryScreen() {
               key,
               item,
               level,
-              title: fullName(name) || variantLabel(item.title) || item.sku || "Artículo",
+              sku,
+              title: fullName(name) || variantLabel(item.title) || sku || "Artículo",
               name,
               fact: levelFact(fields, level, moved?.has(key)),
             };
@@ -335,12 +358,12 @@ export default function InventoryScreen() {
     [items, identify, moved],
   );
   const words = plain(query).split(/\s+/).filter(Boolean);
-  const matches = rows.filter(({ item, title, fact }) => {
+  const matches = rows.filter(({ sku, title, fact }) => {
     if (!admits(fact, filters)) return false;
     const text = plain(
       [
         title,
-        item.sku,
+        sku,
         fact.warehouse,
         fact.size,
         fact.kind,
@@ -424,7 +447,10 @@ export default function InventoryScreen() {
       </View>
     );
   }
-  function renderLevel({ item, level, key, title, name }: (typeof rows)[number], inside = false) {
+  function renderLevel(
+    { item, level, key, title, name, sku }: (typeof rows)[number],
+    inside = false,
+  ) {
     const busy = saving === key;
     const help = MOVEMENT_TYPE_OPTIONS.find((option) => option.value === type)?.help;
     return (
@@ -435,8 +461,8 @@ export default function InventoryScreen() {
             <View style={styles.itemDetails}>
               <Text style={[styles.itemTitle, inside && styles.variantTitle]}>{title}</Text>
               <Text style={styles.itemSub}>
-                {item.sku ? `SKU ${item.sku}` : "Sin SKU"}
-                {level.location?.name
+                {sku ? `SKU ${sku}` : "Sin SKU"}
+                {severalPlaces && level.location?.name
                   ? ` · ${level.location.name}`
                   : !level.location_id
                     ? " · Sin existencias registradas"
@@ -537,7 +563,10 @@ export default function InventoryScreen() {
                 return (
                   <Pressable
                     key={option.value}
-                    onPress={() => setType(option.value)}
+                    onPress={() => {
+                      setType(option.value);
+                      setError("");
+                    }}
                     accessibilityRole="radio"
                     accessibilityState={{ selected }}
                     style={[styles.chip, selected && styles.chipSelected]}
@@ -559,7 +588,11 @@ export default function InventoryScreen() {
             <Text style={styles.label}>{type === "ajuste" ? "Stock contado" : "Unidades"}</Text>
             <TextInput
               value={quantity}
-              onChangeText={setQuantity}
+              onChangeText={(text) => {
+                setQuantity(text);
+                setError("");
+              }}
+              onSubmitEditing={() => void submit(item, level)}
               keyboardType="number-pad"
               inputMode="numeric"
               accessibilityLabel={type === "ajuste" ? "Stock contado" : "Unidades"}
@@ -572,7 +605,11 @@ export default function InventoryScreen() {
             </Text>
             <TextInput
               value={reason}
-              onChangeText={setReason}
+              onChangeText={(text) => {
+                setReason(text);
+                setError("");
+              }}
+              onSubmitEditing={() => void submit(item, level)}
               maxLength={300}
               accessibilityLabel="Motivo"
               placeholder="Ej.: conteo físico, rotura, compra a proveedor"
@@ -640,7 +677,9 @@ export default function InventoryScreen() {
               setQuery(text);
               setShown(PAGE);
             }}
-            placeholder="Buscar prenda, talla, SKU o almacén"
+            placeholder={
+              severalPlaces ? "Buscar prenda, talla, SKU o almacén" : "Buscar prenda, talla o SKU"
+            }
           />
         </View>
       ) : null}
@@ -693,14 +732,28 @@ export default function InventoryScreen() {
                 setDetailKey(row.key);
               }}
               columns={[
-                { id: "item", label: "Artículo", width: "33%", render: (row) => row.title },
-                { id: "sku", label: "SKU", width: "21%", render: (row) => row.item.sku || "—" },
                 {
-                  id: "location",
-                  label: "Almacén",
-                  width: "24%",
-                  render: (row) => row.level.location?.name || "—",
+                  id: "item",
+                  label: "Artículo",
+                  width: severalPlaces ? "33%" : "48%",
+                  render: (row) => row.title,
                 },
+                {
+                  id: "sku",
+                  label: "SKU",
+                  width: severalPlaces ? "21%" : "30%",
+                  render: (row) => row.sku || "—",
+                },
+                ...(severalPlaces
+                  ? [
+                      {
+                        id: "location",
+                        label: "Almacén",
+                        width: "24%",
+                        render: (row: (typeof rows)[number]) => row.level.location?.name || "—",
+                      },
+                    ]
+                  : []),
                 {
                   id: "stock",
                   label: "Existencias",

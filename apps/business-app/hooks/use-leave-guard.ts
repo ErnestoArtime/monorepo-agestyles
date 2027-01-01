@@ -2,6 +2,7 @@ import { useDialog } from "@agestyles/ui-native";
 import { useIsFocused, usePreventRemove } from "@react-navigation/native";
 import { useNavigation } from "expo-router";
 import { useCallback, useEffect, useState } from "react";
+import { Platform } from "react-native";
 
 type Guard = { discarded: boolean };
 /** The page on screen with something written and not saved, if any. */
@@ -17,6 +18,16 @@ const ask = (dialog: ReturnType<typeof useDialog>) =>
     highlightCancel: true,
   });
 
+/** Reloading or closing the tab asks too, in the browser's own words (AG-304). */
+export function useUnloadGuard(dirty: boolean) {
+  useEffect(() => {
+    if (!dirty || Platform.OS !== "web") return;
+    const ask = (event: BeforeUnloadEvent) => event.preventDefault();
+    window.addEventListener("beforeunload", ask);
+    return () => window.removeEventListener("beforeunload", ask);
+  }, [dirty]);
+}
+
 /**
  * Asks before leaving a page with unsaved changes, by the back action or by the menu (AG-209):
  * going to another section threw them away without a word.
@@ -26,6 +37,7 @@ export function useLeaveGuard(dirty: boolean) {
   const focused = useIsFocused();
   const dialog = useDialog();
   const [guard] = useState<Guard>(() => ({ discarded: false }));
+  useUnloadGuard(dirty);
 
   useEffect(() => {
     if (!dirty || !focused) return;

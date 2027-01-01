@@ -30,7 +30,7 @@ export const MOVEMENT_TYPE_OPTIONS: { value: MovementType; label: string; help: 
     label: "Venta",
     help: "Venta hecha fuera de la tienda online: resta unidades.",
   },
-  { value: "ajuste", label: "Ajuste", help: "Indica el stock contado; el motivo es obligatorio." },
+  { value: "ajuste", label: "Ajuste", help: "Escribe el stock contado; el motivo es obligatorio." },
 ];
 
 export const MOVEMENT_TYPE_LABEL: Record<MovementType, string> = {
@@ -79,6 +79,20 @@ export function movementQuery({
   if (withOrders) params.set("with_orders", "1");
   const query = params.toString();
   return query ? `?${query}` : "";
+}
+
+/**
+ * Who appears in the history, by id. Somebody without an email is told apart with a number: three
+ * «Usuario» in the filter could not be chosen between.
+ */
+export function nameActors(known: Map<string, string>, movements: InventoryMovement[]) {
+  const next = new Map(known);
+  for (const { actor_id, actor_email } of movements) {
+    if (!actor_id || next.has(actor_id)) continue;
+    const unnamed = [...next.values()].filter((name) => /^Usuario \d+$/.test(name)).length;
+    next.set(actor_id, actor_email ?? `Usuario ${unnamed + 1}`);
+  }
+  return next.size === known.size ? known : next;
 }
 
 export function formatMovementDate(value: string) {

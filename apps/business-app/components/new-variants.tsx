@@ -1,10 +1,11 @@
 import { Icon } from "@agestyles/icons";
 import { AppSwitch, PillGroup } from "@agestyles/ui-native";
 import { useState } from "react";
-import { Pressable, StyleSheet, Text, TextInput, View } from "react-native";
+import { Platform, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import { useBusinessTheme } from "../hooks/use-business-theme";
 import { activeValues, type Attribute } from "../lib/codifiers";
-import { combinations, ONLY, type SaleText, type VariantForm } from "../lib/new-product";
+import { useResponsive } from "../hooks/use-responsive";
+import { combinations, ONLY, saleField, type SaleText, type VariantForm } from "../lib/new-product";
 
 export function VariantChips({
   values,
@@ -58,6 +59,8 @@ export function NewVariants({
   colors,
   canSell,
   disabled,
+  errors = {},
+  fieldRef,
 }: {
   form: VariantForm;
   onChange: (form: VariantForm) => void;
@@ -67,9 +70,16 @@ export function NewVariants({
   colors: string[];
   canSell: boolean;
   disabled: boolean;
+  /** What is wrong, by the field of `variantIssues`. */
+  errors?: Record<string, string>;
+  /** To take the focus to the one that has to be corrected. */
+  fieldRef?: (field: string, node: TextInput | null) => void;
 }) {
   const theme = useBusinessTheme();
   const styles = createStyles(theme);
+  const { width } = useResponsive();
+  // One line for each variant, like a table, where the column has room for it.
+  const table = Platform.OS === "web" && width >= 1100;
   const [colorsOpen, setColorsOpen] = useState(false);
   const list = sizeLists.find(({ id }) => id === sizeListId);
   const all = combinations(form);
@@ -97,11 +107,13 @@ export function NewVariants({
     name: string,
     value: string,
     change: (text: string) => void,
-    stock = false,
+    field: string,
+    { stock = false, row = false }: { stock?: boolean; row?: boolean } = {},
   ) => (
-    <View style={styles.field}>
-      <Text style={styles.label}>{label}</Text>
+    <View style={[styles.field, row && (table && name ? styles.cell : styles.half)]}>
+      {row && table && name ? null : <Text style={styles.label}>{label}</Text>}
       <TextInput
+        ref={(node) => fieldRef?.(field, node)}
         value={value}
         onChangeText={change}
         editable={!disabled}
@@ -109,13 +121,24 @@ export function NewVariants({
         placeholder={stock ? "0" : "0,00"}
         placeholderTextColor={theme.placeholderText}
         accessibilityLabel={name ? `${label}, ${name}` : label}
-        style={styles.input}
+        aria-invalid={!!errors[field]}
+        style={[styles.input, !!errors[field] && { borderColor: theme.error }]}
       />
+      {errors[field] ? (
+        <Text accessibilityRole="alert" style={styles.error}>
+          {errors[field]}
+        </Text>
+      ) : null}
     </View>
   );
   const price = (title: string) =>
-    input("Precio (USD)", title, form.sales[title]?.price ?? "", (text) =>
-      setSale(title, { price: text }),
+    input(
+      "Precio (USD)",
+      title,
+      form.sales[title]?.price ?? "",
+      (text) => setSale(title, { price: text }),
+      saleField("price", title),
+      { row: true },
     );
   const stock = (title: string) =>
     input(
@@ -123,7 +146,8 @@ export function NewVariants({
       title,
       form.sales[title]?.stock ?? "",
       (text) => setSale(title, { stock: text }),
-      true,
+      saleField("stock", title),
+      { stock: true, row: true },
     );
 
   return (
@@ -164,7 +188,14 @@ export function NewVariants({
       {!all.length ? (
         canSell ? (
           <View style={styles.pair}>
-            {input("Precio (USD)", "", form.price, (text) => onChange({ ...form, price: text }))}
+            {input(
+              "Precio (USD)",
+              "",
+              form.price,
+              (text) => onChange({ ...form, price: text }),
+              saleField("price", ONLY),
+              { row: true },
+            )}
             {stock(ONLY)}
           </View>
         ) : null
@@ -199,11 +230,30 @@ export function NewVariants({
                 />
               </View>
               {form.samePrice
-                ? input("Precio (USD)", "todas las variantes", form.price, (text) =>
-                    onChange({ ...form, price: text }),
+                ? input(
+                    "Precio (USD)",
+                    "todas las variantes",
+                    form.price,
+                    (text) => onChange({ ...form, price: text }),
+                    saleField("price", ONLY),
                   )
                 : null}
             </>
+          ) : null}
+          {errors[""] ? (
+            <Text accessibilityRole="alert" style={styles.error}>
+              {errors[""]}
+            </Text>
+          ) : null}
+          {table && canSell ? (
+            <View style={styles.headings}>
+              <Text style={[styles.label, styles.headingName]}>Variante</Text>
+              {form.samePrice ? null : (
+                <Text style={[styles.label, styles.cell]}>Precio (USD)</Text>
+              )}
+              <Text style={[styles.label, styles.cell]}>Existencias</Text>
+              <View style={styles.headingAction} />
+            </View>
           ) : null}
           {all.map(({ title }) =>
             form.removed.includes(title) ? (
@@ -223,8 +273,14 @@ export function NewVariants({
               </View>
             ) : (
               <View key={title} style={styles.variant}>
-                <View style={styles.head}>
-                  <Text style={styles.title}>{title}</Text>
+                <View style={[styles.head, table && styles.headTable]}>
+                  <Text style={[styles.title, table && styles.titleTable]}>{title}</Text>
+                  {table && canSell ? (
+                    <>
+                      {form.samePrice ? null : price(title)}
+                      {stock(title)}
+                    </>
+                  ) : null}
                   <Pressable
                     accessibilityRole="button"
                     accessibilityLabel={`Quitar ${title}`}
@@ -235,7 +291,7 @@ export function NewVariants({
                     <Icon name="close" size={18} color={theme.muted} />
                   </Pressable>
                 </View>
-                {canSell ? (
+                {canSell && !table ? (
                   <View style={styles.pair}>
                     {form.samePrice ? null : price(title)}
                     {stock(title)}
@@ -268,7 +324,15 @@ const createStyles = (theme: ReturnType<typeof useBusinessTheme>) =>
     chipOn: { borderColor: theme.action, backgroundColor: theme.action },
     chipText: { color: theme.text, fontSize: 15, fontWeight: "600" },
     pair: { flexDirection: "row", flexWrap: "wrap", gap: 10 },
-    field: { flexGrow: 1, flexBasis: 120, gap: 6 },
+    field: { gap: 6 },
+    half: { flexGrow: 1, flexBasis: 120 },
+    cell: { width: 110 },
+    headings: { flexDirection: "row", gap: 8 },
+    headingName: { flex: 1 },
+    headingAction: { width: 44 },
+    headTable: { alignItems: "flex-start" },
+    titleTable: { paddingTop: 13 },
+    error: { color: theme.error, fontSize: 13, lineHeight: 18 },
     label: { color: theme.text, fontSize: 13, fontWeight: "600" },
     input: { ...theme.field, paddingVertical: 11 },
     switchRow: { minHeight: 44, flexDirection: "row", alignItems: "center", gap: 12 },

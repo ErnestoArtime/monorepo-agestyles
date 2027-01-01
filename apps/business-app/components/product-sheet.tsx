@@ -36,11 +36,15 @@ import {
 import { useRouter } from "expo-router";
 import { useBusiness } from "../context/business-context";
 import { useBusinessTheme } from "../hooks/use-business-theme";
+import { useBackCloses } from "../hooks/use-back-closes";
+import { useUnloadGuard } from "../hooks/use-leave-guard";
 import { useNotice } from "../hooks/use-notice";
 import { VariantChips } from "./new-variants";
 import { useVariantAxes } from "../hooks/use-variant-axes";
 import type { OfferPrice } from "../lib/offer-skus";
 import {
+  addedProblem,
+  addedRows,
   costProblem,
   costRows,
   hasEdits,
@@ -81,6 +85,7 @@ import {
   optionsName,
   remainingValues,
   sortVariants,
+  variantTitle,
 } from "../lib/variant-options";
 import { CategoryPicker, categoryPath, type CategoryNode } from "./category-picker";
 import { useFirstEntry } from "./first-entry";
@@ -210,6 +215,7 @@ export function ProductSheet({
     if (editor.current?.dirty) setDiscarding(true);
     else editor.current?.discard();
   }
+  useBackCloses(leave);
 
   if (!item) return null;
   return (
@@ -491,6 +497,8 @@ function ProductPage({
     sale: saleDrafts,
     costs,
   };
+  /** What is added is applied on saving, so it can already have its price. */
+  const atOnce = directEdit || item.status?.toLowerCase() === "draft";
   const known = sale ?? undefined;
   const dirty =
     changedBrand || changedCategory || hasEdits(item, edit, known, details?.costs) || adding;
@@ -503,6 +511,9 @@ function ProductPage({
     onApplied();
   });
   const counting = adjusting || entry.active;
+  useUnloadGuard(active && (editing ? dirty : adjusting || entry.dirty));
+  /** A save that failed may have left part of it done: the list is read again on leaving. */
+  const unfinished = useRef(false);
   const priced = (sale ?? []).filter((row) => row.price != null).length;
 
   useEffect(() => {
@@ -552,6 +563,10 @@ function ProductPage({
     // It only announces that the neighbours may start.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [active, reading]);
+  // A mistake that is being corrected is no longer one.
+  useEffect(() => {
+    setError("");
+  }, [title, drafts, saleDrafts, costs, added, removed, adding]);
   // What each block receives: null while it comes, undefined if it has to ask for it.
   const part = <K extends "media" | "specifications">(key: K) =>
     details ? details[key] : reading === "failed" ? undefined : null;
@@ -584,6 +599,11 @@ function ProductPage({
         entry.cancel();
         dropStock();
         setEditing(false);
+        if (unfinished.current) {
+          unfinished.current = false;
+          setRevision((count) => count + 1);
+          onApplied();
+        }
       },
     };
   });
@@ -597,27 +617,35 @@ function ProductPage({
     if (variants.some(({ id }) => drafts[id] && !drafts[id].title.trim()))
       return setError("El nombre de la variante no puede quedar vacío.");
     const problem =
-      saleProblem(saleRows(item, edit, known)) ?? costProblem(costRows(item, edit, details?.costs));
+      saleProblem(saleRows(item, edit, known)) ??
+      addedProblem(added) ??
+      costProblem(costRows(item, edit, details?.costs));
     if (problem) return setError(problem);
     if (!dirty) return setEditing(false);
     submitting.current = true;
     setSaving(true);
     try {
-      const { status } = await request<{ status: "pending" | "applied" | null }>(
-        `/vendor/agestyles/products/${item.id}/changes`,
-        "POST",
-        {
-          ...productEditBody(
-            item,
-            // The characteristics are the ones of the category being left.
-            changedCategory ? { ...edit, specifications: undefined } : edit,
-            known,
-            details?.costs,
-          ),
-          ...(changedCategory ? { category_id: categoryId } : {}),
-          ...(changedBrand ? { brand_value_id: brand?.id ?? null } : {}),
-        },
-      );
+      type Saved = { status: "pending" | "applied" | null; pending_sales?: number };
+      const path = `/vendor/agestyles/products/${item.id}/changes`;
+      const { status, pending_sales = 0 } = await request<Saved>(path, "POST", {
+        ...productEditBody(
+          item,
+          // The characteristics are the ones of the category being left.
+          changedCategory ? { ...edit, specifications: undefined } : edit,
+          known,
+          details?.costs,
+        ),
+        ...(changedCategory ? { category_id: categoryId } : {}),
+        ...(changedBrand ? { brand_value_id: brand?.id ?? null } : {}),
+      });
+      // With many new variants the prices take several turns; each one goes on where the other ended.
+      for (let left = pending_sales; left;) {
+        const again = { variants: { add: addedRows(added) } };
+        const next = (await request<Saved>(path, "POST", again)).pending_sales ?? 0;
+        if (next >= left) throw new Error("prices do not advance");
+        left = next;
+      }
+      unfinished.current = false;
       if (brand !== undefined) setCurrentBrand(brand);
       setBrand(undefined);
       if (status) setPending(status === "pending");
@@ -630,15 +658,16 @@ function ProductPage({
       );
       setEditing(false);
       setRevision((count) => count + 1);
-      if (status === "applied" || saleRows(item, edit, known).length) onApplied();
+      if (status !== "pending" || saleRows(item, edit, known).length) onApplied();
     } catch (cause) {
+      unfinished.current = true;
       const text = cause instanceof Error ? cause.message : "";
       setError(
         /en revisión/i.test(text)
           ? "Este producto ya tiene cambios en revisión. Podrás enviar otros cuando AgeStyles los revise."
           : /obligatoria|required/i.test(text)
             ? "Faltan características obligatorias."
-            : /^(El SKU «|Tiene \d|Ya hay una variante|No se puede retirar)|almacén|WhatsApp|lista de tallas|talla o color|Te costó|categoría/.test(
+            : /^(El SKU «|Tiene \d|Ya hay una variante|No se puede retirar|Escribe también)|almacén|WhatsApp|lista de tallas|talla o color|Te costó|categoría/.test(
                   text,
                 )
               ? text
@@ -1112,30 +1141,64 @@ function ProductPage({
           ) : null}
           {editing
             ? added.map((variant, index) => (
-                <View key={`${variant.title}-${index}`} style={styles.row}>
-                  <View style={styles.flex}>
-                    <Text style={styles.rowTitle}>{variant.title}</Text>
-                    <Text style={styles.hint}>
-                      Nueva · {variant.sku ? `SKU ${variant.sku}` : "Sin SKU"}
-                    </Text>
+                <View key={`${variant.title}-${index}`} style={styles.variant}>
+                  <View style={styles.row}>
+                    <View style={styles.flex}>
+                      <Text style={styles.rowTitle}>{variant.title}</Text>
+                      <Text style={styles.hint}>
+                        Nueva · {variant.sku ? `SKU ${variant.sku}` : "Sin SKU"}
+                      </Text>
+                    </View>
+                    <IconAction
+                      icon="trash"
+                      label={`Quitar la variante nueva ${variant.title}`}
+                      color={theme.error}
+                      disabled={saving}
+                      onPress={() => {
+                        setAdded((all) => all.filter((_, i) => i !== index));
+                        // Without new sizes the only variant goes back to having none.
+                        if (added.length === 1 && bareVariant)
+                          setDrafts((all) => {
+                            const draft = all[bareVariant.id];
+                            if (!draft?.options) return all;
+                            const { options: _options, sizeListId: _list, ...rest } = draft;
+                            return { ...all, [bareVariant.id]: rest };
+                          });
+                      }}
+                    />
                   </View>
-                  <IconAction
-                    icon="trash"
-                    label={`Quitar la variante nueva ${variant.title}`}
-                    color={theme.error}
-                    disabled={saving}
-                    onPress={() => {
-                      setAdded((all) => all.filter((_, i) => i !== index));
-                      // Without new sizes the only variant goes back to having none.
-                      if (added.length === 1 && bareVariant)
-                        setDrafts((all) => {
-                          const draft = all[bareVariant.id];
-                          if (!draft?.options) return all;
-                          const { options: _options, sizeListId: _list, ...rest } = draft;
-                          return { ...all, [bareVariant.id]: rest };
-                        });
-                    }}
-                  />
+                  {canSell && atOnce ? (
+                    <View style={styles.saleFields}>
+                      {(
+                        [
+                          ["price", "Precio (USD)", "0,00"],
+                          ["stock", "Existencias", "0"],
+                        ] as const
+                      ).map(([key, label, placeholder]) => (
+                        <View key={key} style={styles.flex}>
+                          <Field label={label}>
+                            <TextInput
+                              accessibilityLabel={`${label} de ${variant.title}`}
+                              value={variant[key] ?? ""}
+                              onChangeText={(text) =>
+                                setAdded((all) =>
+                                  all.map((row, i) =>
+                                    i === index ? { ...row, [key]: text } : row,
+                                  ),
+                                )
+                              }
+                              editable={!saving}
+                              keyboardType={key === "price" ? "decimal-pad" : "number-pad"}
+                              inputMode={key === "price" ? "decimal" : "numeric"}
+                              placeholder={placeholder}
+                              placeholderTextColor={theme.placeholderText}
+                              style={styles.input}
+                            />
+                          </Field>
+                        </View>
+                      ))}
+                    </View>
+                  ) : null}
                 </View>
               ))
             : null}
@@ -1148,6 +1211,7 @@ function ProductPage({
               disabled={saving}
               onOpen={setAdding}
               direct={directEdit || !published}
+              priced={canSell && atOnce}
               removed={removed}
               ownSize={bareVariant ? drafts[bareVariant.id]?.options : undefined}
               onAdd={(rows, own) => {
@@ -1403,7 +1467,7 @@ function VariantRow({
             </Text>
             {sale.available == null ? null : (
               <Text style={[styles.hint, sale.available <= 0 && { color: theme.error }]}>
-                {sale.available > 0 ? `Quedan ${sale.available}` : "Agotada"}
+                {sale.available > 0 ? unitsLeft(sale.available) : "Agotada"}
               </Text>
             )}
           </View>
@@ -1533,7 +1597,7 @@ function VariantRow({
                 <Text style={[styles.hint, styles.stockText]}>
                   {sale.needs_entry || sale.available == null
                     ? "Sin existencias registradas."
-                    : `Quedan ${sale.available}.`}{" "}
+                    : `${unitsLeft(sale.available)}.`}{" "}
                   Se cambian en la ficha, sin entrar a editar.
                 </Text>
               </Field>
@@ -1663,6 +1727,7 @@ function VariantRow({
   );
 }
 
+const unitsLeft = (units: number) => (units === 1 ? "Queda 1" : `Quedan ${units}`);
 const unitsCount = (units: number) => (units === 1 ? "1 unidad" : `${units} unidades`);
 const earnedText = ({ amount, percent }: { amount: number; percent: number }) =>
   amount < 0 ? `Pierdes ${money(-amount)}` : `Ganas ${money(amount)} (${percent} %)`;
@@ -1847,6 +1912,7 @@ function AddVariant({
   open,
   disabled,
   direct,
+  priced,
   removed,
   ownSize,
   onOpen,
@@ -1861,6 +1927,8 @@ function AddVariant({
   onOpen: (open: boolean) => void;
   /** Saved at once: giving sizes to a product without them cannot wait for a review. */
   direct: boolean;
+  /** Its price and units are typed in the list, before saving. */
+  priced: boolean;
   removed: string[];
   /** The size already given in this edit to the only variant of a product without them. */
   ownSize?: Record<string, string>;
@@ -1956,7 +2024,7 @@ function AddVariant({
     if (axes.some((axis) => !options[axis.title]))
       return setError("Elige un valor para cada opción.");
     // The options name the variant; a product without them needs one typed.
-    const name = axes.length ? axes.map((axis) => options[axis.title]).join(" / ") : title.trim();
+    const name = axes.length ? variantTitle(options) : title.trim();
     if (!name) return setError("El nombre de la variante no puede quedar vacío.");
     const repeated =
       hasVariantCombination(existing, options) ||
@@ -2141,7 +2209,9 @@ function AddVariant({
                 </Field>
               )}
               <Text style={styles.hint}>
-                Después de guardar podrás asignar precio y existencias a cada variante disponible.
+                {priced
+                  ? "Al añadirla a la lista podrás ponerle el precio y las existencias."
+                  : "El precio y las existencias se ponen cuando la variante esté guardada."}
               </Text>
             </>
           ) : null}

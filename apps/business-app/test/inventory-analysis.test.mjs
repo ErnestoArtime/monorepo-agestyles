@@ -23,7 +23,7 @@ function row(sku, q, r = 0, warehouse = "Centro") {
   const item = { id: sku, sku };
   const { fields } = lookup(item);
   return {
-    item,
+    sku,
     title: p.title,
     fact: levelFact(
       fields,
@@ -45,6 +45,20 @@ const rows = [
   row("002", undefined),
   { fact: levelFact(lookup({ id: "z" }).fields, {}) },
 ];
+test("Inventario shows the SKU changed in the sheet, not the one the item was created with", () => {
+  const item = { id: "i", sku: "PR3-VC", variants: [{ id: "v", product: { id: "p" } }] };
+  const sold = [
+    { product_id: "p", variant_id: "v", sku: "PR3-VC", price: 1, currency_code: "usd" },
+  ];
+  const named = { ...p, variants: [{ id: "v", title: "30", sku: "PR3-XXL" }] };
+  assert.equal(catalogIndex([named], sold)(item).sku, "PR3-XXL");
+  // Without access to the catalogue the item itself brings its variant.
+  const own = { ...item, variants: [{ ...item.variants[0], sku: "PR3-XXL" }] };
+  assert.equal(catalogIndex([], [])(own).sku, "PR3-XXL");
+  // An item only reached through its offer, and one the sheet never gave a SKU.
+  assert.equal(catalogIndex([named], sold)({ id: "j", sku: "PR3-VC" }).sku, "PR3-XXL");
+  assert.equal(lookup({ id: "k", sku: "001" }).sku, "001");
+});
 test("count physical stock once per location and never count unknown as zero", () => {
   assert.deepEqual(totals(rows), {
     physical: 6,

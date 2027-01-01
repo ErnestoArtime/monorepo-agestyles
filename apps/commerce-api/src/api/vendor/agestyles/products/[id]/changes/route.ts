@@ -27,6 +27,12 @@ import { assertNotWithdrawn } from "../../../../../../lib/product-withdrawal";
 import { colorPhotos, colorPhotosChange } from "../../../../../../lib/product-photo-colors";
 import { withdrawRequest } from "../../../../../../lib/product-request";
 import { offersOf, stockActor, withRetiredStock } from "../../../../../../lib/retired-stock";
+import {
+  checkNewSales,
+  pendingSales,
+  splitRepeated,
+  unsavedSales,
+} from "../../../../../../lib/new-product-rules";
 import { retiredMovements } from "../../../../../../lib/retired-stock-rules";
 import { stageRetiringVariantsWorkflow } from "../../../../../../workflows/retire-variants";
 import { giveSizesWorkflow } from "../../../../../../workflows/give-sizes";
@@ -64,6 +70,10 @@ type Graph = {
     filters?: Record<string, unknown>;
   }): Promise<{ data: Record<string, unknown>[] }>;
 };
+
+/** The gateway gives up after 30 s: prices that do not fit are finished by repeating the request. */
+const TIME_BUDGET = 14_000;
+const SALES_AT_ONCE = 5;
 
 const name = z.string().trim().min(1).max(200);
 const sku = z.string().trim().min(1).max(100);
@@ -110,6 +120,9 @@ const bodySchema = z
                 title: name,
                 sku: sku.optional(),
                 options: options.optional(),
+                /** Its first price and units, saved in this same request (AG-304). */
+                price: z.number().optional(),
+                stock: z.number().optional(),
               })
               .strict(),
           )
@@ -479,6 +492,7 @@ async function lifecycle(req: ProductRequest, sellerId: string, action: Lifecycl
 }
 
 async function save(req: ProductRequest): Promise<{ status: number; body: object }> {
+  const started = Date.now();
   const { sellerId, query } = await authorize(req, ["edit", "manage"]);
   const memberId = req.auth_context.actor_id;
   const action = actionSchema.safeParse(req.body ?? {});
@@ -494,7 +508,7 @@ async function save(req: ProductRequest): Promise<{ status: number; body: object
     throw new MedusaError(MedusaError.Types.INVALID_DATA, "Revisa los datos de la ficha.");
   }
   const {
-    variants,
+    variants: sent,
     specifications,
     description,
     sale,
@@ -511,10 +525,24 @@ async function save(req: ProductRequest): Promise<{ status: number; body: object
       "Guarda primero la categoría: las características dependen de ella.",
     );
   }
-  if (variants?.remove?.length && req.permissions?.products !== "manage") {
+  const bare = sent?.add?.find(({ price, stock }) => stock !== undefined && price === undefined);
+  if (bare)
+    throw new MedusaError(
+      MedusaError.Types.INVALID_DATA,
+      `Escribe también el precio de «${bare.title}».`,
+    );
+  const newSales = checkNewSales(
+    (sent?.add ?? []).flatMap(({ title, price, stock }) =>
+      price === undefined ? [] : [{ title, price, stock }],
+    ),
+  );
+  if (sent?.remove?.length && req.permissions?.products !== "manage") {
     throw new MedusaError(MedusaError.Types.FORBIDDEN, "Tu rol no permite retirar variantes.");
   }
-  if (sale?.length && !["edit", "manage"].includes(req.permissions?.offers ?? "")) {
+  if (
+    (sale?.length || newSales.length) &&
+    !["edit", "manage"].includes(req.permissions?.offers ?? "")
+  ) {
     throw new MedusaError(MedusaError.Types.FORBIDDEN, "Tu rol no permite cambiar precios.");
   }
   if (publish && req.permissions?.products !== "manage") {
@@ -559,18 +587,55 @@ async function save(req: ProductRequest): Promise<{ status: number; body: object
   }
   const brand = brand_value_id === undefined ? null : await brandUpdate(req.scope, brand_value_id);
   const costRows = parseCosts(costs ?? [], current.variants ?? []).filter(
-    (row) => !variants?.remove?.includes(row.variant_id),
+    (row) => !sent?.remove?.includes(row.variant_id),
   );
   const category = category_id
     ? await categoryEdit(req.scope, current.metadata ?? null, category_id)
     : null;
-  const prices = parseSale(sale ?? [], current.variants ?? []).filter(
-    (row) => !variants?.remove?.includes(row.variant_id),
+  const typed = parseSale(sale ?? [], current.variants ?? []).filter(
+    (row) => !sent?.remove?.includes(row.variant_id),
   );
-  await requireContactToOffer(req.scope, sellerId, productId, prices, publish === true);
+  // A repeated edit finds what the first one left done, and only finishes the rest.
+  const saved =
+    newSales.length || typed.some(({ stock }) => stock)
+      ? await readSale(req.scope, sellerId, productId)
+      : [];
+  const own = current.variants ?? [];
+  const repeated = splitRepeated(
+    sent?.add ?? [],
+    newSales,
+    own
+      .filter(({ id }) => !sent?.remove?.includes(id))
+      .map((variant) => ({
+        id: variant.id,
+        title: variant.title,
+        options: variantOptions(variant),
+      })),
+    saved,
+  );
+  const variants = sent && {
+    ...sent,
+    add: repeated.add,
+    remove: newSales.length
+      ? sent.remove?.filter((id) => own.some((variant) => variant.id === id))
+      : sent.remove,
+  };
+  const prices = unsavedSales(typed, saved);
+  await requireContactToOffer(
+    req.scope,
+    sellerId,
+    productId,
+    prices,
+    publish === true || newSales.length > 0,
+  );
   const atOnce =
     access.draft ||
     (access.status === "published" && access.direct && req.permissions?.products === "manage");
+  if (newSales.length && !atOnce)
+    throw new MedusaError(
+      MedusaError.Types.INVALID_DATA,
+      "El precio de una variante nueva se pone cuando AgeStyles la apruebe.",
+    );
   let actions;
   let sizes: SizePlan | null = null;
   try {
@@ -582,11 +647,11 @@ async function save(req: ProductRequest): Promise<{ status: number; body: object
     if (sizes && variants?.remove?.length)
       throw new Error("Guarda primero las tallas y retira la variante después.");
     // The size of the one it had is given with the list; here only its name is left to change.
-    const own = variants?.update?.find(({ id }) => id === sizes?.variant?.id)?.options;
-    if (own)
+    const size = variants?.update?.find(({ id }) => id === sizes?.variant?.id)?.options;
+    if (size)
       current.variants = current.variants?.map((variant) => ({
         ...variant,
-        options: Object.entries(own).map(([title, value]) => ({ value, option: { title } })),
+        options: Object.entries(size).map(([title, value]) => ({ value, option: { title } })),
       }));
     actions = productChangeActions(current, {
       product: {
@@ -688,7 +753,29 @@ async function save(req: ProductRequest): Promise<{ status: number; body: object
     { id: productId, title: product.title ?? current.title ?? "Producto" },
     prices,
   );
-  if (prices.length) clearCatalogCache();
+  // The new ones a few at a time: each one is an offer, its stock and its first movement.
+  const left = [...repeated.sales];
+  if (repeated.add.length && newSales.length) {
+    const before = new Set(own.map(({ id }) => id));
+    const created = ((await readProduct(query, productId))?.variants ?? []).filter(
+      ({ id }) => !before.has(id),
+    );
+    left.push(
+      ...pendingSales(
+        newSales,
+        created,
+        created.map(({ id }) => ({ variant_id: id, price: null })),
+      ),
+    );
+  }
+  while (left.length && Date.now() - started < TIME_BUDGET)
+    await applySale(
+      req.scope,
+      { sellerId, memberId },
+      { id: productId, title: product.title ?? current.title ?? "Producto" },
+      left.splice(0, SALES_AT_ONCE),
+    );
+  if (prices.length || newSales.length) clearCatalogCache();
   await saveCosts(req.scope, { sellerId, memberId }, costRows);
   if (publish) await publishProduct(req.scope, sellerId, productId);
   return {
@@ -696,7 +783,9 @@ async function save(req: ProductRequest): Promise<{ status: number; body: object
     body: {
       status,
       specifications_saved: !!saveSpecifications,
-      prices_saved: prices.length > 0,
+      prices_saved: prices.length > 0 || newSales.length > 0,
+      // Prices still to write; the same new variants again finish them.
+      ...(left.length ? { pending_sales: left.length } : {}),
       published: publish === true,
     },
   };

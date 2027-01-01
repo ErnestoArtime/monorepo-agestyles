@@ -1,7 +1,7 @@
 import { strToU8, zipSync } from "fflate";
 import type { Fact } from "./inventory-analysis";
 
-export type ExportRow = { title: string; item: { sku?: string }; fact: Fact };
+export type ExportRow = { title: string; sku: string; fact: Fact };
 const xml = (s: string) =>
   s
     .replace(/[^\t\n\r\u0020-\ud7ff\ue000-\ufffd\u{10000}-\u{10ffff}]/gu, "")
@@ -35,9 +35,9 @@ export function inventoryWorkbook(rows: ExportRow[], prices: boolean) {
       "Movimientos manuales (30 días)",
       ...(prices ? ["Precio USD", "Valor físico USD"] : []),
     ],
-    ...rows.map(({ title, item, fact: f }) => [
+    ...rows.map(({ title, sku, fact: f }) => [
       title,
-      item.sku ?? "",
+      sku,
       f.kind,
       f.size,
       f.brand,

@@ -19,7 +19,7 @@ test("the preview holds the final price of each variant", () => {
     [["p1", [11, 13.59]]],
   );
   assert.deepEqual([up.unpriced, up.problem], [1, null]);
-  assert.equal(priceLine(up.plan[0]), "10–12,35 → 11–13,59 USD");
+  assert.equal(priceLine(up.plan[0]), "10,00–12,35 → 11,00–13,59 USD");
   assert.deepEqual(
     plan("amount", "2,5", true).plan[0].rows.map(({ to }) => to),
     [7.5, 9.85],
@@ -29,12 +29,12 @@ test("the preview holds the final price of each variant", () => {
 test("a fixed price also reaches what had none, and skips what already has it", () => {
   const { plan: rows, unpriced } = plan("fixed", "10");
   assert.deepEqual(rows[0].rows, [{ variant_id: "b", from: 12.35, to: 10 }]);
-  assert.equal(priceLine(rows[1]), "sin precio → 10 USD");
+  assert.equal(priceLine(rows[1]), "sin precio → 10,00 USD");
   assert.equal(unpriced, 0);
 });
 
 test("what cannot be charged is refused before sending anything", () => {
-  assert.match(plan("amount", "11", true).problem, /«Blusa» quedaría en -1/);
+  assert.match(plan("amount", "11", true).problem, /«Blusa» quedaría en -1,00 USD/);
   assert.match(plan("percent", "").problem, /porcentaje/);
   assert.match(plan("percent", "-5").problem, /porcentaje/);
   assert.match(plan("amount", "1,234").problem, /dos decimales/);

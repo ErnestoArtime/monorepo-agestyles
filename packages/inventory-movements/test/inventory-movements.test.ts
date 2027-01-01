@@ -119,6 +119,18 @@ const csv = movementsToCsv([
     reason: '=HYPERLINK("x");conteo',
     actor_email: "dueno@example.com",
   },
+  {
+    created_at: "2026-11-17T22:00:00.000Z",
+    type: "alta",
+    title: "Gorra",
+    sku: null,
+    location_name: null,
+    delta: 5,
+    quantity_before: 0,
+    quantity_after: 5,
+    reason: null,
+    actor_email: null,
+  },
 ]);
 assert.ok(csv.startsWith("\uFEFFFecha (UTC);Tipo;Producto"));
 const row = csv.trim().split("\r\n")[1];
@@ -126,6 +138,7 @@ assert.match(
   row,
   /^2026-11-17 21:00:00;Ajuste;"Nike ""Air""";AGS-OF-1015;AgeStyles Oficial;-1;3;2;/,
 );
+assert.match(csv, /;Gorra;;;5;0;5;/, "an entry is a number too, not a text with an apostrophe");
 assert.match(row, /;"'=HYPERLINK\(""x""\);conteo";/, "formulas are neutralised and quoted");
 
 console.log("inventory-movements rules: ok");

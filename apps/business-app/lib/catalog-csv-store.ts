@@ -182,6 +182,8 @@ const optionOf = (variant: CsvVariant, name: RegExp) =>
   variant.options?.find(({ option }) => name.test(option?.title ?? ""))?.value ?? "";
 const sizeOf = (variant: CsvVariant) => optionOf(variant, /^talla/i);
 const colorOf = (variant: CsvVariant) => optionOf(variant, /^colou?r$/i);
+/** Shown to somebody, unlike the cells of the file. */
+const usd = (price: number) => `${price.toFixed(2).replace(".", ",")} USD`;
 const priceText = (price: number) => String(price).replace(".", ",");
 
 /** Turns the rows into products to create or correct; `errors` stop the whole import. */
@@ -398,8 +400,8 @@ export function planImport(
         plan.body.sale = [...(plan.body.sale ?? []), { variant_id: variant.id, price }];
         plan.changes.push(
           offer?.price != null
-            ? `${name}de ${priceText(offer.price)} a ${priceText(price)} USD`
-            : `${name}${priceText(price)} USD`,
+            ? `${name}de ${usd(offer.price)} a ${usd(price)}`
+            : `${name}${usd(price)}`,
         );
       }
       if (row.stock === null || row.stock === (offer?.available ?? null)) continue;

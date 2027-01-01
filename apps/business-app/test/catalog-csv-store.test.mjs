@@ -98,7 +98,10 @@ test("corrections only carry what changes, with the units counted apart", () => 
   assert.deepEqual(errors, []);
   assert.deepEqual(plans[0].body, { sale: [{ variant_id: "v1", price: 12 }] });
   assert.deepEqual(plans[0].stock, [{ variant_id: "v1", units: 5 }]);
-  assert.deepEqual(plans[0].changes, ["S / Azul: de 10 a 12 USD", "S / Azul: de 3 a 5 unidades"]);
+  assert.deepEqual(plans[0].changes, [
+    "S / Azul: de 10,00 USD a 12,00 USD",
+    "S / Azul: de 3 a 5 unidades",
+  ]);
   // Never had inventory: its first units go with the price.
   assert.deepEqual(plans[1].body.sale, [{ variant_id: "v3", price: 6, stock: 4 }]);
   const limited = plan("sku;precio;existencias\nB-S;12;5", { canPrice: false, canStock: false });

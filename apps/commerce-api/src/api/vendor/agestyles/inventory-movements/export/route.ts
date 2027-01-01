@@ -7,9 +7,11 @@ import {
   type MovementRow,
 } from "@agestyles/inventory-movements";
 import {
+  queryGraph,
   readFilters,
   requireInventoryAccess,
   toServiceFilters,
+  withCurrentSkus,
   type SellerRequest,
 } from "../../../../../lib/vendor-inventory-movements";
 
@@ -35,5 +37,6 @@ export async function GET(req: SellerRequest, res: MedusaResponse) {
   res.setHeader("content-type", "text/csv; charset=utf-8");
   res.setHeader("content-disposition", `attachment; filename="movimientos-${date}.csv"`);
   res.setHeader("cache-control", "no-store");
-  res.send(movementsToCsv(movements as unknown as MovementRow[]));
+  const rows = await withCurrentSkus(queryGraph(req), sellerId, movements);
+  res.send(movementsToCsv(rows as unknown as MovementRow[]));
 }

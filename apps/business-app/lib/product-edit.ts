@@ -44,6 +44,9 @@ export type NewVariant = {
   title: string;
   sku?: string;
   options?: Record<string, string>;
+  /** Its first price and units, as typed; they are saved with the variant (AG-304). */
+  price?: string;
+  stock?: string;
 };
 export type ProductEdit = {
   title: string;
@@ -99,6 +102,27 @@ export function saleProblem(rows: ReturnType<typeof saleRows>): string | null {
   }
   return null;
 }
+
+/** What is wrong with the price and the units of the variants being added. */
+export function addedProblem(added: NewVariant[]): string | null {
+  for (const { title, price = "", stock = "" } of added) {
+    if (!price.trim() && stock.trim()) return `Escribe también el precio de «${title}».`;
+    const problem = price.trim() ? saleProblem([addedSale({ price, stock })]) : null;
+    if (problem) return `${title}: ${problem.charAt(0).toLowerCase()}${problem.slice(1)}`;
+  }
+  return null;
+}
+const addedSale = ({ price = "", stock = "" }: Pick<NewVariant, "price" | "stock">) => ({
+  variant_id: "",
+  price: toNumber(price),
+  ...(stock.trim() ? { stock: toNumber(stock) } : {}),
+});
+/** What the server adds. */
+export const addedRows = (added: NewVariant[]) =>
+  added.map(({ sizeListId: _list, price, stock, ...row }) => {
+    const { variant_id: _id, ...sale } = addedSale({ price, stock });
+    return price?.trim() ? { ...row, ...sale } : row;
+  });
 
 /** The costs typed for the variants that stay; empty removes the one there was. */
 export function costRows(item: SellerProduct, edit: ProductEdit, known: VariantCost[] = []) {
@@ -165,7 +189,7 @@ export function productEditBody(
   const variants = {
     ...(sizeListId ? { size_list_id: sizeListId } : {}),
     ...(update.length ? { update } : {}),
-    ...(edit.added.length ? { add: edit.added.map(({ sizeListId: _list, ...row }) => row) } : {}),
+    ...(edit.added.length ? { add: addedRows(edit.added) } : {}),
     ...(edit.removed.length ? { remove: edit.removed } : {}),
   };
   const title = edit.title.trim();

@@ -48,7 +48,7 @@ import {
   EMPTY_FORM,
   saleRows,
   variantBody,
-  variantsProblem,
+  variantIssues,
   type VariantForm,
 } from "../lib/new-product";
 import { isNetworkError } from "../lib/network";
@@ -94,8 +94,7 @@ async function preparePhoto(asset: ImagePicker.ImagePickerAsset, maxEdge: number
 export default function NewProductScreen() {
   const theme = useBusinessTheme();
   const { bottom } = useSafeAreaInsets();
-  const { width, isWideWeb } = useResponsive();
-  const threeColumns = isWideWeb && width >= 1240;
+  const { isWideWeb } = useResponsive();
   const styles = createStyles(theme);
   const router = useRouter();
   const { request, upload, member, seller, offline } = useBusiness();
@@ -441,6 +440,12 @@ export default function NewProductScreen() {
     }
   }
   const [preparing, setPreparing] = useState(false);
+  /** Publishing was tried with something wrong: from then on each field says what it lacks. */
+  const [tried, setTried] = useState(false);
+  const inputs = useRef(new Map<string, View | TextInput | null>());
+  const fieldRef = (group: string) => (key: string, node: View | TextInput | null) => {
+    inputs.current.set(group + key, node);
+  };
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const toast = useToast();
@@ -564,24 +569,45 @@ export default function NewProductScreen() {
     return result.files.map((file) => file.url);
   }
 
+  /** Everything to correct, in the order of the form. */
+  const issues = [
+    ...(title.trim() ? [] : [{ field: "title", message: "Escribe el nombre del producto." }]),
+    ...(family?.fields ?? []).flatMap(({ key, required }) =>
+      required && !(specValues[key] ?? "").trim()
+        ? [{ field: `spec:${key}`, message: "Esta característica es obligatoria." }]
+        : [],
+    ),
+    ...(brandValueId &&
+    brandAttribute &&
+    !brandAttribute.values.some((value) => value.id === brandValueId)
+      ? [{ field: "brand", message: "Esta marca ya no está en la lista. Elige otra." }]
+      : []),
+    ...variantIssues(form).map(({ field, message }) => ({ field: `variant:${field}`, message })),
+  ];
+  const errorsOf = (group: string) =>
+    Object.fromEntries(
+      (tried ? issues : []).flatMap(({ field, message }) =>
+        field.startsWith(group) ? [[field.slice(group.length), message]] : [],
+      ),
+    );
+  const fieldErrors = errorsOf("");
+
   async function submit() {
     const name = title.trim();
     if (brands.adding || cutting) return;
-    if (brandValueId && !brandAttribute?.values.some((v) => v.id === brandValueId))
-      return setError("Revisa la marca seleccionada antes de guardar.");
-    if (!name) {
-      setError("Escribe el nombre del producto.");
+    if (brandValueId && !brandAttribute)
+      return setError("No se pudo comprobar la marca. Recarga la página o quítala para seguir.");
+    if (issues.length) {
+      setTried(true);
+      setError("");
+      toast.show(issues.length === 1 ? issues[0].message : "Revisa los campos marcados.", "error");
+      const input = inputs.current.get(issues[0].field);
+      input?.focus();
+      if (Platform.OS === "web")
+        (input as unknown as HTMLElement | null)?.scrollIntoView?.({ block: "center" });
       return;
     }
-    const missing = family?.fields.find(
-      (field) => field.required && !(specValues[field.key] ?? "").trim(),
-    );
-    if (missing) {
-      setError(`Falta una característica obligatoria: «${missing.key}».`);
-      return;
-    }
-    const problem = variantsProblem(form);
-    if (problem) return setError(problem);
+    setTried(false);
     setSaving(true);
     setError("");
     try {
@@ -685,6 +711,7 @@ export default function NewProductScreen() {
     setSuggestedSpecs([]);
     setSpecNotice("");
     setPhotos([]);
+    setTried(false);
     setCreatedStatus(null);
   }
 
@@ -749,7 +776,7 @@ export default function NewProductScreen() {
     { label: "Nombre", ok: !!title.trim() },
     { label: "Descripción", ok: description.trim().length >= 20 },
     ...(canSell
-      ? [{ label: "Precio", ok: !variantsProblem(form) && saleRows(form, "Única").length > 0 }]
+      ? [{ label: "Precio", ok: !variantIssues(form).length && saleRows(form, "Única").length > 0 }]
       : []),
   ];
 
@@ -757,7 +784,7 @@ export default function NewProductScreen() {
     <Card style={styles.card}>
       <SectionHeader title="Fotos" hint={`${photos.length}/${MAX_PHOTOS}`} styles={styles} />
       {cover ? (
-        <View style={styles.coverBox}>
+        <View style={[styles.coverBox, isWideWeb && styles.desktopCover]}>
           <Image
             source={{ uri: cover.uri }}
             style={styles.coverImage}
@@ -802,18 +829,17 @@ export default function NewProductScreen() {
           style={({ pressed }) => [
             styles.dropzone,
             isWideWeb && styles.desktopDropzone,
-            isWideWeb && !threeColumns && styles.inlineDropzone,
             pressed && styles.pressed,
           ]}
         >
           <View style={[styles.dropIcon, isWideWeb && styles.desktopDropIcon]}>
             <Icon name="package" size={isWideWeb ? 22 : 28} color={theme.action} />
           </View>
-          <View style={[styles.dropText, isWideWeb && !threeColumns && styles.inlineDropText]}>
-            <Text style={[styles.dropTitle, threeColumns && styles.centeredText]}>
+          <View style={[styles.dropText, isWideWeb && styles.inlineDropText]}>
+            <Text style={styles.dropTitle}>
               {preparing ? "Preparando foto…" : "Añade la foto de portada"}
             </Text>
-            <Text style={[styles.dropHint, isWideWeb && !threeColumns && styles.inlineDropHint]}>
+            <Text style={[styles.dropHint, isWideWeb && styles.inlineDropHint]}>
               Producto centrado, buena luz y fondo liso. Se reduce y comprime antes de subir.
             </Text>
           </View>
@@ -909,15 +935,22 @@ export default function NewProductScreen() {
           ? "La ficha se publicará en tu tienda."
           : "Tu rol permite preparar la ficha y enviarla a revisión. Consulta el estado en Productos."}
       </Text>
-      <Field label="Nombre" counter={`${title.length}/120`} styles={styles}>
+      <Field
+        label="Nombre"
+        counter={`${title.length}/120`}
+        error={fieldErrors.title}
+        styles={styles}
+      >
         <TextInput
+          ref={(node) => fieldRef("")("title", node)}
+          aria-invalid={!!fieldErrors.title}
           value={title}
           onChangeText={setTitle}
           maxLength={120}
           placeholder="Ej.: Camiseta deportiva de tirantes"
           placeholderTextColor={theme.placeholderText}
           accessibilityLabel="Nombre del producto"
-          style={styles.input}
+          style={[styles.input, !!fieldErrors.title && { borderColor: theme.error }]}
         />
       </Field>
       {categoryOptions.length ? (
@@ -969,6 +1002,8 @@ export default function NewProductScreen() {
             fields={family.fields}
             values={specValues}
             suggested={suggestedSpecs}
+            errors={errorsOf("spec:")}
+            fieldRef={fieldRef("spec:")}
             onChange={(key, value) => {
               setSpecValues((current) => ({ ...current, [key]: value }));
               setSuggestedSpecs((current) => current.filter((item) => item !== key));
@@ -976,7 +1011,7 @@ export default function NewProductScreen() {
           />
         </View>
       ) : null}
-      <Field label="Marca" optional styles={styles}>
+      <Field label="Marca" optional error={fieldErrors.brand} styles={styles}>
         <BrandPicker
           data={brands}
           canAdd={canPublish}
@@ -1043,6 +1078,8 @@ export default function NewProductScreen() {
         colors={colors.colors}
         canSell={canSell}
         disabled={saving}
+        errors={errorsOf("variant:")}
+        fieldRef={fieldRef("variant:")}
       />
       <View style={styles.row}>
         {form.sizes.length || form.colors.length ? null : (
@@ -1123,27 +1160,12 @@ export default function NewProductScreen() {
 
         {isWideWeb ? (
           <View style={styles.desktopColumns}>
-            {threeColumns ? (
-              <>
-                <View style={styles.photoColumn}>{photosSection}</View>
-                <View style={styles.column}>
-                  {detailsSection}
-                  {variantSection}
-                </View>
-                <View style={[styles.column, styles.descriptionColumn]}>{descriptionSection}</View>
-              </>
-            ) : (
-              <>
-                <View style={styles.column}>
-                  {photosSection}
-                  {detailsSection}
-                </View>
-                <View style={[styles.column, styles.descriptionColumn]}>
-                  {descriptionSection}
-                  {variantSection}
-                </View>
-              </>
-            )}
+            <View style={styles.column}>
+              {photosSection}
+              {detailsSection}
+              {descriptionSection}
+            </View>
+            <View style={styles.column}>{variantSection}</View>
           </View>
         ) : (
           <>
@@ -1182,7 +1204,7 @@ export default function NewProductScreen() {
             }
             style={isWideWeb && styles.desktopSubmit}
             loading={saving}
-            disabled={saving || copying || preparing || cutting || brands.adding || !title.trim()}
+            disabled={saving || copying || preparing || cutting || brands.adding}
             onPress={() => void submit()}
           />
         </View>
@@ -1269,6 +1291,7 @@ function Field({
   label,
   optional,
   counter,
+  error,
   children,
   styles,
   flex,
@@ -1276,6 +1299,7 @@ function Field({
   label: string;
   optional?: boolean;
   counter?: string;
+  error?: string;
   children: React.ReactNode;
   styles: ReturnType<typeof createStyles>;
   flex?: boolean;
@@ -1290,6 +1314,11 @@ function Field({
         {counter ? <Text style={styles.counter}>{counter}</Text> : null}
       </View>
       {children}
+      {error ? (
+        <Text accessibilityRole="alert" style={styles.fieldError}>
+          {error}
+        </Text>
+      ) : null}
     </View>
   );
 }
@@ -1320,9 +1349,7 @@ const createStyles = (theme: ReturnType<typeof useBusinessTheme>) =>
       gap: 8,
     },
     desktopColumns: { flexDirection: "row", alignItems: "flex-start", gap: 16 },
-    photoColumn: { width: 244, gap: 16 },
     column: { flex: 1, minWidth: 0, gap: 16 },
-    descriptionColumn: { flex: 1.2 },
     back: {
       minHeight: 44,
       flexDirection: "row",
@@ -1355,14 +1382,20 @@ const createStyles = (theme: ReturnType<typeof useBusinessTheme>) =>
     label: { color: theme.text, fontSize: 13, fontWeight: "600" },
     optional: { color: theme.muted, fontWeight: "400" },
     counter: { color: theme.muted, fontSize: 12 },
+    fieldError: { color: theme.error, fontSize: 13, lineHeight: 18 },
     input: { ...theme.field, paddingVertical: 11 },
     multiline: { minHeight: 140, lineHeight: 21 },
     desktopMultiline: { minHeight: 104 },
-    desktopDropzone: { aspectRatio: "auto", minHeight: 160, padding: 12 },
+    desktopDropzone: {
+      aspectRatio: "auto",
+      minHeight: 92,
+      padding: 12,
+      flexDirection: "row",
+      gap: 12,
+    },
+    desktopCover: { width: 240 },
     desktopDropIcon: { width: 38, height: 38, marginBottom: 0 },
-    inlineDropzone: { minHeight: 92, flexDirection: "row", gap: 12 },
     dropText: { gap: 8, alignItems: "center" },
-    centeredText: { textAlign: "center" },
     inlineDropText: { flex: 1, alignItems: "flex-start" },
     inlineDropHint: { textAlign: "left" },
     dropzone: {

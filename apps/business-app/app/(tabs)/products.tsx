@@ -234,11 +234,16 @@ export default function ProductsScreen() {
 
   // Coming back from another screen (a new product, a price) shows it without pulling to reload.
   const seen = useRef(false);
+  const reload = useRef(load);
+  useEffect(() => {
+    reload.current = load;
+  }, [load]);
+  // Not when `load` itself changes: the effect above already reads then, and it was asked twice.
   useFocusEffect(
     useCallback(() => {
-      if (seen.current) void load();
+      if (seen.current) void reload.current();
       seen.current = true;
-    }, [load]),
+    }, []),
   );
 
   // ?edit=<id> (from Análisis) opens that product for editing once the list is loaded, and
@@ -278,10 +283,12 @@ export default function ProductsScreen() {
     () => sheetChoices(items, filters, query, { stock, prices, sales }, inStatus),
     [items, filters, query, stock, prices, sales, inStatus],
   );
+  const inArchive = statusFilter === "archived";
   const { categories, kinds } = useMemo(() => {
-    const found = categoryChoices(items);
+    const listed = items.filter((item) => isArchived(item) === inArchive);
+    const found = categoryChoices(listed);
     const inCategory = filterProducts(
-      items,
+      listed,
       { ...NO_FILTERS, category: filters.category },
       { stock: new Map(), prices: new Map(), sales: new Map() },
     );
@@ -290,7 +297,7 @@ export default function ProductsScreen() {
       // With several categories the kinds wait until one is chosen: two rows at once are a lot.
       kinds: found.length > 1 && !filters.category ? [] : kindChoices(inCategory),
     };
-  }, [items, filters.category]);
+  }, [items, filters.category, inArchive]);
   const extraFilters = Number(!!filters.option) + Number(!!filters.stock);
   const filtered = Boolean(query.trim()) || Object.values(filters).some(Boolean);
   const hasFilters = items.length > 1;
@@ -560,7 +567,9 @@ export default function ProductsScreen() {
         title="Productos"
         subtitle={
           canEdit
-            ? "Consulta el catálogo y envía cambios para revisión."
+            ? managesStore(member) && canManageProducts
+              ? "Crea, corrige y publica los productos de tu tienda."
+              : "Consulta el catálogo y envía cambios para revisión."
             : "Consulta el catálogo disponible para tu rol."
         }
         loading={loading}
@@ -592,12 +601,17 @@ export default function ProductsScreen() {
             apart="archived"
             options={STATUS_FILTERS}
             value={statusFilter}
-            onChange={setStatusFilter}
+            onChange={(next) => {
+              setStatusFilter(next);
+              // The groups of one list may not exist in the other, and nothing would show why.
+              if ((next === "archived") !== inArchive)
+                setFilters({ ...filters, category: null, kind: null });
+            }}
           />
         ) : null}
-        {canEdit && isWideWeb ? (
-          // In a wide browser both actions sit side by side at their natural width, like a web page.
-          <View style={isWideWeb ? styles.actionsWide : null}>
+        {canEdit && isWideWeb && !items.length ? (
+          // Nothing to search yet: every way of starting, in sight.
+          <View style={styles.actionsWide}>
             <Button
               icon="plus"
               title="Nuevo producto"
@@ -631,16 +645,6 @@ export default function ProductsScreen() {
                 style={styles.importButton}
               />
             ) : null}
-            {canExport && items.length ? (
-              <Button
-                icon="arrowDown"
-                variant="secondary"
-                title="Exportar catálogo"
-                loading={exporting}
-                onPress={() => void exportCatalog()}
-                style={styles.importButton}
-              />
-            ) : null}
           </View>
         ) : null}
         {items.length || ((canImport || canBring || canUsePhotos) && !isWideWeb) ? (
@@ -669,8 +673,7 @@ export default function ProductsScreen() {
                   {extraFilters ? <Text style={styles.actionLabel}>{extraFilters}</Text> : null}
                 </Pressable>
               ) : null}
-              {(canImport || canBring || canUsePhotos || (canExport && items.length > 0)) &&
-              !isWideWeb ? (
+              {canImport || canBring || canUsePhotos || (canExport && items.length > 0) ? (
                 <Pressable
                   accessibilityRole="button"
                   accessibilityLabel="Acciones del catálogo"
@@ -679,10 +682,23 @@ export default function ProductsScreen() {
                   style={styles.actionMenu}
                 >
                   <Icon name="more" size={22} color={theme.action} />
-                  {!items.length ? (
-                    <Text style={styles.actionLabel}>Acciones del catálogo</Text>
+                  {isWideWeb || !items.length ? (
+                    <Text style={styles.actionLabel}>
+                      {exporting
+                        ? "Exportando…"
+                        : isWideWeb
+                          ? "Más acciones"
+                          : "Acciones del catálogo"}
+                    </Text>
                   ) : null}
                 </Pressable>
+              ) : null}
+              {canEdit && isWideWeb && items.length ? (
+                <Button
+                  icon="plus"
+                  title="Nuevo producto"
+                  onPress={() => router.push("/product-new")}
+                />
               ) : null}
             </View>
             {categories.length ? (
@@ -832,26 +848,28 @@ export default function ProductsScreen() {
             </Text>
           )
         ) : null}
-        {results.length && !marked ? (
-          <Pressable
-            accessibilityRole="button"
-            onPress={() => choose("share")}
-            style={styles.shareEntry}
-          >
-            <Icon name="share" size={18} color={theme.action} />
-            <Text style={styles.actionLabel}>Compartir fotos con precio o un enlace</Text>
-          </Pressable>
-        ) : null}
-        {canEdit && items.length > 1 && !marked ? (
-          <Pressable
-            accessibilityRole="button"
-            onPress={() => choose("change")}
-            style={styles.shareEntry}
-          >
-            <Icon name="edit" size={18} color={theme.action} />
-            <Text style={styles.actionLabel}>Cambiar varios a la vez</Text>
-          </Pressable>
-        ) : null}
+        <View style={isWideWeb && styles.entriesWide}>
+          {results.length && !marked ? (
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => choose("share")}
+              style={styles.shareEntry}
+            >
+              <Icon name="share" size={18} color={theme.action} />
+              <Text style={styles.actionLabel}>Compartir fotos con precio o un enlace</Text>
+            </Pressable>
+          ) : null}
+          {canEdit && items.length > 1 && !marked ? (
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => choose("change")}
+              style={styles.shareEntry}
+            >
+              <Icon name="edit" size={18} color={theme.action} />
+              <Text style={styles.actionLabel}>Cambiar varios a la vez</Text>
+            </Pressable>
+          ) : null}
+        </View>
         {marked ? (
           <View style={styles.toolbar}>
             <Text style={styles.readOnlyNote}>
@@ -903,7 +921,7 @@ export default function ProductsScreen() {
           </View>
         ) : null}
         {!native && visibleItems.length ? (
-          <CardGrid>{visibleItems.map(renderProduct)}</CardGrid>
+          <CardGrid minColumnWidth={330}>{visibleItems.map(renderProduct)}</CardGrid>
         ) : null}
         {!native && tail}
       </OperationList>
@@ -985,6 +1003,7 @@ const createStyles = (theme: ReturnType<typeof useBusinessTheme>) =>
       gap: 8,
       marginBottom: 8,
     },
+    entriesWide: { flexDirection: "row", flexWrap: "wrap", columnGap: 24 },
     shareBar: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 10 },
     shareCount: { color: theme.text, fontSize: 14, fontWeight: "600", flexGrow: 1 },
     mark: {

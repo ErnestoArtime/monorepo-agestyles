@@ -143,7 +143,7 @@ test("multiple sizes respect the chosen colour and the size assigned to an exist
     ],
   );
   assert.deepEqual(
-    selectedSizeVariants([size, color], size, available, options, ["32", "31", "30"], {}).map(
+    selectedSizeVariants([color, size], size, available, options, ["32", "31", "30"], {}).map(
       (v) => v.title,
     ),
     ["30 / Azul", "32 / Azul"],

@@ -193,7 +193,7 @@ export function movementsToCsv(rows: MovementRow[]): string {
       row.title,
       row.sku,
       row.location_name,
-      row.delta > 0 ? `+${row.delta}` : String(row.delta),
+      row.delta,
       row.quantity_before,
       row.quantity_after,
       row.reason,

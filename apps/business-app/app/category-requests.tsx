@@ -1,7 +1,7 @@
 import { explainError } from "@agestyles/api-client/error-cause";
 import { Button, StatusBadge } from "@agestyles/ui-native";
 import { useNotice } from "../hooks/use-notice";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { StyleSheet, Text, TextInput, View } from "react-native";
 import { CategoryPicker, categoryPath, type CategoryNode } from "../components/category-picker";
 import { OperationList, Section } from "../components/operation-list";
@@ -51,6 +51,9 @@ export default function CategoryRequestsScreen() {
   const [description, setDescription] = useState("");
   const [parentId, setParentId] = useState<string | null>(null);
   const [note, setNote] = useState("");
+  /** Under the field it is about, not at the top with what failed to load. */
+  const [problem, setProblem] = useState("");
+  const nameInput = useRef<TextInput>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -78,7 +81,11 @@ export default function CategoryRequestsScreen() {
   }, [load]);
 
   async function send() {
-    if (name.trim().length < 2) return setError("Escribe el nombre de la categoría.");
+    if (name.trim().length < 2) {
+      setProblem("Escribe el nombre de la categoría.");
+      nameInput.current?.focus();
+      return;
+    }
     setSending(true);
     setError("");
     setNotice("");
@@ -126,14 +133,24 @@ export default function CategoryRequestsScreen() {
           <View style={styles.form}>
             <Text style={styles.label}>Nombre</Text>
             <TextInput
+              ref={nameInput}
               value={name}
-              onChangeText={setName}
+              onChangeText={(text) => {
+                setName(text);
+                setProblem("");
+              }}
               maxLength={60}
               placeholder="Por ejemplo: Artesanía"
               placeholderTextColor={theme.muted}
               accessibilityLabel="Nombre de la categoría"
-              style={styles.input}
+              aria-invalid={!!problem}
+              style={[styles.input, !!problem && { borderColor: theme.error }]}
             />
+            {problem ? (
+              <Text accessibilityRole="alert" style={styles.problem}>
+                {problem}
+              </Text>
+            ) : null}
             <Text style={styles.label}>Descripción (opcional)</Text>
             <TextInput
               value={description}
@@ -167,7 +184,7 @@ export default function CategoryRequestsScreen() {
         </Section>
       ) : (
         <Text style={styles.muted}>
-          Solo el titular o la administración de la tienda pueden solicitar categorías.
+          Solo el propietario o la administración de la tienda pueden solicitar categorías.
         </Text>
       )}
       <Section title={`Mis solicitudes (${requests.length})`}>
@@ -214,6 +231,7 @@ const createStyles = (theme: ReturnType<typeof useBusinessTheme>) =>
     pad: { padding: 14 },
     label: { color: theme.text, fontSize: 14, fontWeight: "600" },
     muted: { color: theme.muted, fontSize: 13, lineHeight: 18 },
+    problem: { color: theme.error, fontSize: 13, lineHeight: 18 },
     ok: { color: theme.successText, fontSize: 13, lineHeight: 18 },
     input: { ...theme.field, paddingVertical: 10 },
     multiline: { minHeight: 84, textAlignVertical: "top" },

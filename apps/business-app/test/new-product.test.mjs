@@ -6,10 +6,11 @@ const hooks = registerHooks({
   resolve: (name, context, next) =>
     next(/^\.\.?\/[\w-]+$/.test(name) ? `${name}.ts` : name, context),
 });
-const { combinations, copyForm, EMPTY_FORM, saleRows, variantBody, variantsProblem } =
+const { combinations, copyForm, EMPTY_FORM, saleRows, variantBody, variantIssues } =
   await import("../lib/new-product.ts");
 const { hasDraftContent, isProductDraft } = await import("../lib/product-draft-data.ts");
 hooks.deregister();
+const variantsProblem = (form) => variantIssues(form)[0]?.message ?? null;
 
 const names = {
   sku: "ab 1",
@@ -61,6 +62,24 @@ test("one price for all or one each; units never go without a price", () => {
       sizes: Array.from({ length: 31 }, (_, i) => `${i}`),
     }),
     /62 variantes/,
+  );
+});
+
+test("each mistake says its own field, all of them at once", () => {
+  const typed = {
+    ...form,
+    colors: [],
+    samePrice: false,
+    sales: { S: { price: "", stock: "3" }, M: { price: "1,999", stock: "1,5" } },
+  };
+  assert.deepEqual(
+    variantIssues(typed).map(({ field }) => field),
+    ["price:S", "price:M", "stock:M"],
+  );
+  const common = { ...typed, samePrice: true, price: "0" };
+  assert.deepEqual(
+    variantIssues(common).map(({ field }) => field),
+    ["price:", "stock:M"],
   );
 });
 
