@@ -37,7 +37,7 @@ export default function StoreProfileScreen() {
   const [banner, setBanner] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
-  const [notice, setNotice] = useNotice();
+  const [, setNotice] = useNotice();
   const [busy, setBusy] = useState<"" | "logo" | "banner" | "save">("");
 
   const load = useCallback(async () => {
@@ -132,11 +132,6 @@ export default function StoreProfileScreen() {
           : undefined
       }
     >
-      {notice ? (
-        <Text accessibilityRole="alert" style={styles.notice}>
-          {notice}
-        </Text>
-      ) : null}
       {!canEdit ? (
         <Text style={styles.muted}>
           Solo quien tenga permiso para editar la tienda puede cambiar el perfil.
@@ -185,7 +180,7 @@ export default function StoreProfileScreen() {
               onChangeText={setName}
               maxLength={100}
               accessibilityLabel="Nombre de la tienda"
-              style={styles.input}
+              style={[styles.input, { maxWidth: 440 }]}
             />
             <Text style={styles.muted}>
               El enlace y el código QR que ya repartiste siguen igual. Avisamos a AgeStyles del
@@ -237,7 +232,6 @@ export default function StoreProfileScreen() {
 
 const createStyles = (theme: ReturnType<typeof useBusinessTheme>) =>
   StyleSheet.create({
-    notice: { color: theme.successText, fontSize: 14, lineHeight: 20, marginBottom: 12 },
     muted: { color: theme.muted, fontSize: 13, lineHeight: 18 },
     cover: {
       aspectRatio: 16 / 6,

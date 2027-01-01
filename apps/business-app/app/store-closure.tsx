@@ -24,7 +24,7 @@ export default function StoreClosureScreen() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
-  const [notice, setNotice] = useNotice();
+  const [, setNotice] = useNotice();
   const today = havanaDay();
   const { dirty, reset } = useUnsaved([closed, backOn, note], Boolean(data));
 
@@ -95,11 +95,6 @@ export default function StoreClosureScreen() {
           : undefined
       }
     >
-      {notice ? (
-        <Text accessibilityRole="alert" style={styles.notice}>
-          {notice}
-        </Text>
-      ) : null}
       {data ? (
         <Section icon="store" title="Cierre temporal">
           <View style={styles.form}>
@@ -121,12 +116,14 @@ export default function StoreClosureScreen() {
               <>
                 <Text style={styles.label}>Día en que vuelves (opcional)</Text>
                 {editable ? (
-                  <AdminCalendar
-                    value={backOn}
-                    today={today}
-                    onChange={setBackOn}
-                    kind="de vuelta"
-                  />
+                  <View style={styles.calendar}>
+                    <AdminCalendar
+                      value={backOn}
+                      today={today}
+                      onChange={setBackOn}
+                      kind="de vuelta"
+                    />
+                  </View>
                 ) : null}
                 <Text style={styles.hint}>
                   {backOn
@@ -161,10 +158,10 @@ export default function StoreClosureScreen() {
 
 const createStyles = (theme: ReturnType<typeof useBusinessTheme>) =>
   StyleSheet.create({
-    notice: { color: theme.successText, fontSize: 14, lineHeight: 20, marginBottom: 12 },
     form: { padding: 14, gap: 12 },
     row: { flexDirection: "row", alignItems: "center", gap: 12 },
     flex: { flex: 1, gap: 2 },
+    calendar: { maxWidth: 440 },
     label: { color: theme.text, fontSize: 14, fontWeight: "600" },
     hint: { color: theme.muted, fontSize: 13, lineHeight: 18 },
     input: { ...theme.field, minHeight: 80, paddingTop: 10, textAlignVertical: "top" },

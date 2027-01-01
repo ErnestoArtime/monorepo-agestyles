@@ -45,7 +45,7 @@ export function StorePaymentEditor({
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
-  const [notice, setNotice] = useNotice();
+  const [, setNotice] = useNotice();
   const { dirty, reset } = useUnsaved([cash, accounts], Boolean(data));
 
   const show = useCallback(
@@ -137,11 +137,6 @@ export function StorePaymentEditor({
           : undefined
       }
     >
-      {notice ? (
-        <Text accessibilityRole="alert" style={styles.notice}>
-          {notice}
-        </Text>
-      ) : null}
       {data ? (
         <>
           <Section icon="coins" title="Efectivo">
@@ -229,11 +224,10 @@ export function StorePaymentEditor({
 
 const createStyles = (theme: ReturnType<typeof useBusinessTheme>) =>
   StyleSheet.create({
-    notice: { color: theme.successText, fontSize: 14, lineHeight: 20, marginBottom: 12 },
     row: { flexDirection: "row", alignItems: "center", gap: 12, padding: 14 },
     flex: { flex: 1, gap: 2 },
     form: { padding: 14, gap: 12 },
-    field: { gap: 6 },
+    field: { gap: 6, maxWidth: 440 },
     label: { color: theme.text, fontSize: 14, fontWeight: "600" },
     hint: { color: theme.muted, fontSize: 13, lineHeight: 18 },
     foot: { marginTop: 14 },

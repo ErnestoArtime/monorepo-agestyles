@@ -8,6 +8,7 @@ import { useBusinessTheme } from "../hooks/use-business-theme";
 import { useNotice } from "../hooks/use-notice";
 import { useUnsaved } from "../hooks/use-unsaved";
 import { serverMessage } from "../lib/admin";
+import { plainNumber } from "../lib/amounts";
 
 type Settings = {
   follow_platform: boolean;
@@ -36,6 +37,8 @@ const BASIS = {
   platform_adjusted: "la tasa de la plataforma con tu ajuste",
   store: "tu tasa",
 } as const;
+/** As it is written in a field: «727,5». */
+const typed = (value: number) => String(value).replace(".", ",");
 const number = (text: string) => Number(text.replace(",", "."));
 
 /**
@@ -55,7 +58,7 @@ export default function StoreCurrencyScreen() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
-  const [notice, setNotice] = useNotice();
+  const [, setNotice] = useNotice();
 
   const unsaved = useUnsaved([own, adjust, rate, rounding], Boolean(data));
   const { reset } = unsaved;
@@ -64,8 +67,8 @@ export default function StoreCurrencyScreen() {
       setData(response);
       reset();
       setOwn(!response.settings.follow_platform);
-      setAdjust(String(response.settings.adjust_pct));
-      setRate(response.settings.cup_per_usd ? String(response.settings.cup_per_usd) : "");
+      setAdjust(typed(response.settings.adjust_pct));
+      setRate(response.settings.cup_per_usd ? typed(response.settings.cup_per_usd) : "");
       setRounding(String(response.settings.rounding));
     },
     [reset],
@@ -124,17 +127,19 @@ export default function StoreCurrencyScreen() {
       save={editable ? { dirty: unsaved.dirty, saving, onSave: () => void save() } : undefined}
     >
       <Stack.Screen options={{ title: "Moneda y tasa" }} />
-      {notice ? (
-        <Text accessibilityRole="alert" style={styles.notice}>
-          {notice}
-        </Text>
-      ) : null}
       {data ? (
         <>
+          {data.can_edit ? null : (
+            <Text style={styles.hint}>
+              Solo el propietario o la administración de la tienda puede cambiar la tasa.
+            </Text>
+          )}
           <Section icon="chart" title="Tasa de hoy">
             <View style={styles.form}>
               {platform ? (
-                <Text style={styles.label}>Tasa de la plataforma: {platform} CUP por USD</Text>
+                <Text style={styles.label}>
+                  Tasa de la plataforma: {plainNumber(platform)} CUP por USD
+                </Text>
               ) : (
                 <Text accessibilityRole="alert" style={styles.warning}>
                   La plataforma todavía no tiene una tasa. Los precios se muestran solo en USD.
@@ -142,8 +147,9 @@ export default function StoreCurrencyScreen() {
               )}
               {data.effective ? (
                 <Text style={styles.hint}>
-                  Tu tienda usa {BASIS[data.effective.basis]}: {data.effective.rate} CUP por USD
-                  {sample ? ` (10 USD = ${sample} CUP)` : ""}.
+                  Tu tienda usa {BASIS[data.effective.basis]}: {plainNumber(data.effective.rate)}{" "}
+                  CUP por USD
+                  {sample ? ` (10 USD = ${plainNumber(sample)} CUP)` : ""}.
                 </Text>
               ) : null}
               <Text style={styles.hint}>
@@ -161,7 +167,7 @@ export default function StoreCurrencyScreen() {
                     <Text style={styles.label}>Fijar mi propia tasa</Text>
                     <Text style={styles.hint}>
                       {platform
-                        ? `Si no, tu tienda sigue la de la plataforma. Debe estar entre ${low} y ${high} CUP (±${band} %).`
+                        ? `Si no, tu tienda sigue la de la plataforma. Debe estar entre ${plainNumber(low!)} y ${plainNumber(high!)} CUP (±${band} %).`
                         : "Podrás fijarla cuando la plataforma tenga su tasa, que marca entre qué valores puede estar."}
                     </Text>
                   </View>
@@ -185,7 +191,7 @@ export default function StoreCurrencyScreen() {
                     value={rate}
                     editable={editable}
                     keyboardType="decimal-pad"
-                    placeholder={platform ? String(platform) : "0"}
+                    placeholder={platform ? typed(platform) : "0"}
                     placeholderTextColor={theme.muted}
                     accessibilityLabel="Mi tasa en CUP por USD"
                     onChangeText={setRate}
@@ -219,7 +225,7 @@ export default function StoreCurrencyScreen() {
                 accessibilityLabel="Redondeo del importe en CUP"
                 value={rounding}
                 onChange={setRounding}
-                options={ROUNDING}
+                options={ROUNDING.map((option) => ({ ...option, disabled: !editable }))}
               />
               <Text style={styles.hint}>
                 Los importes en CUP que paga el comprador se redondean a múltiplos de {rounding}{" "}
@@ -234,7 +240,7 @@ export default function StoreCurrencyScreen() {
                 Si quieres cobrar un artículo a un precio redondo en CUP, fíjalo aparte: no sigue la
                 tasa.
               </Text>
-              <Link href="/cup-prices" style={styles.hint}>
+              <Link href="/cup-prices" style={styles.link}>
                 Fijar precios en CUP
               </Link>
             </View>
@@ -247,10 +253,10 @@ export default function StoreCurrencyScreen() {
 
 const createStyles = (theme: ReturnType<typeof useBusinessTheme>) =>
   StyleSheet.create({
-    notice: { color: theme.successText, fontSize: 14, lineHeight: 20, marginBottom: 12 },
     form: { padding: 14, gap: 12 },
     field: { gap: 6 },
     hint: { color: theme.muted, fontSize: 13, lineHeight: 18 },
+    link: { color: theme.action, fontSize: 15, fontWeight: "600", paddingVertical: 10 },
     label: { color: theme.text, fontSize: 15, fontWeight: "600" },
     warning: { color: theme.error, fontSize: 14, lineHeight: 20 },
     switchRow: { flexDirection: "row", alignItems: "center", gap: 12 },
