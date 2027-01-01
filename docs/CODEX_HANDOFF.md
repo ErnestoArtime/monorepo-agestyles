@@ -4112,3 +4112,7 @@ Run 52890344879, segundo intento, resultado success para 6b60dd2e. Primer intent
 ### AG-300 · Borradores de AgeStyles · 1 ene 2027
 
 Tras la reserva b051b36, se probó el flujo de alta en copia aislada y se ejecutó en producción para el burlete gris de 93 cm (AS-H27-001), GEYA GPS6-VA5 (AS-E27-001) y GPS6-VAK (AS-E27-002). Verificados vendedor, estado draft, cero precios, ofertas y niveles de inventario y 10 imágenes HTTPS 200. Se omitieron una foto duplicada y las cuatro del G2R-63, que corresponde a otro equipo. Antes de publicar, confirmar tensión y amperaje y revisar la imagen compartida de la serie en el VAK. Sin despliegue.
+
+### AG-300 · Corrección del tercer artículo
+
+El usuario confirmó que AS-E27-002 corresponde al ATS GEYA G2R-63, no al GPS6-VAK. Tras 75df2ac se probó en copia aislada y se ejecutó mediante medusa exec la corrección del mismo borrador con los datos de la caja, portada de estudio generada y cuatro imágenes originales. Se comprobó el estado draft y el orden de galería. Las cinco consultas HTTPS con curl devolvieron 200 image/webp. Sin publicación ni cambios de precio o inventario.

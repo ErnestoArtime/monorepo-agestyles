@@ -38,7 +38,7 @@ Estados: `pendiente` · `en curso` · `bloqueada` · `hecha · revisión pendien
 
 | ID | Tarea | Responsable | Estado | Siguiente paso |
 |---|---|---|---|---|
-| AG-300 | Borradores de burlete y protectores GEYA con fotos de Drive | codex | hecha · revisión pendiente (1 ene 2027 UTC) | Corrección en curso del tercer borrador a ATS GEYA G2R-63 por indicación del usuario. |
+| AG-300 | Borradores de burlete y protectores GEYA con fotos de Drive | codex | hecha · revisión pendiente (1 ene 2027 UTC) | AS-E27-002 corregido a ATS GEYA G2R-63. Cinco imágenes verificadas. Sigue en borrador. |
 | AG-297 | API del Publicador y programación desde Negocio para administradores autorizados | codex | hecha · revisión pendiente (1 ene 2027 UTC) | 76cf129a, Publicador 615ae08, CI 53167100189. Pasarela, web y OTA 1dad0526 activadas. Verificación con la sesión personal y teléfono pendiente. |
 | AG-299 | Revisión completa de las webs de escritorio (Tienda, Negocio y Administración) en copia aislada | claude | en curso (1 ene 2027 UTC) | Solo revisión e informe, sin tocar código. Pedida por Ernesto. |
 | AG-298 | Priorizar fotos con modelo en importaciones | codex | hecha · revisión pendiente (1 ene 2027 UTC) | 59 portadas de modelo actualizadas y verificadas por HTTPS y catálogo. 39 sin foto de modelo en el lote conservan su portada. |
