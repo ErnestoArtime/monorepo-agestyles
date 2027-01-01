@@ -356,8 +356,8 @@ export default function HomeScreen() {
   const list = useRef<FlatList>(null);
   // Coming back with the browser to a list that had to be read again: where it was, and how much
   // of it had been loaded. The rows appear little by little, so it takes several steps to get there.
-  // Asked with the first reading: while the page is being mounted the router does not know yet
-  // that it is the one on screen.
+  // Its own step of the history tells it from a list behind another page; the router does not know
+  // yet which page is on screen when this is asked.
   const resume = useRef<ReturnType<typeof returningPosition> | undefined>(undefined);
   const resumed = useRef(false);
   const pendingOffset = useRef<number | null>(null);
@@ -390,7 +390,7 @@ export default function HomeScreen() {
       return;
     }
     if (resume.current === undefined) {
-      resume.current = navigation.isFocused() ? returningPosition() : null;
+      resume.current = returningPosition();
       resumed.current = !resume.current;
     }
     const id = ++requestId.current;
@@ -467,7 +467,7 @@ export default function HomeScreen() {
         setRefreshing(false);
       }
     }
-  }, [query, navigation]);
+  }, [query]);
 
   useEffect(() => {
     void loadFirstPage();
