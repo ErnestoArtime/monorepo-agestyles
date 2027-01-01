@@ -9,6 +9,7 @@ import { useCartOffers } from "../../../../hooks/use-cart-offers";
 import { useOfferDiscounts } from "../../../../hooks/use-offer-discounts";
 import { lineDiscount } from "../../../../lib/line-discount";
 import { similarHref } from "../../../../lib/similar-products";
+import { keepLineOrder } from "../../../../lib/cart-queue";
 import { cartProblems, linesByStore, problemMessage } from "../../../../lib/cart-stock";
 import { StoreLink } from "../../../../components/product-extras";
 import { useCurrency } from "../../../../hooks/use-currency";
@@ -46,6 +47,7 @@ export default function CartScreen() {
   const toast = useToast();
   const { offers, check } = useCartOffers(cart);
   const [checking, setChecking] = React.useState(false);
+  const order = React.useRef<string[]>([]);
   // Someone else may have bought the last one while the cart was not on screen.
   useFocusEffect(React.useCallback(() => void check(), [check]));
 
@@ -99,7 +101,8 @@ export default function CartScreen() {
   const units = cart.items.reduce((sum, item) => sum + item.quantity, 0);
 
   const problems = cartProblems(cart.items, offers);
-  const stores = linesByStore(cart.items, offers);
+  const stores = linesByStore(keepLineOrder(items, order.current), offers);
+  order.current = stores.flatMap((group) => group.lines.map(({ id }) => id));
   const headings = new Map(stores.map((group) => [group.lines[0].id, group]));
 
   const pay = async () => {
@@ -132,7 +135,7 @@ export default function CartScreen() {
         style={isWideWeb ? styles.listWide : undefined}
         data={stores.flatMap((group) => group.lines)}
         keyExtractor={(item) => item.id}
-        contentContainerStyle={styles.list}
+        contentContainerStyle={[styles.list, isWideWeb && styles.listInset]}
         ListHeaderComponent={
           <View style={styles.listHeading}>
             <Icon name="shoppingBag" size={18} color={color.action} />
@@ -188,7 +191,7 @@ export default function CartScreen() {
                 }
                 currencyCode={currency}
                 onUpdateQuantity={(quantity) =>
-                  updateItemQuantity(item.id, quantity).catch(() => undefined)
+                  updateItemQuantity(item.id, quantity, 400).catch(() => undefined)
                 }
                 onRemove={() => void removeItem(item.id).catch(() => undefined)}
               />
@@ -293,6 +296,8 @@ const styles = StyleSheet.create({
   actionsWide: { flexDirection: "column-reverse" },
   breakdown: { gap: 2, paddingTop: 6 },
   listHeading: { flexDirection: "row", gap: 8, alignItems: "center", marginBottom: 12 },
+  // The screen already has the margin of the heading above it.
+  listInset: { paddingHorizontal: 0 },
   list: { paddingHorizontal: 16, paddingTop: 16, paddingBottom: 24 },
   store: {
     flexDirection: "row",
