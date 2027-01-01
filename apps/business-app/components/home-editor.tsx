@@ -5,7 +5,7 @@ import { BottomSheet, Button, ConfirmDialog, PillGroup, useDialog } from "@agest
 import { Icon } from "@agestyles/icons";
 import { manipulateAsync, SaveFormat } from "expo-image-manipulator";
 import * as ImagePicker from "expo-image-picker";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   Image,
   Platform,
@@ -127,10 +127,11 @@ export function HomeEditor({
   const [sellers, setSellers] = useState<Named[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
-  const [notice, setNotice] = useNotice();
+  const [, setNotice] = useNotice();
   const [dirty, setDirty] = useState(false);
   const [saving, setSaving] = useState(false);
   const [editing, setEditing] = useState<Banner | null>(null);
+  const opened = useRef("");
   const [removing, setRemoving] = useState<{ kind: "banner" | "featured"; id: string } | null>(
     null,
   );
@@ -221,6 +222,30 @@ export function HomeEditor({
     }
   }
 
+  function openBanner(banner: Banner) {
+    opened.current = JSON.stringify(banner);
+    setEditing(banner);
+    setLinkQuery("");
+  }
+
+  /** Escape, the cross or a click outside lost what was written in it (AG-304). */
+  async function closeBanner() {
+    if (
+      editing &&
+      JSON.stringify(editing) !== opened.current &&
+      !(await dialog.confirm({
+        tone: "warning",
+        title: "¿Cerrar sin aplicar?",
+        message: "Lo que has escrito en este banner se perderá.",
+        confirmLabel: "Cerrar sin aplicar",
+        cancelLabel: "Seguir editando",
+        highlightCancel: true,
+      }))
+    )
+      return;
+    setEditing(null);
+  }
+
   function applyBanner() {
     // Over the open sheet: a line on the page behind it would not be seen.
     const problem = (message: string) =>
@@ -278,14 +303,9 @@ export function HomeEditor({
       onRefresh={() => void load()}
       save={canEdit ? { dirty, saving, onSave: () => void save() } : undefined}
     >
-      {notice ? (
-        <Text accessibilityRole="alert" style={styles.notice}>
-          {notice}
-        </Text>
-      ) : null}
       {canEdit || loading ? null : (
         <Text style={[styles.muted, { marginBottom: 12 }]}>
-          Solo el titular o la administración de la tienda pueden cambiarla.
+          Solo el propietario o la administración de la tienda pueden cambiarla.
         </Text>
       )}
 
@@ -308,7 +328,7 @@ export function HomeEditor({
                 {banner.active ? "Visible" : "Oculto"} · {linkSummary(banner)}
               </Text>
             </View>
-            <View style={styles.tools}>
+            <View style={[styles.tools, !canEdit && styles.hidden]}>
               <IconButton
                 icon="chevronUp"
                 label="Subir"
@@ -337,8 +357,7 @@ export function HomeEditor({
                 icon="settings"
                 label="Editar"
                 onPress={() => {
-                  setEditing(banner);
-                  setLinkQuery("");
+                  openBanner(banner);
                 }}
               />
               <IconButton
@@ -349,14 +368,13 @@ export function HomeEditor({
             </View>
           </View>
         ))}
-        {editing ? null : content.banners.length < MAX_BANNERS ? (
+        {canEdit && !editing && content.banners.length < MAX_BANNERS ? (
           <View style={styles.pad}>
             <Button
               title="Añadir banner"
               variant="secondary"
               onPress={() => {
-                setEditing(emptyBanner());
-                setLinkQuery("");
+                openBanner(emptyBanner());
               }}
             />
           </View>
@@ -383,7 +401,7 @@ export function HomeEditor({
               <View style={styles.flex}>
                 <Text style={styles.rowTitle}>{product?.title ?? "Producto no publicado"}</Text>
               </View>
-              <View style={styles.tools}>
+              <View style={[styles.tools, !canEdit && styles.hidden]}>
                 <IconButton
                   icon="chevronUp"
                   label="Subir"
@@ -415,7 +433,7 @@ export function HomeEditor({
             </View>
           );
         })}
-        {content.featured_product_ids.length < MAX_FEATURED ? (
+        {canEdit && content.featured_product_ids.length < MAX_FEATURED ? (
           <View style={[styles.pad, styles.choices]}>
             <TextInput
               value={productQuery}
@@ -427,7 +445,7 @@ export function HomeEditor({
             />
             <Text style={styles.muted}>
               {candidatePool.length
-                ? `Pulsa un producto para destacarlo (${candidatePool.length} disponibles).`
+                ? `Pulsa un producto para destacarlo (${candidatePool.length} ${candidatePool.length === 1 ? "disponible" : "disponibles"}).`
                 : "No hay más productos que coincidan."}
             </Text>
             <View style={styles.pickGrid}>
@@ -477,7 +495,7 @@ export function HomeEditor({
       </Section>
       <BottomSheet
         visible={!!editing}
-        onClose={() => setEditing(null)}
+        onClose={() => void closeBanner()}
         title={
           editing && content.banners.some((b) => b.id === editing.id)
             ? "Editar banner"
@@ -486,7 +504,6 @@ export function HomeEditor({
       >
         {editing ? (
           <View style={styles.editor}>
-            <Text style={styles.rowTitle}></Text>
             <View style={styles.preview}>
               {editing.image_url ? (
                 <Image
@@ -591,7 +608,7 @@ export function HomeEditor({
             ) : null}
             <View style={styles.actions}>
               <Button title="Aplicar" onPress={applyBanner} />
-              <Pressable accessibilityRole="button" onPress={() => setEditing(null)}>
+              <Pressable accessibilityRole="button" onPress={() => void closeBanner()}>
                 <Text style={styles.link}>Cancelar</Text>
               </Pressable>
             </View>
@@ -711,7 +728,6 @@ const createStyles = (theme: ReturnType<typeof useBusinessTheme>) =>
       justifyContent: "center",
     },
     pickText: { flex: 1, color: theme.text, fontSize: 14 },
-    notice: { color: theme.successText, fontSize: 14, lineHeight: 20, marginBottom: 12 },
     saveBar: {
       flexDirection: "row",
       alignItems: "center",
@@ -748,6 +764,7 @@ const createStyles = (theme: ReturnType<typeof useBusinessTheme>) =>
       justifyContent: "center",
     },
     flex: { flex: 1, minWidth: 140, gap: 3 },
+    hidden: { display: "none" },
     tools: { flexDirection: "row", gap: 2, flexWrap: "wrap", justifyContent: "flex-end" },
     iconButton: {
       width: 48,
