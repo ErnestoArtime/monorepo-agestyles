@@ -6,7 +6,7 @@ import {
 } from "@agestyles/api-client/sales-mode";
 import { qrMatrix } from "@agestyles/api-client/qr";
 import { storeLink } from "@agestyles/api-client/share-links";
-import { Button, QrCode } from "@agestyles/ui-native";
+import { Button, QrCode, useDialog } from "@agestyles/ui-native";
 import { Link, Stack } from "expo-router";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Platform, Pressable, Share, StyleSheet, Text, View } from "react-native";
@@ -36,21 +36,30 @@ export default function StoreShareScreen() {
   const styles = createStyles(theme);
   const { request } = useBusiness();
   const plan = usePlan();
+  const dialog = useDialog();
   const mayChangeMode = plan.has("whatsapp_catalog");
   const [data, setData] = useState<Response | null>(null);
+  const [status, setStatus] = useState<string | null>(null);
   const [referrals, setReferrals] = useState<Referrals | null>(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState<SalesMode | null>(null);
   const [error, setError] = useState("");
-  const [notice, setNotice] = useNotice();
+  const [, setNotice] = useNotice();
 
   const load = useCallback(async () => {
     setLoading(true);
     setError("");
     try {
       setData(await request<Response>("/vendor/agestyles/sales-mode"));
-      // The invitations are secondary: the screen works without them.
-      setReferrals(await request<Referrals>("/vendor/agestyles/referrals").catch(() => null));
+      // The rest is secondary: the screen works without it.
+      const [invited, store] = await Promise.all([
+        request<Referrals>("/vendor/agestyles/referrals").catch(() => null),
+        request<{ seller: { status: string } }>("/vendor/sellers/me?fields=id,status").catch(
+          () => null,
+        ),
+      ]);
+      setReferrals(invited);
+      setStatus(store?.seller?.status ?? null);
     } catch (cause) {
       setError(serverMessage(cause, "No se pudo cargar la información para compartir."));
     } finally {
@@ -67,11 +76,26 @@ export default function StoreShareScreen() {
 
   async function choose(mode: SalesMode) {
     if (!data || mode === data.mode) return;
+    // It changes how every buyer orders, from that moment (AG-304).
+    const whatsapp = mode === "catalog_whatsapp";
+    const accepted = await dialog.confirm({
+      tone: "warning",
+      title: whatsapp ? "¿Recibir los pedidos solo por WhatsApp?" : "¿Vender en la plataforma?",
+      message: whatsapp
+        ? "Tus productos se seguirán viendo, pero nadie podrá añadirlos al carrito, elegir la entrega ni enviar el comprobante: te escribirán por WhatsApp. Los pedidos que ya tienes siguen igual."
+        : "Los compradores podrán usar el carrito, con la entrega y las formas de cobro que tengas puestas. Ya no te pedirán desde la ficha por WhatsApp.",
+      confirmLabel: whatsapp ? "Solo por WhatsApp" : "Vender en la plataforma",
+    });
+    if (!accepted) return;
     setSaving(mode);
     setError("");
     try {
       setData(await request<Response>("/vendor/agestyles/sales-mode", "POST", { mode }));
-      setNotice("Guardado.");
+      setNotice(
+        whatsapp
+          ? "Guardado. Ahora te piden por WhatsApp."
+          : "Guardado. Ahora te compran en la plataforma.",
+      );
     } catch (cause) {
       setError(serverMessage(cause, "No se pudo guardar el cambio."));
     } finally {
@@ -102,11 +126,6 @@ export default function StoreShareScreen() {
       onRefresh={() => void load()}
     >
       <Stack.Screen options={{ title: "Compartir mi tienda" }} />
-      {notice ? (
-        <Text accessibilityRole="alert" style={styles.notice}>
-          {notice}
-        </Text>
-      ) : null}
       {data ? (
         <>
           <Section icon="scan" title="Tu enlace y tu código QR">
@@ -123,10 +142,17 @@ export default function StoreShareScreen() {
                       accessibilityLabel={`Código QR de ${link}`}
                     />
                   </View>
-                  <Text style={styles.hint}>
-                    Quien lo escanee o abra el enlace verá tus productos. Puedes ponerlo en tu
-                    local, en una tarjeta o en tu estado de WhatsApp.
-                  </Text>
+                  {status && status !== "open" ? (
+                    <Text accessibilityRole="alert" style={styles.warning}>
+                      Todavía no los repartas: tu tienda no se ve hasta que AgeStyles la apruebe.
+                      Entonces empezarán a funcionar.
+                    </Text>
+                  ) : (
+                    <Text style={styles.hint}>
+                      Quien lo escanee o abra el enlace verá tus productos. Puedes ponerlo en tu
+                      local, en una tarjeta o en tu estado de WhatsApp.
+                    </Text>
+                  )}
                   <View style={styles.actions}>
                     <Button
                       title={Platform.OS === "web" ? "Copiar enlace" : "Compartir enlace"}
@@ -212,7 +238,7 @@ export default function StoreShareScreen() {
               ) : null}
               {!data.can_edit ? (
                 <Text style={styles.hint}>
-                  Solo el titular o quien gestiona la tienda puede cambiarlo.
+                  Solo el propietario o la administración de la tienda puede cambiarlo.
                 </Text>
               ) : null}
             </View>
@@ -225,7 +251,6 @@ export default function StoreShareScreen() {
 
 const createStyles = (theme: ReturnType<typeof useBusinessTheme>) =>
   StyleSheet.create({
-    notice: { color: theme.successText, fontSize: 14, lineHeight: 20, marginBottom: 12 },
     form: { padding: 14, gap: 12 },
     hint: { color: theme.muted, fontSize: 13, lineHeight: 18 },
     label: { color: theme.text, fontSize: 15, fontWeight: "600" },

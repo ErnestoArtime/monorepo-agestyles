@@ -41,7 +41,7 @@ export default function StoreSubdomainScreen() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
-  const [notice, setNotice] = useNotice();
+  const [, setNotice] = useNotice();
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -62,7 +62,7 @@ export default function StoreSubdomainScreen() {
   const typed = preview(text);
 
   async function send() {
-    if (!typed.name) return;
+    if (!typed.name || saving) return;
     setSaving(true);
     setError("");
     try {
@@ -86,11 +86,6 @@ export default function StoreSubdomainScreen() {
       onRefresh={() => void load()}
     >
       <Stack.Screen options={{ title: "Dirección web" }} />
-      {notice ? (
-        <Text accessibilityRole="alert" style={styles.notice}>
-          {notice}
-        </Text>
-      ) : null}
       {data ? (
         <>
           {current ? (
@@ -130,6 +125,7 @@ export default function StoreSubdomainScreen() {
                   <TextInput
                     value={text}
                     onChangeText={setText}
+                    onSubmitEditing={() => void send()}
                     autoCapitalize="none"
                     autoCorrect={false}
                     placeholder="p. ej. lacasita"
@@ -160,7 +156,7 @@ export default function StoreSubdomainScreen() {
             </Section>
           ) : !data.can_request ? null : (
             <Text style={styles.hint}>
-              Solo el titular o quien gestiona la tienda puede pedir una dirección.
+              Solo el propietario o la administración de la tienda puede pedir una dirección.
             </Text>
           )}
         </>
@@ -171,13 +167,12 @@ export default function StoreSubdomainScreen() {
 
 const createStyles = (theme: BusinessTheme) =>
   StyleSheet.create({
-    notice: { color: theme.successText, fontSize: 14, lineHeight: 20, marginBottom: 12 },
     form: { padding: 14, gap: 10 },
     hint: { color: theme.muted, fontSize: 13, lineHeight: 18 },
     problem: { color: theme.error, fontSize: 13, lineHeight: 18 },
     label: { color: theme.text, fontSize: 15, fontWeight: "600" },
     name: { color: theme.text, fontSize: 20, fontWeight: "700" },
-    field: { gap: 6 },
+    field: { gap: 6, maxWidth: 440 },
     input: theme.field,
     actions: { alignItems: "flex-start" },
   });

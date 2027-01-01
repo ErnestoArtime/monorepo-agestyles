@@ -46,7 +46,7 @@ export default function StoreSetupScreen() {
         title="Primeros pasos"
         subtitle=""
         loading={false}
-        error="Selecciona una tienda de la que seas titular para abrir el asistente."
+        error="Selecciona una tienda de la que seas propietario para ver los primeros pasos."
       />
     );
   }
@@ -177,7 +177,7 @@ function StoreChecklist({ sellerId, name }: { sellerId: string; name: string }) 
   return (
     <OperationList
       title="Primeros pasos"
-      subtitle=""
+      subtitle="Lo que tu tienda necesita para empezar a vender."
       loading={loading}
       error=""
       onRefresh={() => setRefresh((value) => value + 1)}

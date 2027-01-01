@@ -1,16 +1,22 @@
-import { Button } from "@agestyles/ui-native";
-import { Link, Redirect, useRouter, type Href } from "expo-router";
+import { Button, useToast } from "@agestyles/ui-native";
+import { Redirect, useRouter, type Href } from "expo-router";
 import { useState, type ComponentProps, type ReactNode } from "react";
-import { Platform, StyleSheet, Text, TextInput, View } from "react-native";
+import { Platform, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import { OperationList, Section } from "../components/operation-list";
 import { PasswordInput } from "../components/password-input";
-import { useBusiness } from "../context/business-context";
+import { requestPasswordReset, useBusiness } from "../context/business-context";
 import { useSalesQueue } from "../context/sales-queue";
 import { useBusinessTheme } from "../hooks/use-business-theme";
-import { useNotice } from "../hooks/use-notice";
 import { serverMessage } from "../lib/admin";
 
 const MIN_LENGTH = 8;
+type Task = "name" | "password" | "email" | "sessions";
+const FAILED: Record<Task, string> = {
+  name: "No se pudo guardar. Inténtalo de nuevo.",
+  password: "No se pudo cambiar la contraseña. Inténtalo de nuevo.",
+  email: "No se pudo enviar el correo. Inténtalo de nuevo.",
+  sessions: "No se pudieron cerrar las otras sesiones. Inténtalo de nuevo.",
+};
 const NOT_REMEMBERED = " La próxima vez que abras la app tendrás que volver a entrar.";
 
 /** «Mi cuenta» of who works in the store (AG-257): name, password and the other devices. */
@@ -35,22 +41,21 @@ function MyAccount() {
   const [current, setCurrent] = useState("");
   const [next, setNext] = useState("");
   const [closing, setClosing] = useState("");
-  const [busy, setBusy] = useState<"" | "name" | "password" | "sessions">("");
+  const [busy, setBusy] = useState<"" | Task>("");
   const [error, setError] = useState<{ of: string; text: string } | null>(null);
-  const [notice, setNotice] = useNotice();
+  const toast = useToast();
 
   const dirty =
     first.trim() !== (person?.first_name ?? "") || last.trim() !== (person?.last_name ?? "");
 
-  async function run(of: "name" | "password" | "sessions", task: () => Promise<string>) {
+  async function run(of: Task, task: () => Promise<string>) {
     if (busy) return;
     setBusy(of);
     setError(null);
-    setNotice("");
     try {
-      setNotice(await task());
+      toast.show(await task());
     } catch (cause) {
-      setError({ of, text: serverMessage(cause, "No se pudo guardar. Inténtalo de nuevo.") });
+      setError({ of, text: serverMessage(cause, FAILED[of]) });
     } finally {
       setBusy("");
     }
@@ -60,6 +65,9 @@ function MyAccount() {
       await saveName({ first_name: first.trim(), last_name: last.trim() || null });
       return "Nombre guardado.";
     });
+  const saveOnEnter = () => {
+    if (dirty && first.trim()) void saveNames();
+  };
   const savePassword = () =>
     run("password", async () => {
       const remembered = await closeOthers(current, next);
@@ -67,6 +75,13 @@ function MyAccount() {
       setNext("");
       return `Contraseña cambiada. Se ha cerrado la sesión en tus otros dispositivos.${remembered ? "" : NOT_REMEMBERED}`;
     });
+  /** Straight to the address of this account: asking for it again was no help (AG-304). */
+  const sendLink = () =>
+    run("email", async () => {
+      await requestPasswordReset(person?.email ?? "");
+      return `Te hemos enviado a ${person?.email} un enlace para elegir otra contraseña.`;
+    });
+  const mayChange = Boolean(current) && next.length >= MIN_LENGTH;
   const closeSessions = () =>
     run("sessions", async () => {
       const remembered = await closeOthers(closing);
@@ -112,11 +127,6 @@ function MyAccount() {
         onSave: () => void saveNames(),
       }}
     >
-      {notice ? (
-        <Text accessibilityRole="alert" style={styles.notice}>
-          {notice}
-        </Text>
-      ) : null}
       <Section icon="userCircle" title="Tu nombre">
         <View style={styles.form}>
           <View style={styles.field}>
@@ -128,6 +138,7 @@ function MyAccount() {
               editable={!busy}
               maxLength={60}
               autoComplete="given-name"
+              onSubmitEditing={saveOnEnter}
               style={styles.input}
             />
           </View>
@@ -140,6 +151,7 @@ function MyAccount() {
               editable={!busy}
               maxLength={60}
               autoComplete="family-name"
+              onSubmitEditing={saveOnEnter}
               style={styles.input}
             />
           </View>
@@ -160,6 +172,8 @@ function MyAccount() {
             value: next,
             onChangeText: setNext,
             autoComplete: "new-password",
+            returnKeyType: "go",
+            onSubmitEditing: () => mayChange && void savePassword(),
           })}
           <Text style={styles.hint}>
             Al menos {MIN_LENGTH} caracteres. Es la misma con la que compras en la Tienda. Se
@@ -169,12 +183,21 @@ function MyAccount() {
           <Button
             title="Cambiar contraseña"
             loading={busy === "password"}
-            disabled={Boolean(busy) || !current || next.length < MIN_LENGTH}
+            disabled={Boolean(busy) || !mayChange}
             onPress={() => void savePassword()}
           />
-          <Link href="/forgot-password" style={styles.link}>
-            No recuerdo la actual: enviarme un correo
-          </Link>
+          {person?.email ? (
+            <Pressable
+              accessibilityRole="button"
+              disabled={Boolean(busy)}
+              onPress={() => void sendLink()}
+            >
+              <Text style={styles.link}>
+                {busy === "email" ? "Enviando…" : "No recuerdo la actual: enviarme un correo"}
+              </Text>
+            </Pressable>
+          ) : null}
+          {problem("email")}
         </View>
       </Section>
       <Section icon="shieldCheck" title="Otros dispositivos">
@@ -188,6 +211,8 @@ function MyAccount() {
             value: closing,
             onChangeText: setClosing,
             autoComplete: "current-password",
+            returnKeyType: "go",
+            onSubmitEditing: () => closing && void closeSessions(),
           })}
           {problem("sessions")}
           <Button
@@ -212,10 +237,9 @@ function MyAccount() {
 
 const createStyles = (theme: ReturnType<typeof useBusinessTheme>) =>
   StyleSheet.create({
-    notice: { color: theme.successText, fontSize: 14, lineHeight: 20, marginBottom: 12 },
     error: { color: theme.error, fontSize: 14, lineHeight: 20 },
     form: { padding: 14, gap: 12 },
-    field: { gap: 6 },
+    field: { gap: 6, maxWidth: 440 },
     label: { color: theme.text, fontSize: 14, fontWeight: "600" },
     hint: { color: theme.muted, fontSize: 13, lineHeight: 18 },
     input: theme.field,

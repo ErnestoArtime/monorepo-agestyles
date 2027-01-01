@@ -33,6 +33,31 @@ async function signIn(email: string, password: string) {
   }
 }
 
+/**
+ * Registers the access of a new account, or takes up the one a dropped connection left without its
+ * customer: with the same password it goes on instead of saying that it already exists (AG-304).
+ * True while the customer is still to be created.
+ */
+async function openAccess(email: string, password: string) {
+  try {
+    await buyerSdk.auth.register("customer", "emailpass", { email, password });
+    return true;
+  } catch (cause) {
+    if (!/exist/i.test(cause instanceof Error ? cause.message : "")) throw cause;
+    // Another password: it is somebody's account.
+    await buyerSdk.auth.login("customer", "emailpass", { email, password }).catch(() => {
+      throw cause;
+    });
+    return buyerSdk.store.customer.retrieve().then(
+      () => false,
+      (missing: unknown) => {
+        if (httpStatus(missing) === 401) return true;
+        throw missing;
+      },
+    );
+  }
+}
+
 function accountError(cause: unknown, mode: AccountMode) {
   const message = cause instanceof Error ? cause.message : "";
   if (mode === "login") {
@@ -46,6 +71,7 @@ function accountError(cause: unknown, mode: AccountMode) {
     : explainError(cause, "No se pudo crear la cuenta. Revisa tus datos e inténtalo de nuevo.");
 }
 
+const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const endpoint = "/store/agestyles/store-application";
 const emptyDraft = { name: "", description: "", whatsapp: "" };
 
@@ -104,7 +130,7 @@ export default function MerchantOnboardingScreen() {
 
   async function forgotPassword() {
     const email = account.email.trim().toLowerCase();
-    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) {
+    if (!EMAIL.test(email)) {
       setAccountError("Escribe tu correo y vuelve a pulsar «¿Olvidaste tu contraseña?».");
       return;
     }
@@ -124,13 +150,19 @@ export default function MerchantOnboardingScreen() {
 
   async function submitAccount() {
     const email = account.email.trim().toLowerCase();
-    if (!email || !account.password) {
-      setAccountError("Introduce tu correo electrónico y tu contraseña.");
+    if (accountBusy) return;
+    // Before anything is created: the server registered whatever was written (AG-304).
+    if (!EMAIL.test(email)) {
+      setAccountError("Escribe un correo válido, como nombre@ejemplo.com.");
+      return;
+    }
+    if (!account.password) {
+      setAccountError("Escribe tu contraseña.");
       return;
     }
     if (accountMode === "register") {
       if (!account.firstName.trim() || !account.lastName.trim()) {
-        setAccountError("Escribe tu nombre y tu apellido.");
+        setAccountError("Escribe tu nombre y tus apellidos.");
         return;
       }
       if (account.password.length < 8) {
@@ -142,15 +174,12 @@ export default function MerchantOnboardingScreen() {
     setAccountError("");
     try {
       if (accountMode === "register") {
-        await buyerSdk.auth.register("customer", "emailpass", {
-          email,
-          password: account.password,
-        });
-        await buyerSdk.store.customer.create({
-          email,
-          first_name: account.firstName.trim(),
-          last_name: account.lastName.trim(),
-        });
+        if (await openAccess(email, account.password))
+          await buyerSdk.store.customer.create({
+            email,
+            first_name: account.firstName.trim(),
+            last_name: account.lastName.trim(),
+          });
       }
       await signIn(email, account.password);
       credentials.current = { email, password: account.password };
@@ -267,7 +296,7 @@ export default function MerchantOnboardingScreen() {
                 {(
                   [
                     ["firstName", "Nombre", "given-name"],
-                    ["lastName", "Apellido", "family-name"],
+                    ["lastName", "Apellidos", "family-name"],
                   ] as const
                 ).map(([key, label, autoComplete]) => (
                   <View key={key} style={[styles.field, styles.grow]}>
@@ -304,6 +333,7 @@ export default function MerchantOnboardingScreen() {
                 placeholderTextColor={theme.muted}
                 value={account.email}
                 onChangeText={(value) => setAccount((current) => ({ ...current, email: value }))}
+                onSubmitEditing={() => void submitAccount()}
                 editable={!accountBusy}
                 style={[
                   styles.input,

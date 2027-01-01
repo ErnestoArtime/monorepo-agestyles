@@ -1,14 +1,27 @@
-import { useDialog } from "@agestyles/ui-native";
+import { Button, useDialog, useToast } from "@agestyles/ui-native";
 import { apiMessage, explainError } from "@agestyles/api-client/error-cause";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { useNotice } from "../../hooks/use-notice";
-import { Pressable, StyleSheet, Text, TextInput, View, useWindowDimensions } from "react-native";
+import {
+  Platform,
+  Pressable,
+  Share,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+  useWindowDimensions,
+} from "react-native";
 import { Icon } from "@agestyles/icons";
 import { OperationList, Section } from "../../components/operation-list";
 import { useBusiness } from "../../context/business-context";
 import { useBusinessTheme } from "../../hooks/use-business-theme";
+import { inviteLink } from "../../lib/admin";
 import { ADMINISTRATION_ROLE } from "../../lib/roles";
 import { managesStore } from "../../lib/sections";
+import { inviteProblem } from "../../lib/team-invite";
+
+const SHARE = Platform.OS === "web" ? "Copiar enlace" : "Compartir enlace";
+const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 type SellerMember = {
   id: string;
@@ -23,6 +36,8 @@ type SellerMember = {
 };
 
 type Invite = { id: string; email: string; role_id: string; expires_at?: string | null };
+/** What the server answers only when it creates or resends one. */
+type NewInvite = { member_invite?: { id: string; token?: string } };
 type SellerMembersResponse = { seller_members: SellerMember[] };
 
 /** What each role may do, as `seller-permissions` grants it on the server. */
@@ -106,7 +121,14 @@ export default function TeamScreen() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
-  const [notice, setNotice] = useNotice();
+  // The links of the invitations made in this visit, by id. They let somebody in, so they stay in
+  // memory and the list of the server never brings them (AG-304).
+  const [links, setLinks] = useState<Record<string, string>>({});
+  const toast = useToast();
+  const keepLink = ({ member_invite: made }: NewInvite) => {
+    if (made?.token)
+      setLinks((all) => ({ ...all, [made.id]: inviteLink(made.token!, "aceptar-equipo") }));
+  };
 
   const canManageMembers = Boolean(member?.is_owner || member?.permissions?.members === "manage");
   const membersPath = useMemo(
@@ -164,25 +186,45 @@ export default function TeamScreen() {
 
   async function inviteMember() {
     const normalizedEmail = email.trim().toLowerCase();
-    if (!membersPath || !normalizedEmail || !normalizedEmail.includes("@")) {
-      setError("Escribe un correo electrónico válido.");
+    if (!membersPath || saving) return;
+    if (!EMAIL.test(normalizedEmail)) {
+      setError("Escribe un correo válido, como persona@ejemplo.com.");
       return;
     }
     if (!(await agreed(inviteRole, normalizedEmail))) return;
     setSaving(true);
     setError("");
-    setNotice("");
     try {
-      await request(membersPath, "POST", { email: normalizedEmail, role_id: inviteRole });
+      keepLink(
+        await request<NewInvite>(membersPath, "POST", {
+          email: normalizedEmail,
+          role_id: inviteRole,
+        }),
+      );
       setEmail("");
       setInviting(false);
       setSearch("");
-      setNotice("Invitación enviada por correo. Aparecerá en el equipo cuando la acepte.");
+      toast.show("Invitación enviada por correo. También puedes mandarle el enlace tú.");
       await loadMembers();
     } catch (cause) {
-      setError(apiMessage(cause) ?? explainError(cause, "No se pudo invitar a la persona."));
+      setError(
+        inviteProblem(cause) ??
+          apiMessage(cause) ??
+          explainError(cause, "No se pudo invitar a la persona. Inténtalo de nuevo."),
+      );
     } finally {
       setSaving(false);
+    }
+  }
+
+  async function shareLink(link: string) {
+    try {
+      if (Platform.OS === "web") {
+        await navigator.clipboard.writeText(link);
+        toast.show("Enlace copiado. Pégalo en WhatsApp.");
+      } else await Share.share({ message: link });
+    } catch {
+      toast.show("No se pudo copiar el enlace.", "error");
     }
   }
 
@@ -200,10 +242,9 @@ export default function TeamScreen() {
     }
     setSaving(true);
     setError("");
-    setNotice("");
     try {
-      await request(`/vendor/agestyles/member-invites/${invite.id}`, method);
-      setNotice(
+      keepLink(await request<NewInvite>(`/vendor/agestyles/member-invites/${invite.id}`, method));
+      toast.show(
         method === "POST"
           ? `Invitación reenviada a ${invite.email}. El enlace anterior ya no sirve.`
           : `Invitación a ${invite.email} retirada.`,
@@ -221,12 +262,11 @@ export default function TeamScreen() {
     if (!(await agreed(roleId, memberName(target)))) return;
     setSaving(true);
     setError("");
-    setNotice("");
     try {
       await request(`${membersPath}/${target.id}`, "POST", { role_id: roleId });
       setRolePicker(null);
       setSelected(null);
-      setNotice(`Permisos actualizados para ${memberName(target)}.`);
+      toast.show(`Permisos actualizados para ${memberName(target)}.`);
       await loadMembers();
     } catch (cause) {
       setError(apiMessage(cause) ?? explainError(cause, "No se pudo cambiar el rol."));
@@ -249,13 +289,12 @@ export default function TeamScreen() {
         if (!accepted) return;
         setSaving(true);
         setError("");
-        setNotice("");
         void request(`${membersPath}/${target.id}`, "DELETE")
           .then(async () => {
-            setNotice(`Se revocó el acceso de ${memberName(target)}.`);
+            toast.show(`${memberName(target)} ya no está en el equipo.`);
             await loadMembers();
           })
-          .catch(() => setError("No se pudo revocar el acceso."))
+          .catch(() => setError("No se pudo quitar del equipo. Inténtalo de nuevo."))
           .finally(() => setSaving(false));
       });
   }
@@ -290,6 +329,8 @@ export default function TeamScreen() {
           autoCapitalize="none"
           autoComplete="email"
           keyboardType="email-address"
+          returnKeyType="send"
+          onSubmitEditing={() => void inviteMember()}
           accessibilityLabel="Correo electrónico de la persona invitada"
           style={styles.input}
         />
@@ -304,18 +345,13 @@ export default function TeamScreen() {
             />
           ))}
         </View>
-        <Pressable
-          onPress={() => void inviteMember()}
+        <Button
+          title="Crear invitación"
+          style={styles.create}
+          loading={saving}
           disabled={saving || loading}
-          accessibilityRole="button"
-          style={({ pressed }) => [
-            styles.primaryButton,
-            pressed && styles.pressed,
-            (saving || loading) && styles.disabled,
-          ]}
-        >
-          <Text style={styles.primaryText}>{saving ? "Guardando…" : "Crear invitación"}</Text>
-        </Pressable>
+          onPress={() => void inviteMember()}
+        />
       </View>
     </Section>
   );
@@ -327,12 +363,6 @@ export default function TeamScreen() {
       error={error}
       onRefresh={() => void loadMembers()}
     >
-      {notice ? (
-        <View style={styles.notice}>
-          <Icon name="check" color={theme.success} size={20} />
-          <Text style={styles.noticeText}>{notice}</Text>
-        </View>
-      ) : null}
       <View
         onLayout={(e) => setAvailable(e.nativeEvent.layout.width)}
         style={split ? styles.columns : undefined}
@@ -359,6 +389,11 @@ export default function TeamScreen() {
           {invites.length ? (
             <View style={styles.pendingInvites}>
               <Text style={styles.title}>Invitaciones sin aceptar · {invites.length}</Text>
+              {invites.some(({ id }) => !links[id]) ? (
+                <Text style={[styles.linkHint, { paddingHorizontal: 0 }]}>
+                  Para mandar una por WhatsApp, pulsa «Reenviar» y copia su enlace nuevo.
+                </Text>
+              ) : null}
               {invites.map((invite) => (
                 <View key={invite.id}>
                   <Text style={styles.empty}>
@@ -367,7 +402,23 @@ export default function TeamScreen() {
                       ? " · caducada"
                       : ""}
                   </Text>
+                  {links[invite.id] ? (
+                    <Text style={styles.linkHint}>
+                      Mándaselo solo a esa persona: únicamente vale con su correo y caduca en 7
+                      días.
+                    </Text>
+                  ) : null}
                   <View style={styles.inviteActions}>
+                    {links[invite.id] ? (
+                      <Pressable
+                        onPress={() => void shareLink(links[invite.id])}
+                        accessibilityRole="button"
+                        accessibilityLabel={`${SHARE} de la invitación a ${invite.email}`}
+                        style={styles.secondaryButton}
+                      >
+                        <Text style={styles.secondaryText}>{SHARE}</Text>
+                      </Pressable>
+                    ) : null}
                     <Pressable
                       onPress={() => void answerInvite(invite, "POST")}
                       disabled={saving}
@@ -384,7 +435,7 @@ export default function TeamScreen() {
                       accessibilityLabel={`Retirar la invitación a ${invite.email}`}
                       style={styles.revokeButton}
                     >
-                      <Text style={styles.revokeText}>Retirar</Text>
+                      <Text style={styles.revokeText}>Retirar invitación</Text>
                     </Pressable>
                   </View>
                 </View>
@@ -495,7 +546,7 @@ export default function TeamScreen() {
                       accessibilityRole="button"
                       style={styles.revokeButton}
                     >
-                      <Text style={styles.revokeText}>Revocar acceso</Text>
+                      <Text style={styles.revokeText}>Quitar del equipo</Text>
                     </Pressable>
                   </View>
                 ) : null}
@@ -574,7 +625,14 @@ const createStyles = (theme: ReturnType<typeof useBusinessTheme>) =>
       marginBottom: 12,
     },
     title: { color: theme.text, fontWeight: "700", fontSize: 20, letterSpacing: -0.3 },
-    inviteActions: { flexDirection: "row", gap: 9, paddingHorizontal: 15 },
+    inviteActions: { flexDirection: "row", flexWrap: "wrap", gap: 9, paddingHorizontal: 15 },
+    linkHint: {
+      paddingHorizontal: 15,
+      paddingBottom: 10,
+      color: theme.muted,
+      fontSize: 13,
+      lineHeight: 18,
+    },
     pendingInvites: { gap: 4, marginBottom: 16 },
     inviteToggle: {
       backgroundColor: theme.action,
@@ -641,16 +699,8 @@ const createStyles = (theme: ReturnType<typeof useBusinessTheme>) =>
     roleChoiceName: { color: theme.text, fontSize: 14, fontWeight: "500" },
     roleChoiceDetail: { color: theme.muted, fontSize: 13, lineHeight: 18 },
     roleChoiceTextSelected: { color: theme.action, fontWeight: "600" },
-    primaryButton: {
-      backgroundColor: theme.action,
-      minHeight: 48,
-      borderRadius: 12,
-      alignItems: "center",
-      justifyContent: "center",
-      marginTop: 12,
-    },
+    create: { marginTop: 12 },
     primaryText: { color: theme.onAction, fontWeight: "600", fontSize: 14 },
-    disabled: { opacity: 0.5 },
     pressed: { opacity: 0.72 },
     memberCard: {
       padding: 15,
@@ -695,16 +745,6 @@ const createStyles = (theme: ReturnType<typeof useBusinessTheme>) =>
     revokeText: { color: theme.error, fontSize: 12, fontWeight: "600" },
 
     empty: { padding: 15, color: theme.muted, fontSize: 14 },
-    notice: {
-      backgroundColor: theme.quietSurface,
-      borderRadius: 12,
-      flexDirection: "row",
-      gap: 9,
-      alignItems: "center",
-      padding: 13,
-      marginBottom: 2,
-    },
-    noticeText: { color: theme.text, flex: 1, fontSize: 13, lineHeight: 18 },
     accessNotice: {
       flexDirection: "row",
       gap: 10,

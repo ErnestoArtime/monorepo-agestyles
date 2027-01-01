@@ -32,6 +32,8 @@
   const count = (value, one, many, all) =>
     value === null ? all : number(value) + " " + (value === 1 ? one : many);
 
+  let deliveryRates = false;
+
   function price(plan, period) {
     const node = el("p", "price");
     if (!plan.price_usd) {
@@ -61,7 +63,11 @@
     if (previous && had.length > 2 && had.every((module) => plan.modules.includes(module)))
       lines.push("Todo lo de " + previous.name);
     const extra = plan.modules.filter(
-      (module) => LABELS[module] && !(lines.length > 3 && had.includes(module)),
+      (module) =>
+        LABELS[module] &&
+        // With one fixed price per store the plan adds nothing to the delivery (AG-304).
+        (module !== "delivery" || deliveryRates) &&
+        !(lines.length > 3 && had.includes(module)),
     );
     for (const line of [...lines, ...extra.map((module) => LABELS[module])])
       items.append(el("li", "", line));
@@ -72,6 +78,7 @@
   }
 
   function show(data) {
+    deliveryRates = data.own_delivery_rates === true;
     const period = document.querySelector("[name=periodo]:checked").value;
     const grid = el("div", "plans");
     data.plans.forEach((plan, index) => grid.append(card(plan, data.plans[index - 1], period)));

@@ -188,7 +188,7 @@ export function StoreInfoEditor({
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
-  const [notice, setNotice] = useNotice();
+  const [, setNotice] = useNotice();
   const [dirty, setDirty] = useState(false);
 
   const refresh = useCallback(async () => {
@@ -442,7 +442,8 @@ export function StoreInfoEditor({
             ) : null}
             <Text style={styles.hint}>
               Formato 24 horas (por ejemplo 20:00). Si cierra después de medianoche, escribe la hora
-              de la madrugada: de 18:00 a 02:00. Hora de {timezone.replace("_", " ")}.
+              de la madrugada: de 18:00 a 02:00. Hora de{" "}
+              {timezone === "America/Havana" ? "La Habana" : timezone.replace("_", " ")}.
             </Text>
             {preview ? <Text style={styles.preview}>Ahora mismo se vería: {preview}</Text> : null}
           </>
@@ -476,16 +477,12 @@ export function StoreInfoEditor({
       loading={loading}
       error={error}
       onRefresh={() => void refresh()}
+      full
       save={canEdit ? { dirty, saving, onSave: () => void submit() } : undefined}
     >
       {!canEdit ? (
         <Text style={styles.notice}>
           Solo el propietario o la administración de la tienda puede cambiar esta información.
-        </Text>
-      ) : null}
-      {notice ? (
-        <Text accessibilityRole="alert" style={styles.success}>
-          {notice}
         </Text>
       ) : null}
       {isWideWeb ? (
@@ -555,5 +552,4 @@ const createStyles = (theme: BusinessTheme) =>
     time: { width: 84, textAlign: "center" },
     preview: { color: theme.successText, fontSize: 13, fontWeight: "600" },
     notice: { color: theme.muted, fontSize: 14, lineHeight: 20, marginBottom: 12 },
-    success: { color: theme.successText, fontSize: 14, lineHeight: 20, marginBottom: 12 },
   });

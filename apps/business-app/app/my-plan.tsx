@@ -16,16 +16,18 @@ import {
   type StoreAccess,
 } from "@agestyles/api-client/plans";
 import { Icon } from "@agestyles/icons";
+import { support } from "@agestyles/buyer-experience/config";
 import { AppSwitch, Button, PillGroup } from "@agestyles/ui-native";
 import { Stack } from "expo-router";
 import { useCallback, useEffect, useState } from "react";
-import { StyleSheet, Text, TextInput, View } from "react-native";
+import { Linking, StyleSheet, Text, TextInput, View } from "react-native";
 import { OperationList, Section } from "../components/operation-list";
 import { useBusiness } from "../context/business-context";
 import { useBusinessTheme, type BusinessTheme } from "../hooks/use-business-theme";
 import { useNotice } from "../hooks/use-notice";
 import { usePlan } from "../hooks/use-plan";
 import { serverMessage } from "../lib/admin";
+import { amountLabel, plainNumber } from "../lib/amounts";
 
 const GROUPS = Object.keys(MODULE_GROUP_LABEL) as ModuleGroup[];
 
@@ -43,6 +45,8 @@ type StorePlan = {
   access: StoreAccess;
   payable: Payable[];
   cup_rate: number | null;
+  /** False while every store sets one fixed price: that module gives nothing (AG-304). */
+  own_delivery_rates?: boolean;
   billing: { usd_instructions: string; cup_instructions: string };
   payments: PlanPayment[];
   credit_months: number;
@@ -55,8 +59,6 @@ type Product = { id: string; title: string; status: string };
 /** «12 dic 2026». */
 const dateLabel = (iso: string) =>
   new Date(iso).toLocaleDateString("es-ES", { day: "numeric", month: "short", year: "numeric" });
-const money = (amount: number, currency: PayCurrency) =>
-  `${amount.toLocaleString("es-ES", { maximumFractionDigits: 2 })} ${currency.toUpperCase()}`;
 const daysUntil = (iso: string) =>
   Math.max(0, Math.ceil((new Date(iso).getTime() - Date.now()) / 86_400_000));
 
@@ -74,7 +76,7 @@ export default function MyPlanScreen() {
   const [data, setData] = useState<StorePlan | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
-  const [notice, setNotice] = useNotice();
+  const [, setNotice] = useNotice();
   const [busy, setBusy] = useState(false);
   const [planId, setPlanId] = useState<string | null>(null);
   const [period, setPeriod] = useState<Period>("monthly");
@@ -170,11 +172,6 @@ export default function MyPlanScreen() {
       onRefresh={() => void load()}
     >
       <Stack.Screen options={{ title: "Mi plan" }} />
-      {notice ? (
-        <Text accessibilityRole="alert" style={styles.notice}>
-          {notice}
-        </Text>
-      ) : null}
       {data && access ? (
         <>
           <Section icon="store" title="Tu plan">
@@ -226,12 +223,12 @@ export default function MyPlanScreen() {
               <View style={styles.block}>
                 {pending ? (
                   <Text style={styles.text}>
-                    Tienes un pago por revisar ({money(pending.amount, pending.currency)}, ref.{" "}
-                    {pending.reference}). Te avisaremos cuando AgeStyles lo confirme.
+                    Tienes un pago por revisar ({amountLabel(pending.amount, pending.currency)},
+                    ref. {pending.reference}). Te avisaremos cuando AgeStyles lo confirme.
                   </Text>
                 ) : !data.can_edit ? (
                   <Text style={styles.hint}>
-                    Solo el titular o quien gestiona la tienda puede pagar el plan.
+                    Solo el propietario o la administración de la tienda puede pagar el plan.
                   </Text>
                 ) : (
                   <>
@@ -271,9 +268,9 @@ export default function MyPlanScreen() {
                     />
                     {amount !== null && amount !== undefined ? (
                       <Text style={styles.amount}>
-                        {money(amount, currency)}
+                        {amountLabel(amount, currency)}
                         {currency === "cup" && data.cup_rate
-                          ? ` · tasa ${data.cup_rate.toLocaleString("es-ES")} CUP por USD`
+                          ? ` · tasa ${plainNumber(data.cup_rate)} CUP por USD`
                           : ""}
                       </Text>
                     ) : (
@@ -282,8 +279,22 @@ export default function MyPlanScreen() {
                       </Text>
                     )}
                     <Text style={styles.text}>
-                      {instructions?.trim() ||
-                        "AgeStyles te indicará cómo pagar. Escríbenos si no tienes los datos."}
+                      {instructions?.trim() || "Antes de pagar, pídenos los datos de la cuenta."}
+                    </Text>
+                    <Text style={styles.text}>
+                      ¿Dudas con el pago? Escríbenos a{" "}
+                      <Text
+                        accessibilityRole="link"
+                        style={styles.link}
+                        onPress={() =>
+                          void Linking.openURL(
+                            `mailto:${support.email}?subject=${encodeURIComponent("Pago de mi plan")}`,
+                          ).catch(() => undefined)
+                        }
+                      >
+                        {support.email}
+                      </Text>
+                      .
                     </Text>
                     <View style={styles.field}>
                       <Text style={styles.label}>Referencia del pago</Text>
@@ -384,7 +395,10 @@ export default function MyPlanScreen() {
           {GROUPS.map((group) => (
             <Section key={group} title={MODULE_GROUP_LABEL[group]}>
               <View style={styles.block}>
-                {MODULES.filter((module) => module.group === group).map((module) => {
+                {MODULES.filter(
+                  ({ key, group: own }) =>
+                    own === group && (key !== "delivery" || data.own_delivery_rates),
+                ).map((module) => {
                   const included = access.modules.includes(module.key);
                   return (
                     <View
@@ -417,7 +431,8 @@ export default function MyPlanScreen() {
                 {data.payments.map((payment) => (
                   <View key={payment.id} style={styles.line}>
                     <Text style={[styles.text, styles.switchText]}>
-                      {dateLabel(payment.created_at)} · {money(payment.amount, payment.currency)} ·{" "}
+                      {dateLabel(payment.created_at)} ·{" "}
+                      {amountLabel(payment.amount, payment.currency)} ·{" "}
                       {PERIOD_LABEL[payment.period]}
                       {payment.reason ? ` · ${payment.reason}` : ""}
                     </Text>
@@ -435,7 +450,6 @@ export default function MyPlanScreen() {
 
 const createStyles = (theme: BusinessTheme) =>
   StyleSheet.create({
-    notice: { color: theme.successText, fontSize: 14, lineHeight: 20, marginBottom: 12 },
     block: { padding: 14, gap: 10 },
     name: { color: theme.text, fontSize: 22, fontWeight: "700" },
     label: { color: theme.text, fontSize: 15, fontWeight: "600" },
@@ -456,7 +470,8 @@ const createStyles = (theme: BusinessTheme) =>
     line: { flexDirection: "row", justifyContent: "space-between", gap: 12 },
     module: { flexDirection: "row", alignItems: "flex-start", gap: 10 },
     moduleText: { flex: 1, gap: 2 },
-    field: { gap: 6 },
+    link: { color: theme.action, fontWeight: "600" },
+    field: { gap: 6, maxWidth: 440 },
     input: theme.field,
     actions: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
     switchRow: { flexDirection: "row", alignItems: "center", gap: 12 },

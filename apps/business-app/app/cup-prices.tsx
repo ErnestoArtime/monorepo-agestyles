@@ -8,7 +8,10 @@ import { useBusiness } from "../context/business-context";
 import { useBusinessTheme } from "../hooks/use-business-theme";
 import { useNotice } from "../hooks/use-notice";
 import { serverMessage } from "../lib/admin";
+import { amountLabel } from "../lib/amounts";
 import { cupChanges, cupGroups, type CupRow } from "../lib/cup-drafts";
+import { hasPermission } from "../lib/permissions";
+import { managesStore } from "../lib/sections";
 import { variantLabel } from "../lib/variants";
 
 type Response = { offers: CupRow[]; can_edit: boolean };
@@ -20,7 +23,8 @@ type Response = { offers: CupRow[]; can_edit: boolean };
 export default function CupPricesScreen() {
   const theme = useBusinessTheme();
   const styles = createStyles(theme);
-  const { request } = useBusiness();
+  const { request, member } = useBusiness();
+  const seesPrices = managesStore(member) || hasPermission(member, "offers");
   const [rows, setRows] = useState<CupRow[]>([]);
   const [canEdit, setCanEdit] = useState(false);
   /** Only the fields that were touched. */
@@ -29,7 +33,7 @@ export default function CupPricesScreen() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
-  const [notice, setNotice] = useNotice();
+  const [, setNotice] = useNotice();
 
   const show = useCallback((response: Response) => {
     setRows(response.offers);
@@ -38,6 +42,8 @@ export default function CupPricesScreen() {
   }, []);
 
   const load = useCallback(async () => {
+    // The warehouse does not see prices: the server refuses them too (AG-304).
+    if (!seesPrices) return setLoading(false);
     setLoading(true);
     setError("");
     try {
@@ -47,7 +53,7 @@ export default function CupPricesScreen() {
     } finally {
       setLoading(false);
     }
-  }, [request, show]);
+  }, [request, seesPrices, show]);
 
   useEffect(() => {
     void load();
@@ -95,9 +101,9 @@ export default function CupPricesScreen() {
       }
     >
       <Stack.Screen options={{ title: "Precios fijos en CUP" }} />
-      {notice ? (
-        <Text accessibilityRole="alert" style={styles.notice}>
-          {notice}
+      {rows.length && !canEdit ? (
+        <Text style={styles.empty}>
+          Solo el propietario o la administración de la tienda puede cambiar estos precios.
         </Text>
       ) : null}
       {rows.length ? (
@@ -105,9 +111,13 @@ export default function CupPricesScreen() {
       ) : null}
       {!groups.length ? (
         <Text style={styles.empty}>
-          {rows.length
-            ? "Ningún artículo coincide con la búsqueda."
-            : "Todavía no tienes artículos a la venta."}
+          {!seesPrices
+            ? "Tu rol no permite ver los precios."
+            : rows.length
+              ? "Ningún artículo coincide con la búsqueda."
+              : error
+                ? ""
+                : "Todavía no tienes artículos a la venta."}
         </Text>
       ) : null}
       {groups.map(({ key, rows: group }) => {
@@ -130,10 +140,7 @@ export default function CupPricesScreen() {
                   return (
                     <View key={row.offer_id} style={styles.row}>
                       <Text style={styles.label}>
-                        {[
-                          name,
-                          row.usd === null ? null : `${String(row.usd).replace(".", ",")} USD`,
-                        ]
+                        {[name, row.usd === null ? null : amountLabel(row.usd, "usd")]
                           .filter(Boolean)
                           .join(" · ")}
                       </Text>
@@ -178,7 +185,6 @@ export default function CupPricesScreen() {
 
 const createStyles = (theme: ReturnType<typeof useBusinessTheme>) =>
   StyleSheet.create({
-    notice: { color: theme.successText, fontSize: 14, lineHeight: 20, marginBottom: 12 },
     empty: { color: theme.muted, fontSize: 14, lineHeight: 20, paddingVertical: 16 },
     group: { flexDirection: "row", gap: 12, padding: 14 },
     photo: { width: 56, height: 68, borderRadius: 8, backgroundColor: theme.background },

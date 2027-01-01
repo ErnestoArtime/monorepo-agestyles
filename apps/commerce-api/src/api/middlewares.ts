@@ -20,6 +20,7 @@ import { administratorExists } from "../lib/people";
 import { publicMetadataOnly } from "../lib/public-metadata";
 import { WITHDRAWN_KEY } from "../lib/product-withdrawal";
 import { assertOfferCanBeCarted } from "../lib/sales-mode";
+import { registerEmailGate } from "../lib/register-email";
 import { profileOnly } from "../lib/store-name";
 import { assertLineStoreOpen, assertOfferStoreOpen } from "../lib/store-closure";
 
@@ -145,6 +146,11 @@ export default defineMiddlewares({
       matcher: "/auth/:actor_type/:auth_provider",
       method: "POST",
       middlewares: [blockedLoginGate],
+    },
+    {
+      matcher: "/auth/:actor_type/emailpass/register",
+      method: "POST",
+      middlewares: [registerEmailGate],
     },
     {
       matcher: "/business-session/member/start",

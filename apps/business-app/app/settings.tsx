@@ -11,6 +11,7 @@ import { ScreenFrame } from "../components/screen-frame";
 import { useAdmin } from "../context/admin-context";
 import { useBusiness } from "../context/business-context";
 import { useBusinessTheme } from "../hooks/use-business-theme";
+import { useResponsive } from "../hooks/use-responsive";
 
 const THEMES: { value: ThemePreference; label: string; icon: IconName }[] = [
   { value: "system", label: "Como el teléfono", icon: "monitor" },
@@ -23,6 +24,7 @@ export default function SettingsScreen() {
   const theme = useBusinessTheme();
   const styles = createStyles(theme);
   const router = useRouter();
+  const { isWideWeb } = useResponsive();
   const { seller, ready } = useBusiness();
   const { admin, adminReady } = useAdmin();
   const { preference, setPreference } = useThemePreference();
@@ -30,7 +32,7 @@ export default function SettingsScreen() {
   if (!seller && !admin) return <Redirect href={"/entrada" as Href} />;
   return (
     <ScreenFrame title="Ajustes de la app">
-      <ScrollView contentContainerStyle={styles.page}>
+      <ScrollView contentContainerStyle={[styles.page, isWideWeb && styles.wide]}>
         <View style={styles.block}>
           <Text accessibilityRole="header" style={styles.title}>
             Tema
@@ -87,6 +89,8 @@ export default function SettingsScreen() {
 const createStyles = (theme: ReturnType<typeof useBusinessTheme>) =>
   StyleSheet.create({
     page: { padding: 16, gap: 20, width: "100%", maxWidth: 720, alignSelf: "center" },
+    // Under its title, like the rest of the pages.
+    wide: { alignSelf: "flex-start", paddingHorizontal: 0 },
     block: { gap: 10 },
     title: { color: theme.text, fontSize: 17, fontWeight: "700" },
     hint: { color: theme.muted, fontSize: 13, lineHeight: 19 },
