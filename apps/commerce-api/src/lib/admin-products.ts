@@ -7,7 +7,7 @@ import {
   updateProductAttributesOnProductWorkflow,
 } from "@mercurjs/core/workflows";
 import { z } from "zod";
-import { parseProductQuery, PRODUCT_PAGE, visibilityStep } from "./admin-products-rules";
+import { parseProductQuery, PRODUCT_PAGE, saleByProduct, visibilityStep } from "./admin-products-rules";
 import { notifySafely, notifySellerMembers } from "./notifications";
 import { parseReason } from "./order-reason";
 import { HIDDEN_FLAG } from "./plans";
@@ -16,6 +16,7 @@ import { categoryEdit } from "./product-category";
 import { productChangeActions, type CurrentProduct } from "./product-changes";
 import { ARCHIVED_KEY } from "./product-lifecycle-rules";
 import { publishProduct, readSale } from "./product-sale";
+import { summarizeOffers } from "./product-sale-rules";
 import { readWithdrawal, WITHDRAWN_KEY, type Withdrawal } from "./product-withdrawal";
 import { clearCatalogCache } from "./storefront-catalog";
 
@@ -89,8 +90,12 @@ export async function listAdminProducts(scope: MedusaContainer, raw: Record<stri
   const counts: Record<string, number> = Object.fromEntries(
     states.map((row) => [row.state, row.count as number]),
   );
+  const sales = await salesOf(
+    scope,
+    rows.map(({ id }) => id as string),
+  );
   return {
-    products: rows,
+    products: rows.map((row) => ({ ...row, sale: sales.get(row.id) ?? null })),
     // The states count what the other filters leave, so each button says what it opens.
     states: counts,
     count: state
@@ -99,6 +104,43 @@ export async function listAdminProducts(scope: MedusaContainer, raw: Record<stri
     limit: PRODUCT_PAGE,
     offset,
   };
+}
+
+/** The offers of the whole page at once, never one reading per product (AG-304). */
+async function salesOf(scope: MedusaContainer, ids: string[]) {
+  if (!ids.length) return saleByProduct([]);
+  const graph = graphOf(scope);
+  const { data: offers } = await graph.graph({
+    entity: "offer",
+    fields: [
+      "product_id",
+      "variant_id",
+      "seller_id",
+      "sku",
+      "prices.amount",
+      "prices.currency_code",
+      "prices.min_quantity",
+      "prices.max_quantity",
+      "prices.price_rules.attribute",
+      "prices.price_rules.value",
+      "inventory_item_link.inventory_item.location_levels.location_id",
+      "inventory_item_link.inventory_item.location_levels.stocked_quantity",
+      "inventory_item_link.inventory_item.location_levels.reserved_quantity",
+    ],
+    filters: { product_id: ids },
+  });
+  if (!offers.length) return saleByProduct([]);
+  const { data: locations } = await graph.graph({
+    entity: "stock_location_seller",
+    fields: ["stock_location_id"],
+    filters: { seller_id: [...new Set(offers.map(({ seller_id: seller }) => seller))] },
+  });
+  return saleByProduct(
+    summarizeOffers(
+      offers as Parameters<typeof summarizeOffers>[0],
+      new Set(locations.map((row) => row.stock_location_id)),
+    ),
+  );
 }
 
 type Stored = CurrentProduct & {

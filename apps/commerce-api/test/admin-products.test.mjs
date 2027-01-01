@@ -39,7 +39,7 @@ registerHooks({
     return next(name, context);
   },
 });
-const { parseProductQuery, visibilityStep } = await import("../src/lib/admin-products-rules.ts");
+const { parseProductQuery, saleByProduct, visibilityStep } = await import("../src/lib/admin-products-rules.ts");
 const { assertNotWithdrawn, readWithdrawal } = await import("../src/lib/product-withdrawal.ts");
 const { changeAdminVisibility, editAdminProduct } = await import("../src/lib/admin-products.ts");
 const { moveCategoryProducts } = await import("../src/lib/category-move.ts");
@@ -68,6 +68,19 @@ test("withdrawing and putting back end the same when they are repeated", () => {
   assert.deepEqual(step("publish", "published"), { changes: false });
   assert.equal(step("publish", "draft").to, "sale");
   assert.match(step("publish", "draft", null, true).problem, /plan/);
+});
+
+test("the list says from which price, how many units are left and the SKUs", () => {
+  const offer = (sku, price, available) => ({ product_id: "prod_1", sku, price, available });
+  const sales = saleByProduct([
+    offer("A-1", 7, null),
+    offer("A-2", 5.5, 3),
+    offer("A-2", null, 2),
+    { ...offer(null, null, null), product_id: "prod_2" },
+  ]);
+  assert.deepEqual(sales.get("prod_1"), { from: 5.5, to: 7, available: 5, skus: ["A-1", "A-2"] });
+  // Units nobody wrote down are not «0».
+  assert.deepEqual(sales.get("prod_2"), { from: null, to: null, available: null, skus: [] });
 });
 
 test("the filters of the list are validated", () => {

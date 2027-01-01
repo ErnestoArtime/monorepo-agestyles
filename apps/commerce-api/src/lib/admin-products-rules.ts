@@ -36,6 +36,33 @@ export function parseProductQuery(raw: Record<string, unknown>) {
   };
 }
 
+type Offered = {
+  product_id: string;
+  sku: string | null;
+  price: number | null;
+  available: number | null;
+};
+
+/** Price, units and SKU of each product for a list: one line whatever it has of variants. */
+export function saleByProduct(offers: Offered[]) {
+  const sales = new Map<
+    string,
+    { from: number | null; to: number | null; available: number | null; skus: string[] }
+  >();
+  for (const { product_id: id, sku, price, available } of offers) {
+    const sale = sales.get(id) ?? { from: null, to: null, available: null, skus: [] };
+    if (price !== null) {
+      sale.from = Math.min(sale.from ?? price, price);
+      sale.to = Math.max(sale.to ?? price, price);
+    }
+    // Null while nobody has written down any unit, which is not the same as having none.
+    if (available !== null) sale.available = (sale.available ?? 0) + available;
+    if (sku && !sale.skus.includes(sku)) sale.skus.push(sku);
+    sales.set(id, sale);
+  }
+  return sales;
+}
+
 /** What taking a product off sale, or putting it back, does to it. */
 export function visibilityStep(
   action: "withdraw" | "publish",
