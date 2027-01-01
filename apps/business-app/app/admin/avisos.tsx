@@ -3,6 +3,7 @@ import { useRouter, type Href } from "expo-router";
 import { useMemo } from "react";
 import { ScreenFrame } from "../../components/screen-frame";
 import { useAdmin } from "../../context/admin-context";
+import { useResponsive } from "../../hooks/use-responsive";
 import { routeForTarget, toFetcher } from "../../lib/notifications";
 
 /**
@@ -11,6 +12,7 @@ import { routeForTarget, toFetcher } from "../../lib/notifications";
  */
 export default function AdminNotificationsScreen() {
   const router = useRouter();
+  const { isWideWeb } = useResponsive();
   const { admin, adminRequest } = useAdmin();
   const fetcher = useMemo(() => toFetcher(adminRequest), [adminRequest]);
   return (
@@ -20,8 +22,9 @@ export default function AdminNotificationsScreen() {
       enabled={Boolean(admin)}
       identity={admin?.id ?? ""}
     >
-      <ScreenFrame title="Notificaciones">
+      <ScreenFrame title="Avisos">
         <NotificationInbox
+          wide={isWideWeb}
           onOpenTarget={(target) => {
             const route = routeForTarget(target);
             if (route) router.push(route as Href);

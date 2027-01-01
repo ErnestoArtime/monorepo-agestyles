@@ -19,15 +19,17 @@ const PAGE = 20;
  * The inbox: newest first, unread highlighted, pull to refresh and «Cargar más».
  * Opening an entry marks it as read and hands its target to the app to navigate.
  */
-export function NotificationInbox({
-  onOpenTarget,
-}: {
+type InboxProps = {
   onOpenTarget: (target: NotificationTarget) => void;
-}) {
+  /** The page already has its width and margins: the list takes all of it (AG-304). */
+  wide?: boolean;
+};
+
+export function NotificationInbox(props: InboxProps) {
   const { sessionKey } = useNotifications();
-  return <Inbox key={sessionKey} onOpenTarget={onOpenTarget} />;
+  return <Inbox key={sessionKey} {...props} />;
 }
-function Inbox({ onOpenTarget }: { onOpenTarget: (target: NotificationTarget) => void }) {
+function Inbox({ onOpenTarget, wide = false }: InboxProps) {
   const [markError, setMarkError] = useState(false);
   const { color } = useUiTheme();
   const { scope, fetcher, unreadCount, setUnreadCount, refreshUnread } = useNotifications();
@@ -170,7 +172,9 @@ function Inbox({ onOpenTarget }: { onOpenTarget: (target: NotificationTarget) =>
       }}
       onEndReached={() => void loadMore()}
       onEndReachedThreshold={0.4}
-      contentContainerStyle={items.length === 0 ? styles.emptyContainer : styles.list}
+      contentContainerStyle={
+        items.length === 0 ? styles.emptyContainer : [styles.list, wide && styles.listWide]
+      }
       ListHeaderComponent={
         <View>
           {markError && unreadCount > 0 ? (
@@ -184,7 +188,7 @@ function Inbox({ onOpenTarget }: { onOpenTarget: (target: NotificationTarget) =>
               variant="secondary"
               loading={markingAll}
               onPress={() => void markAll()}
-              style={styles.markAll}
+              style={[styles.markAll, wide && styles.start]}
             />
           ) : null}
         </View>
@@ -279,6 +283,8 @@ const styles = StyleSheet.create({
     paddingBottom: 32,
     gap: 8,
   },
+  listWide: { maxWidth: "100%", paddingHorizontal: 0, paddingTop: 0 },
+  start: { alignSelf: "flex-start" },
   emptyContainer: { flexGrow: 1, paddingHorizontal: 16 },
   center: { alignItems: "center", justifyContent: "center", gap: 10, padding: 32, flexGrow: 1 },
   centerTitle: { fontSize: 16, fontWeight: "600", textAlign: "center" },
