@@ -24,7 +24,7 @@ import { useThemePreference } from "@agestyles/buyer-experience/context/theme-pr
 import { Icon, type IconName } from "@agestyles/icons";
 import { SearchField } from "@agestyles/ui-native";
 import { usePathname, useRouter, type Href } from "expo-router";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Platform, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { BrandLockup } from "./brand-lockup";
@@ -36,12 +36,14 @@ import { hasPermission } from "../lib/permissions";
 import { findSections } from "../lib/section-search";
 import { pendingCount } from "../lib/admin-pending";
 import { useAdminPending } from "../hooks/use-admin-pending";
-import { ADMIN_SECTIONS, storeSections } from "../lib/sections";
+import { ADMIN_SECTIONS, storeSections, type AppSection } from "../lib/sections";
 import { memberDisplayName, memberRoleLabel } from "../lib/roles";
 import { useCommissionAccess } from "../hooks/use-commission-access";
 import { useLeavePage } from "../hooks/use-leave-guard";
 import { useStoreUnread } from "../hooks/use-store-unread";
+import { usePilotPages } from "../hooks/use-pilot-pages";
 import { usePlan } from "../hooks/use-plan";
+import { useSwitchStore } from "../hooks/use-switch-store";
 import { useSalesQueue } from "../context/sales-queue";
 
 /**
@@ -62,11 +64,11 @@ export function WebSidebar({
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const pathname = usePathname();
-  const { seller, sellers, member, logout } = useBusiness();
+  const { seller, sellers, member, logout, loading } = useBusiness();
   const plan = usePlan();
   const commissions = useCommissionAccess();
   const unread = useOptionalNotifications()?.unreadCount ?? 0;
-  const { others: elsewhere } = useStoreUnread();
+  const { others: elsewhere, unread: storeUnread } = useStoreUnread();
   const { admin } = useAdmin();
   const isDrawer = variant === "drawer";
   const [collapsedState, setCollapsed] = useState(false);
@@ -79,6 +81,14 @@ export function WebSidebar({
   };
   const [query, setQuery] = useState("");
   const [accountOpen, setAccountOpen] = useState(false);
+  const [storesOpen, setStoresOpen] = useState(false);
+  const switchStore = useSwitchStore();
+  const otherStores = sellers.filter(
+    ({ id, status }) => id !== seller?.id && status !== "terminated",
+  );
+  // «Más» has them on phones; here there is no other way to them.
+  const pilot = usePilotPages(!isDrawer);
+  const activeItem = useRef<View>(null);
   // Where the header ends: the options of the account float from there, over the rest.
   const [headerEnd, setHeaderEnd] = useState(0);
   useEffect(() => {
@@ -120,6 +130,7 @@ export function WebSidebar({
         event.preventDefault();
         document.querySelector<HTMLInputElement>('input[aria-label="Buscar en Negocio"]')?.focus();
       } else if (event.key === "Escape") {
+        setStoresOpen(false);
         (document.activeElement as HTMLElement | null)?.blur?.();
       }
     };
@@ -146,10 +157,35 @@ export function WebSidebar({
   useEffect(() => setPicked(inAdmin ? "admin" : "store"), [inAdmin]);
   const zone = seller && both ? picked : admin ? "admin" : "store";
   const waiting = useAdminPending(zone === "admin", pathname);
+  const extra: AppSection[] = [
+    ...(pilot.pos
+      ? [
+          {
+            label: "Punto de venta",
+            module: "pos" as const,
+            icon: "scan" as const,
+            href: "/pos",
+            match: (path: string) => path === "/pos",
+          },
+        ]
+      : []),
+    ...(pilot.purchases
+      ? [
+          {
+            label: "Compras y proveedores",
+            icon: "shoppingCart" as const,
+            href: "/purchases",
+            match: (path: string) => path === "/purchases",
+          },
+        ]
+      : []),
+  ];
   const groups = (zone === "admin" ? ADMIN_SECTIONS : storeSections(member, commissions))
     .map((group) => ({
       ...group,
-      items: group.items.filter((item) => !item.module || plan.has(item.module)),
+      items: [...group.items, ...(group.title === "Existencias y ventas" ? extra : [])].filter(
+        (item) => !item.module || plan.has(item.module),
+      ),
     }))
     .filter((group) => group.items.length);
   const groupPending = ({ items }: (typeof groups)[number]) =>
@@ -170,6 +206,11 @@ export function WebSidebar({
   const here = groups.find((group) => group.items.some((item) => item.match(pathname)))?.title;
   const [opened, setOpened] = useState<string | null>(null);
   useEffect(() => setOpened(null), [here, zone]);
+  // The open section may be below the fold of a low screen (AG-304).
+  useEffect(() => {
+    if (Platform.OS !== "web") return;
+    (activeItem.current as unknown as HTMLElement | null)?.scrollIntoView?.({ block: "nearest" });
+  }, [here, opened, pathname, zone, collapsed]);
   const accountName =
     memberDisplayName(member) === "Tu cuenta" && admin
       ? [admin.first_name, admin.last_name].filter(Boolean).join(" ") || admin.email
@@ -290,7 +331,13 @@ export function WebSidebar({
                 accessibilityRole="tab"
                 accessibilityState={{ selected }}
                 accessibilityLabel={label}
-                onPress={() => (seller || key === "admin" ? setPicked(key) : void go("/entrada"))}
+                onPress={() => {
+                  if (!seller && key === "store") return void go("/entrada");
+                  // The phone's menu only shows the other list, to choose from it; beside the page,
+                  // the page goes with the menu (AG-304).
+                  if (isDrawer) return setPicked(key);
+                  if (!selected) void go(key === "admin" ? "/admin/resumen" : "/(tabs)");
+                }}
                 style={[
                   styles.zone,
                   collapsed && styles.zoneCollapsed,
@@ -335,26 +382,30 @@ export function WebSidebar({
       )}
       {seller && zone === "store" && !collapsed ? (
         <Pressable
-          onPress={() => void go("/(tabs)/more")}
-          accessibilityRole="button"
+          onPress={() => setStoresOpen((open) => !open)}
+          // With a single store it only says which one it is.
+          disabled={!otherStores.length || loading}
+          accessibilityRole={otherStores.length ? "button" : undefined}
+          aria-expanded={otherStores.length ? storesOpen : undefined}
           accessibilityLabel={
-            sellers.length > 1
-              ? `Tienda ${seller?.name ?? ""}, cambiar de tienda${elsewhere ? `, ${elsewhere} avisos sin leer en tus otras tiendas` : ""}`
-              : "Tu tienda"
+            otherStores.length
+              ? `Tienda ${seller.name}, cambiar de tienda${elsewhere ? `, ${elsewhere} avisos sin leer en tus otras tiendas` : ""}`
+              : `Tu tienda: ${seller.name}`
           }
           style={({ hovered }: { hovered?: boolean }) => [
             styles.store,
-            hovered && { backgroundColor: theme.selectedSurface },
+            hovered && otherStores.length > 0 && { backgroundColor: theme.selectedSurface },
           ]}
         >
           <StoreAvatar name={seller.name} logo={seller.logo} size={34} />
           <View style={styles.flex}>
             <Text style={styles.storeName} numberOfLines={1}>
-              {seller?.name ?? "Tienda"}
+              {seller.name}
             </Text>
             <Text style={styles.muted} numberOfLines={1}>
-              {seller?.handle ? `@${seller.handle}` : "AgeStyles"}
-              {sellers.length > 1 ? " · cambiar" : ""}
+              {loading
+                ? "Cambiando de tienda…"
+                : `${seller.handle ? `@${seller.handle}` : "AgeStyles"}${otherStores.length ? " · cambiar" : ""}`}
             </Text>
           </View>
           {elsewhere > 0 ? (
@@ -362,8 +413,51 @@ export function WebSidebar({
               <Text style={styles.badgeText}>{elsewhere > 99 ? "99+" : String(elsewhere)}</Text>
             </View>
           ) : null}
-          {sellers.length > 1 ? <Icon name="chevronDown" size={16} color={theme.muted} /> : null}
+          {otherStores.length > 0 ? (
+            <Icon name={storesOpen ? "chevronUp" : "chevronDown"} size={16} color={theme.muted} />
+          ) : null}
         </Pressable>
+      ) : null}
+      {seller && zone === "store" && !collapsed && storesOpen ? (
+        <ScrollView
+          style={styles.stores}
+          contentContainerStyle={styles.storesList}
+          accessibilityLabel="Tus otras tiendas"
+          keyboardShouldPersistTaps="handled"
+        >
+          {otherStores.map((store) => (
+            <Pressable
+              key={store.id}
+              accessibilityRole="button"
+              onPress={() => {
+                setStoresOpen(false);
+                // A suspended one only has its orders to finish (AG-253).
+                if (store.status === "suspended")
+                  return void go(`/closing-orders?tienda=${encodeURIComponent(store.id)}`);
+                onNavigate?.();
+                void switchStore(store);
+              }}
+              style={({ hovered, pressed }: { hovered?: boolean; pressed: boolean }) => [
+                styles.item,
+                isDrawer && styles.itemTouch,
+                (hovered || pressed) && { backgroundColor: theme.quietSurface },
+              ]}
+            >
+              <StoreAvatar name={store.name} logo={store.logo} size={26} />
+              <View style={styles.flex}>
+                <Text style={[styles.itemText, { flex: 0 }]} numberOfLines={2}>
+                  {store.name}
+                </Text>
+                {store.status === "suspended" ? <Text style={styles.role}>Suspendida</Text> : null}
+              </View>
+              {storeUnread[store.id] ? (
+                <View style={styles.badge}>
+                  <Text style={styles.badgeText}>{storeUnread[store.id]}</Text>
+                </View>
+              ) : null}
+            </Pressable>
+          ))}
+        </ScrollView>
       ) : null}
       {/* A new list for each part of the menu, so it always opens at the top. */}
       <ScrollView
@@ -429,7 +523,7 @@ export function WebSidebar({
                   ]}
                 >
                   <Icon name={group.icon} size={18} color={theme.muted} />
-                  <Text style={[styles.itemText, styles.groupText]} numberOfLines={1}>
+                  <Text style={[styles.itemText, styles.groupText]} numberOfLines={2}>
                     {group.title}
                   </Text>
                   {!expanded && groupPending(group) > 0 ? (
@@ -454,6 +548,7 @@ export function WebSidebar({
                     return (
                       <Pressable
                         key={item.href}
+                        ref={active ? activeItem : undefined}
                         onPress={() => void go(item.href)}
                         accessibilityRole="link"
                         accessibilityState={{ selected: active }}
@@ -485,7 +580,7 @@ export function WebSidebar({
                           <>
                             <Text
                               style={[styles.itemText, active && styles.itemTextActive]}
-                              numberOfLines={1}
+                              numberOfLines={2}
                             >
                               {item.label}
                             </Text>
@@ -625,12 +720,14 @@ const createStyles = (theme: BusinessTheme) =>
     zonesCollapsed: { flexDirection: "column" },
     zone: {
       flexGrow: 1,
+      flexShrink: 1,
+      minWidth: 0,
       minHeight: 44,
       flexDirection: "row",
       alignItems: "center",
       justifyContent: "center",
-      gap: 6,
-      paddingHorizontal: 8,
+      gap: 5,
+      paddingHorizontal: 4,
       borderRadius: 9,
     },
     zoneCollapsed: { paddingHorizontal: 0 },
@@ -716,6 +813,16 @@ const createStyles = (theme: BusinessTheme) =>
       alignItems: "center",
       gap: 8,
     },
+    stores: {
+      maxHeight: 264,
+      flexGrow: 0,
+      marginTop: -4,
+      marginBottom: 8,
+      borderRadius: 10,
+      borderWidth: 1,
+      borderColor: theme.border,
+    },
+    storesList: { padding: 4, gap: 2 },
     storeName: { color: theme.text, fontSize: 15, fontWeight: "600" },
     muted: { color: theme.muted, fontSize: 12, marginTop: 2 },
     flex: { flex: 1 },
@@ -737,6 +844,7 @@ const createStyles = (theme: BusinessTheme) =>
       minHeight: 40,
       borderRadius: 8,
       paddingHorizontal: 10,
+      paddingVertical: 3,
       flexDirection: "row",
       alignItems: "center",
       gap: 12,

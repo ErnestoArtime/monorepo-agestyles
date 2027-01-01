@@ -1,7 +1,7 @@
 import { useCommissionAccess } from "../../hooks/use-commission-access";
 import { StoreAvatar } from "../../components/store-avatar";
 import { palette, colors } from "@agestyles/design-tokens";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useOptionalNotifications } from "@agestyles/features-notifications";
 import { useRouter, type Href } from "expo-router";
 import { useToast } from "@agestyles/ui-native";
@@ -14,6 +14,7 @@ import { useBusinessTheme } from "../../hooks/use-business-theme";
 import { storeSections } from "../../lib/sections";
 import { memberDisplayName, memberRoleLabel } from "../../lib/roles";
 import { useStoreUnread } from "../../hooks/use-store-unread";
+import { usePilotPages } from "../../hooks/use-pilot-pages";
 import { usePlan } from "../../hooks/use-plan";
 import { useSalesQueue } from "../../context/sales-queue";
 
@@ -60,28 +61,12 @@ export default function MoreScreen() {
   const theme = useBusinessTheme();
   const styles = createStyles(theme);
   const router = useRouter();
-  const { seller, sellers, member, request, selectSeller, logout, loading } = useBusiness();
+  const { seller, sellers, member, selectSeller, logout, loading } = useBusiness();
   const { confirmLeaving } = useSalesQueue();
   const unread = useOptionalNotifications()?.unreadCount ?? 0;
   const storeUnread = useStoreUnread().unread;
   const { admin } = useAdmin();
-  const [purchasesSeller, setPurchasesSeller] = useState<string | null>(null);
-  useEffect(() => {
-    setPurchasesSeller(null);
-    if (!seller || !member?.is_owner || process.env.EXPO_PUBLIC_PURCHASES !== "1") return;
-    let live = true;
-    void request<{ enabled: boolean }>("/vendor/agestyles/procurement?access=1")
-      .then((result) => {
-        if (live && result.enabled) setPurchasesSeller(seller.id);
-      })
-      .catch(() => {
-        if (live) setPurchasesSeller(null);
-      });
-    return () => {
-      live = false;
-    };
-  }, [member?.is_owner, request, seller]);
-  const [posSeller, setPosSeller] = useState<string | null>(null);
+  const pilot = usePilotPages();
   const [expanded, setExpanded] = useState<Record<string, boolean>>({ [SALES]: true });
   const plan = usePlan();
   const commissions = useCommissionAccess();
@@ -92,22 +77,6 @@ export default function MoreScreen() {
   });
   // The first group is the tab bar itself.
   const groups = storeSections(member, commissions).slice(1);
-  const salesRight = member?.permissions?.orders;
-  const maySell = member?.is_owner || salesRight === "edit" || salesRight === "manage";
-  useEffect(() => {
-    if (!seller || !maySell) return;
-    let active = true;
-    void request("/vendor/agestyles/pos")
-      .then(() => {
-        if (active) setPosSeller(seller.id);
-      })
-      .catch(() => {
-        if (active) setPosSeller(null);
-      });
-    return () => {
-      active = false;
-    };
-  }, [seller, maySell, request]);
   async function switchTo(item: Seller) {
     if (!(await confirmLeaving("store"))) return;
     try {
@@ -205,7 +174,7 @@ export default function MoreScreen() {
                   })}
             />
           ))}
-          {group.title === SALES && maySell && posSeller === seller?.id && plan.has("pos") ? (
+          {group.title === SALES && pilot.pos && plan.has("pos") ? (
             <Row
               nested
               icon="scan"
@@ -214,7 +183,7 @@ export default function MoreScreen() {
               action={() => router.push("/pos")}
             />
           ) : null}
-          {group.title === SALES && purchasesSeller === seller?.id && member?.is_owner ? (
+          {group.title === SALES && pilot.purchases ? (
             <Row
               nested
               icon="shoppingCart"
