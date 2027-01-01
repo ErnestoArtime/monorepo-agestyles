@@ -2,18 +2,17 @@
 // leave the server on the previous store when requests arrive out of order.
 export function sellerSelectionQueue() {
   let revision = 0;
-  let pending = Promise.resolve();
+  let pending: Promise<unknown> = Promise.resolve();
   return {
     cancel() {
       revision++;
       return pending;
     },
-    run(select: (current: () => boolean) => Promise<void>) {
+    /** What `select` gives, or nothing when a later choice took its place. */
+    run<T>(select: (current: () => boolean) => Promise<T>): Promise<T | undefined> {
       const id = ++revision;
       const current = () => id === revision;
-      const next = pending.then(async () => {
-        if (current()) await select(current);
-      });
+      const next = pending.then(() => (current() ? select(current) : undefined));
       pending = next.catch(() => undefined);
       return next;
     },
