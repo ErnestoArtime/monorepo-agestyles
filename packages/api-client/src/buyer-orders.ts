@@ -3,6 +3,33 @@ import type { BuyerOrderGroup, BuyerOrderGroupDetail } from "@agestyles/domain/b
 
 export type { BuyerOrderGroup, BuyerOrderGroupDetail } from "@agestyles/domain/buyer-orders";
 
+const cents = (value: number) => Math.round(value * 100) / 100;
+
+/**
+ * What makes the total of one store's order, so that it adds up wherever it is shown: the lines
+ * at what they cost, the delivery and, apart, the discount. Medusa's `total` of a line already has
+ * the discount taken off, which left lines at 0 without saying why (AG-304).
+ */
+export function orderAmounts(order: BuyerOrderGroupDetail["orders"][number]) {
+  const lines = order.items.map((item) => ({
+    item,
+    amount: cents(Math.max(Number(item.original_total ?? 0) || 0, Number(item.total) || 0)),
+  }));
+  const paid = order.items.reduce((sum, { total }) => sum + (Number(total) || 0), 0);
+  const subtotal = cents(lines.reduce((sum, { amount }) => sum + amount, 0));
+  const shipping = cents(Number(order.shipping_total) || 0);
+  const total = cents(Number(order.total) || 0);
+  return {
+    lines,
+    subtotal,
+    shipping,
+    discount: cents(subtotal - paid),
+    /** Credits and corrections of the order that are not of a line: rarely anything. */
+    adjustment: cents(total - paid - shipping),
+    total,
+  };
+}
+
 /**
  * Mercur aggregates stored summaries for the group. Medusa recalculates each order's
  * total with returns and discounts already applied, as shown in the store breakdown.
@@ -45,6 +72,7 @@ const detailFields = [
   "orders.items.title",
   "orders.items.quantity",
   "orders.items.total",
+  "orders.items.original_total",
   "orders.items.variant_title",
   "orders.items.thumbnail",
   "orders.shipping_total",
@@ -53,11 +81,17 @@ const detailFields = [
   "*orders.shipping_address",
 ].join(",");
 
+/** The stores' orders always in the order of their numbers: «#9 y #10», not as they come. */
+function byNumber<T extends Pick<BuyerOrderGroup, "orders">>(group: T): T {
+  return { ...group, orders: [...group.orders].sort((a, b) => a.display_id - b.display_id) };
+}
+
 // Pass the authenticated customer's Store client. Mercur scopes these reads to that customer.
-export function listBuyerOrderGroups(client: StoreClient, { offset = 0, limit = 20 } = {}) {
-  return client.fetch<BuyerOrderGroupList>("/store/order-groups", {
+export async function listBuyerOrderGroups(client: StoreClient, { offset = 0, limit = 20 } = {}) {
+  const page = await client.fetch<BuyerOrderGroupList>("/store/order-groups", {
     query: { offset, limit, order: "-created_at", fields: summaryFields },
   });
+  return { ...page, order_groups: page.order_groups.map(byNumber) };
 }
 
 /** The purchase that contains an order: notices name the order, and screens open purchases. */
@@ -74,9 +108,10 @@ export async function findOrderGroupId(client: StoreClient, orderId: string) {
   return null;
 }
 
-export function getBuyerOrderGroup(client: StoreClient, groupId: string) {
-  return client.fetch<{ order_group: BuyerOrderGroupDetail }>(
+export async function getBuyerOrderGroup(client: StoreClient, groupId: string) {
+  const { order_group } = await client.fetch<{ order_group: BuyerOrderGroupDetail }>(
     `/store/order-groups/${encodeURIComponent(groupId)}`,
     { query: { fields: detailFields } },
   );
+  return { order_group: order_group && byNumber(order_group) };
 }

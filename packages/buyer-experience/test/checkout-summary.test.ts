@@ -16,7 +16,12 @@ test("checkout does not present stale shipping and total before committing shipm
   });
 });
 
-test("choosing the delivery shows its price at once, but the total waits for the server", () => {
+test("choosing the delivery shows its price and the total at once", () => {
+  assert.equal(
+    checkoutAmounts({ item_subtotal: 100, item_total: 92.5 }, false, [3, 2]).total,
+    97.5,
+  );
+  assert.equal(checkoutAmounts({ item_total: 92.5 }, false, [3, null]).total, undefined);
   assert.deepEqual(checkoutAmounts({ item_subtotal: 100 }, false, [3, 2]), {
     subtotal: 100,
     shipping: 5,

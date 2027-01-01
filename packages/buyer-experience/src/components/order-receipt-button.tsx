@@ -11,13 +11,20 @@ import { orderSummaryText } from "../lib/order-summary-text";
 import { shareText } from "../lib/share-text";
 import { Button } from "./ui/button";
 
-export function OrderReceiptButton({ groupId }: { groupId: string }) {
+export function OrderReceiptButton({
+  groupId,
+  row = false,
+}: {
+  groupId: string;
+  /** Side by side, where there is room. */
+  row?: boolean;
+}) {
   const { customer, loading } = useCustomer();
   if (loading || !customer || !/^og_[a-z0-9]{1,64}$/i.test(groupId)) return null;
-  return <ReceiptAction key={customer.id + ":" + groupId} groupId={groupId} />;
+  return <ReceiptAction key={customer.id + ":" + groupId} groupId={groupId} row={row} />;
 }
 
-function ReceiptAction({ groupId }: { groupId: string }) {
+function ReceiptAction({ groupId, row }: { groupId: string; row: boolean }) {
   const colors = Colors[useColorScheme() ?? "light"];
   const toast = useToast();
   const [pending, setPending] = useState<"pdf" | "text" | null>(null);
@@ -52,7 +59,8 @@ function ReceiptAction({ groupId }: { groupId: string }) {
       const anchor = document.createElement("a");
       try {
         anchor.href = url;
-        anchor.download = `AgeStyles-constancia-${groupId}.pdf`;
+        const numbers = order_group.orders.map(({ display_id }) => display_id).join("-");
+        anchor.download = `AgeStyles-pedido-${numbers}.pdf`;
         document.body.appendChild(anchor);
         anchor.click();
       } finally {
@@ -72,7 +80,7 @@ function ReceiptAction({ groupId }: { groupId: string }) {
   }
 
   return (
-    <View style={{ gap: 6 }}>
+    <View style={{ gap: 6, flexDirection: row ? "row" : "column" }}>
       <Button
         title="Compartir resumen"
         variant="secondary"

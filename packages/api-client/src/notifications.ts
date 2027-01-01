@@ -165,8 +165,8 @@ export function displayNotification(notification: Pick<AppNotification, "title" 
 }
 
 export function unreadLabel(count: number): string {
-  if (count <= 0) return "Notificaciones";
-  return `Notificaciones, ${count} sin leer`;
+  if (count <= 0) return "Avisos";
+  return `Avisos, ${count} sin leer`;
 }
 
 export function badgeText(count: number): string {

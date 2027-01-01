@@ -129,7 +129,7 @@ function RootNavigation() {
                                       ],
                                     }
                                   : {}),
-                                title: "Notificaciones",
+                                title: "Avisos",
                                 headerBackButtonDisplayMode: "minimal",
                               }}
                             />
@@ -145,7 +145,7 @@ function RootNavigation() {
                                       ],
                                     }
                                   : {}),
-                                title: "Avisos",
+                                title: "Preferencias de avisos",
                                 headerBackButtonDisplayMode: "minimal",
                               }}
                             />

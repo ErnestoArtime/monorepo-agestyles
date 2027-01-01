@@ -1,5 +1,9 @@
 import { MunicipalityPicker } from "./municipality-picker";
-import { HAVANA_MUNICIPALITIES } from "@agestyles/api-client/havana";
+import {
+  findMunicipality,
+  HAVANA_MUNICIPALITIES,
+  HAVANA_PROVINCE,
+} from "@agestyles/api-client/havana";
 import { ComboBox, type MapPoint } from "@agestyles/ui-native";
 import { DeliveryLocation, type AddressSuggestions } from "./delivery-location";
 import { placeAddress } from "@agestyles/api-client/places";
@@ -43,7 +47,11 @@ interface AddressFormProps {
   personOnly?: boolean;
   /** The form scrolls to the field being written. */
   onFieldFocus?: () => void;
+  /** Enter in the last field. */
+  onSubmit?: () => void;
 }
+
+const NOT_A_MUNICIPALITY = "Elige un municipio de la lista.";
 
 /** Delivery address inside La Habana: who receives it, street, municipality and phone. */
 export function AddressForm({
@@ -65,13 +73,16 @@ export function AddressForm({
   onInputRef,
   personOnly = false,
   onFieldFocus,
+  onSubmit,
 }: AddressFormProps) {
   const colorScheme = useColorScheme();
   const colors = Colors[colorScheme ?? "light"];
   const lastNameRef = useRef<TextInput>(null);
   const addressRef = useRef<TextInput>(null);
+  const cityRef = useRef<TextInput | View | null>(null);
+  const phoneRef = useRef<TextInput>(null);
   const [showPlaces, setShowPlaces] = useState(false);
-  const [streetHeight, setStreetHeight] = useState(48);
+  const [streetBottom, setStreetBottom] = useState(48);
   const [found, setFound] = useState<AddressSuggestions | null>(null);
   const field = [
     styles.input,
@@ -89,6 +100,9 @@ export function AddressForm({
     ) : null;
   const inputFeedback = (name: AddressField) =>
     errors?.[name] ? { "aria-invalid": true, "aria-describedby": issueId(name) } : {};
+  const label = (text: string) => (
+    <Text style={[styles.label, { color: colors.icon }]}>{text}</Text>
+  );
   const border = (name: AddressField) => errors?.[name] && { borderColor: colors.error };
 
   // Chrome uses semantic tokens rather than guessing from nearby address fields.
@@ -146,12 +160,15 @@ export function AddressForm({
 
   const street = (
     <>
+      {label("Dirección")}
       <TextInput
         ref={(node) => {
           addressRef.current = node;
           onInputRef?.("address", node);
         }}
-        onLayout={({ nativeEvent }) => setStreetHeight(nativeEvent.layout.height)}
+        onLayout={({ nativeEvent }) =>
+          setStreetBottom(nativeEvent.layout.y + nativeEvent.layout.height)
+        }
         {...inputFeedback("address")}
         style={[field, border("address")]}
         {...autofill("street-address")}
@@ -164,7 +181,13 @@ export function AddressForm({
           onFieldFocus?.();
         }}
         onBlur={() => setShowPlaces(false)}
-        onSubmitEditing={() => setShowPlaces(false)}
+        returnKeyType="next"
+        onSubmitEditing={() => {
+          setShowPlaces(false);
+          // Android's municipality is a button that opens its own list.
+          if (Platform.OS === "android") phoneRef.current?.focus();
+          else cityRef.current?.focus();
+        }}
         onChangeText={(value) => {
           setShowPlaces(true);
           if (location && value !== address) onLocationChange?.(null);
@@ -180,7 +203,7 @@ export function AddressForm({
           style={[
             styles.suggestions,
             {
-              top: streetHeight + 4,
+              top: streetBottom + 4,
               borderColor: colors.border,
               backgroundColor: colors.cardBackground,
             },
@@ -190,12 +213,12 @@ export function AddressForm({
         </View>
       ) : null}
 
-      <Text style={[styles.label, { color: colors.icon }]}>Municipio de La Habana</Text>
+      {label("Municipio de La Habana")}
       {Platform.OS === "android" ? (
         <MunicipalityPicker
           value={city}
           onChange={chooseCity}
-          invalid={!!errors?.city}
+          invalid={!!errors?.city || (!!city && !findMunicipality(city))}
           triggerRef={(node) => onInputRef?.("city", node)}
         />
       ) : (
@@ -207,27 +230,40 @@ export function AddressForm({
           scrollable
           {...(Platform.OS === "web" ? autofill("address-level2") : {})}
           strict
+          ambiguous={HAVANA_PROVINCE}
+          unknownHint={NOT_A_MUNICIPALITY}
+          onSubmitEditing={() => phoneRef.current?.focus()}
           placeholder="Escribe y elige el municipio"
           accessibilityLabel="Municipio de La Habana"
           inputStyle={[field, border("city")]}
-          inputRef={(node) => onInputRef?.("city", node)}
+          inputRef={(node) => {
+            cityRef.current = node;
+            onInputRef?.("city", node);
+          }}
           errorId={errors?.city ? issueId("city") : undefined}
           style={styles.comboSpace}
         />
       )}
-      {feedback("city")}
+      {feedback("city") ??
+        (Platform.OS === "android" && city && !findMunicipality(city) ? (
+          <DeliveryFieldError
+            id={issueId("city")}
+            message={NOT_A_MUNICIPALITY}
+            color={colors.error}
+          />
+        ) : null)}
     </>
   );
   const fields = (
     <>
       <View style={styles.row}>
         <View style={styles.halfInput}>
+          {label("Nombre")}
           <TextInput
             ref={(node) => onInputRef?.("firstName", node)}
             {...inputFeedback("firstName")}
             style={[field, border("firstName")]}
             {...autofill("given-name")}
-            placeholder="Nombre"
             accessibilityLabel="Nombre"
             placeholderTextColor={colors.icon}
             value={firstName}
@@ -239,6 +275,7 @@ export function AddressForm({
           {feedback("firstName")}
         </View>
         <View style={styles.halfInput}>
+          {label("Apellidos")}
           <TextInput
             ref={(node) => {
               lastNameRef.current = node;
@@ -247,14 +284,13 @@ export function AddressForm({
             {...inputFeedback("lastName")}
             style={[field, border("lastName")]}
             {...autofill("family-name")}
-            placeholder="Apellido"
-            accessibilityLabel="Apellido"
+            accessibilityLabel="Apellidos"
             placeholderTextColor={colors.icon}
             value={lastName}
             onFocus={onFieldFocus}
             onChangeText={onLastNameChange}
             returnKeyType="next"
-            onSubmitEditing={() => addressRef.current?.focus()}
+            onSubmitEditing={() => (personOnly ? phoneRef : addressRef).current?.focus()}
           />
           {feedback("lastName")}
         </View>
@@ -275,19 +311,24 @@ export function AddressForm({
   ) : null;
   const phoneField = (
     <>
+      {label("Teléfono")}
       <TextInput
-        ref={(node) => onInputRef?.("phone", node)}
+        ref={(node) => {
+          phoneRef.current = node;
+          onInputRef?.("phone", node);
+        }}
         {...inputFeedback("phone")}
         style={[field, border("phone")]}
         {...autofill("tel")}
-        placeholder="Número de teléfono"
-        accessibilityLabel="Número de teléfono"
+        placeholder="5 123 4567"
+        accessibilityLabel="Teléfono"
         placeholderTextColor={colors.icon}
         value={phone}
         onFocus={onFieldFocus}
         onChangeText={onPhoneChange}
         keyboardType="phone-pad"
         returnKeyType="done"
+        onSubmitEditing={onSubmit}
       />
       {feedback("phone")}
     </>

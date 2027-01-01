@@ -24,6 +24,10 @@ import { StorePaymentDetails } from "./store-payment-details";
 
 type Order = BuyerOrderGroupDetail["orders"][number];
 
+/** «2 ene 2027, 12:31». */
+const dateAndTime = (value: string) =>
+  new Date(value).toLocaleString("es-ES", { dateStyle: "medium", timeStyle: "short" });
+
 const MAX_IMAGE_BASE64_LENGTH = Math.ceil((4 * 1024 * 1024) / 3) * 4;
 const OPTIONS: { value: ManualPaymentMethod; label: string }[] = [
   { value: "transfer", label: "Transferencia" },
@@ -215,7 +219,7 @@ export function OrderPayment({
                 value={`${new Intl.NumberFormat("es-ES", { maximumFractionDigits: 0 }).format(settlement.amount)} CUP`}
               />
               <Text style={{ color: colors.icon }}>
-                {`Tasa fijada: ${settlement.rate} CUP por USD. El importe no cambia aunque la tasa varíe; válido hasta ${new Date(settlement.valid_until).toLocaleString("es-ES")}.`}
+                {`Tasa fijada: ${settlement.rate} CUP por USD. El importe no cambia aunque la tasa varíe; válido hasta el ${dateAndTime(settlement.valid_until)}.`}
               </Text>
             </>
           ) : null}
@@ -268,14 +272,9 @@ export function OrderPayment({
         <Text style={{ color: colors.icon }}>Consultando el estado del pago…</Text>
       ) : inReview && !replaced ? (
         <>
-          <Button
-            title="Actualizar estado"
-            variant="secondary"
-            onPress={() => {
-              void loadProofs();
-              onRefresh?.();
-            }}
-          />
+          <Text style={{ color: colors.icon }}>
+            Esta página se actualiza sola cuando la tienda responda.
+          </Text>
           {canSubmit ? (
             <Button
               title="Cambiar el comprobante"
@@ -430,13 +429,7 @@ function SentProof({ proof, rate }: { proof: ManualPaymentProof; rate?: number }
         value={proof.reference ?? ""}
       />
       {proof.created_at ? (
-        <KeyValueRow
-          label="Fecha"
-          value={new Date(proof.created_at).toLocaleString("es-ES", {
-            dateStyle: "medium",
-            timeStyle: "short",
-          })}
-        />
+        <KeyValueRow label="Fecha" value={dateAndTime(proof.created_at)} />
       ) : null}
     </View>
   );

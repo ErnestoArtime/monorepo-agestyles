@@ -24,6 +24,7 @@ import {
   receiveChoices,
   type Receive,
 } from "../lib/pickup";
+import { createStepHistory } from "../lib/step-history";
 import { shippingPlan, shippingMatches } from "../lib/shipping-plan";
 import { CheckoutSummary } from "../components/checkout/checkout-summary";
 import type { DeliveryDraft, Wanted } from "../lib/delivery-draft";
@@ -49,9 +50,9 @@ import { rememberPurchaseCart } from "../components/store-payment-details";
 import { rememberPurchase } from "../lib/purchase-confirmation";
 import { rememberOrderWhatsAppLinks, snapshotCartBySeller } from "../lib/order-whatsapp";
 import type { HttpTypes } from "@medusajs/types";
-import { useFocusEffect, useRouter } from "expo-router";
+import { useFocusEffect, useNavigation, useRouter } from "expo-router";
 import React, { useCallback, useEffect, useRef, useState } from "react";
-import { BackHandler, StyleSheet, Text, View } from "react-native";
+import { BackHandler, Platform, StyleSheet, Text, View } from "react-native";
 
 type CheckoutStep = "delivery" | "shipping" | "payment";
 
@@ -73,20 +74,52 @@ export default function CheckoutScreen() {
   const { customer } = useCustomer();
 
   const [currentStep, setCurrentStep] = useState<CheckoutStep>("delivery");
-  // Android's back goes to the previous step, like «Atrás» on the page, not out of the purchase.
+  const placing = useRef(false);
+  // The Back of a browser and the one of Android go to the previous step, like «Atrás» on the
+  // page, not out of the purchase (AG-304).
+  const history = useRef<ReturnType<typeof createStepHistory> | null>(null);
+  const goTo = useCallback((step: CheckoutStep) => {
+    setCurrentStep(step);
+    history.current?.goTo(STEP_ORDER.indexOf(step));
+  }, []);
+  useEffect(() => {
+    if (Platform.OS !== "web" || typeof window === "undefined") return;
+    const steps = createStepHistory(window, (index) => {
+      // The order is on its way: what it is made of cannot be changed any more.
+      if (placing.current) steps.goTo(STEP_ORDER.length - 1);
+      else setCurrentStep(STEP_ORDER[index]);
+    });
+    history.current = steps;
+    return () => {
+      steps.stop();
+      history.current = null;
+    };
+  }, []);
+  const navigation = useNavigation();
   useFocusEffect(
     useCallback(() => {
       if (currentStep === "delivery") return;
+      const previous = currentStep === "payment" ? "shipping" : "delivery";
+      if (Platform.OS === "web")
+        return navigation.addListener(
+          "beforeRemove" as never,
+          ((event: { data: { action: { type: string } }; preventDefault: () => void }) => {
+            if (!["GO_BACK", "POP"].includes(event.data.action.type)) return;
+            event.preventDefault();
+            if (!placing.current) goTo(previous);
+          }) as never,
+        );
       const back = BackHandler.addEventListener("hardwareBackPress", () => {
-        setCurrentStep(currentStep === "payment" ? "shipping" : "delivery");
+        goTo(previous);
         return true;
       });
       return () => back.remove();
-    }, [currentStep]),
+    }, [currentStep, goTo, navigation]),
   );
   const [loading, setLoading] = useState(false);
   // How the order is received is asked first: picking it up needs no address (AG-210).
   const [stores, setStores] = useState<{ id: string; name: string; choices: Receive[] }[]>([]);
+  const [askingWays, setAskingWays] = useState(true);
   const [wanted, setWanted] = useState<Wanted>({ all: "delivery", byStore: {} });
   const receiving = stores.map((store) => {
     const way = wanted.byStore[store.id] ?? wanted.all;
@@ -231,9 +264,9 @@ export default function CheckoutScreen() {
     if (!cart) {
       setSelectedShipping({});
       setSelectedPaymentProvider(null);
-      setCurrentStep("delivery");
+      goTo("delivery");
     }
-  }, [cart, draftRead]);
+  }, [cart, draftRead, goTo]);
 
   // Runs again after a cart reload, which resets the form, so the customer's name stays.
   useEffect(() => {
@@ -304,7 +337,8 @@ export default function CheckoutScreen() {
           ),
         );
       })
-      .catch(() => undefined);
+      .catch(() => undefined)
+      .finally(() => active && setAskingWays(false));
     return () => {
       active = false;
     };
@@ -421,7 +455,7 @@ export default function CheckoutScreen() {
       await refreshCart();
       ++quoteRevision.current;
       setShippingQuote(null);
-      setCurrentStep("shipping");
+      goTo("shipping");
     } catch (err) {
       console.error("Failed to update cart:", err);
       toast.show(
@@ -462,7 +496,7 @@ export default function CheckoutScreen() {
       }
 
       await refreshCart();
-      setCurrentStep("payment");
+      goTo("payment");
     } catch (err) {
       console.error("Failed to add shipping method:", err);
       toast.show(
@@ -478,12 +512,11 @@ export default function CheckoutScreen() {
     }
   };
 
-  const placing = useRef(false);
   const handlePlaceOrder = async () => {
     if (placing.current || pendingOrders.isPlacing() || loading) return;
     const plan = shippingPlan(shippingQuote, shippingKey, quoteRevision.current, selectedShipping);
     if (!plan) {
-      setCurrentStep("shipping");
+      goTo("shipping");
       toast.show("Revisa las opciones de entrega antes de pagar.", "error");
       return;
     }
@@ -519,7 +552,7 @@ export default function CheckoutScreen() {
           !shippingMatches(plan, fresh.shipping_methods))
       ) {
         await refreshCart();
-        setCurrentStep("delivery");
+        goTo("delivery");
         toast.show(
           "El carrito ha cambiado. Revisa los productos, la dirección y el importe antes de pagar.",
           "error",
@@ -578,6 +611,7 @@ export default function CheckoutScreen() {
         sellerSnapshots,
         result.order_group.orders,
       );
+      await history.current?.leave();
       router.replace({
         pathname: buyerPath("/marketplace-confirmation"),
         params: {
@@ -608,6 +642,7 @@ export default function CheckoutScreen() {
       if (problem) {
         // The cart marks the product and lets it be taken out (AG-255).
         toast.show(`No se hizo el pedido. ${problem}`, "error");
+        await history.current?.leave();
         router.navigate(buyerHref("/carrito"));
         return;
       }
@@ -654,17 +689,7 @@ export default function CheckoutScreen() {
     <View
       style={[styles.container, isWideWeb && styles.wide, { backgroundColor: colors.background }]}
     >
-      <View
-        style={[
-          styles.main,
-          isWideWeb && [
-            styles.mainWide,
-            // The delivery step lays fields and map side by side: it gets more room.
-            currentStep === "delivery" && styles.mainWideDelivery,
-            { borderColor: colors.border },
-          ],
-        ]}
-      >
+      <View style={[styles.main, isWideWeb && [styles.mainWide, { borderColor: colors.border }]]}>
         <View
           style={[styles.steps, { borderBottomColor: colors.border }]}
           accessibilityRole="progressbar"
@@ -730,6 +755,7 @@ export default function CheckoutScreen() {
               }}
               canSaveAddress={canSaveAddress && !pickup}
               stores={receiving}
+              askingWays={askingWays}
               onReceiveChange={(storeId, way) => {
                 edit();
                 setWanted((current) => ({
@@ -760,7 +786,7 @@ export default function CheckoutScreen() {
               onSelectOption={(sellerId, optionId) =>
                 setSelectedShipping((current) => ({ ...current, [sellerId]: optionId }))
               }
-              onBack={() => setCurrentStep("delivery")}
+              onBack={() => goTo("delivery")}
               onNext={handleShippingNext}
               failed={shippingFailed}
               onRetry={() => void fetchShippingOptions()}
@@ -775,7 +801,7 @@ export default function CheckoutScreen() {
               selectedPaymentProvider={selectedPaymentProvider}
               loading={loading}
               onSelectProvider={setSelectedPaymentProvider}
-              onBack={() => setCurrentStep("shipping")}
+              onBack={() => goTo("shipping")}
               onPlaceOrder={handlePlaceOrder}
               failed={paymentFailed}
               onRetry={() => void fetchPaymentProviders()}
@@ -829,14 +855,14 @@ const styles = StyleSheet.create({
   wide: {
     flexDirection: "row",
     alignItems: "flex-start",
-    justifyContent: "center",
     gap: 24,
-    paddingHorizontal: 24,
+    // Aligned with the heading of the page.
+    paddingHorizontal: 16,
+    paddingTop: 12,
     paddingBottom: 24,
   },
   main: { flex: 1, alignSelf: "stretch" },
-  mainWide: { maxWidth: 680, borderWidth: 1, borderRadius: 16, overflow: "hidden" },
-  mainWideDelivery: { maxWidth: 1120 },
+  mainWide: { borderWidth: 1, borderRadius: 16, overflow: "hidden" },
   errorText: {
     fontSize: 16,
     textAlign: "center",

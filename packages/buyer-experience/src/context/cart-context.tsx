@@ -1,3 +1,4 @@
+import { createCartQueue } from "../lib/cart-queue";
 import { addErrorMessage, quantityErrorMessage } from "../lib/cart-error";
 import { deliveryDrafts } from "../lib/delivery-draft-store";
 import { router } from "expo-router";
@@ -31,7 +32,8 @@ interface CartContextType {
   addToCart: (offerId: string, quantity: number) => Promise<void>;
   /** Adds several offers in a row, without a message for each; returns the ones that did not fit. */
   addLines: (lines: { offerId: string; quantity: number }[]) => Promise<string[]>;
-  updateItemQuantity: (itemId: string, quantity: number) => Promise<void>;
+  /** With `quiet`, waits that many ms for another change of the same line before sending it. */
+  updateItemQuantity: (itemId: string, quantity: number, quiet?: number) => Promise<void>;
   removeItem: (itemId: string) => Promise<void>;
   retryCart: () => void;
   refreshCart: () => Promise<void>;
@@ -54,6 +56,7 @@ export const forgetCartOf = (customerId: string) =>
   AsyncStorage.removeItem(KEPT_CART_PREFIX + customerId);
 /** Cart handed over by the Catálogo whose lines are still to be copied into this device's cart. */
 const HANDOFF_STORAGE_KEY = "cart_handoff_source";
+const cartQueue = createCartQueue();
 // Created on first use: the host app configures the client before any buyer screen renders.
 let cartFeatureInstance: ReturnType<typeof createBuyerCartFeature> | null = null;
 const cartFeature = () =>
@@ -98,6 +101,8 @@ export function CartProvider({ children }: { children: ReactNode }) {
   const toast = useToast();
   const [cart, setCart] = useState<HttpTypes.StoreCart | null>(null);
   const [loading, setLoading] = useState(false);
+  // Changes of lines asked for and not answered yet: nobody pays meanwhile.
+  const [changing, setChanging] = useState(0);
   const [error, setError] = useState<string | null>(null);
   // There may be a cart with products that has not been read: it is never shown as empty (AG-255).
   const [unread, setUnread] = useState(false);
@@ -269,32 +274,40 @@ export function CartProvider({ children }: { children: ReactNode }) {
     }
   };
 
-  const updateItemQuantity = async (itemId: string, quantity: number) => {
+  const updateItemQuantity = async (itemId: string, quantity: number, quiet = 0) => {
     if (!cart) return;
-
+    setChanging((count) => count + 1);
     try {
-      setLoading(true);
-      setError(null);
-
-      const updatedCart = await cartFeature().updateItemQuantity(cart.id, itemId, quantity);
-      setCart(await withValidCoupons(updatedCart));
+      await cartQueue.change(
+        itemId,
+        async () => {
+          setError(null);
+          const updatedCart = await cartFeature().updateItemQuantity(cart.id, itemId, quantity);
+          setCart(await withValidCoupons(updatedCart));
+        },
+        quiet,
+      );
     } catch (err) {
       toast.show(quantityErrorMessage(err), "error");
+      // It may have been applied before the answer was lost: what is shown is what the server has.
+      await cartQueue
+        .run(async () => setCart(await cartFeature().refresh(cart.id)))
+        .catch(() => undefined);
       throw err;
     } finally {
-      setLoading(false);
+      setChanging((count) => count - 1);
     }
   };
 
   const removeItem = async (itemId: string) => {
     if (!cart) return;
-
+    setChanging((count) => count + 1);
     try {
-      setLoading(true);
-      setError(null);
-
-      const updatedCart = await cartFeature().removeItem(cart.id, itemId);
-      setCart(updatedCart && (await withValidCoupons(updatedCart)));
+      await cartQueue.remove(itemId, async () => {
+        setError(null);
+        const updatedCart = await cartFeature().removeItem(cart.id, itemId);
+        setCart(updatedCart && (await withValidCoupons(updatedCart)));
+      });
       toast.show("Quitado del carrito");
     } catch (err) {
       const message = explainError(
@@ -305,7 +318,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
       toast.show(message, "error");
       throw err;
     } finally {
-      setLoading(false);
+      setChanging((count) => count - 1);
     }
   };
 
@@ -378,7 +391,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
         clearCart,
         keepCartFor,
         resumeCartOf,
-        loading: loading || (regionLoading && !cart),
+        loading: loading || changing > 0 || (regionLoading && !cart),
         error,
       }}
     >

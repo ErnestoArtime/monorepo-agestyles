@@ -76,6 +76,10 @@ export function CartCoupon({
           placeholder="Código de cupón"
           placeholderTextColor={color.muted}
           accessibilityLabel="Código del cupón"
+          returnKeyType="go"
+          onSubmitEditing={() => {
+            if (code.trim()) void run("POST");
+          }}
           style={[
             styles.input,
             { color: color.text, borderColor: color.border, backgroundColor: color.background },

@@ -152,8 +152,9 @@ const rules = [
   // Create the customer profile right after registering (the registration token travels as a bearer).
   ["POST", /^\/store\/customers$/],
   ["GET POST", /^\/store\/customers\/me$/],
-  // Delete the account with the password (AG-215); counted as a sign-in attempt.
-  ["POST", /^\/store\/agestyles\/account\/delete$/],
+  // Delete the account or change its password, with the current one (AG-215, AG-304); counted as
+  // sign-in attempts.
+  ["POST", /^\/store\/agestyles\/account\/(delete|password)$/],
   // Saved delivery addresses of the signed-in customer (Mi cuenta and checkout).
   ["GET POST", /^\/store\/customers\/me\/addresses$/],
   ["POST DELETE", /^\/store\/customers\/me\/addresses\/cu?addr_[a-z0-9]+$/i],
@@ -364,7 +365,7 @@ createServer({ requestTimeout: 30_000, headersTimeout: 10_000 }, (incoming, outg
   if (
     path.startsWith("/auth/customer/emailpass") ||
     path === "/store/agestyles/legacy-login" ||
-    path === "/store/agestyles/account/delete"
+    path.startsWith("/store/agestyles/account/")
   ) {
     const attempts = authAttempts.get(client) ?? 0;
     if (attempts >= 10) {

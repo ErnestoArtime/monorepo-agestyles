@@ -14,22 +14,14 @@ import {
 } from "react-native";
 import { useUiTheme } from "./theme";
 import { TopLayer } from "./top-layer";
-
-/** «Plaza de la Revolución» and «plaza revolucion» match: no accents, no case. */
-const plain = (text: string) => text.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().trim();
-/** Every typed word appears in the option: «plaza revo» finds «Plaza de la Revolución». */
-const matches = (option: string, typed: string) => {
-  const target = plain(option);
-  return plain(typed)
-    .split(/\s+/)
-    .every((word) => target.includes(word));
-};
+import { matches, plain, settledOption } from "./combo-box-match";
 
 /**
  * A text field that suggests options while typing (municipalities, for instance): the list
  * narrows with each letter, and a suggestion is chosen with a click, a tap or the arrow keys and
- * Enter. With `strict`, leaving the field keeps only an exact option (otherwise it is emptied);
- * without it, free text stays (a neighbourhood that is not in the list).
+ * Enter. With `strict`, leaving the field completes what can only be one option; anything else
+ * stays as it was written, marked with `unknownHint`. Without it, free text is fine (a
+ * neighbourhood that is not in the list).
  */
 export function ComboBox({
   value,
@@ -38,6 +30,9 @@ export function ComboBox({
   placeholder,
   accessibilityLabel,
   strict = false,
+  ambiguous,
+  unknownHint,
+  onSubmitEditing,
   maxSuggestions = 8,
   inputStyle,
   style,
@@ -53,6 +48,11 @@ export function ComboBox({
   placeholder?: string;
   accessibilityLabel: string;
   strict?: boolean;
+  /** A wider name that is not an option («La Habana», the province): never taken for one. */
+  ambiguous?: string;
+  /** Said under a strict field left with something that is not in the list. */
+  unknownHint?: string;
+  onSubmitEditing?: () => void;
   maxSuggestions?: number;
   inputStyle?: StyleProp<TextStyle>;
   style?: StyleProp<ViewStyle>;
@@ -65,6 +65,7 @@ export function ComboBox({
   const { color } = useUiTheme();
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(-1);
+  const [focused, setFocused] = useState(false);
   const closing = useRef<ReturnType<typeof setTimeout> | null>(null);
   // A click on an option also blurs the field; that blur must not undo the choice.
   const justChose = useRef(false);
@@ -177,6 +178,7 @@ export function ComboBox({
   }, []);
 
   function leave() {
+    setFocused(false);
     if (holdingScrollbar.current) return;
     closing.current = setTimeout(() => {
       setOpen(false);
@@ -186,13 +188,8 @@ export function ComboBox({
         return;
       }
       if (strict && value) {
-        const match = options.find((option) => plain(option) === plain(value));
-        if (match && match !== value) onChange(match);
-        if (!match) {
-          // A single suggestion left is what the person meant («cerro» → «Cerro»).
-          const only = options.filter((o) => matches(o, value));
-          onChange(only.length === 1 ? only[0]! : "");
-        }
+        const settled = settledOption(options, value, ambiguous);
+        if (settled && settled !== value) onChange(settled);
       }
     }, 150);
   }
@@ -219,6 +216,13 @@ export function ComboBox({
     );
   });
 
+  const unknown =
+    strict &&
+    !focused &&
+    !errorId &&
+    Boolean(unknownHint && value.trim()) &&
+    !options.some((option) => plain(option) === plain(value));
+
   return (
     <View style={[styles.wrap, open && styles.raised, style]}>
       <TextInput
@@ -226,7 +230,9 @@ export function ComboBox({
           input.current = node;
           inputRef?.(node);
         }}
-        {...(errorId ? { "aria-invalid": true, "aria-describedby": errorId } : {})}
+        {...(errorId || unknown
+          ? { "aria-invalid": true, "aria-describedby": errorId ?? `${listId}-unknown` }
+          : {})}
         value={value}
         onChangeText={(text) => {
           justChose.current = false;
@@ -235,6 +241,7 @@ export function ComboBox({
           setActive(-1);
         }}
         onFocus={() => {
+          setFocused(true);
           if (closing.current) clearTimeout(closing.current);
           setOpen(true);
         }}
@@ -273,8 +280,19 @@ export function ComboBox({
           : {})}
         role="combobox"
         aria-expanded={open && suggestions.length > 0}
-        style={inputStyle}
+        returnKeyType={onSubmitEditing ? "next" : undefined}
+        onSubmitEditing={onSubmitEditing}
+        style={[inputStyle, unknown && { borderColor: color.error }]}
       />
+      {unknown ? (
+        <Text
+          nativeID={`${listId}-unknown`}
+          accessibilityLiveRegion="polite"
+          style={[styles.unknown, { color: color.error }]}
+        >
+          {unknownHint}
+        </Text>
+      ) : null}
       {open && suggestions.length > 0 && (!web || anchor) ? (
         <Layer web={web}>
           <View
@@ -346,5 +364,6 @@ const styles = StyleSheet.create({
   },
   option: { paddingHorizontal: 12, paddingVertical: 9 },
   optionText: { fontSize: 15 },
+  unknown: { fontSize: 13, fontWeight: "600", marginTop: -7, marginBottom: 9 },
   bold: { fontWeight: "700" },
 });

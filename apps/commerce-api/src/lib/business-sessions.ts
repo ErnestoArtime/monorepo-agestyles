@@ -13,24 +13,31 @@ import { ContainerRegistrationKeys, generateJwtToken, Modules } from "@medusajs/
  * which its tokens and its remembered devices are no longer accepted.
  */
 type Scope = Pick<MedusaContainer, "resolve">;
-type Actor = "member" | "user";
+type Actor = "member" | "user" | "customer";
 
-const key = (identity: string) => `negocio-session-cut:${identity}`;
+/** Negocio and the Tienda are closed apart, each from its own account page. */
+type Place = "negocio" | "tienda";
+const key = (identity: string, place: Place) => `${place}-session-cut:${identity}`;
 /** A little longer than a remembered device, the last thing that could come back. */
 const TTL = 31 * 24 * 3600;
 
 const seconds = () => Math.floor(Date.now() / 1000);
 
 /** Everything opened before now, on any device, stops being accepted. */
-export async function cutSessions(scope: Scope, identity: string) {
+export async function cutSessions(scope: Scope, identity: string, place: Place = "negocio") {
   const at = seconds();
-  await scope.resolve(Modules.CACHE).set(key(identity), { at }, TTL);
+  await scope.resolve(Modules.CACHE).set(key(identity, place), { at }, TTL);
   return at;
 }
 
 /** Whether something opened at `openedAt` (seconds) was ended from another device. */
-export async function sessionEnded(scope: Scope, identity: string, openedAt: unknown) {
-  const cut = await scope.resolve(Modules.CACHE).get<{ at?: number }>(key(identity));
+export async function sessionEnded(
+  scope: Scope,
+  identity: string,
+  openedAt: unknown,
+  place: Place = "negocio",
+) {
+  const cut = await scope.resolve(Modules.CACHE).get<{ at?: number }>(key(identity, place));
   return Boolean(cut?.at) && !(typeof openedAt === "number" && openedAt >= cut!.at!);
 }
 
@@ -78,6 +85,28 @@ export async function openSessionGate(
   if (ended) {
     res.status(401).json({ message: "Esta sesión se cerró desde otro dispositivo." });
     return;
+  }
+  next();
+}
+
+/**
+ * A buyer's session closed from another device (AG-304) is the same as none: the public routes go
+ * on as for a guest and the ones of the account answer 401 by themselves. Goes before the routes'
+ * own authentication, which reads the header again.
+ */
+export async function endedBuyerSession(
+  req: MedusaRequest,
+  _res: MedusaResponse,
+  next: MedusaNextFunction,
+) {
+  const asked = req as Partial<AuthenticatedMedusaRequest>;
+  const auth = asked.auth_context as { auth_identity_id?: string; iat?: number } | undefined;
+  if (
+    auth?.auth_identity_id &&
+    (await sessionEnded(req.scope, auth.auth_identity_id, auth.iat, "tienda").catch(() => false))
+  ) {
+    delete asked.auth_context;
+    delete req.headers.authorization;
   }
   next();
 }

@@ -27,7 +27,7 @@ export default function ForgotPasswordScreen() {
   const handleSubmit = async () => {
     const identifier = email.trim().toLowerCase();
     if (!validContactEmail(identifier)) {
-      setError("Introduce el correo electrónico de tu cuenta.");
+      setError("Escribe el correo electrónico de tu cuenta.");
       return;
     }
     setLoading(true);

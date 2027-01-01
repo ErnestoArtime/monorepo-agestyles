@@ -104,6 +104,8 @@ const adminStore = (params: Params): Target => ({
 });
 const store = (params: Params) => text(params.store) || "La tienda";
 const storeLower = (params: Params) => text(params.store) || "la tienda";
+/** « #23» after «tu pedido», so one notice of the buyer is told from the next (AG-304). */
+const hash = (params: Params) => (params.number ? ` #${params.number}` : "");
 
 export const EVENTS = {
   order_placed: {
@@ -112,7 +114,7 @@ export const EVENTS = {
     channels: ["push", "email"],
     render: (p) => ({
       title: "Pedido recibido",
-      body: "Hemos recibido tu pedido. Te avisaremos de cada novedad.",
+      body: `${text(p.numbers) ? `Hemos recibido tu compra: ${text(p.numbers)}` : "Hemos recibido tu pedido"}. Te avisaremos de cada novedad.`,
       target: orderTarget(p),
     }),
   },
@@ -122,7 +124,7 @@ export const EVENTS = {
     channels: ["push"],
     render: (p) => ({
       title: "Pedido en preparación",
-      body: `${store(p)} está preparando tu pedido.`,
+      body: `${store(p)} está preparando tu pedido${hash(p)}.`,
       target: orderTarget(p),
     }),
   },
@@ -132,7 +134,7 @@ export const EVENTS = {
     channels: ["push"],
     render: (p) => ({
       title: "Pedido listo",
-      body: `Tu pedido de ${storeLower(p)} está listo.`,
+      body: `Tu pedido${hash(p)} de ${storeLower(p)} está listo.`,
       target: orderTarget(p),
     }),
   },
@@ -141,8 +143,8 @@ export const EVENTS = {
     group: "orders",
     channels: ["push"],
     render: (p) => ({
-      title: "Pedido despachado",
-      body: `Tu pedido de ${storeLower(p)} va en camino.`,
+      title: "Pedido enviado",
+      body: `Tu pedido${hash(p)} de ${storeLower(p)} va en camino.`,
       target: orderTarget(p),
     }),
   },
@@ -153,7 +155,7 @@ export const EVENTS = {
     render: (p) => ({
       title: "Pedido entregado",
       // The whole order arrived: the same notice invites to review it (AG-224).
-      body: `Tu pedido de ${storeLower(p)} se ha entregado.${p.review ? " ¿Qué te ha parecido? Deja tu opinión." : ""}`,
+      body: `Tu pedido${hash(p)} de ${storeLower(p)} se ha entregado.${p.review ? " ¿Qué te ha parecido? Deja tu opinión." : ""}`,
       target: orderTarget(p),
     }),
   },
@@ -163,7 +165,7 @@ export const EVENTS = {
     channels: ["push"],
     render: (p) => ({
       title: "Corrección en tu pedido",
-      body: `${store(p)} ha corregido el estado de tu pedido: ${CORRECTED[text(p.stage)] ?? "consulta cómo va"}.`,
+      body: `${store(p)} ha corregido el estado de tu pedido${hash(p)}: ${CORRECTED[text(p.stage)] ?? "consulta cómo va"}.`,
       target: orderTarget(p),
     }),
   },
@@ -173,7 +175,7 @@ export const EVENTS = {
     channels: ["push"],
     render: (p) => ({
       title: "Cambio en tu pedido",
-      body: `${store(p)} ha cambiado tu pedido. ${text(p.summary) || "Revisa los detalles."}${p.with_total && amount(p) ? ` Nuevo total: ${amount(p)}.` : ""}`,
+      body: `${store(p)} ha cambiado tu pedido${hash(p)}. ${text(p.summary) || "Revisa los detalles."}${p.with_total && amount(p) ? ` Nuevo total: ${amount(p)}.` : ""}`,
       target: orderTarget(p),
     }),
   },
@@ -193,7 +195,7 @@ export const EVENTS = {
     channels: ["push", "email"],
     render: (p) => ({
       title: "Pedido cancelado",
-      body: `Se ha cancelado tu pedido de ${storeLower(p)}. Consulta los detalles en Mis pedidos.${because(p)}`,
+      body: `Se ha cancelado tu pedido${hash(p)} de ${storeLower(p)}. Consulta los detalles en Mis pedidos.${because(p)}`,
       target: orderTarget(p),
     }),
   },
@@ -204,8 +206,8 @@ export const EVENTS = {
     render: (p) => ({
       title: text(p.by_store) ? "Pago registrado" : "Pago verificado",
       body: text(p.by_store)
-        ? `${store(p)} ha registrado que ya pagaste tu pedido.`
-        : `${store(p)} ha verificado tu comprobante de pago.`,
+        ? `${store(p)} ha registrado que ya pagaste tu pedido${hash(p)}.`
+        : `${store(p)} ha verificado el comprobante de tu pedido${hash(p)}.`,
       target: orderTarget(p),
     }),
   },
@@ -215,7 +217,7 @@ export const EVENTS = {
     channels: ["push"],
     render: (p) => ({
       title: "Cobro anulado",
-      body: `El pago de tu pedido de ${storeLower(p)} ya no consta como cobrado.${because(p)}`,
+      body: `El pago de tu pedido${hash(p)} de ${storeLower(p)} ya no consta como cobrado.${because(p)}`,
       target: orderTarget(p),
     }),
   },
@@ -225,7 +227,7 @@ export const EVENTS = {
     channels: ["push", "email"],
     render: (p) => ({
       title: "Pago rechazado",
-      body: `No se ha podido verificar tu comprobante de pago. Revísalo y vuelve a enviarlo.${because(p)}`,
+      body: `No se ha podido verificar el comprobante de tu pedido${hash(p)}. Revísalo y vuelve a enviarlo.${because(p)}`,
       target: orderTarget(p),
     }),
   },

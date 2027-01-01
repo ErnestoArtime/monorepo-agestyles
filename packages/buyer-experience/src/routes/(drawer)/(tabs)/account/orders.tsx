@@ -10,6 +10,8 @@ import { useColorScheme } from "../../../../hooks/use-color-scheme";
 import { router, useFocusEffect } from "expo-router";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { RefreshControl, ScrollView, StyleSheet, Text, View } from "react-native";
+import { AccountNav } from "../../../../components/account/account-nav";
+import { useResponsive } from "../../../../hooks/use-responsive";
 import { OrderGroupRow } from "../../../../components/account/order-group-row";
 import {
   DeviceOrders,
@@ -26,6 +28,16 @@ export default function OrdersScreen() {
   const { customer, loading: customerLoading, unreachable, checkSession } = useCustomer();
   const colorScheme = useColorScheme();
   const colors = Colors[colorScheme ?? "light"];
+  const { isWideWeb } = useResponsive();
+  const heading = isWideWeb ? (
+    <View style={styles.heading}>
+      <AccountNav page="pedidos" />
+      <Text accessibilityRole="header" style={[styles.pageTitle, { color: colors.text }]}>
+        Mis pedidos
+      </Text>
+    </View>
+  ) : null;
+  const wide = isWideWeb && styles.contentWide;
   const [orders, setOrders] = useState<BuyerOrderGroup[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -82,9 +94,10 @@ export default function OrdersScreen() {
   if (customerLoading || loading) {
     return (
       <ScrollView
-        contentContainerStyle={[styles.content, { backgroundColor: colors.background }]}
+        contentContainerStyle={[styles.content, wide, { backgroundColor: colors.background }]}
         accessibilityLabel="Cargando tus compras"
       >
+        {customer ? heading : null}
         <SkeletonRows rows={4} />
       </ScrollView>
     );
@@ -141,7 +154,7 @@ export default function OrdersScreen() {
   return (
     <ScrollView
       style={{ backgroundColor: colors.background }}
-      contentContainerStyle={styles.content}
+      contentContainerStyle={[styles.content, wide]}
       refreshControl={
         <RefreshControl
           refreshing={refreshing}
@@ -150,6 +163,7 @@ export default function OrdersScreen() {
         />
       }
     >
+      {heading}
       {error ? (
         <View style={styles.section}>
           <Text accessibilityRole="alert" style={{ color: colors.error }}>
@@ -176,9 +190,13 @@ export default function OrdersScreen() {
         </View>
       ) : (
         <View style={styles.list}>
-          {orders.map((group) => (
-            <OrderGroupRow key={group.id} group={group} />
-          ))}
+          <View style={isWideWeb ? styles.grid : styles.list}>
+            {orders.map((group) => (
+              <View key={group.id} style={isWideWeb && styles.cell}>
+                <OrderGroupRow group={group} />
+              </View>
+            ))}
+          </View>
           {more ? (
             <Button
               title="Ver compras anteriores"
@@ -200,7 +218,13 @@ export default function OrdersScreen() {
 
 const styles = StyleSheet.create({
   content: { flexGrow: 1, gap: 28, padding: 16, width: "100%", maxWidth: 760, alignSelf: "center" },
+  contentWide: { maxWidth: undefined, gap: 20 },
+  heading: { gap: 20 },
+  pageTitle: { fontSize: 26, fontWeight: "700" },
   list: { gap: 10 },
+  // Two columns with a gap of 12; one alone keeps its half.
+  grid: { flexDirection: "row", flexWrap: "wrap", marginHorizontal: -6, rowGap: 12 },
+  cell: { width: "50%", paddingHorizontal: 6 },
   rowLine: { flexDirection: "row", alignItems: "center", gap: 6 },
   row: { gap: 8, paddingVertical: 18, borderBottomWidth: StyleSheet.hairlineWidth },
   rowHeading: {

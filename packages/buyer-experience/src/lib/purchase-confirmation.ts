@@ -1,3 +1,5 @@
+import type { DeviceOrder } from "./device-orders";
+
 // A deep link alone is not evidence of a successful checkout. The local receipt supports guests
 // and remains in memory, scoped to the customer (or guest) who completed the purchase.
 type PlacedOrder = { display_id?: number | null; seller?: { id: string } | null };
@@ -18,6 +20,23 @@ type Receipt = {
   summary?: PurchaseSummary;
 };
 let receipt: Receipt | undefined;
+
+/**
+ * After a reload, the purchase this device kept (AG-255) is as good as what was in memory: only a
+ * purchase confirmed here is ever written there.
+ */
+export function restorePurchase({ groupId, stores, total, currency, email }: DeviceOrder) {
+  const pickups = stores.flatMap(({ id, pickup }) => (pickup ? [id] : []));
+  rememberPurchase(
+    groupId,
+    stores.length,
+    null,
+    stores.map(({ id, number }) => ({ display_id: number, seller: { id } })),
+    total !== null && currency
+      ? { total, currency, email, pickups, pickup: pickups.length === stores.length }
+      : undefined,
+  );
+}
 
 /** Order number of each store: the one its team sees, so both speak of the same order. */
 export const orderNumbers = (orders: readonly PlacedOrder[] = []): Record<string, number> =>

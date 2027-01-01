@@ -4,7 +4,7 @@ import { Icon } from "@agestyles/icons";
 import { PriceNow, Stepper, useUiTheme } from "@agestyles/ui-native";
 import type { HttpTypes } from "@medusajs/types";
 import { Image } from "expo-image";
-import React, { useEffect, useRef, useState } from "react";
+import React, { useRef, useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 
 interface CartItemProps {
@@ -38,21 +38,20 @@ export const CartItem = React.memo(function CartItem({
   const variant =
     item.variant_title && item.variant_title !== "Default" ? item.variant_title : null;
 
-  // Several quick taps on a slow connection are one change to the last number, not the same one
-  // sent several times (AG-197). The cart answers with the real quantity, or the old one if it fails.
+  // Several quick taps are one change to the last number (AG-197), and the cart sends them one
+  // after another. When it has answered, also with an error, the number is again the cart's.
   const [wanted, setWanted] = useState<number | null>(null);
-  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const taps = useRef(0);
   const quantity = wanted ?? item.quantity;
-  useEffect(() => () => clearTimeout(timer.current), []);
   const change = (next: number) => {
+    const tap = ++taps.current;
     setWanted(next);
-    clearTimeout(timer.current);
-    timer.current = setTimeout(() => {
-      void onUpdateQuantity(next).finally(() =>
-        setWanted((current) => (current === next ? null : current)),
-      );
-    }, 400);
+    void onUpdateQuantity(next).finally(() => {
+      if (tap === taps.current) setWanted(null);
+    });
   };
+  // The amount shown is still that of the quantity before: dimmed until the cart says the new one.
+  const settling = wanted !== null && wanted !== item.quantity;
 
   return (
     <View
@@ -88,10 +87,13 @@ export const CartItem = React.memo(function CartItem({
               <PriceNow
                 price={formatPrice(lineAmount(item), currencyCode)}
                 previousPrice={formatPrice(discount.before, currencyCode)}
-                style={styles.price}
+                style={[styles.price, settling && styles.settling]}
               />
             ) : (
-              <Text style={[styles.price, { color: color.text }]}>
+              <Text
+                accessibilityState={{ busy: settling }}
+                style={[styles.price, { color: color.text }, settling && styles.settling]}
+              >
                 {formatPrice(lineAmount(item), currencyCode)}
               </Text>
             )}
@@ -188,6 +190,7 @@ const styles = StyleSheet.create({
   topLine: { flexDirection: "row", alignItems: "flex-start", flexWrap: "wrap", gap: 6 },
   title: { flexGrow: 1, flexBasis: 100, fontSize: 15, fontWeight: "600" },
   price: { fontSize: 16, fontWeight: "700", fontVariant: ["tabular-nums"] },
+  settling: { opacity: 0.4 },
   variant: { fontSize: 13 },
   discount: { fontSize: 13, fontWeight: "600" },
   actions: {

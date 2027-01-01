@@ -3,8 +3,10 @@ import { test } from "node:test";
 import { ContainerRegistrationKeys, Modules } from "@medusajs/framework/utils";
 import "./fixtures/relative-ts.mjs";
 
-const { changePassword, closeOtherSessions, parseName } = await import("../src/lib/my-account.ts");
-const { openSessionGate, sessionEnded } = await import("../src/lib/business-sessions.ts");
+const { changeBuyerPassword, changePassword, closeOtherSessions, parseName } =
+  await import("../src/lib/my-account.ts");
+const { endedBuyerSession, openSessionGate, sessionEnded } =
+  await import("../src/lib/business-sessions.ts");
 
 function fixture({ metadata = { member_id: "mem_1", user_id: "user_1" }, admin = true } = {}) {
   const cache = new Map();
@@ -38,7 +40,9 @@ function fixture({ metadata = { member_id: "mem_1", user_id: "user_1" }, admin =
     },
     agestylesNotifications: {
       activeDevices: async ({ actor_id }) =>
-        actor_id === "mem_1" ? [{ id: "adevice_here" }, { id: "adevice_lost" }] : [],
+        ["mem_1", "cus_1"].includes(actor_id)
+          ? [{ id: "adevice_here" }, { id: "adevice_lost" }]
+          : [],
       revokeDevice: async (id) => void state.silenced.push(id),
     },
     user: { listUsers: async () => (admin ? [{ id: "user_1" }] : []) },
@@ -145,6 +149,69 @@ test("a session closed from another device is told so; the others pass", async (
   assert.equal(await visit(undefined), 200);
   const broken = { resolve: () => ({ get: async () => Promise.reject(new Error("redis")) }) };
   assert.equal(await visit({ auth_identity_id: "authid_1", iat: old }, broken), 200);
+});
+
+const buyer = { actor_id: "cus_1", actor_type: "customer" };
+
+test("a buyer changes the password with the current one and only the other devices close", async () => {
+  const { scope, state, request } = fixture({ metadata: { customer_id: "cus_1" } });
+  const body = { current_password: "la-de-siempre", new_password: "otra-mejor-1" };
+  for (const wrong of [
+    { ...body, current_password: "x" },
+    { ...body, new_password: "corta" },
+  ])
+    await assert.rejects(changeBuyerPassword(request(wrong, buyer)), { type: "invalid_data" });
+  await assert.rejects(changeBuyerPassword(request(body)), { type: "unauthorized" });
+  await assert.rejects(changeBuyerPassword(request(body, { ...buyer, actor_id: "cus_2" })), {
+    type: "unauthorized",
+  });
+  assert.equal(state.updates, 0);
+
+  const { token } = await changeBuyerPassword(
+    request({ ...body, device_id: "adevice_here" }, buyer),
+  );
+  assert.equal(state.password, "otra-mejor-1");
+  assert.deepEqual(state.silenced, ["adevice_lost"]);
+  const { actor_type, actor_id, iat } = claims(token);
+  assert.deepEqual([actor_type, actor_id], ["customer", "cus_1"]);
+
+  const visit = async (openedAt) => {
+    const req = {
+      scope,
+      headers: { authorization: "Bearer x" },
+      auth_context: { auth_identity_id: "authid_1", iat: openedAt },
+    };
+    let passed = false;
+    await endedBuyerSession(req, {}, () => (passed = true));
+    assert.equal(passed, true, "a public route still answers, as to a guest");
+    return Boolean(req.auth_context && req.headers.authorization);
+  };
+  assert.equal(await visit(old), false);
+  assert.equal(await visit(iat), true);
+});
+
+test("five wrong passwords stop a buyer's attempts too", async () => {
+  const { state, request } = fixture({ metadata: { customer_id: "cus_1" } });
+  const wrong = { current_password: "x", new_password: "otra-mejor-1" };
+  for (let i = 0; i < 5; i += 1)
+    await assert.rejects(changeBuyerPassword(request(wrong, buyer)), /actual no es correcta/);
+  await assert.rejects(
+    changeBuyerPassword(request({ ...wrong, current_password: "la-de-siempre" }, buyer)),
+    /Demasiados intentos/,
+  );
+  assert.equal(state.updates, 0);
+});
+
+test("who also enters Negocio changes it there, and Negocio never closes the Tienda", async () => {
+  const both = fixture({ metadata: { customer_id: "cus_1", member_id: "mem_1" } });
+  const body = { current_password: "la-de-siempre", new_password: "otra-mejor-1" };
+  await assert.rejects(changeBuyerPassword(both.request(body, buyer)), {
+    type: "not_allowed",
+    message: /Negocio/,
+  });
+  assert.equal(both.state.updates, 0);
+  await changePassword(both.request(body));
+  assert.equal(await sessionEnded(both.scope, "authid_1", old, "tienda"), false);
 });
 
 test("the name is cleaned and cannot be empty", () => {

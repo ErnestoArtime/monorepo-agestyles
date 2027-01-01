@@ -1,4 +1,5 @@
 import {
+  allowFields,
   authenticate,
   defineMiddlewares,
   type AuthenticatedMedusaRequest,
@@ -10,7 +11,7 @@ import { MedusaError } from "@medusajs/framework/utils";
 import { accountDeleted } from "../lib/account-deletion";
 import { recordAdminWrites } from "../lib/admin-log";
 import { blockedLoginGate, identityBlocked } from "../lib/blocked-accounts";
-import { openSessionGate } from "../lib/business-sessions";
+import { endedBuyerSession, openSessionGate } from "../lib/business-sessions";
 import { refreshStalePrices } from "../lib/cart-prices";
 import { deliveryNoteProblem } from "../lib/delivery-note-rules";
 import { renewableInvite } from "../lib/member-invites";
@@ -132,7 +133,14 @@ function ownMetadataOnly(req: MedusaRequest, _res: MedusaResponse, next: MedusaN
 
 export default defineMiddlewares({
   routes: [
-    { matcher: "/store/*", middlewares: [publicMetadataOnly] },
+    { matcher: "/store/*", middlewares: [endedBuyerSession, publicMetadataOnly] },
+    {
+      // What each line cost before its discount (AG-304). A regular expression goes before the
+      // routes, and Mercur reads there which fields may be asked for.
+      matcher: /^\/store\/order-groups\/[^/]+$/,
+      method: "GET",
+      middlewares: [allowFields("orders.items.original_total")],
+    },
     {
       matcher: "/auth/:actor_type/:auth_provider",
       method: "POST",
@@ -175,6 +183,12 @@ export default defineMiddlewares({
       matcher: "/store/agestyles/account/delete",
       method: "POST",
       middlewares: [authenticate("customer", ["bearer"])],
+    },
+    {
+      matcher: "/store/agestyles/account/password",
+      method: "POST",
+      bodyParser: { sizeLimit: "2kb" },
+      middlewares: [authenticate("customer", ["bearer"]), deletedAccountGate],
     },
     {
       matcher: "/store/agestyles/reviews",

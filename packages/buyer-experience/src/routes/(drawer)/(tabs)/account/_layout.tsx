@@ -74,8 +74,9 @@ export default function AccountLayout() {
         name="orders"
         options={{
           title: "Mis pedidos",
-          // Reached from the side menu: the menu button, not a way back to Cuenta.
-          ...(isWideWeb ? {} : { headerLeft: () => <MenuButton /> }),
+          // Wide browsers: under the pages of the account, with its own heading, like them.
+          // Elsewhere, reached from the side menu: the menu button, not a way back to Cuenta.
+          ...(isWideWeb ? { headerShown: false } : { headerLeft: () => <MenuButton /> }),
         }}
       />
       <Stack.Screen name="orders/[id]" options={{ title: "Detalles de compra" }} />
