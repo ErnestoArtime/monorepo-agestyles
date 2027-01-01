@@ -440,7 +440,7 @@ function ProductPanel({
   useEffect(() => {
     void load();
   }, [load]);
-  const back = useRef(() => void onClose());
+  const back = useRef<() => void>(() => void onClose());
   useBackCloses(() => back.current());
 
   if (!product)
