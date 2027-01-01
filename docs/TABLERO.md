@@ -38,12 +38,12 @@ Estados: `pendiente` · `en curso` · `bloqueada` · `hecha · revisión pendien
 
 | ID | Tarea | Responsable | Estado | Siguiente paso |
 |---|---|---|---|---|
-| AG-297 | API del Publicador y programación desde Negocio para administradores autorizados | codex | en curso (1 ene 2027 UTC) | Acceso individual y separación por tienda. |
+| AG-297 | API del Publicador y programación desde Negocio para administradores autorizados | codex | hecha · revisión pendiente (1 ene 2027 UTC) | 76cf129a, Publicador 615ae08, CI 53167100189. Pasarela, web y OTA 1dad0526 activadas. Verificación con la sesión personal y teléfono pendiente. |
 | AG-298 | Priorizar fotos con modelo en importaciones | codex | hecha · revisión pendiente (1 ene 2027 UTC) | 59 portadas de modelo actualizadas y verificadas por HTTPS y catálogo. 39 sin foto de modelo en el lote conservan su portada. |
-| AG-296 | Compartir resultados filtrados y fotos por WhatsApp, búsqueda de pulóver | codex | en curso (1 ene 2027 UTC) | Negocio, Tienda y lógica de selección. |
+| AG-296 | Compartir resultados filtrados y fotos por WhatsApp, búsqueda de pulóver | codex | hecha · revisión pendiente (1 ene 2027 UTC) | f55bfa3b, CI 53165396380. API, Negocio web y APK 1.6.5 (22) publicadas. Catálogo 30/30 L. Pendiente comprobar entrega en WhatsApp físico. |
 | AG-295 | Publicar AG-294 en API y Tienda web y OTA | codex | hecha · revisión pendiente (1 ene 2027 UTC) | 84d0297f publicado. API y web saludables, etiquetas verificadas a 390 y 1440 px, OTA 37861527 verificada en servidor. Pendiente comprobación en teléfono. |
 | AG-294 | Tienda · Tarjetas con variantes disponibles en vez de equivalente CUP | codex | hecha · revisión pendiente (1 ene 2027 UTC) | `84d0297f` · 16 pruebas catálogo + 83 comprador, typecheck comprador, ESLint, Prettier, exportación web y Chromium 360/390/1280 con datos ficticios OK. [CI 53083916325](https://github.com/ErnestoArtime/monorepo-agestyles/actions/runs/53083916325) completado correctamente (auditoría, lint, formato, unitarias, tipado, API HTTP/PostgreSQL aislados, Lighthouse y exportaciones Tienda/Negocio); publicación y API real verificadas en AG-295. Android físico pendiente. |
-| AG-293 | IA en edición, portada 057 y género | codex | bloqueada · Decide: usuario (31 dic 2026 UTC) | 72784106. Género verificado en producción, revisión cruzada pendiente. Portada y despliegue de Negocio pendientes de autorización. |
+| AG-293 | IA en edición, portada 057 y género | codex | bloqueada · Decide: usuario (31 dic 2026 UTC) | 72784106. Género verificado en producción, revisión cruzada pendiente. Negocio publicado con AG-296. Portada de 057 pendiente de autorización. |
 | AG-292 | Tirantes gris y azul grisácea | codex | hecha · revisión pendiente (31 dic 2026 UTC) | f60cf1ad · 8 unidades verificadas en dos borradores. |
 | AG-291 | Quitar fondo | codex | hecha · revisión pendiente (31 dic 2026 UTC) | 633a068f · Prueba lenta de 32,5 s correcta. Sin desplegar. |
 | AG-290 | Seleccionar varias tallas al editar | codex | hecha · revisión pendiente (31 dic 2026 UTC) | 993f6609 · Prueba táctil en Chromium. Sin desplegar. |
