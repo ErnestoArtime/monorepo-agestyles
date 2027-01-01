@@ -16,10 +16,17 @@ async function openInvite(req: MemberRequest) {
   return { invite_id: invite.id, seller_id: sellerId };
 }
 
-/** Sends the invitation again, with a new link and a new deadline (AG-203). */
+/**
+ * Sends the invitation again, with a new link and a new deadline (AG-203). Like when it is created,
+ * the answer is the only place with its token, to hand the link over by WhatsApp (AG-304).
+ */
 export async function POST(req: MemberRequest, res: MedusaResponse) {
-  await resendMemberInviteWorkflow(req.scope).run({ input: await openInvite(req) });
-  res.json({ sent: true });
+  const { result } = await resendMemberInviteWorkflow(req.scope).run({
+    input: await openInvite(req),
+  });
+  const [{ id, token }] = result as unknown as { id: string; token: string }[];
+  res.setHeader("Cache-Control", "no-store");
+  res.json({ sent: true, member_invite: { id, token } });
 }
 
 /** Withdraws it: its link stops working (AG-203). */
