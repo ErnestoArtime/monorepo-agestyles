@@ -3,9 +3,11 @@ import { Button, BottomSheet, PillGroup, useDialog, useToast } from "@agestyles/
 import { useCallback, useEffect, useState } from "react";
 import { Linking, StyleSheet, Text, TextInput, View } from "react-native";
 import { useAdmin } from "../context/admin-context";
+import { useBackCloses } from "../hooks/use-back-closes";
 import { useBusinessTheme } from "../hooks/use-business-theme";
 import { useResponsive } from "../hooks/use-responsive";
 import { adminError, money, SELLER_STATUS, serverMessage, shortDate } from "../lib/admin";
+import { refundDue } from "../lib/admin-refund";
 import {
   amountDue,
   canCancelOrder,
@@ -106,6 +108,13 @@ export function AdminOrder({
   const [method, setMethod] = useState<"cash" | "transfer" | "other">("cash");
   const base = `/admin/agestyles/orders/${id}`;
 
+  // «Atrás» closes what is on top, and then the order.
+  useBackCloses(() => {
+    if (asking) setAsking(null);
+    else if (collecting) setCollecting(false);
+    else onClose();
+  });
+
   const load = useCallback(async () => {
     try {
       const [detail, payments] = await Promise.all([
@@ -193,6 +202,7 @@ export function AdminOrder({
   const advances = !canceled && order.fulfillment_status !== "delivered";
   const stage = currentStage(order);
   const due = amountDue(order);
+  const refund = refundDue(order);
   const whatsapp = normalizeWhatsAppPhone(store?.whatsapp ?? store?.phones[0]);
   const open = (url: string) =>
     void Linking.openURL(url).catch(() => toast.show("No se pudo abrir la aplicación.", "error"));
@@ -284,6 +294,23 @@ export function AdminOrder({
   return (
     <ManagementPanel wide={isWideWeb} fullScreen title={title} onClose={onClose}>
       <OrderDetails order={order} writer="AgeStyles">
+        {refund ? (
+          <Section title="Reembolso por hacer">
+            <View style={styles.pad}>
+              <Text style={[styles.refund, { color: theme.warning }]}>
+                {money(refund.amount, refund.currency)}
+              </Text>
+              <Text style={[styles.text, { color: theme.text }]}>
+                Se cobraron {money(refund.paid, refund.currency)} y, tras la devolución, el pedido
+                vale {money(order.total, order.currency_code)}. La tienda tiene que devolver la
+                diferencia al comprador por su cuenta: aquí no se mueve ningún dinero.
+              </Text>
+              <Text style={[styles.text, { color: theme.muted }]}>
+                Cuando esté hecho, anótalo en la nota interna.
+              </Text>
+            </View>
+          </Section>
+        ) : null}
         <OrderPaymentSection
           order={order}
           readReceipt={(payment) => adminRequest(`/admin/manual-payments/${payment}/receipt`)}
@@ -486,6 +513,7 @@ const styles = StyleSheet.create({
   pad: { padding: 14, gap: 10 },
   wrap: { flexDirection: "row", flexWrap: "wrap" },
   text: { fontSize: 14, lineHeight: 20 },
-  note: { minHeight: 88, textAlignVertical: "top" },
+  refund: { fontSize: 20, fontWeight: "700" },
+  note: { minHeight: 88, paddingVertical: 10, textAlignVertical: "top" },
   grow: { flex: 1 },
 });
