@@ -86,8 +86,11 @@ const CORRECTED: Record<string, string> = {
 const amount = (params: Params) =>
   params.total != null && Number.isFinite(Number(params.total)) && text(params.currency)
     ? `${Number(params.total).toLocaleString("es-ES", {
-        minimumFractionDigits: Number.isInteger(Number(params.total)) ? 0 : 2,
+        // As everywhere else: «23,00 USD» and, for whole pesos, «9.700 CUP» (AG-304).
+        minimumFractionDigits:
+          Number.isInteger(Number(params.total)) && /^cup$/i.test(text(params.currency)) ? 0 : 2,
         maximumFractionDigits: 2,
+        useGrouping: true,
       })} ${text(params.currency).toUpperCase()}`
     : "";
 /** «Pedido #23 · Yane · 83 USD»: enough to tell one notice from the next (AG-251). */
@@ -95,6 +98,8 @@ const orderLine = (params: Params) =>
   [params.number ? `Pedido #${params.number}` : "Un pedido", text(params.buyer), amount(params)]
     .filter(Boolean)
     .join(" · ");
+/** « #23», to tell a buyer's notices apart; nothing when the number is not known (AG-304). */
+const hash = (params: Params) => (params.number ? ` #${params.number}` : "");
 const because = (params: Params) => (text(params.reason) ? ` Motivo: ${text(params.reason)}` : "");
 
 /** The store the notice is about, open in the list of the administration. */
@@ -112,7 +117,10 @@ export const EVENTS = {
     channels: ["push", "email"],
     render: (p) => ({
       title: "Pedido recibido",
-      body: "Hemos recibido tu pedido. Te avisaremos de cada novedad.",
+      // One checkout is an order for each store: `numbers` has them all («#23 y #24»).
+      body: `Hemos recibido ${
+        text(p.numbers).includes(" ") ? "tus pedidos" : "tu pedido"
+      }${text(p.numbers) ? ` ${text(p.numbers)}` : ""}. Te avisaremos de cada novedad.`,
       target: orderTarget(p),
     }),
   },
@@ -122,7 +130,7 @@ export const EVENTS = {
     channels: ["push"],
     render: (p) => ({
       title: "Pedido en preparación",
-      body: `${store(p)} está preparando tu pedido.`,
+      body: `${store(p)} está preparando tu pedido${hash(p)}.`,
       target: orderTarget(p),
     }),
   },
@@ -132,7 +140,7 @@ export const EVENTS = {
     channels: ["push"],
     render: (p) => ({
       title: "Pedido listo",
-      body: `Tu pedido de ${storeLower(p)} está listo.`,
+      body: `Tu pedido${hash(p)} de ${storeLower(p)} está listo.`,
       target: orderTarget(p),
     }),
   },
@@ -141,8 +149,8 @@ export const EVENTS = {
     group: "orders",
     channels: ["push"],
     render: (p) => ({
-      title: "Pedido despachado",
-      body: `Tu pedido de ${storeLower(p)} va en camino.`,
+      title: "Pedido enviado",
+      body: `Tu pedido${hash(p)} de ${storeLower(p)} va en camino.`,
       target: orderTarget(p),
     }),
   },
@@ -153,7 +161,7 @@ export const EVENTS = {
     render: (p) => ({
       title: "Pedido entregado",
       // The whole order arrived: the same notice invites to review it (AG-224).
-      body: `Tu pedido de ${storeLower(p)} se ha entregado.${p.review ? " ¿Qué te ha parecido? Deja tu opinión." : ""}`,
+      body: `Tu pedido${hash(p)} de ${storeLower(p)} se ha entregado.${p.review ? " ¿Qué te ha parecido? Deja tu opinión." : ""}`,
       target: orderTarget(p),
     }),
   },
@@ -163,7 +171,7 @@ export const EVENTS = {
     channels: ["push"],
     render: (p) => ({
       title: "Corrección en tu pedido",
-      body: `${store(p)} ha corregido el estado de tu pedido: ${CORRECTED[text(p.stage)] ?? "consulta cómo va"}.`,
+      body: `${store(p)} ha corregido el estado de tu pedido${hash(p)}: ${CORRECTED[text(p.stage)] ?? "consulta cómo va"}.`,
       target: orderTarget(p),
     }),
   },
@@ -173,7 +181,7 @@ export const EVENTS = {
     channels: ["push"],
     render: (p) => ({
       title: "Cambio en tu pedido",
-      body: `${store(p)} ha cambiado tu pedido. ${text(p.summary) || "Revisa los detalles."}${p.with_total && amount(p) ? ` Nuevo total: ${amount(p)}.` : ""}`,
+      body: `${store(p)} ha cambiado tu pedido${hash(p)}. ${text(p.summary) || "Revisa los detalles."}${p.with_total && amount(p) ? ` Nuevo total: ${amount(p)}.` : ""}`,
       target: orderTarget(p),
     }),
   },
@@ -193,7 +201,7 @@ export const EVENTS = {
     channels: ["push", "email"],
     render: (p) => ({
       title: "Pedido cancelado",
-      body: `Se ha cancelado tu pedido de ${storeLower(p)}. Consulta los detalles en Mis pedidos.${because(p)}`,
+      body: `Se ha cancelado tu pedido${hash(p)} de ${storeLower(p)}. Consulta los detalles en Mis pedidos.${because(p)}`,
       target: orderTarget(p),
     }),
   },
@@ -204,8 +212,8 @@ export const EVENTS = {
     render: (p) => ({
       title: text(p.by_store) ? "Pago registrado" : "Pago verificado",
       body: text(p.by_store)
-        ? `${store(p)} ha registrado que ya pagaste tu pedido.`
-        : `${store(p)} ha verificado tu comprobante de pago.`,
+        ? `${store(p)} ha registrado que ya pagaste tu pedido${hash(p)}.`
+        : `${store(p)} ha verificado tu comprobante de pago${p.number ? ` del pedido #${p.number}` : ""}.`,
       target: orderTarget(p),
     }),
   },
@@ -215,7 +223,7 @@ export const EVENTS = {
     channels: ["push"],
     render: (p) => ({
       title: "Cobro anulado",
-      body: `El pago de tu pedido de ${storeLower(p)} ya no consta como cobrado.${because(p)}`,
+      body: `El pago de tu pedido${hash(p)} de ${storeLower(p)} ya no consta como cobrado.${because(p)}`,
       target: orderTarget(p),
     }),
   },
@@ -225,7 +233,7 @@ export const EVENTS = {
     channels: ["push", "email"],
     render: (p) => ({
       title: "Pago rechazado",
-      body: `No se ha podido verificar tu comprobante de pago. Revísalo y vuelve a enviarlo.${because(p)}`,
+      body: `No se ha podido verificar tu comprobante de pago${p.number ? ` del pedido #${p.number}` : ""}. Revísalo y vuelve a enviarlo.${because(p)}`,
       target: orderTarget(p),
     }),
   },

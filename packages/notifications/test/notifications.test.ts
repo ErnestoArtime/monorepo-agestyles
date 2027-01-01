@@ -121,7 +121,7 @@ assert.equal(memberReceives("member", owner, null), false);
 const order = { order_id: "order_1", store: "Moda", number: 23, buyer: "Yane", total: 83 };
 assert.equal(
   renderNotification("seller_order_placed", { ...order, currency: "usd" }).body,
-  "Pedido #23 · Yane · 83 USD. Ha entrado en Moda.",
+  "Pedido #23 · Yane · 83,00 USD. Ha entrado en Moda.",
 );
 assert.equal(
   renderNotification("seller_order_placed", { store: "Moda" }).body,
@@ -135,6 +135,20 @@ assert.match(
   renderNotification("seller_order_canceled", { ...order, reason: "Falta talla" }).body,
   /El pedido #23 .* Motivo: Falta talla$/,
 );
+// Whole pesos go without cents, and every notice to the buyer says its number (AG-304)
+assert.match(
+  renderNotification("seller_order_placed", { ...order, total: 16490, currency: "cup" }).body,
+  /· 16\.490 CUP\./,
+);
+for (const code of EVENT_CODES)
+  if (/^(order_(?!placed)|payment_)/.test(code))
+    assert.match(renderNotification(code, order).body, /pedido #23/, code);
+assert.equal(
+  renderNotification("order_placed", { numbers: "#23 y #24" }).body,
+  "Hemos recibido tus pedidos #23 y #24. Te avisaremos de cada novedad.",
+);
+assert.match(renderNotification("order_placed", { numbers: "#23" }).body, /tu pedido #23\./);
+assert.match(renderNotification("order_placed", {}).body, /^Hemos recibido tu pedido\./);
 assert.deepEqual(renderNotification("seller_payment_voided", order).target, {
   screen: "orders",
   params: { id: "order_1" },
