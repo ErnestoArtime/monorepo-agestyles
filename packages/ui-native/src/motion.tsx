@@ -155,7 +155,9 @@ export function PressScale({
   hoverScale = 1,
   ...rest
 }: Omit<PressableProps, "style"> & {
-  style?: StyleProp<ViewStyle> | ((state: { pressed: boolean }) => StyleProp<ViewStyle>);
+  style?:
+    | StyleProp<ViewStyle>
+    | ((state: { pressed: boolean; hovered: boolean }) => StyleProp<ViewStyle>);
   /** Size while pressed (1 = unchanged). */
   scaleTo?: number;
   /** Size under a mouse pointer (web); 1 keeps it still. */
@@ -164,6 +166,7 @@ export function PressScale({
   const reduced = useReducedMotion();
   const [scale] = useState(() => new Animated.Value(1));
   const [pressed, setPressed] = useState(false);
+  const [hovered, setHovered] = useState(false);
   useEffect(() => {
     if (reduced) scale.setValue(1);
   }, [reduced, scale]);
@@ -176,7 +179,7 @@ export function PressScale({
       useNativeDriver: true,
     }).start();
   };
-  const resolved = typeof style === "function" ? style({ pressed }) : style;
+  const resolved = typeof style === "function" ? style({ pressed, hovered }) : style;
   return (
     <AnimatedPressable
       {...rest}
@@ -191,10 +194,12 @@ export function PressScale({
         onPressOut?.(event);
       }}
       onHoverIn={(event) => {
+        setHovered(true);
         if (hoverScale !== 1) spring(hoverScale);
         onHoverIn?.(event);
       }}
       onHoverOut={(event) => {
+        setHovered(false);
         if (hoverScale !== 1) spring(1);
         onHoverOut?.(event);
       }}

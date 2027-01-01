@@ -128,6 +128,8 @@ export function Button({
   const { color } = useUiTheme();
   const tracking = useAndroidTracking();
   const filled = variant === "primary" || variant === "danger";
+  const { width } = useWindowDimensions();
+  const wide = Platform.OS === "web" && width >= 900;
   const background =
     variant === "primary" ? color.action : variant === "danger" ? color.error : color.surface;
   const foreground =
@@ -141,12 +143,14 @@ export function Button({
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel ?? title}
       accessibilityState={{ disabled: !!inactive, busy: !!loading }}
-      style={({ pressed }) => [
+      style={({ pressed, hovered }) => [
         styles.button,
+        // In a wide browser a button is as long as needs be, not as the page (AG-304).
+        wide && styles.buttonWide,
         {
-          backgroundColor: background,
+          backgroundColor: hovered && !filled && !inactive ? color.quietSurface : background,
           borderColor: filled ? background : color.border,
-          opacity: inactive ? 0.45 : pressed ? 0.85 : 1,
+          opacity: inactive ? 0.45 : pressed ? 0.85 : hovered && filled ? 0.92 : 1,
         },
         style,
       ]}
@@ -243,10 +247,14 @@ export function PillGroup<T extends string>({
             accessibilityRole="radio"
             aria-checked={selected}
             accessibilityState={{ selected, disabled: !!option.disabled }}
-            style={[
+            style={({ hovered }: { pressed: boolean; hovered?: boolean }) => [
               styles.pill,
               {
-                backgroundColor: selected ? color.action : color.surface,
+                backgroundColor: selected
+                  ? color.action
+                  : hovered && !option.disabled
+                    ? color.quietSurface
+                    : color.surface,
                 borderColor: selected ? color.action : color.border,
                 opacity: option.disabled ? 0.4 : 1,
               },
@@ -375,7 +383,11 @@ export function Card({
       scaleTo={0.985}
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel}
-      style={({ pressed }) => [base, pressed && { opacity: 0.75 }]}
+      style={({ pressed, hovered }) => [
+        base,
+        hovered && { borderColor: color.muted },
+        pressed && { opacity: 0.75 },
+      ]}
     >
       {children}
     </PressScale>
@@ -614,6 +626,7 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     gap: 8,
   },
+  buttonWide: { maxWidth: 440 },
   buttonText: { flexShrink: 1, fontSize: 16, fontWeight: "600", textAlign: "center" },
   pills: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
   chipScroll: { flexGrow: 0 },

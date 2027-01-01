@@ -35,6 +35,7 @@ export function SheetBody({
 }) {
   const { color } = useUiTheme();
   const bottom = React.useContext(SheetInset);
+  const wide = Platform.OS === "web" && useWindowDimensions().width >= 900;
   return (
     <>
       <ScrollView
@@ -49,6 +50,7 @@ export function SheetBody({
           style={[
             styles.sheetFooter,
             { borderTopColor: color.border, paddingBottom: Math.max(24, 12 + bottom) },
+            wide && { justifyContent: "flex-end", paddingBottom: 16 },
           ]}
         >
           {footer}
@@ -60,8 +62,8 @@ export function SheetBody({
 
 /**
  * Bottom sheet (product detail, order detail, date filter). Closes with the
- * backdrop, the close button or the system back gesture. On wide web screens
- * it is centred and capped in width.
+ * backdrop, the close button or the system back gesture. In a wide browser it is a
+ * centred window instead, like in any other website (AG-304).
  */
 export function BottomSheet({
   visible,
@@ -83,6 +85,7 @@ export function BottomSheet({
 }) {
   const { color } = useUiTheme();
   const { height, width } = useWindowDimensions();
+  const wide = Platform.OS === "web" && width >= 900;
   const compact = editor && width < 900;
   const reduced = useReducedMotion();
   // Android draws its three buttons over the sheet (AG-161); in a browser they are outside the page.
@@ -117,7 +120,7 @@ export function BottomSheet({
         onLayout={onLayout}
         style={[
           styles.backdropHost,
-          editor && { justifyContent: "center" },
+          (editor || wide) && { justifyContent: "center" },
           { paddingBottom: cover },
         ]}
       >
@@ -133,6 +136,8 @@ export function BottomSheet({
             styles.sheet,
             fill && { height: "92%" },
             editor && { maxWidth: 920, borderRadius: 16, overflow: "hidden" },
+            wide && !fill && styles.window,
+            wide && fill && { borderRadius: 16, overflow: "hidden" },
             compact && {
               maxHeight: "100%",
               height: "100%",
@@ -143,24 +148,25 @@ export function BottomSheet({
             },
             {
               backgroundColor: color.surface,
+              ...(wide ? { opacity: progress } : {}),
               transform: [
                 {
                   translateY: progress.interpolate({
                     inputRange: [0, 1],
-                    outputRange: [height, 0],
+                    outputRange: [wide ? 16 : height, 0],
                   }),
                 },
               ],
             },
           ]}
         >
-          {!editor && <View style={[styles.handle, { backgroundColor: color.border }]} />}
+          {!editor && !wide && <View style={[styles.handle, { backgroundColor: color.border }]} />}
           <View style={styles.sheetHeader} pointerEvents="box-none">
-            {editor && (
+            {editor && !wide && (
               <Pressable
                 onPress={onClose}
                 accessibilityRole="button"
-                accessibilityLabel="Volver a la vista rápida"
+                accessibilityLabel="Volver"
                 style={styles.close}
               >
                 <Icon name="arrowLeft" size={22} color={color.text} />
@@ -173,7 +179,7 @@ export function BottomSheet({
             ) : (
               <View />
             )}
-            {!editor && (
+            {(!editor || wide) && (
               <Pressable
                 onPress={onClose}
                 accessibilityRole="button"
@@ -307,6 +313,12 @@ const styles = StyleSheet.create({
     borderTopLeftRadius: 20,
     borderTopRightRadius: 20,
     paddingTop: 8,
+  },
+  window: {
+    maxWidth: 560,
+    maxHeight: "88%",
+    borderRadius: 16,
+    overflow: "hidden",
   },
   handle: { alignSelf: "center", width: 40, height: 4, borderRadius: 2, marginBottom: 4 },
   sheetHeader: {

@@ -117,13 +117,13 @@ function ToastView({
   }, [entry?.id, reduced]);
 
   if (!entry) return null;
-  // A wide browser has no tab bar: the message sits near the bottom edge.
-  const offset = Platform.OS === "web" && width >= 900 ? 24 : bottomOffset;
+  // In a wide browser the main buttons are at the bottom: the message goes at the top (AG-304).
+  const place = Platform.OS === "web" && width >= 900 ? { top: 20 } : { bottom: bottomOffset };
   const accent =
     entry.tone === "error" ? color.error : entry.tone === "success" ? color.success : color.action;
   return (
     <TopLayer>
-      <View pointerEvents="box-none" style={[styles.layer, { bottom: offset }]}>
+      <View pointerEvents="box-none" style={[styles.layer, place]}>
         <Animated.View
           accessibilityRole="alert"
           accessibilityLiveRegion="polite"

@@ -45,6 +45,7 @@ export function OperationList<T extends { id: string }>({
   onRefresh: refresh,
   dirty: written = false,
   save,
+  full = false,
   skeleton = "rows",
   rows,
   footer,
@@ -73,6 +74,8 @@ export function OperationList<T extends { id: string }>({
    * the same words everywhere, and leaving with changes asks first (AG-210).
    */
   save?: SaveAction;
+  /** A form with something beside it: the whole page instead of the width of a form (AG-304). */
+  full?: boolean;
   /** Main action kept at the bottom of the screen, above the tab bar, on phones. */
   rows?: { data: T[]; render: (item: T, index: number) => React.ReactElement; tail?: ReactNode };
   footer?: ReactNode;
@@ -90,8 +93,14 @@ export function OperationList<T extends { id: string }>({
   // The first load shows the placeholder instead of the content, so a section that is
   // already on screen does not announce «no hay…» before the data arrives (AG-48).
   const [loaded, setLoaded] = useState(!loading);
+  // Only what could not be read is asked again: after a mistake in a field it was no help (AG-304).
+  const [unread, setUnread] = useState(false);
+  const wasLoading = useRef(loading);
   useEffect(() => {
     if (!loading) setLoaded(true);
+    if (loading || wasLoading.current) setUnread(!loading && !!error);
+    wasLoading.current = loading;
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- the error the reading ended with
   }, [loading]);
   const firstLoad = loading && !loaded;
   const dialog = useDialog();
@@ -145,12 +154,16 @@ export function OperationList<T extends { id: string }>({
             <Icon name="alert" color={theme.error} />
             <Text style={styles.error}>{error}</Text>
           </View>
-          {onRefresh && !loading && !dirty ? (
+          {onRefresh && unread && !loading && !dirty ? (
             <Button title="Recargar datos" variant="secondary" onPress={onRefresh} />
           ) : null}
         </View>
       ) : null}
-      {firstLoad ? null : children}
+      {firstLoad ? null : save && !full && isWideWeb ? (
+        <View style={styles.form}>{children}</View>
+      ) : (
+        children
+      )}
       {/* After the filters, not above them: they are what may be hiding the rest. */}
       {!loading && !error && !firstLoad && showEmpty && empty ? (
         <View style={styles.message}>
@@ -264,8 +277,9 @@ export function Row({
       accessibilityRole="button"
       accessibilityState={{ disabled: !!disabled }}
       disabled={disabled}
-      style={({ pressed }) => [
+      style={({ pressed, hovered }: { pressed: boolean; hovered?: boolean }) => [
         styles.rowShell,
+        hovered && { backgroundColor: theme.quietSurface },
         pressed && styles.pressed,
         disabled && { opacity: 0.45 },
       ]}
@@ -414,6 +428,7 @@ const createStyles = (theme: BusinessTheme) =>
     error: { color: theme.error, flex: 1, fontSize: 14, lineHeight: 20 },
     empty: { textAlign: "center", color: theme.muted, fontSize: 14, lineHeight: 20 },
     placeholder: { marginTop: 14 },
+    form: { width: "100%", maxWidth: 720 },
     section: { marginTop: 14 },
     symbol: {
       width: 36,
