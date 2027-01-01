@@ -22,6 +22,7 @@ import { useRouter, type Href } from "expo-router";
 import React from "react";
 import { Platform, StyleSheet, Text, useWindowDimensions, View } from "react-native";
 import { cardQuantity } from "../lib/card-quantity";
+import { cardVariantSummary } from "../lib/card-variant-labels";
 import { buyerHref, buyerPath } from "../config";
 
 const CARD_RADIUS = 16;
@@ -39,7 +40,7 @@ interface ProductCardProps {
   index?: number;
 }
 
-/** Grid tile (reference POS style) with favourite toggle and CUP reference price. */
+/** Grid tile (reference POS style) with favourite toggle and confirmed available variants. */
 export const ProductCard = React.memo(function ProductCard({
   product,
   onOpen,
@@ -172,7 +173,9 @@ export const ProductCard = React.memo(function ProductCard({
               ? saleNote(sale.before, amount, sale.hide_end ? null : sale.ends_at)
               : null
           }
-          secondaryPrice={lines?.secondary ?? null}
+          secondaryPrice={
+            soldOut ? null : cardVariantSummary(product.metadata?.available_variant_labels)
+          }
           store={
             !hideStore && typeof product.metadata?.store_label === "string"
               ? product.metadata.store_label

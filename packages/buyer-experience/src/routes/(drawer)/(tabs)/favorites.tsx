@@ -10,8 +10,13 @@ import { buyerPath, sdk } from "../../../config";
 import { Icon } from "@agestyles/icons";
 import { useFollows } from "../../../context/follows-context";
 import { useRouter } from "expo-router";
-import { listStoreProducts, type StoreOfferList } from "@agestyles/api-client/store";
+import {
+  listStoreProducts,
+  type StoreOffer,
+  type StoreOfferList,
+} from "@agestyles/api-client/store";
 import { storeLabel } from "../../../lib/storefront";
+import { confirmedVariantLabels } from "../../../lib/card-variant-labels";
 import type { HttpTypes } from "@medusajs/types";
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import {
@@ -27,25 +32,40 @@ const PAGE_SIZE = 100;
 
 async function favoriteStores(products: HttpTypes.StoreProduct[], regionId: string) {
   const sellers = new Map<string, Map<string, { name: string }>>();
+  const offers = new Map<string, StoreOffer[]>();
   const limit = 100;
   for (let offset = 0, count = products.length ? 1 : 0; offset < count; offset += limit) {
     const page = await sdk.client.fetch<StoreOfferList>("/store/offers", {
       query: {
         product_id: products.map((product) => product.id),
         region_id: regionId,
-        fields: "*seller",
+        fields: "+in_stock,+calculated_price,*seller",
         limit,
         offset,
       },
     });
     count = page.count;
     for (const offer of page.offers) {
+      const rows = offers.get(offer.product_id) ?? [];
+      rows.push(offer);
+      offers.set(offer.product_id, rows);
       if (!offer.seller) continue;
       const known = sellers.get(offer.product_id) ?? new Map<string, { name: string }>();
       sellers.set(offer.product_id, known.set(offer.seller_id, offer.seller));
     }
   }
-  return new Map([...sellers].map(([id, stores]) => [id, storeLabel([...stores.values()])]));
+  return new Map(
+    products.map((product) => [
+      product.id,
+      {
+        store_label: storeLabel([...(sellers.get(product.id)?.values() ?? [])]),
+        available_variant_labels: confirmedVariantLabels(
+          product.variants,
+          offers.get(product.id) ?? [],
+        ),
+      },
+    ]),
+  );
 }
 
 type FavoritesTab = "productos" | "tiendas";
@@ -160,7 +180,7 @@ function FavoriteProducts() {
         labels
           ? found.map((product) => ({
               ...product,
-              metadata: { ...product.metadata, store_label: labels.get(product.id) ?? null },
+              metadata: { ...product.metadata, ...labels.get(product.id) },
             }))
           : found,
       );

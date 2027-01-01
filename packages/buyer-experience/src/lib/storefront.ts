@@ -25,6 +25,8 @@ export type CatalogCard = {
   sizes?: string[];
   brand?: string | null;
   sellers: { id: string; name: string }[];
+  /** Optional for previously cached catalog responses. */
+  available_variant_labels?: string[];
   variants_count: number;
   offers_count: number;
   direct_offer_id: string | null;
@@ -160,6 +162,7 @@ export function cardAsProduct(card: CatalogCard, showStore = true): HttpTypes.St
     // Shown under the title in the grids, so a product always says whose it is.
     metadata: {
       store_label: showStore ? storeLabel(card.sellers) : null,
+      available_variant_labels: card.available_variant_labels ?? [],
       ...(card.sold_out ? { sold_out: true } : {}),
       ...(card.rating ? { rating: card.rating } : {}),
       ...(card.price_from ? { price_from: true } : {}),

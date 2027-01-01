@@ -17,9 +17,12 @@ type LoadRatings = () => Promise<Map<string, Rating>>;
 const outfitPhotos = Symbol("outfitPhotos");
 // Names the search also looks at: categories above its own, options and characteristics.
 const searchNames = Symbol("searchNames");
+// Needed to recompute availability when a card is narrowed to a particular seller.
+const variantNames = Symbol("variantNames");
 export type CatalogCard = {
   [searchNames]?: string[];
   [outfitPhotos]?: string[];
+  [variantNames]?: NonNullable<StoreProduct["variants"]>;
   id: string;
   title: string;
   handle: string | null;
@@ -48,6 +51,8 @@ export type CatalogCard = {
   sizes: string[];
   brand: string | null;
   sellers: { id: string; name: string }[];
+  /** Real option titles of confirmed in-stock, priced offers in this card's scope. */
+  available_variant_labels?: string[];
   variants_count: number;
   offers_count: number;
   /** Set when one variant and one available offer: «Agregar» adds it straight away. */
@@ -240,7 +245,12 @@ export function stillSold(
   );
 }
 
-function offerDetails(productOffers: StoreOffer[], soldOut: boolean, variantsCount: number) {
+function offerDetails(
+  productOffers: StoreOffer[],
+  soldOut: boolean,
+  variantsCount: number,
+  variants: NonNullable<StoreProduct["variants"]> = [],
+) {
   const prices = productOffers
     .flatMap((offer) => {
       const price = offer.calculated_price ?? offer.prices?.[0];
@@ -252,6 +262,30 @@ function offerDetails(productOffers: StoreOffer[], soldOut: boolean, variantsCou
       currency: price.currency_code,
     }));
   const cheapest = prices.sort((a, b) => a.amount - b.amount)[0];
+  const confirmed = new Set(
+    prices
+      .filter(
+        ({ offer, amount, currency }) =>
+          !soldOut &&
+          offer.in_stock === true &&
+          Number.isFinite(offer.calculated_price?.calculated_amount) &&
+          amount >= 0 &&
+          !!currency &&
+          currency === cheapest?.currency,
+      )
+      .map(({ offer }) => offer.variant_id),
+  );
+  const availableLabels = [
+    ...new Set(
+      variants
+        .filter(({ id }) => confirmed.has(id))
+        .map(({ title }) => title?.trim() ?? "")
+        .filter(
+          (title) =>
+            title && !/^(?:default(?: variant)?|__default__|única|variante única)$/i.test(title),
+        ),
+    ),
+  ].sort(compareSizes);
   const sellers = new Map(
     productOffers.map((offer) => [
       offer.seller_id,
@@ -271,6 +305,7 @@ function offerDetails(productOffers: StoreOffer[], soldOut: boolean, variantsCou
     sellers: [...sellers.values()],
     ...(productOffers.every((offer) => offer.catalog_only) ? { catalog_only: true as const } : {}),
     ...(productOffers.every((offer) => offer.store_closed) ? { store_closed: true as const } : {}),
+    available_variant_labels: availableLabels,
     offers_count: productOffers.length,
     direct_offer_id:
       !soldOut &&
@@ -385,6 +420,7 @@ async function buildIndex(
       seller: offer.seller ? { id: offer.seller.id, name: offer.seller.name } : null,
       catalog_only: catalogOnly.has(offer.seller_id),
       store_closed: closed.has(offer.seller_id),
+      in_stock: offer.in_stock,
       calculated_price: offer.calculated_price,
       prices: offer.prices?.filter((price) => !price.min_quantity).slice(0, 1),
       ...(applied
@@ -415,6 +451,7 @@ async function buildIndex(
       handle: product.handle ?? null,
       thumbnail: product.thumbnail ?? null,
       ...catalogGallery(product),
+      [variantNames]: product.variants ?? [],
       [searchNames]: [
         ...categoriesAbove(
           (product.categories ?? []).map(({ id }) => id),
@@ -448,7 +485,7 @@ async function buildIndex(
       brand: attributeValues(product, /^marca$/i)[0] ?? null,
       variants_count: variantsCount,
       ...(rating ? { rating } : {}),
-      ...offerDetails(productOffers, soldOut, variantsCount),
+      ...offerDetails(productOffers, soldOut, variantsCount, product.variants ?? []),
     };
     if (!soldOut) index.available.push(card);
     index.products.push({
@@ -532,7 +569,7 @@ export async function catalogWithSoldOut(
         // Another store's sale must not stay on the card of this one.
         sale: undefined,
         on_sale: undefined,
-        ...offerDetails(offers, !local.length, card.variants_count),
+        ...offerDetails(offers, !local.length, card.variants_count, card[variantNames]),
       });
   }
   return cards;

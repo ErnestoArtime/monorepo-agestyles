@@ -416,3 +416,64 @@ test("una categoría madre encuentra lo que está en sus partes", async (t) => {
     assert.equal(queryCatalog(cards, parseCatalogQuery({ q })).count, 1, q);
   assert.ok(!JSON.stringify(cards).includes("Hilo"), "the extra names stay on the server");
 });
+
+test("las tarjetas muestran solo variantes de ofertas con existencias en la tienda y región consultadas", async (t) => {
+  const variants = [
+    { id: "xl", title: "XL" },
+    { id: "s", title: "S" },
+    { id: "m", title: "M" },
+    { id: "l", title: "L" },
+    { id: "unknown", title: "XXL" },
+    { id: "unpriced", title: "XS" },
+    { id: "default", title: "Default variant" },
+  ];
+  const offer = (seller_id, variant_id, in_stock, price = true) => ({
+    id: seller_id + variant_id,
+    product_id: "shirt",
+    seller_id,
+    variant_id,
+    in_stock,
+    ...(price ? { calculated_price: { calculated_amount: 8, currency_code: "usd" } } : {}),
+  });
+  t.mock.method(globalThis, "fetch", async (url) => {
+    if (url.pathname === "/store/products") {
+      return Response.json({ products: [{ id: "shirt", title: "Camiseta", variants }] });
+    }
+    if (url.pathname === "/store/offers") {
+      if (url.searchParams.get("region_id") === "reg_labels_other") {
+        return Response.json({ offers: [offer("a", "l", true)] });
+      }
+      return Response.json({
+        offers: [
+          offer("a", "m", true),
+          offer("a", "s", true),
+          offer("a", "l", false),
+          offer("a", "unknown", undefined),
+          offer("a", "unpriced", true, false),
+          offer("a", "default", true),
+          offer("b", "xl", true),
+          offer("b", "m", true),
+          offer("c", "l", false),
+        ],
+      });
+    }
+    return Response.json({ sellers: [], product_categories: [] });
+  });
+  const read = async (seller) =>
+    (
+      await catalogWithSoldOut(
+        "reg_labels",
+        "pk_labels",
+        new Map([["shirt", new Set(["c"])]]),
+        seller,
+      )
+    )[0];
+  assert.deepEqual((await read()).available_variant_labels, ["S", "M", "XL"]);
+  assert.deepEqual((await read("a")).available_variant_labels, ["S", "M"]);
+  assert.deepEqual((await read("b")).available_variant_labels, ["M", "XL"]);
+  assert.deepEqual((await read("c")).available_variant_labels, []);
+  assert.equal((await read("c")).sold_out, true);
+  const other = await catalogIndex("reg_labels_other", "pk_labels");
+  assert.deepEqual(other[0].available_variant_labels, ["L"]);
+  assert.deepEqual((await read()).available_variant_labels, ["S", "M", "XL"]);
+});
