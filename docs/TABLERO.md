@@ -38,6 +38,7 @@ Estados: `pendiente` · `en curso` · `bloqueada` · `hecha · revisión pendien
 
 | ID | Tarea | Responsable | Estado | Siguiente paso |
 |---|---|---|---|---|
+| AG-301 | Fallos graves de escritorio: ventanas tras el panel, enlaces externos en Negocio, «Atrás» en Tienda, nombre en Mi cuenta y notas internas en textos legales | claude | en curso (1 ene 2027 UTC) | `management-list.tsx`, `business-app/public/index.html`, `my-account.tsx`, navegación de `buyer-experience` y `buyer-app/public`. Autorizado por Ernesto. |
 | AG-300 | Borradores de burlete y protectores GEYA con fotos de Drive | codex | hecha · revisión pendiente (1 ene 2027 UTC) | AS-E27-002 corregido a ATS GEYA G2R-63. Cinco imágenes verificadas. Sigue en borrador. |
 | AG-297 | API del Publicador y programación desde Negocio para administradores autorizados | codex | hecha · revisión pendiente (1 ene 2027 UTC) | 76cf129a, Publicador 615ae08, CI 53167100189. Pasarela, web y OTA 1dad0526 activadas. Verificación con la sesión personal y teléfono pendiente. |
 | AG-299 | Revisión completa de las webs de escritorio (Tienda, Negocio y Administración) en copia aislada | claude | en curso (1 ene 2027 UTC) | Solo revisión e informe, sin tocar código. Pedida por Ernesto. |
