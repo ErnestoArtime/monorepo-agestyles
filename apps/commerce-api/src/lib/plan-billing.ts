@@ -6,6 +6,7 @@ import { AGESTYLES_PRODUCT_EVENTS_MODULE } from "@agestyles/product-events";
 import type { PlanPayment, StoreAccess, VisibilityCandidate } from "@agestyles/domain/plans" with {
   "resolution-mode": "import",
 };
+import { readDeliverySettings } from "./delivery";
 import { readExchangeRate } from "./exchange-rate";
 import { HIDDEN_FLAG } from "./plans";
 import { notifyAdmins, notifySafely, notifySellerMembers } from "./notifications";
@@ -149,6 +150,15 @@ export async function writeBillingSettings(scope: Scope, body: unknown) {
   return settings;
 }
 
+/**
+ * Whether the module «Tarifas de entrega propias» gives anything today: with a fixed price per
+ * store everybody sets their own, and the plans must not promise it (AG-304).
+ */
+async function ownDeliveryRates(scope: Scope) {
+  const { mode, allow_store_prices } = await readDeliverySettings(scope);
+  return mode !== "fixed" && allow_store_prices;
+}
+
 /* Public price list ------------------------------------------------------------------------ */
 
 /**
@@ -164,7 +174,11 @@ export async function readPublicPlans(scope: Scope) {
     CUSTOM_PLAN_IDS,
     REFERRAL_REWARD_MONTHS,
   } = await loadRules();
-  const [store, rate] = await Promise.all([baseStore(scope), cupRate(scope)]);
+  const [store, rate, deliveryRates] = await Promise.all([
+    baseStore(scope),
+    cupRate(scope),
+    ownDeliveryRates(scope),
+  ]);
   const plans = readPlans(store.metadata?.[PLANS_KEY]).filter((plan) => !plan.archived);
   const trial = plans.find((plan) => plan.id === TRIAL_PLAN_ID);
   return {
@@ -185,6 +199,7 @@ export async function readPublicPlans(scope: Scope) {
     trial: trial ? { days: TRIAL_DAYS, modules: trial.modules, limits: trial.limits } : null,
     referral_months: REFERRAL_REWARD_MONTHS,
     cup_rate: rate,
+    own_delivery_rates: deliveryRates,
   };
 }
 
@@ -194,11 +209,12 @@ export async function readPublicPlans(scope: Scope) {
 export async function readStorePlan(scope: Scope, sellerId: string, now = new Date()) {
   const { readPlans, readAssignment, resolveAccess, payablePlans, planCharge, readPayments } =
     await loadRules();
-  const [store, seller, rate, billing] = await Promise.all([
+  const [store, seller, rate, billing, deliveryRates] = await Promise.all([
     baseStore(scope),
     findSeller(scope, sellerId),
     cupRate(scope),
     readBillingSettings(scope),
+    ownDeliveryRates(scope),
   ]);
   const plans = readPlans(store.metadata?.[PLANS_KEY]);
   const access = resolveAccess(plans, readAssignment(seller.metadata?.[ASSIGNMENT_KEY]), now);
@@ -215,6 +231,7 @@ export async function readStorePlan(scope: Scope, sellerId: string, now = new Da
       annual: planCharge(plan, "annual", rate),
     })),
     cup_rate: rate,
+    own_delivery_rates: deliveryRates,
     billing,
     payments: readPayments(seller.metadata?.[PAYMENTS_KEY]).slice(0, 10),
     credit_months: Number(seller.metadata?.[CREDIT_KEY] ?? 0) || 0,
