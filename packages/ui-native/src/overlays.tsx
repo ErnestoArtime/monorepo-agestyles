@@ -249,6 +249,11 @@ export function ConfirmDialog({
     error: { fg: color.error, bg: color.errorSoft },
     danger: { fg: color.error, bg: color.errorSoft },
   }[tone];
+  // The second press of a double click lands on the backdrop and closed what the first one opened.
+  const openedAt = React.useRef(0);
+  React.useEffect(() => {
+    if (visible) openedAt.current = Date.now();
+  }, [visible]);
   return (
     <Modal
       visible={visible}
@@ -261,7 +266,7 @@ export function ConfirmDialog({
       <View style={styles.center}>
         <Pressable
           style={[StyleSheet.absoluteFill, styles.backdrop]}
-          onPress={onClose}
+          onPress={() => Date.now() - openedAt.current > 500 && onClose()}
           accessibilityRole="button"
           accessibilityLabel="Cerrar el mensaje"
         />

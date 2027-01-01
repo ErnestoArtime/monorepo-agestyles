@@ -86,8 +86,11 @@ const CORRECTED: Record<string, string> = {
 const amount = (params: Params) =>
   params.total != null && Number.isFinite(Number(params.total)) && text(params.currency)
     ? `${Number(params.total).toLocaleString("es-ES", {
-        minimumFractionDigits: Number.isInteger(Number(params.total)) ? 0 : 2,
+        // As everywhere else: «23,00 USD» and, for whole pesos, «9.700 CUP» (AG-304).
+        minimumFractionDigits:
+          Number.isInteger(Number(params.total)) && /^cup$/i.test(text(params.currency)) ? 0 : 2,
         maximumFractionDigits: 2,
+        useGrouping: true,
       })} ${text(params.currency).toUpperCase()}`
     : "";
 /** «Pedido #23 · Yane · 83 USD»: enough to tell one notice from the next (AG-251). */
@@ -95,6 +98,8 @@ const orderLine = (params: Params) =>
   [params.number ? `Pedido #${params.number}` : "Un pedido", text(params.buyer), amount(params)]
     .filter(Boolean)
     .join(" · ");
+/** « #23», to tell a buyer's notices apart; nothing when the number is not known (AG-304). */
+const hash = (params: Params) => (params.number ? ` #${params.number}` : "");
 const because = (params: Params) => (text(params.reason) ? ` Motivo: ${text(params.reason)}` : "");
 
 /** The store the notice is about, open in the list of the administration. */
@@ -104,8 +109,6 @@ const adminStore = (params: Params): Target => ({
 });
 const store = (params: Params) => text(params.store) || "La tienda";
 const storeLower = (params: Params) => text(params.store) || "la tienda";
-/** « #23» after «tu pedido», so one notice of the buyer is told from the next (AG-304). */
-const hash = (params: Params) => (params.number ? ` #${params.number}` : "");
 
 export const EVENTS = {
   order_placed: {
@@ -114,7 +117,10 @@ export const EVENTS = {
     channels: ["push", "email"],
     render: (p) => ({
       title: "Pedido recibido",
-      body: `${text(p.numbers) ? `Hemos recibido tu compra: ${text(p.numbers)}` : "Hemos recibido tu pedido"}. Te avisaremos de cada novedad.`,
+      // One checkout is an order for each store: `numbers` has them all («#23 y #24»).
+      body: `Hemos recibido ${
+        text(p.numbers).includes(" ") ? "tus pedidos" : "tu pedido"
+      }${text(p.numbers) ? ` ${text(p.numbers)}` : ""}. Te avisaremos de cada novedad.`,
       target: orderTarget(p),
     }),
   },
@@ -143,8 +149,10 @@ export const EVENTS = {
     group: "orders",
     channels: ["push"],
     render: (p) => ({
-      title: "Pedido enviado",
-      body: `Tu pedido${hash(p)} de ${storeLower(p)} va en camino.`,
+      title: p.pickup ? "Pedido listo para recoger" : "Pedido enviado",
+      body: p.pickup
+        ? `Ya puedes recoger tu pedido${hash(p)} en ${storeLower(p)}.`
+        : `Tu pedido${hash(p)} de ${storeLower(p)} va en camino.`,
       target: orderTarget(p),
     }),
   },

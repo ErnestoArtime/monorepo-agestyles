@@ -7,6 +7,9 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { useBusinessTheme } from "../hooks/use-business-theme";
 import { PanelLayer } from "./panel-layer";
 
+/** The one react-native-web gives to every `Text`: here there are plain elements (AG-304). */
+const FONT = '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif';
+
 export type TableColumn<T> = {
   id: string;
   label: string;
@@ -45,7 +48,7 @@ export function ManagementTable<T>({
       }}
     >
       <style>{`
-        .ag-management-table table { border-collapse: collapse; width: 100%; table-layout: fixed; font: 14px system-ui, sans-serif; }
+        .ag-management-table table { border-collapse: collapse; width: 100%; table-layout: fixed; font: 14px ${FONT}; }
         .ag-management-table th, .ag-management-table td { padding: 12px; text-align: start; overflow-wrap: anywhere; }
         .ag-management-table thead th { color: ${theme.text}; font-size: 13px; font-weight: 600; background: ${theme.quietSurface}; }
         .ag-management-table tbody th, .ag-management-table td { border-block-start: 1px solid ${theme.border}; }
@@ -56,6 +59,7 @@ export function ManagementTable<T>({
         .ag-management-table button:focus-visible { outline: 2px solid ${theme.action}; outline-offset: 3px; border-radius: 4px; }
         .ag-management-table .ag-row-action { min-width: 36px; text-align: center; border-radius: 10px; background: ${theme.quietSurface}; }
         .ag-management-table .ag-cell-detail { display: block; margin-block-start: 4px; color: ${theme.muted}; font-size: 12px; font-weight: 400; }
+        .ag-management-table .ag-cell-badge { display: flex; }
         .ag-management-table caption { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
       `}</style>
       <table>
@@ -273,7 +277,7 @@ export function ManagementPanel({
         aria-labelledby={titleId}
       >
         <style>{`
-        .ag-management-panel { box-sizing: border-box; border: 1px solid ${theme.border}; background: ${theme.surface}; color: ${theme.text}; font: 15px system-ui, sans-serif; padding: 0; overflow: auto; overscroll-behavior: contain; max-width: 100%; z-index: 5000; outline: none; }
+        .ag-management-panel { box-sizing: border-box; border: 1px solid ${theme.border}; background: ${theme.surface}; color: ${theme.text}; font: 15px ${FONT}; padding: 0; overflow: auto; overscroll-behavior: contain; max-width: 100%; z-index: 5000; outline: none; }
         .ag-management-panel[data-wide=true] { position: fixed; inset: 0 0 0 auto; margin: 0; width: min(520px, 100%); height: 100dvh; max-height: 100dvh; }
         .ag-management-panel[data-wide=false] { position: fixed; inset: auto 0 0; margin: 0 auto; width: min(640px, 100%); max-height: 90dvh; border-radius: 16px 16px 0 0; }
         .ag-management-panel[data-wide=false][data-fullscreen=true] { width: 100%; height: 100dvh; max-height: 100dvh; border-radius: 0; }

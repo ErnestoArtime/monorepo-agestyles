@@ -120,7 +120,7 @@ function Shell() {
       <Stack.Screen name="agent-sale" options={{ title: "Nuevo pedido manual" }} />
       <Stack.Screen name="manual-sale" options={{ title: "Venta manual" }} />
       <Stack.Screen name="pending-sales" options={{ title: "Ventas por enviar" }} />
-      <Stack.Screen name="notifications" options={{ title: "Notificaciones" }} />
+      <Stack.Screen name="notifications" options={{ title: "Avisos" }} />
       <Stack.Screen name="my-account" options={{ title: "Mi cuenta" }} />
       <Stack.Screen name="settings" options={{ title: "Ajustes de la app" }} />
       <Stack.Screen name="notification-preferences" options={{ title: "Preferencias de avisos" }} />

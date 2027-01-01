@@ -166,7 +166,9 @@ export function validateWithdrawal(amount: unknown, available: number): number {
   }
   if (roundMoney(value) !== value) fail("El importe admite como máximo dos decimales.");
   if (value > roundMoney(available)) {
-    fail(`El saldo disponible es ${roundMoney(available).toFixed(2)}; no se puede retirar más.`);
+    fail(
+      `El saldo disponible es ${roundMoney(available).toFixed(2).replace(".", ",")} USD; no se puede retirar más.`,
+    );
   }
   return value;
 }

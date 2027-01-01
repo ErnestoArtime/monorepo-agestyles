@@ -163,16 +163,6 @@ export async function orderSellerId(scope: Scope, orderId: string): Promise<stri
   return sellerId ?? null;
 }
 
-export async function orderCustomerId(scope: Scope, orderId: string): Promise<string | null> {
-  const { data } = await queryGraph(scope).graph({
-    entity: "order",
-    fields: ["id", "customer_id"],
-    filters: { id: orderId },
-  });
-  const customerId = (data[0] as { customer_id?: string | null } | undefined)?.customer_id;
-  return customerId ?? null;
-}
-
 export async function notifyCustomer(
   scope: Scope,
   input: { event_code: EventCode; customer_id: string; params?: Params; key: string[] },

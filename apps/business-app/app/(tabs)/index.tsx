@@ -400,7 +400,7 @@ export default function OverviewScreen() {
               {links.map(({ title, icon, action }, i) => (
                 <Pressable
                   key={title}
-                  accessibilityRole="link"
+                  accessibilityRole="button"
                   onPress={action}
                   style={({ pressed }) => [
                     styles.link,
@@ -410,7 +410,7 @@ export default function OverviewScreen() {
                 >
                   <Icon name={icon} size={20} color={theme.action} />
                   <Text style={styles.linkLabel}>{title}</Text>
-                  <Icon name="arrowUpRight" size={17} color={theme.muted} />
+                  <Icon name="chevronRight" size={18} color={theme.muted} />
                 </Pressable>
               ))}
             </Section>

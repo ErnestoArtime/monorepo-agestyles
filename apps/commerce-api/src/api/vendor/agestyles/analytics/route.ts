@@ -290,5 +290,38 @@ export async function GET(req: Request, res: MedusaResponse) {
     rules.readSettlement,
     rules.cupToCharge,
   );
-  res.json({ ...result, cup });
+  // Sold or seen here once, but neither offered nor its own today: nothing to edit (AG-304).
+  const gone = new Set(
+    [...result.top_products, ...result.traffic.top_products]
+      .map(({ product_id }) => product_id)
+      .filter((id) => !known.has(id)),
+  );
+  if (gone.size) {
+    const filters = { product_id: [...gone] };
+    const own = await Promise.all([
+      query.graph({
+        entity: "product_seller",
+        fields: ["product_id"],
+        filters: { ...filters, seller_id: sellerId },
+      }),
+      query.graph({
+        entity: "product_change_action",
+        fields: ["product_id"],
+        filters: {
+          ...filters,
+          action: "PRODUCT_ADD",
+          product_change: { created_by: sellerId },
+        },
+      }),
+    ]);
+    for (const { product_id } of own.flatMap(({ data }) => data)) gone.delete(product_id as string);
+  }
+  const mark = <T extends { product_id: string }>(list: T[]) =>
+    list.map((row) => (gone.has(row.product_id) ? { ...row, gone: true } : row));
+  res.json({
+    ...result,
+    top_products: mark(result.top_products),
+    traffic: { ...result.traffic, top_products: mark(result.traffic.top_products) },
+    cup,
+  });
 }

@@ -6,6 +6,6 @@ export function aiErrorMessage(cause: unknown, fallback: string) {
     return "La IA está muy solicitada en este momento. Espera un minuto y vuelve a intentarlo.";
   if (message.includes("not configured")) return "La IA todavía no está activada en el servidor.";
   if (message.includes("owner"))
-    return "La IA está disponible para el titular y la administración.";
+    return "La IA está disponible para el propietario y la administración.";
   return fallback;
 }

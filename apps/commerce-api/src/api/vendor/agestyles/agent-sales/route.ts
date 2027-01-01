@@ -23,6 +23,7 @@ import {
 import { recordAgentSaleWorkflow } from "../../../../workflows/record-agent-sale";
 
 import { saleTitle } from "../../../../lib/sale-title";
+import { agentNames } from "../../../../lib/manual-sales";
 import { manualCatalog, saleItems } from "../../../../lib/manual-catalog";
 import {
   saleCustomer,
@@ -35,7 +36,7 @@ type RecordedSale = { agent_id: string; lines: { commission?: unknown }[] };
 
 /**
  * Agents list their own sales; managers list the store's, optionally for one agent.
- * Optional filters: `from`/`to` (YYYY-MM-DD, days of La Habana) and `payment_method`.
+ * Optional filters: `from`/`to` (YYYY-MM-DD, days of La Habana), `payment_method` and `order_id`.
  */
 export async function GET(req: CommissionRequest, res: MedusaResponse) {
   const actor = await resolveCommissionActor(req);
@@ -55,12 +56,25 @@ export async function GET(req: CommissionRequest, res: MedusaResponse) {
   }
   const limit = Math.min(Math.max(Number(req.query.limit) || 50, 1), 100);
   const offset = Math.max(Number(req.query.offset) || 0, 0);
+  const orderId = typeof req.query.order_id === "string" ? req.query.order_id : "";
   const filters = parseSalesFilters(req.query as Record<string, unknown>);
   const [sales, count] = await commissionsService(req).listAndCountAgentSales(
-    salesServiceFilters(actor.sellerId, filters, agentId),
+    {
+      ...salesServiceFilters(actor.sellerId, filters, agentId),
+      ...(orderId ? { order_id: orderId } : {}),
+    },
     { order: { created_at: "DESC", id: "DESC" }, take: limit, skip: offset },
   );
-  res.json({ agent_sales: sales, count, limit, offset });
+  // The sheet of an order says which agent brought it (AG-304).
+  const names = orderId ? await agentNames(req, actor) : null;
+  res.json({
+    agent_sales: names
+      ? sales.map((sale) => ({ ...sale, agent_name: names(sale.agent_id) }))
+      : sales,
+    count,
+    limit,
+    offset,
+  });
 }
 
 /** A sale the agent made outside the online store (shop, WhatsApp…), paid in cash or by transfer. */

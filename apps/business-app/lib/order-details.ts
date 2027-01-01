@@ -63,6 +63,8 @@ export type BusinessOrder = {
   collected?: { by: string; method: string; at: string };
   payment?: OrderProof;
   rejected?: Decision;
+  /** The sales agent it came through, only for who may see the commissions (AG-304). */
+  agent?: { name: string; commission: number; status: "pending" | "paid" | "reversed" };
   /** A payment that was recorded and then undone. */
   voided?: Decision;
   /** Only in the store's list, which has no address. */
@@ -255,6 +257,7 @@ export const needsCollection = (order: BusinessOrder) =>
 export function canCancelOrder(order: BusinessOrder) {
   return (
     order.status === "pending" &&
+    !order.metadata?.pos_payment_method &&
     ["not_paid", "awaiting", "authorized"].includes(order.payment_status ?? "") &&
     !order.proofUnavailable &&
     (!order.proof || order.proof === "rejected") &&
@@ -266,6 +269,23 @@ export function canCancelOrder(order: BusinessOrder) {
         !fulfillment.canceled_at && (fulfillment.shipped_at || fulfillment.delivered_at),
     )
   );
+}
+
+/**
+ * What has to be undone before canceling, as `order-cancel` checks it in the server: a proof
+ * waiting, the payment recorded, and an order that already left or waits to be picked up.
+ */
+export function cancelObstacle(order: BusinessOrder): "proof" | "paid" | "sent" | null {
+  const sent = order.fulfillments?.some((entry) => !entry.canceled_at && entry.shipped_at);
+  if (
+    order.status !== "pending" ||
+    order.metadata?.pos_payment_method ||
+    order.fulfillments?.some((entry) => !entry.canceled_at && entry.delivered_at)
+  )
+    return null;
+  if (order.proof === "pending") return "proof";
+  if (order.proof === "verified") return "paid";
+  return sent ? "sent" : null;
 }
 
 export function orderPaymentStatus(status?: string, proof?: PaymentProof, orderStatus?: string) {

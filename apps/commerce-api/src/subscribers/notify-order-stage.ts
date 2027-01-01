@@ -33,16 +33,17 @@ async function notifyOrderStage({ event, container }: SubscriberArgs<StageEvent>
   // An order may arrive in several parcels: only when it is complete does the notice invite to
   // review it, and then it is keyed by the order, so there is never a second invitation (AG-224).
   const [order] =
-    code === "order_delivered"
+    code === "order_delivered" || code === "order_dispatched"
       ? await customerTracking(container, customerId, event.data.order_id)
       : [];
-  const complete = order?.tracking.status === "delivered";
+  const complete = code === "order_delivered" && order?.tracking.status === "delivered";
   await notifyCustomer(container, {
     event_code: code,
     customer_id: customerId,
     params: {
       ...params,
       ...(complete ? { review: 1 } : {}),
+      ...(order?.pickup ? { pickup: 1 } : {}),
       stage: event.data.to,
     },
     key: [

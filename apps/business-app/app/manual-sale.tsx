@@ -16,11 +16,9 @@ import {
   SALE_STATUS_LABEL,
   type ManualSale,
 } from "../lib/commissions";
+import { dateTime } from "../lib/admin";
 import { saleCustomerName } from "../lib/customers";
 import { shareText } from "../lib/order-share";
-
-const moment = (value: string) =>
-  new Date(value).toLocaleString("es-ES", { dateStyle: "medium", timeStyle: "short" });
 
 /** One manual sale (AG-252): what was sold, to whom, sharing it and annulling it. */
 export default function ManualSaleScreen() {
@@ -43,6 +41,11 @@ export default function ManualSaleScreen() {
   const load = useCallback(async () => {
     setLoading(true);
     setError("");
+    if (!id) {
+      setSale(null);
+      setLoading(false);
+      return setError("Falta saber qué venta quieres ver. Ábrela desde Pedidos.");
+    }
     try {
       setSale((await request<{ manual_sale: ManualSale }>(path)).manual_sale);
     } catch (cause) {
@@ -51,7 +54,7 @@ export default function ManualSaleScreen() {
     } finally {
       setLoading(false);
     }
-  }, [path, request]);
+  }, [id, path, request]);
   useEffect(() => {
     void load();
   }, [load]);
@@ -100,8 +103,16 @@ export default function ManualSaleScreen() {
       loading={loading}
       error={error}
       isEmpty={false}
-      onRefresh={() => void load()}
+      onRefresh={id ? () => void load() : undefined}
     >
+      {!sale && !loading ? (
+        <Button
+          variant="secondary"
+          title="Ir a Pedidos"
+          onPress={() => router.replace("/(tabs)/orders")}
+          style={styles.start}
+        />
+      ) : null}
       {sale ? (
         <>
           <Section first icon="shoppingCart" title={money(sale.total)}>
@@ -111,14 +122,14 @@ export default function ManualSaleScreen() {
                 tone={reversed ? "neutral" : "success"}
               />
               <Text style={styles.text}>
-                {[moment(sale.created_at), PAYMENT_LABEL[sale.payment_method], sale.seller].join(
+                {[dateTime(sale.created_at), PAYMENT_LABEL[sale.payment_method], sale.seller].join(
                   " · ",
                 )}
               </Text>
               {sale.note ? <Text style={styles.text}>{sale.note}</Text> : null}
               {sale.reversed_at ? (
                 <Text style={styles.muted}>
-                  Anulada el {moment(sale.reversed_at)}
+                  Anulada el {dateTime(sale.reversed_at)}
                   {sale.reversed_by ? ` por ${sale.reversed_by}` : ""}.{" "}
                   {sale.restocked
                     ? "Las unidades volvieron al inventario."
@@ -251,6 +262,7 @@ const createStyles = (theme: ReturnType<typeof useBusinessTheme>) =>
     block: { padding: 14, gap: 10, alignItems: "stretch" },
     form: { gap: 16 },
     grow: { flex: 1 },
+    start: { alignSelf: "flex-start" },
     switch: { flexDirection: "row", alignItems: "center", gap: 12, minHeight: 44 },
     label: { color: theme.text, fontSize: 15, fontWeight: "600" },
     text: { color: theme.text, fontSize: 15, lineHeight: 21 },

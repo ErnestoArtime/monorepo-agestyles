@@ -60,14 +60,20 @@ export function OrderDirectory({
       label: "Pago",
       width: "14%",
       render: (order) => (
-        <StatusBadge {...orderPaymentStatus(order.payment_status, order.proof, order.status)} />
+        <div className="ag-cell-badge">
+          <StatusBadge {...orderPaymentStatus(order.payment_status, order.proof, order.status)} />
+        </div>
       ),
     },
     {
       id: "delivery",
       label: "Entrega",
       width: "16%",
-      render: (order) => <StatusBadge {...orderDeliveryStatus(order)} />,
+      render: (order) => (
+        <div className="ag-cell-badge">
+          <StatusBadge {...orderDeliveryStatus(order)} />
+        </div>
+      ),
     },
   ];
   return (

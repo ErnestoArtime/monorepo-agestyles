@@ -7,10 +7,11 @@ import { hasPermission, OperationList, Row, Section } from "../components/operat
 import { useBusiness } from "../context/business-context";
 import { useBusinessTheme } from "../hooks/use-business-theme";
 import { useNotice } from "../hooks/use-notice";
-import { money, ORDER_STATUS, serverMessage, shortDate } from "../lib/admin";
+import { money, serverMessage, shortDate } from "../lib/admin";
 import {
   customerActivity,
   customerName,
+  customerOrderStatus,
   customerProblem,
   customerSpent,
   CUSTOMERS,
@@ -149,7 +150,7 @@ export default function StoreCustomerScreen() {
     >
       {customer ? (
         <>
-          <Section first icon="user" title={customerName(customer)}>
+          <Section first icon="user" title="Contacto y compras">
             <Row
               title={customer.phone ?? "Sin teléfono"}
               detail={customerActivity(customer)}
@@ -210,7 +211,9 @@ export default function StoreCustomerScreen() {
                 <Row
                   key={order.id}
                   title={`Pedido #${order.display_id ?? order.id.slice(-6)}`}
-                  detail={`${shortDate(order.created_at)} · ${ORDER_STATUS[order.status] ?? "Sin información"}`}
+                  detail={[shortDate(order.created_at), customerOrderStatus(order)]
+                    .filter(Boolean)
+                    .join(" · ")}
                   trailing={money(order.total, order.currency_code)}
                   action={() =>
                     router.push({ pathname: "/(tabs)/orders", params: { pedido: order.id } })

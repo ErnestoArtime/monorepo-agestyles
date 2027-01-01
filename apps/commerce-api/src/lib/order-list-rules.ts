@@ -101,6 +101,17 @@ export function storeFilter(value: unknown): string {
     : invalid("Esa tienda no existe.");
 }
 
+/** «#23», «#23 y #24» or «#23, #24 y #25»; null when none is known. */
+export function orderNumbers(orders?: ({ display_id?: number | null } | null)[] | null) {
+  const numbers = (orders ?? [])
+    .flatMap((order) => order?.display_id ?? [])
+    .sort((a, b) => a - b)
+    .map((number) => `#${number}`);
+  return numbers.length > 1
+    ? `${numbers.slice(0, -1).join(", ")} y ${numbers[numbers.length - 1]}`
+    : (numbers[0] ?? null);
+}
+
 const STAGE_LABEL: Record<OrderStage, string> = {
   pending: "Sin preparar",
   preparing: "En preparación",

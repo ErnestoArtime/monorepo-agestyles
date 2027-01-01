@@ -13,7 +13,8 @@ registerHooks({
     );
   },
 });
-const { ordersToCsv, parseOrderListQuery } = await import("../src/lib/order-list-rules.ts");
+const { orderNumbers, ordersToCsv, parseOrderListQuery } =
+  await import("../src/lib/order-list-rules.ts");
 const { listOrders, pendingOrders } = await import("../src/lib/order-list.ts");
 const { GET: exportRoute } = await import("../src/api/vendor/agestyles/orders/export/route.ts");
 const { GET: listRoute } = await import("../src/api/vendor/agestyles/orders/route.ts");
@@ -39,6 +40,16 @@ test("the filters are validated and a search knows a number from a phone or a na
     { from: "2026-12-10", to: "2026-12-01" },
   ])
     assert.throws(() => parseOrderListQuery(wrong), { type: INVALID_DATA });
+});
+
+test("the notice of a purchase names all its orders", () => {
+  assert.equal(orderNumbers([{ display_id: 24 }, { display_id: 23 }]), "#23 y #24");
+  assert.equal(
+    orderNumbers([{ display_id: 23 }, { display_id: 24 }, { display_id: 25 }]),
+    "#23, #24 y #25",
+  );
+  assert.equal(orderNumbers([{ display_id: 23 }, null]), "#23");
+  assert.equal(orderNumbers(undefined), null);
 });
 
 const groups = [

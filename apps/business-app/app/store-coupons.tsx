@@ -10,7 +10,7 @@ import { OperationList, Section } from "../components/operation-list";
 import { useBusiness } from "../context/business-context";
 import { useBusinessTheme } from "../hooks/use-business-theme";
 import { useNotice } from "../hooks/use-notice";
-import { serverMessage } from "../lib/admin";
+import { serverMessage, shortDate } from "../lib/admin";
 
 type Coupon = {
   code: string;
@@ -273,7 +273,9 @@ export default function StoreCouponsScreen() {
                           {coupon.min_subtotal !== null
                             ? ` · desde ${amount(coupon.min_subtotal)} USD`
                             : ""}
-                          {day(coupon.ends_at) ? ` · hasta ${day(coupon.ends_at)}` : ""}
+                          {day(coupon.ends_at)
+                            ? ` · hasta el ${shortDate(`${day(coupon.ends_at)}T12:00:00`)}`
+                            : ""}
                           {scopeText(coupon)}
                         </Text>
                         <Text style={styles.hint}>
@@ -430,7 +432,7 @@ export default function StoreCouponsScreen() {
             </Section>
           ) : (
             <Text style={styles.hint}>
-              Solo el titular o quien gestiona la tienda puede crear cupones.
+              Solo el propietario o quien gestiona la tienda puede crear cupones.
             </Text>
           )}
         </>

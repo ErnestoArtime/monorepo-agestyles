@@ -5,6 +5,7 @@ import {
   generateEntityId,
   MedusaError,
 } from "@medusajs/framework/utils";
+import { orderStates } from "./order-list";
 import {
   isBuyerKey,
   PAGE_SIZE,
@@ -54,7 +55,8 @@ const MANUAL_SALES = `
   where seller_id = :seller and source = 'manual' and buyer_key is not null
     and deleted_at is null`;
 
-const CUSTOMERS = `
+/** `customers`: who each `buyer_key` of the store is. */
+export const CUSTOMERS = `
   with bought as (
     select buyer_key, count(*)::int as orders, sum(total) as spent, max(currency_code) as currency,
       max(created_at) as last_order_at,
@@ -137,10 +139,17 @@ export async function customerDetail(scope: Scope, seller: string, key: string) 
       { seller, key },
     ),
   ]);
+  const states = await orderStates(
+    scope,
+    seller,
+    rows.map(({ id }) => id),
+  );
   return {
     customer: found,
     orders: rows.map((row) => ({
       id: row.id,
+      // What Pedidos says of it: the internal status stays «pending» once delivered (AG-304).
+      ...states.get(row.id),
       display_id: row.display_id,
       status: row.status,
       created_at: new Date(row.created_at).toISOString(),

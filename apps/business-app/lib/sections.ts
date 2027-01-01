@@ -268,7 +268,7 @@ export function storeSections(member: Member | null, commissions: boolean): Sect
           match: at("/my-plan"),
         }),
         {
-          label: "Notificaciones",
+          label: "Avisos",
           icon: "bell",
           href: "/notifications",
           match: at("/notifications"),

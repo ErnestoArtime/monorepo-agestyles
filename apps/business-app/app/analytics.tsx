@@ -38,6 +38,8 @@ type ProductRow = {
   product_id: string;
   title: string;
   thumbnail: string | null;
+  /** It was sold or seen here, but the store no longer has it (AG-304). */
+  gone?: boolean;
 };
 type TrafficProductRow = ProductRow & {
   views: number;
@@ -108,6 +110,11 @@ const STAGE: Record<string, string> = {
   ready: "Listo",
   shipped: "Despachado",
 };
+
+const counted = (count: number, one: string, many: string) =>
+  `${count} ${count === 1 ? one : many}`;
+const units = (count: number) => counted(count, "unidad", "unidades");
+const views = (count: number) => counted(count, "vista", "vistas");
 
 const age = (hours: number) =>
   hours < 24 ? `${hours} h` : `${Math.floor(hours / 24)} ${hours < 48 ? "día" : "días"}`;
@@ -278,7 +285,7 @@ export default function AnalyticsScreen() {
               value={
                 data.traffic.ctr === null ? "—" : `${data.traffic.ctr.toLocaleString("es-ES")} %`
               }
-              detail={`${data.traffic.add_to_cart_clicks} clics en «Agregar al carrito»`}
+              detail={`${counted(data.traffic.add_to_cart_clicks, "clic", "clics")} en «Agregar al carrito»`}
             />
           </CardGrid>
 
@@ -294,7 +301,7 @@ export default function AnalyticsScreen() {
                     <View
                       key={day.date}
                       style={styles.barSlot}
-                      accessibilityLabel={`${day.date}: ${day.views} vistas`}
+                      accessibilityLabel={`${day.date}: ${views(day.views)}`}
                     >
                       <View
                         style={[
@@ -312,7 +319,7 @@ export default function AnalyticsScreen() {
                   <Text style={styles.muted}>
                     {data.traffic.daily[0]?.date.slice(5).split("-").reverse().join("/")}
                   </Text>
-                  <Text style={styles.muted}>Máximo diario {maxViews} vistas</Text>
+                  <Text style={styles.muted}>Máximo diario: {views(maxViews)}</Text>
                   <Text style={styles.muted}>
                     {data.traffic.daily.at(-1)?.date.slice(5).split("-").reverse().join("/")}
                   </Text>
@@ -343,7 +350,8 @@ export default function AnalyticsScreen() {
               </View>
               {data.pending_orders.manual_payments ? (
                 <Text style={[styles.pad, styles.warn]}>
-                  {data.pending_orders.manual_payments} pago(s) manual(es) por verificar.
+                  {counted(data.pending_orders.manual_payments, "pago manual", "pagos manuales")}{" "}
+                  por verificar.
                 </Text>
               ) : null}
               {data.pending_orders.oldest.map((order) => (
@@ -359,7 +367,8 @@ export default function AnalyticsScreen() {
                     Pedido {order.display_id ? `#${order.display_id}` : ""}
                   </Text>
                   <Text style={styles.muted}>
-                    {STAGE[order.stage]} · hace {age(order.hours)}
+                    {STAGE[order.stage]} ·{" "}
+                    {order.hours < 1 ? "hace un momento" : `hace ${age(order.hours)}`}
                   </Text>
                 </Pressable>
               ))}
@@ -374,7 +383,7 @@ export default function AnalyticsScreen() {
                   key={product.product_id}
                   product={product}
                   lead={`${index + 1}`}
-                  detail={`${product.units} uds · ${money(product.amount)}`}
+                  detail={`${units(product.units)} · ${money(product.amount)}`}
                 />
               ))}
             </Section>
@@ -392,7 +401,7 @@ export default function AnalyticsScreen() {
                   key={product.product_id}
                   product={product}
                   lead={`${index + 1}`}
-                  detail={`${product.views} vistas · ${product.clicks} clics · CTR ${
+                  detail={`${views(product.views)} · ${counted(product.clicks, "clic", "clics")} · CTR ${
                     product.ctr === null ? "—" : `${product.ctr.toLocaleString("es-ES")} %`
                   } · ${product.add_to_cart} al carrito · ${product.orders} ${
                     product.orders === 1 ? "pedido" : "pedidos"
@@ -416,7 +425,7 @@ export default function AnalyticsScreen() {
                   detail={
                     product.available <= 0
                       ? "Agotado"
-                      : `${product.available} uds · ${product.days_left} ${product.days_left === 1 ? "día" : "días"} de stock`
+                      : `${units(product.available)} · ${product.days_left} ${product.days_left === 1 ? "día" : "días"} de stock`
                   }
                   alert={product.available <= 0}
                 />
@@ -434,7 +443,7 @@ export default function AnalyticsScreen() {
                 <ProductLine
                   key={product.product_id}
                   product={product}
-                  detail={`${product.available} uds · ${
+                  detail={`${units(product.available)} · ${
                     product.days_without_sales === null
                       ? "sin ventas en 90 días"
                       : `${product.days_without_sales} días sin vender`
@@ -551,7 +560,9 @@ export default function AnalyticsScreen() {
             <Text style={styles.rowTitle} numberOfLines={1}>
               {product.title}
             </Text>
-            <Text style={[styles.muted, alert && styles.alert]}>{detail}</Text>
+            <Text style={[styles.muted, alert && styles.alert]}>
+              {product.gone ? `${detail} · ya no está en tu tienda` : detail}
+            </Text>
           </View>
           <View style={styles.lineActions}>
             <Pressable
@@ -562,7 +573,7 @@ export default function AnalyticsScreen() {
             >
               <Text style={styles.link}>Ver</Text>
             </Pressable>
-            {canEditProducts ? (
+            {canEditProducts && !product.gone ? (
               <Pressable
                 onPress={() =>
                   router.push({

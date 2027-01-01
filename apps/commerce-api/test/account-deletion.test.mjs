@@ -4,7 +4,12 @@ import { test } from "node:test";
 
 registerHooks({
   resolve: (specifier, context, next) =>
-    next(/^\.\/store-customers/.test(specifier) ? `${specifier}.ts` : specifier, context),
+    next(
+      context.parentURL?.includes("/commerce-api/src/") && specifier.startsWith("./")
+        ? `${specifier}.ts`
+        : specifier,
+      context,
+    ),
 });
 const { deleteOwnAccount, eraseDeletedAccounts } = await import("../src/lib/account-deletion.ts");
 

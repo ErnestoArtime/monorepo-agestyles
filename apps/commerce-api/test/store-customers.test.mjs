@@ -4,7 +4,12 @@ import { test } from "node:test";
 
 registerHooks({
   resolve: (specifier, context, next) =>
-    next(specifier === "./store-customers-rules" ? `${specifier}.ts` : specifier, context),
+    next(
+      context.parentURL?.includes("/commerce-api/src/") && specifier.startsWith("./")
+        ? `${specifier}.ts`
+        : specifier,
+      context,
+    ),
 });
 const { parseCustomerEdit, parseSaleCustomer } =
   await import("../src/lib/store-customers-rules.ts");

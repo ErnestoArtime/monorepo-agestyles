@@ -1,4 +1,4 @@
-import { explainError } from "@agestyles/api-client/error-cause";
+import { apiMessage, explainError } from "@agestyles/api-client/error-cause";
 export const COMMISSIONS = {
   agents: "/vendor/agestyles/sales-agents",
   rules: "/vendor/agestyles/commission-rules",
@@ -14,6 +14,8 @@ export const MANUAL_SALES = "/vendor/agestyles/manual-sales";
 export type ManualSaleRow = {
   id: string;
   seller: string;
+  /** Who bought, when it was written down; absent in an older API. */
+  customer?: string | null;
   created_at: string;
   payment_method: AgentSale["payment_method"];
   status: AgentSale["status"];
@@ -21,7 +23,7 @@ export type ManualSaleRow = {
   lines: { title: string | null; sku: string | null; quantity: number; unit_price: number }[];
 };
 
-export type ManualSale = Omit<ManualSaleRow, "lines"> & {
+export type ManualSale = Omit<ManualSaleRow, "lines" | "customer"> & {
   has_agent: boolean;
   currency_code: string;
   note: string | null;
@@ -168,15 +170,18 @@ export function manualSaleText(sale: ManualSale, store?: string) {
   ].join("\n");
 }
 
+/** The price of a unit as it was typed, or null when it is not one: «-3» took money off (AG-304). */
+export const unitPrice = (typed: string) =>
+  /^\d+([.,]\d{1,2})?$/.test(typed.trim()) ? Number(typed.trim().replace(",", ".")) : null;
+
 /** Validation messages from the API are Spanish; anything else gets a generic message. */
 export function commissionError(cause: unknown, fallback: string) {
   const status = (cause as { status?: number })?.status;
   const message = (cause as { message?: string })?.message;
-  if (
-    status === 400 &&
-    message &&
-    /[áéíóúñ]|saldo|comisi|gestor|venta|retiro|stock/i.test(message)
-  ) {
+  // «La comisión debe ser mayor que cero.»: what the API says about it is what helps (AG-304).
+  const said = apiMessage(cause);
+  if (said) return said;
+  if (status === 400 && message && /saldo|comisi|gestor|venta|retiro|stock/i.test(message)) {
     return message;
   }
   if (status === 403) return "Tu rol no permite hacer esta operación.";
