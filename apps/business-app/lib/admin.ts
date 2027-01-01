@@ -56,9 +56,10 @@ export function money(amount: number | string | null | undefined, currency?: str
     style: "currency",
     currency: code,
     currencyDisplay: "code",
+    useGrouping: true,
     // Pesos are charged whole: «16.490 CUP» (AG-304).
     ...(code === "CUP" && Number.isInteger(value)
-      ? { minimumFractionDigits: 0, maximumFractionDigits: 0, useGrouping: true }
+      ? { minimumFractionDigits: 0, maximumFractionDigits: 0 }
       : {}),
   }).format(value);
 }

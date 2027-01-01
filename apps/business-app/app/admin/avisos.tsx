@@ -22,7 +22,7 @@ export default function AdminNotificationsScreen() {
       enabled={Boolean(admin)}
       identity={admin?.id ?? ""}
     >
-      <ScreenFrame title="Avisos">
+      <ScreenFrame title="Notificaciones">
         <NotificationInbox
           wide={isWideWeb}
           onOpenTarget={(target) => {
