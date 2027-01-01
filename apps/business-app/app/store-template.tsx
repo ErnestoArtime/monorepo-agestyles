@@ -16,19 +16,34 @@ import {
 } from "@agestyles/api-client/store-template";
 import { palette, storeAccents } from "@agestyles/design-tokens";
 import { Stack } from "expo-router";
-import { useCallback, useEffect, useState } from "react";
-import { Pressable, StyleSheet, Text, TextInput, View } from "react-native";
+import { createElement, useCallback, useEffect, useState, type ChangeEvent } from "react";
+import {
+  Platform,
+  Pressable,
+  StyleSheet,
+  Text,
+  TextInput,
+  useWindowDimensions,
+  View,
+  type ViewStyle,
+} from "react-native";
 import { OperationList, Section } from "../components/operation-list";
 import { useBusiness } from "../context/business-context";
 import { useBusinessTheme, type BusinessTheme } from "../hooks/use-business-theme";
 import { useNotice } from "../hooks/use-notice";
+import { useResponsive } from "../hooks/use-responsive";
 import { serverMessage } from "../lib/admin";
 
+const HEX = /^#[0-9a-f]{6}$/i;
 type Response = { template: StoreTemplate; can_edit: boolean };
 
 const SAMPLE = ["Producto uno", "Producto dos", "Producto tres", "Producto cuatro"];
 /** Where «Color de mi marca» starts: the platform blue, which the store then replaces. */
 const BRAND_START = palette.nightBlue;
+/** A common phone: the preview is drawn at the size buyers see it (AG-304). */
+const PHONE = { width: 360, height: 640 };
+/** From this width the preview fits beside the options, next to the side menu. */
+const BESIDE_MIN = 1140;
 
 /** The brand color's problem in Spanish, or "" when it can be used (AG-125). */
 function brandColorProblem(template: StoreTemplate): string {
@@ -49,13 +64,21 @@ export default function StoreTemplateScreen() {
   const theme = useBusinessTheme();
   const styles = createStyles(theme);
   const { request } = useBusiness();
+  const { isWideWeb, width } = useResponsive();
+  const { height } = useWindowDimensions();
+  const beside = isWideWeb && width >= BESIDE_MIN;
+  // Whole over the save bar, also on a low laptop screen.
+  const phone = isWideWeb && {
+    width: PHONE.width,
+    height: Math.max(360, Math.min(PHONE.height, height - 200)),
+  };
   const [saved, setSaved] = useState<StoreTemplate | null>(null);
   const [draft, setDraft] = useState<StoreTemplate>(DEFAULT_TEMPLATE);
   const [canEdit, setCanEdit] = useState(false);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
-  const [notice, setNotice] = useNotice();
+  const [, setNotice] = useNotice();
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -134,6 +157,13 @@ export default function StoreTemplateScreen() {
     );
   }
 
+  const sampleHint = (
+    <Text style={styles.hint}>
+      Es una muestra: tu página usa tu logo, tu portada y tus productos reales. Si no tienes portada
+      o logo, se usa la variante más cercana.
+    </Text>
+  );
+
   return (
     <OperationList
       title="Diseño"
@@ -141,6 +171,7 @@ export default function StoreTemplateScreen() {
       loading={loading && !saved}
       error={error}
       onRefresh={() => void load()}
+      full
       save={
         canEdit
           ? {
@@ -153,87 +184,128 @@ export default function StoreTemplateScreen() {
       }
     >
       <Stack.Screen options={{ title: "Diseño" }} />
-      {notice ? (
-        <Text accessibilityRole="alert" style={styles.notice}>
-          {notice}
-        </Text>
-      ) : null}
       {saved ? (
-        <>
-          <Section icon="eye" title="Vista previa">
-            <View style={styles.form}>
-              <Preview template={draft} theme={theme} />
-              <Text style={styles.hint}>
-                Es una muestra: tu página usa tu logo, tu portada y tus productos reales. Si no
-                tienes portada o logo, se usa la variante más cercana.
-              </Text>
-            </View>
-          </Section>
-          <Section icon="monitor" title="Elige tu diseño">
-            <View style={styles.form}>
-              {options("Estructura", "structure", STRUCTURES, STRUCTURE_LABEL)}
-              <Text style={styles.hint}>{STRUCTURE_HINT[draft.structure]}</Text>
-              {options("Color", "accent", ACCENTS, ACCENT_LABEL)}
-              {draft.accent === "propio" ? (
-                <View style={styles.field}>
-                  <Text style={styles.label}>Código del color</Text>
-                  <View style={styles.colorRow}>
-                    <View
-                      style={[
-                        styles.swatch,
-                        { backgroundColor: colorProblem ? theme.quietSurface : draft.color },
-                      ]}
-                    />
-                    <TextInput
-                      value={draft.color ?? ""}
-                      onChangeText={(text) => setDraft({ ...draft, color: text.trim() })}
-                      editable={canEdit}
-                      autoCapitalize="characters"
-                      autoCorrect={false}
-                      maxLength={7}
-                      placeholder="#1F6B45"
-                      placeholderTextColor={theme.placeholderText}
-                      accessibilityLabel="Código del color de tu marca"
-                      style={[theme.field, styles.colorInput]}
-                    />
-                  </View>
-                  <Text
-                    accessibilityLiveRegion="polite"
-                    style={[styles.hint, colorProblem ? { color: theme.error } : null]}
-                  >
-                    {colorProblem ||
-                      "Se comprueba que se lea bien en modo claro y oscuro. En modo oscuro se usa un tono más claro del mismo color."}
-                  </Text>
+        <View style={beside && styles.columns}>
+          <View style={beside && styles.side}>
+            <Section icon="eye" title="Vista previa">
+              <View style={[styles.form, isWideWeb && { alignItems: "center" }]}>
+                <View style={[phone, { overflow: "hidden", borderRadius: 12 }]}>
+                  <Preview template={draft} theme={theme} />
                 </View>
-              ) : null}
-              {options("Tarjeta de producto", "card", CARDS, CARD_LABEL)}
-              {card !== draft.card ? (
-                <Text style={styles.hint}>
-                  Con «{STRUCTURE_LABEL[draft.structure]}» los productos van siempre en horizontal.
-                </Text>
-              ) : null}
-              {options("Cabecera", "header", HEADERS, HEADER_LABEL)}
-              {canEdit ? (
-                isDefaultTemplate(draft) ? null : (
-                  <Pressable
-                    accessibilityRole="button"
-                    onPress={() => setDraft(DEFAULT_TEMPLATE)}
-                    style={styles.toggle}
-                  >
-                    <Text style={styles.toggleText}>Volver al diseño original</Text>
-                  </Pressable>
-                )
-              ) : (
-                <Text style={styles.hint}>
-                  Solo el titular o quien gestiona la tienda puede cambiar el diseño.
-                </Text>
-              )}
-            </View>
-          </Section>
-        </>
+                {beside ? null : sampleHint}
+              </View>
+            </Section>
+          </View>
+          <View style={beside && styles.main}>
+            <Section icon="monitor" title="Elige tu diseño">
+              <View style={styles.form}>
+                {options("Estructura", "structure", STRUCTURES, STRUCTURE_LABEL)}
+                <Text style={styles.hint}>{STRUCTURE_HINT[draft.structure]}</Text>
+                {options("Color", "accent", ACCENTS, ACCENT_LABEL)}
+                {draft.accent === "propio" ? (
+                  <View style={styles.field}>
+                    <Text style={styles.label}>Código del color</Text>
+                    <View style={styles.colorRow}>
+                      <View
+                        style={[
+                          styles.swatch,
+                          {
+                            backgroundColor: HEX.test(draft.color ?? "") ? draft.color : undefined,
+                          },
+                        ]}
+                      >
+                        {Platform.OS === "web" ? (
+                          <ColorPicker
+                            value={HEX.test(draft.color ?? "") ? draft.color! : BRAND_START}
+                            disabled={!canEdit}
+                            onChange={(color) => setDraft((now) => ({ ...now, color }))}
+                          />
+                        ) : null}
+                      </View>
+                      <TextInput
+                        value={draft.color ?? ""}
+                        onChangeText={(text) => setDraft({ ...draft, color: text.trim() })}
+                        editable={canEdit}
+                        autoCapitalize="characters"
+                        autoCorrect={false}
+                        maxLength={7}
+                        placeholder="#1F6B45"
+                        placeholderTextColor={theme.placeholderText}
+                        accessibilityLabel="Código del color de tu marca"
+                        style={[theme.field, styles.colorInput]}
+                      />
+                    </View>
+                    <Text
+                      accessibilityLiveRegion="polite"
+                      style={[styles.hint, colorProblem ? { color: theme.error } : null]}
+                    >
+                      {colorProblem ||
+                        (Platform.OS === "web"
+                          ? "Pulsa el cuadro para elegir el color, o escribe su código. "
+                          : "") +
+                          "Se comprueba que se lea bien en modo claro y oscuro. En modo oscuro se usa un tono más claro del mismo color."}
+                    </Text>
+                  </View>
+                ) : null}
+                {options("Tarjeta de producto", "card", CARDS, CARD_LABEL)}
+                {card !== draft.card ? (
+                  <Text style={styles.hint}>
+                    Con «{STRUCTURE_LABEL[draft.structure]}» los productos van siempre en
+                    horizontal.
+                  </Text>
+                ) : null}
+                {options("Cabecera", "header", HEADERS, HEADER_LABEL)}
+                {canEdit ? (
+                  isDefaultTemplate(draft) ? null : (
+                    <Pressable
+                      accessibilityRole="button"
+                      onPress={() => setDraft(DEFAULT_TEMPLATE)}
+                      style={styles.toggle}
+                    >
+                      <Text style={styles.toggleText}>Volver al diseño original</Text>
+                    </Pressable>
+                  )
+                ) : (
+                  <Text style={styles.hint}>
+                    Solo el propietario o la administración de la tienda puede cambiar el diseño.
+                  </Text>
+                )}
+                {beside ? sampleHint : null}
+              </View>
+            </Section>
+          </View>
+        </View>
       ) : null}
     </OperationList>
   );
+}
+
+/** The browser's own color picker, over the swatch. */
+function ColorPicker({
+  value,
+  disabled,
+  onChange,
+}: {
+  value: string;
+  disabled: boolean;
+  onChange: (color: string) => void;
+}) {
+  return createElement("input", {
+    type: "color",
+    "aria-label": "Elegir el color de tu marca",
+    value: value.toLowerCase(),
+    disabled,
+    onChange: (event: ChangeEvent<HTMLInputElement>) => onChange(event.target.value.toUpperCase()),
+    style: {
+      position: "absolute",
+      inset: 0,
+      width: "100%",
+      height: "100%",
+      padding: 0,
+      opacity: 0,
+      cursor: disabled ? "default" : "pointer",
+    },
+  });
 }
 
 /** The color itself next to its name (AG-210): «Granate» alone says little. */
@@ -242,7 +314,7 @@ function AccentDot({ accent, color }: { accent: string; color?: string }) {
   let fill: string = BRAND_START;
   if (accent !== "propio")
     fill = storeAccents[accent as keyof typeof storeAccents][theme.scheme].action;
-  else if (/^#[0-9a-f]{6}$/i.test(color ?? "")) fill = color!;
+  else if (HEX.test(color ?? "")) fill = color!;
   return (
     <View
       style={{
@@ -358,7 +430,6 @@ function Preview({ template, theme }: { template: StoreTemplate; theme: Business
 
 const createStyles = (theme: BusinessTheme) =>
   StyleSheet.create({
-    notice: { color: theme.successText, fontSize: 14, lineHeight: 20, marginBottom: 12 },
     form: { padding: 14, gap: 12 },
     hint: { color: theme.muted, fontSize: 13, lineHeight: 18 },
     label: { color: theme.text, fontSize: 15, fontWeight: "600" },
@@ -383,7 +454,12 @@ const createStyles = (theme: BusinessTheme) =>
     toggle: { paddingVertical: 10, paddingHorizontal: 4 },
     toggleText: { color: theme.action, fontWeight: "600", fontSize: 14 },
     colorRow: { flexDirection: "row", alignItems: "center", gap: 10 },
+    // Row-reverse: read first, and drawn on the right.
+    columns: { flexDirection: "row-reverse", alignItems: "flex-start", gap: 24 },
+    main: { flex: 1, minWidth: 0 },
+    side: { position: "sticky", top: 0, width: PHONE.width + 30 } as unknown as ViewStyle,
     swatch: {
+      overflow: "hidden",
       width: 44,
       height: 44,
       borderRadius: 12,
