@@ -83,3 +83,9 @@ La proyección de catálogo publicado se creó fuera del repo desde el `.env.loc
 ## Revisión posterior del esquema vivo — 17 de noviembre de 2026, 11:27 UTC
 
 La lista de migraciones del proyecto `Agestyles-Catalogo` confirma 80 aplicadas, con última `20261116061921_merchant_order_line_fulfillment`. La migración de origen `20261116120000_merchant_product_media.sql` no está aplicada. Su SQL agrega funciones autenticadas para adjuntar, quitar y seleccionar imágenes de productos merchant en borrador; no modifica el conjunto de productos históricos ni exporta objetos de Storage. Por tanto no debe tratarse como requisito del importador de catálogo. No se aplicó, no se alteró el checkout fuente y la carpeta fuente ya tenía cambios no relacionados sin seguimiento.
+
+## Portadas de prendas importadas (AG-298)
+
+En la revisión de las fotos de cada referencia, dar prioridad a una imagen donde se vea la prenda puesta en un modelo, siempre que corresponda a la misma prenda, diseño y color. Preferir un encuadre que muestre bien la prenda. Para un pantalón elegir la foto donde se ve completo. Si no hay una coincidencia segura, conservar la portada original. En la proyección de medios marcar solo esa imagen como `is_primary`. Conservar la galería completa y su orden.
+
+Para productos ya creados, comprobar el vendedor, la referencia, la portada anterior y la pertenencia de la foto a la galería. Usar `updateProductsWorkflow` de Medusa 2.22.3 con `id` y `thumbnail` tras una copia y un ensayo aislado. Verificar de nuevo las galerías y las tarjetas de la tienda pública.
