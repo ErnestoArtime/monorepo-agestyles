@@ -10,7 +10,7 @@ function validateAddress(
 ): AddressErrors {
   return {
     ...(!address.firstName.trim() && { firstName: "Escribe el nombre." }),
-    ...(!address.lastName.trim() && { lastName: "Escribe el apellido." }),
+    ...(!address.lastName.trim() && { lastName: "Escribe los apellidos." }),
     ...(!address.address.trim() && { address: "Escribe la calle y el número o entrecalles." }),
     ...(!isMunicipality(address.city) && { city: "Selecciona un municipio de La Habana." }),
     ...(!address.phone.trim()

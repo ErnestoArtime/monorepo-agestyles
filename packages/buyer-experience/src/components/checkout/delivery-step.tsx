@@ -1,7 +1,7 @@
 import { AddressForm, DeliveryFieldError } from "./address-form";
 import type { GeoPoint } from "@agestyles/api-client/delivery";
 import { findMunicipality } from "@agestyles/api-client/havana";
-import { AppSwitch, PillGroup } from "@agestyles/ui-native";
+import { AppSwitch, PillGroup, SkeletonBlock } from "@agestyles/ui-native";
 import type { Receive } from "../../lib/pickup";
 import { Icon } from "@agestyles/icons";
 import type { deliveryErrors, DeliveryField } from "../../lib/delivery-validation";
@@ -54,6 +54,8 @@ interface DeliveryStepProps {
   onSaveAddressChange?: (value: boolean) => void;
   /** How each store of the cart gives its order, and the ways it offers. */
   stores: ReceivingStore[];
+  /** Still asking which ways they offer: its place is kept, so the form does not jump. */
+  askingWays?: boolean;
   onReceiveChange: (storeId: string, value: Receive) => void;
   /** For the store or whoever delivers (AG-255). */
   note: string;
@@ -81,6 +83,7 @@ export function DeliveryStep({
   saveAddress,
   onSaveAddressChange,
   stores,
+  askingWays = false,
   onReceiveChange,
   note,
   onNoteChange,
@@ -211,7 +214,23 @@ export function DeliveryStep({
             style={[styles.section, wide && styles.sectionWide]}
             onLayout={(event) => setWidth(event.nativeEvent.layout.width)}
           >
-            {only && only.choices.length > 1 ? (
+            {askingWays ? (
+              <View accessibilityLabel="Consultando cómo entrega la tienda">
+                <Text
+                  style={[styles.sectionTitle, wide && styles.titleWide, { color: colors.text }]}
+                >
+                  ¿Cómo lo quieres recibir?
+                </Text>
+                <View style={styles.receive}>
+                  <View style={styles.flex}>
+                    <SkeletonBlock height={76} />
+                  </View>
+                  <View style={styles.flex}>
+                    <SkeletonBlock height={76} />
+                  </View>
+                </View>
+              </View>
+            ) : only && only.choices.length > 1 ? (
               <>
                 <Text
                   style={[styles.sectionTitle, wide && styles.titleWide, { color: colors.text }]}
@@ -285,6 +304,7 @@ export function DeliveryStep({
               Información de contacto
             </Text>
 
+            <Text style={[styles.fieldLabel, { color: colors.icon }]}>Correo electrónico</Text>
             <TextInput
               ref={(node) => {
                 inputs.current.email = node;
@@ -302,7 +322,7 @@ export function DeliveryStep({
                   backgroundColor: colors.surfaceMuted,
                 },
               ]}
-              placeholder="Correo electrónico"
+              placeholder="nombre@ejemplo.com"
               placeholderTextColor={colors.icon}
               value={email}
               onChangeText={onEmailChange}
@@ -310,6 +330,11 @@ export function DeliveryStep({
               keyboardType="email-address"
               autoCapitalize="none"
               returnKeyType="next"
+              onSubmitEditing={() => {
+                const name = inputs.current["shipping-firstName"];
+                if (name) name.focus();
+                else onNext();
+              }}
             />
             {shown && validation.emailError ? (
               <DeliveryFieldError
@@ -407,6 +432,7 @@ export function DeliveryStep({
                 onAddressChange={(value) => onShippingAddressChange("address", value)}
                 onCityChange={(value) => onShippingAddressChange("city", value)}
                 onPhoneChange={(value) => onShippingAddressChange("phone", value)}
+                onSubmit={onNext}
                 wide={wide}
               />
             ) : null}
@@ -477,6 +503,8 @@ export function DeliveryStep({
 }
 
 const styles = StyleSheet.create({
+  flex: { flex: 1 },
+  fieldLabel: { fontSize: 13, marginBottom: 6 },
   receive: { flexDirection: "row", gap: 10, marginBottom: 24 },
   way: { flex: 1, minHeight: 76, borderWidth: 1.5, borderRadius: 14, padding: 12, gap: 6 },
   eachStore: { gap: 14, marginBottom: 24 },

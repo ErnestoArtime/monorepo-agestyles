@@ -40,7 +40,7 @@ html,body,#map{height:100%;margin:0;background:${bg};font-family:system-ui,sans-
 #list li{padding:9px 10px;border-radius:8px;font-size:14px;line-height:1.3;cursor:pointer}
 #list li small{display:block;opacity:.7;font-size:12px}
 #list li:hover,#list li[aria-selected=true]{background:#1f6f4333}
-#msg{position:absolute;z-index:1000;bottom:22px;left:50%;transform:translateX(-50%);width:max-content;max-width:80%;padding:7px 12px;border-radius:10px;text-align:center;font-size:13px;color:${fg};background:${bg};box-shadow:0 2px 8px #0004}
+#msg{position:absolute;z-index:1000;bottom:22px;left:8px;right:58px;margin:0 auto;width:fit-content;padding:7px 12px;border-radius:10px;text-align:center;font-size:13px;color:${fg};background:${bg};box-shadow:0 2px 8px #0004}
 #msg:empty,#center[hidden],#aim[hidden]{display:none}
 #msg,#aim{pointer-events:none}
 #center,#aim{position:absolute;z-index:999;left:50%;transform:translateX(-50%)}
@@ -52,7 +52,7 @@ html,body,#map{height:100%;margin:0;background:${bg};font-family:system-ui,sans-
 </style></head><body>
 <div id="bar" ${showSearch ? "" : "hidden"}><input id="q" placeholder="Buscar una dirección en La Habana" aria-label="Buscar una dirección" autocomplete="off" role="combobox" aria-controls="list" aria-expanded="false"><button id="go">Buscar</button></div>
 <ul id="list" role="listbox" aria-label="Direcciones encontradas"></ul>
-<div id="map"></div><span id="aim" hidden></span><button id="center" hidden>Colocar pin aquí</button><div id="msg">${initial ? "" : "Toca el mapa o muévelo para elegir el punto."}</div>
+<div id="map"></div><span id="aim" hidden></span><button id="center" hidden>Colocar pin aquí</button><div id="msg">${initial ? "" : "Marca el punto en el mapa o mueve el mapa hasta él."}</div>
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script>
 var hasStart=${initial ? "true" : "false"};
@@ -142,10 +142,10 @@ function photon(t){var n=++seq;
 function search(){var t=q.value.trim();if(!t)return;clearTimeout(timer);seq++;msg.textContent="Buscando…";
  fetch("https://nominatim.openstreetmap.org/search?format=json&limit=5&countrycodes=cu&bounded=1&viewbox=-82.65,23.25,-82.0,22.9&q="+encodeURIComponent(t),{headers:{"Accept-Language":"es"}})
  .then(function(r){return r.json()}).then(function(found){
-  if(!found.length){show([]);msg.textContent="No se encontró esa dirección. Toca el mapa o muévelo para elegir el punto.";return}
+  if(!found.length){show([]);msg.textContent="No se encontró esa dirección. Marca el punto en el mapa o mueve el mapa hasta él.";return}
   var opts=found.map(function(f){var parts=f.display_name.split(", ");return{title:parts.slice(0,2).join(", "),detail:parts.slice(2,4).join(", "),lat:parseFloat(f.lat),lng:parseFloat(f.lon)}});
   if(opts.length===1){items=opts;pick(0)}else{show(opts);msg.textContent="Elige una de las direcciones."}})
- .catch(function(){msg.textContent="No se pudo buscar. Toca el mapa o muévelo para elegir el punto."});}
+ .catch(function(){msg.textContent="No se pudo buscar. Marca el punto en el mapa o mueve el mapa hasta él."});}
 q.addEventListener("input",function(){clearTimeout(timer);var t=q.value.trim();if(t.length<3){show([]);return}timer=setTimeout(function(){photon(t)},350)});
 q.addEventListener("keydown",function(e){
  if(e.key==="ArrowDown"||e.key==="ArrowUp"){if(!items.length)return;e.preventDefault();active=(active+(e.key==="ArrowDown"?1:-1)+items.length)%items.length;

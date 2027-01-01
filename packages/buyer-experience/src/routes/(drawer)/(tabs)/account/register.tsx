@@ -53,7 +53,7 @@ export default function RegisterScreen() {
       password.length < 8
     ) {
       setError(
-        "Ingresa tu nombre, un correo electrónico válido y una contraseña de al menos 8 caracteres.",
+        "Escribe tu nombre, un correo electrónico válido y una contraseña de al menos 8 caracteres.",
       );
       return;
     }
@@ -113,7 +113,7 @@ export default function RegisterScreen() {
               <View style={isWideWeb && styles.nameColumn}>
                 <FormField
                   ref={lastNameField}
-                  label="Apellido"
+                  label="Apellidos"
                   value={lastName}
                   onChangeText={setLastName}
                   autoComplete="family-name"

@@ -43,7 +43,7 @@ export default function LoginScreen() {
   const handleLogin = async () => {
     const normalizedEmail = email.trim().toLowerCase();
     if (!validContactEmail(normalizedEmail) || !password) {
-      setError("Introduce tu correo electrónico y tu contraseña.");
+      setError("Escribe tu correo electrónico y tu contraseña.");
       return;
     }
 
@@ -107,7 +107,7 @@ export default function LoginScreen() {
               label="Contraseña"
               value={password}
               onChangeText={setPassword}
-              placeholder="Introduce tu contraseña"
+              placeholder="Escribe tu contraseña"
               secureTextEntry
               autoCapitalize="none"
               autoComplete="current-password"
