@@ -38,6 +38,8 @@ export default function BusinessTabs() {
   if (ready && !seller) return <Redirect href={(admin ? "/admin" : "/entrada") as Href} />;
   return (
     <Tabs
+      // In a browser «Atrás» returns to the section before, not always to Resumen (AG-304).
+      backBehavior={Platform.OS === "web" ? "fullHistory" : undefined}
       screenOptions={({ route }) => ({
         // Browsers draw their own top bar; Android Chrome's safe-area inset doubled the header.
         ...(Platform.OS === "web" ? { headerStatusBarHeight: 0 } : {}),

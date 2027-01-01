@@ -190,6 +190,14 @@ export function sizeChoices(
   );
 }
 
+const isSizeAxis = (title: string) => /^(tallas?|sizes?)(\s|$)/i.test(title);
+/** «S / Blanco»: the size first, as in a new product, whatever the order of its options. */
+export const variantTitle = (options: Record<string, string>) =>
+  Object.entries(options)
+    .sort(([a], [b]) => Number(isSizeAxis(b)) - Number(isSizeAxis(a)))
+    .map(([, value]) => value)
+    .join(" / ");
+
 /** One row per available size. Keep the product's axis order even when size is picked last. */
 export function selectedSizeVariants(
   axes: VariantAxis[],
@@ -208,7 +216,7 @@ export function selectedSizeVariants(
       );
       const sku = skus[value]?.trim();
       return {
-        title: Object.values(options).join(" / "),
+        title: variantTitle(options),
         options,
         ...(sizeListId ? { sizeListId } : {}),
         ...(sku ? { sku } : {}),

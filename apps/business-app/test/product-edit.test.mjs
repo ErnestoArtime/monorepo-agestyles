@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
+  addedProblem,
   costProblem,
   costRows,
   hasEdits,
@@ -97,6 +98,21 @@ test("the size list identifies the batch without changing the product option nam
   assert.deepEqual(productEditBody(item, edit({ added: [{ ...row, sizeListId: "shirt" }] })), {
     variants: { size_list_id: "shirt", add: [row] },
   });
+});
+
+test("a new variant takes its price and first units in the same request", () => {
+  const added = [
+    { title: "L", options: { Talla: "L" }, sizeListId: "list", price: "12,50", stock: "3" },
+    { title: "XL", options: { Talla: "XL" }, sizeListId: "list", price: "", stock: "" },
+  ];
+  assert.equal(addedProblem(added), null);
+  assert.deepEqual(productEditBody(item, edit({ added })).variants.add, [
+    { title: "L", options: { Talla: "L" }, price: 12.5, stock: 3 },
+    { title: "XL", options: { Talla: "XL" } },
+  ]);
+  assert.match(addedProblem([{ title: "L", stock: "3" }]), /precio de «L»/);
+  assert.match(addedProblem([{ title: "L", price: "0" }]), /^L: escribe un precio/);
+  assert.match(addedProblem([{ title: "L", price: "5", stock: "1,5" }]), /^L: las existencias/);
 });
 
 test("another size travels as an option, not as a name", () => {

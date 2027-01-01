@@ -8,6 +8,7 @@ import { useBusiness } from "../context/business-context";
 import { useBusinessTheme } from "../hooks/use-business-theme";
 import { useNotice } from "../hooks/use-notice";
 import { money, serverMessage } from "../lib/admin";
+import { DateRangePicker } from "./date-range";
 import {
   reducedValue,
   saleLabel,
@@ -20,7 +21,7 @@ import {
 import { isDefaultVariant, type SellerVariant } from "../lib/product-edit";
 
 const ALL = "__all__";
-/** Lengths most sales have; any other is typed. */
+/** Lengths most sales have; any other is chosen in the calendar. */
 const DURATIONS = [3, 7, 15, 30];
 const inDays = (days: number) => havanaDay(new Date(Date.now() + days * 86_400_000));
 const emptyTiers = (): TierDraft[] => [{ units: "", value: "" }];
@@ -168,7 +169,10 @@ export function ProductDiscounts({
       <TextInput
         accessibilityLabel={label}
         value={text}
-        onChangeText={onChange}
+        onChangeText={(next) => {
+          setError("");
+          onChange(next);
+        }}
         editable={!saving}
         keyboardType={options.keyboard ?? "default"}
         placeholder={options.placeholder}
@@ -272,10 +276,17 @@ export function ProductDiscounts({
             </View>
             {otherDates ? (
               <>
-                {input("Empieza (año-mes-día, opcional)", startsOn, setStartsOn, {
-                  placeholder: "Hoy",
-                })}
-                {input("Último día (año-mes-día)", endsOn, setEndsOn, { placeholder: inDays(7) })}
+                <DateRangePicker
+                  value={{ from: startsOn, to: endsOn }}
+                  onChange={({ from, to }) => {
+                    setError("");
+                    setStartsOn(from);
+                    setEndsOn(to);
+                  }}
+                />
+                {startsOn ? null : (
+                  <Text style={styles.hint}>Sin fecha de inicio, la rebaja empieza hoy.</Text>
+                )}
               </>
             ) : null}
             <View style={styles.switchRow}>
@@ -344,19 +355,23 @@ export function ProductDiscounts({
                 );
               return (
                 <View key={index} style={styles.tier}>
-                  {input("Desde (unidades)", tier.units, (units) => change({ units }), {
-                    keyboard: "number-pad",
-                    placeholder: "10",
-                  })}
-                  {input(
-                    tierKind === "percent" ? "Rebaja (%)" : "Cada una (USD)",
-                    tier.value,
-                    (next) => change({ value: next }),
-                    {
-                      keyboard: "decimal-pad",
-                      placeholder: tierKind === "percent" ? "10" : "0,00",
-                    },
-                  )}
+                  <View style={styles.tierField}>
+                    {input("Desde (unidades)", tier.units, (units) => change({ units }), {
+                      keyboard: "number-pad",
+                      placeholder: "10",
+                    })}
+                  </View>
+                  <View style={styles.tierField}>
+                    {input(
+                      tierKind === "percent" ? "Rebaja (%)" : "Cada una (USD)",
+                      tier.value,
+                      (next) => change({ value: next }),
+                      {
+                        keyboard: "decimal-pad",
+                        placeholder: tierKind === "percent" ? "10" : "0,00",
+                      },
+                    )}
+                  </View>
                 </View>
               );
             })}
@@ -468,12 +483,13 @@ const createStyles = (theme: ReturnType<typeof useBusinessTheme>) =>
     text: { color: theme.text, fontSize: 14, lineHeight: 20 },
     hint: { color: theme.muted, fontSize: 13, lineHeight: 19 },
     error: { color: theme.error, fontSize: 14, lineHeight: 20 },
-    field: { flexGrow: 1, flexBasis: 130, gap: 6 },
+    field: { gap: 6 },
     label: { color: theme.text, fontSize: 14, fontWeight: "600" },
     input: theme.field,
     switchRow: { minHeight: 44, flexDirection: "row", alignItems: "center", gap: 12 },
     // Side by side, or one under the other with large text on a narrow phone.
     tier: { flexDirection: "row", flexWrap: "wrap", gap: 12 },
+    tierField: { flexGrow: 1, flexBasis: 130 },
     add: { minHeight: 44, flexDirection: "row", alignItems: "center", gap: 6 },
     link: { color: theme.action, fontSize: 14, fontWeight: "600" },
   });
