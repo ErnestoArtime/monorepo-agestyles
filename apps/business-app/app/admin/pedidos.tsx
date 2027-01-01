@@ -3,6 +3,7 @@ import { useLocalSearchParams, useRouter } from "expo-router";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import { AdminOrder } from "../../components/admin-order";
+import { AdminOrderBar } from "../../components/admin-order-bar";
 import { StoreFilter } from "../../components/admin-store-filter";
 import { DateRangePicker, NO_RANGE, type DateRange } from "../../components/date-range";
 import { ManagementPager } from "../../components/management-list";
@@ -17,6 +18,8 @@ import {
 } from "../../components/order-filters";
 import { useAdmin } from "../../context/admin-context";
 import { useBusinessTheme } from "../../hooks/use-business-theme";
+import { usePanelParam } from "../../hooks/use-panel-param";
+import { useResponsive } from "../../hooks/use-responsive";
 import { money, serverMessage, shortDate } from "../../lib/admin";
 import { downloadAdminCsv } from "../../lib/admin-csv";
 import type { BusinessOrder as Order } from "../../lib/order-details";
@@ -51,15 +54,15 @@ export default function AdminOrdersScreen() {
   const theme = useBusinessTheme();
   const { adminRequest, adminFile } = useAdmin();
   const router = useRouter();
-  const { pedido, tienda, buscar } = useLocalSearchParams<{
-    pedido?: string;
+  const panel = usePanelParam("pedido");
+  const { isWideWeb } = useResponsive();
+  const { tienda, buscar } = useLocalSearchParams<{
     tienda?: string;
     /** «Ver sus pedidos» of a person (AG-253). */
     buscar?: string;
   }>();
   const store = typeof tienda === "string" && /^sel_\w+$/.test(tienda) ? tienda : "";
-  const detailId =
-    typeof pedido === "string" && /^order_[a-z0-9_-]+$/i.test(pedido) ? pedido : null;
+  const detailId = /^order_[a-z0-9_-]+$/i.test(panel.id) ? panel.id : null;
   const [orders, setOrders] = useState<Order[]>([]);
   const [payments, setPayments] = useState<ManualPayment[]>([]);
   const [counts, setCounts] = useState<OrderCounts>({ stages: {}, payments: {} });
@@ -68,6 +71,7 @@ export default function AdminOrdersScreen() {
   const [filters, setFilters] = useState<OrderFilters>(NO_FILTERS);
   const [range, setRange] = useState<DateRange>(NO_RANGE);
   const [choosingDates, setChoosingDates] = useState(false);
+  const [showPayments, setShowPayments] = useState(false);
   const [text, setText] = useState("");
   const [loading, setLoading] = useState(true);
   const [exporting, setExporting] = useState(false);
@@ -143,7 +147,12 @@ export default function AdminOrdersScreen() {
     }
   }
 
-  const open = (id: string) => router.setParams({ pedido: id });
+  const open = panel.open;
+  const chooseDates = (on: boolean) => {
+    setChoosingDates(on);
+    setRange(NO_RANGE);
+    setOffset(0);
+  };
   return (
     <OperationList
       title="Pedidos"
@@ -154,7 +163,20 @@ export default function AdminOrdersScreen() {
       onRefresh={() => void load()}
     >
       {payments.length ? (
-        <Section title={`Pagos por verificar (${payments.length})`}>
+        <Section
+          title={`Pagos por verificar (${payments.length})`}
+          icon="creditCard"
+          // In a wide browser they are one line until asked for: the orders go first (AG-304).
+          disclosure={
+            isWideWeb
+              ? {
+                  detail: "Comprobantes que esperan tu decisión",
+                  expanded: showPayments,
+                  onToggle: () => setShowPayments(!showPayments),
+                }
+              : undefined
+          }
+        >
           {payments.map((payment) => (
             <Row
               key={payment.id}
@@ -177,30 +199,44 @@ export default function AdminOrdersScreen() {
         </Section>
       ) : null}
       <View style={styles.tools}>
-        <StoreFilter value={store} onChange={(id) => router.setParams({ tienda: id })} />
-        <OrderFilterBar
-          text={text}
-          onText={setText}
-          filters={filters}
-          counts={counts}
-          onChange={(next) => {
-            if (next.days) setChoosingDates(false);
-            change(next);
-          }}
-          onExport={() => void exportCsv()}
-          exporting={exporting}
-          placeholder="Número, comprador, tienda, artículo o referencia"
-        />
-        <Button
-          title={choosingDates ? "Quitar las fechas exactas" : "Elegir fechas exactas"}
-          variant="secondary"
-          onPress={() => {
-            setChoosingDates(!choosingDates);
-            setRange(NO_RANGE);
-            setOffset(0);
-          }}
-          style={styles.start}
-        />
+        {isWideWeb ? (
+          <AdminOrderBar
+            text={text}
+            onText={setText}
+            filters={filters}
+            counts={counts}
+            onChange={change}
+            exactDates={choosingDates}
+            onExactDates={(on) => on !== choosingDates && chooseDates(on)}
+            onExport={() => void exportCsv()}
+            exporting={exporting}
+          >
+            <StoreFilter value={store} onChange={(id) => router.setParams({ tienda: id })} />
+          </AdminOrderBar>
+        ) : (
+          <>
+            <StoreFilter value={store} onChange={(id) => router.setParams({ tienda: id })} />
+            <OrderFilterBar
+              text={text}
+              onText={setText}
+              filters={filters}
+              counts={counts}
+              onChange={(next) => {
+                if (next.days) setChoosingDates(false);
+                change(next);
+              }}
+              onExport={() => void exportCsv()}
+              exporting={exporting}
+              placeholder="Número, comprador, tienda, artículo o referencia"
+            />
+            <Button
+              title={choosingDates ? "Quitar las fechas exactas" : "Elegir fechas exactas"}
+              variant="secondary"
+              onPress={() => chooseDates(!choosingDates)}
+              style={styles.start}
+            />
+          </>
+        )}
         {choosingDates ? (
           <DateRangePicker
             value={range}
@@ -231,7 +267,7 @@ export default function AdminOrdersScreen() {
         <AdminOrder
           key={detailId}
           id={detailId}
-          onClose={() => router.setParams({ pedido: "" })}
+          onClose={() => void panel.close()}
           onChanged={() => void load()}
         />
       ) : null}
@@ -241,6 +277,6 @@ export default function AdminOrdersScreen() {
 
 const styles = StyleSheet.create({
   start: { alignSelf: "flex-start" },
-  tools: { marginTop: 14, gap: 10 },
+  tools: { marginVertical: 14, gap: 10 },
   text: { fontSize: 14, lineHeight: 20, paddingVertical: 10 },
 });

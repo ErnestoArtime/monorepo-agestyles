@@ -111,7 +111,7 @@ export default function StoreAnnouncementScreen() {
             onChange={setAudience}
             options={AUDIENCES}
           />
-          {audience === "one" ? <StoreFilter value={store} onChange={setStore} /> : null}
+          {audience === "one" ? <StoreFilter required value={store} onChange={setStore} /> : null}
           <Text style={styles.label}>Título</Text>
           <TextInput
             value={title}

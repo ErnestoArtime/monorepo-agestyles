@@ -14,14 +14,21 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Image, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import { Suggestions } from "../../components/admin-choices";
 import { StoreFilter } from "../../components/admin-store-filter";
-import { CategoryPicker, type CategoryNode } from "../../components/category-picker";
-import { ManagementPager, ManagementPanel } from "../../components/management-list";
+import { CategoryPicker, categoryPath, type CategoryNode } from "../../components/category-picker";
+import {
+  ManagementPager,
+  ManagementPanel,
+  ResponsiveManagementList,
+} from "../../components/management-list";
 import { OperationList, Row, Section } from "../../components/operation-list";
 import { ReasonSheet } from "../../components/reason-sheet";
 import { useAdmin } from "../../context/admin-context";
+import { useBackCloses } from "../../hooks/use-back-closes";
 import { useBusinessTheme } from "../../hooks/use-business-theme";
+import { usePanelParam } from "../../hooks/use-panel-param";
 import { useResponsive } from "../../hooks/use-responsive";
 import { money, serverMessage, shortDate } from "../../lib/admin";
+import { tellApart } from "../../lib/admin-categories";
 import { variantLabel } from "../../lib/variants";
 
 type State =
@@ -33,7 +40,15 @@ type Listed = {
   state: State;
   store: string | null;
   category: string | null;
+  category_id?: string | null;
   created_at: string;
+  /** Null without any offer; missing from a server of before. */
+  sale?: {
+    from: number | null;
+    to: number | null;
+    available: number | null;
+    skus: string[];
+  } | null;
 };
 type Brand = { id: string; name: string };
 type Product = {
@@ -74,14 +89,28 @@ const STATES: Record<State, { label: string; many: string; tone: BadgeTone }> = 
 const ORDER = Object.keys(STATES) as State[];
 const LIMIT = 20;
 
+const priceOf = ({ sale }: Listed) =>
+  !sale || sale.from === null
+    ? "Sin precio"
+    : `${sale.from === sale.to ? "" : "Desde "}${money(sale.from)}`;
+const stockOf = ({ sale }: Listed) => (sale?.available == null ? "—" : String(sale.available));
+const skuOf = ({ sale }: Listed) =>
+  !sale?.skus.length
+    ? "—"
+    : sale.skus.length === 1
+      ? sale.skus[0]
+      : `${sale.skus[0]} y ${sale.skus.length - 1} más`;
+
 /** Products of every store (AG-254): see, edit, take off sale with a reason and put back. */
 export default function AdminProductsScreen() {
   const theme = useBusinessTheme();
   const { adminRequest } = useAdmin();
   const router = useRouter();
-  const { tienda, producto } = useLocalSearchParams<{ tienda?: string; producto?: string }>();
+  const { isWideWeb } = useResponsive();
+  const panel = usePanelParam("producto");
+  const { tienda } = useLocalSearchParams<{ tienda?: string }>();
   const store = typeof tienda === "string" && /^sel_\w+$/.test(tienda) ? tienda : "";
-  const openId = typeof producto === "string" && /^prod_[\w-]+$/.test(producto) ? producto : null;
+  const openId = /^prod_[\w-]+$/.test(panel.id) ? panel.id : null;
   const [products, setProducts] = useState<Listed[]>([]);
   const [states, setStates] = useState<Partial<Record<State, number>>>({});
   const [categories, setCategories] = useState<CategoryNode[]>([]);
@@ -105,7 +134,7 @@ export default function AdminProductsScreen() {
   useEffect(() => setOffset(0), [store]);
   useEffect(() => {
     adminRequest<{ categories: CategoryNode[] }>("/admin/agestyles/codifiers/categories")
-      .then((data) => setCategories(data.categories ?? []))
+      .then((data) => setCategories(tellApart(data.categories ?? [])))
       .catch(() => undefined);
   }, [adminRequest]);
 
@@ -142,6 +171,10 @@ export default function AdminProductsScreen() {
     void load();
   }, [load]);
 
+  // With its branch: two categories can have the same name (AG-304).
+  const placeOf = (product: Listed) =>
+    categoryPath(categories, product.category_id) || product.category || "Sin categoría";
+
   return (
     <OperationList
       title="Productos"
@@ -152,21 +185,29 @@ export default function AdminProductsScreen() {
       onRefresh={() => void load()}
     >
       <View style={styles.tools}>
-        <SearchField value={text} onChangeText={setText} placeholder="Nombre o SKU" />
-        <StoreFilter value={store} onChange={(id) => router.setParams({ tienda: id })} />
-        <CategoryPicker
-          label="Categoría"
-          rootLabel="Todas las categorías"
-          categories={[
-            { id: "none", name: "Sin categoría", parent_category_id: null },
-            ...categories,
-          ]}
-          value={category}
-          onChange={(id) => {
-            setCategory(id);
-            setOffset(0);
-          }}
-        />
+        <View style={isWideWeb && styles.bar}>
+          <Tool wide={isWideWeb} label="Buscar" grow>
+            <SearchField value={text} onChangeText={setText} placeholder="Nombre o SKU" />
+          </Tool>
+          <Tool wide={isWideWeb} label="Tienda">
+            <StoreFilter value={store} onChange={(id) => router.setParams({ tienda: id })} />
+          </Tool>
+          <View style={isWideWeb && styles.category}>
+            <CategoryPicker
+              label="Categoría"
+              rootLabel="Todas las categorías"
+              categories={[
+                { id: "none", name: "Sin categoría", parent_category_id: null },
+                ...categories,
+              ]}
+              value={category}
+              onChange={(id) => {
+                setCategory(id);
+                setOffset(0);
+              }}
+            />
+          </View>
+        </View>
         <PillGroup<State | "all">
           accessibilityLabel="Estado del producto"
           value={state}
@@ -185,47 +226,89 @@ export default function AdminProductsScreen() {
           ]}
         />
       </View>
-      <Section title={`Productos (${count})`}>
-        {products.map((product) => (
-          <Pressable
-            key={product.id}
-            accessibilityRole="button"
-            accessibilityLabel={`${product.title}: abrir`}
-            onPress={() => router.setParams({ producto: product.id })}
-            style={({ pressed }) => [
-              styles.row,
-              { borderBottomColor: theme.border },
-              pressed && { backgroundColor: theme.quietSurface },
+      <Section title={`Productos (${count})`} plain>
+        {products.length ? (
+          <ResponsiveManagementList
+            caption="Productos del marketplace"
+            rows={products}
+            rowKey={(product) => product.id}
+            actionLabel={(product) => `${product.title}: abrir`}
+            onOpen={(product) => panel.open(product.id)}
+            columns={[
+              {
+                id: "name",
+                label: "Producto",
+                width: "31%",
+                render: (product) => (
+                  <View style={styles.cell}>
+                    <Thumb product={product} small />
+                    <span>
+                      {product.title}
+                      <span className="ag-cell-detail">{placeOf(product)}</span>
+                    </span>
+                  </View>
+                ),
+              },
+              {
+                id: "store",
+                label: "Tienda",
+                width: "14%",
+                render: (product) => product.store ?? "Sin tienda",
+              },
+              { id: "sku", label: "SKU", width: "14%", render: skuOf },
+              { id: "price", label: "Precio", width: "12%", render: priceOf },
+              { id: "stock", label: "Existencias", width: "9%", render: stockOf },
+              {
+                id: "state",
+                label: "Estado",
+                width: "11%",
+                render: (product) => <StateBadge state={product.state} />,
+              },
             ]}
-          >
-            <View style={[styles.thumb, { backgroundColor: theme.quietSurface }]}>
-              {product.thumbnail ? (
-                <Image
-                  source={{ uri: mediaVariant(product.thumbnail, 400) }}
-                  style={StyleSheet.absoluteFill}
-                  resizeMode="cover"
-                  accessibilityIgnoresInvertColors
-                />
-              ) : (
-                <Icon name="package" size={22} color={theme.muted} />
-              )}
-            </View>
-            <View style={styles.copy}>
-              <Text style={[styles.name, { color: theme.text }]}>{product.title}</Text>
-              <Text style={[styles.text, { color: theme.muted }]}>
-                {[product.store ?? "Sin tienda", product.category ?? "Sin categoría"].join(" · ")}
-              </Text>
-              <View style={styles.start}>
-                <StatusBadge
-                  label={STATES[product.state]?.label ?? "Otro estado"}
-                  tone={STATES[product.state]?.tone ?? "neutral"}
-                />
+            renderCompact={() => (
+              <View
+                style={[styles.list, { backgroundColor: theme.surface, borderColor: theme.border }]}
+              >
+                {products.map((product) => (
+                  <Pressable
+                    key={product.id}
+                    accessibilityRole="button"
+                    accessibilityLabel={`${product.title}: abrir`}
+                    onPress={() => panel.open(product.id)}
+                    style={({ pressed }) => [
+                      styles.row,
+                      { borderBottomColor: theme.border },
+                      pressed && { backgroundColor: theme.quietSurface },
+                    ]}
+                  >
+                    <Thumb product={product} />
+                    <View style={styles.copy}>
+                      <Text style={[styles.name, { color: theme.text }]}>{product.title}</Text>
+                      <Text style={[styles.text, { color: theme.muted }]}>
+                        {[product.store ?? "Sin tienda", placeOf(product)].join(" · ")}
+                      </Text>
+                      <Text style={[styles.text, { color: theme.text }]}>
+                        {[
+                          priceOf(product),
+                          product.sale?.available == null
+                            ? ""
+                            : `${product.sale.available} ${product.sale.available === 1 ? "disponible" : "disponibles"}`,
+                          product.sale?.skus.length ? `SKU ${skuOf(product)}` : "",
+                        ]
+                          .filter(Boolean)
+                          .join(" · ")}
+                      </Text>
+                      <View style={styles.start}>
+                        <StateBadge state={product.state} />
+                      </View>
+                    </View>
+                    <Icon name="chevronRight" size={20} color={theme.muted} />
+                  </Pressable>
+                ))}
               </View>
-            </View>
-            <Icon name="chevronRight" size={20} color={theme.muted} />
-          </Pressable>
-        ))}
-        {!products.length && !loading ? (
+            )}
+          />
+        ) : !loading ? (
           <Text style={[styles.text, styles.pad, { color: theme.muted }]}>
             No hay productos que coincidan.
           </Text>
@@ -243,7 +326,8 @@ export default function AdminProductsScreen() {
           key={openId}
           id={openId}
           categories={categories}
-          onClose={() => router.setParams({ producto: "" })}
+          onClose={panel.close}
+          onStore={(id) => void panel.close().then(() => router.setParams({ tienda: id }))}
           onChanged={() => void load()}
         />
       ) : null}
@@ -251,15 +335,69 @@ export default function AdminProductsScreen() {
   );
 }
 
+/** Beside each other in a wide browser, each with its name above like the category's. */
+function Tool({
+  wide,
+  label,
+  grow,
+  children,
+}: {
+  wide: boolean;
+  label: string;
+  grow?: boolean;
+  children: React.ReactNode;
+}) {
+  const theme = useBusinessTheme();
+  if (!wide) return <>{children}</>;
+  return (
+    <View style={[styles.tool, grow && styles.search]}>
+      <Text style={[styles.label, { color: theme.text }]}>{label}</Text>
+      {children}
+    </View>
+  );
+}
+
+function StateBadge({ state }: { state: State }) {
+  return (
+    <StatusBadge
+      label={STATES[state]?.label ?? "Otro estado"}
+      tone={STATES[state]?.tone ?? "neutral"}
+    />
+  );
+}
+
+function Thumb({ product, small }: { product: Listed; small?: boolean }) {
+  const theme = useBusinessTheme();
+  return (
+    <View
+      style={[styles.thumb, small && styles.thumbSmall, { backgroundColor: theme.quietSurface }]}
+    >
+      {product.thumbnail ? (
+        <Image
+          source={{ uri: mediaVariant(product.thumbnail, 400) }}
+          style={StyleSheet.absoluteFill}
+          resizeMode="cover"
+          accessibilityIgnoresInvertColors
+        />
+      ) : (
+        <Icon name="package" size={22} color={theme.muted} />
+      )}
+    </View>
+  );
+}
+
 function ProductPanel({
   id,
   categories,
   onClose,
+  onStore,
   onChanged,
 }: {
   id: string;
   categories: CategoryNode[];
-  onClose: () => void;
+  onClose: () => Promise<void>;
+  /** «Ver los productos de esta tienda». */
+  onStore: (id: string) => void;
   onChanged: () => void;
 }) {
   const theme = useBusinessTheme();
@@ -302,10 +440,12 @@ function ProductPanel({
   useEffect(() => {
     void load();
   }, [load]);
+  const back = useRef<() => void>(() => void onClose());
+  useBackCloses(() => back.current());
 
   if (!product)
     return (
-      <ManagementPanel wide={isWideWeb} fullScreen title="Producto" onClose={onClose}>
+      <ManagementPanel wide={isWideWeb} fullScreen title="Producto" onClose={() => void onClose()}>
         <Text style={[styles.text, styles.pad, { color: theme.muted }]}>
           {error || "Cargando el producto…"}
         </Text>
@@ -347,8 +487,9 @@ function ProductPanel({
         cancelLabel: "Seguir editando",
       }))
     )
-      onClose();
+      await onClose();
   }
+  back.current = () => (withdrawing ? setWithdrawing(false) : void close());
 
   async function save() {
     if (busy) return;
@@ -392,7 +533,9 @@ function ProductPanel({
         action === "withdraw"
           ? "Producto retirado de la venta."
           : status === "published"
-            ? "El producto vuelve a estar a la venta."
+            ? product?.withdrawn
+              ? "El producto vuelve a estar a la venta."
+              : "El producto ya está a la venta."
             : "Marca quitada: la tienda ya puede publicarlo.",
         "success",
       );
@@ -530,7 +673,7 @@ function ProductPanel({
             <Row
               title="Ver los productos de esta tienda"
               icon="store"
-              action={() => router.setParams({ producto: "", tienda: store.id })}
+              action={() => onStore(store.id)}
             />
           </Section>
         ))}
@@ -568,7 +711,7 @@ function ProductPanel({
               <Button
                 title="Decidir en Productos en revisión"
                 variant="secondary"
-                onPress={() => router.push("/admin/revision")}
+                onPress={() => void onClose().then(() => router.push("/admin/revision"))}
               />
             ) : null}
           </View>
@@ -608,6 +751,13 @@ function Field({ label, children }: { label: string; children: React.ReactNode }
 
 const styles = StyleSheet.create({
   tools: { gap: 10 },
+  bar: { flexDirection: "row", flexWrap: "wrap", alignItems: "flex-start", gap: 12 },
+  tool: { gap: 6 },
+  search: { flexGrow: 1, flexBasis: 220 },
+  category: { flexGrow: 1, flexBasis: 240 },
+  list: { borderWidth: 1, borderRadius: 14, overflow: "hidden" },
+  cell: { flexDirection: "row", alignItems: "center", gap: 10 },
+  thumbSmall: { width: 40, height: 40 },
   row: {
     minHeight: 76,
     paddingHorizontal: 14,
@@ -636,6 +786,6 @@ const styles = StyleSheet.create({
   photo: { width: 88, height: 88, borderRadius: 10 },
   field: { gap: 8 },
   label: { fontSize: 14, fontWeight: "600" },
-  description: { minHeight: 120, textAlignVertical: "top" },
+  description: { minHeight: 120, paddingVertical: 10, textAlignVertical: "top" },
   grow: { flex: 1 },
 });

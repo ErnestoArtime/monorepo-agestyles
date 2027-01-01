@@ -8,6 +8,7 @@ import {
 } from "@medusajs/framework/utils";
 import { describeWrite, LOG_AREAS, logLabel, type LogArea } from "./admin-log-rules";
 import { civilDate } from "./admin-period-rules";
+import { readPlanList } from "./plans";
 
 type Scope = Pick<MedusaContainer, "resolve">;
 type Row = Record<string, any>;
@@ -67,7 +68,19 @@ const NAMES = `
   union all select p.id, 'Pedido #' || o.display_id, o.id from agestyles_manual_payment p
     join "order" o on o.id = p.order_id where p.id = any(:ids)
   union all select c.id, p.title, p.id from product_change c
-    join product p on p.id = c.product_id where c.id = any(:ids)`;
+    join product p on p.id = c.product_id where c.id = any(:ids)
+  union all select m.id, s.name, s.id from seller_member m
+    join seller s on s.id = m.seller_id where m.id = any(:ids)
+  union all select r.id, coalesce(p.title, s.name), coalesce(p.id, s.id) from review r
+    left join product_product_review_review pl on pl.review_id = r.id
+    left join product p on p.id = pl.product_id
+    left join seller_seller_review_review sl on sl.review_id = r.id
+    left join seller s on s.id = sl.seller_id where r.id = any(:ids)
+  union all select c.id, s.name, s.id from agestyles_catalog_request c
+    join seller s on s.id = c.seller_id where c.id = any(:ids)
+  union all select c.id, c.name || ' (' || s.name || ')', null from agestyles_category_request c
+    join seller s on s.id = c.seller_id where c.id = any(:ids)
+  union all select id, name, null from agestyles_catalog_family where id = any(:ids)`;
 
 export async function listAdminLog(scope: Scope, raw: Record<string, unknown>) {
   const area = String(raw.area ?? "");
@@ -104,6 +117,14 @@ export async function listAdminLog(scope: Scope, raw: Record<string, unknown>) {
   ]);
   const ids = [...new Set(rows.flatMap(({ target_id: id }) => (id ? [id as string] : [])))];
   const { rows: named } = ids.length ? await db.raw(NAMES, { ids }) : { rows: [] as Row[] };
+  // The change is told even if the plans cannot be read.
+  const plans = new Map<string, string>(
+    rows.some(({ detail }) => detail?.plan)
+      ? (await readPlanList(scope).catch(() => [])).map(
+          ({ id, name }) => [id, name] as [string, string],
+        )
+      : [],
+  );
   const names = new Map(named.map((row) => [row.id as string, row]));
   const actors = new Map(people.map(({ id, name }) => [id as string, name as string]));
   return {
@@ -112,7 +133,7 @@ export async function listAdminLog(scope: Scope, raw: Record<string, unknown>) {
       at: row.created_at,
       by: actors.get(row.actor_id) ?? "Una cuenta que ya no existe",
       area: LOG_AREAS[row.area as LogArea] ?? LOG_AREAS.other,
-      label: logLabel(row.action, row.detail),
+      label: logLabel(row.action, row.detail, plans),
       target: names.get(row.target_id)?.name ?? null,
       opens: names.get(row.target_id)?.opens ?? null,
     })),

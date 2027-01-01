@@ -63,7 +63,8 @@ async function notifyMarketplace({ event, container }: SubscriberArgs<{ id: stri
     const { data: changes } = await query.graph({
       entity: "product_change",
       fields: ["id", "product_id"],
-      filters: { id },
+      // The event comes when the change is settled: one that applied itself leaves nothing to review.
+      filters: { id, status: "pending" },
     });
     const productId = (changes[0] as { product_id?: string } | undefined)?.product_id;
     if (!productId) return;

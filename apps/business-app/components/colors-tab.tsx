@@ -1,9 +1,11 @@
 import { AppSwitch, BottomSheet, Button, useDialog } from "@agestyles/ui-native";
 import { Icon } from "@agestyles/icons";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import { useAdmin } from "../context/admin-context";
 import { useBusinessTheme } from "../hooks/use-business-theme";
+import { useDiscard } from "../hooks/use-discard";
+import { useResponsive } from "../hooks/use-responsive";
 import {
   handleFrom,
   movedIds,
@@ -35,6 +37,9 @@ export function ColorsTab({
   const [name, setName] = useState("");
   const [chosen, setChosen] = useState<string | null>(null);
   const [used, setUsed] = useState<number | null>(null);
+  const discard = useDiscard();
+  const { isWideWeb } = useResponsive();
+  const renamed = useRef(false);
 
   async function run(work: () => Promise<unknown>, notice: string, failure: string, keep = false) {
     if (busy) return;
@@ -61,6 +66,7 @@ export function ColorsTab({
           <Button
             title="Preparar la lista de colores"
             loading={busy}
+            style={isWideWeb && styles.start}
             onPress={() =>
               void run(
                 () => adminRequest("/admin/agestyles/codifiers/colors", "POST", {}),
@@ -201,7 +207,11 @@ export function ColorsTab({
           </View>
         ))}
       </Section>
-      <BottomSheet visible={!!color} onClose={() => setChosen(null)} title={color?.name}>
+      <BottomSheet
+        visible={!!color}
+        onClose={() => void discard(renamed.current, () => setChosen(null))}
+        title={color?.name}
+      >
         {color ? (
           <>
             <Text style={[styles.text, { color: theme.muted }]}>
@@ -216,6 +226,7 @@ export function ColorsTab({
                 key={color.id}
                 name={color.name}
                 busy={busy}
+                written={renamed}
                 onSave={(next) =>
                   void run(
                     () => adminRequest(`${own}/values/${color.id}`, "POST", { name: next }),
@@ -271,6 +282,7 @@ const styles = StyleSheet.create({
   text: { fontSize: 14, lineHeight: 20 },
   add: { flexDirection: "row", alignItems: "center", gap: 8 },
   grow: { flex: 1 },
+  start: { alignSelf: "flex-start" },
   row: {
     flexDirection: "row",
     alignItems: "center",

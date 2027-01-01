@@ -1,4 +1,5 @@
 import { ChoiceEditor, Suggestions } from "./admin-choices";
+import { tellApart } from "../lib/admin-categories";
 import { chosen, emptyChoices, type Choices } from "../lib/admin-choices";
 import { activeValues, isGlobal, type Attribute } from "../lib/codifiers";
 import {
@@ -13,6 +14,7 @@ import { useCallback, useEffect, useMemo, useState, useRef } from "react";
 import { StyleSheet, Text, TextInput, View } from "react-native";
 import { useAdmin } from "../context/admin-context";
 import { useBusinessTheme } from "../hooks/use-business-theme";
+import { useDiscard } from "../hooks/use-discard";
 import { familyRemovalText, handleFrom } from "../lib/codifiers";
 import { CategoryPicker, categoryPath, type CategoryNode } from "./category-picker";
 import { Action, askRemoval, RenameField } from "./codifier-actions";
@@ -152,6 +154,15 @@ export function FamiliesTab({
   const [productCount, setProductCount] = useState(0);
   const [formError, setFormError] = useState("");
   const dialog = useDialog();
+  const discard = useDiscard();
+  const renamed = useRef(false);
+  /** The characteristics as the open window showed them at first. */
+  const started = useRef("");
+  const changed = () => JSON.stringify(drafts) !== started.current;
+  const startDrafts = (next: FieldDraft[]) => {
+    started.current = JSON.stringify(next);
+    setDrafts(next);
+  };
 
   const loadFamilies = useCallback(async () => {
     try {
@@ -195,13 +206,14 @@ export function FamiliesTab({
 
   const family = families.find((item) => item.id === selected) ?? null;
   const published = versions.find((version) => version.status === "published") ?? null;
+  const choices = useMemo(() => tellApart(categories), [categories]);
   const usedCategories = useMemo(
     () => new Set(families.map((item) => item.category_id)),
     [families],
   );
 
   function startEditing() {
-    setDrafts(published?.fields.length ? published.fields.map(draftFromField) : [emptyField()]);
+    startDrafts(published?.fields.length ? published.fields.map(draftFromField) : [emptyField()]);
     setFormError("");
     setEditing(true);
   }
@@ -446,7 +458,7 @@ export function FamiliesTab({
           onPress={() => {
             setCategoryId(null);
             setName("");
-            setDrafts([emptyField()]);
+            startDrafts([emptyField()]);
             setFormError("");
             setCreating(true);
           }}
@@ -457,7 +469,7 @@ export function FamiliesTab({
           <Row
             key={item.id}
             title={item.name}
-            detail={`${categoryPath(categories, item.category_id) || "Categoría"}${
+            detail={`${categoryPath(choices, item.category_id) || "Categoría"}${
               item.is_active ? "" : " · sin ofrecer"
             }`}
             action={() => void open(item)}
@@ -470,7 +482,9 @@ export function FamiliesTab({
 
       <BottomSheet
         visible={creating}
-        onClose={() => setCreating(false)}
+        onClose={() =>
+          void discard(!!categoryId || !!name.trim() || changed(), () => setCreating(false))
+        }
         title="Nueva familia"
         footer={
           <Button
@@ -484,7 +498,7 @@ export function FamiliesTab({
         {problem}
         <CategoryPicker
           label="Categoría"
-          categories={categories.filter((category) => !usedCategories.has(category.id))}
+          categories={choices.filter((category) => !usedCategories.has(category.id))}
           value={categoryId}
           onChange={setCategoryId}
         />
@@ -501,7 +515,7 @@ export function FamiliesTab({
 
       <BottomSheet
         visible={!!family}
-        onClose={() => setSelected(null)}
+        onClose={() => void discard(editing ? changed() : renamed.current, () => setSelected(null))}
         title={family?.name}
         footer={
           editing ? (
@@ -510,7 +524,7 @@ export function FamiliesTab({
                 title="Cancelar"
                 variant="secondary"
                 style={styles.grow}
-                onPress={() => setEditing(false)}
+                onPress={() => void discard(changed(), () => setEditing(false))}
               />
               <Button
                 title="Publicar"
@@ -559,6 +573,7 @@ export function FamiliesTab({
                     key={family.id}
                     name={family.name}
                     busy={busy}
+                    written={renamed}
                     onSave={(next) =>
                       void update(family, { name: next }, `Ahora se llama «${next}».`)
                     }

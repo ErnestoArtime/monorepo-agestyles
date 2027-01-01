@@ -179,7 +179,13 @@ async function load(req: Request) {
       ? [
           {
             id: item.id,
-            title: [item.title, item.variant_title].filter(Boolean).join(" · "),
+            // «Default» is the name of the only variant, which says nothing to anybody.
+            title: [
+              item.title,
+              /^default/i.test(item.variant_title ?? "") ? "" : item.variant_title,
+            ]
+              .filter(Boolean)
+              .join(" · "),
             location_id,
             remaining,
           },

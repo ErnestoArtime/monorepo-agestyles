@@ -1,10 +1,12 @@
 import { DirectorySuggestions } from "../../components/admin-choices";
 import { AdminNewStore } from "../../components/admin-new-store";
 import { AdminStoreActions } from "../../components/admin-store-actions";
+import { BackCloses } from "../../components/back-closes";
 import { inviteIssue, type DirectoryEntry } from "../../lib/admin-choices";
 import { StoreAvatar } from "../../components/store-avatar";
 import { ManagementPanel, ResponsiveManagementList } from "../../components/management-list";
 import { useNotice } from "../../hooks/use-notice";
+import { usePanelParam } from "../../hooks/use-panel-param";
 import { useResponsive } from "../../hooks/use-responsive";
 import { useLocalSearchParams, useRouter, type Href } from "expo-router";
 import { Button, Card, PillGroup, SearchField, StatusBadge, useDialog } from "@agestyles/ui-native";
@@ -43,6 +45,8 @@ type StoreMember = {
   role_id?: string | null;
   member?: { email?: string | null; first_name?: string | null; last_name?: string | null };
 };
+/** How to reach a store that publishes nothing yet: its WhatsApp and who owns it. */
+type Contact = { whatsapp: string | null; email: string | null };
 type Lifecycle = "reject" | "approve" | "suspend" | "unsuspend" | "terminate" | "unterminate";
 type RemovalCheck = { orders: number; offers: number; can_delete: boolean; reason: string | null };
 
@@ -100,8 +104,11 @@ export default function AdminStoresScreen() {
   const { adminRequest } = useAdmin();
   const router = useRouter();
   const dialog = useDialog();
-  const params = useLocalSearchParams<{ estado?: string; tienda?: string }>();
+  const params = useLocalSearchParams<{ estado?: string }>();
+  /** The open store goes in the address, as in Pedidos and Productos (AG-304). */
+  const panel = usePanelParam("tienda");
   const [stores, setStores] = useState<Store[]>([]);
+  const [contacts, setContacts] = useState<Record<string, Contact>>({});
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [notice, setNotice] = useNotice();
@@ -136,15 +143,16 @@ export default function AdminStoresScreen() {
     setLoading(true);
     setError("");
     try {
-      const [data, { rejected }] = await Promise.all([
+      const [data, { rejected, contacts }] = await Promise.all([
         adminRequest<{ sellers: Store[] }>(
           "/admin/sellers?limit=200&order=-created_at&fields=id,name,description,handle,logo,email,phone,status,status_reason,created_at",
         ),
         // Without it they only look like pending ones.
-        adminRequest<{ rejected: string[] }>("/admin/agestyles/stores").catch(() => ({
-          rejected: [] as string[],
-        })),
+        adminRequest<{ rejected: string[]; contacts?: Record<string, Contact> }>(
+          "/admin/agestyles/stores",
+        ).catch(() => ({ rejected: [] as string[], contacts: undefined })),
       ]);
+      setContacts(contacts ?? {});
       setStores(
         (data.sellers ?? []).map((store) =>
           store.status === "pending_approval" && rejected.includes(store.id)
@@ -193,20 +201,36 @@ export default function AdminStoresScreen() {
     }
   };
 
+  const leave = async (href?: string) => {
+    await panel.close();
+    if (href) router.push(href as Href);
+  };
+  const contactOf = (store: Store) =>
+    [
+      publicEmail(store.email) ?? contacts[store.id]?.email,
+      store.phone || contacts[store.id]?.whatsapp,
+    ]
+      .filter(Boolean)
+      .join(" · ") || "—";
+
   // Links from the summary and from a notice (AG-254): a state, or one store.
   useEffect(() => {
     if (FILTERS.some(({ value }) => value === params.estado)) setFilter(params.estado!);
   }, [params.estado]);
   const linked = useRef("");
   useEffect(() => {
-    const id = params.tienda;
-    if (!id) linked.current = "";
+    const { id } = panel;
+    if (!id) {
+      linked.current = "";
+      setOpen(null);
+      return;
+    }
     const store = stores.find((item) => item.id === id);
     if (!store || linked.current === id) return;
     linked.current = store.id;
     void openStore(store);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- opens once per link
-  }, [params.tienda, stores]);
+  }, [panel.id, stores]);
 
   const visible = useMemo(
     () =>
@@ -243,7 +267,7 @@ export default function AdminStoresScreen() {
       if (current.kind === "terminate" && current.store.status === "open") await change("suspend");
       await change(current.kind);
       setNotice(ACTION_COPY[current.kind].done);
-      setOpen(null);
+      void leave();
       await load();
     } catch (cause) {
       // Closing takes two steps: the list shows which one was reached.
@@ -281,7 +305,7 @@ export default function AdminStoresScreen() {
       });
       setNotice(`Tienda ${removal.store.name} eliminada.`);
       setRemoval(null);
-      setOpen(null);
+      void leave();
       await load();
     } catch (cause) {
       setError(serverMessage(cause, "No se pudo eliminar la tienda."));
@@ -432,7 +456,7 @@ export default function AdminStoresScreen() {
           rows={visible}
           rowKey={(store) => store.id}
           actionLabel={(store) => `Ver tienda ${store.name}`}
-          onOpen={(store) => void openStore(store)}
+          onOpen={(store) => panel.open(store.id)}
           columns={[
             {
               id: "name",
@@ -452,8 +476,7 @@ export default function AdminStoresScreen() {
               id: "contact",
               label: "Contacto",
               width: "29%",
-              render: (store) =>
-                [publicEmail(store.email), store.phone].filter(Boolean).join(" · ") || "—",
+              render: contactOf,
             },
             {
               id: "status",
@@ -485,7 +508,7 @@ export default function AdminStoresScreen() {
                 return (
                   <Card
                     key={store.id}
-                    onPress={() => void openStore(store)}
+                    onPress={() => panel.open(store.id)}
                     accessibilityLabel={`${store.name}, ${status.label}`}
                   >
                     <View style={[styles.cardTop, largeText && styles.cardTopStacked]}>
@@ -511,8 +534,13 @@ export default function AdminStoresScreen() {
         />
       ) : null}
 
+      {open ? (
+        <BackCloses
+          onBack={() => (action ? setAction(null) : removal ? setRemoval(null) : void leave())}
+        />
+      ) : null}
       {open && !action ? (
-        <ManagementPanel wide={isWideWeb} onClose={() => setOpen(null)} title={open.name}>
+        <ManagementPanel wide={isWideWeb} onClose={() => void leave()} title={open.name}>
           <View style={styles.sheet}>
             {error ? (
               <Text accessibilityRole="alert" style={[styles.muted, { color: theme.error }]}>
@@ -588,7 +616,7 @@ export default function AdminStoresScreen() {
               <AdminStoreActions
                 store={open}
                 summary={summary}
-                onLeave={() => setOpen(null)}
+                onLeave={leave}
                 onChanged={() => void openStore(open)}
                 onError={setError}
               />
@@ -597,22 +625,16 @@ export default function AdminStoresScreen() {
             <Button
               title="Nombre, logo y dirección"
               variant="secondary"
-              onPress={() => {
-                const target = open;
-                setOpen(null);
-                router.push(`/admin/tienda-perfil?id=${encodeURIComponent(target.id)}` as Href);
-              }}
+              onPress={() => void leave(`/admin/tienda-perfil?id=${encodeURIComponent(open.id)}`)}
             />
             <Button
               title="Editar información pública"
               variant="secondary"
-              onPress={() => {
-                const target = open;
-                setOpen(null);
-                router.push(
-                  `/admin/tienda-info?id=${encodeURIComponent(target.id)}&name=${encodeURIComponent(target.name)}` as Href,
-                );
-              }}
+              onPress={() =>
+                void leave(
+                  `/admin/tienda-info?id=${encodeURIComponent(open.id)}&name=${encodeURIComponent(open.name)}`,
+                )
+              }
             />
 
             <Text style={styles.heading}>Equipo</Text>
@@ -830,10 +852,8 @@ export default function AdminStoresScreen() {
                   title="Ver sus pedidos"
                   variant="secondary"
                   onPress={() => {
-                    const id = action.store.id;
                     setAction(null);
-                    setOpen(null);
-                    router.push(`/admin/pedidos?tienda=${id}` as Href);
+                    void leave(`/admin/pedidos?tienda=${action.store.id}`);
                   }}
                 />
               </>
@@ -853,7 +873,7 @@ export default function AdminStoresScreen() {
                 }
                 placeholderTextColor={theme.muted}
                 accessibilityLabel="Motivo, lo verá el equipo de la tienda"
-                style={styles.input}
+                style={[styles.input, styles.multiline]}
               />
             ) : null}
             <View style={styles.actions}>
@@ -901,4 +921,5 @@ const createStyles = (theme: ReturnType<typeof useBusinessTheme>) =>
     warning: { color: theme.warning, fontSize: 14, lineHeight: 20 },
     apart: { marginTop: 18, alignItems: "flex-start" },
     input: theme.field,
+    multiline: { minHeight: 88, paddingVertical: 10, textAlignVertical: "top" },
   });

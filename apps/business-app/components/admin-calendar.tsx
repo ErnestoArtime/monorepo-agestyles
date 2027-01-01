@@ -3,6 +3,7 @@ import { Pressable, Text, View } from "react-native";
 import { Button } from "@agestyles/ui-native";
 import { calendarMonth } from "../lib/admin-choices";
 import { useBusinessTheme } from "../hooks/use-business-theme";
+import { useResponsive } from "../hooks/use-responsive";
 
 const months = [
   "enero",
@@ -37,6 +38,7 @@ export function AdminCalendar({
   kind?: string;
 }) {
   const theme = useBusinessTheme();
+  const { isWideWeb } = useResponsive();
   const [open, setOpen] = useState(false);
   const [month, show] = useState((value || today).slice(0, 7));
   const { previous, next, days, offset } = calendarMonth(month);
@@ -45,7 +47,8 @@ export function AdminCalendar({
     setOpen(false);
   }
   return (
-    <View style={{ gap: 8 }}>
+    // A month is easier to read, and to hit, at its own size than as wide as the page.
+    <View style={[{ gap: 8 }, isWideWeb && { width: 320, maxWidth: "100%" }]}>
       <Button
         title={value ? dateLabel(value) : `Elegir fecha ${kind}`}
         variant="secondary"

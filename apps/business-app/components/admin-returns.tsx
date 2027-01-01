@@ -12,6 +12,8 @@ type Summary = {
   history: { id: string; quantity: number; reason?: string; status: string }[];
 };
 
+const units = (count: number) => `${count} ${count === 1 ? "unidad" : "unidades"}`;
+
 export function AdminReturns({ id, onReceived }: { id: string; onReceived: () => void }) {
   const { adminRequest } = useAdmin();
   const theme = useBusinessTheme();
@@ -65,7 +67,10 @@ export function AdminReturns({ id, onReceived }: { id: string; onReceived: () =>
         remaining: line.remaining,
         reason: reason.trim(),
       });
-      toast.show("Devolución recibida. Revisa el reembolso por separado.", "success");
+      toast.show(
+        "Devolución recibida. Si el pedido estaba cobrado, arriba verás cuánto hay que devolver.",
+        "success",
+      );
       select(undefined);
       reload((r) => r + 1);
       onReceived();
@@ -109,7 +114,7 @@ export function AdminReturns({ id, onReceived }: { id: string; onReceived: () =>
                     : h.status === "canceled"
                       ? "Cancelada"
                       : "En trámite"}{" "}
-                  · {h.quantity} uds. · {h.reason || "Sin motivo registrado"}
+                  · {units(h.quantity)} · {h.reason || "Sin motivo registrado"}
                 </Text>
               ))}
               <Text style={{ color: theme.muted }}>
@@ -122,7 +127,7 @@ export function AdminReturns({ id, onReceived }: { id: string; onReceived: () =>
                   key={l.id}
                   variant={l.id === line?.id ? "primary" : "secondary"}
                   disabled={busy}
-                  title={l.title + " · " + l.remaining + " disponibles"}
+                  title={l.title + " · " + units(l.remaining)}
                   onPress={() => {
                     select(l);
                     setReason("");
