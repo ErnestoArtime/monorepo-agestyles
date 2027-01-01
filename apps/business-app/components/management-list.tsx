@@ -1,10 +1,11 @@
 import { StatusBar } from "expo-status-bar";
 import { Icon } from "@agestyles/icons";
 import { BottomSheet, Button } from "@agestyles/ui-native";
-import { useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { useId, useState, type ReactNode } from "react";
 import { Modal, Platform, ScrollView, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useBusinessTheme } from "../hooks/use-business-theme";
+import { PanelLayer } from "./panel-layer";
 
 export type TableColumn<T> = {
   id: string;
@@ -209,12 +210,7 @@ export function ManagementPanel({
   children: ReactNode;
 }) {
   const theme = useBusinessTheme();
-  const dialog = useRef<HTMLDialogElement>(null);
   const titleId = useId();
-  useEffect(() => {
-    const element = dialog.current;
-    if (element && !element.open) element.showModal();
-  }, []);
 
   if (Platform.OS !== "web" && fullScreen) {
     return (
@@ -266,20 +262,22 @@ export function ManagementPanel({
   }
 
   return (
-    <dialog
-      ref={dialog}
-      className="ag-management-panel"
-      data-wide={wide}
-      data-fullscreen={fullScreen}
-      aria-labelledby={titleId}
-      onClose={onClose}
-    >
-      <style>{`
-        .ag-management-panel { box-sizing: border-box; border: 1px solid ${theme.border}; background: ${theme.surface}; color: ${theme.text}; font: 15px system-ui, sans-serif; padding: 0; overflow: auto; overscroll-behavior: contain; max-width: 100%; }
+    <PanelLayer onEscape={onClose}>
+      <div className="ag-management-backdrop" />
+      <dialog
+        open
+        tabIndex={-1}
+        className="ag-management-panel"
+        data-wide={wide}
+        data-fullscreen={fullScreen}
+        aria-labelledby={titleId}
+      >
+        <style>{`
+        .ag-management-panel { box-sizing: border-box; border: 1px solid ${theme.border}; background: ${theme.surface}; color: ${theme.text}; font: 15px system-ui, sans-serif; padding: 0; overflow: auto; overscroll-behavior: contain; max-width: 100%; z-index: 5000; outline: none; }
         .ag-management-panel[data-wide=true] { position: fixed; inset: 0 0 0 auto; margin: 0; width: min(520px, 100%); height: 100dvh; max-height: 100dvh; }
         .ag-management-panel[data-wide=false] { position: fixed; inset: auto 0 0; margin: 0 auto; width: min(640px, 100%); max-height: 90dvh; border-radius: 16px 16px 0 0; }
         .ag-management-panel[data-wide=false][data-fullscreen=true] { width: 100%; height: 100dvh; max-height: 100dvh; border-radius: 0; }
-        .ag-management-panel::backdrop { background: rgba(0,0,0,.46); overflow: hidden; overscroll-behavior: contain; }
+        .ag-management-backdrop { position: fixed; inset: 0; z-index: 5000; background: rgba(0,0,0,.46); }
         .ag-management-panel header { position: sticky; top: 0; z-index: 2; background: ${theme.surface}; display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 12px 18px; border-bottom: 1px solid ${theme.border}; }
         .ag-management-panel > footer { position: sticky; bottom: 0; z-index: 2; background: ${theme.surface}; padding: 12px 18px; border-top: 1px solid ${theme.border}; }
         .ag-management-panel h1 { font-size: 21px; margin: 0; overflow-wrap: anywhere; }
@@ -287,19 +285,20 @@ export function ManagementPanel({
         .ag-management-panel button.ag-dialog-close:focus-visible { outline: 2px solid ${theme.action}; outline-offset: 3px; border-radius: 4px; }
         .ag-management-panel button.ag-dialog-close:hover { background: ${theme.quietSurface}; border-radius: 8px; }
       `}</style>
-      <header>
-        <h1 id={titleId}>{title}</h1>
-        <button
-          type="button"
-          className="ag-dialog-close"
-          aria-label="Cerrar panel"
-          onClick={() => dialog.current?.close()}
-        >
-          <Icon name="close" color={theme.text} size={20} />
-        </button>
-      </header>
-      {children}
-      {footer ? <footer>{footer}</footer> : null}
-    </dialog>
+        <header>
+          <h1 id={titleId}>{title}</h1>
+          <button
+            type="button"
+            className="ag-dialog-close"
+            aria-label="Cerrar panel"
+            onClick={onClose}
+          >
+            <Icon name="close" color={theme.text} size={20} />
+          </button>
+        </header>
+        {children}
+        {footer ? <footer>{footer}</footer> : null}
+      </dialog>
+    </PanelLayer>
   );
 }

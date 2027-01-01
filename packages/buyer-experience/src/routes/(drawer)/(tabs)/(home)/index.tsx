@@ -67,6 +67,8 @@ const GENDER = "Género";
 const GENDERS = ["Mujer", "Hombre", "Unisex", "Niños"];
 /** On a slow connection the products are shown without waiting any longer for the banners. */
 const HOME_PATIENCE_MS = 1500;
+/** The rest of the filters when the category changes: in a browser the list is a new page. */
+let changingCategory: { to: string; filters: CatalogFilters } | null = null;
 
 export default function HomeScreen() {
   const help = useShoppingHelp();
@@ -107,7 +109,6 @@ export default function HomeScreen() {
   const [filters, setFilters] = useState<CatalogFilters>(EMPTY_FILTERS);
   const [filtersOpen, setFiltersOpen] = useState(false);
   const tree = useTopCategories();
-  const changingCategory = useRef<string | null>(null);
   // Product opened in the bottom sheet (reference POS behaviour).
   const [sheetProductId, setSheetProductId] = useState<string | null>(null);
   // Home banners and «Destacados», managed from Negocio's administration.
@@ -163,6 +164,11 @@ export default function HomeScreen() {
       labels.set(menuFilter.ids[0], menuFilter.label);
     return Array.from(labels, ([value, label]) => ({ value, label }));
   }, [categoryOptions, categoryList, menuFilter]);
+  // A browser adds a step for «Atrás»; the app stays on its screen, which has its own way back.
+  const openList = (target: { filtro: string; nombre?: string; ids?: string; tienda?: string }) =>
+    Platform.OS === "web"
+      ? router.push(buyerHref({ pathname: "/(drawer)/(tabs)/(home)", params: target }))
+      : router.setParams(target);
   const changeFilters = (next: CatalogFilters) => {
     if (
       next.category === selectedCategory ||
@@ -177,9 +183,10 @@ export default function HomeScreen() {
     const ids = target
       ? (categoryList.find((c) => c.id === target.value)?.ids ?? [target.value]).join(",")
       : undefined;
-    changingCategory.current = ids ?? "todos";
-    setFilters({ ...next, category: null, color: null, size: null, brand: null, specs: {} });
-    router.setParams({ filtro: target ? "categoria" : "todos", nombre: target?.label, ids });
+    const kept = { ...next, category: null, color: null, size: null, brand: null, specs: {} };
+    changingCategory = { to: ids ?? "todos", filters: kept };
+    if (Platform.OS !== "web") setFilters(kept);
+    openList({ filtro: target ? "categoria" : "todos", nombre: target?.label, ids });
   };
   const setSelectedCategory = (category: string | null) =>
     changeFilters({ ...filters, category, color: null, size: null, brand: null, specs: {} });
@@ -224,8 +231,10 @@ export default function HomeScreen() {
   );
 
   useEffect(() => {
-    if (changingCategory.current && changingCategory.current === (params.ids ?? params.filtro)) {
-      changingCategory.current = null;
+    const change = changingCategory;
+    changingCategory = null;
+    if (change && change.to === (params.ids ?? params.filtro)) {
+      setFilters(change.filters);
       return;
     }
     // Opening a page from the menu starts from a clean list.
@@ -531,9 +540,9 @@ export default function HomeScreen() {
 
   const openBanner = (banner: HomeBanner) =>
     openBannerLink(banner, {
-      category: (id, name) => router.setParams({ filtro: "categoria", ids: id, nombre: name }),
+      category: (id, name) => openList({ filtro: "categoria", ids: id, nombre: name }),
       product: (id) => setSheetProductId(id),
-      seller: (id, name) => router.setParams({ filtro: "tienda", tienda: id, nombre: name }),
+      seller: (id, name) => openList({ filtro: "tienda", tienda: id, nombre: name }),
     });
 
   if (regionLoading) {
@@ -870,7 +879,7 @@ export default function HomeScreen() {
                       </Text>
                       <TouchableOpacity
                         accessibilityRole="button"
-                        onPress={() => router.setParams({ filtro: "todos" })}
+                        onPress={() => openList({ filtro: "todos" })}
                         style={styles.heroButton}
                       >
                         <Text style={styles.heroLink}>

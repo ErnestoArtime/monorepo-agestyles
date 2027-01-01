@@ -15,10 +15,19 @@ const NOT_REMEMBERED = " La próxima vez que abras la app tendrás que volver a 
 
 /** «Mi cuenta» of who works in the store (AG-257): name, password and the other devices. */
 export default function MyAccountScreen() {
+  const { ready, seller, member } = useBusiness();
+  if (!ready) return null;
+  if (!seller || !member) return <Redirect href={"/entrada" as Href} />;
+  // Mounted with the person already known: on a reload the fields were left empty, and saving
+  // only the name erased the surnames (AG-301).
+  return <MyAccount key={member.member?.id} />;
+}
+
+function MyAccount() {
   const theme = useBusinessTheme();
   const styles = createStyles(theme);
   const router = useRouter();
-  const { ready, seller, member, saveName, closeOthers, logout } = useBusiness();
+  const { member, saveName, closeOthers, logout } = useBusiness();
   const { confirmLeaving } = useSalesQueue();
   const person = member?.member;
   const [first, setFirst] = useState(person?.first_name ?? "");
@@ -29,8 +38,6 @@ export default function MyAccountScreen() {
   const [busy, setBusy] = useState<"" | "name" | "password" | "sessions">("");
   const [error, setError] = useState<{ of: string; text: string } | null>(null);
   const [notice, setNotice] = useNotice();
-  if (!ready) return null;
-  if (!seller || !member) return <Redirect href={"/entrada" as Href} />;
 
   const dirty =
     first.trim() !== (person?.first_name ?? "") || last.trim() !== (person?.last_name ?? "");

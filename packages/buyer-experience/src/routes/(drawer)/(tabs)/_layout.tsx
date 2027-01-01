@@ -29,6 +29,9 @@ export default function TabLayout() {
 
   const tabs = (
     <Tabs
+      // In a browser each page visited is a step of «Atrás»; without this, opening «Tiendas» took
+      // the place of the home page and going back left the site (AG-301).
+      backBehavior={Platform.OS === "web" ? "fullHistory" : "firstRoute"}
       screenOptions={{
         // Wide browsers: a page heading under the website top bar, not a second app bar.
         ...webPageHeaderOption(isWideWeb),
