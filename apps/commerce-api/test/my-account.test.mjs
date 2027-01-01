@@ -3,8 +3,10 @@ import { test } from "node:test";
 import { ContainerRegistrationKeys, Modules } from "@medusajs/framework/utils";
 import "./fixtures/relative-ts.mjs";
 
-const { changeBuyerPassword, changePassword, closeOtherSessions, parseName } = await import("../src/lib/my-account.ts");
-const { endedBuyerSession, openSessionGate, sessionEnded } = await import("../src/lib/business-sessions.ts");
+const { changeBuyerPassword, changePassword, closeOtherSessions, parseName } =
+  await import("../src/lib/my-account.ts");
+const { endedBuyerSession, openSessionGate, sessionEnded } =
+  await import("../src/lib/business-sessions.ts");
 
 function fixture({ metadata = { member_id: "mem_1", user_id: "user_1" }, admin = true } = {}) {
   const cache = new Map();
@@ -38,7 +40,9 @@ function fixture({ metadata = { member_id: "mem_1", user_id: "user_1" }, admin =
     },
     agestylesNotifications: {
       activeDevices: async ({ actor_id }) =>
-        ["mem_1", "cus_1"].includes(actor_id) ? [{ id: "adevice_here" }, { id: "adevice_lost" }] : [],
+        ["mem_1", "cus_1"].includes(actor_id)
+          ? [{ id: "adevice_here" }, { id: "adevice_lost" }]
+          : [],
       revokeDevice: async (id) => void state.silenced.push(id),
     },
     user: { listUsers: async () => (admin ? [{ id: "user_1" }] : []) },

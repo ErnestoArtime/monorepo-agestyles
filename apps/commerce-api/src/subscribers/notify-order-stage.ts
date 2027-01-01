@@ -1,10 +1,6 @@
 import type { SubscriberArgs, SubscriberConfig } from "@medusajs/framework";
 import type { EventCode } from "@agestyles/notifications";
-import {
-  AGESTYLES_EVENTS,
-  notifyCustomer,
-  withNotificationRetries,
-} from "../lib/notifications";
+import { AGESTYLES_EVENTS, notifyCustomer, withNotificationRetries } from "../lib/notifications";
 import { orderNotice } from "../lib/order-notice";
 import { customerTracking } from "../lib/order-tracking";
 

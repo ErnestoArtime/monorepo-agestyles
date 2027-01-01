@@ -105,12 +105,8 @@ type Confirmed = Awaited<ReturnType<typeof confirmed>>;
 
 /** Same as with the remembered devices: a login with a second step must take it again. */
 const needsSecondStep = async (auth: AuthModule, identityId: string) =>
-  (
-    await auth.listAuthMfa(
-      { auth_identity_id: identityId, status: "enabled" },
-      { select: ["id"] },
-    )
-  ).length > 0;
+  (await auth.listAuthMfa({ auth_identity_id: identityId, status: "enabled" }, { select: ["id"] }))
+    .length > 0;
 
 /**
  * Ends every session of this login and opens new ones for the device that asked, for each part of
