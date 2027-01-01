@@ -10,7 +10,14 @@ import { Platform, Pressable, Share, StyleSheet, Text, TextInput, View } from "r
 import { OperationList, Section } from "../../components/operation-list";
 import { useAdmin } from "../../context/admin-context";
 import { useBusinessTheme } from "../../hooks/use-business-theme";
-import { adminError, inviteLink, personName, shortDate, STORE_ROLES } from "../../lib/admin";
+import {
+  adminError,
+  inviteLink,
+  personName,
+  SELLER_STATUS,
+  shortDate,
+  STORE_ROLES,
+} from "../../lib/admin";
 import { memberRoleLabel } from "../../lib/roles";
 import { UserDirectoryTable, type UserSort } from "../../components/admin-user-directory";
 
@@ -67,6 +74,12 @@ function accessLabel(person: Person) {
 
 function storeCount(person: Person) {
   return person.stores.length === 1 ? "1 tienda" : `${person.stores.length} tiendas`;
+}
+
+/** «Belleza · suspendida»: who joins one that is not open cannot work in it yet. */
+function storeLabel({ name, status }: Store) {
+  const state = status && status !== "open" ? SELLER_STATUS[status]?.label.toLowerCase() : "";
+  return state ? `${name} · ${state}` : name;
 }
 
 const LEGACY_ROLE: Record<string, string> = {
@@ -375,7 +388,7 @@ export default function AdminUsersScreen() {
               placeholder="Motivo"
               placeholderTextColor={theme.muted}
               accessibilityLabel="Motivo del bloqueo"
-              style={styles.input}
+              style={[styles.input, styles.multiline]}
             />
             <View style={styles.inline}>
               <Button title="Cancelar" variant="secondary" onPress={() => setBlocking(null)} />
@@ -559,7 +572,7 @@ export default function AdminUsersScreen() {
                 setAddStore(id);
                 setAddRole(null);
               }}
-              options={freeStores.map((store) => ({ value: store.id, label: store.name }))}
+              options={freeStores.map((store) => ({ value: store.id, label: storeLabel(store) }))}
             />
             {addStore ? (
               <>
@@ -968,6 +981,7 @@ const createStyles = (theme: ReturnType<typeof useBusinessTheme>) =>
     inline: { flexDirection: "row", alignItems: "center", gap: 10, flexWrap: "wrap" },
     flex: { flex: 1, minWidth: 160 },
     input: theme.field,
+    multiline: { minHeight: 88, paddingVertical: 10, textAlignVertical: "top" },
     row: {
       minHeight: 60,
       paddingHorizontal: 14,

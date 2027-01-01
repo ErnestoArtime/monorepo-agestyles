@@ -4,12 +4,13 @@ import { Icon } from "@agestyles/icons";
 import { AnimatedNumber, Button, Card, PillGroup, StatusBadge } from "@agestyles/ui-native";
 import { router } from "expo-router";
 import { useRef, useCallback, useEffect, useState } from "react";
-import { StyleSheet, Text, View } from "react-native";
+import { Pressable, StyleSheet, Text, View } from "react-native";
 import { DateRangePicker, NO_RANGE, type DateRange } from "../../components/date-range";
 import { OperationList, Row, Section } from "../../components/operation-list";
 import { useAdmin } from "../../context/admin-context";
 import { useBusinessTheme } from "../../hooks/use-business-theme";
-import { serverMessage, shortDate } from "../../lib/admin";
+import { useResponsive } from "../../hooks/use-responsive";
+import { money, serverMessage, shortDate } from "../../lib/admin";
 import { downloadAdminCsv } from "../../lib/admin-csv";
 import { overviewBars, type OverviewDay, type OverviewMetric } from "../../lib/admin-overview";
 import { pendingRows, type Pending } from "../../lib/admin-pending";
@@ -40,7 +41,7 @@ const PERIODS = [
   { value: "dates", label: "Elegir fechas" },
 ];
 const METRICS: { value: OverviewMetric; label: string }[] = [
-  { value: "ordered", label: "Pedido" },
+  { value: "ordered", label: "Importe pedido" },
   { value: "collected", label: "Cobrado" },
   { value: "orders", label: "Número de pedidos" },
 ];
@@ -60,13 +61,6 @@ const PRODUCT_STATUS: Record<string, string> = {
   rejected: "Rechazados",
 };
 
-const money = (value: number, code = "USD") =>
-  new Intl.NumberFormat("es-ES", {
-    style: "currency",
-    currency: code,
-    currencyDisplay: "code",
-  }).format(value);
-
 function trend(current: number, previous: number) {
   if (!previous) return current ? "Nada en el período anterior" : "Igual que el período anterior";
   const change = Math.round(((current - previous) / previous) * 100);
@@ -77,8 +71,8 @@ function trend(current: number, previous: number) {
 export default function OverviewScreen() {
   const theme = useBusinessTheme();
   const styles = createStyles(theme);
-  const { adminRequest } = useAdmin();
-  const { adminFile } = useAdmin();
+  const { isWideWeb } = useResponsive();
+  const { adminRequest, adminFile } = useAdmin();
   const [days, setDays] = useState("30");
   const [range, setRange] = useState<DateRange>(NO_RANGE);
   const [metric, setMetric] = useState<OverviewMetric>("ordered");
@@ -189,7 +183,7 @@ export default function OverviewScreen() {
             {codes.length ? (
               codes.map((code) => (
                 <View key={code} style={styles.revenue}>
-                  <Text style={styles.caption}>Pedido</Text>
+                  <Text style={styles.caption}>Importe pedido</Text>
                   <AnimatedNumber
                     value={data.revenue.current[code] ?? 0}
                     format={(value) => money(value, code)}
@@ -317,6 +311,7 @@ export default function OverviewScreen() {
                   icon="arrowDown"
                   variant="secondary"
                   disabled={exporting}
+                  style={isWideWeb && styles.start}
                   onPress={() => void exportCsv()}
                 />
               </View>
@@ -327,7 +322,16 @@ export default function OverviewScreen() {
             <Section title="Tiendas con más pedidos por importe">
               {data.top_stores.length ? (
                 data.top_stores.map((store, index) => (
-                  <View key={store.id} style={styles.row}>
+                  <Pressable
+                    key={store.id}
+                    accessibilityRole="button"
+                    accessibilityLabel={`${store.name}: ver la tienda`}
+                    onPress={() => router.push(`/admin/tiendas?tienda=${store.id}`)}
+                    style={({ pressed }) => [
+                      styles.row,
+                      pressed && { backgroundColor: theme.quietSurface },
+                    ]}
+                  >
                     <Text style={styles.rank}>{index + 1}</Text>
                     <View style={styles.flex}>
                       <Text style={styles.rowTitle}>{store.name}</Text>
@@ -342,7 +346,8 @@ export default function OverviewScreen() {
                       enabled={!error && currencies.length === 1}
                       style={styles.rowTitle}
                     />
-                  </View>
+                    <Icon name="chevronRight" size={20} color={theme.muted} />
+                  </Pressable>
                 ))
               ) : (
                 <Text style={[styles.hint, styles.pad]}>Aún no hay pedidos en este período.</Text>
@@ -405,6 +410,7 @@ const createStyles = (theme: ReturnType<typeof useBusinessTheme>) =>
     second: { marginTop: 8 },
     collected: { color: palette.white, fontSize: 22, fontWeight: "700" },
     evolution: { gap: 10 },
+    start: { alignSelf: "flex-start" },
     chart: { height: 120, flexDirection: "row", alignItems: "flex-end", gap: 2 },
     chartBar: { flex: 1, borderTopLeftRadius: 3, borderTopRightRadius: 3 },
     axis: { flexDirection: "row", justifyContent: "space-between" },

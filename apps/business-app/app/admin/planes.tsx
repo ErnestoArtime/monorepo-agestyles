@@ -111,7 +111,11 @@ const DAY = 86_400_000;
 const asText = (value: number | null | undefined) =>
   value === null || value === undefined ? "" : String(value);
 const money = (payment: Pick<PlanPayment, "amount" | "currency">) =>
-  `${payment.amount.toLocaleString("es-ES", { maximumFractionDigits: 2 })} ${payment.currency.toUpperCase()}`;
+  `${payment.amount.toLocaleString("es-ES", {
+    minimumFractionDigits: Number.isInteger(payment.amount) ? 0 : 2,
+    maximumFractionDigits: 2,
+    useGrouping: true,
+  })} ${payment.currency.toUpperCase()}`;
 
 const emptyPlan = (): PlanDraft => ({
   id: null,
@@ -671,7 +675,9 @@ export default function PlansScreen() {
                       <>
                         {money(payment)}
                         {payment.rate ? (
-                          <span className="ag-cell-detail">tasa {payment.rate}</span>
+                          <span className="ag-cell-detail">
+                            tasa {payment.rate.toLocaleString("es-ES")}
+                          </span>
                         ) : null}
                       </>
                     ),
@@ -1207,7 +1213,7 @@ const createStyles = (theme: BusinessTheme) =>
     error: { color: theme.error, fontSize: 14, lineHeight: 20 },
     toolbar: { gap: 12, marginBottom: 14 },
     sheet: { padding: 18, gap: 12 },
-    form: { gap: 12 },
+    form: { gap: 12, maxWidth: 720 },
     cardTop: {
       flexDirection: "row",
       alignItems: "flex-start",
@@ -1225,5 +1231,5 @@ const createStyles = (theme: BusinessTheme) =>
     switchRow: { flexDirection: "row", alignItems: "center", gap: 12 },
     switchText: { flex: 1, gap: 2 },
     actions: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
-    multiline: { minHeight: 72, paddingTop: 10, textAlignVertical: "top" },
+    multiline: { minHeight: 72, paddingVertical: 10, textAlignVertical: "top" },
   });
