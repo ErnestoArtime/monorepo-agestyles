@@ -1,4 +1,5 @@
 import { View } from "react-native";
+import { useResponsive } from "../hooks/use-responsive";
 import { AdminCalendar } from "./admin-calendar";
 
 export type DateRange = { from: string; to: string };
@@ -15,8 +16,14 @@ export function DateRangePicker({
   onChange: (value: DateRange) => void;
 }) {
   const today = havanaToday();
+  const { isWideWeb } = useResponsive();
   return (
-    <View style={{ gap: 12 }}>
+    <View
+      style={[
+        { gap: 12 },
+        isWideWeb && { flexDirection: "row", flexWrap: "wrap", alignItems: "flex-start" },
+      ]}
+    >
       <AdminCalendar
         kind="de inicio"
         value={value.from}

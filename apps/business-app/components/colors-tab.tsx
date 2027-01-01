@@ -5,6 +5,7 @@ import { Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import { useAdmin } from "../context/admin-context";
 import { useBusinessTheme } from "../hooks/use-business-theme";
 import { useDiscard } from "../hooks/use-discard";
+import { useResponsive } from "../hooks/use-responsive";
 import {
   handleFrom,
   movedIds,
@@ -37,6 +38,7 @@ export function ColorsTab({
   const [chosen, setChosen] = useState<string | null>(null);
   const [used, setUsed] = useState<number | null>(null);
   const discard = useDiscard();
+  const { isWideWeb } = useResponsive();
   const renamed = useRef(false);
 
   async function run(work: () => Promise<unknown>, notice: string, failure: string, keep = false) {
@@ -64,6 +66,7 @@ export function ColorsTab({
           <Button
             title="Preparar la lista de colores"
             loading={busy}
+            style={isWideWeb && styles.start}
             onPress={() =>
               void run(
                 () => adminRequest("/admin/agestyles/codifiers/colors", "POST", {}),
@@ -279,6 +282,7 @@ const styles = StyleSheet.create({
   text: { fontSize: 14, lineHeight: 20 },
   add: { flexDirection: "row", alignItems: "center", gap: 8 },
   grow: { flex: 1 },
+  start: { alignSelf: "flex-start" },
   row: {
     flexDirection: "row",
     alignItems: "center",

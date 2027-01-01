@@ -272,7 +272,7 @@ const createStyles = (theme: BusinessTheme) =>
     apart: { marginTop: 14 },
     back: { minHeight: 44, justifyContent: "center", alignSelf: "flex-start" },
     link: { color: theme.action, fontSize: 15, fontWeight: "600" },
-    form: { padding: 14, gap: 10 },
+    form: { padding: 14, gap: 10, maxWidth: 720 },
     head: { flexDirection: "row", flexWrap: "wrap", justifyContent: "space-between", gap: 8 },
     label: { color: theme.text, fontSize: 14, fontWeight: "600" },
     muted: { color: theme.muted, fontSize: 13, lineHeight: 18 },
