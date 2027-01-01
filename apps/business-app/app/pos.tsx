@@ -8,6 +8,7 @@ import { StyleSheet, Text, View } from "react-native";
 import { OperationList, Row, Section } from "../components/operation-list";
 import { useBusiness } from "../context/business-context";
 import { useBusinessTheme } from "../hooks/use-business-theme";
+import { money } from "../lib/admin";
 
 const PATH = "/vendor/agestyles/pos";
 const PAYMENT = [
@@ -18,9 +19,10 @@ type Method = (typeof PAYMENT)[number]["value"];
 type Offer = {
   id: string;
   sku?: string;
-  product_variant?: { title?: string };
+  product_variant?: { id?: string; title?: string };
   product?: { title?: string };
   product_id: string;
+  variant_id?: string;
 };
 type Stock = { id: string; name: string };
 type Line = { offer: Offer; quantity: number };
@@ -33,14 +35,6 @@ type Receipt = {
   payment_method: Method;
   items: { title: string; quantity: number; unit_price: number }[];
 };
-
-function amount(value: number, currency: string) {
-  return new Intl.NumberFormat("es-CU", {
-    style: "currency",
-    currency,
-    currencyDisplay: "code",
-  }).format(value);
-}
 
 function title(offer: Offer) {
   return [offer.product?.title || offer.sku || "Producto", offer.product_variant?.title]
@@ -108,15 +102,22 @@ function Register({
           request<{ offers: Offer[] }>(
             `/store/offers?limit=100&region_id=${encodeURIComponent(settings.region_id)}&seller_id=${encodeURIComponent(sellerId)}`,
           ),
-          request<{ products: { id: string; title: string }[] }>(
-            "/vendor/products?limit=100&fields=id,title",
-          ),
+          request<{
+            products: { id: string; title: string; variants?: { id: string; sku?: string }[] }[];
+          }>("/vendor/products?limit=100&fields=id,title,variants.id,variants.sku"),
         ]);
         if (!active) return;
         const names = new Map(products.products.map((product) => [product.id, product.title]));
+        // The offer may keep an older one (AG-304).
+        const skus = new Map(
+          products.products.flatMap(({ variants }) =>
+            (variants ?? []).map(({ id, sku }) => [id, sku]),
+          ),
+        );
         setOffers(
           result.offers.map((offer) => ({
             ...offer,
+            sku: skus.get(offer.variant_id ?? offer.product_variant?.id ?? "") || offer.sku,
             product: { title: names.get(offer.product_id) ?? offer.product?.title ?? "" },
           })),
         );
@@ -222,7 +223,7 @@ function Register({
           <View style={{ padding: 14, gap: 12 }}>
             <KeyValueRow
               label="Total a cobrar"
-              value={amount(saved.quote.total, saved.quote.currency_code)}
+              value={money(saved.quote.total, saved.quote.currency_code)}
               emphasis
             />
             <Text style={{ color: theme.muted }}>
@@ -371,7 +372,7 @@ function SaleReceipt({
         >
           <Text style={[receiptStyles.label, { color: theme.muted }]}>Total cobrado</Text>
           <Text selectable style={[receiptStyles.total, { color: theme.text }]}>
-            {amount(receipt.total, receipt.currency_code)}
+            {money(receipt.total, receipt.currency_code)}
           </Text>
           <View style={receiptStyles.line}>
             <Text style={[receiptStyles.label, { color: theme.muted }]}>Forma de pago</Text>
@@ -398,7 +399,7 @@ function SaleReceipt({
               </Text>
               <Text style={[receiptStyles.itemName, { color: theme.text }]}>{item.title}</Text>
               <Text style={[receiptStyles.itemAmount, { color: theme.text }]}>
-                {amount(item.quantity * item.unit_price, receipt.currency_code)}
+                {money(item.quantity * item.unit_price, receipt.currency_code)}
               </Text>
             </View>
           ))}

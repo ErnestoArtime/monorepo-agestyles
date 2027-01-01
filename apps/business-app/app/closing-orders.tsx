@@ -8,6 +8,7 @@ import { OperationList } from "../components/operation-list";
 import { useBusiness } from "../context/business-context";
 import { useBusinessTheme } from "../hooks/use-business-theme";
 import { useNotice } from "../hooks/use-notice";
+import { useResponsive } from "../hooks/use-responsive";
 import { money, serverMessage, shortDate } from "../lib/admin";
 
 type Stage = "pending" | "preparing" | "ready" | "dispatched" | "partial";
@@ -51,6 +52,7 @@ export default function ClosingOrdersScreen() {
   const theme = useBusinessTheme();
   const styles = createStyles(theme);
   const dialog = useDialog();
+  const { isWideWeb } = useResponsive();
   const router = useRouter();
   const { tienda } = useLocalSearchParams<{ tienda?: string }>();
   const { ready, sellers, requestFor } = useBusiness();
@@ -206,7 +208,7 @@ export default function ClosingOrdersScreen() {
       ))}
       {asking ? (
         <ManagementPanel
-          wide={false}
+          wide={isWideWeb}
           title={
             asking.what === "cancel"
               ? `Cancelar el pedido #${asking.order.display_id}`
