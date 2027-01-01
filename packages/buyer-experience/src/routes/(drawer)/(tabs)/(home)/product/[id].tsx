@@ -1,7 +1,8 @@
 import { ProductDetail } from "../../../../../components/product-detail";
 import { useLocalSearchParams, useNavigation } from "expo-router";
-import React, { useCallback, useEffect } from "react";
+import React, { useCallback, useEffect, useState } from "react";
 import { Platform } from "react-native";
+import { usePageTitle } from "../../../../../lib/page-title";
 
 /** Product page for shared links; the catalog opens the same detail in a bottom sheet. */
 export default function ProductDetailsScreen() {
@@ -16,10 +17,15 @@ export default function ProductDetailsScreen() {
     if (Platform.OS !== "android" && title) navigation.setOptions({ title });
   }, [navigation, title]);
 
+  const [name, setName] = useState(title);
   const onTitle = useCallback(
-    (productTitle: string) => navigation.setOptions({ title: productTitle }),
+    (productTitle: string) => {
+      setName(productTitle);
+      navigation.setOptions({ title: productTitle });
+    },
     [navigation],
   );
+  usePageTitle(name ?? null);
 
   return (
     <ProductDetail

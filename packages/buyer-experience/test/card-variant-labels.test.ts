@@ -1,6 +1,10 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { cardVariantSummary, confirmedVariantLabels } from "../src/lib/card-variant-labels.ts";
+import {
+  cardVariantSummary,
+  confirmedVariantLabels,
+  inSizeOrder,
+} from "../src/lib/card-variant-labels.ts";
 
 test("muestra tallas reales y compactas sin repetir etiquetas", () => {
   assert.equal(cardVariantSummary(["XL", "S", "M", "M"]), "Tallas: S · M · XL");
@@ -41,4 +45,14 @@ test("favoritos identifican la variante por id y exigen stock y precio confirmad
     ]),
     ["S"],
   );
+});
+
+test("la ficha ordena tallas y medidas, y respeta el orden de lo demás", () => {
+  const order = (...values: string[]) => inSizeOrder(values, (value) => value);
+  assert.deepEqual(order("L", "M", "S"), ["S", "M", "L"]);
+  assert.deepEqual(order("34", "31"), ["31", "34"]);
+  assert.deepEqual(order("1 kg", "250 g", "500 g"), ["250 g", "500 g", "1 kg"]);
+  assert.deepEqual(order("38-39", "36-37"), ["36-37", "38-39"]);
+  assert.deepEqual(order("Rojo", "Azul"), ["Rojo", "Azul"]);
+  assert.deepEqual(order("1 kg", "500 ml"), ["1 kg", "500 ml"]);
 });

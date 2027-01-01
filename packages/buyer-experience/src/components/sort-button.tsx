@@ -2,7 +2,8 @@ import { Icon } from "@agestyles/icons";
 import { BottomSheet, useUiTheme } from "@agestyles/ui-native";
 import React, { useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
-import type { CatalogSort } from "./filter-panel";
+import { useResponsive } from "../hooks/use-responsive";
+import type { CatalogSort } from "../lib/list-filters";
 
 const SORTS: { value: CatalogSort; label: string; short: string }[] = [
   { value: "featured", label: "Recomendados", short: "Recomendados" },
@@ -13,7 +14,10 @@ const SORTS: { value: CatalogSort; label: string; short: string }[] = [
   { value: "name_desc", label: "Nombre: de la Z a la A", short: "Nombre Z-A" },
 ];
 
-/** The order of a product list, always in sight above it, with its own sheet (AG-165). */
+/**
+ * The order of a product list, always in sight above it, with its own sheet (AG-165). A wide
+ * browser opens its own menu next to the button instead (AG-304).
+ */
 export function SortButton({
   value,
   onChange,
@@ -21,9 +25,42 @@ export function SortButton({
   value: CatalogSort;
   onChange: (value: CatalogSort) => void;
 }) {
-  const { color } = useUiTheme();
+  const { color, scheme } = useUiTheme();
+  const { isWideWeb } = useResponsive();
   const [open, setOpen] = useState(false);
   const current = SORTS.find((sort) => sort.value === value) ?? SORTS[0]!;
+  if (isWideWeb) {
+    return (
+      <div style={{ position: "relative", display: "flex", alignItems: "center" }}>
+        <select
+          aria-label="Ordenar por"
+          value={current.value}
+          onChange={(event) => onChange(event.target.value as CatalogSort)}
+          style={{
+            appearance: "none",
+            minHeight: 44,
+            padding: "0 38px 0 16px",
+            borderRadius: 22,
+            border: `1px solid ${color.border}`,
+            background: color.surface,
+            color: color.text,
+            colorScheme: scheme,
+            font: "600 14px system-ui, -apple-system, 'Segoe UI', Roboto, Arial, sans-serif",
+            cursor: "pointer",
+          }}
+        >
+          {SORTS.map((sort) => (
+            <option key={sort.value} value={sort.value}>
+              {sort.label}
+            </option>
+          ))}
+        </select>
+        <span style={{ position: "absolute", right: 14, pointerEvents: "none", display: "flex" }}>
+          <Icon name="chevronDown" size={16} color={color.muted} />
+        </span>
+      </div>
+    );
+  }
   return (
     <>
       <Pressable

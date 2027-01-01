@@ -23,7 +23,7 @@ import { RateInfo } from "./rate-info";
 import { WebFooter } from "./web-footer";
 import { FollowStoreButton } from "./follow-store-button";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { ProductExtras, StoreLink } from "./product-extras";
+import { GoneProduct, ProductExtras, StoreLink } from "./product-extras";
 import { ProductReviews, RatingSummary } from "./reviews";
 import { useReviews } from "../hooks/use-reviews";
 import { CONTENT_MAX, useResponsive } from "../hooks/use-responsive";
@@ -48,6 +48,8 @@ import {
   type ProductPage,
 } from "@agestyles/api-client/product-page";
 import { useStoreDirectory } from "../hooks/use-store-directory";
+import { Colors } from "../constants/theme";
+import { inSizeOrder } from "../lib/card-variant-labels";
 import { RESTOCK_COPY } from "@agestyles/api-client/restock-alerts";
 import { productLink } from "@agestyles/api-client/share-links";
 import { buildCatalogOrderUrl } from "@agestyles/api-client/sales-mode";
@@ -95,7 +97,9 @@ export function ProductDetail(
         onClose: () => void;
       },
 ) {
-  const { color } = useUiTheme();
+  const { color, scheme } = useUiTheme();
+  // The same page colour as the lists.
+  const canvas = Colors[scheme].background;
   const reduced = useReducedMotion();
   const router = useRouter();
   const { cart, addToCart } = useCart();
@@ -456,6 +460,8 @@ export function ProductDetail(
 
   const body = loading ? (
     <ProductSkeleton />
+  ) : gone && props.layout === "screen" ? (
+    <GoneProduct onPreview={setPreviewId} />
   ) : error || !product ? (
     <View style={styles.center}>
       <Text style={[styles.error, { color: color.text }]}>{error ?? "Producto no encontrado"}</Text>
@@ -579,11 +585,13 @@ export function ProductDetail(
                   onChange={(value) =>
                     setSelectedOptions((current) => ({ ...current, [option.id!]: value }))
                   }
-                  options={(option.values ?? []).map((value) => ({
-                    value: value.value!,
-                    label: value.value!,
-                    soldOut: unavailable.has(value.value!),
-                  }))}
+                  options={inSizeOrder(option.values ?? [], (value) => value.value ?? "").map(
+                    (value) => ({
+                      value: value.value!,
+                      label: value.value!,
+                      soldOut: unavailable.has(value.value!),
+                    }),
+                  )}
                 />
               </View>
             );
@@ -750,13 +758,13 @@ export function ProductDetail(
     ) : null;
 
   const storeSeller = selectedOffer?.seller ?? offers[0]?.seller ?? soldBy ?? null;
+  const preview = previewId ? (
+    <ProductDetail layout="sheet" productId={previewId} onClose={() => setPreviewId(null)} />
+  ) : null;
   const extras =
     props.layout === "screen" && product && !loading && !error ? (
       <>
         <ProductReviews reviews={reviews} />
-        {previewId ? (
-          <ProductDetail layout="sheet" productId={previewId} onClose={() => setPreviewId(null)} />
-        ) : null}
         <ProductExtras
           onPreview={setPreviewId}
           productId={product.id}
@@ -859,7 +867,7 @@ export function ProductDetail(
   }
   if (wide) {
     return (
-      <View style={[styles.screen, { backgroundColor: color.background }]}>
+      <View style={[styles.screen, { backgroundColor: canvas }]}>
         <ScrollView>
           <View style={styles.widePage}>
             <Pressable
@@ -883,7 +891,9 @@ export function ProductDetail(
                 </View>
               </View>
             )}
-            {extras}
+            {/* The sections below bring their own 16 px margins. */}
+            <View style={styles.sections}>{extras}</View>
+            {preview}
           </View>
           <WebFooter />
         </ScrollView>
@@ -892,10 +902,11 @@ export function ProductDetail(
   }
 
   return (
-    <View style={[styles.screen, { backgroundColor: color.background }]}>
+    <View style={[styles.screen, { backgroundColor: canvas }]}>
       <ScrollView contentContainerStyle={styles.screenContent}>
         {content}
-        <View style={styles.phoneExtras}>{extras}</View>
+        <View style={styles.sections}>{extras}</View>
+        {preview}
       </ScrollView>
       {purchaseBar ? (
         <View
@@ -921,8 +932,7 @@ const styles = StyleSheet.create({
   purchaseRow: { flexDirection: "row", alignItems: "center", gap: 12 },
   screen: { flex: 1 },
   screenContent: { padding: 16, paddingBottom: 32 },
-  // The sections below bring their own 16 px margins.
-  phoneExtras: { marginHorizontal: -16 },
+  sections: { marginHorizontal: -16 },
   soldByRow: {
     flexDirection: "row",
     alignItems: "center",

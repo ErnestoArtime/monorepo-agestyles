@@ -23,6 +23,7 @@ import React from "react";
 import { Platform, StyleSheet, Text, useWindowDimensions, View } from "react-native";
 import { cardQuantity } from "../lib/card-quantity";
 import { cardVariantSummary } from "../lib/card-variant-labels";
+import { trackOnce } from "../lib/product-events";
 import { buyerHref, buyerPath } from "../config";
 
 const CARD_RADIUS = 16;
@@ -107,12 +108,23 @@ export const ProductCard = React.memo(function ProductCard({
       setTimeout(() => setAdding((state) => (state === "busy" ? state : "idle")), 2000);
     }
   }
-  const open = () => (onOpen ? onOpen(product) : openPage());
-  const openPage = () =>
+  const countClick = () => {
+    // The store whose price the card shows; the favourites do not say which one it is.
+    if (priced?.seller_id)
+      trackOnce({ product_id: product.id, seller_id: priced.seller_id, type: "product_click" });
+  };
+  const openPage = () => {
+    countClick();
     router.push({
       pathname: buyerPath(`/(drawer)/(tabs)/(home)/product/${product.id}`),
       params: { title: product.title },
     } as unknown as Href);
+  };
+  const open = () => {
+    if (!onOpen) return openPage();
+    countClick();
+    onOpen(product);
+  };
 
   const busy = loading || adding === "busy";
   const step = (delta: -1 | 1) => {
@@ -268,7 +280,7 @@ export const ProductCard = React.memo(function ProductCard({
               <PressScale
                 accessibilityRole="button"
                 accessibilityLabel={`Editar ${quantity} unidades de ${product.title} en el carrito`}
-                onPress={() => router.push(buyerHref("/(drawer)/(tabs)/(cart)"))}
+                onPress={() => router.push(buyerHref("/carrito"))}
                 style={[
                   styles.add,
                   { backgroundColor: color.selectedSurface, borderColor: color.action },

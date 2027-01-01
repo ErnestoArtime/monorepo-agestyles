@@ -51,3 +51,14 @@ export async function trackProductEvent(
     // Tracking is best effort; the page never depends on it.
   }
 }
+
+const VISIT_MS = 30 * 60_000;
+const sent = new Map<string, number>();
+
+/** Opening the same store or the same product of a list several times in a visit counts once. */
+export function trackOnce(event: Omit<ProductEventInput, "session_id" | "surface">) {
+  const key = [event.type, event.seller_id, event.product_id].join(":");
+  if (Date.now() - (sent.get(key) ?? -Infinity) < VISIT_MS) return;
+  sent.set(key, Date.now());
+  void trackProductEvent(event);
+}
