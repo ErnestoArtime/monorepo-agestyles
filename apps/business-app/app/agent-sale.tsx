@@ -1,20 +1,31 @@
 import { useNotice } from "../hooks/use-notice";
 import { mediaVariant } from "@agestyles/api-client/media";
-import { ChipRow, ConfirmDialog, SearchField, Stepper } from "@agestyles/ui-native";
+import { Button, ChipRow, ConfirmDialog, SearchField, Stepper } from "@agestyles/ui-native";
 import { Icon } from "@agestyles/icons";
 import { priceLines } from "@agestyles/domain/currency";
 import { useIsFocused } from "@react-navigation/native";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Image, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
+import {
+  Image,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  useWindowDimensions,
+  View,
+  type ViewStyle,
+} from "react-native";
 import { OperationList, Section } from "../components/operation-list";
 import { SaleCustomerField, type ChosenCustomer } from "../components/sale-customer-field";
 import { useBusiness } from "../context/business-context";
 import { useSalesQueue } from "../context/sales-queue";
 import { newAttemptId } from "../hooks/use-attempt";
 import { useLeaveGuard } from "../hooks/use-leave-guard";
+import { useResponsive } from "../hooks/use-responsive";
 import { useBusinessTheme } from "../hooks/use-business-theme";
-import { commissionError, money, type SalesAgent } from "../lib/commissions";
+import { commissionError, money, unitPrice, type SalesAgent } from "../lib/commissions";
 import { customerProblem, type SaleCustomer } from "../lib/customers";
 import { isNetworkError, withTimeout } from "../lib/network";
 import {
@@ -86,6 +97,10 @@ function SaleForm({ refused }: { refused?: QueuedSale }) {
       })) ?? [],
   );
   const [confirming, setConfirming] = useState(false);
+  /** The second click of a double one falls outside the question and closed it (AG-304). */
+  const askedAt = useRef(0);
+  const { isWideWeb } = useResponsive();
+  const { height } = useWindowDimensions();
   const [corrected, setCorrected] = useState(false);
 
   // Half a sale is lost by going back, by the menu and by changing store (AG-252).
@@ -175,13 +190,11 @@ function SaleForm({ refused }: { refused?: QueuedSale }) {
     correcting && savedAt
       ? correcting.lines.filter(({ offer_id }) => !offers.some(({ id }) => id === offer_id))
       : [];
-  const total = chosen.reduce(
-    (sum, line) => sum + line.quantity * Number(line.price.replace(",", ".") || 0),
-    0,
-  );
+  const priced = chosen.every((line) => unitPrice(line.price) !== null);
+  const total = chosen.reduce((sum, line) => sum + line.quantity * (unitPrice(line.price) ?? 0), 0);
 
   const cup =
-    total > 0 && currency
+    priced && total > 0 && currency
       ? priceLines(total, "usd", currency.rate, currency.rounding)?.secondary
       : null;
 
@@ -210,8 +223,8 @@ function SaleForm({ refused }: { refused?: QueuedSale }) {
         setError(`${titleOf(offer)}: quedan ${available} en este almacén.`);
         return;
       }
-      if (!/^\d+([.,]\d{1,2})?$/.test(price.trim())) {
-        setError(`${titleOf(offer)}: indica el precio por unidad en USD.`);
+      if (unitPrice(price) === null) {
+        setError(`${titleOf(offer)}: escribe el precio por unidad en USD.`);
         return;
       }
     }
@@ -220,6 +233,7 @@ function SaleForm({ refused }: { refused?: QueuedSale }) {
       setError(problem);
       return;
     }
+    askedAt.current = Date.now();
     setConfirming(true);
   }
 
@@ -245,7 +259,7 @@ function SaleForm({ refused }: { refused?: QueuedSale }) {
             offer_id: offer.id,
             title: titleOf(offer),
             quantity,
-            unit_price: Number(price.replace(",", ".")),
+            unit_price: unitPrice(price) ?? 0,
           })),
           customer: customer ?? undefined,
           status: "pending",
@@ -284,6 +298,208 @@ function SaleForm({ refused }: { refused?: QueuedSale }) {
     }
   }
 
+  const linesTitle = chosen.length ? `En este pedido · ${chosen.length}` : "En este pedido";
+  const ownerSection = (
+    <Section title="Pedido a nombre de">
+      <View style={styles.block}>
+        <View style={styles.chips} accessibilityRole="radiogroup">
+          {[{ id: "", member_email: "A mi nombre", code: "" }, ...agents].map((agent) => (
+            <Pressable
+              key={agent.id}
+              accessibilityRole="radio"
+              accessibilityState={{ selected: agentId === agent.id }}
+              onPress={() => setAgentId(agent.id)}
+              style={[styles.chip, agentId === agent.id && styles.chipSelected]}
+            >
+              <Text style={[styles.chipText, agentId === agent.id && styles.chipTextSelected]}>
+                {agent.member_email || agent.code}
+              </Text>
+            </Pressable>
+          ))}
+        </View>
+        <Text style={styles.text}>
+          Almacén · {locations.find((loc) => loc.id === locationId)?.name ?? "Sin seleccionar"}
+        </Text>
+        {locations.length > 1 ? (
+          <ChipRow accessibilityRole="radiogroup" accessibilityLabel="Almacén">
+            {locations.map((location) => {
+              const selected = locationId === location.id;
+              return (
+                <Pressable
+                  key={location.id}
+                  onPress={() => setLocationId(location.id)}
+                  accessibilityRole="radio"
+                  accessibilityState={{ selected }}
+                  style={[styles.chip, selected && styles.chipSelected]}
+                >
+                  <Text style={[styles.chipText, selected && styles.chipTextSelected]}>
+                    {location.name ?? "Almacén"}
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </ChipRow>
+        ) : null}
+      </View>
+    </Section>
+  );
+  const lineRows = chosen.map(({ offer, offerId, quantity, price }) => (
+    <View key={offerId} style={styles.line}>
+      <View style={styles.product}>
+        <Thumb uri={offer.thumbnail} styles={styles} color={theme.muted} />
+        <View style={styles.flex}>
+          <Text style={styles.name}>{titleOf(offer)}</Text>
+          <Text style={styles.muted}>Quedan {stockOf(offer)}</Text>
+        </View>
+        <Pressable
+          onPress={() => setLines((current) => current.filter((item) => item.offerId !== offerId))}
+          accessibilityRole="button"
+          accessibilityLabel={`Quitar ${titleOf(offer)}`}
+          style={styles.remove}
+        >
+          <Icon name="trash" size={19} color={theme.error} />
+        </Pressable>
+      </View>
+      <View style={styles.amounts}>
+        <Stepper
+          value={quantity}
+          onChange={(next) => update(offerId, { quantity: next })}
+          min={1}
+          max={Math.max(1, stockOf(offer))}
+          label={`Cantidad de ${titleOf(offer)}`}
+        />
+        <View style={styles.priceBox}>
+          <Text style={styles.muted}>USD c/u</Text>
+          <TextInput
+            placeholder="0,00"
+            placeholderTextColor={theme.placeholderText}
+            value={price}
+            onChangeText={(next) => update(offerId, { price: next })}
+            keyboardType="decimal-pad"
+            inputMode="decimal"
+            accessibilityLabel={`Precio por unidad de ${titleOf(offer)} en USD`}
+            style={[styles.input, styles.price]}
+          />
+        </View>
+      </View>
+    </View>
+  ));
+  const productsSection = (
+    <Section title={chosen.length ? "Añadir otro producto" : "Productos"}>
+      <View style={styles.block}>
+        <SearchField
+          value={query}
+          onChangeText={setQuery}
+          placeholder="Busca por nombre o SKU"
+          accessibilityLabel="Buscar producto"
+        />
+        {!loading && !matches.length ? (
+          <Text style={styles.muted}>
+            {query.trim()
+              ? "Ningún producto con existencias coincide en este almacén."
+              : "No quedan más productos con existencias en este almacén."}
+          </Text>
+        ) : null}
+      </View>
+      {matches.map((offer) => (
+        <Pressable
+          key={offer.id}
+          onPress={() => {
+            setError("");
+            setResult("");
+            setLines((current) => [
+              ...current,
+              { offerId: offer.id, quantity: 1, price: String(offer.price ?? "") },
+            ]);
+            setQuery("");
+          }}
+          accessibilityRole="button"
+          accessibilityLabel={`Añadir ${titleOf(offer)}, quedan ${stockOf(offer)}`}
+          style={({ pressed }) => [styles.match, pressed && styles.disabled]}
+        >
+          <Thumb uri={offer.thumbnail} styles={styles} color={theme.muted} />
+          <View style={styles.flex}>
+            <Text style={styles.name}>{titleOf(offer)}</Text>
+            <Text style={styles.muted} numberOfLines={1}>
+              {[`Quedan ${stockOf(offer)}`, offer.sku].filter(Boolean).join(" · ")}
+            </Text>
+          </View>
+          <Text style={styles.amount}>
+            {offer.price == null ? "Sin precio" : money(offer.price)}
+          </Text>
+          <Icon name="plus" size={20} color={theme.action} />
+        </Pressable>
+      ))}
+    </Section>
+  );
+  const customerSection = (
+    <Section title="Cliente (opcional)">
+      <SaleCustomerField customers={customers} value={customer} onChange={setCustomer} />
+    </Section>
+  );
+  const paymentFields = (
+    <>
+      <View style={styles.chips} accessibilityRole="radiogroup" accessibilityLabel="Forma de pago">
+        {(["cash", "transfer"] as const).map((method) => {
+          const selected = payment === method;
+          return (
+            <Pressable
+              key={method}
+              onPress={() => setPayment(method)}
+              accessibilityRole="radio"
+              accessibilityState={{ selected }}
+              style={[styles.chip, selected && styles.chipSelected]}
+            >
+              <Text style={[styles.chipText, selected && styles.chipTextSelected]}>
+                {method === "cash" ? "Efectivo" : "Transferencia"}
+              </Text>
+            </Pressable>
+          );
+        })}
+      </View>
+      <TextInput
+        value={note}
+        onChangeText={setNote}
+        maxLength={300}
+        accessibilityLabel="Nota de la venta"
+        placeholder="Nota (opcional): referencia, encargo…"
+        placeholderTextColor={theme.placeholderText}
+        style={styles.input}
+      />
+      {offline && note.trim() ? (
+        <Text style={styles.muted}>
+          La nota no se guarda en el teléfono: solo llega si no cierras la app.
+        </Text>
+      ) : null}
+    </>
+  );
+  const summary = (
+    <>
+      <Text style={styles.text}>
+        Al confirmar, el pedido quedará cobrado y se descontará el stock del almacén elegido.
+      </Text>
+      <Text style={styles.total}>Total: {priced ? money(total) : "falta un precio válido"}</Text>
+      {cup ? <Text style={styles.muted}>{cup}</Text> : null}
+      {error && !!lines.length ? (
+        <Text accessibilityRole="alert" style={{ color: theme.error }}>
+          {error}
+        </Text>
+      ) : null}
+      {/* Here, where the person has just pressed; at the top nobody saw it (AG-304). */}
+      {result ? (
+        <Text accessibilityRole="alert" style={styles.notice}>
+          {result}
+        </Text>
+      ) : null}
+      <Button
+        title={saving ? "Registrando…" : "Confirmar pedido cobrado"}
+        disabled={saving || loading || !chosen.length || !locationId}
+        onPress={review}
+        style={styles.confirm}
+      />
+    </>
+  );
+
   return (
     <OperationList
       title="Nuevo pedido manual"
@@ -292,11 +508,6 @@ function SaleForm({ refused }: { refused?: QueuedSale }) {
       error={lines.length ? "" : error}
       onRefresh={() => void load()}
     >
-      {result ? (
-        <Text accessibilityRole="alert" style={styles.notice}>
-          {result}
-        </Text>
-      ) : null}
       {savedAt ? (
         <Text style={styles.prices}>
           {pricesDate(savedAt)}
@@ -319,209 +530,48 @@ function SaleForm({ refused }: { refused?: QueuedSale }) {
             : ""}
         </Text>
       ) : null}
-      <View pointerEvents={saving ? "none" : "auto"}>
-        <Section title="Pedido a nombre de">
-          <View style={styles.block}>
-            <View style={styles.chips} accessibilityRole="radiogroup">
-              {[{ id: "", member_email: "A mi nombre", code: "" }, ...agents].map((agent) => (
-                <Pressable
-                  key={agent.id}
-                  accessibilityRole="radio"
-                  accessibilityState={{ selected: agentId === agent.id }}
-                  onPress={() => setAgentId(agent.id)}
-                  style={[styles.chip, agentId === agent.id && styles.chipSelected]}
-                >
-                  <Text style={[styles.chipText, agentId === agent.id && styles.chipTextSelected]}>
-                    {agent.member_email || agent.code}
+      <View pointerEvents={saving ? "none" : "auto"} style={isWideWeb ? styles.columns : undefined}>
+        {isWideWeb ? (
+          <>
+            <View style={styles.column}>
+              {ownerSection}
+              {productsSection}
+              {customerSection}
+              <Section title="Cobro">
+                <View style={styles.block}>{paymentFields}</View>
+              </Section>
+            </View>
+            {/* The order and its total stay in sight while the products go by (AG-304). */}
+            <View style={[styles.side, { maxHeight: Math.max(340, height - 190) }]}>
+              <Text accessibilityRole="header" style={styles.sideTitle}>
+                {linesTitle}
+              </Text>
+              <ScrollView style={styles.sideLines}>
+                {chosen.length ? (
+                  lineRows
+                ) : (
+                  <Text style={[styles.muted, styles.block]}>
+                    Añade los productos que has vendido.
                   </Text>
-                </Pressable>
-              ))}
+                )}
+              </ScrollView>
+              <View style={[styles.block, styles.sideTotal]}>{summary}</View>
             </View>
-            <Text style={styles.text}>
-              Almacén · {locations.find((loc) => loc.id === locationId)?.name ?? "Sin seleccionar"}
-            </Text>
-            {locations.length > 1 ? (
-              <ChipRow accessibilityRole="radiogroup" accessibilityLabel="Almacén">
-                {locations.map((location) => {
-                  const selected = locationId === location.id;
-                  return (
-                    <Pressable
-                      key={location.id}
-                      onPress={() => setLocationId(location.id)}
-                      accessibilityRole="radio"
-                      accessibilityState={{ selected }}
-                      style={[styles.chip, selected && styles.chipSelected]}
-                    >
-                      <Text style={[styles.chipText, selected && styles.chipTextSelected]}>
-                        {location.name ?? "Almacén"}
-                      </Text>
-                    </Pressable>
-                  );
-                })}
-              </ChipRow>
-            ) : null}
-          </View>
-        </Section>
-        {chosen.length ? (
-          <Section title={`En este pedido · ${chosen.length}`}>
-            {chosen.map(({ offer, offerId, quantity, price }) => (
-              <View key={offerId} style={styles.line}>
-                <View style={styles.product}>
-                  <Thumb uri={offer.thumbnail} styles={styles} color={theme.muted} />
-                  <View style={styles.flex}>
-                    <Text style={styles.name}>{titleOf(offer)}</Text>
-                    <Text style={styles.muted}>Quedan {stockOf(offer)}</Text>
-                  </View>
-                  <Pressable
-                    onPress={() =>
-                      setLines((current) => current.filter((item) => item.offerId !== offerId))
-                    }
-                    accessibilityRole="button"
-                    accessibilityLabel={`Quitar ${titleOf(offer)}`}
-                    style={styles.remove}
-                  >
-                    <Icon name="trash" size={19} color={theme.error} />
-                  </Pressable>
-                </View>
-                <View style={styles.amounts}>
-                  <Stepper
-                    value={quantity}
-                    onChange={(next) => update(offerId, { quantity: next })}
-                    min={1}
-                    max={Math.max(1, stockOf(offer))}
-                    label={`Cantidad de ${titleOf(offer)}`}
-                  />
-                  <View style={styles.priceBox}>
-                    <Text style={styles.muted}>USD c/u</Text>
-                    <TextInput
-                      placeholder="0,00"
-                      placeholderTextColor={theme.placeholderText}
-                      value={price}
-                      onChangeText={(next) => update(offerId, { price: next })}
-                      keyboardType="decimal-pad"
-                      inputMode="decimal"
-                      accessibilityLabel={`Precio por unidad de ${titleOf(offer)} en USD`}
-                      style={[styles.input, styles.price]}
-                    />
-                  </View>
-                </View>
+          </>
+        ) : (
+          <>
+            {ownerSection}
+            {chosen.length ? <Section title={linesTitle}>{lineRows}</Section> : null}
+            {productsSection}
+            {customerSection}
+            <Section title="Cobro">
+              <View style={styles.block}>
+                {paymentFields}
+                {summary}
               </View>
-            ))}
-          </Section>
-        ) : null}
-        <Section title={chosen.length ? "Añadir otro producto" : "Productos"}>
-          <View style={styles.block}>
-            <SearchField
-              value={query}
-              onChangeText={setQuery}
-              placeholder="Busca por nombre o SKU"
-              accessibilityLabel="Buscar producto"
-            />
-            {!loading && !matches.length ? (
-              <Text style={styles.muted}>
-                {query.trim()
-                  ? "Ningún producto con existencias coincide en este almacén."
-                  : "No quedan más productos con existencias en este almacén."}
-              </Text>
-            ) : null}
-          </View>
-          {matches.map((offer) => (
-            <Pressable
-              key={offer.id}
-              onPress={() => {
-                setError("");
-                setLines((current) => [
-                  ...current,
-                  { offerId: offer.id, quantity: 1, price: String(offer.price ?? "") },
-                ]);
-                setQuery("");
-              }}
-              accessibilityRole="button"
-              accessibilityLabel={`Añadir ${titleOf(offer)}, quedan ${stockOf(offer)}`}
-              style={({ pressed }) => [styles.match, pressed && styles.disabled]}
-            >
-              <Thumb uri={offer.thumbnail} styles={styles} color={theme.muted} />
-              <View style={styles.flex}>
-                <Text style={styles.name}>{titleOf(offer)}</Text>
-                <Text style={styles.muted} numberOfLines={1}>
-                  {[`Quedan ${stockOf(offer)}`, offer.sku].filter(Boolean).join(" · ")}
-                </Text>
-              </View>
-              <Text style={styles.amount}>
-                {offer.price == null ? "Sin precio" : money(offer.price)}
-              </Text>
-              <Icon name="plus" size={20} color={theme.action} />
-            </Pressable>
-          ))}
-        </Section>
-        <Section title="Cliente (opcional)">
-          <SaleCustomerField customers={customers} value={customer} onChange={setCustomer} />
-        </Section>
-        <Section title="Cobro">
-          <View style={styles.block}>
-            <View
-              style={styles.chips}
-              accessibilityRole="radiogroup"
-              accessibilityLabel="Forma de pago"
-            >
-              {(["cash", "transfer"] as const).map((method) => {
-                const selected = payment === method;
-                return (
-                  <Pressable
-                    key={method}
-                    onPress={() => setPayment(method)}
-                    accessibilityRole="radio"
-                    accessibilityState={{ selected }}
-                    style={[styles.chip, selected && styles.chipSelected]}
-                  >
-                    <Text style={[styles.chipText, selected && styles.chipTextSelected]}>
-                      {method === "cash" ? "Efectivo" : "Transferencia"}
-                    </Text>
-                  </Pressable>
-                );
-              })}
-            </View>
-            <TextInput
-              value={note}
-              onChangeText={setNote}
-              maxLength={300}
-              accessibilityLabel="Nota de la venta"
-              placeholder="Nota (opcional): referencia, encargo…"
-              placeholderTextColor={theme.placeholderText}
-              style={styles.input}
-            />
-            {offline && note.trim() ? (
-              <Text style={styles.muted}>
-                La nota no se guarda en el teléfono: solo llega si no cierras la app.
-              </Text>
-            ) : null}
-            <Text style={styles.text}>
-              Al confirmar, el pedido quedará cobrado y se descontará el stock del almacén elegido.
-            </Text>
-            <Text style={styles.total}>
-              Total:{" "}
-              {Number.isFinite(total) && chosen.every((line) => line.price.trim())
-                ? money(total)
-                : "Pendiente de precio"}
-            </Text>
-            {cup ? <Text style={styles.muted}>{cup}</Text> : null}
-            {error && !!lines.length && (
-              <Text accessibilityRole="alert" style={{ color: theme.error }}>
-                {error}
-              </Text>
-            )}
-            <Pressable
-              disabled={saving || loading || !chosen.length || !locationId}
-              onPress={review}
-              accessibilityRole="button"
-              style={[styles.primary, (saving || !chosen.length || !locationId) && styles.disabled]}
-            >
-              <Text style={styles.primaryText}>
-                {saving ? "Registrando…" : "Confirmar pedido cobrado"}
-              </Text>
-            </Pressable>
-          </View>
-        </Section>
+            </Section>
+          </>
+        )}
       </View>
       <ConfirmDialog
         visible={confirming}
@@ -530,7 +580,9 @@ function SaleForm({ refused }: { refused?: QueuedSale }) {
         message={`${chosen.map(({ offer, quantity }) => `${quantity} × ${titleOf(offer)}`).join(", ")}. Quedará cobrada ${payment === "cash" ? "en efectivo" : "por transferencia"} y se descontarán las existencias.`}
         primary={{ label: "Sí, registrar", onPress: () => void submit() }}
         secondary={{ label: "Revisar", onPress: () => setConfirming(false) }}
-        onClose={() => setConfirming(false)}
+        onClose={() => {
+          if (Date.now() - askedAt.current > 500) setConfirming(false);
+        }}
       />
     </OperationList>
   );
@@ -563,7 +615,7 @@ function Thumb({
 
 const createStyles = (theme: ReturnType<typeof useBusinessTheme>) =>
   StyleSheet.create({
-    notice: { color: theme.successText, fontSize: 14, lineHeight: 20, marginBottom: 12 },
+    notice: { color: theme.successText, fontSize: 14, lineHeight: 20 },
     block: { padding: 14, gap: 8 },
     flex: { flex: 1 },
     text: { color: theme.text, fontSize: 14 },
@@ -616,14 +668,23 @@ const createStyles = (theme: ReturnType<typeof useBusinessTheme>) =>
     chipSelected: { backgroundColor: theme.action, borderColor: theme.action },
     chipText: { color: theme.text, fontSize: 13 },
     chipTextSelected: { color: theme.onAction, fontWeight: "600" },
-    primary: {
-      minHeight: 48,
-      borderRadius: 12,
-      backgroundColor: theme.action,
-      alignItems: "center",
-      justifyContent: "center",
-      marginTop: 4,
-    },
-    primaryText: { color: theme.onAction, fontSize: 15, fontWeight: "600" },
+    confirm: { marginTop: 4 },
+    columns: { flexDirection: "row", alignItems: "flex-start", gap: 24 },
+    column: { flex: 1, minWidth: 0 },
+    // React Native has no «sticky», but a browser does.
+    side: {
+      position: "sticky",
+      top: 20,
+      width: 380,
+      marginTop: 14,
+      borderWidth: 1,
+      borderRadius: 14,
+      borderColor: theme.border,
+      backgroundColor: theme.surface,
+      overflow: "hidden",
+    } as unknown as ViewStyle,
+    sideTitle: { color: theme.text, fontSize: 17, fontWeight: "700", padding: 14 },
+    sideLines: { flexGrow: 0, flexShrink: 1 },
+    sideTotal: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: theme.border },
     disabled: { opacity: 0.45 },
   });

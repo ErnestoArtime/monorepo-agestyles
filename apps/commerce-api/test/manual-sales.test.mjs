@@ -236,7 +236,7 @@ test("paying an agent twice with the same attempt pays once and debits the balan
   assert.equal(state.entries.filter(({ kind }) => kind === "withdrawn").length, 1);
   await assert.rejects(
     payAgent(scope, "shop", "duena", { ...pay, request_id: "pago-0002" }),
-    /saldo disponible es 0\.56/,
+    /saldo disponible es 0,56 USD/,
   );
 });
 
