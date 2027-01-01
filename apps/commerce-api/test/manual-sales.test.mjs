@@ -243,7 +243,7 @@ test("paying an agent twice with the same attempt pays once and debits the balan
 test("what an agent already asked for is not paid twice, and a half-written payment is finished", async () => {
   const { scope, state } = store();
   state.withdrawals.push({ id: "w1", agent_id: "sagent_a", status: "requested", amount: 1 });
-  await assert.rejects(payAgent(scope, "shop", "duena", pay), /1\.56/);
+  await assert.rejects(payAgent(scope, "shop", "duena", pay), /1,56 USD/);
   state.withdrawals = [
     { id: "w1", seller_id: "shop", agent_id: "sagent_a", amount: 2, request_id: "pago-0001" },
   ];

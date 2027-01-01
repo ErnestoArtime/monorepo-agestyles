@@ -108,7 +108,7 @@ export function orderNumbers(orders?: ({ display_id?: number | null } | null)[] 
     .sort((a, b) => a - b)
     .map((number) => `#${number}`);
   return numbers.length > 1
-    ? `${numbers.slice(0, -1).join(", ")} y ${numbers.at(-1)}`
+    ? `${numbers.slice(0, -1).join(", ")} y ${numbers[numbers.length - 1]}`
     : (numbers[0] ?? null);
 }
 
