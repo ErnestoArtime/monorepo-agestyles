@@ -272,7 +272,12 @@ export function DrawerContent(props: DrawerContentComponentProps) {
   ];
 
   return (
-    <View style={styles.root} onLayout={(e) => setPanelWidth(e.nativeEvent.layout.width)}>
+    <View
+      style={styles.root}
+      onLayout={(e) => setPanelWidth(e.nativeEvent.layout.width)}
+      // Closed, it is only out of sight: the keyboard must not go through it.
+      {...(Platform.OS === "web" && !drawerOpen ? { inert: true } : {})}
+    >
       <View
         // The room for the clock is outside the list, so nothing scrolls under it.
         style={{ flex: 1, paddingTop: insets.top, paddingBottom: bottom }}
@@ -391,7 +396,7 @@ export function DrawerContent(props: DrawerContentComponentProps) {
                 },
                 "help",
               )}
-              {item("Carrito", () => go(buyerHref("/(drawer)/(tabs)/(cart)")), "shoppingCart")}
+              {item("Carrito", () => go(buyerHref("/carrito")), "shoppingCart")}
               {item("Favoritos", () => go(buyerHref("/(drawer)/(tabs)/favorites")), "heart")}
               {item(
                 "Mis pedidos",

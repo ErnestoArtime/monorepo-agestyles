@@ -17,8 +17,7 @@ export default function DrawerLayout() {
   const colors = Colors[colorScheme ?? "light"];
   const { width, isWideWeb } = useResponsive();
 
-  // A cart handed over from the Catálogo opens on the cart. The tab shares the home URL, so it can
-  // only be reached through the router, which refuses to navigate until its container is ready.
+  // A cart handed over from the Catálogo opens on the cart, once the router is ready to navigate.
   const router = useRouter();
   const container = useNavigationContainerRef();
   useEffect(() => {
@@ -31,7 +30,7 @@ export default function DrawerLayout() {
         attempts += 1;
         if (container.isReady()) {
           clearInterval(timer);
-          router.replace(buyerHref("/(drawer)/(tabs)/(cart)") as never);
+          router.replace(buyerHref("/carrito") as never);
         } else if (attempts > 100) {
           clearInterval(timer);
         }

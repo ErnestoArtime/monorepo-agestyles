@@ -122,7 +122,7 @@ export function BuyerOrderTools({
           missing ? "info" : "success",
           {
             label: "Ver carrito",
-            onPress: () => router.navigate(buyerHref("/(drawer)/(tabs)/(cart)")),
+            onPress: () => router.navigate(buyerHref("/carrito")),
           },
         );
       } catch (cause) {

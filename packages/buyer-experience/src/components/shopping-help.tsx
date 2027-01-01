@@ -301,7 +301,7 @@ function Guide({
                 {note(
                   "Si prefieres recoger la compra, elige la recogida cuando la tienda la ofrezca.",
                 )}
-                {row("shoppingCart", "Abrir mi carrito", () => go("/(drawer)/(tabs)/(cart)"))}
+                {row("shoppingCart", "Abrir mi carrito", () => go("/carrito"))}
               </>
             )}
             {topic === "search" && (
