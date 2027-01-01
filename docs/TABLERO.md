@@ -38,6 +38,8 @@ Estados: `pendiente` · `en curso` · `bloqueada` · `hecha · revisión pendien
 
 | ID | Tarea | Responsable | Estado | Siguiente paso |
 |---|---|---|---|---|
+| AG-297 | API del Publicador y programación desde Negocio para administradores autorizados | codex | en curso (1 ene 2027 UTC) | Acceso individual y separación por tienda. |
+| AG-298 | Priorizar fotos con modelo en importaciones | codex | en curso (1 ene 2027 UTC) | Mantener color, producto y galería. |
 | AG-296 | Compartir resultados filtrados y fotos por WhatsApp, búsqueda de pulóver | codex | en curso (1 ene 2027 UTC) | Negocio, Tienda y lógica de selección. |
 | AG-295 | Publicar AG-294 en API y Tienda web y OTA | codex | hecha · revisión pendiente (1 ene 2027 UTC) | 84d0297f publicado. API y web saludables, etiquetas verificadas a 390 y 1440 px, OTA 37861527 verificada en servidor. Pendiente comprobación en teléfono. |
 | AG-294 | Tienda · Tarjetas con variantes disponibles en vez de equivalente CUP | codex | hecha · revisión pendiente (1 ene 2027 UTC) | `84d0297f` · 16 pruebas catálogo + 83 comprador, typecheck comprador, ESLint, Prettier, exportación web y Chromium 360/390/1280 con datos ficticios OK. [CI 53083916325](https://github.com/ErnestoArtime/monorepo-agestyles/actions/runs/53083916325) completado correctamente (auditoría, lint, formato, unitarias, tipado, API HTTP/PostgreSQL aislados, Lighthouse y exportaciones Tienda/Negocio); publicación y API real verificadas en AG-295. Android físico pendiente. |
