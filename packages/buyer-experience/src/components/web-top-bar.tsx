@@ -41,8 +41,12 @@ const NEXT_THEME: Record<
  */
 export function WebTopBar() {
   const help = useShoppingHelp();
-  const colors = Colors[useColorScheme() ?? "light"];
-  const styles = useMemo(() => createStyles(colors), [colors]);
+  const scheme = useColorScheme() ?? "light";
+  const colors = Colors[scheme];
+  // In the dark theme the action colour is a pale blue: a whole bar of it stood out too much.
+  const bar = scheme === "dark" ? colors.cardBackground : colors.tint;
+  const ink = scheme === "dark" ? colors.text : colors.onTint;
+  const styles = useMemo(() => createStyles(colors, bar, ink), [colors, bar, ink]);
   const router = useRouter();
   const exit = buyerExit();
   // Pathname as Tienda sees it, also when the store is mounted inside Negocio.
@@ -70,6 +74,7 @@ export function WebTopBar() {
         (event.key === "/" && !field?.matches("input,textarea,[contenteditable=true]"))
       ) {
         event.preventDefault();
+        setQuery("");
         setMenu("search");
       }
     };
@@ -115,7 +120,7 @@ export function WebTopBar() {
         styles.link,
         compact && { paddingHorizontal: 5 },
         active && styles.activeLink,
-        (hovered || pressed) && { backgroundColor: `${colors.onTint}1C` },
+        (hovered || pressed) && { backgroundColor: `${ink}1C` },
       ]}
     >
       <Text style={[styles.linkText, active && styles.linkActive]}>{label}</Text>
@@ -139,11 +144,11 @@ export function WebTopBar() {
       style={({ hovered, pressed }: { hovered?: boolean; pressed: boolean }) => [
         styles.action,
         compact && { minWidth: 34, paddingHorizontal: 4 },
-        (hovered || pressed) && { backgroundColor: `${colors.onTint}1C` },
+        (hovered || pressed) && { backgroundColor: `${ink}1C` },
       ]}
     >
       <View>
-        <Icon name={icon} size={20} color={colors.onTint} />
+        <Icon name={icon} size={20} color={ink} />
         {options.badge ? (
           <View style={styles.badge}>
             <Text style={styles.badgeText}>{options.badge > 99 ? "99+" : options.badge}</Text>
@@ -179,7 +184,7 @@ export function WebTopBar() {
             accessibilityLabel="AgeStyles, ir al inicio"
             style={styles.brand}
           >
-            <BrandLockup ink={colors.onTint} symbolOnly={width < 980 && (!!exit || !!customer)} />
+            <BrandLockup ink={ink} symbolOnly={width < 980 && (!!exit || !!customer)} />
           </Pressable>
           <View style={styles.nav} role="navigation">
             {link("Inicio", buyerHref(HOME), atHome && !filtro)}
@@ -201,14 +206,14 @@ export function WebTopBar() {
                     compact && { paddingHorizontal: 5 },
                     atHome && filtro === "categoria" && styles.activeLink,
                     (hovered || pressed || categoriesOpen) && {
-                      backgroundColor: `${colors.onTint}1C`,
+                      backgroundColor: `${ink}1C`,
                     },
                   ]}
                 >
                   <Text style={[styles.linkText, categoriesOpen && styles.linkActive]}>
                     Categorías
                   </Text>
-                  <Icon name="chevronDown" size={16} color={colors.onTint} />
+                  <Icon name="chevronDown" size={16} color={ink} />
                 </Pressable>
                 {categoriesOpen ? (
                   <ScrollView
@@ -251,9 +256,11 @@ export function WebTopBar() {
                 action(exit.label, "store", () => router.replace(exit.href), { text: exit.label })
               : null}
             <View style={styles.dropdownHost}>
-              {action("Buscar productos", "search", () =>
-                setMenu(menu === "search" ? null : "search"),
-              )}
+              {action("Buscar productos", "search", () => {
+                // Each search starts anew: what was typed before was added to the next one.
+                setQuery("");
+                setMenu(menu === "search" ? null : "search");
+              })}
               {menu === "search" ? (
                 <View
                   style={[
@@ -279,7 +286,7 @@ export function WebTopBar() {
             {action("Ayuda de compra", "help", () => help())}
             <CurrencySwitch compact />
             {action(theme.label, theme.icon, () => setPreference(theme.next))}
-            <NotificationHeaderBell ink={colors.onTint} />
+            <NotificationHeaderBell ink={ink} />
             {action("Favoritos", "heart", () =>
               router.push(buyerHref("/(drawer)/(tabs)/favorites") as Href),
             )}
@@ -296,7 +303,7 @@ export function WebTopBar() {
                   style={({ hovered, pressed }: { hovered?: boolean; pressed: boolean }) => [
                     styles.action,
                     (hovered || pressed || accountOpen) && {
-                      backgroundColor: `${colors.onTint}1C`,
+                      backgroundColor: `${ink}1C`,
                     },
                   ]}
                 >
@@ -308,7 +315,7 @@ export function WebTopBar() {
                       {customer.first_name || "Mi cuenta"}
                     </Text>
                   )}
-                  {!compact && <Icon name="chevronDown" size={16} color={colors.onTint} />}
+                  {!compact && <Icon name="chevronDown" size={16} color={ink} />}
                 </Pressable>
                 {accountOpen ? (
                   <View style={[styles.dropdown, styles.accountMenu]}>
@@ -380,7 +387,7 @@ export function WebTopBar() {
             {action(
               itemCount ? `Carrito, ${itemCount} artículos` : "Carrito",
               "shoppingCart",
-              () => router.push(buyerHref("/(drawer)/(tabs)/(cart)") as Href),
+              () => router.push(buyerHref("/carrito") as Href),
               { badge: itemCount, text: "Carrito" },
             )}
           </View>
@@ -390,12 +397,12 @@ export function WebTopBar() {
   );
 }
 
-const createStyles = (colors: (typeof Colors)[keyof typeof Colors]) =>
+const createStyles = (colors: (typeof Colors)[keyof typeof Colors], bar: string, ink: string) =>
   StyleSheet.create({
     bar: {
       position: "relative",
       zIndex: 10,
-      backgroundColor: colors.tint,
+      backgroundColor: bar,
       borderBottomColor: colors.border,
       borderBottomWidth: StyleSheet.hairlineWidth,
     },
@@ -410,9 +417,9 @@ const createStyles = (colors: (typeof Colors)[keyof typeof Colors]) =>
     brand: { paddingVertical: 8 },
     nav: { flexDirection: "row", alignItems: "center", gap: 4, flex: 1 },
     link: { minHeight: 40, paddingHorizontal: 9, borderRadius: 8, justifyContent: "center" },
-    activeLink: { backgroundColor: `${colors.onTint}20` },
-    linkText: { color: colors.onTint, fontSize: 14, fontWeight: "500" },
-    linkActive: { color: colors.onTint, fontWeight: "700" },
+    activeLink: { backgroundColor: `${ink}20` },
+    linkText: { color: ink, fontSize: 14, fontWeight: "500" },
+    linkActive: { color: ink, fontWeight: "700" },
     actions: { flexDirection: "row", alignItems: "center", gap: 4 },
     action: {
       minHeight: 40,
@@ -424,7 +431,7 @@ const createStyles = (colors: (typeof Colors)[keyof typeof Colors]) =>
       justifyContent: "center",
       gap: 8,
     },
-    actionText: { color: colors.onTint, fontSize: 14, fontWeight: "500" },
+    actionText: { color: ink, fontSize: 14, fontWeight: "500" },
     badge: {
       position: "absolute",
       top: -6,
@@ -433,11 +440,11 @@ const createStyles = (colors: (typeof Colors)[keyof typeof Colors]) =>
       height: 18,
       paddingHorizontal: 4,
       borderRadius: 9,
-      backgroundColor: colors.onTint,
+      backgroundColor: ink,
       alignItems: "center",
       justifyContent: "center",
     },
-    badgeText: { color: colors.tint, fontSize: 11, fontWeight: "700" },
+    badgeText: { color: bar, fontSize: 11, fontWeight: "700" },
     dropdownHost: { position: "relative", zIndex: 30 },
     dropdownTrigger: { flexDirection: "row", alignItems: "center", gap: 6 },
     dropdown: {
@@ -472,9 +479,9 @@ const createStyles = (colors: (typeof Colors)[keyof typeof Colors]) =>
       borderRadius: 14,
       alignItems: "center",
       justifyContent: "center",
-      backgroundColor: colors.onTint,
+      backgroundColor: ink,
     },
-    avatarText: { color: colors.tint, fontSize: 12, fontWeight: "700" },
+    avatarText: { color: bar, fontSize: 12, fontWeight: "700" },
     accountMenu: { left: undefined, right: 0, minWidth: 260 },
     accountHead: {
       paddingHorizontal: 16,
