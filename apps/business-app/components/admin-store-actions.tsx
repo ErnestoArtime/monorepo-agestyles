@@ -25,7 +25,7 @@ export function AdminStoreActions({
   store: { id: string; name: string };
   summary: StoreSummary;
   /** Closes the card before going to another page. */
-  onLeave: () => void;
+  onLeave: () => Promise<void>;
   onChanged: () => void;
   onError: (message: string) => void;
 }) {
@@ -36,8 +36,8 @@ export function AdminStoreActions({
   const { seller, openManaged, leaveManaged } = useBusiness();
   const { confirmLeaving } = useSalesQueue();
   const [busy, setBusy] = useState(false);
-  const go = (href: string) => {
-    onLeave();
+  const go = async (href: string) => {
+    await onLeave();
     router.push(href as Href);
   };
 
@@ -52,7 +52,7 @@ export function AdminStoreActions({
         {},
       );
       const opened = await openManaged(store.id, token);
-      go(opened ? "/(tabs)" : `/closing-orders?tienda=${store.id}`);
+      await go(opened ? "/(tabs)" : `/closing-orders?tienda=${store.id}`);
     } catch (cause) {
       onError(serverMessage(cause, "No se pudo abrir la tienda. Inténtalo de nuevo."));
     } finally {
@@ -90,13 +90,13 @@ export function AdminStoreActions({
                 ? `${orders.total}, todos terminados`
                 : "Todavía ninguno"
           }
-          action={() => go(`/admin/pedidos?tienda=${store.id}`)}
+          action={() => void go(`/admin/pedidos?tienda=${store.id}`)}
         />
         <Row
           icon="package"
           title="Productos"
           detail={summary.products ? `${summary.products} con precio` : "Todavía ninguno"}
-          action={() => go(`/admin/productos?tienda=${store.id}`)}
+          action={() => void go(`/admin/productos?tienda=${store.id}`)}
         />
         <Row
           icon="badge"
@@ -115,7 +115,7 @@ export function AdminStoreActions({
                   .filter(Boolean)
                   .join(" · ")
           }
-          action={() => go(`/admin/planes?tienda=${store.id}`)}
+          action={() => void go(`/admin/planes?tienda=${store.id}`)}
         />
       </View>
       {summary.whatsapp ? (

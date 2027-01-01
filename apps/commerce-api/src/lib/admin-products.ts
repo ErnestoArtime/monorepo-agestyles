@@ -7,7 +7,12 @@ import {
   updateProductAttributesOnProductWorkflow,
 } from "@mercurjs/core/workflows";
 import { z } from "zod";
-import { parseProductQuery, PRODUCT_PAGE, saleByProduct, visibilityStep } from "./admin-products-rules";
+import {
+  parseProductQuery,
+  PRODUCT_PAGE,
+  saleByProduct,
+  visibilityStep,
+} from "./admin-products-rules";
 import { notifySafely, notifySellerMembers } from "./notifications";
 import { parseReason } from "./order-reason";
 import { HIDDEN_FLAG } from "./plans";
@@ -81,7 +86,9 @@ export async function listAdminProducts(scope: MedusaContainer, raw: Record<stri
         (select string_agg(distinct s.name, ', ') from stores join seller s
           on s.id = stores.seller_id where stores.product_id = listed.id) as store,
         (select string_agg(c.name, ', ') from product_category_product pc join product_category c
-          on c.id = pc.product_category_id where pc.product_id = listed.id) as category
+          on c.id = pc.product_category_id where pc.product_id = listed.id) as category,
+        (select min(pc.product_category_id) from product_category_product pc
+          where pc.product_id = listed.id having count(*) = 1) as category_id
       from listed where (:state = '' or state = :state)
       order by created_at desc, id desc limit ${PRODUCT_PAGE} offset :offset`,
       { ...values, state, offset },
