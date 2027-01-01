@@ -100,7 +100,10 @@ export async function collectOrder(
         amount: settlement ? settlement.amount : Math.round(Number(order.total) * 100) / 100,
         currency_code: settlement ? "cup" : order.currency_code,
         method,
-        reference: "Cobro registrado por la tienda",
+        // The administration can record it too (AG-254), and then it was not the store.
+        reference: memberId.startsWith("user_")
+          ? "Cobro registrado por AgeStyles"
+          : "Cobro registrado por la tienda",
         receipt_url: null,
         notes: note?.trim() || null,
       });

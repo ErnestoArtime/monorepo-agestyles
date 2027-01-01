@@ -97,3 +97,10 @@ test("another store's order and a canceled one are refused", async () => {
     /cancelado/,
   );
 });
+
+test("what the administration records does not say the store did it", async () => {
+  const reference = async (memberId) =>
+    (await collectOrder(scopeWith(), { ...input, memberId })).payment.reference;
+  assert.equal(await reference("user_1"), "Cobro registrado por AgeStyles");
+  assert.equal(await reference("mem_ana"), "Cobro registrado por la tienda");
+});
