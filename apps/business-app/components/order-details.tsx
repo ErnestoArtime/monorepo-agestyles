@@ -68,7 +68,10 @@ export function OrderDetails({
         [fulfillment.packed_at, pickup ? "Preparado" : "Listo para envío"],
         [fulfillment.shipped_at, pickup ? "Listo para recoger" : "Despachado"],
         [fulfillment.delivered_at, "Entregado"],
-        [fulfillment.canceled_at, "Cancelado"],
+        [
+          fulfillment.canceled_at,
+          order.status === "canceled" ? "Cancelado" : "Preparación deshecha",
+        ],
       ].flatMap(([date, label]) =>
         date && label ? [{ date, label, index, id: fulfillment.id }] : [],
       ),

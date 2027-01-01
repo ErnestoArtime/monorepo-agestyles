@@ -271,8 +271,8 @@ export default function PlansScreen() {
   }
 
   function openStore(row: StoreRow) {
-    const plans = data?.plans.filter((plan) => !plan.archived) ?? [];
-    const planId = row.assignment?.plan_id ?? plans[0]?.id ?? "";
+    // Without a plan nothing is chosen: saving a note must not put the store on Gratis (AG-301).
+    const planId = row.assignment?.plan_id ?? "";
     setAssignDraft({
       seller_id: row.seller_id,
       name: row.name,
@@ -282,7 +282,7 @@ export default function PlansScreen() {
         ? (data?.plans.find((plan) => plan.id === row.assignment!.plan_id)?.modules ?? [])
             .filter((key) => !row.assignment!.remove.includes(key))
             .concat(row.assignment.add)
-        : (plans[0]?.modules ?? []),
+        : [],
       limits: {
         products: asText(row.assignment?.limits.products),
         images_per_product: asText(row.assignment?.limits.images_per_product),
@@ -892,7 +892,11 @@ export default function PlansScreen() {
                         })
                       }
                     />
-                    {!assignable.some((p) => p.id === assignDraft.plan_id) ? (
+                    {!assignDraft.plan_id ? (
+                      <Text style={styles.hint}>
+                        Esta tienda no tiene plan. Elige uno para poder guardar los cambios.
+                      </Text>
+                    ) : !assignable.some((p) => p.id === assignDraft.plan_id) ? (
                       <Text style={styles.error}>
                         El plan actual está archivado. Elige un plan activo o quita la asignación.
                       </Text>

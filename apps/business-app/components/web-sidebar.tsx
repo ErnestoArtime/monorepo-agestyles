@@ -29,7 +29,7 @@ import { Platform, Pressable, ScrollView, StyleSheet, Text, View } from "react-n
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { BrandLockup } from "./brand-lockup";
 import { useAdmin } from "../context/admin-context";
-import { useBusiness } from "../context/business-context";
+import { isStoreBlocked, useBusiness } from "../context/business-context";
 import { useBusinessTheme, type BusinessTheme } from "../hooks/use-business-theme";
 import { ADMIN_BAR } from "../lib/admin-bar";
 import { hasPermission } from "../lib/permissions";
@@ -138,12 +138,13 @@ export function WebSidebar({
   // The store sections need a selected store; the administration needs an administrator. With both,
   // the menu shows one at a time and says which: mixed in one list it was not clear whether a
   // section was about the own store or about the whole marketplace (AG-185).
-  const both = Boolean(seller && admin);
+  // Who entered by the administration and has stores sees the way to them too (AG-301).
+  const both = Boolean(admin && (seller || sellers.some((entry) => !isStoreBlocked(entry))));
   const inAdmin = pathname.startsWith("/admin");
   const [picked, setPicked] = useState<"store" | "admin">(inAdmin ? "admin" : "store");
   // Opening a page shows its own part of the menu.
   useEffect(() => setPicked(inAdmin ? "admin" : "store"), [inAdmin]);
-  const zone = both ? picked : admin ? "admin" : "store";
+  const zone = seller && both ? picked : admin ? "admin" : "store";
   const waiting = useAdminPending(zone === "admin", pathname);
   const groups = (zone === "admin" ? ADMIN_SECTIONS : storeSections(member, commissions))
     .map((group) => ({
@@ -289,7 +290,7 @@ export function WebSidebar({
                 accessibilityRole="tab"
                 accessibilityState={{ selected }}
                 accessibilityLabel={label}
-                onPress={() => setPicked(key)}
+                onPress={() => (seller || key === "admin" ? setPicked(key) : void go("/entrada"))}
                 style={[
                   styles.zone,
                   collapsed && styles.zoneCollapsed,

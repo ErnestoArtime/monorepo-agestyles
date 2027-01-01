@@ -168,9 +168,13 @@ export function deliveryLines(order: BusinessOrder, deliveredOnly = true) {
 }
 
 export function orderDeliveryStatus(order: BusinessOrder): DeliveryStatus {
-  if (order.status === "canceled" || order.fulfillment_status === "canceled")
-    return { stage: "other", label: "Cancelada", tone: "error" };
   const active = (order.fulfillments ?? []).filter((fulfillment) => !fulfillment.canceled_at);
+  // Going back a stage cancels the parcel, not the order: it is to be prepared again (AG-301).
+  if (
+    order.status === "canceled" ||
+    (order.fulfillment_status === "canceled" && !order.fulfillments?.length)
+  )
+    return { stage: "other", label: "Cancelada", tone: "error" };
   const lines = deliveryLines(order);
   if (lines.length && lines.every((line) => line.remaining === 0))
     return { stage: "delivered", label: "Entregada", tone: "success" };

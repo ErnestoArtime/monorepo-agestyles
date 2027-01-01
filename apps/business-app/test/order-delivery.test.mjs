@@ -125,3 +125,13 @@ test("only unpaid orders without dispatch or open proofs offer cancellation", ()
   assert.equal(orderPaymentStatus("authorized", undefined, "canceled").label, "Cancelado");
   assert.equal(orderPaymentStatus("refunded", undefined, "canceled").label, "Reembolsado");
 });
+
+test("going back a stage leaves the order to be prepared, not canceled", () => {
+  const back = {
+    ...order,
+    fulfillment_status: "canceled",
+    fulfillments: [shipment("undone", "one", 3, { canceled_at: delivered })],
+  };
+  assert.equal(orderDeliveryStatus(back).stage, "pending");
+  assert.equal(orderDeliveryStatus({ ...back, status: "canceled" }).label, "Cancelada");
+});
