@@ -89,6 +89,8 @@ const rules = [
   ["POST", /^\/auth\/user\/emailpass\/register$/],
   ["POST", /^\/admin\/invites\/accept$/],
   ["GET", /^\/admin\/users\/me$/],
+  ["GET", /^\/admin\/agestyles\/publisher\/access$/],
+  ["GET POST", /^\/admin\/agestyles\/publisher$/],
   // Users: administrators, invitations, customers and store members.
   ["GET", /^\/admin\/users$/],
   ["GET POST", /^\/admin\/invites$/],
@@ -213,6 +215,67 @@ function reply(response, status, message, headers = {}) {
   response.end(JSON.stringify({ message }));
 }
 
+// The app never receives a Publicador credential. Resolve the Medusa user from the
+// existing administrator session; never take an account id or a target URL from the request.
+const publisherKeys = new Map();
+for (const entry of (process.env.PUBLISHER_GRANTS ?? "").split(",").filter(Boolean)) {
+  const [user, key] = entry.split(":");
+  if (!/^user_[a-z0-9]+$/i.test(user) || !/^[a-f0-9]{64}$/.test(key) || publisherKeys.has(user))
+    throw Error("Invalid publisher grant");
+  publisherKeys.set(user, key);
+}
+const publisherPort = Number(process.env.PUBLISHER_PORT || 3086);
+async function publisher(incoming, outgoing, corsHeaders, access) {
+  const send = (status, data) => {
+    outgoing.writeHead(status, {
+      "content-type": "application/json",
+      "cache-control": "no-store",
+      ...securityHeaders,
+      ...corsHeaders,
+    });
+    outgoing.end(JSON.stringify(data));
+  };
+  const authorization = incoming.headers.authorization;
+  if (!/^Bearer [^ ]+$/i.test(authorization ?? ""))
+    return reply(outgoing, 401, "Inicia sesión como administrador.", corsHeaders);
+  try {
+    const identity = await fetch(`http://127.0.0.1:${upstreamPort}/admin/users/me`, {
+      headers: { authorization },
+      redirect: "error",
+      signal: AbortSignal.timeout(6000),
+    });
+    if (!identity.ok)
+      return reply(
+        outgoing,
+        identity.status === 401 ? 401 : 403,
+        "Acceso restringido.",
+        corsHeaders,
+      );
+    const key = publisherKeys.get((await identity.json()).user?.id);
+    if (access) return send(200, { enabled: !!key });
+    if (!key) return reply(outgoing, 403, "No tienes acceso al Publicador.", corsHeaders);
+    let body;
+    if (incoming.method === "POST") {
+      if (!/^application\/json(?:;|$)/i.test(incoming.headers["content-type"] ?? ""))
+        return reply(outgoing, 415, "Se requiere JSON.", corsHeaders);
+      const chunks = [];
+      for await (const chunk of incoming) chunks.push(chunk);
+      body = Buffer.concat(chunks);
+    }
+    const result = await fetch(`http://127.0.0.1:${publisherPort}/api/v1/agestyles/schedule`, {
+      method: incoming.method,
+      headers: { authorization: "Bearer " + key, "content-type": "application/json" },
+      body,
+      redirect: "error",
+      signal: AbortSignal.timeout(20000),
+    });
+    if (result.status === 401 || result.status >= 500) throw Error();
+    return send(result.status, await result.json());
+  } catch {
+    return reply(outgoing, 502, "No se pudo consultar el Publicador.", corsHeaders);
+  }
+}
+
 createServer({ requestTimeout: 30_000, headersTimeout: 10_000 }, (incoming, outgoing) => {
   if (incoming.url === "/healthz") {
     outgoing.writeHead(200, {
@@ -293,11 +356,18 @@ createServer({ requestTimeout: 30_000, headersTimeout: 10_000 }, (incoming, outg
   if (
     incoming.headers["transfer-encoding"] ||
     Number(incoming.headers["content-length"]) >
-      (path === "/admin/uploads" ? 8 * 1024 * 1024 : 65_536)
+      (path === "/admin/agestyles/publisher"
+        ? 12 * 1024 * 1024
+        : path === "/admin/uploads"
+          ? 8 * 1024 * 1024
+          : 65_536)
   ) {
     return reply(outgoing, 413, "Request body too large", corsHeaders);
   }
 
+  if (path === "/admin/agestyles/publisher" || path === "/admin/agestyles/publisher/access") {
+    return void publisher(incoming, outgoing, corsHeaders, path.endsWith("/access"));
+  }
   const headers = Object.fromEntries(
     [
       "accept",

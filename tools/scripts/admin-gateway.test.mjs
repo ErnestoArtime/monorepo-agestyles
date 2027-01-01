@@ -127,3 +127,69 @@ test("admin gateway: las devoluciones se consultan y se registran; lo demás sig
   assert.equal(large.status, 413);
   assert.equal(calls.length, 3);
 });
+
+test("Publicador exige una sesión de administrador autorizada y sustituye su token", async (t) => {
+  const token = "a".repeat(64),
+    received = [];
+  const admin = createServer((req, res) => {
+    assert.equal(req.url, "/admin/users/me");
+    if (req.headers.authorization === "Bearer expired") {
+      res.writeHead(401);
+      return res.end();
+    }
+    res.end(
+      JSON.stringify({
+        user: { id: req.headers.authorization === "Bearer approved" ? "user_1" : "user_2" },
+      }),
+    );
+  });
+  const publisher = createServer(async (req, res) => {
+    assert.equal(req.url, "/api/v1/agestyles/schedule");
+    assert.equal(req.headers.authorization, "Bearer " + token);
+    let body = "";
+    for await (const chunk of req) body += chunk;
+    received.push(body);
+    res.end(JSON.stringify({ planned: 1 }));
+  });
+  const reserve = createServer(),
+    port = await listen(reserve);
+  await new Promise((r) => reserve.close(r));
+  const proc = spawn(
+    process.execPath,
+    [fileURLToPath(new URL("./admin-gateway.mjs", import.meta.url))],
+    {
+      env: {
+        GATEWAY_PORT: String(port),
+        UPSTREAM_PORT: String(await listen(admin)),
+        PUBLISHER_PORT: String(await listen(publisher)),
+        PUBLISHER_GRANTS: "user_1:" + token,
+      },
+    },
+  );
+  t.after(() => {
+    proc.kill();
+    admin.close();
+    publisher.close();
+  });
+  await once(proc.stdout, "data");
+  const call = (session, path = "", method = "GET") =>
+    fetch("http://127.0.0.1:" + port + "/admin-app/admin/agestyles/publisher" + path, {
+      method,
+      headers: {
+        "content-type": "application/json",
+        ...(session ? { authorization: "Bearer " + session } : {}),
+      },
+      body: method === "POST" ? "{}" : undefined,
+    });
+  assert.equal((await call("")).status, 401);
+  assert.equal((await call("expired")).status, 401);
+  assert.equal((await call("other")).status, 403);
+  assert.equal((await call("other", "", "POST")).status, 403);
+  assert.deepEqual(await (await call("other", "/access")).json(), { enabled: false });
+  assert.deepEqual(await (await call("approved", "/access")).json(), { enabled: true });
+  assert.equal((await call("approved", "/access", "POST")).status, 404);
+  assert.equal((await call("approved", "/bad")).status, 404);
+  assert.equal((await call("approved")).status, 200);
+  assert.equal((await call("approved", "", "POST")).status, 200);
+  assert.deepEqual(received, ["", "{}"]);
+});

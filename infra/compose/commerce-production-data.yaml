@@ -74,6 +74,9 @@ services:
     network_mode: host
     working_dir: /app
     command: ["node", "/app/admin-gateway.mjs"]
+    env_file:
+      - path: ${AGESTYLES_PUBLISHER_ENV_FILE:-./publisher.env}
+        required: false
     environment:
       GATEWAY_PREFIX: /admin-app
       GATEWAY_PORT: "19188"

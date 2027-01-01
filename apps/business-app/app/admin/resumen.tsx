@@ -1,3 +1,4 @@
+import { Publisher } from "../../components/publisher";
 import { palette, colors } from "@agestyles/design-tokens";
 import { Icon } from "@agestyles/icons";
 import { AnimatedNumber, Button, Card, PillGroup, StatusBadge } from "@agestyles/ui-native";
@@ -157,6 +158,7 @@ export default function OverviewScreen() {
       error={error}
       onRefresh={() => void load()}
     >
+      <Publisher />
       {pending ? (
         <Section title="Pendiente" first>
           {rows.map(({ queue, label, icon, href, count }) => (

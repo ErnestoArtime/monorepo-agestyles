@@ -1,3 +1,4 @@
+import { Publisher } from "./publisher";
 import {
   buildSelectionMessage,
   DEFAULT_PHOTO_SETTINGS,
@@ -111,7 +112,10 @@ export function ShareProducts({
           ]}
         />
         {mode === "link" ? (
-          <SelectionLink products={products} link={link} message={message} />
+          <>
+            <SelectionLink products={products} link={link} message={message} />
+            <Publisher selection={{ products, message, option: option?.label }} />
+          </>
         ) : (
           <PricePhotos
             key={link}
