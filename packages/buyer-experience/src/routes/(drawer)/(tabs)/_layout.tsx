@@ -12,7 +12,7 @@ import { Icon } from "@agestyles/icons";
 import { Colors } from "../../../constants/theme";
 import { useCart } from "../../../context/cart-context";
 import { useResponsive } from "../../../hooks/use-responsive";
-import { webContentStyle, webPageHeaderOption } from "../../../components/web-page-header";
+import { webPageHeaderOption } from "../../../components/web-page-header";
 
 export default function TabLayout() {
   const segments: readonly string[] = useSegments();
@@ -72,8 +72,6 @@ export default function TabLayout() {
         name="compare"
         options={{
           href: null,
-          title: "Comparar productos",
-          ...(isWideWeb ? { sceneStyle: webContentStyle } : {}),
         }}
       />
       <Tabs.Screen
@@ -81,7 +79,6 @@ export default function TabLayout() {
         options={{
           href: null,
           title: "Tiendas",
-          ...(isWideWeb ? { sceneStyle: webContentStyle } : {}),
         }}
       />
       <Tabs.Screen

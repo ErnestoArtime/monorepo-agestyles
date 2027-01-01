@@ -10,7 +10,15 @@ import {
 import type { HavanaMunicipality } from "@agestyles/api-client/havana";
 import { isNetworkError } from "@agestyles/api-client/network";
 import { Icon } from "@agestyles/icons";
-import { currentPosition, PressScale, Reveal, useToast, type MapPoint } from "@agestyles/ui-native";
+import {
+  currentPosition,
+  PressScale,
+  Reveal,
+  SearchField,
+  useToast,
+  type MapPoint,
+} from "@agestyles/ui-native";
+import { WebFooter } from "../../../components/web-footer";
 import { Colors } from "../../../constants/theme";
 import { useColorScheme } from "../../../hooks/use-color-scheme";
 import { sdk, buyerPath } from "../../../config";
@@ -26,7 +34,6 @@ import {
   ScrollView,
   StyleSheet,
   Text,
-  TextInput,
   View,
 } from "react-native";
 import { CONTENT_MAX, useResponsive } from "../../../hooks/use-responsive";
@@ -121,11 +128,14 @@ export default function StoresScreen() {
   return (
     <FlatList
       style={styles.page}
-      contentContainerStyle={styles.content}
+      contentContainerStyle={[styles.content, isWideWeb && styles.contentWide]}
+      ListHeaderComponentStyle={isWideWeb && styles.wide}
+      ListFooterComponent={isWideWeb ? <WebFooter /> : null}
+      ListFooterComponentStyle={isWideWeb && styles.footer}
       data={shown}
       key={`stores-${columns}`}
       numColumns={columns}
-      columnWrapperStyle={columns > 1 ? styles.row : undefined}
+      columnWrapperStyle={columns > 1 ? [styles.row, styles.wide] : undefined}
       keyExtractor={(store) => store.id}
       refreshControl={
         <RefreshControl refreshing={loading} onRefresh={load} tintColor={colors.tint} />
@@ -139,18 +149,12 @@ export default function StoresScreen() {
               <Text style={styles.retry}>Reintentar</Text>
             </Pressable>
           ) : null}
-          <View style={styles.searchBar}>
-            <Icon name="search" size={19} color={colors.icon} />
-            <TextInput
-              value={query}
-              onChangeText={setQuery}
-              placeholder="Buscar una tienda"
-              placeholderTextColor={colors.icon}
-              accessibilityLabel="Buscar una tienda"
-              returnKeyType="search"
-              style={[styles.search, { color: colors.text }]}
-            />
-          </View>
+          <SearchField
+            value={query}
+            onChangeText={setQuery}
+            placeholder="Buscar una tienda"
+            accessibilityLabel="Buscar una tienda"
+          />
           <ScrollView
             horizontal
             showsHorizontalScrollIndicator={false}
@@ -326,7 +330,11 @@ const chipStyles = StyleSheet.create({
 const createStyles = (colors: (typeof Colors)[keyof typeof Colors]) =>
   StyleSheet.create({
     page: { flex: 1, backgroundColor: colors.background },
-    content: { padding: 16, gap: 16, width: "100%", maxWidth: CONTENT_MAX, alignSelf: "center" },
+    content: { padding: 16, gap: 16 },
+    // The footer takes the whole width, and the bottom when there are few stores.
+    contentWide: { paddingHorizontal: 0, paddingBottom: 0, flexGrow: 1 },
+    wide: { width: "100%", maxWidth: CONTENT_MAX, alignSelf: "center", paddingHorizontal: 16 },
+    footer: { marginTop: "auto" },
     row: { gap: 16 },
     center: {
       flex: 1,
@@ -363,17 +371,6 @@ const createStyles = (colors: (typeof Colors)[keyof typeof Colors]) =>
     name: { color: colors.text, fontSize: 17, fontWeight: "700" },
     description: { color: colors.icon, fontSize: 13 },
     filters: { gap: 10, marginBottom: 4 },
-    searchBar: {
-      flexDirection: "row",
-      alignItems: "center",
-      paddingHorizontal: 14,
-      gap: 10,
-      backgroundColor: colors.cardBackground,
-      borderWidth: 1,
-      borderRadius: 16,
-      borderColor: colors.border,
-    },
-    search: { flex: 1, minHeight: 48, fontSize: 15 },
     chips: { gap: 8, paddingVertical: 2 },
     place: { color: colors.tint, fontSize: 12, fontWeight: "600" },
     message: { gap: 6, marginBottom: 12 },

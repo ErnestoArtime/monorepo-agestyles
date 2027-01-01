@@ -19,6 +19,7 @@ import { useFollows } from "../context/follows-context";
 import { CONTENT_MAX, useResponsive } from "../hooks/use-responsive";
 import { FollowStoreButton, StoreAlertSwitch } from "./follow-store-button";
 import { SignedOutNotice } from "./signed-out-notice";
+import { WebFooter } from "./web-footer";
 
 /** Favoritos → «Tiendas»: the stores the customer follows, each with its new-product alert. */
 export function FollowedStores() {
@@ -48,13 +49,15 @@ export function FollowedStores() {
     <FlatList
       key={isWideWeb ? "columns" : "list"}
       numColumns={isWideWeb ? 2 : 1}
-      columnWrapperStyle={isWideWeb ? styles.columns : undefined}
+      columnWrapperStyle={isWideWeb ? [styles.columns, styles.wide] : undefined}
       data={follows}
       keyExtractor={(store) => store.seller_id}
       contentContainerStyle={[
         follows.length ? styles.list : styles.emptyList,
-        isWideWeb && styles.wide,
+        isWideWeb && styles.contentWide,
       ]}
+      ListFooterComponent={isWideWeb ? <WebFooter /> : null}
+      ListFooterComponentStyle={isWideWeb && styles.footer}
       refreshControl={
         <RefreshControl
           refreshing={phase === "loading" && follows.length > 0}
@@ -144,7 +147,9 @@ export function FollowedStores() {
 const styles = StyleSheet.create({
   list: { padding: 16, gap: 12 },
   emptyList: { flexGrow: 1, padding: 20 },
-  wide: { width: "100%", maxWidth: CONTENT_MAX, alignSelf: "center" },
+  wide: { width: "100%", maxWidth: CONTENT_MAX, alignSelf: "center", paddingHorizontal: 16 },
+  contentWide: { paddingHorizontal: 0, paddingBottom: 0, flexGrow: 1 },
+  footer: { marginTop: "auto" },
   state: { flex: 1, minHeight: 220, alignItems: "center", justifyContent: "center", gap: 14 },
   stateText: { maxWidth: 300, textAlign: "center", fontSize: 15, lineHeight: 22 },
   columns: { justifyContent: "space-between" },
