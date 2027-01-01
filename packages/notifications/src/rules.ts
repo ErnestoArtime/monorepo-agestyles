@@ -360,7 +360,7 @@ export const EVENTS = {
       title: text(p.published) === "published" ? "Producto a la venta" : "Ya puedes publicarlo",
       body:
         text(p.published) === "published"
-          ? `AgeStyles ha vuelto a publicar ${quoted(p.product)}.`
+          ? `AgeStyles ha puesto a la venta ${quoted(p.product)}.`
           : `AgeStyles ya no retiene ${quoted(p.product)}: puedes publicarlo cuando quieras.`,
       target: { screen: "products" },
     }),
