@@ -4089,3 +4089,9 @@ Run 52890344879, segundo intento, resultado success para 6b60dd2e. Primer intent
 
 ### 1 ene 2027 · AG-294 · CI final
 - Monorepo checks [53083916325](https://github.com/ErnestoArtime/monorepo-agestyles/actions/runs/53083916325), SHA `84d0297f1fdcae07578446eb3304b0ae19f864f6`, completado con éxito. Job `typecheck` 164379790373: auditoría, lint, formato, unitarias, gateways sintéticos, tipado, build API Docker sin publicar, migración y pruebas HTTP/PostgreSQL aisladas (incluidos roles, checkout, inventario, publicación y variantes), Lighthouse, exportaciones Tienda/Negocio OK. Estado: hecha · revisión pendiente. Android físico y API real pendientes; sin despliegue ni OTA.
+
+### 1 ene 2027 · AG-295 · Publicación de AG-294 autorizada por Ernesto
+
+- git merge --ff-only origin/main. Publicado 84d0297f, CI 53083916325. node --test apps/commerce-api/test/storefront-catalog.test.mjs packages/buyer-experience/test/*.test.ts, 99 correctas. Copia privada en ~/.local/share/agestyles-deploy/ag295 restaurada con pg_restore sin red. API GHCR 53085008190, digest sha256:3a26c67482be67c9698cb1b3b52fbb0b5f5238d250c1f98530834b0ec41f43b8. Salud y controles de acceso correctos. Laboratorio retirado.
+- docker compose up solo commerce-api y buyer-web (vps-ag295). Sin migraciones. Recuentos de productos, existencias, reservas, ofertas, tiendas, cobros y pedidos iguales. Catálogo con origen Tienda y Chromium en producción, 20 de 24 tarjetas con variantes como en laboratorio. Vista clara a 1440 y oscura táctil a 390 px sin errores. Ambos contenedores saludables.
+- android-release.py ota stage, promote y verify buyer, producción 37861527-d4b4-423f-8441-b921211da47b, 30 recursos. Anterior ce49f196-e992-44ec-b07b-fb40e7599c3b. Pendientes revisión cruzada y teléfono físico. Sin cambios en Negocio.
