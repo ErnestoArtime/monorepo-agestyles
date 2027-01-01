@@ -39,7 +39,10 @@ type SellerModule = {
   upsertMembers(
     input: { email: string; first_name?: string | null; last_name?: string | null }[],
   ): Promise<{ id: string }[]>;
-  listMemberInvites(filters: Record<string, unknown>): Promise<Invite[]>;
+  listMemberInvites(
+    filters: Record<string, unknown>,
+    config?: { take?: number },
+  ): Promise<Invite[]>;
   updateMemberInvites(input: { id: string; metadata: Record<string, unknown> }): Promise<unknown>;
   deleteMemberInvites(ids: string[]): Promise<void>;
 };

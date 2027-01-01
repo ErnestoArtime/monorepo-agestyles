@@ -135,6 +135,14 @@ function withLegacyWhatsapp(info: StoreInfo, metadata: Record<string, unknown> |
     : info;
 }
 
+/** The WhatsApp of a store read from its metadata, for a list of them (AG-304). */
+export function publicWhatsapp(metadata: Record<string, unknown> | null | undefined) {
+  const info = metadata?.[KEY] as { whatsapp?: unknown } | null | undefined;
+  for (const said of [info?.whatsapp, metadata?.[LEGACY_WHATSAPP]])
+    if (typeof said === "string" && said.trim()) return said.trim();
+  return null;
+}
+
 /** Pickup and delivery as the checkout offers them, whatever the information said (AG-257). */
 const asOffered = (info: StoreInfo, offered: Fulfillment | null): StoreInfo =>
   offered ? { ...info, fulfillment: { ...info.fulfillment, ...offered } } : info;

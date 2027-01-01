@@ -15,7 +15,7 @@ import { listOrders } from "./order-list";
 import { startTrial } from "./plan-billing";
 import { readStoreAccess } from "./plans";
 import { changeHandle, freeHandle, OLD_HANDLES_KEY, withHandles } from "./store-handle";
-import { parseInfoBody, readSellerInfo } from "./store-info";
+import { parseInfoBody, publicWhatsapp, readSellerInfo } from "./store-info";
 import { MANAGED_KEY, markOwnerInvite, OWNER_INVITE_KEY, teams } from "./store-membership";
 import { parseStoreName, renameStore } from "./store-name";
 
@@ -98,6 +98,38 @@ export async function storeSummary(scope: MedusaContainer, sellerId: string, mem
         }
       : null,
   };
+}
+
+/**
+ * How to reach each store besides what it publishes (AG-304): its WhatsApp and who owns it, or who
+ * was invited to. A new store has nothing else, and it is the one that has to be written to.
+ */
+export async function storeContacts(scope: MedusaContainer) {
+  const query = queryGraph(scope);
+  const [{ data: stores }, { data: owners }, invites] = await Promise.all([
+    query.graph({ entity: "seller", fields: ["id", "metadata"], pagination: { take: 5000 } }),
+    query.graph({
+      entity: "seller_member",
+      fields: ["seller_id", "member.email"],
+      filters: { is_owner: true },
+      pagination: { take: 5000 },
+    }),
+    teams(scope).listMemberInvites({ accepted: false }, { take: 5000 }),
+  ]);
+  const emails = new Map<string, string>();
+  for (const { seller_id: id, email, metadata } of invites)
+    if (metadata?.[OWNER_INVITE_KEY]) emails.set(id, email);
+  for (const { seller_id: id, member } of owners as Record<string, any>[])
+    if (member?.email) emails.set(id, member.email);
+  return Object.fromEntries(
+    (stores as Record<string, any>[]).map(({ id, metadata }) => [
+      id as string,
+      {
+        whatsapp: publicWhatsapp(metadata),
+        email: emails.get(id) ?? null,
+      },
+    ]),
+  );
 }
 
 /** An open store for somebody else, who gets the invitation to own it. */
