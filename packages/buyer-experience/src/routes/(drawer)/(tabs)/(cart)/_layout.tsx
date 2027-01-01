@@ -28,7 +28,8 @@ export default function CartStackLayout() {
       }}
     >
       <Stack.Screen
-        name="index"
+        // Its own address, so a reload or a shared link open the cart and not the home page.
+        name="carrito"
         options={{
           title: "Carrito",
           headerStyle: { backgroundColor: colors.cardBackground },

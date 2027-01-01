@@ -1,10 +1,11 @@
 import React from "react";
-import { ScrollView, StyleSheet, Text, View } from "react-native";
+import { StyleSheet, Text, View } from "react-native";
 import { Colors } from "../constants/theme";
 import { useColorScheme } from "../hooks/use-color-scheme";
 import { cardAsProduct, type CatalogCard } from "../lib/storefront";
 import type { HttpTypes } from "@medusajs/types";
 import { ProductCard } from "./product-card";
+import { ScrollRow } from "./scroll-row";
 
 /** «Destacados» (AG-34): the products the administration features, in a horizontal row. */
 export function FeaturedRow({
@@ -34,11 +35,7 @@ export function FeaturedRow({
         </Text>
         {action}
       </View>
-      <ScrollView
-        horizontal
-        showsHorizontalScrollIndicator={false}
-        contentContainerStyle={styles.row}
-      >
+      <ScrollRow contentContainerStyle={styles.row}>
         {cards.map((card) => (
           <View key={card.id} style={{ width: tileWidth }}>
             <ProductCard
@@ -50,7 +47,7 @@ export function FeaturedRow({
             />
           </View>
         ))}
-      </ScrollView>
+      </ScrollRow>
     </View>
   );
 }

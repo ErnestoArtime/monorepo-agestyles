@@ -1,6 +1,6 @@
 import { productLink } from "@agestyles/api-client/share-links";
 import { Icon } from "@agestyles/icons";
-import { useUiTheme } from "@agestyles/ui-native";
+import { useToast, useUiTheme } from "@agestyles/ui-native";
 import React, { useState } from "react";
 import { Platform, Pressable, Share, StyleSheet, Text, View } from "react-native";
 
@@ -20,6 +20,7 @@ export function ShareButton({
   variant?: "icon" | "label" | "button";
 }) {
   const { color } = useUiTheme();
+  const toast = useToast();
   const [copied, setCopied] = useState(false);
   const title = product.title ?? "Producto";
   const url = productLink(product);
@@ -38,6 +39,7 @@ export function ShareButton({
       }
       await nav?.clipboard?.writeText(`${text}\n${url}`);
       setCopied(true);
+      toast.show("Enlace copiado");
       setTimeout(() => setCopied(false), 2000);
     } catch (error) {
       // Closing the share sheet is not an error.

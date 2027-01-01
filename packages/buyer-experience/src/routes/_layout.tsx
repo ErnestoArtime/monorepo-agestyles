@@ -1,8 +1,8 @@
 import { UpdateNotice } from "@agestyles/app-updates";
-import { buyerPath } from "../config";
+import { buyerPath, buyerPathname } from "../config";
 import { Platform } from "react-native";
 import { DarkTheme, DefaultTheme, ThemeProvider } from "@react-navigation/native";
-import { Stack, useGlobalSearchParams } from "expo-router";
+import { Stack, useGlobalSearchParams, usePathname } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import "react-native-reanimated";
@@ -29,6 +29,7 @@ import { useColorScheme } from "../hooks/use-color-scheme";
 import { useResponsive } from "../hooks/use-responsive";
 import { webContentStyle, webPageHeaderOption } from "../components/web-page-header";
 import { rememberAgentCode } from "../lib/agent-code";
+import { useSectionTitle } from "../lib/page-title";
 import { MaintenanceGate } from "../components/maintenance-gate";
 import { PendingOrderNotice } from "../components/pending-order-notice";
 
@@ -51,6 +52,7 @@ function RootNavigation() {
   useEffect(() => {
     if (gestor) void rememberAgentCode(gestor);
   }, [gestor]);
+  useSectionTitle(buyerPathname(usePathname()));
   const colors = Colors[colorScheme ?? "light"];
   const navigationTheme = useMemo(() => {
     const baseTheme = colorScheme === "dark" ? DarkTheme : DefaultTheme;

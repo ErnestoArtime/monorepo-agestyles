@@ -1,5 +1,6 @@
 import { FollowedStores } from "../../../components/followed-stores";
 import { ProductCard } from "../../../components/product-card";
+import { WebFooter } from "../../../components/web-footer";
 import { ProductDetail } from "../../../components/product-detail";
 import { CONTENT_MAX, useResponsive } from "../../../hooks/use-responsive";
 import { Colors } from "../../../constants/theme";
@@ -213,8 +214,13 @@ function FavoriteProducts() {
         keyExtractor={(product) => product.id}
         numColumns={columns}
         // The list fails, and the page stays blank, with this style and a single column (AG-202).
-        columnWrapperStyle={columns > 1 ? [styles.row, isWideWeb && styles.wide] : undefined}
-        contentContainerStyle={products.length ? styles.list : styles.emptyList}
+        columnWrapperStyle={columns > 1 ? [styles.row, isWideWeb && styles.wideRow] : undefined}
+        contentContainerStyle={[
+          products.length ? styles.list : styles.emptyList,
+          isWideWeb && styles.listWide,
+        ]}
+        ListFooterComponent={isWideWeb ? <WebFooter /> : null}
+        ListFooterComponentStyle={isWideWeb && styles.footer}
         ListEmptyComponent={
           <View style={[styles.emptyState, isWideWeb && styles.wide]}>
             {(!ready || loading) && (
@@ -312,6 +318,10 @@ const styles = StyleSheet.create({
   emptyList: { flexGrow: 1, paddingHorizontal: 20, paddingBottom: 24 },
   row: { justifyContent: "flex-start" },
   wide: { width: "100%", maxWidth: CONTENT_MAX, alignSelf: "center" },
+  // The cards have 6 px of their own: with these 10 they start under the title.
+  wideRow: { width: "100%", maxWidth: CONTENT_MAX, alignSelf: "center", paddingHorizontal: 10 },
+  listWide: { paddingHorizontal: 0, paddingBottom: 0, flexGrow: 1 },
+  footer: { marginTop: "auto" },
   heading: { paddingHorizontal: 16, paddingTop: 12, paddingBottom: 6, gap: 12 },
   title: { fontSize: 28, lineHeight: 34, fontWeight: "600", letterSpacing: -0.5 },
 

@@ -8,9 +8,13 @@ import {
 import { useToast } from "@agestyles/ui-native";
 import { useRouter } from "expo-router";
 import { useEffect, useRef, useState } from "react";
+import { Platform } from "react-native";
 import { buyerHref } from "../config";
 import { useCustomer } from "../context/customer-context";
 import { notificationsFetcher } from "../lib/notifications-fetcher";
+
+/** What was asked for before signing in, to finish it once back on the product (AG-304). */
+let askedBeforeSigningIn: string | null = null;
 
 /**
  * «Avísame cuando vuelva» for the chosen option of a product (AG-164). Nothing is asked to the
@@ -43,9 +47,21 @@ export function useRestockAlert(
       const read = async () => {
         const enabled = await offersRestockAlert(notificationsFetcher, productId, wanted);
         if (generation.current !== current) return;
-        const list = customerId ? await listRestockRequests(notificationsFetcher) : [];
+        let list = customerId ? await listRestockRequests(notificationsFetcher) : [];
         if (generation.current !== current) return;
         canRequest.current = enabled;
+        const known = list.some((item) => item.variant_id === wanted);
+        const pending = askedBeforeSigningIn === wanted;
+        // Seen again without signing in, it was given up.
+        if (pending) askedBeforeSigningIn = null;
+        if (pending && customerId && enabled && !known) {
+          list = await requestRestockAlert(notificationsFetcher, {
+            product_id: productId,
+            variant_id: wanted,
+          });
+          if (generation.current !== current) return;
+          toast.show(RESTOCK_COPY.asked);
+        }
         setWaiting(list.map((item) => item.variant_id));
         // A shop switching off new alerts keeps existing requests. The buyer can still cancel.
         if (enabled || list.some((item) => item.variant_id === wanted)) setOfferedFor(wanted);
@@ -68,8 +84,17 @@ export function useRestockAlert(
     if (!customerId) {
       toast.show(RESTOCK_COPY.signedOut, "info");
       beforeLeaving?.();
+      askedBeforeSigningIn = variantId;
       router.push(
-        buyerHref({ pathname: "/(drawer)/(tabs)/account/login", params: { volver: "1" } }),
+        buyerHref({
+          pathname: "/(drawer)/(tabs)/account/login",
+          params: {
+            producto: productId,
+            variante: variantId,
+            // In a browser the page of the product is the previous step. The quick view is gone.
+            ...(Platform.OS === "web" && !beforeLeaving ? { volver: "1" } : {}),
+          },
+        }),
       );
       return;
     }

@@ -6,13 +6,22 @@ import { useSectionHeader } from "../../../../components/use-section-header";
 import { mediaVariant } from "@agestyles/api-client/media";
 import { CatalogSkeleton, ProductGridSkeleton } from "../../../../components/catalog-skeleton";
 import { ProductCard } from "../../../../components/product-card";
+import { FilterPanel } from "../../../../components/filter-panel";
 import {
   activeFilterCount,
   EMPTY_FILTERS,
-  FilterPanel,
+  listParams,
+  listViewFromParams,
+  NO_LIST_PARAMS,
   priceBounds,
+  pricesCrossed,
   type CatalogFilters,
-} from "../../../../components/filter-panel";
+  type ListParams,
+} from "../../../../lib/list-filters";
+import { keepPosition, returningPosition } from "../../../../lib/list-position";
+import { usePageTitle } from "../../../../lib/page-title";
+import { trackOnce } from "../../../../lib/product-events";
+import { ScrollRow } from "../../../../components/scroll-row";
 import { ProductDetail } from "../../../../components/product-detail";
 import { FollowStoreButton, StoreAlertSwitch } from "../../../../components/follow-store-button";
 import { StoreClosedNotice } from "../../../../components/store-closed-notice";
@@ -45,14 +54,13 @@ import {
 import { buyerHref, sdk } from "../../../../config";
 import type { HttpTypes } from "@medusajs/types";
 import { Image } from "expo-image";
-import { useLocalSearchParams, useRouter } from "expo-router";
+import { useLocalSearchParams, useNavigation, useRouter } from "expo-router";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ActivityIndicator,
   FlatList,
   Platform,
   RefreshControl,
-  ScrollView,
   StyleSheet,
   Text,
   TouchableOpacity,
@@ -62,13 +70,16 @@ import {
 
 /** Products per page asked to the server (AG-34): the first screen loads fast, the rest on scroll. */
 const PAGE_SIZE = 24;
+/** The most the server gives at once, and how far down a list is read again to go back to a place. */
+const MAX_PAGE = 48;
+const MAX_RESUMED = 192;
 /** The characteristic of the clothing and footwear families that tells who a product is for. */
 const GENDER = "Género";
 const GENDERS = ["Mujer", "Hombre", "Unisex", "Niños"];
+/** Cover and name of a store, and its banners beside them, in a wide browser. */
+const STORE_TOP_HEIGHT = 242;
 /** On a slow connection the products are shown without waiting any longer for the banners. */
 const HOME_PATIENCE_MS = 1500;
-/** The rest of the filters when the category changes: in a browser the list is a new page. */
-let changingCategory: { to: string; filters: CatalogFilters } | null = null;
 
 export default function HomeScreen() {
   const help = useShoppingHelp();
@@ -78,11 +89,25 @@ export default function HomeScreen() {
   const colors = Colors[colorScheme ?? "light"];
   const { selectedRegion, loading: regionLoading, error: regionError, reloadRegions } = useRegion();
   const router = useRouter();
+  const navigation = useNavigation();
   const { isWideWeb, contentWidth, columns: gridColumns } = useResponsive();
-  const { fontScale } = useWindowDimensions();
+  const { fontScale, height: windowHeight } = useWindowDimensions();
   const follows = useFollows();
   // Quick view: a bottom sheet on phones, a centred dialog in a wide browser; both link to the page.
   const openProduct = (product: HttpTypes.StoreProduct) => setSheetProductId(product.id);
+
+  // Filters opened from the side menu (categories with their subcategories, a store, novelties),
+  // and what the list shows besides them (order, price, size, search…).
+  const params = useLocalSearchParams<
+    {
+      filtro?: string;
+      nombre?: string;
+      ids?: string;
+      tienda?: string;
+      volver?: string;
+    } & Partial<ListParams>
+  >();
+  const [initialView] = useState(() => listViewFromParams(params));
 
   // Server-side catalog (AG-34): filtered, sorted and paged by the API, only what can be bought now.
   const [items, setItems] = useState<CatalogCard[]>([]);
@@ -103,11 +128,12 @@ export default function HomeScreen() {
   const [reloadKey, setReloadKey] = useState(0);
   const [literal, setLiteral] = useState(false);
   const [searchInfo, setSearchInfo] = useState<CatalogPage["search"]>();
-  const [searchTerm, setSearchTerm] = useState("");
-  const [debouncedSearch, setDebouncedSearch] = useState("");
+  const [searchTerm, setSearchTerm] = useState(initialView.q);
+  const [debouncedSearch, setDebouncedSearch] = useState(initialView.q);
   // Order, category, price and colour (the right-hand «Filtros» panel and the category pills).
-  const [filters, setFilters] = useState<CatalogFilters>(EMPTY_FILTERS);
+  const [filters, setFilters] = useState<CatalogFilters>(initialView.filters);
   const [filtersOpen, setFiltersOpen] = useState(false);
+  const [heroHeight, setHeroHeight] = useState(0);
   const tree = useTopCategories();
   // Product opened in the bottom sheet (reference POS behaviour).
   const [sheetProductId, setSheetProductId] = useState<string | null>(null);
@@ -118,18 +144,7 @@ export default function HomeScreen() {
   const [homeSettled, setHomeSettled] = useState(false);
   // A store's own sections (its page only) and the one chosen.
   const [storeSections, setStoreSections] = useState<{ id: string; name: string }[]>([]);
-  const [section, setSection] = useState<string | null>(null);
-  // Filters opened from the side menu (categories with their subcategories, a store, novelties).
-  const params = useLocalSearchParams<{
-    filtro?: string;
-    nombre?: string;
-    ids?: string;
-    tienda?: string;
-    q?: string;
-    talla?: string;
-    color?: string;
-    volver?: string;
-  }>();
+  const [section, setSection] = useState<string | null>(initialView.section);
   const menuFilter = useMemo(() => {
     if (params.filtro === "categoria" && params.ids) {
       return {
@@ -167,10 +182,17 @@ export default function HomeScreen() {
   // A browser adds a step for «Atrás»; the app stays on its screen, which has its own way back.
   // So does the browser with the filters open: they belong to this page and are still in use.
   const newPage = Platform.OS === "web" && !filtersOpen;
-  const openList = (target: { filtro: string; nombre?: string; ids?: string; tienda?: string }) =>
+  const openList = (
+    target: {
+      filtro: string;
+      nombre?: string;
+      ids?: string;
+      tienda?: string;
+    } & Partial<ListParams>,
+  ) =>
     newPage
       ? router.push(buyerHref({ pathname: "/(drawer)/(tabs)/(home)", params: target }))
-      : router.setParams(target);
+      : router.setParams({ ...NO_LIST_PARAMS, ...target });
   const changeFilters = (next: CatalogFilters) => {
     if (
       next.category === selectedCategory ||
@@ -186,9 +208,12 @@ export default function HomeScreen() {
       ? (categoryList.find((c) => c.id === target.value)?.ids ?? [target.value]).join(",")
       : undefined;
     const kept = { ...next, category: null, color: null, size: null, brand: null, specs: {} };
-    changingCategory = { to: ids ?? "todos", filters: kept };
-    if (!newPage) setFilters(kept);
-    openList({ filtro: target ? "categoria" : "todos", nombre: target?.label, ids });
+    openList({
+      filtro: target ? "categoria" : "todos",
+      nombre: target?.label,
+      ids,
+      ...listParams({ filters: kept, section: null, q: debouncedSearch }),
+    });
   };
   const setSelectedCategory = (category: string | null) =>
     changeFilters({ ...filters, category, color: null, size: null, brand: null, specs: {} });
@@ -198,65 +223,61 @@ export default function HomeScreen() {
     selectedLabel && menuFilter
       ? menuFilter.label + " · " + selectedLabel
       : menuFilter?.label || "Todos los productos";
-  const backHome = useCallback(
-    () =>
+  const backHome = useCallback(() => {
+    if (Platform.OS === "web") router.push(buyerHref("/(drawer)/(tabs)/(home)"));
+    else
       router.setParams({
+        ...NO_LIST_PARAMS,
         filtro: undefined,
         ids: undefined,
         nombre: undefined,
         tienda: undefined,
         volver: undefined,
-      }),
-    [router],
-  );
+      });
+  }, [router]);
   // A store goes back to where it was opened: a product, a list or «Tiendas» (AG-161).
   const origin = params.volver;
   const goBack = useCallback(() => {
-    if ((origin === "producto" || origin === "lista") && router.canGoBack()) {
+    if ((origin === "producto" || origin === "lista") && hasPreviousPage(navigation)) {
       router.back();
       return;
     }
-    backHome();
+    if (origin !== "tiendas" || Platform.OS !== "web") backHome();
     if (origin === "tiendas") router.navigate(buyerHref("/(drawer)/(tabs)/stores"));
-  }, [backHome, origin, router]);
-  useSectionHeader(
-    isListing ? listingTitle : null,
-    "Inicio",
-    goBack,
+  }, [backHome, navigation, origin, router]);
+  const backLabel =
     origin === "producto"
       ? "Volver al producto"
       : origin === "tiendas"
         ? "Volver a Tiendas"
         : origin === "lista"
           ? "Volver"
-          : undefined,
-  );
+          : undefined;
+  useSectionHeader(isListing ? listingTitle : null, "Inicio", goBack, backLabel);
 
+  // The address and the list say the same (AG-304): a page opened from the menu, a link or a
+  // search brings its own view, and in a browser each change made here is written back in the same
+  // step, so a reload, «Atrás» or a shared link show what was on screen.
+  const page = JSON.stringify([params.filtro, params.ids, params.tienda]);
+  const incoming = JSON.stringify(listParams(listViewFromParams(params)));
+  const current = JSON.stringify(listParams({ filters, section, q: debouncedSearch }));
+  const address = useRef({ page, view: incoming });
   useEffect(() => {
-    const change = changingCategory;
-    changingCategory = null;
-    if (change && change.to === (params.ids ?? params.filtro)) {
-      setFilters(change.filters);
-      return;
-    }
-    // Opening a page from the menu starts from a clean list.
-    // Excepto cuando llega una búsqueda (params.q): no borrarla, que
-    // el efecto de q de abajo la aplica.
-    setFilters({ ...EMPTY_FILTERS, size: params.talla || null, color: params.color || null });
-    if (!params.q) {
-      setSearchTerm("");
-      setDebouncedSearch("");
-    }
-    setSection(null);
-  }, [params.filtro, params.ids, params.tienda, params.q, params.talla, params.color]);
-
-  // Búsqueda que llega desde el sidebar o el drawer: ?q=texto.
-  // Va después del efecto de limpieza para que q no se borre.
-  useEffect(() => {
+    if (address.current.page === page && address.current.view === incoming) return;
+    address.current = { page, view: incoming };
+    const view = listViewFromParams(JSON.parse(incoming));
+    setFilters(view.filters);
+    setSection(view.section);
     setLiteral(false);
-    setSearchTerm(params.q ?? "");
-    setDebouncedSearch((params.q ?? "").trim());
-  }, [params.q]);
+    setSearchTerm(view.q);
+    setDebouncedSearch(view.q);
+  }, [page, incoming]);
+  useEffect(() => {
+    if (Platform.OS !== "web" || address.current.view === current) return;
+    address.current.view = current;
+    // This screen's own parameters: another page may already be on top of it.
+    navigation.setParams({ ...NO_LIST_PARAMS, ...JSON.parse(current) } as never);
+  }, [current, navigation]);
 
   // A store's page shows its cover, logo and description above its products.
   const [storeProfile, setStoreProfile] = useState<{
@@ -266,6 +287,7 @@ export default function HomeScreen() {
     logo?: string | null;
     banner?: string | null;
   } | null>(null);
+  const [missingStore, setMissingStore] = useState<string | null>(null);
   useEffect(() => {
     const sellerId = menuFilter?.kind === "tienda" ? menuFilter.seller : null;
     if (!sellerId) {
@@ -278,15 +300,20 @@ export default function HomeScreen() {
         query: { fields: "id,name,description,logo,banner" },
       })
       .then(({ seller }) => {
-        if (active) setStoreProfile(seller);
+        if (!active) return;
+        setStoreProfile(seller);
+        trackOnce({ seller_id: seller.id, type: "store_view" });
       })
-      .catch(() => {
-        if (active) setStoreProfile(null);
+      .catch((cause) => {
+        if (!active) return;
+        setStoreProfile(null);
+        if ((cause as { status?: number } | null)?.status === 404) setMissingStore(sellerId);
       });
     return () => {
       active = false;
     };
   }, [menuFilter]);
+  usePageTitle(isListing ? (storeProfile?.name ?? listingTitle) : null);
 
   useEffect(() => {
     const timer = setTimeout(() => setDebouncedSearch(searchTerm.trim()), 300);
@@ -327,6 +354,17 @@ export default function HomeScreen() {
   // Only the latest request may write the list (fast typing, quick filter changes).
   // Another store or category is another page: it opens at the top, not where the last one was.
   const list = useRef<FlatList>(null);
+  // Coming back with the browser to a list that had to be read again: where it was, and how much
+  // of it had been loaded. The rows appear little by little, so it takes several steps to get there.
+  const [resume] = useState(() => (navigation.isFocused() ? returningPosition() : null));
+  const resumed = useRef(!resume);
+  const pendingOffset = useRef<number | null>(null);
+  const reachPlace = (_width: number, height: number) => {
+    const offset = pendingOffset.current;
+    if (offset === null) return;
+    list.current?.scrollToOffset({ offset, animated: false });
+    if (height >= offset + windowHeight) pendingOffset.current = null;
+  };
   useEffect(() => {
     list.current?.scrollToOffset({ offset: 0, animated: false });
   }, [params.filtro, params.ids, params.tienda]);
@@ -363,8 +401,30 @@ export default function HomeScreen() {
     ]);
     const copyKey = _search ? null : `catalog:${JSON.stringify(listing)}`;
     try {
-      const page = await fetchCatalog({ ...query, offset: 0 });
+      const wanted = resumed.current ? PAGE_SIZE : Math.min(MAX_RESUMED, resume?.count ?? 0);
+      const page = await fetchCatalog({
+        ...query,
+        offset: 0,
+        limit: Math.max(PAGE_SIZE, Math.min(MAX_PAGE, wanted)),
+      });
+      while (page.products.length < Math.min(wanted, page.count)) {
+        const more = await fetchCatalog({
+          ...query,
+          offset: page.products.length,
+          limit: MAX_PAGE,
+        });
+        if (!more.products.length) break;
+        page.products.push(...more.products);
+      }
       if (id !== requestId.current) return;
+      if (!resumed.current) {
+        resumed.current = true;
+        pendingOffset.current = resume?.offset ?? null;
+        // Whatever happens, the page is the buyer's after a moment.
+        setTimeout(() => {
+          pendingOffset.current = null;
+        }, 3000);
+      }
       setCopyAt(null);
       if (copyKey) void saveReadCopy(copyKey, page);
       setItems(page.products);
@@ -399,7 +459,7 @@ export default function HomeScreen() {
         setRefreshing(false);
       }
     }
-  }, [query]);
+  }, [query, resume]);
 
   useEffect(() => {
     void loadFirstPage();
@@ -442,15 +502,29 @@ export default function HomeScreen() {
       : null;
   const storeLink =
     total && total > 1 ? `Ver los ${total} productos de la tienda` : "Ver toda la tienda";
+  // A store opened with one of its categories chosen: the others are still offered.
+  const shopId = query?.sellerId;
+  const shopProducts = query?.productIds;
+  const missingOptions = Boolean(shopId && filters.category && !categoryOptions.length);
+  useEffect(() => {
+    if (!missingOptions || !regionId) return;
+    let active = true;
+    fetchCatalog({ regionId, sellerId: shopId, productIds: shopProducts, limit: 1 })
+      .then(({ facets: all }) => {
+        if (active) setCategoryOptions(all.categories);
+      })
+      .catch(() => undefined);
+    return () => {
+      active = false;
+    };
+  }, [missingOptions, regionId, shopId, shopProducts]);
   const openFullStore = () => {
     if (!selectionSeller) return;
-    router.setParams({
+    openList({
       filtro: "tienda",
       tienda: selectionSeller,
+      nombre: params.nombre,
       ids: undefined,
-      q: undefined,
-      talla: undefined,
-      color: undefined,
     });
   };
   // Only clear content when changing storefront. A refresh keeps the current slide mounted.
@@ -582,6 +656,36 @@ export default function HomeScreen() {
     );
   }
 
+  if (homeSellerId && missingStore === homeSellerId) {
+    return (
+      <View style={[styles.centerContainer, { backgroundColor: colors.background }]}>
+        <View
+          style={[
+            styles.statePanel,
+            { backgroundColor: colors.cardBackground, borderColor: colors.border },
+          ]}
+        >
+          <Icon name="store" size={28} color={colors.tint} />
+          <Text style={[styles.stateTitle, { color: colors.text, letterSpacing: tracking }]}>
+            Esta tienda no existe
+          </Text>
+          <Text style={[styles.errorText, { color: colors.icon, letterSpacing: tracking }]}>
+            Puede que haya cerrado o que el enlace esté mal escrito.
+          </Text>
+          <TouchableOpacity
+            accessibilityRole="link"
+            onPress={() => router.navigate(buyerHref("/(drawer)/(tabs)/stores"))}
+            style={[styles.retryButton, { backgroundColor: colors.tint }]}
+          >
+            <Text style={[styles.retryText, { color: colors.onTint, letterSpacing: tracking }]}>
+              Ver tiendas
+            </Text>
+          </TouchableOpacity>
+        </View>
+      </View>
+    );
+  }
+
   if ((!loadedOnce && (loading || !error)) || (loadedOnce && !homeSettled)) {
     return <CatalogSkeleton />;
   }
@@ -658,6 +762,73 @@ export default function HomeScreen() {
     </View>
   );
 
+  const centred = look.header === "centrado";
+  const storeLogo =
+    storeProfile && look.header !== "texto" ? (
+      <View
+        style={[
+          styles.storeLogo,
+          storeProfile.banner ? styles.overlap : null,
+          { backgroundColor: colors.surfaceMuted, borderColor: colors.cardBackground },
+        ]}
+      >
+        {storeProfile.logo ? (
+          <Image
+            source={{ uri: mediaVariant(storeProfile.logo, 400) }}
+            style={styles.fill}
+            contentFit="cover"
+            accessibilityLabel={`Logo de ${storeProfile.name}`}
+          />
+        ) : (
+          <Icon name="store" size={30} color={colors.tint} />
+        )}
+      </View>
+    ) : null;
+  const followStore = storeProfile ? (
+    <FollowStoreButton
+      store={{ id: storeProfile.id, name: storeProfile.name, logo: storeProfile.logo }}
+    />
+  ) : null;
+  const storeText = storeProfile ? (
+    <>
+      <Text
+        accessibilityRole="header"
+        style={[styles.storeName, { color: colors.text }, centred && styles.textCentered]}
+      >
+        {storeProfile.name}
+      </Text>
+      {storeProfile.description ? (
+        <Text
+          style={[styles.storeDescription, { color: colors.icon }, centred && styles.textCentered]}
+        >
+          {storeProfile.description}
+        </Text>
+      ) : null}
+    </>
+  ) : null;
+  // One line (logo, name, «Seguir») where it fits; without a logo, «Seguir» would sit on the name.
+  const identity =
+    !centred && (isWideWeb || look.header === "texto") ? (
+      <View style={[styles.storeIdentity, styles.storeIdentityRow]}>
+        {storeLogo}
+        <View style={styles.storeText}>{storeText}</View>
+        {followStore}
+      </View>
+    ) : (
+      <View style={[styles.storeIdentity, centred && styles.storeIdentityCentered]}>
+        <View style={[styles.storeActions, centred && styles.storeActionsCentered]}>
+          {storeLogo}
+          {followStore}
+        </View>
+        {storeText}
+      </View>
+    );
+  // A small store featured all it has: the same products twice in a row say nothing new.
+  const showFeatured =
+    (!isListing || (homeSellerId && !section && count > featured.length)) &&
+    !debouncedSearch &&
+    !activeFilterCount(panelFilters);
+
   // A category, a store, «Novedades» or «Todos los productos» open as their own page,
   // without the home hero.
 
@@ -689,112 +860,68 @@ export default function HomeScreen() {
                 <OfflineCopyNotice at={copyAt} onRetry={() => void loadFirstPage()} />
               ) : null}
               {isListing && (isWideWeb || storeProfile) ? (
-                <View ref={intro.title} style={styles.listingHeader}>
+                <View
+                  ref={intro.title}
+                  style={[styles.listingHeader, isWideWeb && styles.listingHeaderWide]}
+                >
                   {isWideWeb && (
                     <TouchableOpacity
                       accessibilityRole="link"
-                      onPress={backHome}
+                      onPress={goBack}
                       style={styles.listingBack}
                     >
                       <Icon name="arrowLeft" size={16} color={colors.tint} />
-                      <Text style={[styles.listingBackText, { color: colors.tint }]}>Inicio</Text>
+                      <Text style={[styles.listingBackText, { color: colors.tint }]}>
+                        {backLabel ?? "Inicio"}
+                      </Text>
                     </TouchableOpacity>
                   )}
                   {storeProfile ? (
                     <>
-                      <View
-                        style={[
-                          styles.storeHero,
-                          { backgroundColor: colors.cardBackground, borderColor: colors.border },
-                        ]}
-                      >
-                        {storeProfile.banner ? (
-                          <View
-                            style={[
-                              styles.storeCover,
-                              isWideWeb && styles.storeCoverWide,
-                              { backgroundColor: colors.surfaceMuted },
-                            ]}
-                          >
-                            <Image
-                              source={{
-                                uri: mediaVariant(storeProfile.banner, isWideWeb ? 1600 : 800),
-                              }}
-                              style={styles.fill}
-                              contentFit="cover"
-                              accessibilityIgnoresInvertColors
-                            />
-                          </View>
-                        ) : null}
+                      {/* Side by side in a wide browser, so the products start on the first screen. */}
+                      <View style={isWideWeb && styles.storeTop}>
                         <View
+                          onLayout={(event) => setHeroHeight(event.nativeEvent.layout.height)}
                           style={[
-                            styles.storeIdentity,
-                            look.header === "centrado" && styles.storeIdentityCentered,
+                            styles.storeHero,
+                            isWideWeb && styles.storeHeroWide,
+                            { backgroundColor: colors.cardBackground, borderColor: colors.border },
                           ]}
                         >
-                          <View
-                            style={[
-                              styles.storeActions,
-                              look.header === "centrado" && styles.storeActionsCentered,
-                            ]}
-                          >
-                            {look.header === "texto" ? null : (
-                              <View
-                                style={[
-                                  styles.storeLogo,
-                                  storeProfile.banner ? styles.overlap : null,
-                                  {
-                                    backgroundColor: colors.surfaceMuted,
-                                    borderColor: colors.cardBackground,
-                                  },
-                                ]}
-                              >
-                                {storeProfile.logo ? (
-                                  <Image
-                                    source={{ uri: mediaVariant(storeProfile.logo, 400) }}
-                                    style={styles.fill}
-                                    contentFit="cover"
-                                    accessibilityLabel={`Logo de ${storeProfile.name}`}
-                                  />
-                                ) : (
-                                  <Icon name="store" size={30} color={colors.tint} />
-                                )}
-                              </View>
-                            )}
-                            <FollowStoreButton
-                              store={{
-                                id: storeProfile.id,
-                                name: storeProfile.name,
-                                logo: storeProfile.logo,
-                              }}
-                            />
-                          </View>
-                          <Text
-                            accessibilityRole="header"
-                            style={[
-                              styles.storeName,
-                              { color: colors.text },
-                              look.header === "centrado" && styles.textCentered,
-                            ]}
-                          >
-                            {storeProfile.name}
-                          </Text>
-                          {storeProfile.description ? (
-                            <Text
+                          {storeProfile.banner ? (
+                            <View
                               style={[
-                                styles.storeDescription,
-                                { color: colors.icon },
-                                look.header === "centrado" && styles.textCentered,
+                                styles.storeCover,
+                                isWideWeb && styles.storeCoverWide,
+                                { backgroundColor: colors.surfaceMuted },
                               ]}
                             >
-                              {storeProfile.description}
-                            </Text>
+                              <Image
+                                source={{
+                                  uri: mediaVariant(storeProfile.banner, isWideWeb ? 1600 : 800),
+                                }}
+                                style={isWideWeb ? StyleSheet.absoluteFill : styles.fill}
+                                contentFit="cover"
+                                accessibilityIgnoresInvertColors
+                              />
+                            </View>
+                          ) : null}
+                          {identity}
+                          {follows.isFollowing(storeProfile.id) ? (
+                            <View style={[styles.storeAlert, { borderColor: colors.border }]}>
+                              <StoreAlertSwitch
+                                store={{ id: storeProfile.id, name: storeProfile.name }}
+                              />
+                            </View>
                           ) : null}
                         </View>
-                        {follows.isFollowing(storeProfile.id) ? (
-                          <View style={[styles.storeAlert, { borderColor: colors.border }]}>
-                            <StoreAlertSwitch
-                              store={{ id: storeProfile.id, name: storeProfile.name }}
+                        {isWideWeb && banners.length ? (
+                          <View ref={intro.cover} style={styles.storeBanners}>
+                            <HomeCarousel
+                              refreshing={refreshing}
+                              banners={banners}
+                              height={Math.max(STORE_TOP_HEIGHT, heroHeight)}
+                              onOpen={openBanner}
                             />
                           </View>
                         ) : null}
@@ -813,7 +940,7 @@ export default function HomeScreen() {
                   )}
                 </View>
               ) : null}
-              {homeSellerId && banners.length ? (
+              {homeSellerId && banners.length && !(isWideWeb && storeProfile) ? (
                 <View ref={intro.cover} style={[styles.carousel, styles.storeCarousel]}>
                   <HomeCarousel
                     refreshing={refreshing}
@@ -909,15 +1036,13 @@ export default function HomeScreen() {
                   {isWideWeb ? null : <AndroidAppLink />}
                 </>
               )}
-              {(isListing && !homeSellerId) ||
-              debouncedSearch ||
-              activeFilterCount(panelFilters) ? null : (
+              {showFeatured ? (
                 <FeaturedRow
                   cards={featured}
-                  tileWidth={isWideWeb ? 250 : 172}
+                  tileWidth={isWideWeb ? 236 : 172}
                   onOpen={openProduct}
                 />
-              )}
+              ) : null}
               {selectionSeller ? (
                 <TouchableOpacity
                   accessibilityRole="link"
@@ -943,11 +1068,7 @@ export default function HomeScreen() {
               {searchFirst ? null : searchArea}
               {homeSellerId && storeSections.length ? (
                 // A store's page groups its products by its own sections.
-                <ScrollView
-                  horizontal
-                  showsHorizontalScrollIndicator={false}
-                  contentContainerStyle={styles.categoryList}
-                >
+                <ScrollRow contentContainerStyle={styles.categoryList}>
                   <PillGroup
                     accessibilityLabel="Secciones de la tienda"
                     value={section ?? "__all__"}
@@ -957,13 +1078,9 @@ export default function HomeScreen() {
                       ...storeSections.map((entry) => ({ value: entry.id, label: entry.name })),
                     ]}
                   />
-                </ScrollView>
+                </ScrollRow>
               ) : categories.length > 0 && menuFilter?.kind !== "categoria" ? (
-                <ScrollView
-                  horizontal
-                  showsHorizontalScrollIndicator={false}
-                  contentContainerStyle={styles.categoryList}
-                >
+                <ScrollRow contentContainerStyle={styles.categoryList}>
                   <PillGroup
                     accessibilityLabel="Categorías"
                     value={selectedCategory ?? "__all__"}
@@ -976,14 +1093,10 @@ export default function HomeScreen() {
                       ...categories,
                     ]}
                   />
-                </ScrollView>
+                </ScrollRow>
               ) : null}
               {branch ? (
-                <ScrollView
-                  horizontal
-                  showsHorizontalScrollIndicator={false}
-                  contentContainerStyle={styles.categoryList}
-                >
+                <ScrollRow contentContainerStyle={styles.categoryList}>
                   <PillGroup
                     accessibilityLabel={`Partes de ${branch.name}`}
                     value={selectedCategory ?? branch.id}
@@ -995,14 +1108,10 @@ export default function HomeScreen() {
                       ...branch.children.map((child) => ({ value: child.id, label: child.name })),
                     ]}
                   />
-                </ScrollView>
+                </ScrollRow>
               ) : null}
               {menuFilter?.kind === "categoria" && (genderOptions.length > 1 || chosenGender) ? (
-                <ScrollView
-                  horizontal
-                  showsHorizontalScrollIndicator={false}
-                  contentContainerStyle={styles.categoryList}
-                >
+                <ScrollRow contentContainerStyle={styles.categoryList}>
                   <PillGroup
                     accessibilityLabel="Para quién"
                     value={chosenGender ?? "__all__"}
@@ -1012,7 +1121,7 @@ export default function HomeScreen() {
                       ...genderOptions.map((value) => ({ value, label: value })),
                     ]}
                   />
-                </ScrollView>
+                </ScrollRow>
               ) : null}
               {searchInfo?.corrected && searchInfo.original === searchTerm.trim() && !loading ? (
                 <View style={styles.correction}>
@@ -1065,6 +1174,12 @@ export default function HomeScreen() {
           )}
           contentContainerStyle={styles.listContent}
           onEndReached={() => void loadMore()}
+          onContentSizeChange={reachPlace}
+          {...(Platform.OS === "web"
+            ? {
+                onScroll: (event) => keepPosition(event.nativeEvent.contentOffset.y, items.length),
+              }
+            : {})}
           onEndReachedThreshold={0.6}
           ListFooterComponent={
             <>
@@ -1101,12 +1216,25 @@ export default function HomeScreen() {
                   <Text style={[styles.emptyText, { color: colors.text }]}>
                     {debouncedSearch
                       ? `No encontramos resultados para «${debouncedSearch}»`
-                      : isListing && !searchTerm && !activeFilterCount(panelFilters)
-                        ? "Ahora mismo no hay productos disponibles aquí. Vuelve pronto."
-                        : !debouncedSearch && !activeFilterCount(panelFilters)
-                          ? "Aún no hay productos disponibles"
-                          : "Ningún producto coincide con estos filtros"}
+                      : pricesCrossed(filters)
+                        ? "El precio mínimo es mayor que el máximo."
+                        : activeFilterCount(filters)
+                          ? "Ningún producto coincide con estos filtros"
+                          : isListing
+                            ? "Ahora mismo no hay productos disponibles aquí. Vuelve pronto."
+                            : "Aún no hay productos disponibles"}
                   </Text>
+                  {activeFilterCount(filters) && !loading ? (
+                    <TouchableOpacity
+                      accessibilityRole="button"
+                      onPress={() => setFilters({ ...EMPTY_FILTERS, sort: filters.sort })}
+                      style={[styles.retryButton, { backgroundColor: colors.tint }]}
+                    >
+                      <Text style={[styles.retryText, { color: colors.onTint }]}>
+                        Quitar los filtros
+                      </Text>
+                    </TouchableOpacity>
+                  ) : null}
                   {debouncedSearch && searchTerm.trim() === debouncedSearch && !loading ? (
                     <>
                       <TouchableOpacity
@@ -1300,7 +1428,10 @@ const styles = StyleSheet.create({
     overflow: "hidden",
   },
   storeCover: { aspectRatio: 3 },
-  storeCoverWide: { aspectRatio: undefined, height: 224 },
+  storeCoverWide: { aspectRatio: undefined, minHeight: 150, flexGrow: 1 },
+  storeTop: { flexDirection: "row", alignItems: "flex-start", gap: 12 },
+  storeHeroWide: { flex: 1, minWidth: 0, minHeight: STORE_TOP_HEIGHT, marginTop: 0 },
+  storeBanners: { flex: 1, minWidth: 0 },
   storeIdentity: { gap: 5, paddingHorizontal: 16, paddingBottom: 14, paddingTop: 10 },
   storeActions: {
     flexDirection: "row",
@@ -1311,6 +1442,8 @@ const styles = StyleSheet.create({
   },
   overlap: { marginTop: -38 },
   storeIdentityCentered: { alignItems: "center" },
+  storeIdentityRow: { flexDirection: "row", alignItems: "center", gap: 14 },
+  storeText: { flex: 1, minWidth: 0, gap: 5 },
   storeActionsCentered: { flexDirection: "column", justifyContent: "center" },
   textCentered: { textAlign: "center" },
   storeName: { fontSize: 22, fontWeight: "700", letterSpacing: -0.5 },
@@ -1386,6 +1519,7 @@ const styles = StyleSheet.create({
   wideHeader: { paddingTop: 20 },
   searchAreaWide: { marginTop: 16, maxWidth: 660 },
   listingHeader: { marginHorizontal: 16, marginTop: 18, marginBottom: 14, gap: 6 },
+  listingHeaderWide: { marginTop: 0 },
   listingBack: {
     flexDirection: "row",
     alignItems: "center",
@@ -1473,6 +1607,27 @@ const styles = StyleSheet.create({
     fontWeight: "600",
   },
 });
+
+type NavigatorState = { index: number; history?: unknown[] } | undefined;
+type PageNavigation = {
+  canGoBack(): boolean;
+  getState(): NavigatorState;
+  getParent(): { getState(): NavigatorState } | undefined;
+};
+
+/**
+ * Whether «Volver» has a page of the store to go back to. A page opened by its address has under
+ * it only the start route, which would send the buyer to this same page again.
+ */
+function hasPreviousPage(navigation: PageNavigation) {
+  if (Platform.OS !== "web") return navigation.canGoBack();
+  const tabs = navigation.getParent()?.getState();
+  const visited = (tabs?.history ?? []) as { key?: string }[];
+  return (
+    (navigation.getState()?.index ?? 0) > 0 ||
+    visited.filter((entry) => !entry.key?.startsWith("index")).length > 1
+  );
+}
 
 // Stable refs keep the virtualized header from replaying on filter changes or refresh.
 function useCatalogIntro() {

@@ -20,6 +20,7 @@ import { sdk } from "../config";
 import { Colors } from "../constants/theme";
 import { useColorScheme } from "../hooks/use-color-scheme";
 import { useResponsive } from "../hooks/use-responsive";
+import { useStoreDirectory } from "../hooks/use-store-directory";
 
 type Palette = (typeof Colors)[keyof typeof Colors];
 
@@ -34,6 +35,7 @@ export function StoreInfoPanel({ sellerId }: { sellerId: string }) {
   const colors = Colors[useColorScheme() ?? "light"];
   const styles = useMemo(() => createStyles(colors), [colors]);
   const { isWideWeb } = useResponsive();
+  const closure = useStoreDirectory().get(sellerId)?.closure;
   const [info, setInfo] = useState<StoreInfo | null | undefined>(undefined);
   const [expanded, setExpanded] = useState(false);
   const [now, setNow] = useState(() => new Date());
@@ -66,7 +68,12 @@ export function StoreInfoPanel({ sellerId }: { sellerId: string }) {
     );
   }
 
-  const status = info.hours ? storeOpenStatus(info, now) : null;
+  // A store closed for now is closed whatever its opening hours say.
+  const status = closure
+    ? ({ state: "closed", label: "Cerrada por ahora" } as const)
+    : info.hours
+      ? storeOpenStatus(info, now)
+      : null;
   const fulfillment = fulfillmentSummary(info);
   const address = addressLine(info);
   const map = mapsHref(info);
@@ -74,8 +81,8 @@ export function StoreInfoPanel({ sellerId }: { sellerId: string }) {
   const socials = SOCIAL_KEYS.filter((key) => info.socials[key]);
   const hasLocation = !!(hours.length || address || info.fulfillment.delivery_note);
   const hasContact = !!(info.phones.length || info.whatsapp || info.email || socials.length);
-  const expandable = (hasLocation || hasContact) && !isWideWeb;
-  const showFull = (expanded || isWideWeb) && (hasLocation || hasContact);
+  const expandable = hasLocation || hasContact;
+  const showFull = expanded && expandable;
 
   const row = (icon: IconName, content: React.ReactNode) => (
     <View style={styles.row}>
@@ -263,6 +270,7 @@ const createStyles = (colors: Palette) =>
     detailWide: { flexDirection: "row", alignItems: "flex-start", gap: 32 },
     mobileColumn: { gap: 14 },
     contactLink: {
+      alignSelf: "flex-start",
       flexDirection: "row",
       alignItems: "center",
       gap: 5,

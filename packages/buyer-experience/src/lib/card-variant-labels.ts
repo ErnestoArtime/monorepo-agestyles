@@ -1,6 +1,39 @@
-const sizes = ["XXS", "XS", "S", "M", "L", "XL", "XXL", "XXXL"];
+const sizes = ["XXS", "XS", "S", "M", "L", "XL", "XXL", "2XL", "XXXL", "3XL", "4XL", "5XL"];
 const defaultLabel = /^(?:default(?: variant)?|__default__|única|variante única)$/i;
 const numericSize = /^\d+(?:[.,]\d+)?$/;
+
+/** Families of measures that can be told apart in size: «250 g» goes before «1 kg». */
+const units: Record<string, [family: string, factor: number]> = {
+  g: ["weight", 1],
+  kg: ["weight", 1000],
+  lb: ["weight", 453.6],
+  ml: ["volume", 1],
+  cl: ["volume", 10],
+  l: ["volume", 1000],
+  mm: ["length", 1],
+  cm: ["length", 10],
+  m: ["length", 1000],
+  gb: ["data", 1],
+  tb: ["data", 1024],
+};
+
+function measure(value: string): { family: string; amount: number } | null {
+  const size = sizes.indexOf(value.toUpperCase());
+  if (size !== -1) return { family: "size", amount: size };
+  // «36-37» and «36/37» are ordered by their first number.
+  const match = /^(\d+(?:[.,]\d+)?)(?:\s*[-/]\s*\d+(?:[.,]\d+)?)?\s*([a-z]*)$/i.exec(value);
+  if (!match) return null;
+  const unit = match[2] ? units[match[2].toLowerCase()] : (["number", 1] as const);
+  return unit ? { family: unit[0], amount: Number(match[1]!.replace(",", ".")) * unit[1] } : null;
+}
+
+/** Sizes and measures from small to large; any other option keeps the order the store gave it. */
+export function inSizeOrder<T>(values: T[], label: (value: T) => string): T[] {
+  const measured = values.map((value) => ({ value, found: measure(label(value).trim()) }));
+  const family = measured[0]?.found?.family;
+  if (!family || measured.some(({ found }) => found?.family !== family)) return values;
+  return measured.sort((a, b) => a.found!.amount - b.found!.amount).map(({ value }) => value);
+}
 
 function cleanLabels(input: unknown): string[] {
   if (!Array.isArray(input)) return [];

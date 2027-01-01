@@ -608,7 +608,7 @@ export default function CheckoutScreen() {
       if (problem) {
         // The cart marks the product and lets it be taken out (AG-255).
         toast.show(`No se hizo el pedido. ${problem}`, "error");
-        router.navigate(buyerHref("/(drawer)/(tabs)/(cart)"));
+        router.navigate(buyerHref("/carrito"));
         return;
       }
       toast.show(orderErrorMessage(err), "error");

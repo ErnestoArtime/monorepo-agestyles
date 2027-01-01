@@ -2,6 +2,8 @@ import { Icon } from "@agestyles/icons";
 import { PillGroup, useUiTheme, useReducedMotion } from "@agestyles/ui-native";
 import React from "react";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { useCurrency } from "../hooks/use-currency";
+import { EMPTY_FILTERS, parsePrice, pricesCrossed, type CatalogFilters } from "../lib/list-filters";
 import type { SpecificationFacet } from "../lib/storefront";
 import {
   Modal,
@@ -17,67 +19,17 @@ import {
   useWindowDimensions,
 } from "react-native";
 
-export type CatalogSort =
-  "featured" | "newest" | "price_asc" | "price_desc" | "name_asc" | "name_desc";
-
-export type CatalogFilters = {
-  sort: CatalogSort;
-  category: string | null;
-  minPrice: string;
-  maxPrice: string;
-  color: string | null;
-  size: string | null;
-  brand: string | null;
-  onSale: boolean;
-  /** Chosen characteristics of the category's family (AG-124). */
-  specs: Record<string, string>;
-};
-
-export const EMPTY_FILTERS: CatalogFilters = {
-  sort: "featured",
-  category: null,
-  minPrice: "",
-  maxPrice: "",
-  color: null,
-  size: null,
-  brand: null,
-  onSale: false,
-  specs: {},
-};
-
-/** How many filters are on (for the «Filtros» badge). The order is not one: it has its own button. */
-export function activeFilterCount(filters: CatalogFilters): number {
-  return (
-    [
-      Boolean(filters.category),
-      Boolean(filters.minPrice.trim()),
-      Boolean(filters.maxPrice.trim()),
-      Boolean(filters.color),
-      Boolean(filters.size),
-      Boolean(filters.brand),
-      filters.onSale,
-    ].filter(Boolean).length + Object.keys(filters.specs ?? {}).length
-  );
-}
-
-function parsePrice(value: string): number | null {
-  const parsed = Number(value.replace(",", ".").trim());
-  return value.trim() && Number.isFinite(parsed) && parsed >= 0 ? parsed : null;
-}
-
-export function priceBounds(filters: CatalogFilters) {
-  return { min: parsePrice(filters.minPrice), max: parsePrice(filters.maxPrice) };
-}
-
 function PriceField({
   label,
   value,
   placeholder,
+  note,
   onChange,
 }: {
   label: string;
   value: string;
   placeholder: string;
+  note: string | null;
   onChange: (value: string) => void;
 }) {
   const { color } = useUiTheme();
@@ -119,6 +71,7 @@ function PriceField({
           <Icon name="plus" size={16} color={color.text} />
         </Pressable>
       </View>
+      {note ? <Text style={{ color: color.muted, fontSize: 13 }}>{note}</Text> : null}
     </View>
   );
 }
@@ -181,6 +134,14 @@ export function FilterPanel({
   // In a browser the bars belong to the browser itself.
   const top = Platform.OS === "web" ? 0 : insets.top;
   const bottom = Platform.OS === "web" ? 0 : insets.bottom;
+  const money = useCurrency();
+  // The filter works in USD; to who browses in CUP it says what that is (at the platform's rate).
+  const inCup = (value: string, placeholder: string) => {
+    const lines =
+      money.display === "cup" ? money.lines(parsePrice(value) ?? parsePrice(placeholder)) : null;
+    return lines?.appliedRate ? `≈ ${lines.primary}` : null;
+  };
+  const dearest = String(Math.ceil(maxPriceHint) || "");
   const set = (patch: Partial<CatalogFilters>) => onChange({ ...filters, ...patch });
 
   return (
@@ -281,15 +242,22 @@ export function FilterPanel({
                   label="Mínimo"
                   value={filters.minPrice}
                   placeholder="0"
+                  note={inCup(filters.minPrice, "")}
                   onChange={(minPrice) => set({ minPrice })}
                 />
                 <PriceField
                   label="Máximo"
                   value={filters.maxPrice}
-                  placeholder={String(Math.ceil(maxPriceHint) || "")}
+                  placeholder={dearest}
+                  note={inCup(filters.maxPrice, dearest)}
                   onChange={(maxPrice) => set({ maxPrice })}
                 />
               </View>
+              {pricesCrossed(filters) ? (
+                <Text accessibilityLiveRegion="polite" style={{ color: color.error, fontSize: 14 }}>
+                  El mínimo es mayor que el máximo.
+                </Text>
+              ) : null}
             </View>
 
             {colors.length ? (

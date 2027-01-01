@@ -1,5 +1,5 @@
 import { Icon } from "@agestyles/icons";
-import { useUiTheme } from "@agestyles/ui-native";
+import { Button, useUiTheme } from "@agestyles/ui-native";
 import { useRouter, type Href } from "expo-router";
 import React, { useEffect, useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
@@ -183,6 +183,52 @@ export function ProductExtras({
   );
 }
 
+/** The page of a product that is no longer sold: what to do next, and something else to look at. */
+export function GoneProduct({ onPreview }: { onPreview: (id: string) => void }) {
+  const { color } = useUiTheme();
+  const { isWideWeb } = useResponsive();
+  const router = useRouter();
+  const { selectedRegion } = useRegion();
+  const regionId = selectedRegion?.id;
+  const [cards, setCards] = useState<CatalogCard[]>([]);
+  useEffect(() => {
+    if (!regionId) return;
+    let active = true;
+    fetchCatalog({ regionId, sort: "featured", limit: 12 })
+      .then((page) => active && setCards(page.products.filter((card) => !card.sold_out)))
+      .catch(() => undefined);
+    return () => {
+      active = false;
+    };
+  }, [regionId]);
+  return (
+    <View>
+      <View style={styles.gone}>
+        <Text accessibilityRole="header" style={[styles.goneTitle, { color: color.text }]}>
+          Este producto ya no está disponible
+        </Text>
+        <Button
+          title="Ver todos los productos"
+          onPress={() =>
+            router.push({
+              pathname: buyerPath("/(drawer)/(tabs)/(home)"),
+              params: { filtro: "todos" },
+            } as unknown as Href)
+          }
+        />
+      </View>
+      <View style={styles.goneRow}>
+        <FeaturedRow
+          onOpen={(item) => onPreview(item.id)}
+          title="Quizá te interese"
+          cards={cards}
+          tileWidth={isWideWeb ? 230 : 168}
+        />
+      </View>
+    </View>
+  );
+}
+
 function RelatedTitle() {
   const { color } = useUiTheme();
   return (
@@ -196,6 +242,9 @@ const styles = StyleSheet.create({
   link: { flexDirection: "row", alignItems: "center", gap: 6, alignSelf: "flex-start" },
   linkInline: { alignSelf: "stretch" },
   linkText: { flexShrink: 1, fontSize: 14, fontWeight: "600" },
+  gone: { alignItems: "center", gap: 16, paddingVertical: 32 },
+  goneTitle: { fontSize: 20, fontWeight: "700", textAlign: "center" },
+  goneRow: { marginHorizontal: -16 },
   extras: { marginTop: 12, paddingBottom: 12 },
   related: { marginTop: 26, gap: 6 },
   title: { fontSize: 21, fontWeight: "600", letterSpacing: -0.35, marginHorizontal: 16 },

@@ -50,8 +50,7 @@ export function WebFooter() {
         <View style={styles.about}>
           <BrandLockup />
           <Text style={styles.text}>
-            Productos de distintas tiendas en un solo lugar. Compara ofertas y compra con envío o
-            recogida.
+            Productos de distintas tiendas en un solo lugar, con envío o recogida.
           </Text>
         </View>
         <View style={styles.column}>
@@ -71,7 +70,7 @@ export function WebFooter() {
           <Text style={styles.heading}>Tu cuenta</Text>
           {link("Favoritos", buyerHref("/(drawer)/(tabs)/favorites"))}
           {link("Mis pedidos", buyerHref("/(drawer)/(tabs)/account/orders"))}
-          {link("Carrito", buyerHref("/(drawer)/(tabs)/(cart)"))}
+          {link("Carrito", buyerHref("/carrito"))}
         </View>
         <View style={styles.column}>
           <Text style={styles.heading}>AgeStyles</Text>
