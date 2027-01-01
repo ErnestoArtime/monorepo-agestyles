@@ -218,7 +218,7 @@ export default function OrdersScreen() {
 
 const styles = StyleSheet.create({
   content: { flexGrow: 1, gap: 28, padding: 16, width: "100%", maxWidth: 760, alignSelf: "center" },
-  contentWide: { maxWidth: undefined, gap: 20 },
+  contentWide: { maxWidth: "100%", gap: 20 },
   heading: { gap: 20 },
   pageTitle: { fontSize: 26, fontWeight: "700" },
   list: { gap: 10 },

@@ -238,7 +238,7 @@ export default function AdminProductsScreen() {
               {
                 id: "name",
                 label: "Producto",
-                width: "31%",
+                width: "28%",
                 render: (product) => (
                   <View style={styles.cell}>
                     <Thumb product={product} small />
@@ -257,7 +257,7 @@ export default function AdminProductsScreen() {
               },
               { id: "sku", label: "SKU", width: "14%", render: skuOf },
               { id: "price", label: "Precio", width: "12%", render: priceOf },
-              { id: "stock", label: "Existencias", width: "9%", render: stockOf },
+              { id: "stock", label: "Existencias", width: "12%", render: stockOf },
               {
                 id: "state",
                 label: "Estado",

@@ -19,7 +19,7 @@ if (web) {
     returning = true;
     setTimeout(() => {
       returning = false;
-    }, 1000);
+    }, 3000);
   });
 }
 

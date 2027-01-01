@@ -332,6 +332,9 @@ export function Stepper({
 
 export type BadgeTone = "success" | "error" | "warning" | "neutral";
 
+/** In a table cell of the web there is no flex around it, and the badge took the whole width. */
+const fitWeb = Platform.OS === "web" ? ({ width: "fit-content", maxWidth: "100%" } as never) : null;
+
 /** Status badge with soft background, as in the reference order list. */
 export function StatusBadge({
   label,
@@ -350,7 +353,7 @@ export function StatusBadge({
     neutral: { fg: color.muted, bg: color.quietSurface },
   }[tone];
   return (
-    <View style={[styles.badge, { backgroundColor: palette.bg }]}>
+    <View style={[styles.badge, fitWeb, { backgroundColor: palette.bg }]}>
       {icon ? <Icon name={icon} size={14} color={palette.fg} /> : null}
       <Text style={[styles.badgeText, { color: palette.fg }]}>{label}</Text>
     </View>

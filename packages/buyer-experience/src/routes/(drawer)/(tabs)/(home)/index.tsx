@@ -356,8 +356,10 @@ export default function HomeScreen() {
   const list = useRef<FlatList>(null);
   // Coming back with the browser to a list that had to be read again: where it was, and how much
   // of it had been loaded. The rows appear little by little, so it takes several steps to get there.
-  const [resume] = useState(() => (navigation.isFocused() ? returningPosition() : null));
-  const resumed = useRef(!resume);
+  // Asked with the first reading: while the page is being mounted the router does not know yet
+  // that it is the one on screen.
+  const resume = useRef<ReturnType<typeof returningPosition> | undefined>(undefined);
+  const resumed = useRef(false);
   const pendingOffset = useRef<number | null>(null);
   const reachPlace = (_width: number, height: number) => {
     const offset = pendingOffset.current;
@@ -387,6 +389,10 @@ export default function HomeScreen() {
       setRefreshing(false);
       return;
     }
+    if (resume.current === undefined) {
+      resume.current = navigation.isFocused() ? returningPosition() : null;
+      resumed.current = !resume.current;
+    }
     const id = ++requestId.current;
     setLoading(true);
     setSearchInfo(undefined);
@@ -401,7 +407,9 @@ export default function HomeScreen() {
     ]);
     const copyKey = _search ? null : `catalog:${JSON.stringify(listing)}`;
     try {
-      const wanted = resumed.current ? PAGE_SIZE : Math.min(MAX_RESUMED, resume?.count ?? 0);
+      const wanted = resumed.current
+        ? PAGE_SIZE
+        : Math.min(MAX_RESUMED, resume.current?.count ?? 0);
       const page = await fetchCatalog({
         ...query,
         offset: 0,
@@ -419,7 +427,7 @@ export default function HomeScreen() {
       if (id !== requestId.current) return;
       if (!resumed.current) {
         resumed.current = true;
-        pendingOffset.current = resume?.offset ?? null;
+        pendingOffset.current = resume.current?.offset ?? null;
         // Whatever happens, the page is the buyer's after a moment.
         setTimeout(() => {
           pendingOffset.current = null;
@@ -459,7 +467,7 @@ export default function HomeScreen() {
         setRefreshing(false);
       }
     }
-  }, [query, resume]);
+  }, [query, navigation]);
 
   useEffect(() => {
     void loadFirstPage();

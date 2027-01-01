@@ -656,7 +656,7 @@ function TrackingLine({
 const styles = StyleSheet.create({
   content: { width: "100%", maxWidth: 760, alignSelf: "center", padding: 16, gap: 8 },
   // Aligned with the heading of the page.
-  contentWide: { maxWidth: undefined },
+  contentWide: { maxWidth: "100%" },
   flex: { flex: 1 },
   summaryWide: { flexDirection: "row", alignItems: "center", gap: 16 },
   totalWide: { minWidth: 260 },
