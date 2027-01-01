@@ -5,9 +5,10 @@ import { havanaDay } from "@agestyles/api-client/havana";
 import { apiMessage, explainError } from "@agestyles/api-client/error-cause";
 import { BottomSheet, Button, PillGroup } from "@agestyles/ui-native";
 import { useEffect, useState } from "react";
-import { StyleSheet, Text, TextInput, View } from "react-native";
+import { Platform, StyleSheet, Text, TextInput, View } from "react-native";
 import { useBusiness } from "../context/business-context";
 import { useBusinessTheme } from "../hooks/use-business-theme";
+import { useUnloadGuard } from "../hooks/use-leave-guard";
 import { isNetworkError } from "../lib/network";
 import type { StoreOffer } from "../lib/offer-skus";
 import {
@@ -120,6 +121,7 @@ export function ProductBatch({
   const [progress, setProgress] = useState<{ done: number; total: number } | null>(null);
   const [failed, setFailed] = useState<BatchFailure[] | null>(null);
   const running = progress !== null;
+  useUnloadGuard(running);
 
   useEffect(() => {
     if (action !== "category" || categories.length) return;
@@ -352,7 +354,11 @@ export function ProductBatch({
             <View style={styles.track}>
               <View style={[styles.bar, { width: `${(progress.done / progress.total) * 100}%` }]} />
             </View>
-            <Text style={styles.hint}>No cierres la app hasta que termine.</Text>
+            <Text style={styles.hint}>
+              {Platform.OS === "web"
+                ? "No cierres esta página hasta que termine."
+                : "No cierres la app hasta que termine."}
+            </Text>
           </>
         ) : failed && job ? (
           <>

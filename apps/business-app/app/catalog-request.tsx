@@ -42,7 +42,7 @@ export default function CatalogRequestScreen() {
         title="Trae tu catálogo"
         subtitle=""
         loading={false}
-        error="Solo el titular o la administración de la tienda pueden enviar el catálogo."
+        error="Solo el propietario o la administración de la tienda pueden enviar el catálogo."
       />
     );
   return <StoreCatalog key={seller.id} />;
@@ -59,6 +59,8 @@ function StoreCatalog() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState("");
+  /** What is missing, under what it is about and not at the top of the page. */
+  const [problem, setProblem] = useState<{ at: "files" | "currency" | "text"; text: string }>();
   const working = useRef(false);
   // The same fields serve the first request and the later answers.
   const [picked, setPicked] = useState<PickedFile[]>([]);
@@ -97,12 +99,18 @@ function StoreCatalog() {
     text !== (draft?.note ?? "") ||
     currency !== (draft?.currency ?? null);
 
+  // What is being corrected is no longer wrong.
+  useEffect(() => {
+    setProblem(undefined);
+  }, [picked, links, text, currency]);
+
   async function choose() {
     setError("");
+    setProblem(undefined);
     try {
       const files = await pickFiles(CATALOG_ACCEPT);
-      const problem = filesProblem([...stored, ...picked], files);
-      if (problem) setError(problem);
+      const wrong = filesProblem([...stored, ...picked], files);
+      if (wrong) setProblem({ at: "files", text: wrong });
       else setPicked((current) => [...current, ...files]);
     } catch {
       setError("No se pudo abrir el archivo. Cópialo al teléfono y vuelve a elegirlo.");
@@ -149,9 +157,13 @@ function StoreCatalog() {
 
   const send = () =>
     run(async () => {
-      if (!currency) return setError("Indica si los precios de tu lista están en USD o en CUP.");
       if (!stored.length && !picked.length && !linksFrom(links).length)
-        return setError("Añade al menos un archivo o un enlace.");
+        return setProblem({ at: "files", text: "Añade al menos un archivo o un enlace." });
+      if (!currency)
+        return setProblem({
+          at: "currency",
+          text: "Elige si los precios de tu lista están en USD o en CUP.",
+        });
       setBusy("Enviando…");
       const { catalog_request: saved } = await request<{ catalog_request: CatalogRequest }>(
         PATH,
@@ -169,7 +181,10 @@ function StoreCatalog() {
   const reply = (target: CatalogRequest) =>
     run(async () => {
       if (!text.trim() && !picked.length && !linksFrom(links).length)
-        return setError("Escribe un mensaje o añade un archivo o un enlace.");
+        return setProblem({
+          at: "text",
+          text: "Escribe un mensaje o añade un archivo o un enlace.",
+        });
       setBusy("Enviando…");
       await upload(target);
       await request(
@@ -216,6 +231,12 @@ function StoreCatalog() {
     }, "No se pudo cancelar.");
   }
 
+  const wrong = (at: NonNullable<typeof problem>["at"]) =>
+    problem?.at === at ? (
+      <Text accessibilityRole="alert" style={styles.problem}>
+        {problem.text}
+      </Text>
+    ) : null;
   const attachments = (
     <>
       <Text style={styles.label}>{open ? "Añadir archivos (opcional)" : "Archivos"}</Text>
@@ -262,6 +283,7 @@ function StoreCatalog() {
         accessibilityLabel="Enlaces a tu catálogo, uno por línea"
         style={[styles.input, styles.multiline]}
       />
+      {wrong("files")}
     </>
   );
 
@@ -298,6 +320,7 @@ function StoreCatalog() {
                 accessibilityLabel="Mensaje para AgeStyles"
                 style={[styles.input, styles.multiline]}
               />
+              {wrong("text")}
               {attachments}
               <Button
                 icon="send"
@@ -335,6 +358,7 @@ function StoreCatalog() {
                 onChange={setCurrency}
                 options={CURRENCIES}
               />
+              {wrong("currency")}
               <Text style={styles.label}>Nota (opcional)</Text>
               <TextInput
                 value={text}
@@ -428,6 +452,7 @@ const createStyles = (theme: BusinessTheme) =>
     label: { color: theme.text, fontSize: 14, fontWeight: "600" },
     body: { color: theme.text, fontSize: 15, lineHeight: 21 },
     muted: { color: theme.muted, fontSize: 13, lineHeight: 18 },
+    problem: { color: theme.error, fontSize: 13, lineHeight: 18 },
     input: { ...theme.field, paddingVertical: 10 },
     multiline: { minHeight: 84, textAlignVertical: "top" },
     apart: { marginTop: 14 },

@@ -145,7 +145,7 @@ export default function StoreSectionsScreen() {
       ) : null}
       {canEdit || loading ? null : (
         <Text style={[styles.muted, styles.readOnly]}>
-          Solo el titular o la administración de la tienda pueden cambiarlas.
+          Solo el propietario o la administración de la tienda pueden cambiarlas.
         </Text>
       )}
       <Pressable

@@ -109,7 +109,11 @@ function StoreRestock() {
   return (
     <OperationList
       title="Agotados y reposición"
-      subtitle="Elige qué productos agotados ofrecen «Avísame» y mira cuánta gente los espera."
+      subtitle={
+        mayEdit
+          ? "Elige qué productos agotados ofrecen «Avísame» y mira cuánta gente los espera."
+          : "Mira qué productos se han agotado y cuánta gente los espera."
+      }
       loading={loading}
       error={error}
       onRefresh={() => {
@@ -123,7 +127,10 @@ function StoreRestock() {
       ) : null}
       <Text style={[styles.muted, styles.intro]}>
         Los productos con varias tallas o unidades ya ofrecen «Avísame cuando vuelva» en su ficha, y
-        AgeStyles avisa a quien lo pida. En las piezas únicas lo activas tú.
+        AgeStyles avisa a quien lo pida.
+        {mayEdit
+          ? " En las piezas únicas lo activas tú."
+          : " Tu rol permite consultarlo, pero no cambiarlo."}
       </Text>
       <PillGroup<Filter>
         accessibilityLabel="Mostrar"
@@ -180,22 +187,33 @@ function StoreRestock() {
                     {shortDate(row.last_request_at)}
                   </Text>
                 ) : null}
-                <View style={styles.option}>
-                  <Text style={styles.optionText}>Ofrecer «Avísame» en su ficha</Text>
-                  <AppSwitch
-                    value={row.enabled}
-                    onValueChange={(enabled: boolean) => void change(row, enabled, false)}
-                    disabled={!mayEdit || loading || !!saving}
-                    accessibilityLabel={`Ofrecer «Avísame cuando vuelva» en ${row.title}`}
-                  />
-                </View>
-                {row.enabled ? (
+                {mayEdit ? null : (
+                  <Text style={styles.muted}>
+                    {!row.enabled
+                      ? "No ofrece «Avísame» en su ficha."
+                      : row.shown
+                        ? "Ofrece «Avísame» y sigue en las listas aunque se agote."
+                        : "Ofrece «Avísame» en su ficha."}
+                  </Text>
+                )}
+                {mayEdit ? (
+                  <View style={styles.option}>
+                    <Text style={styles.optionText}>Ofrecer «Avísame» en su ficha</Text>
+                    <AppSwitch
+                      value={row.enabled}
+                      onValueChange={(enabled: boolean) => void change(row, enabled, false)}
+                      disabled={loading || !!saving}
+                      accessibilityLabel={`Ofrecer «Avísame cuando vuelva» en ${row.title}`}
+                    />
+                  </View>
+                ) : null}
+                {mayEdit && row.enabled ? (
                   <View style={styles.option}>
                     <Text style={styles.optionText}>Dejarlo en las listas aunque se agote</Text>
                     <AppSwitch
                       value={row.shown}
                       onValueChange={(shown: boolean) => void change(row, true, shown)}
-                      disabled={!mayEdit || loading || !!saving}
+                      disabled={loading || !!saving}
                       accessibilityLabel={`Dejar ${row.title} en las listas aunque se agote`}
                     />
                   </View>

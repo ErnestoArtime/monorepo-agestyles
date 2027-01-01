@@ -22,6 +22,7 @@ import { stockChanges } from "../lib/stock-edit";
 import { loadStoreCatalog } from "../lib/store-catalog";
 import { managesStore } from "../lib/sections";
 import { pickSpreadsheet } from "../lib/spreadsheet-file";
+import { useUnloadGuard } from "../hooks/use-leave-guard";
 import { usePlan } from "../hooks/use-plan";
 
 export default function CatalogImportScreen() {
@@ -45,6 +46,7 @@ export default function CatalogImportScreen() {
   const [validationErrors, setValidationErrors] = useState<string[]>([]);
   const [previewing, setPreviewing] = useState(false);
   const [applying, setApplying] = useState(false);
+  useUnloadGuard(applying);
   const [results, setResults] = useState<{ text: string; failed: boolean }[]>([]);
   const [error, setError] = useState("");
   const [fileName, setFileName] = useState("");
@@ -381,7 +383,7 @@ export default function CatalogImportScreen() {
                         variant.title,
                         variant.price === null
                           ? "sin precio"
-                          : `${String(variant.price).replace(".", ",")} USD`,
+                          : `${variant.price.toFixed(2).replace(".", ",")} USD`,
                         variant.stock ? `${variant.stock} en existencias` : null,
                       ]
                         .filter(Boolean)

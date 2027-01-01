@@ -9,7 +9,7 @@ export type ProductPrices = { id: string; title: string; rows: PriceRow[] };
 
 const MAX_PRICE = 1_000_000;
 const cents = (value: number) => Math.round((value + Number.EPSILON) * 100) / 100;
-const text = (value: number) => String(value).replace(".", ",");
+const text = (value: number) => value.toFixed(2).replace(".", ",");
 
 /** The typed number, or what is wrong with it. */
 export function batchValue({ kind, value }: PriceChange): number | string {
@@ -71,7 +71,7 @@ const range = (values: number[]) => {
   return low === high ? text(low) : `${text(low)}–${text(high)}`;
 };
 
-/** «10–12 → 11–13,2 USD» */
+/** «10,00–12,00 → 11,00–13,20 USD» */
 export function priceLine({ rows }: ProductPrices): string {
   const before = rows.flatMap(({ from }) => (from === null ? [] : [from]));
   return `${before.length ? range(before) : "sin precio"} → ${range(rows.map(({ to }) => to))} USD`;
