@@ -49,10 +49,18 @@ export async function loadOfferIndex(
   const variantStock = new Map<string, number>();
   const unattributed = new Set<string>();
   const limit = 100;
-  for (let offset = 0; offset < 5000; offset += limit) {
-    const page = await request<{ offers?: Offer[]; count?: number }>(
+  const read = (offset: number) =>
+    request<{ offers?: Offer[]; count?: number }>(
       `/store/offers?limit=${limit}&offset=${offset}&region_id=${regions[0]?.id ?? ""}&seller_id=${sellerId}&fields=%2Binventory_quantity,%2Bin_stock,%2Bcalculated_price`,
     );
+  // The first page says how many there are and the others come at once, not one after another.
+  const first = await read(0);
+  const total = first.offers?.length ? Math.min(first.count ?? 0, 5000) : 0;
+  const offsets = Array.from(
+    { length: Math.max(0, Math.ceil(total / limit) - 1) },
+    (_, index) => (index + 1) * limit,
+  );
+  for (const page of [first, ...(await Promise.all(offsets.map(read)))]) {
     for (const offer of page.offers ?? []) {
       const variantId = offer.variant_id ?? offer.product_variant?.id;
       if (variantId && offer.sku && !skus.has(variantId)) skus.set(variantId, offer.sku);
@@ -89,7 +97,6 @@ export async function loadOfferIndex(
         }
       }
     }
-    if (!page.offers?.length || offset + limit >= (page.count ?? 0)) break;
   }
   return { skus, prices, stock, variantStock, unattributed };
 }
