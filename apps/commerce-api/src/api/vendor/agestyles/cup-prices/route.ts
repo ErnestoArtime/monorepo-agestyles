@@ -1,4 +1,5 @@
 import type { MedusaResponse } from "@medusajs/framework/http";
+import { MedusaError } from "@medusajs/framework/utils";
 import { listOfferCupPrices, setOfferCupPrices } from "../../../../lib/store-currency";
 import {
   requireManager,
@@ -6,9 +7,23 @@ import {
   type CommissionRequest,
 } from "../../../../lib/vendor-commissions";
 
-/** AG-78: fixed CUP prices of the store's own offers (offer id → CUP per unit). */
-export async function GET(req: CommissionRequest, res: MedusaResponse) {
+type PriceRequest = CommissionRequest & {
+  permissions?: { offers?: string };
+  permissions_enforced?: boolean;
+};
+
+/**
+ * AG-78: fixed CUP prices of the store's own offers (offer id → CUP per unit), for whoever may see
+ * prices: the warehouse role does not (AG-304).
+ */
+export async function GET(req: PriceRequest, res: MedusaResponse) {
   const actor = await resolveCommissionActor(req);
+  if (
+    !actor.isManager &&
+    (req.permissions_enforced !== true ||
+      !["view", "edit", "manage"].includes(req.permissions?.offers ?? ""))
+  )
+    throw new MedusaError(MedusaError.Types.FORBIDDEN, "Tu rol no permite ver los precios.");
   res.json({
     offers: await listOfferCupPrices(req.scope, actor.sellerId),
     can_edit: actor.isManager,
