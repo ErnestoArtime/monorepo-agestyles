@@ -12,7 +12,9 @@ import {
   type SalesCommissionsService,
 } from "@agestyles/sales-commissions";
 import { cancelManualSaleWorkflow } from "../workflows/cancel-manual-sale";
-import { saleBuyer } from "./store-customers";
+import { parseOrderListQuery } from "./order-list-rules";
+import { plain } from "./order-list";
+import { CUSTOMERS, saleBuyer } from "./store-customers";
 import {
   commissionsService,
   queryGraph,
@@ -74,6 +76,61 @@ export async function findManualSale(
 /** Only the managers see the sales of the others. */
 export const ownSales = (actor: CommissionActor) =>
   actor.isManager ? {} : { agent_id: [requireAgent(actor).id, `member:${actor.memberId}`] };
+
+/**
+ * Manual sales page by page, with the same search and filters as the online orders (AG-304). A
+ * manual sale is born delivered and collected; once annulled it is a canceled one.
+ */
+export async function listManualSales(
+  scope: MedusaContainer,
+  actor: CommissionActor,
+  raw: Record<string, unknown>,
+  limit: number,
+) {
+  const { q, digits, from, to, stages, payments, offset } = parseOrderListQuery(raw);
+  const own = ownSales(actor).agent_id;
+  const { rows } = await (
+    scope.resolve(ContainerRegistrationKeys.PG_CONNECTION) as unknown as {
+      raw(sql: string, values: Record<string, unknown>): Promise<{ rows: Record<string, any>[] }>;
+    }
+  ).raw(
+    `${CUSTOMERS}, found as (
+      select s.id, s.agent_id, s.created_at, s.payment_method, s.status, s.total, s.lines,
+        c.name as customer
+      from agestyles_agent_sale s left join customers c on c.buyer_key = s.buyer_key
+      where s.seller_id = :seller and s.source = 'manual' and s.deleted_at is null
+        and (:own = '' or s.agent_id = any(string_to_array(:own, ',')))
+        and (case when s.status = 'reversed' then cast(:reversed as boolean)
+          else cast(:kept as boolean) end)
+        and (cast(:from as date) is null
+          or (s.created_at at time zone 'America/Havana')::date >= cast(:from as date))
+        and (cast(:to as date) is null
+          or (s.created_at at time zone 'America/Havana')::date <= cast(:to as date))
+        and (:q = '' or strpos(${plain("c.name")}, :q) > 0
+          or (:digits <> '' and s.buyer_key ~ '^[0-9]' and strpos(s.buyer_key, :digits) > 0)
+          or exists (select 1 from jsonb_array_elements(s.lines) line
+            where strpos(${plain("concat_ws(' ', line->>'title', line->>'sku')")}, :q) > 0))
+    )
+    select page.*, tally.count from (select count(*)::int as count from found) tally
+    left join lateral (
+      select * from found order by created_at desc, id desc limit :limit offset :offset
+    ) page on true`,
+    {
+      seller: actor.sellerId,
+      own: own?.join(",") ?? "",
+      kept: (!stages || stages.includes("delivered")) && (!payments || payments.includes("paid")),
+      reversed:
+        (!stages || stages.includes("canceled")) && (!payments || payments.includes("none")),
+      from,
+      to,
+      q,
+      digits,
+      limit,
+      offset,
+    },
+  );
+  return { rows: rows.filter(({ id }) => id), count: Number(rows[0]?.count ?? 0), offset };
+}
 
 export async function memberEmail(req: CommissionRequest, id: string): Promise<string | null> {
   const { data } = await queryGraph(req).graph({

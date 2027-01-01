@@ -21,8 +21,34 @@ registerHooks({
       context,
     ),
 });
-const { cancelManualSale } = await import("../src/lib/manual-sales.ts");
+const { cancelManualSale, listManualSales } = await import("../src/lib/manual-sales.ts");
 const { payAgent } = await import("../src/lib/agent-payments.ts");
+
+test("the filters of Pedidos also read the manual sales, each agent only their own", async () => {
+  const ask = async (raw, actor = { sellerId: "shop", memberId: "m", isManager: true }) => {
+    let values;
+    const pg = { raw: async (_sql, given) => ((values = given), { rows: [{ count: 0 }] }) };
+    const page = await listManualSales({ resolve: () => pg }, actor, raw, 5);
+    assert.deepEqual([page.rows, page.count], [[], 0]);
+    assert(Object.values(values).every((value) => value !== undefined));
+    return values;
+  };
+  const shown = async (raw) => {
+    const { kept, reversed } = await ask(raw);
+    return [kept, reversed];
+  };
+  assert.deepEqual(await shown({}), [true, true]);
+  assert.deepEqual(await shown({ payment: "paid" }), [true, false]);
+  assert.deepEqual(await shown({ stage: "delivered" }), [true, false]);
+  assert.deepEqual(await shown({ stage: "canceled" }), [false, true]);
+  assert.deepEqual(await shown({ stage: "to_prepare" }), [false, false]);
+  assert.deepEqual(await shown({ payment: "to_collect" }), [false, false]);
+  assert.equal((await ask({ q: "Yané" })).q, "yane");
+  assert.equal((await ask({})).own, "");
+  const agent = { sellerId: "shop", memberId: "m", isManager: false, agent: { id: "sagent_a" } };
+  assert.equal((await ask({}, agent)).own, "sagent_a,member:m");
+  await assert.rejects(ask({}, { ...agent, agent: null }), /agents/);
+});
 
 /** One at a time, like the real lock. */
 function lock() {

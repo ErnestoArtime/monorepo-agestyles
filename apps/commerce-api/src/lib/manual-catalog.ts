@@ -22,7 +22,7 @@ type SaleItem = {
   variant_id: string;
   sku?: string | null;
   product?: { title: string; thumbnail?: string | null };
-  product_variant?: { title: string };
+  product_variant?: { title: string; sku?: string | null };
   prices?: OfferPrice[];
   inventory_item_link?: InventoryLink[] | InventoryLink | null;
 };
@@ -120,6 +120,7 @@ export async function saleItems(query: Query, sellerId: string, ids?: string[]) 
             // A sale is recorded with the product's name, not only its size (AG-203).
             "product.title",
             "product_variant.title",
+            "product_variant.sku",
             ...(!ids
               ? [
                   "product.thumbnail",
@@ -171,7 +172,8 @@ export async function manualCatalog(query: Query, sellerId: string) {
     return [
       {
         id: offer.id,
-        sku: offer.sku,
+        // The offer may keep an older one (AG-304).
+        sku: offer.product_variant?.sku || offer.sku,
         title: offer.product?.title,
         thumbnail: offer.product?.thumbnail ?? null,
         variant: offer.product_variant?.title,

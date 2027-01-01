@@ -6,21 +6,18 @@ import { ContainerRegistrationKeys, Modules } from "@medusajs/framework/utils";
 // Exercise the route against in-memory services and inspect the compensated workflow input.
 const hooks = registerHooks({
   resolve(specifier, context, next) {
-    if (
-      specifier.endsWith("/product-sale-rules") ||
-      specifier.endsWith("/product-ownership") ||
-      specifier.endsWith("/store-customers") ||
-      specifier.endsWith("/store-customers-rules") ||
-      specifier.endsWith("/sale-title") ||
-      specifier.endsWith("/vendor-commissions") ||
-      specifier.endsWith("/manual-catalog")
-    )
-      return next(specifier + ".ts", context);
     if (specifier.endsWith("/record-agent-sale"))
       return {
         shortCircuit: true,
         url: "data:text/javascript,export const recordAgentSaleWorkflow=scope=>scope.workflow",
       };
+    if (specifier.endsWith("/cancel-manual-sale"))
+      return {
+        shortCircuit: true,
+        url: "data:text/javascript,export const cancelManualSaleWorkflow=null",
+      };
+    if (context.parentURL?.includes("/commerce-api/src/") && specifier.startsWith("."))
+      return next(specifier + ".ts", context);
     return next(specifier, context);
   },
 });

@@ -31,7 +31,7 @@ type Graph = {
 const database = (scope: Scope) =>
   scope.resolve(ContainerRegistrationKeys.PG_CONNECTION) as unknown as Sql;
 
-const plain = (value: string) =>
+export const plain = (value: string) =>
   `translate(lower(coalesce(${value}, '')), 'áàéèíìóòúùüñç', 'aaeeiioouuunc')`;
 
 const ORDERS = `
@@ -229,6 +229,22 @@ export async function listOrders(scope: Scope, seller: string, raw: Record<strin
     limit: ORDER_PAGE,
     offset: query.offset,
   };
+}
+
+/** Stage and payment of some orders of a store, with the same rules as its list (AG-304). */
+export async function orderStates(scope: Scope, seller: string, ids: string[]) {
+  if (!ids.length) return new Map<string, { stage: OrderStage; payment: OrderPayment }>();
+  const { rows } = await database(scope).raw(
+    `${ORDERS} select id, stage, payment from listed
+    where id = any(string_to_array(cast(:ids as text), ','))`,
+    { ...bindings(seller, parseOrderListQuery({})), ids: ids.join(",") },
+  );
+  return new Map(
+    rows.map(({ id, stage, payment }) => [
+      id as string,
+      { stage: stage as OrderStage, payment: payment as OrderPayment },
+    ]),
+  );
 }
 
 /** What the store has to do now, for its summary. */
