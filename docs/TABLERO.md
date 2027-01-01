@@ -39,6 +39,7 @@ Estados: `pendiente` · `en curso` · `bloqueada` · `hecha · revisión pendien
 | ID | Tarea | Responsable | Estado | Siguiente paso |
 |---|---|---|---|---|
 | AG-297 | API del Publicador y programación desde Negocio para administradores autorizados | codex | hecha · revisión pendiente (1 ene 2027 UTC) | 76cf129a, Publicador 615ae08, CI 53167100189. Pasarela, web y OTA 1dad0526 activadas. Verificación con la sesión personal y teléfono pendiente. |
+| AG-299 | Revisión completa de las webs de escritorio (Tienda, Negocio y Administración) en copia aislada | claude | en curso (1 ene 2027 UTC) | Solo revisión e informe, sin tocar código. Pedida por Ernesto. |
 | AG-298 | Priorizar fotos con modelo en importaciones | codex | hecha · revisión pendiente (1 ene 2027 UTC) | 59 portadas de modelo actualizadas y verificadas por HTTPS y catálogo. 39 sin foto de modelo en el lote conservan su portada. |
 | AG-296 | Compartir resultados filtrados y fotos por WhatsApp, búsqueda de pulóver | codex | hecha · revisión pendiente (1 ene 2027 UTC) | f55bfa3b, CI 53165396380. API, Negocio web y APK 1.6.5 (22) publicadas. Catálogo 30/30 L. Pendiente comprobar entrega en WhatsApp físico. |
 | AG-295 | Publicar AG-294 en API y Tienda web y OTA | codex | hecha · revisión pendiente (1 ene 2027 UTC) | 84d0297f publicado. API y web saludables, etiquetas verificadas a 390 y 1440 px, OTA 37861527 verificada en servidor. Pendiente comprobación en teléfono. |
