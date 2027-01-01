@@ -1,5 +1,13 @@
 import { Children, ReactNode, useEffect, useRef, useState } from "react";
-import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from "react-native";
+import {
+  FlatList,
+  Pressable,
+  RefreshControl,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+} from "react-native";
 import { Icon, type IconName } from "@agestyles/icons";
 import {
   Button,
@@ -26,7 +34,7 @@ export type SaveAction = {
   problem?: string;
 };
 
-export function OperationList({
+export function OperationList<T extends { id: string }>({
   title,
   subtitle,
   scope,
@@ -38,6 +46,7 @@ export function OperationList({
   dirty: written = false,
   save,
   skeleton = "rows",
+  rows,
   footer,
   children,
 }: {
@@ -65,6 +74,7 @@ export function OperationList({
    */
   save?: SaveAction;
   /** Main action kept at the bottom of the screen, above the tab bar, on phones. */
+  rows?: { data: T[]; render: (item: T, index: number) => React.ReactElement; tail?: ReactNode };
   footer?: ReactNode;
   children?: ReactNode;
 }) {
@@ -110,64 +120,83 @@ export function OperationList({
   const nothingRendered = Children.toArray(children).length === 0;
   const showEmpty = isEmpty ?? nothingRendered;
 
-  return (
-    <View style={styles.frame}>
-      <ScrollView
-        scrollEventThrottle={100}
-        onScroll={(event) => {
-          offset.current = event.nativeEvent.contentOffset.y;
-        }}
-        keyboardShouldPersistTaps="handled"
-        keyboardDismissMode="on-drag"
-        style={styles.page}
-        contentContainerStyle={[styles.content, isWideWeb && styles.contentWide]}
-        refreshControl={
-          onRefresh ? (
-            <RefreshControl refreshing={loading} onRefresh={onRefresh} tintColor={theme.action} />
-          ) : undefined
-        }
-      >
-        {/* Phones and narrow browsers already show the page name in the app header (and the menu
+  const header = (
+    <>
+      {/* Phones and narrow browsers already show the page name in the app header (and the menu
           reaches every section), so the big title and its description only appear with the
           website layout. */}
-        {isWideWeb ? <Text style={styles.title}>{title}</Text> : null}
-        {isWideWeb && subtitle ? <Text style={styles.subtitle}>{subtitle}</Text> : null}
-        {scope ? <Text style={styles.scope}>{scope}</Text> : null}
-        {firstLoad || (loading && nothingRendered) ? (
-          <View style={styles.placeholder} accessibilityLabel="Cargando">
-            {skeleton === "cards" ? (
-              <SkeletonCards />
-            ) : skeleton === "stats" ? (
-              <SkeletonStats />
-            ) : (
-              <SkeletonRows />
-            )}
+      {isWideWeb ? <Text style={styles.title}>{title}</Text> : null}
+      {isWideWeb && subtitle ? <Text style={styles.subtitle}>{subtitle}</Text> : null}
+      {scope ? <Text style={styles.scope}>{scope}</Text> : null}
+      {firstLoad || (loading && nothingRendered) ? (
+        <View style={styles.placeholder} accessibilityLabel="Cargando">
+          {skeleton === "cards" ? (
+            <SkeletonCards />
+          ) : skeleton === "stats" ? (
+            <SkeletonStats />
+          ) : (
+            <SkeletonRows />
+          )}
+        </View>
+      ) : null}
+      {error ? (
+        <View style={styles.message}>
+          <View accessibilityRole="alert" style={styles.messageRow}>
+            <Icon name="alert" color={theme.error} />
+            <Text style={styles.error}>{error}</Text>
           </View>
-        ) : null}
-        {error ? (
-          <View style={styles.message}>
-            <View accessibilityRole="alert" style={styles.messageRow}>
-              <Icon name="alert" color={theme.error} />
-              <Text style={styles.error}>{error}</Text>
+          {onRefresh && !loading && !dirty ? (
+            <Button title="Recargar datos" variant="secondary" onPress={onRefresh} />
+          ) : null}
+        </View>
+      ) : null}
+      {firstLoad ? null : children}
+      {/* After the filters, not above them: they are what may be hiding the rest. */}
+      {!loading && !error && !firstLoad && showEmpty && empty ? (
+        <View style={styles.message}>
+          <View style={styles.emptyState}>
+            <View style={styles.symbol}>
+              <Icon name="list" color={theme.action} size={20} />
             </View>
-            {onRefresh && !loading && !dirty ? (
-              <Button title="Recargar datos" variant="secondary" onPress={onRefresh} />
-            ) : null}
+            <Text style={styles.empty}>{empty}</Text>
           </View>
-        ) : null}
-        {firstLoad ? null : children}
-        {/* After the filters, not above them: they are what may be hiding the rest. */}
-        {!loading && !error && !firstLoad && showEmpty && empty ? (
-          <View style={styles.message}>
-            <View style={styles.emptyState}>
-              <View style={styles.symbol}>
-                <Icon name="list" color={theme.action} size={20} />
-              </View>
-              <Text style={styles.empty}>{empty}</Text>
-            </View>
-          </View>
-        ) : null}
-      </ScrollView>
+        </View>
+      ) : null}
+    </>
+  );
+  const scrollProps = {
+    keyboardShouldPersistTaps: "handled" as const,
+    keyboardDismissMode: "on-drag" as const,
+    style: styles.page,
+    contentContainerStyle: [styles.content, isWideWeb && styles.contentWide],
+    refreshControl: onRefresh ? (
+      <RefreshControl refreshing={loading} onRefresh={onRefresh} tintColor={theme.action} />
+    ) : undefined,
+    scrollEventThrottle: 100,
+    onScroll: (
+      event: import("react-native").NativeSyntheticEvent<import("react-native").NativeScrollEvent>,
+    ) => {
+      offset.current = event.nativeEvent.contentOffset.y;
+    },
+  };
+  return (
+    <View style={styles.frame}>
+      {rows ? (
+        <FlatList
+          {...scrollProps}
+          data={firstLoad ? [] : rows.data}
+          keyExtractor={(item) => item.id}
+          renderItem={({ item, index }) => rows.render(item, index)}
+          ListHeaderComponent={header}
+          ListFooterComponent={firstLoad ? null : <>{rows.tail}</>}
+          initialNumToRender={6}
+          maxToRenderPerBatch={5}
+          windowSize={5}
+        />
+      ) : (
+        <ScrollView {...scrollProps}>{header}</ScrollView>
+      )}
+
       {save && !firstLoad ? (
         <View style={[styles.footer, { paddingBottom: 10 + bottom }]}>
           <View style={[styles.saveBar, isWideWeb && styles.saveWide]}>

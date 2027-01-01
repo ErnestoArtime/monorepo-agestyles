@@ -719,11 +719,13 @@ export default function InventoryScreen() {
         </Section>
       ) : null}
       {!analysis && products.length > drawn.length ? (
-        <Button
-          title={`Ver más · quedan ${products.length - drawn.length}`}
-          variant="secondary"
-          onPress={() => setShown((count) => count + PAGE)}
-        />
+        <View style={{ marginTop: 16 }}>
+          <Button
+            title={`Ver más · quedan ${products.length - drawn.length}`}
+            variant="secondary"
+            onPress={() => setShown((count) => count + PAGE)}
+          />
+        </View>
       ) : null}
       {truncated ? (
         <Text style={styles.itemSub}>

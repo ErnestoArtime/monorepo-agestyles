@@ -1,8 +1,10 @@
 import { HAVANA_MUNICIPALITIES, findMunicipality } from "@agestyles/api-client/havana";
 import { Icon } from "@agestyles/icons";
 import { BottomSheet, SearchField } from "@agestyles/ui-native";
-import { useState } from "react";
-import { Keyboard, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
+import { lookupPlaces, type Place } from "@agestyles/api-client/places";
+import { buyerSdk } from "../context/buyer-actor";
+import { useEffect, useState } from "react";
+import { Keyboard, Pressable, StyleSheet, Text, View } from "react-native";
 import { useBusinessTheme } from "../hooks/use-business-theme";
 
 const plain = (s: string) =>
@@ -12,23 +14,54 @@ const plain = (s: string) =>
     .trim()
     .toLowerCase();
 
-/** A barrio is free text. Keep the municipality list outside the clipped form card. */
 export function StoreAreaField({
   value,
   onChange,
   editable = true,
 }: {
   value: string;
-  onChange: (area: string) => void;
+  onChange: (area: string, place?: Place) => void;
   editable?: boolean;
 }) {
   const theme = useBusinessTheme();
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
+  const [results, setResults] = useState<Place[]>([]);
+  const [message, setMessage] = useState("");
+  const term = query.trim();
+  useEffect(() => {
+    if (!open || term.length < 3) return;
+    const controller = new AbortController();
+    const timer = setTimeout(() => {
+      lookupPlaces(buyerSdk.client, { query: term, zonesOnly: true }, controller.signal)
+        .then((found) => {
+          if (controller.signal.aborted) return;
+          setResults(found);
+          setMessage(found.length ? "" : "Ruta Habana no encontró barrios. Prueba otro nombre.");
+        })
+        .catch(() => {
+          if (!controller.signal.aborted)
+            setMessage("No se pudo consultar Ruta Habana. Vuelve a buscar.");
+        });
+    }, 300);
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+    };
+  }, [term, open]);
   const words = plain(query).split(/\s+/);
-  const matches = HAVANA_MUNICIPALITIES.filter((name) =>
-    words.every((word) => plain(name).includes(word)),
+  const matches = HAVANA_MUNICIPALITIES.filter(
+    (name) =>
+      !results.some((place) => place.label === name) &&
+      words.every((word) => plain(name).includes(word)),
   );
+  function search(next: string) {
+    if (next.trim() !== term) {
+      setResults([]);
+      setMessage(next.trim().length >= 3 ? "Buscando en Ruta Habana…" : "");
+    }
+    setQuery(next);
+  }
   const close = () => {
     Keyboard.dismiss();
     setOpen(false);
@@ -39,41 +72,57 @@ export function StoreAreaField({
   };
   return (
     <View style={styles.row}>
-      <TextInput
-        editable={editable}
-        accessibilityLabel="Municipio o barrio"
-        value={value}
-        onChangeText={onChange}
-        maxLength={80}
-        placeholder="Escribe un barrio o municipio"
-        placeholderTextColor={theme.muted}
+      <Pressable
+        disabled={!editable}
+        accessibilityRole="button"
+        accessibilityLabel={`Municipio o barrio, ${value || "sin elegir"}`}
+        accessibilityState={{ expanded: open }}
+        onPress={() => {
+          Keyboard.dismiss();
+          search("");
+          setOpen(true);
+        }}
         style={[theme.field, styles.input, !editable && styles.disabled]}
-      />
-      {editable ? (
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="Elegir municipio"
-          accessibilityState={{ expanded: open }}
-          style={styles.trigger}
-          onPress={() => {
-            Keyboard.dismiss();
-            setQuery("");
-            setOpen(true);
-          }}
-        >
+      >
+        <Text style={{ color: value ? theme.text : theme.muted, fontSize: 16 }}>
+          {value || "Elegir municipio o barrio"}
+        </Text>
+        <View style={styles.trigger}>
           <Icon name="chevronDown" size={22} color={theme.action} />
-        </Pressable>
-      ) : null}
+        </View>
+      </Pressable>
       {open && editable ? (
         <BottomSheet visible onClose={close} title="Municipio o barrio">
           <SearchField
             value={query}
-            onChangeText={setQuery}
+            onChangeText={search}
             maxLength={80}
-            accessibilityLabel="Buscar municipio o escribir barrio"
-            placeholder="Buscar municipio o escribir barrio"
+            accessibilityLabel="Buscar barrio o municipio"
+            placeholder="Buscar barrio o municipio"
           />
           <View>
+            <Text
+              accessibilityLiveRegion="polite"
+              style={{ color: theme.muted, paddingVertical: 8 }}
+            >
+              {message ||
+                (term.length < 3
+                  ? "Escribe al menos tres letras para buscar barrios en Ruta Habana."
+                  : "Zonas de Ruta Habana")}
+            </Text>
+            {results.map((place) => (
+              <Pressable
+                key={place.label}
+                accessibilityRole="button"
+                onPress={() => {
+                  onChange(place.label, place);
+                  close();
+                }}
+                style={[styles.option, { borderBottomColor: theme.border }]}
+              >
+                <Text style={{ color: theme.text, fontSize: 16 }}>{place.label}</Text>
+              </Pressable>
+            ))}
             {matches.map((name) => {
               const selected = findMunicipality(value) === name;
               return (
@@ -93,17 +142,6 @@ export function StoreAreaField({
                 </Pressable>
               );
             })}
-            {query.trim() && !findMunicipality(query) ? (
-              <Pressable
-                accessibilityRole="button"
-                onPress={() => choose(query.trim())}
-                style={[styles.option, { borderBottomColor: theme.border }]}
-              >
-                <Text style={{ color: theme.action, fontSize: 16, flex: 1 }}>
-                  Usar «{query.trim()}» como barrio
-                </Text>
-              </Pressable>
-            ) : null}
           </View>
         </BottomSheet>
       ) : null}
@@ -113,7 +151,7 @@ export function StoreAreaField({
 
 const styles = StyleSheet.create({
   row: { justifyContent: "center" },
-  input: { paddingRight: 48, paddingVertical: 10 },
+  input: { paddingRight: 48, paddingVertical: 10, justifyContent: "center", minHeight: 48 },
   disabled: { opacity: 0.6 },
   trigger: {
     position: "absolute",

@@ -6,7 +6,7 @@ import { findMunicipality, type HavanaMunicipality } from "@agestyles/api-client
  * address of Tienda and the store information of Negocio (AG-178).
  */
 type Point = { lat: number; lng: number };
-export type Place = Point & { label: string; area: string; street?: string };
+export type Place = Point & { label: string; area: string; street?: string; zone?: boolean };
 type Client = {
   fetch<T>(
     path: string,
@@ -22,7 +22,7 @@ export const inHavana = ({ lat, lng }: Point) =>
 
 export async function lookupPlaces(
   client: Client,
-  body: { query: string; area?: string } | { point: Point },
+  body: { query: string; area?: string; zonesOnly?: boolean } | { point: Point },
   signal?: AbortSignal,
 ): Promise<Place[]> {
   const data = await client.fetch<{ places: Place[] }>("/store/agestyles/delivery-location", {
@@ -33,7 +33,10 @@ export async function lookupPlaces(
   if (!Array.isArray(data.places)) throw new Error("Dirección no disponible");
   return data.places.filter(
     (place) =>
-      placeMunicipality(place.area) && Number.isFinite(place.lat) && Number.isFinite(place.lng),
+      (!("zonesOnly" in body && body.zonesOnly) || (place.zone === true && inHavana(place))) &&
+      placeMunicipality(place.area) &&
+      Number.isFinite(place.lat) &&
+      Number.isFinite(place.lng),
   );
 }
 

@@ -9,6 +9,8 @@ export function MapPicker({
   value,
   onChange,
   height = 320,
+  center,
+  radiusKm,
   showSearch = true,
   scheme,
 }: MapPickerProps) {
@@ -22,6 +24,9 @@ export function MapPicker({
       `window.postMessage(${JSON.stringify(
         JSON.stringify({
           type: "agestyles-map-set",
+          centerLat: center?.lat,
+          centerLng: center?.lng,
+          radiusKm,
           dark,
           lat: value?.lat ?? null,
           lng: value?.lng ?? null,
@@ -29,7 +34,7 @@ export function MapPicker({
       )},"*");true;`,
     );
   }
-  useEffect(syncPoint, [value?.lat, value?.lng, dark]);
+  useEffect(syncPoint, [value?.lat, value?.lng, dark, center?.lat, center?.lng, radiusKm]);
 
   return (
     <View style={{ height, borderRadius: 12, overflow: "hidden" }}>

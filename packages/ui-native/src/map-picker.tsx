@@ -6,6 +6,9 @@ export type MapPickerProps = {
   /** Current point, if any; moving it from outside recentres the map. */
   value: MapPoint | null;
   onChange: (point: MapPoint) => void;
+  /** Recenter without placing a pin when the seller only picked a neighborhood. */
+  center?: MapPoint;
+  radiusKm?: number;
   height?: number;
   showSearch?: boolean;
   scheme?: "light" | "dark";
@@ -19,6 +22,8 @@ export function MapPicker({
   value,
   onChange,
   height = 320,
+  center,
+  radiusKm,
   showSearch = true,
   scheme,
 }: MapPickerProps) {
@@ -41,11 +46,19 @@ export function MapPicker({
 
   function syncPoint() {
     frame.current?.contentWindow?.postMessage(
-      { type: "agestyles-map-set", dark, lat: value?.lat ?? null, lng: value?.lng ?? null },
+      {
+        type: "agestyles-map-set",
+        centerLat: center?.lat,
+        centerLng: center?.lng,
+        radiusKm,
+        dark,
+        lat: value?.lat ?? null,
+        lng: value?.lng ?? null,
+      },
       "*",
     );
   }
-  useEffect(syncPoint, [value?.lat, value?.lng, dark]);
+  useEffect(syncPoint, [value?.lat, value?.lng, dark, center?.lat, center?.lng, radiusKm]);
 
   return (
     <View style={{ height, borderRadius: 12, overflow: "hidden" }}>

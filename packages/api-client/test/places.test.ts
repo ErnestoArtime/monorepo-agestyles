@@ -25,3 +25,26 @@ test("only places of a known municipality come back", async () => {
   assert.equal(inHavana(good), true);
   assert.equal(inHavana({ lat: 40.4, lng: -3.7 }), false);
 });
+
+test("neighborhood selection excludes streets, invalid centers and legacy street responses", async () => {
+  const zone = {
+    area: "Plaza de la Revolución",
+    label: "Vedado · Plaza de la Revolución",
+    lat: 23.1363585,
+    lng: -82.3879702,
+    zone: true,
+  };
+  const client = {
+    fetch: async () => ({
+      places: [
+        { ...zone, zone: undefined, label: "Calle 23" },
+        { ...zone, lat: 21 },
+        { ...zone, lng: Number.NaN },
+        zone,
+      ],
+    }),
+  };
+  assert.deepEqual(await lookupPlaces(client as never, { query: "Vedado", zonesOnly: true }), [
+    zone,
+  ]);
+});

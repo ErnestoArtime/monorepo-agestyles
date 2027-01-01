@@ -152,6 +152,9 @@ export function ProductSheet({
   const heading = useRef<ReturnType<typeof setTimeout> | null>(null);
   const index = items.findIndex(({ id }) => id === openId);
   const item = items[index];
+  // Retain full paging offsets without mounting a native view per catalog entry.
+  const firstPage = Math.max(0, index - 1);
+  const endPage = Math.min(items.length, index + 2);
 
   const at = useRef(index);
   at.current = index;
@@ -258,8 +261,10 @@ export function ProductSheet({
             }}
             style={styles.flex}
           >
+            {firstPage > 0 && <View style={{ width: firstPage * width }} />}
             {width
-              ? items.map((product, at) => {
+              ? items.slice(firstPage, endPage).map((product, localIndex) => {
+                  const at = firstPage + localIndex;
                   const active = at === index;
                   return (
                     <View
@@ -289,6 +294,7 @@ export function ProductSheet({
                   );
                 })
               : null}
+            {endPage < items.length && <View style={{ width: (items.length - endPage) * width }} />}
           </ScrollView>
         </GestureHandlerRootView>
       </BottomSheet>

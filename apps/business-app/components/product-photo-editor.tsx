@@ -549,20 +549,6 @@ export function ProductPhotoEditor({
 
   // The frame takes the shape of the photo, so its actions stay on it and not on empty margins.
   const [ratio, setRatio] = useState(1);
-  useEffect(() => {
-    if (!current) return;
-    let active = true;
-    Image.getSize(
-      mediaVariant(current, 800) ?? current,
-      (width, height) => {
-        if (active && width && height) setRatio(Math.min(1.6, Math.max(0.75, width / height)));
-      },
-      () => undefined,
-    );
-    return () => {
-      active = false;
-    };
-  }, [current]);
   const isCover = current === photos[0]?.url;
   const actions: { icon: IconName; label: string; onPress: () => void }[] = current
     ? [
@@ -599,6 +585,14 @@ export function ProductPhotoEditor({
               source={{ uri: mediaVariant(current, 800) }}
               resizeMode="contain"
               style={StyleSheet.absoluteFill}
+              fadeDuration={0}
+              onLoad={({ nativeEvent }) => {
+                // React Native Web forwards the browser's image load event.
+                const image = (nativeEvent as unknown as { target?: HTMLImageElement }).target;
+                const width = nativeEvent.source?.width ?? image?.naturalWidth;
+                const height = nativeEvent.source?.height ?? image?.naturalHeight;
+                if (width && height) setRatio(Math.min(1.6, Math.max(0.75, width / height)));
+              }}
               accessibilityLabel="Foto del producto"
             />
             {!preview && original ? (

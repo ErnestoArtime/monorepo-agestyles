@@ -272,6 +272,16 @@ export default function StoreDeliveryScreen() {
           {pickup ? (
             <StoreAddressFields
               value={address}
+              radiusKm={
+                offered && mode === "distance" && data
+                  ? Number(
+                      (editable && useOwn
+                        ? tariff.max_km
+                        : String(data.settings.distance.max_km ?? "")
+                      ).replace(",", "."),
+                    )
+                  : undefined
+              }
               editable={home.can_edit && !saving}
               onChange={(patch) => setAddress((previous) => ({ ...previous, ...patch }))}
             />

@@ -274,8 +274,10 @@ async function deliveryLocation(incoming, outgoing, corsHeaders) {
     const result = await response.json();
     const rows = point ? (result.place ? [result.place] : []) : result.places;
     if (!Array.isArray(rows)) throw new Error();
+    const zonesOnly = !point && body.zonesOnly === true;
+    const seenZones = new Set();
     const places = rows
-      .slice(0, 8)
+      .slice(0, zonesOnly ? 40 : 8)
       .flatMap((row) => {
         const lat = point?.lat ?? row?.lat;
         const lng = point?.lng ?? row?.lon;
@@ -283,6 +285,15 @@ async function deliveryLocation(incoming, outgoing, corsHeaders) {
         const area = text(row?.area, 80);
         const street = text(row?.street, 180);
         if (!label || !area || !inBounds(lat, lng)) return [];
+        if (zonesOnly) {
+          if (!["barrio", "localidad", "municipio"].includes(row.kind) || row.precision !== "zona")
+            return [];
+          const name = text(row.name, 80);
+          const zone = name === area ? area : name + " · " + area;
+          if (!name || zone.length > 80 || seenZones.has(zone)) return [];
+          seenZones.add(zone);
+          return [{ lat, lng, area, label: zone, zone: true }];
+        }
         return [{ lat, lng, label, area, ...(street ? { street } : {}) }];
       })
       .slice(0, 5);

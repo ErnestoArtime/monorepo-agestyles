@@ -52,9 +52,11 @@ type Suggestion = { line: string; area: string };
  */
 export function StoreAddressFields({
   value,
+  radiusKm,
   editable,
   onChange,
 }: {
+  radiusKm?: number;
   value: StoreAddress;
   editable: boolean;
   onChange: (patch: Partial<StoreAddress>) => void;
@@ -66,6 +68,7 @@ export function StoreAddressFields({
   const exact = value.pickupMode === "exact";
   const details = exact || privateOpen;
   const [places, setPlaces] = useState<Place[]>([]);
+  const [zone, setZone] = useState<Place | null>(null);
   const [hint, setHint] = useState("");
   const [suggestion, setSuggestion] = useState<Suggestion | null>(null);
   /** Only what is being typed is searched, not the address loaded or filled from the map. */
@@ -88,7 +91,9 @@ export function StoreAddressFields({
         buyerSdk.client,
         {
           query: query.slice(0, 120),
-          area: HAVANA_MUNICIPALITIES.find((name) => name === latest.current.area),
+          area: HAVANA_MUNICIPALITIES.find(
+            (name) => name === latest.current.area.split(" · ").at(-1),
+          ),
         },
         search.signal,
       )
@@ -105,6 +110,7 @@ export function StoreAddressFields({
   }, [typed]);
 
   function fill(next: Suggestion) {
+    setZone(null);
     filled.current = next;
     setSuggestion(null);
     setTyped("");
@@ -113,6 +119,7 @@ export function StoreAddressFields({
 
   async function mark(point: { lat: number; lng: number }) {
     reverse.current?.abort();
+    setZone(null);
     const request = new AbortController();
     reverse.current = request;
     setSuggestion(null);
@@ -162,7 +169,10 @@ export function StoreAddressFields({
   function choose(place: Place) {
     const { line, area } = placeAddress(place);
     reverse.current?.abort();
-    fill({ line, area: area ?? "" });
+    const selected = latest.current.area;
+    const keep = selected.includes(" · ") && selected.endsWith(" · " + area);
+    fill({ line, area: keep ? selected : (area ?? "") });
+    if (keep) filled.current = { line, area: "" };
     onChange({ lat: place.lat.toFixed(6), lng: place.lng.toFixed(6) });
     setHint("Punto colocado en el mapa. Muévelo si no es exacto.");
   }
@@ -231,7 +241,15 @@ export function StoreAddressFields({
           <Text style={styles.label}>Municipio o barrio</Text>
           <StoreAreaField
             value={value.area}
-            onChange={(area) => onChange({ area })}
+            onChange={(area, place) => {
+              reverse.current?.abort();
+              setTyped("");
+              setSuggestion(null);
+              setHint("");
+              filled.current = null;
+              setZone(place ?? null);
+              onChange({ area, ...(place ? { city: HAVANA_PROVINCE } : {}) });
+            }}
             editable={editable}
           />
         </View>
@@ -251,6 +269,32 @@ export function StoreAddressFields({
           </View>
         ) : null}
       </View>
+      {zone && zone.label === value.area && editable ? (
+        <View style={styles.field}>
+          <Text style={styles.hint}>
+            {exact
+              ? "Marca la entrada exacta en el mapa. El centro del barrio es aproximado."
+              : point &&
+                  Math.abs(point.lat - zone.lat) < 0.000001 &&
+                  Math.abs(point.lng - zone.lng) < 0.000001
+                ? "La distancia se calculará desde el centro aproximado del barrio. Puedes ajustar el pin privado en el mapa."
+                : point
+                  ? "Se conserva el pin de la tienda para calcular distancias. Puedes sustituirlo por el centro aproximado de esta zona."
+                  : "Elige el centro aproximado del barrio como origen de las entregas o marca un pin privado en el mapa."}
+          </Text>
+          {!exact && (
+            <Button
+              variant="secondary"
+              title="Usar el centro de la zona para las entregas"
+              onPress={() => {
+                reverse.current?.abort();
+                onChange({ lat: zone.lat.toFixed(6), lng: zone.lng.toFixed(6) });
+                setPrivateOpen(true);
+              }}
+            />
+          )}
+        </View>
+      ) : null}
       {value.pickupMode === "approximate" ? (
         <View style={styles.field}>
           <Text style={styles.label}>Referencia pública</Text>
@@ -351,9 +395,17 @@ export function StoreAddressFields({
               <MapPicker
                 scheme={theme.scheme}
                 value={point}
+                center={zone?.label === value.area ? zone : undefined}
+                radiusKm={radiusKm}
                 onChange={(next) => void mark(next)}
                 showSearch={false}
               />
+              {point && radiusKm && radiusKm > 0 && radiusKm <= 200 ? (
+                <Text style={styles.hint}>
+                  El círculo muestra el radio de entrega de {String(radiusKm).replace(".", ",")} km
+                  en línea recta desde el pin.
+                </Text>
+              ) : null}
               {hint ? (
                 <Text accessibilityLiveRegion="polite" style={styles.hint}>
                   {hint}
@@ -392,6 +444,7 @@ export function StoreAddressFields({
                   onPress={() => {
                     reverse.current?.abort();
                     setHint("");
+                    setZone(null);
                     setSuggestion(null);
                     onChange({ lat: "", lng: "" });
                   }}

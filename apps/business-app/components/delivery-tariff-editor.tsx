@@ -121,14 +121,15 @@ export function DeliveryTariffEditor({
   const fields: [keyof Omit<TariffDraft, "municipality_fees">, string, string][] = [
     ["base", `Precio base (${unit})`, "Se cobra siempre, p. ej. 1"],
     ["per_km", `Precio por kilómetro (${unit})`, "p. ej. 0,5"],
-    ["max_km", "Distancia máxima (km)", "Vacío = sin límite"],
+    ["max_km", "Radio de entrega (km)", "Vacío = sin límite"],
   ];
   return (
     <View style={styles.grid}>
       {picker}
       <Text style={styles.hint}>
         Precio = base + kilómetros × precio por km. La distancia es en línea recta entre la tienda y
-        el punto que el comprador marca en el mapa.
+        el punto que el comprador marca en el mapa. Fuera del radio de entrega no se ofrece el
+        servicio.
       </Text>
       {fields.map(([key, label, placeholder]) => (
         <View key={key} style={styles.row}>

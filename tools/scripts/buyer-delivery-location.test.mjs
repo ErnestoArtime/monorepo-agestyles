@@ -18,6 +18,29 @@ test("checkout address lookup relays only the geographic query and returns publi
       lon: -82.36,
       internal: "drop",
     };
+    if (req.url.includes("Vedado")) {
+      const zone = {
+        name: "Vedado",
+        label: "Vedado · Plaza de la Revolución",
+        kind: "barrio",
+        precision: "zona",
+        area: "Plaza de la Revolución",
+        lat: 23.1363585,
+        lon: -82.3879702,
+      };
+      res.end(
+        JSON.stringify({
+          places: [
+            candidate,
+            zone,
+            { ...zone, kind: "localidad" },
+            { ...zone, area: "Cotorro", name: "Vedado Cotorro", lat: 23.05 },
+            { ...zone, lat: 24, name: "Fuera" },
+          ],
+        }),
+      );
+      return;
+    }
     res.end(
       JSON.stringify(
         req.url.includes("reverse")
@@ -100,6 +123,24 @@ test("checkout address lookup relays only the geographic query and returns publi
     ["/api/v1/search/suggest", "/api/v1/search/reverse"],
   );
   assert.equal(paths[0].searchParams.get("area"), "Centro Habana");
+  const zones = await send({ query: "Vedado", zonesOnly: true });
+  assert.deepEqual((await zones.json()).places, [
+    {
+      label: "Vedado · Plaza de la Revolución",
+      area: "Plaza de la Revolución",
+      lat: 23.1363585,
+      lng: -82.3879702,
+      zone: true,
+    },
+    {
+      label: "Vedado Cotorro · Cotorro",
+      area: "Cotorro",
+      lat: 23.05,
+      lng: -82.3879702,
+      zone: true,
+    },
+  ]);
+  assert.equal(requests.at(-1).url, "/api/v1/search/suggest?q=Vedado");
   for (const { headers } of requests) {
     assert.equal(headers.cookie, undefined);
     assert.equal(headers.authorization, undefined);

@@ -299,27 +299,35 @@ export default function ProductsScreen() {
     setStatusFilter("all");
     setFilters(NO_FILTERS);
   }
-  const visibleItems = matches.filter(inStatus);
+  const visibleItems = useMemo(() => matches.filter(inStatus), [matches, inStatus]);
   const chooseIn = (group: { category: string | null; kind: string | null }) =>
     setFilters(chooseGroup(items, filters, group, { stock, prices, sales }));
   const openItem = items.find((item) => item.id === openId) ?? null;
-  const openItems = openItem
-    ? sequence.flatMap((id) => items.find((item) => item.id === id) ?? [])
-    : [];
-  const option = shareOption(visibleItems, filters.option, query);
+  const openItems = useMemo(() => {
+    const byId = new Map(items.map((item) => [item.id, item]));
+    return sequence.flatMap((id) => byId.get(id) ?? []);
+  }, [items, sequence]);
+  const option = useMemo(
+    () => shareOption(visibleItems, filters.option, query),
+    [visibleItems, filters.option, query],
+  );
   const shareable = (item: SellerProduct) => !!sharePrice(item, publicPrices, option?.label);
-  const results = visibleItems.flatMap((item) => {
-    const price = sharePrice(item, publicPrices, option?.label);
-    return price
-      ? [
-          {
-            id: item.id,
-            title: item.title,
-            price: `${price.from ? "desde " : ""}${money(price.amount, price.currency_code)}`,
-          },
-        ]
-      : [];
-  });
+  const results = useMemo(
+    () =>
+      visibleItems.flatMap((item) => {
+        const price = sharePrice(item, publicPrices, option?.label);
+        return price
+          ? [
+              {
+                id: item.id,
+                title: item.title,
+                price: `${price.from ? "desde " : ""}${money(price.amount, price.currency_code)}`,
+              },
+            ]
+          : [];
+      }),
+    [visibleItems, publicPrices, option?.label],
+  );
   const chosen = marked
     ? marked.flatMap((id) => results.filter((item) => item.id === id))
     : results;
@@ -405,481 +413,500 @@ export default function ProductsScreen() {
     </View>
   ) : null;
 
-  return (
-    <OperationList
-      title="Productos"
-      subtitle={
-        canEdit
-          ? "Consulta el catálogo y envía cambios para revisión."
-          : "Consulta el catálogo disponible para tu rol."
-      }
-      loading={loading}
-      error={error && !openItem ? error : ""}
-      scope={!items.length && seller ? "Tienda · " + seller.name : undefined}
-      empty="Esta tienda aún no tiene productos visibles."
-      isEmpty={!items.length}
-      onRefresh={() => void load()}
-      // On phones «Nuevo producto» stays at the bottom, above the tab bar, always within reach.
-      footer={
-        shareBar ? (
-          shareBar
-        ) : canEdit ? (
-          <Button icon="plus" title="Nuevo producto" onPress={() => router.push("/product-new")} />
-        ) : undefined
-      }
-    >
-      {items.length ? (
-        <OperationSummary
-          store={seller?.name}
-          scope={filtered ? "Resultados" : "Productos cargados"}
-          states={matches.map((item) =>
-            isArchived(item) ? "archived" : item.status?.toLowerCase(),
-          )}
-          apart="archived"
-          options={STATUS_FILTERS}
-          value={statusFilter}
-          onChange={setStatusFilter}
-        />
-      ) : null}
-      {canEdit && isWideWeb ? (
-        // In a wide browser both actions sit side by side at their natural width, like a web page.
-        <View style={isWideWeb ? styles.actionsWide : null}>
-          <Button
-            icon="plus"
-            title="Nuevo producto"
-            onPress={() => router.push("/product-new")}
-            style={styles.importButton}
-          />
-          {canUsePhotos ? (
-            <Button
-              icon="scan"
-              variant="secondary"
-              title="Productos desde fotos"
-              onPress={() => router.push("/product-photos")}
-              style={styles.importButton}
-            />
-          ) : null}
-          {canImport ? (
-            <Button
-              icon="list"
-              variant="secondary"
-              title="Importar o corregir catálogo por CSV"
-              onPress={() => router.push("/catalog-import")}
-              style={styles.importButton}
-            />
-          ) : null}
-          {canBring ? (
-            <Button
-              icon="send"
-              variant="secondary"
-              title="Trae tu catálogo"
-              onPress={() => router.push("/catalog-request")}
-              style={styles.importButton}
-            />
-          ) : null}
-          {canExport && items.length ? (
-            <Button
-              icon="arrowDown"
-              variant="secondary"
-              title="Exportar catálogo"
-              loading={exporting}
-              onPress={() => void exportCatalog()}
-              style={styles.importButton}
-            />
-          ) : null}
-        </View>
-      ) : null}
-      {items.length || ((canImport || canBring || canUsePhotos) && !isWideWeb) ? (
-        <View style={styles.toolbar}>
-          <View style={styles.searchRow}>
-            {items.length ? (
-              <View style={styles.searchInput}>
-                <SearchField
-                  value={query}
-                  onChangeText={setQuery}
-                  placeholder="Nombre, talla, color o SKU"
-                />
-              </View>
-            ) : null}
-            {hasFilters ? (
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel={
-                  extraFilters ? `Filtros y orden, ${extraFilters} en uso` : "Filtros y orden"
-                }
-                accessibilityState={{ expanded: filtersOpen }}
-                onPress={() => setFiltersOpen(true)}
-                style={[styles.actionMenu, extraFilters > 0 && { borderColor: theme.action }]}
-              >
-                <Icon name="sliders" size={20} color={theme.action} />
-                {extraFilters ? <Text style={styles.actionLabel}>{extraFilters}</Text> : null}
-              </Pressable>
-            ) : null}
-            {(canImport || canBring || canUsePhotos || (canExport && items.length > 0)) &&
-            !isWideWeb ? (
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel="Acciones del catálogo"
-                accessibilityState={{ expanded: actionsOpen }}
-                onPress={() => setActionsOpen(true)}
-                style={styles.actionMenu}
-              >
-                <Icon name="more" size={22} color={theme.action} />
-                {!items.length ? (
-                  <Text style={styles.actionLabel}>Acciones del catálogo</Text>
-                ) : null}
-              </Pressable>
-            ) : null}
+  const native = Platform.OS !== "web";
+  const tail =
+    !canEdit && items.length ? (
+      <Text style={styles.readOnlyNote}>
+        Tu rol permite consultar productos, pero no enviar cambios.
+      </Text>
+    ) : null;
+  function renderProduct(item: SellerProduct, index: number) {
+    const price = prices.get(item.id);
+    const left = stock.get(item.id);
+    const variants = sortVariants(item.variants ?? []);
+    const expanded = expandedId === item.id;
+    const summary = variantSummary(variants, variantStock, expanded);
+    const reducedLabel = sales.get(item.id);
+    const selected = marked?.includes(item.id) ?? false;
+    const blocked = Boolean(marked) && purpose === "share" && !shareable(item);
+    const card = (
+      <Card
+        onLongPress={canEdit || shareable(item) ? () => hold(item) : undefined}
+        accessibilityHint={
+          !marked && (canEdit || shareable(item))
+            ? "Mantén pulsado para seleccionar varios productos."
+            : undefined
+        }
+        onPress={() => {
+          if (!marked) {
+            setSequence(visibleItems.map(({ id }) => id));
+            setOpenId(item.id);
+          } else if (!blocked) mark(item.id);
+        }}
+        accessibilityLabel={[
+          item.title ?? "Producto",
+          summary.replaceAll("×", "disponibles").replaceAll("—", "sin datos"),
+          !marked
+            ? isArchived(item)
+              ? "Archivado"
+              : productStatusLabel(item.status)
+            : blocked
+              ? "no se puede compartir"
+              : selected
+                ? "marcado"
+                : "sin marcar",
+          reducedLabel,
+        ]
+          .filter(Boolean)
+          .join(", ")}
+        style={[
+          selected && {
+            borderColor: theme.action,
+            backgroundColor: theme.selectedSurface,
+          },
+          blocked && { opacity: 0.5 },
+        ]}
+      >
+        <View style={styles.cardRow}>
+          <View style={styles.thumb}>
+            {item.thumbnail ? (
+              <Image
+                source={{ uri: mediaVariant(item.thumbnail, 400) }}
+                style={StyleSheet.absoluteFill}
+                resizeMode="contain"
+                resizeMethod="resize"
+                fadeDuration={0}
+                accessibilityIgnoresInvertColors
+              />
+            ) : (
+              <Icon name="package" size={22} color={theme.muted} />
+            )}
           </View>
-          {categories.length ? (
-            <PillGroup
-              accessibilityLabel="Categoría"
-              value={filters.category ?? ANY}
-              onChange={(value) => chooseIn({ category: value === ANY ? null : value, kind: null })}
-              options={pills("Todas", categories)}
-            />
-          ) : null}
-          {kinds.length ? (
-            <PillGroup
-              accessibilityLabel="Tipo de producto"
-              value={filters.kind ?? ANY}
-              onChange={(value) =>
-                chooseIn({ category: filters.category, kind: value === ANY ? null : value })
-              }
-              options={pills("Todos los tipos", kinds)}
-            />
-          ) : null}
+          <View style={styles.cardText}>
+            <Text style={styles.cardTitle} numberOfLines={2}>
+              {item.title ?? "Producto sin título"}
+            </Text>
+            <Text style={styles.cardDetail}>{summary}</Text>
+            {!marked && variants.length > VARIANT_PREVIEW ? (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityState={{ expanded }}
+                hitSlop={4}
+                onPress={(event) => {
+                  event.stopPropagation();
+                  setExpandedId(expanded ? null : item.id);
+                }}
+              >
+                <Text style={styles.variantToggle}>
+                  {expanded ? "Ver menos" : "Ver todas las variantes"}
+                </Text>
+              </Pressable>
+            ) : null}
+            <View style={styles.cardFacts}>
+              {price ? (
+                <Text style={styles.cardPrice}>
+                  {price.from ? "Desde " : ""}
+                  {money(price.amount, price.currency_code)}
+                </Text>
+              ) : (
+                <Text style={[styles.cardDetail, { color: theme.warning }]}>Sin precio</Text>
+              )}
+              {left == null ? null : (
+                <Text
+                  style={[
+                    styles.cardDetail,
+                    left <= threshold && { color: left ? theme.warning : theme.error },
+                  ]}
+                >
+                  {left === 0 ? "Agotado" : left === 1 ? "Queda 1" : `Quedan ${left}`}
+                </Text>
+              )}
+            </View>
+            <View style={styles.badges}>
+              <StatusBadge
+                label={isArchived(item) ? "Archivado" : productStatusLabel(item.status)}
+                tone={
+                  isArchived(item)
+                    ? "neutral"
+                    : (STATUS_TONE[(item.status ?? "").toLowerCase()] ?? "neutral")
+                }
+              />
+              {reducedLabel ? <StatusBadge label={reducedLabel} tone="warning" icon="tag" /> : null}
+            </View>
+          </View>
+          {marked ? (
+            <View style={[styles.mark, selected && styles.markOn]}>
+              {selected ? <Icon name="check" size={16} color={theme.onAction} /> : null}
+            </View>
+          ) : (
+            <Icon name="chevronRight" size={20} color={theme.muted} />
+          )}
         </View>
-      ) : null}
-      <BottomSheet
-        visible={filtersOpen}
-        onClose={() => setFiltersOpen(false)}
-        title="Filtros y orden"
+      </Card>
+    );
+
+    return native ? (
+      <View style={{ paddingBottom: 12 }}>{card}</View>
+    ) : (
+      <Reveal key={item.id} id={`product-${item.id}`} index={index}>
+        {card}
+      </Reveal>
+    );
+  }
+  return (
+    <>
+      <OperationList
+        rows={native ? { data: visibleItems, render: renderProduct, tail } : undefined}
+        title="Productos"
+        subtitle={
+          canEdit
+            ? "Consulta el catálogo y envía cambios para revisión."
+            : "Consulta el catálogo disponible para tu rol."
+        }
+        loading={loading}
+        error={error && !openItem ? error : ""}
+        scope={!items.length && seller ? "Tienda · " + seller.name : undefined}
+        empty="Esta tienda aún no tiene productos visibles."
+        isEmpty={!items.length}
+        onRefresh={() => void load()}
+        // On phones «Nuevo producto» stays at the bottom, above the tab bar, always within reach.
         footer={
-          <Button
-            title={
-              visibleItems.length === 1 ? "Ver 1 producto" : `Ver ${visibleItems.length} productos`
-            }
-            onPress={() => setFiltersOpen(false)}
-            style={styles.grow}
-          />
+          shareBar ? (
+            shareBar
+          ) : canEdit ? (
+            <Button
+              icon="plus"
+              title="Nuevo producto"
+              onPress={() => router.push("/product-new")}
+            />
+          ) : undefined
         }
       >
-        <View style={styles.filterGroup}>
-          <Text style={styles.filterTitle}>Ordenar</Text>
-          <PillGroup
-            wrap
-            accessibilityLabel="Ordenar"
-            value={sort}
-            onChange={setSort}
-            options={PRODUCT_SORTS}
-          />
-        </View>
-        {stockChoices.length ? (
-          <View style={styles.filterGroup}>
-            <Text style={styles.filterTitle}>Existencias y precio</Text>
-            <PillGroup
-              wrap
-              accessibilityLabel="Existencias y precio"
-              value={filters.stock ?? ANY}
-              onChange={(value) =>
-                setFilters({ ...filters, stock: value === ANY ? null : (value as StockFilter) })
-              }
-              options={pills("Todos", stockChoices)}
-            />
-          </View>
-        ) : null}
-        {options.length ? (
-          <View style={styles.filterGroup}>
-            <Text style={styles.filterTitle}>Talla o color</Text>
-            <PillGroup
-              wrap
-              accessibilityLabel="Talla o color"
-              value={filters.option ?? ANY}
-              onChange={(value) => setFilters({ ...filters, option: value === ANY ? null : value })}
-              options={pills("Todos", options)}
-            />
-          </View>
-        ) : null}
-        {extraFilters ? (
-          <Button
-            title="Quitar estos filtros"
-            variant="secondary"
-            onPress={() => setFilters({ ...filters, option: null, stock: null })}
+        {items.length ? (
+          <OperationSummary
+            store={seller?.name}
+            scope={filtered ? "Resultados" : "Productos cargados"}
+            states={matches.map((item) =>
+              isArchived(item) ? "archived" : item.status?.toLowerCase(),
+            )}
+            apart="archived"
+            options={STATUS_FILTERS}
+            value={statusFilter}
+            onChange={setStatusFilter}
           />
         ) : null}
-      </BottomSheet>
-      {canImport || canBring || canUsePhotos || canExport ? (
+        {canEdit && isWideWeb ? (
+          // In a wide browser both actions sit side by side at their natural width, like a web page.
+          <View style={isWideWeb ? styles.actionsWide : null}>
+            <Button
+              icon="plus"
+              title="Nuevo producto"
+              onPress={() => router.push("/product-new")}
+              style={styles.importButton}
+            />
+            {canUsePhotos ? (
+              <Button
+                icon="scan"
+                variant="secondary"
+                title="Productos desde fotos"
+                onPress={() => router.push("/product-photos")}
+                style={styles.importButton}
+              />
+            ) : null}
+            {canImport ? (
+              <Button
+                icon="list"
+                variant="secondary"
+                title="Importar o corregir catálogo por CSV"
+                onPress={() => router.push("/catalog-import")}
+                style={styles.importButton}
+              />
+            ) : null}
+            {canBring ? (
+              <Button
+                icon="send"
+                variant="secondary"
+                title="Trae tu catálogo"
+                onPress={() => router.push("/catalog-request")}
+                style={styles.importButton}
+              />
+            ) : null}
+            {canExport && items.length ? (
+              <Button
+                icon="arrowDown"
+                variant="secondary"
+                title="Exportar catálogo"
+                loading={exporting}
+                onPress={() => void exportCatalog()}
+                style={styles.importButton}
+              />
+            ) : null}
+          </View>
+        ) : null}
+        {items.length || ((canImport || canBring || canUsePhotos) && !isWideWeb) ? (
+          <View style={styles.toolbar}>
+            <View style={styles.searchRow}>
+              {items.length ? (
+                <View style={styles.searchInput}>
+                  <SearchField
+                    value={query}
+                    onChangeText={setQuery}
+                    placeholder="Nombre, talla, color o SKU"
+                  />
+                </View>
+              ) : null}
+              {hasFilters ? (
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={
+                    extraFilters ? `Filtros y orden, ${extraFilters} en uso` : "Filtros y orden"
+                  }
+                  accessibilityState={{ expanded: filtersOpen }}
+                  onPress={() => setFiltersOpen(true)}
+                  style={[styles.actionMenu, extraFilters > 0 && { borderColor: theme.action }]}
+                >
+                  <Icon name="sliders" size={20} color={theme.action} />
+                  {extraFilters ? <Text style={styles.actionLabel}>{extraFilters}</Text> : null}
+                </Pressable>
+              ) : null}
+              {(canImport || canBring || canUsePhotos || (canExport && items.length > 0)) &&
+              !isWideWeb ? (
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel="Acciones del catálogo"
+                  accessibilityState={{ expanded: actionsOpen }}
+                  onPress={() => setActionsOpen(true)}
+                  style={styles.actionMenu}
+                >
+                  <Icon name="more" size={22} color={theme.action} />
+                  {!items.length ? (
+                    <Text style={styles.actionLabel}>Acciones del catálogo</Text>
+                  ) : null}
+                </Pressable>
+              ) : null}
+            </View>
+            {categories.length ? (
+              <PillGroup
+                accessibilityLabel="Categoría"
+                value={filters.category ?? ANY}
+                onChange={(value) =>
+                  chooseIn({ category: value === ANY ? null : value, kind: null })
+                }
+                options={pills("Todas", categories)}
+              />
+            ) : null}
+            {kinds.length ? (
+              <PillGroup
+                accessibilityLabel="Tipo de producto"
+                value={filters.kind ?? ANY}
+                onChange={(value) =>
+                  chooseIn({ category: filters.category, kind: value === ANY ? null : value })
+                }
+                options={pills("Todos los tipos", kinds)}
+              />
+            ) : null}
+          </View>
+        ) : null}
         <BottomSheet
-          visible={actionsOpen}
-          onClose={() => setActionsOpen(false)}
-          title="Acciones del catálogo"
+          visible={filtersOpen}
+          onClose={() => setFiltersOpen(false)}
+          title="Filtros y orden"
+          footer={
+            <Button
+              title={
+                visibleItems.length === 1
+                  ? "Ver 1 producto"
+                  : `Ver ${visibleItems.length} productos`
+              }
+              onPress={() => setFiltersOpen(false)}
+              style={styles.grow}
+            />
+          }
         >
-          {canUsePhotos ? (
-            <Button
-              icon="scan"
-              variant="secondary"
-              title="Productos desde fotos"
-              onPress={() => {
-                setActionsOpen(false);
-                router.push("/product-photos");
-              }}
+          <View style={styles.filterGroup}>
+            <Text style={styles.filterTitle}>Ordenar</Text>
+            <PillGroup
+              wrap
+              accessibilityLabel="Ordenar"
+              value={sort}
+              onChange={setSort}
+              options={PRODUCT_SORTS}
             />
+          </View>
+          {stockChoices.length ? (
+            <View style={styles.filterGroup}>
+              <Text style={styles.filterTitle}>Existencias y precio</Text>
+              <PillGroup
+                wrap
+                accessibilityLabel="Existencias y precio"
+                value={filters.stock ?? ANY}
+                onChange={(value) =>
+                  setFilters({ ...filters, stock: value === ANY ? null : (value as StockFilter) })
+                }
+                options={pills("Todos", stockChoices)}
+              />
+            </View>
           ) : null}
-          {canImport ? (
-            <Button
-              icon="list"
-              variant="secondary"
-              title="Importar o corregir catálogo por CSV"
-              onPress={() => {
-                setActionsOpen(false);
-                router.push("/catalog-import");
-              }}
-            />
+          {options.length ? (
+            <View style={styles.filterGroup}>
+              <Text style={styles.filterTitle}>Talla o color</Text>
+              <PillGroup
+                wrap
+                accessibilityLabel="Talla o color"
+                value={filters.option ?? ANY}
+                onChange={(value) =>
+                  setFilters({ ...filters, option: value === ANY ? null : value })
+                }
+                options={pills("Todos", options)}
+              />
+            </View>
           ) : null}
-          {canBring ? (
+          {extraFilters ? (
             <Button
-              icon="send"
+              title="Quitar estos filtros"
               variant="secondary"
-              title="Trae tu catálogo"
-              onPress={() => {
-                setActionsOpen(false);
-                router.push("/catalog-request");
-              }}
-            />
-          ) : null}
-          {canExport && items.length ? (
-            <Button
-              icon="arrowDown"
-              variant="secondary"
-              title="Exportar catálogo"
-              loading={exporting}
-              onPress={() => void exportCatalog()}
+              onPress={() => setFilters({ ...filters, option: null, stock: null })}
             />
           ) : null}
         </BottomSheet>
-      ) : null}
-      {filtered && !marked && visibleItems.length > 0 ? (
-        results.length ? (
-          <Button
-            title={`Compartir resultados por WhatsApp (${results.length})`}
-            icon="share"
-            onPress={() => setSharing(true)}
-          />
-        ) : (
-          <Text style={styles.readOnlyNote}>
-            No hay productos publicados con precio y existencias confirmadas para estos filtros.
-          </Text>
-        )
-      ) : null}
-      {results.length && !marked ? (
-        <Pressable
-          accessibilityRole="button"
-          onPress={() => choose("share")}
-          style={styles.shareEntry}
-        >
-          <Icon name="share" size={18} color={theme.action} />
-          <Text style={styles.actionLabel}>Compartir fotos con precio o un enlace</Text>
-        </Pressable>
-      ) : null}
-      {canEdit && items.length > 1 && !marked ? (
-        <Pressable
-          accessibilityRole="button"
-          onPress={() => choose("change")}
-          style={styles.shareEntry}
-        >
-          <Icon name="edit" size={18} color={theme.action} />
-          <Text style={styles.actionLabel}>Cambiar varios a la vez</Text>
-        </Pressable>
-      ) : null}
-      {marked ? (
-        <View style={styles.toolbar}>
-          <Text style={styles.readOnlyNote}>
-            {purpose === "share"
-              ? "Marca los productos que quieres compartir. Solo se incluyen los publicados con precio y existencias para los filtros actuales."
-              : "Marca los productos para cambiarles el precio, la categoría o su estado."}
-          </Text>
-          {purpose === "change" &&
-          marked.length > 0 &&
-          marked.length <= MAX_SELECTION &&
-          chosen.length === marked.length ? (
-            <Pressable
-              accessibilityRole="button"
+        {canImport || canBring || canUsePhotos || canExport ? (
+          <BottomSheet
+            visible={actionsOpen}
+            onClose={() => setActionsOpen(false)}
+            title="Acciones del catálogo"
+          >
+            {canUsePhotos ? (
+              <Button
+                icon="scan"
+                variant="secondary"
+                title="Productos desde fotos"
+                onPress={() => {
+                  setActionsOpen(false);
+                  router.push("/product-photos");
+                }}
+              />
+            ) : null}
+            {canImport ? (
+              <Button
+                icon="list"
+                variant="secondary"
+                title="Importar o corregir catálogo por CSV"
+                onPress={() => {
+                  setActionsOpen(false);
+                  router.push("/catalog-import");
+                }}
+              />
+            ) : null}
+            {canBring ? (
+              <Button
+                icon="send"
+                variant="secondary"
+                title="Trae tu catálogo"
+                onPress={() => {
+                  setActionsOpen(false);
+                  router.push("/catalog-request");
+                }}
+              />
+            ) : null}
+            {canExport && items.length ? (
+              <Button
+                icon="arrowDown"
+                variant="secondary"
+                title="Exportar catálogo"
+                loading={exporting}
+                onPress={() => void exportCatalog()}
+              />
+            ) : null}
+          </BottomSheet>
+        ) : null}
+        {filtered && !marked && visibleItems.length > 0 ? (
+          results.length ? (
+            <Button
+              title={`Compartir resultados por WhatsApp (${results.length})`}
+              icon="share"
               onPress={() => setSharing(true)}
-              style={styles.shareEntry}
-            >
-              <Icon name="share" size={18} color={theme.action} />
-              <Text style={styles.actionLabel}>Compartir selección</Text>
-            </Pressable>
-          ) : null}
-          {purpose === "change" && visibleIds.length ? (
-            <Pressable
-              accessibilityRole="button"
-              onPress={() =>
-                setMarked(
-                  allMarked
-                    ? marked.filter((id) => !visibleIds.includes(id))
-                    : [...new Set([...marked, ...visibleIds])],
-                )
-              }
-              style={styles.shareEntry}
-            >
-              <Text style={styles.actionLabel}>
-                {allMarked
-                  ? "Quitar todas las marcas"
-                  : `Marcar los ${visibleIds.length} de la lista`}
-              </Text>
-            </Pressable>
-          ) : null}
-          {isWideWeb ? shareBar : null}
-        </View>
-      ) : null}
-      {items.length && !visibleItems.length ? (
-        <View style={styles.toolbar}>
-          <Text style={styles.readOnlyNote}>
-            Ningún producto coincide con la búsqueda y los filtros.
-          </Text>
-          <Button title="Limpiar búsqueda y filtros" variant="secondary" onPress={clearFilters} />
-        </View>
-      ) : null}
-      {visibleItems.length ? (
-        <CardGrid>
-          {visibleItems.map((item, index) => {
-            const price = prices.get(item.id);
-            const left = stock.get(item.id);
-            const variants = sortVariants(item.variants ?? []);
-            const expanded = expandedId === item.id;
-            const summary = variantSummary(variants, variantStock, expanded);
-            const reducedLabel = sales.get(item.id);
-            const selected = marked?.includes(item.id) ?? false;
-            const blocked = Boolean(marked) && purpose === "share" && !shareable(item);
-            return (
-              <Reveal key={item.id} id={`product-${item.id}`} index={index}>
-                <Card
-                  onLongPress={canEdit || shareable(item) ? () => hold(item) : undefined}
-                  accessibilityHint={
-                    !marked && (canEdit || shareable(item))
-                      ? "Mantén pulsado para seleccionar varios productos."
-                      : undefined
-                  }
-                  onPress={() => {
-                    if (!marked) {
-                      setSequence(visibleItems.map(({ id }) => id));
-                      setOpenId(item.id);
-                    } else if (!blocked) mark(item.id);
-                  }}
-                  accessibilityLabel={[
-                    item.title ?? "Producto",
-                    summary.replaceAll("×", "disponibles").replaceAll("—", "sin datos"),
-                    !marked
-                      ? isArchived(item)
-                        ? "Archivado"
-                        : productStatusLabel(item.status)
-                      : blocked
-                        ? "no se puede compartir"
-                        : selected
-                          ? "marcado"
-                          : "sin marcar",
-                    reducedLabel,
-                  ]
-                    .filter(Boolean)
-                    .join(", ")}
-                  style={[
-                    selected && {
-                      borderColor: theme.action,
-                      backgroundColor: theme.selectedSurface,
-                    },
-                    blocked && { opacity: 0.5 },
-                  ]}
-                >
-                  <View style={styles.cardRow}>
-                    <View style={styles.thumb}>
-                      {item.thumbnail ? (
-                        <Image
-                          source={{ uri: mediaVariant(item.thumbnail, 400) }}
-                          style={StyleSheet.absoluteFill}
-                          resizeMode="contain"
-                          accessibilityIgnoresInvertColors
-                        />
-                      ) : (
-                        <Icon name="package" size={22} color={theme.muted} />
-                      )}
-                    </View>
-                    <View style={styles.cardText}>
-                      <Text style={styles.cardTitle} numberOfLines={2}>
-                        {item.title ?? "Producto sin título"}
-                      </Text>
-                      <Text style={styles.cardDetail}>{summary}</Text>
-                      {!marked && variants.length > VARIANT_PREVIEW ? (
-                        <Pressable
-                          accessibilityRole="button"
-                          accessibilityState={{ expanded }}
-                          hitSlop={4}
-                          onPress={(event) => {
-                            event.stopPropagation();
-                            setExpandedId(expanded ? null : item.id);
-                          }}
-                        >
-                          <Text style={styles.variantToggle}>
-                            {expanded ? "Ver menos" : "Ver todas las variantes"}
-                          </Text>
-                        </Pressable>
-                      ) : null}
-                      <View style={styles.cardFacts}>
-                        {price ? (
-                          <Text style={styles.cardPrice}>
-                            {price.from ? "Desde " : ""}
-                            {money(price.amount, price.currency_code)}
-                          </Text>
-                        ) : (
-                          <Text style={[styles.cardDetail, { color: theme.warning }]}>
-                            Sin precio
-                          </Text>
-                        )}
-                        {left == null ? null : (
-                          <Text
-                            style={[
-                              styles.cardDetail,
-                              left <= threshold && { color: left ? theme.warning : theme.error },
-                            ]}
-                          >
-                            {left === 0 ? "Agotado" : left === 1 ? "Queda 1" : `Quedan ${left}`}
-                          </Text>
-                        )}
-                      </View>
-                      <View style={styles.badges}>
-                        <StatusBadge
-                          label={isArchived(item) ? "Archivado" : productStatusLabel(item.status)}
-                          tone={
-                            isArchived(item)
-                              ? "neutral"
-                              : (STATUS_TONE[(item.status ?? "").toLowerCase()] ?? "neutral")
-                          }
-                        />
-                        {reducedLabel ? (
-                          <StatusBadge label={reducedLabel} tone="warning" icon="tag" />
-                        ) : null}
-                      </View>
-                    </View>
-                    {marked ? (
-                      <View style={[styles.mark, selected && styles.markOn]}>
-                        {selected ? <Icon name="check" size={16} color={theme.onAction} /> : null}
-                      </View>
-                    ) : (
-                      <Icon name="chevronRight" size={20} color={theme.muted} />
-                    )}
-                  </View>
-                </Card>
-              </Reveal>
-            );
-          })}
-        </CardGrid>
-      ) : null}
-      {!canEdit && items.length ? (
-        <Text style={styles.readOnlyNote}>
-          Tu rol permite consultar productos, pero no enviar cambios.
-        </Text>
-      ) : null}
+            />
+          ) : (
+            <Text style={styles.readOnlyNote}>
+              No hay productos publicados con precio y existencias confirmadas para estos filtros.
+            </Text>
+          )
+        ) : null}
+        {results.length && !marked ? (
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => choose("share")}
+            style={styles.shareEntry}
+          >
+            <Icon name="share" size={18} color={theme.action} />
+            <Text style={styles.actionLabel}>Compartir fotos con precio o un enlace</Text>
+          </Pressable>
+        ) : null}
+        {canEdit && items.length > 1 && !marked ? (
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => choose("change")}
+            style={styles.shareEntry}
+          >
+            <Icon name="edit" size={18} color={theme.action} />
+            <Text style={styles.actionLabel}>Cambiar varios a la vez</Text>
+          </Pressable>
+        ) : null}
+        {marked ? (
+          <View style={styles.toolbar}>
+            <Text style={styles.readOnlyNote}>
+              {purpose === "share"
+                ? "Marca los productos que quieres compartir. Solo se incluyen los publicados con precio y existencias para los filtros actuales."
+                : "Marca los productos para cambiarles el precio, la categoría o su estado."}
+            </Text>
+            {purpose === "change" &&
+            marked.length > 0 &&
+            marked.length <= MAX_SELECTION &&
+            chosen.length === marked.length ? (
+              <Pressable
+                accessibilityRole="button"
+                onPress={() => setSharing(true)}
+                style={styles.shareEntry}
+              >
+                <Icon name="share" size={18} color={theme.action} />
+                <Text style={styles.actionLabel}>Compartir selección</Text>
+              </Pressable>
+            ) : null}
+            {purpose === "change" && visibleIds.length ? (
+              <Pressable
+                accessibilityRole="button"
+                onPress={() =>
+                  setMarked(
+                    allMarked
+                      ? marked.filter((id) => !visibleIds.includes(id))
+                      : [...new Set([...marked, ...visibleIds])],
+                  )
+                }
+                style={styles.shareEntry}
+              >
+                <Text style={styles.actionLabel}>
+                  {allMarked
+                    ? "Quitar todas las marcas"
+                    : `Marcar los ${visibleIds.length} de la lista`}
+                </Text>
+              </Pressable>
+            ) : null}
+            {isWideWeb ? shareBar : null}
+          </View>
+        ) : null}
+        {items.length && !visibleItems.length ? (
+          <View style={styles.toolbar}>
+            <Text style={styles.readOnlyNote}>
+              Ningún producto coincide con la búsqueda y los filtros.
+            </Text>
+            <Button title="Limpiar búsqueda y filtros" variant="secondary" onPress={clearFilters} />
+          </View>
+        ) : null}
+        {!native && visibleItems.length ? (
+          <CardGrid>{visibleItems.map(renderProduct)}</CardGrid>
+        ) : null}
+        {!native && tail}
+      </OperationList>
       {sharing && chosen.length ? (
         <ShareProducts option={option} products={chosen} onClose={() => setSharing(false)} />
       ) : null}
@@ -918,7 +945,7 @@ export default function ProductsScreen() {
           onApplied={() => void load()}
         />
       ) : null}
-    </OperationList>
+    </>
   );
 }
 
