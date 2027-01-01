@@ -1,6 +1,6 @@
 import { Icon, type IconName } from "@agestyles/icons";
 import { Button, type useDialog } from "@agestyles/ui-native";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import { useBusinessTheme } from "../hooks/use-business-theme";
 import { usedText } from "../lib/codifiers";
@@ -36,15 +36,25 @@ export function RenameField({
   name,
   busy,
   onSave,
+  written,
 }: {
   name: string;
   busy: boolean;
   onSave: (name: string) => void;
+  /** Kept at «there is a name typed and not saved», for its window to ask before closing. */
+  written?: { current: boolean };
 }) {
   const theme = useBusinessTheme();
   const styles = createStyles(theme);
   const [text, setText] = useState(name);
   const clean = text.trim();
+  useEffect(() => {
+    if (!written) return;
+    written.current = clean !== name;
+    return () => {
+      written.current = false;
+    };
+  }, [clean, name, written]);
   const ready = !!clean && clean !== name && !busy;
   return (
     <View style={styles.rename}>

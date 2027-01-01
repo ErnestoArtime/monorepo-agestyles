@@ -13,6 +13,7 @@ import { useCallback, useEffect, useMemo, useState, useRef } from "react";
 import { StyleSheet, Text, TextInput, View } from "react-native";
 import { useAdmin } from "../context/admin-context";
 import { useBusinessTheme } from "../hooks/use-business-theme";
+import { useDiscard } from "../hooks/use-discard";
 import { familyRemovalText, handleFrom } from "../lib/codifiers";
 import { CategoryPicker, categoryPath, type CategoryNode } from "./category-picker";
 import { Action, askRemoval, RenameField } from "./codifier-actions";
@@ -152,6 +153,15 @@ export function FamiliesTab({
   const [productCount, setProductCount] = useState(0);
   const [formError, setFormError] = useState("");
   const dialog = useDialog();
+  const discard = useDiscard();
+  const renamed = useRef(false);
+  /** The characteristics as the open window showed them at first. */
+  const started = useRef("");
+  const changed = () => JSON.stringify(drafts) !== started.current;
+  const startDrafts = (next: FieldDraft[]) => {
+    started.current = JSON.stringify(next);
+    setDrafts(next);
+  };
 
   const loadFamilies = useCallback(async () => {
     try {
@@ -201,7 +211,7 @@ export function FamiliesTab({
   );
 
   function startEditing() {
-    setDrafts(published?.fields.length ? published.fields.map(draftFromField) : [emptyField()]);
+    startDrafts(published?.fields.length ? published.fields.map(draftFromField) : [emptyField()]);
     setFormError("");
     setEditing(true);
   }
@@ -446,7 +456,7 @@ export function FamiliesTab({
           onPress={() => {
             setCategoryId(null);
             setName("");
-            setDrafts([emptyField()]);
+            startDrafts([emptyField()]);
             setFormError("");
             setCreating(true);
           }}
@@ -470,7 +480,9 @@ export function FamiliesTab({
 
       <BottomSheet
         visible={creating}
-        onClose={() => setCreating(false)}
+        onClose={() =>
+          void discard(!!categoryId || !!name.trim() || changed(), () => setCreating(false))
+        }
         title="Nueva familia"
         footer={
           <Button
@@ -501,7 +513,9 @@ export function FamiliesTab({
 
       <BottomSheet
         visible={!!family}
-        onClose={() => setSelected(null)}
+        onClose={() =>
+          void discard(editing ? changed() : renamed.current, () => setSelected(null))
+        }
         title={family?.name}
         footer={
           editing ? (
@@ -510,7 +524,7 @@ export function FamiliesTab({
                 title="Cancelar"
                 variant="secondary"
                 style={styles.grow}
-                onPress={() => setEditing(false)}
+                onPress={() => void discard(changed(), () => setEditing(false))}
               />
               <Button
                 title="Publicar"
@@ -559,6 +573,7 @@ export function FamiliesTab({
                     key={family.id}
                     name={family.name}
                     busy={busy}
+                    written={renamed}
                     onSave={(next) =>
                       void update(family, { name: next }, `Ahora se llama «${next}».`)
                     }

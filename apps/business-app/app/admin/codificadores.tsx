@@ -39,6 +39,7 @@ import { FamiliesTab } from "../../components/families-tab";
 import { OperationList, Section } from "../../components/operation-list";
 import { useAdmin } from "../../context/admin-context";
 import { useBusinessTheme } from "../../hooks/use-business-theme";
+import { useDiscard } from "../../hooks/use-discard";
 import { adminError } from "../../lib/admin";
 import {
   ATTRIBUTE_FIELDS,
@@ -150,7 +151,16 @@ export default function CodifiersScreen() {
       onRefresh={() => void load()}
     >
       <View style={styles.toolbar}>
-        <PillGroup accessibilityLabel="Codificador" value={tab} onChange={setTab} options={TABS} />
+        <PillGroup
+          accessibilityLabel="Codificador"
+          value={tab}
+          onChange={(next) => {
+            // What was done in one tab says nothing in the others.
+            setNotice("");
+            setTab(next);
+          }}
+          options={TABS}
+        />
       </View>
       {notice ? (
         <Text accessibilityRole="alert" style={styles.notice}>
@@ -206,6 +216,7 @@ function CategoriesTab({ categories, onDone, onFail }: TabProps & { categories: 
   const styles = createStyles(theme);
   const { adminRequest } = useAdmin();
   const dialog = useDialog();
+  const discard = useDiscard();
   const [query, setQuery] = useState("");
   const [open, setOpen] = useState<Set<string>>(new Set());
   const started = useRef<Partial<Category> | null>(null);
@@ -277,19 +288,8 @@ function CategoriesTab({ categories, onDone, onFail }: TabProps & { categories: 
   }
 
   /** Touching outside the form by mistake must not lose what was written. */
-  async function leaveForm() {
-    const changed = JSON.stringify(editing) !== JSON.stringify(started.current);
-    if (
-      !changed ||
-      (await dialog.confirm({
-        title: "¿Descartar los cambios?",
-        message: "Lo que has escrito en esta categoría no se guardará.",
-        confirmLabel: "Descartar",
-        cancelLabel: "Seguir editando",
-      }))
-    )
-      setEditing(null);
-  }
+  const leaveForm = () =>
+    discard(JSON.stringify(editing) !== JSON.stringify(started.current), () => setEditing(null));
 
   function edit(category: Partial<Category>) {
     started.current = category;
@@ -754,6 +754,8 @@ function SizesTab({ attributes, onDone, onFail }: TabProps & { attributes: Attri
   const [creating, setCreating] = useState(false);
   const [formError, setFormError] = useState("");
   const dialog = useDialog();
+  const discard = useDiscard();
+  const renamed = useRef(false);
   const current = attributes.find((attribute) => attribute.id === managing) ?? null;
   /** The type whose options are open, and the size being edited inside the list of its type. */
   const [optionsOf, setOptionsOf] = useState<string | null>(null);
@@ -770,6 +772,16 @@ function SizesTab({ attributes, onDone, onFail }: TabProps & { attributes: Attri
           handleFrom(attribute.name) === handleFrom(preset.name),
       ),
   );
+
+  /** From a size back to its list, or out of the window. */
+  const leaveSizes = () => {
+    if (size) return discard(renamed.current, () => setSizeId(null));
+    const typed = adding[managing ?? ""] ?? emptyChoices();
+    return discard(chosen(typed).length > 0, () => {
+      setAdding({ ...adding, [managing ?? ""]: emptyChoices() });
+      setManaging(null);
+    });
+  };
 
   const suggestions = distinct([
     ...attributes.flatMap((a) =>
@@ -1058,7 +1070,11 @@ function SizesTab({ attributes, onDone, onFail }: TabProps & { attributes: Attri
         })}
       </Section>
 
-      <BottomSheet visible={!!type} onClose={() => setOptionsOf(null)} title={type?.name}>
+      <BottomSheet
+        visible={!!type}
+        onClose={() => void discard(renamed.current, () => setOptionsOf(null))}
+        title={type?.name}
+      >
         {type ? (
           <>
             <Text style={styles.muted}>
@@ -1069,6 +1085,7 @@ function SizesTab({ attributes, onDone, onFail }: TabProps & { attributes: Attri
               key={type.id}
               name={type.name}
               busy={busy === "change"}
+              written={renamed}
               onSave={(name) =>
                 void change(
                   () => adminRequest(codifierPath(type), "POST", { name }),
@@ -1104,7 +1121,7 @@ function SizesTab({ attributes, onDone, onFail }: TabProps & { attributes: Attri
 
       <BottomSheet
         visible={!!current}
-        onClose={() => (size ? setSizeId(null) : setManaging(null))}
+        onClose={() => void leaveSizes()}
         title={size ? `${current?.name}: ${size.name}` : current?.name}
       >
         {current && size ? (
@@ -1121,6 +1138,7 @@ function SizesTab({ attributes, onDone, onFail }: TabProps & { attributes: Attri
                 key={size.id}
                 name={size.name}
                 busy={busy === "change"}
+                written={renamed}
                 onSave={(name) =>
                   void change(
                     () => adminRequest(codifierPath(current, size), "POST", { name }),
@@ -1153,7 +1171,7 @@ function SizesTab({ attributes, onDone, onFail }: TabProps & { attributes: Attri
               <Action
                 icon="arrowLeft"
                 label="Volver a las tallas"
-                onPress={() => setSizeId(null)}
+                onPress={() => void leaveSizes()}
               />
             </View>
           </>
@@ -1215,7 +1233,12 @@ function SizesTab({ attributes, onDone, onFail }: TabProps & { attributes: Attri
 
       <BottomSheet
         visible={creating}
-        onClose={() => setCreating(false)}
+        onClose={() =>
+          void discard(!!newType.name.trim() || chosen(newType.values).length > 0, () => {
+            setNewType({ name: "", values: emptyChoices() });
+            setCreating(false);
+          })
+        }
         title="Nuevo tipo de talla"
         footer={
           <Button
@@ -1276,11 +1299,14 @@ function BrandsTab({ attribute, onDone, onFail }: TabProps & { attribute: Attrib
   const [formError, setFormError] = useState("");
   const [query, setQuery] = useState("");
   const dialog = useDialog();
+  const discard = useDiscard();
+  const logoOf = (value: AttributeValue | null) =>
+    typeof value?.metadata?.logo_url === "string" ? value.metadata.logo_url : null;
 
   function openForm(value: AttributeValue | null) {
     setEditing(value);
     setName(value?.name ?? "");
-    setLogo(typeof value?.metadata?.logo_url === "string" ? value.metadata.logo_url : null);
+    setLogo(logoOf(value));
     setFormError("");
     setFormOpen(true);
   }
@@ -1518,7 +1544,7 @@ function BrandsTab({ attribute, onDone, onFail }: TabProps & { attribute: Attrib
           </Text>
         )}
         {shown.map((value) => {
-          const url = typeof value.metadata?.logo_url === "string" ? value.metadata.logo_url : null;
+          const url = logoOf(value);
           return (
             <Pressable
               key={value.id}
@@ -1554,7 +1580,11 @@ function BrandsTab({ attribute, onDone, onFail }: TabProps & { attribute: Attrib
 
       <BottomSheet
         visible={formOpen}
-        onClose={() => setFormOpen(false)}
+        onClose={() =>
+          void discard(name.trim() !== (editing?.name ?? "") || logo !== logoOf(editing), () =>
+            setFormOpen(false),
+          )
+        }
         title={editing ? "Editar marca" : "Nueva marca"}
         footer={
           <Button
