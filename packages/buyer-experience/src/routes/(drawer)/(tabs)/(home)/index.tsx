@@ -390,8 +390,12 @@ export default function HomeScreen() {
       return;
     }
     if (resume.current === undefined) {
-      resume.current = returningPosition();
-      resumed.current = !resume.current;
+      // On «Atrás» the router puts this page on screen before the rest hears of it.
+      await new Promise((done) => setTimeout(done, 0));
+      if (resume.current === undefined) {
+        resume.current = returningPosition();
+        resumed.current = !resume.current;
+      }
     }
     const id = ++requestId.current;
     setLoading(true);

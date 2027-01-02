@@ -15,17 +15,12 @@ const stepId = () => (window.history.state as { id?: string } | null)?.id;
 // step. A list opened from a link mounts before its step exists and must start at the top.
 let returning = web;
 if (web) {
-  // Captured: the router listens too, and puts the list on screen before the next listener runs.
-  window.addEventListener(
-    "popstate",
-    () => {
-      returning = true;
-      setTimeout(() => {
-        returning = false;
-      }, 3000);
-    },
-    true,
-  );
+  window.addEventListener("popstate", () => {
+    returning = true;
+    setTimeout(() => {
+      returning = false;
+    }, 3000);
+  });
 }
 
 function read(): [string, Position][] {
