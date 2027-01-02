@@ -25,3 +25,7 @@ The artifact contains only a no-app screenshot and sanitized metadata (Git SHA, 
 ## Local assessment
 
 Dot cloud: x86_64, Java available, no /dev/kvm, no installed Android SDK, emulator or adb. User Windows offline at initial assessment. GitHub Actions KVM is the suitable execution path. No test has yet run under this pilot. Bash syntax and YAML syntax checked locally before preflight integration.
+
+### Initial preflight result
+
+Exact commit `50016fa3f72553cd524141f19b26e74668fe4e3c`, [run 53267650913](https://github.com/ErnestoArtime/monorepo-agestyles/actions/runs/53267650913): SDK download/archive checksum and fresh AVD creation succeeded. The runtime gate rejected a dedicated-UID exec before emulator startup: permission denied for the SDK emulator binary (exit 126). No app was installed, no screenshot or measurement artifact exists. The follow-up grants read/execute access only to the newly downloaded public SDK, checks exact executability from the restricted UID before startup, and keeps HOME private. No change to the runtime firewall or network gate. Retest the lightweight preflight only.

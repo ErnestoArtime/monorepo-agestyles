@@ -39,9 +39,15 @@ jobs:
           export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$PATH"
           sdkmanager --licenses < <(yes) > /dev/null
           sdkmanager --install emulator platform-tools 'system-images;android-36;google_apis;x86_64'
+          # The SDK distribution is public; only this fresh SDK gets read/execute access.
+          # Leave the dedicated account's HOME and all other locations private.
+          chmod -R a+rX "$ANDROID_HOME"
+          namei -l "$ANDROID_HOME/emulator/emulator"
           sudo useradd --system --home-dir "$ROOT/home" --shell /usr/sbin/nologin ag330
           sudo chown ag330:ag330 "$ROOT/home"
           sudo chmod 700 "$ROOT/home"
+          sudo -u ag330 test -x "$ANDROID_HOME/emulator/emulator"
+          sudo -u ag330 test -x "$ANDROID_HOME/platform-tools/adb"
           cd "$ROOT"
           echo no | sudo -u ag330 env HOME="$ROOT/home" ANDROID_HOME="$ANDROID_HOME" ANDROID_SDK_ROOT="$ANDROID_HOME" \
             "$ANDROID_HOME/cmdline-tools/latest/bin/avdmanager" create avd --name ag330 \
