@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
-import { getCatalog } from "@/lib/catalog";
-import { listedAt } from "@/lib/catalog-format";
+import { getNewestCatalog } from "@/lib/catalog";
 import { toChips, toListing } from "@/lib/listing";
 import { ProductExplorer } from "@/components/product-explorer";
 
@@ -18,8 +17,8 @@ const NEWS_LIMIT = 24;
  * catalog use their original publication date when it was preserved (AG-18).
  */
 export default async function NewsPage() {
-  const { products, offers, categories, currency = "usd", error } = await getCatalog();
-  const newest = [...products].sort((a, b) => listedAt(b) - listedAt(a)).slice(0, NEWS_LIMIT);
+  const { products, offers, categories, currency = "usd", error } = await getNewestCatalog();
+  const newest = products.slice(0, NEWS_LIMIT);
 
   return (
     <main>

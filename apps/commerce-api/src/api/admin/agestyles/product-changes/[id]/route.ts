@@ -14,6 +14,7 @@ import { dropVacatedValues } from "../../../../../lib/product-option-values";
 import { offersOf, stockActor, withRetiredStock } from "../../../../../lib/retired-stock";
 import { retiredMovements } from "../../../../../lib/retired-stock-rules";
 import { readSale } from "../../../../../lib/product-sale";
+import { clearCatalogCache } from "../../../../../lib/storefront-catalog";
 import { confirmRetiringVariantsWorkflow } from "../../../../../workflows/retire-variants";
 
 type Change = {
@@ -227,6 +228,7 @@ async function decide(req: AuthenticatedMedusaRequest, decision: unknown, reason
       await confirmProductsWorkflow(req.scope).run({
         input: { product_ids: [change.product_id], actor_id: actor },
       });
+      clearCatalogCache();
     } else {
       await rejectProductWorkflow(req.scope).run({
         input: { product_id: change.product_id, message: reason, actor_id: actor },

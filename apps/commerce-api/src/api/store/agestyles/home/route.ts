@@ -1,6 +1,7 @@
 import type { MedusaRequest, MedusaResponse } from "@medusajs/framework/http";
 import { MedusaError } from "@medusajs/framework/utils";
 import { currentSales } from "../../../../lib/offer-discounts";
+import { readPublicationEvidence } from "../../../../lib/product-publication";
 import { readRatings } from "../../../../lib/reviews";
 import { catalogIndex, catalogMaxAge } from "../../../../lib/storefront-catalog";
 import { readHomeContent, readSellerHome } from "../../../../lib/storefront-home";
@@ -30,6 +31,7 @@ export async function GET(req: MedusaRequest, res: MedusaResponse) {
       key,
       () => currentSales(req.scope),
       () => readRatings(req.scope, "product"),
+      (ids) => readPublicationEvidence(req.scope, ids),
     ),
     sellerId ? readSections(req.scope, sellerId) : Promise.resolve([]),
   ]);

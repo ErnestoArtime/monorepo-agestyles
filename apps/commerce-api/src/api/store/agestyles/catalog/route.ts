@@ -5,6 +5,7 @@ import {
   specificationFacets,
 } from "../../../../lib/catalog-specifications";
 import { currentSales } from "../../../../lib/offer-discounts";
+import { readPublicationEvidence } from "../../../../lib/product-publication";
 import {
   catalogMaxAge,
   outfitProducts,
@@ -55,6 +56,7 @@ export async function GET(req: MedusaRequest, res: MedusaResponse) {
       () => currentSales(req.scope),
       () => readRatings(req.scope, "product"),
       selection && sellerId ? query : undefined,
+      (ids) => readPublicationEvidence(req.scope, ids),
     ),
     sellerId ? readSellerHome(req.scope, sellerId) : readHomeContent(req.scope),
     sellerId && query.section ? readSections(req.scope, sellerId) : Promise.resolve([]),

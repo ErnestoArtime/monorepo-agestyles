@@ -258,6 +258,116 @@ try {
     404,
   );
   console.log("PASS: only who runs the store publishes and directly edits its exclusive products");
+
+  // AG-306: a draft gets a publication date only when its shop really publishes it.
+  // Everything below runs on the disposable CI marketplace.
+  const publicationKey = "agestyles_first_published_at";
+  const { info } = await expectStatus(
+    "/vendor/agestyles/store-info",
+    { headers: ownerHeaders },
+    200,
+  );
+  if (!info.whatsapp && !info.phones.length)
+    await expectStatus(
+      "/vendor/agestyles/store-info",
+      {
+        method: "POST",
+        headers: ownerHeaders,
+        body: { ...info, phones: ["+12025550100"] },
+      },
+      200,
+    );
+  const { product: draft } = await expectStatus(
+    publicationPath,
+    {
+      method: "POST",
+      headers: ownerHeaders,
+      body: {
+        title: "Novedad AG-306 " + runId,
+        draft: true,
+        variants: [{ title: "Única" }],
+        sale: { price: 12, stock: 1 },
+      },
+    },
+    201,
+  );
+  assert.equal(draft.status, "draft");
+  const draftDetail = "/vendor/products/" + draft.id + "?fields=id,status,created_at,metadata";
+  const readDraft = async () =>
+    (await expectStatus(draftDetail, { headers: ownerHeaders }, 200)).product;
+  const before = await readDraft();
+  assert.equal(before.metadata?.[publicationKey], undefined);
+  const draftChanges = publicationPath + "/" + draft.id + "/changes";
+  const started = Date.now();
+  const publish = () =>
+    expectStatus(
+      draftChanges,
+      {
+        method: "POST",
+        headers: ownerHeaders,
+        body: { publish: true },
+      },
+      200,
+    );
+  await publish();
+  const first = await readDraft();
+  assert.equal(first.status, "published");
+  const date = first.metadata?.[publicationKey];
+  assert(
+    Date.parse(date) >= started - 1000 && Date.parse(date) <= Date.now(),
+    "The publication date comes from the server",
+  );
+  await publish();
+  await expectStatus(
+    draftChanges,
+    {
+      method: "POST",
+      headers: ownerHeaders,
+      body: { title: "Editado AG-306 " + runId },
+    },
+    200,
+  );
+  assert.equal((await readDraft()).metadata?.[publicationKey], date);
+  const forged = await request("/vendor/products/" + draft.id, {
+    method: "POST",
+    headers: ownerHeaders,
+    body: { metadata: { [publicationKey]: "2099-01-01T00:00:00Z" } },
+  });
+  assert(
+    forged.status >= 400 && forged.status < 500,
+    "A seller cannot change the publication date",
+  );
+  assert.equal((await readDraft()).metadata?.[publicationKey], date);
+  await expectStatus(
+    draftChanges,
+    {
+      method: "POST",
+      headers: ownerHeaders,
+      body: { action: "hide" },
+    },
+    200,
+  );
+  await publish();
+  assert.equal(
+    (await readDraft()).metadata?.[publicationKey],
+    date,
+    "Re-listing does not make it new",
+  );
+  const { regions } = await expectStatus(
+    "/store/regions?limit=1",
+    { headers: storefrontHeaders },
+    200,
+  );
+  assert(regions[0]?.id);
+  const publicList = await expectStatus(
+    "/store/agestyles/catalog?sort=newest&region_id=" + encodeURIComponent(regions[0].id),
+    { headers: storefrontHeaders },
+    200,
+  );
+  assert(Array.isArray(publicList.products));
+  console.log(
+    "PASS: AG-306 first publication, retry, edit, protected date, re-listing and public catalog",
+  );
 } finally {
   for (const actor of actors.reverse()) {
     await expectStatus(

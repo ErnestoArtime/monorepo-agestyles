@@ -522,3 +522,87 @@ test("the price photo excludes another store, other sizes and sold out variants"
   assert.deepEqual(await publicOffers("pk", "seller", "p", new Set(["L"])), [{ id: "b", usd: 9 }]);
   assert.deepEqual(await publicOffers("pk", "seller", "p", new Set(["M"])), []);
 });
+
+test("newest ranks the whole filtered collection by publication before stable pagination", () => {
+  const products = [
+    card("old-draft-now-public", {
+      created_at: "2026-01-01T00:00:00Z",
+      publication_at: "2026-12-30T00:00:00Z",
+    }),
+    card("b", { created_at: "2026-12-20T00:00:00Z" }),
+    card("a", { created_at: "2026-12-20T00:00:00Z" }),
+    card("other-store", { publication_at: "2026-12-31T00:00:00Z", sellers: [{ id: "sel_other" }] }),
+    card("sold-out", { publication_at: "2026-12-31T00:00:00Z", sold_out: true }),
+  ];
+  const page = (offset) =>
+    queryCatalog(
+      products,
+      parseCatalogQuery({
+        sort: "newest",
+        seller_id: "sel_1",
+        limit: "2",
+        offset: String(offset),
+      }),
+    );
+  assert.deepEqual(
+    page(0).products.map(({ id }) => id),
+    ["old-draft-now-public", "a"],
+  );
+  assert.deepEqual(
+    page(2).products.map(({ id }) => id),
+    ["b", "sold-out"],
+  );
+  assert.equal(page(0).count, 4);
+});
+
+test("public index reads first-publication metadata and approved audit, not updated_at", async (t) => {
+  const products = [
+    {
+      id: "old-draft",
+      title: "Antiguo borrador",
+      created_at: "2026-01-01T00:00:00Z",
+      metadata: { agestyles_first_published_at: "2026-12-30T00:00:00Z" },
+    },
+    {
+      id: "recently-created",
+      title: "Anterior",
+      created_at: "2026-12-15T00:00:00Z",
+      updated_at: "2026-12-31T00:00:00Z",
+    },
+    { id: "approved", title: "Aprobado", created_at: "2026-01-01T00:00:00Z" },
+    { id: "draft", title: "No visible", created_at: "2026-12-31T00:00:00Z" },
+  ];
+  t.mock.method(globalThis, "fetch", async (url) => {
+    if (url.pathname === "/store/products")
+      return Response.json({ products: products.slice(0, 3) });
+    if (url.pathname === "/store/product-categories")
+      return Response.json({ product_categories: [] });
+    if (url.pathname === "/store/sellers") return Response.json({ sellers: [] });
+    return Response.json({
+      offers: products.map(({ id }) => ({
+        id: "offer-" + id,
+        seller_id: "sel_1",
+        product_id: id,
+        variant_id: id,
+        in_stock: true,
+        calculated_price: { calculated_amount: 10, currency_code: "usd" },
+      })),
+    });
+  });
+  let calls = 0;
+  const loadDates = async (ids) => {
+    calls++;
+    assert.deepEqual(ids, ["recently-created", "approved"]);
+    return new Map([["approved", { date: "2026-12-28T00:00:00Z", previouslyPublic: true }]]);
+  };
+  const read = () =>
+    catalogIndex("region_publication_test", "pk_publication_test", undefined, undefined, loadDates);
+  const cards = await read();
+  assert.deepEqual(
+    queryCatalog(cards, parseCatalogQuery({ sort: "newest" })).products.map(({ id }) => id),
+    ["old-draft", "approved", "recently-created"],
+  );
+  assert.equal(cards.find(({ id }) => id === "recently-created").publication_at, null);
+  await read();
+  assert.equal(calls, 1);
+});

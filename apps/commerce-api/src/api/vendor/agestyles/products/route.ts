@@ -9,6 +9,7 @@ import { VendorCreateProduct } from "@mercurjs/core/api/vendor/products/validato
 import { createProductsWorkflow } from "@mercurjs/core/workflows";
 import { z } from "zod";
 import { freeHandle } from "../../../../lib/product-handle";
+import { firstPublicationPatch, hasPublicationMetadata } from "../../../../lib/product-publication";
 import { applySale, readSale, requireContactToOffer } from "../../../../lib/product-sale";
 import { MAX_COLORS } from "../../../../lib/color-rules";
 import { prepareColors } from "../../../../lib/color-list";
@@ -120,6 +121,8 @@ export async function POST(req: ProductRequest, res: MedusaResponse) {
   }
   const title = parsed.data.title.trim();
   const product = parsed.data;
+  if (hasPublicationMetadata((product as { metadata?: unknown }).metadata))
+    throw new MedusaError(MedusaError.Types.NOT_ALLOWED, "Esos datos solo los cambia AgeStyles.");
   delete product.additional_data;
   const invalid = (message: string) => new MedusaError(MedusaError.Types.INVALID_DATA, message);
   const variants = (
@@ -183,6 +186,8 @@ export async function POST(req: ProductRequest, res: MedusaResponse) {
       !extras.data.draft &&
       right === "manage" &&
       (await runsStore(req.scope, sellerId, req.auth_context.actor_id));
+    const publicationMetadata = publish ? firstPublicationPatch({}, undefined) : {};
+    const metadataPatch = { ...ownMetadata, ...publicationMetadata };
     const handle = await freeHandle(req.scope, (product as { handle?: string }).handle ?? title);
     const {
       result: [created],
@@ -203,11 +208,11 @@ export async function POST(req: ProductRequest, res: MedusaResponse) {
                   ] as never[],
                 }
               : {}),
-            ...(Object.keys(ownMetadata).length
+            ...(Object.keys(metadataPatch).length
               ? {
                   metadata: {
                     ...((product as { metadata?: Record<string, unknown> | null }).metadata ?? {}),
-                    ...ownMetadata,
+                    ...metadataPatch,
                   },
                 }
               : {}),

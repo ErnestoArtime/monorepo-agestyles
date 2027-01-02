@@ -1,5 +1,11 @@
 import type { MedusaContainer } from "@medusajs/framework/types";
 import { foldText as normalize, searchRank, searchTerms } from "./catalog-search-rules";
+import {
+  newestFirst,
+  publicationDate,
+  recordedPublicationDate,
+  type PublicationEvidence,
+} from "./product-publication";
 
 /**
  * Storefront catalog index (AG-34). Tienda used to download every product and every offer
@@ -30,6 +36,8 @@ export type CatalogCard = {
   /** Public listing photos, with the cover first when present. */
   images?: string[];
   created_at: string | null;
+  /** Known first publication; null for older records without evidence. */
+  publication_at?: string | null;
   /** Lowest price among the available offers, in the region's currency. */
   price: number | null;
   currency_code: string | null;
@@ -69,7 +77,7 @@ type StoreProduct = {
   handle?: string | null;
   thumbnail?: string | null;
   images?: { url?: string | null }[] | null;
-  metadata?: { agestyles_outfit_photos?: unknown; catalog_specifications?: unknown } | null;
+  metadata?: (Record<string, unknown> & { catalog_specifications?: unknown }) | null;
   created_at?: string | null;
   categories?: { id: string; name: string }[] | null;
   options?: { title?: string | null; values?: { value?: string | null }[] | null }[] | null;
@@ -98,6 +106,8 @@ type StoreOffer = {
 };
 
 const noRatings: LoadRatings = async () => new Map();
+type LoadPublications = (ids: string[]) => Promise<Map<string, PublicationEvidence>>;
+const noPublications: LoadPublications = async () => new Map();
 /** A store's sale (AG-225), running or still to start; see lib/offer-discounts. */
 export type CatalogSale = {
   offer_id: string;
@@ -342,6 +352,7 @@ async function buildIndex(
   publishableKey: string,
   loadSales: LoadSales,
   loadRatings: LoadRatings,
+  loadPublications: LoadPublications,
 ): Promise<Index> {
   const startedAt = Date.now();
   // Read before the prices: a sale created in between is only missing its label for a minute.
@@ -377,6 +388,9 @@ async function buildIndex(
       fields: "id,name,parent_category_id",
     }).catch((): StoreCategory[] => []),
   ]);
+  const publications = await loadPublications(
+    products.filter((product) => !recordedPublicationDate(product)).map(({ id }) => id),
+  );
   const tree = new Map(categories.map((category) => [category.id, category]));
   const catalogOnly = new Set(
     sellers
@@ -466,6 +480,7 @@ async function buildIndex(
         ),
       ],
       created_at: product.created_at ?? null,
+      publication_at: publicationDate(product, publications.get(product.id)),
 
       categories: (product.categories ?? []).map((category) => ({
         id: category.id,
@@ -503,11 +518,12 @@ function cachedIndex(
   publishableKey: string,
   loadSales: LoadSales,
   loadRatings: LoadRatings,
+  loadPublications: LoadPublications,
 ): Promise<Index> {
   const key = `${regionId}:${publishableKey}`;
   const hit = cache.get(key);
   if (hit && Date.now() <= hit.until) return hit.index;
-  const index = buildIndex(regionId, publishableKey, loadSales, loadRatings);
+  const index = buildIndex(regionId, publishableKey, loadSales, loadRatings, loadPublications);
   const entry = { until: Date.now() + TTL_MS, index };
   cache.set(key, entry);
   index.then(
@@ -533,8 +549,10 @@ export async function catalogIndex(
   publishableKey: string,
   loadSales: LoadSales = noSales,
   loadRatings: LoadRatings = noRatings,
+  loadPublications: LoadPublications = noPublications,
 ): Promise<CatalogCard[]> {
-  return (await cachedIndex(regionId, publishableKey, loadSales, loadRatings)).available;
+  return (await cachedIndex(regionId, publishableKey, loadSales, loadRatings, loadPublications))
+    .available;
 }
 
 /** Apply each shop's restock choice after caching. A shop may be out of stock while another still sells. */
@@ -546,8 +564,15 @@ export async function catalogWithSoldOut(
   loadSales: LoadSales = noSales,
   loadRatings: LoadRatings = noRatings,
   selection?: Pick<CatalogQuery, "size" | "color">,
+  loadPublications: LoadPublications = noPublications,
 ): Promise<CatalogCard[]> {
-  const index = await cachedIndex(regionId, publishableKey, loadSales, loadRatings);
+  const index = await cachedIndex(
+    regionId,
+    publishableKey,
+    loadSales,
+    loadRatings,
+    loadPublications,
+  );
   if (!sellerId && !shown.size) return index.available;
   const cards: CatalogCard[] = [];
   for (const { card, available, exhausted } of index.products) {
@@ -875,15 +900,14 @@ export function queryCatalog(
     if (query.sort === "price_desc") return (b.price ?? -Infinity) - (a.price ?? -Infinity);
     if (query.sort === "name_asc") return a.title.localeCompare(b.title, "es", { numeric: true });
     if (query.sort === "name_desc") return b.title.localeCompare(a.title, "es", { numeric: true });
-    if (query.sort === "newest")
-      return new Date(b.created_at ?? 0).getTime() - new Date(a.created_at ?? 0).getTime();
+    if (query.sort === "newest") return newestFirst(a, b);
     const closer = (relevance.get(a) ?? 0) - (relevance.get(b) ?? 0);
     if (closer) return closer;
     // «Destacados» first, in their order; then the newest.
     const ra = rank.get(a.id) ?? Infinity;
     const rb = rank.get(b.id) ?? Infinity;
     if (ra !== rb) return ra - rb;
-    return new Date(b.created_at ?? 0).getTime() - new Date(a.created_at ?? 0).getTime();
+    return newestFirst(a, b);
   });
   // Only ignore the missing text. Scope, availability, options and editorial order still apply.
   const featured =

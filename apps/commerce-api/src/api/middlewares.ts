@@ -19,6 +19,7 @@ import { memberLimit, planModuleGate, productCreateLimit, productUpdateLimit } f
 import { administratorExists } from "../lib/people";
 import { publicMetadataOnly } from "../lib/public-metadata";
 import { WITHDRAWN_KEY } from "../lib/product-withdrawal";
+import { hasPublicationMetadata } from "../lib/product-publication";
 import { assertOfferCanBeCarted } from "../lib/sales-mode";
 import { registerEmailGate } from "../lib/register-email";
 import { profileOnly } from "../lib/store-name";
@@ -126,7 +127,20 @@ async function deletedAccountGate(
 function ownMetadataOnly(req: MedusaRequest, _res: MedusaResponse, next: MedusaNextFunction) {
   const { metadata } = (req.body ?? {}) as { metadata?: Record<string, unknown> | null };
   next(
-    metadata === null || (metadata && WITHDRAWN_KEY in metadata)
+    metadata === null || (metadata && WITHDRAWN_KEY in metadata) || hasPublicationMetadata(metadata)
+      ? new MedusaError(MedusaError.Types.NOT_ALLOWED, "Esos datos solo los cambia AgeStyles.")
+      : undefined,
+  );
+}
+
+function publicationMetadataOnly(
+  req: MedusaRequest,
+  _res: MedusaResponse,
+  next: MedusaNextFunction,
+) {
+  const { metadata } = (req.body ?? {}) as { metadata?: unknown };
+  next(
+    hasPublicationMetadata(metadata)
       ? new MedusaError(MedusaError.Types.NOT_ALLOWED, "Esos datos solo los cambia AgeStyles.")
       : undefined,
   );
@@ -263,7 +277,11 @@ export default defineMiddlewares({
     { matcher: "/vendor/agestyles/*", middlewares: [planModuleGate] },
     // A regular expression on purpose: Medusa sorts a static `/vendor/products` before Mercur's
     // `/vendor/*`, which is what authenticates the member and selects the store (AG-82).
-    { matcher: /^\/vendor\/products$/, method: "POST", middlewares: [productCreateLimit] },
+    {
+      matcher: /^\/vendor\/products$/,
+      method: "POST",
+      middlewares: [publicationMetadataOnly, productCreateLimit],
+    },
     {
       matcher: "/vendor/products/:id",
       method: "POST",

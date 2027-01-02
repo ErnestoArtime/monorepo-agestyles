@@ -225,12 +225,21 @@ export function getCatalog(
   });
 }
 
+/** Legacy storefront Novedades: the server ranks the entire public index before the first page. */
+export function getNewestCatalog() {
+  return cached("catalog:newest", () => loadCatalog(undefined, undefined, 1, {}, false, true), {
+    ...LISTINGS,
+    keep: (result) => !result.error,
+  });
+}
+
 async function loadCatalog(
   query?: string,
   categoryHandle?: string,
   page = 1,
   specs: Record<string, string> = {},
   literal = false,
+  newest = false,
 ) {
   const safePage = Number.isSafeInteger(page) && page > 0 ? page : 1;
   const limit = 48;
@@ -276,19 +285,20 @@ async function loadCatalog(
     let specifications: SpecificationFacet[] = [];
     let matching: { ids: string[]; count: number } | null = null;
     // Keep Medusa's native matches (including descriptions). Only recover an empty search.
-    const initial = !filtering
-      ? await sdk.store.product.list({
-          region_id: region.id,
-          limit,
-          offset: (safePage - 1) * limit,
-          ...(query ? { q: query } : {}),
-          ...(selectedCategory ? { category_id: selectedCategory.id } : {}),
-          fields: "*variants.calculated_price,+variants.inventory_quantity,+images.url",
-        })
-      : null;
+    const initial =
+      !filtering && !newest
+        ? await sdk.store.product.list({
+            region_id: region.id,
+            limit,
+            offset: (safePage - 1) * limit,
+            ...(query ? { q: query } : {}),
+            ...(selectedCategory ? { category_id: selectedCategory.id } : {}),
+            fields: "*variants.calculated_price,+variants.inventory_quantity,+images.url",
+          })
+        : null;
     const recover = Boolean(query && !initial?.count);
     let search: SearchHelp<{ id: string }> | undefined;
-    if (selectedCategory || recover) {
+    if (selectedCategory || recover || newest) {
       try {
         const catalogPage = await sdk.client.fetch<{
           products: { id: string }[];
@@ -300,6 +310,7 @@ async function loadCatalog(
             region_id: region.id,
             ...(selectedCategory ? { category_ids: selectedCategory.id } : {}),
             ...(literal ? { literal: "1" } : {}),
+            ...(newest ? { sort: "newest" } : {}),
             limit,
             offset: (safePage - 1) * limit,
             ...(query ? { q: query } : {}),
@@ -308,13 +319,13 @@ async function loadCatalog(
         });
         specifications = catalogPage.facets.specifications ?? [];
         if (recover) search = catalogPage.search;
-        if (filtering || (recover && catalogPage.search))
+        if (newest || filtering || (recover && catalogPage.search))
           matching = {
             ids: catalogPage.products.map((product) => product.id),
             count: catalogPage.count,
           };
       } catch {
-        if (filtering) throw new Error("No se pudieron aplicar los filtros del catálogo");
+        if (newest || filtering) throw new Error("No se pudieron aplicar los filtros del catálogo");
       }
     }
     if (matching) {

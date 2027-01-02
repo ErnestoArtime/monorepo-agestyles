@@ -20,6 +20,7 @@ import {
 import { MercurModules } from "@mercurjs/types";
 import { ARCHIVED_KEY } from "./product-lifecycle-rules";
 import { saleTitle } from "./sale-title";
+import { firstPublicationPatch, readPublicationEvidence } from "./product-publication";
 import { clearCatalogCache } from "./storefront-catalog";
 import { requireSalesContact } from "./store-info";
 import { ensureStoreWarehouse } from "./store-warehouse";
@@ -431,7 +432,7 @@ export async function publishProduct(scope: Scope, sellerId: string, productId: 
   const [{ data: products }, { data: channels }, { data: sellers }] = await Promise.all([
     graph.graph({
       entity: "product",
-      fields: ["id", "status", "sales_channels.id"],
+      fields: ["id", "status", "metadata", "created_at", "sales_channels.id"],
       filters: { id: productId },
     }),
     graph.graph({ entity: "store", fields: ["default_sales_channel_id"] }),
@@ -443,6 +444,7 @@ export async function publishProduct(scope: Scope, sellerId: string, productId: 
   ]);
   const product = products[0];
   if (product?.status !== ProductStatus.DRAFT) invalid("Este producto no es un borrador.");
+  const evidence = (await readPublicationEvidence(scope, [productId])).get(productId);
   if (!sellers.length)
     await linkSellersToProductWorkflow(container).run({
       input: { id: productId, add: [sellerId] } as never,
@@ -456,7 +458,10 @@ export async function publishProduct(scope: Scope, sellerId: string, productId: 
     input: {
       selector: { id: productId },
       // Publishing an archived one also takes it out of the archive.
-      update: { status: ProductStatus.PUBLISHED, metadata: { [ARCHIVED_KEY]: "" } },
+      update: {
+        status: ProductStatus.PUBLISHED,
+        metadata: { [ARCHIVED_KEY]: "", ...firstPublicationPatch(product, evidence) },
+      },
     },
   });
   clearCatalogCache();
