@@ -4589,3 +4589,14 @@ Revisado `d33422fa` en laboratorio con copia de producción. Pruebas: Tienda 117
 - Real A2/B2 EUR 4/2 ofertas ID, precio calculado y original, moneda, qty y disponibilidad exactos a HTTP; 48,46/31,21ms lector directo (contexto12,86/6,21ms). Nueve contextos USD40+ladder36/sale35/EUR/region/stock/otro seller/restauración exactos; draft nativo qty3 sin oferta/precio, share null. 36 queries, 27 precios y export15/12 productos 75/72 variantes exactos HTTP/Graph. 
 - PostgreSQL escala sintética 300/1k/10k×2,108 hashes exactos PGlite, 10k SQL236,51/237,21ms; cold hasta preparar ~464/468ms **sin pricing real de escala**, fuente11,66MB por seller, RSS acumulado no aislado. JIT restaurado on en misma conexión. Versión/scope y máscaras, hidratación exacta página, selección/export catálogo con archivados; no cache persistente. 
 - [Informe](./performance-evidence/ag357/README.md) y [raw PostgreSQL](./performance-evidence/ag357/postgres.json) SHA256 160b494696a0d590468093ff260c5740cfe557f19899f9d874c655ea7c368b00. Falta ruta HTTP versionada y paridad real de roles/region/edición concurrente, coste de pricing a escala y decisión de invalidación; **no endpoint ni interfaz activados**, no producción ni OTA.
+
+## 2 ene 2027 · Claude · AG-360 · Carrito, catálogo preparado y Favoritos
+
+- **Carrito** · `useCartOffers` conserva la última lectura del mismo carrito mientras llega la nueva (`stillDescribes`). Sigue descartando respuestas antiguas (AG-332). Si hay un producto por el que no se preguntó, no se dice nada de él.
+- **Catálogo (API)** · `cachedIndex` sirve el índice anterior, 10 minutos como máximo, mientras una sola lectura lo renueva. No se sirve pasado `clearCatalogCache` ni el inicio o fin de una rebaja. `jobs/warm-catalog.ts` lo renueva cada 5 minutos.
+- **Favoritos** · `favorite-cards.ts` pide `product_ids` de 30 en 30 a `/store/agestyles/catalog`. Parámetro nuevo `sold_out=1`: con `product_ids` y sin tienda, incluye los agotados, marcados. Quitar un corazón ya no vacía la lista (AG-346).
+- **Medido en laboratorio con copia de producción** · Primera visita tras el reinicio y más de 10 minutos sin visitas: 7,0 → 0,8 s. Favoritos: 730 → 3 KB. Carrito: sin salto a 360 y 1440.
+- **Pruebas** · Tienda 120, Negocio 189, API 479, dominio 8; tipos, ESLint y Prettier.
+- **Para el laboratorio** · `lab.sh` vacía Redis después de arrancar la API y borra las tareas programadas: reiniciar `lab240-api` para probarlas.
+- **Anticuado** · `tools/performance/favorite-{scan,cancel,snapshot}-fixture.mjs` simulan la lectura antigua de Favoritos; solo valen para commits anteriores.
+- Publicar primero la API y después la Tienda. Sin migraciones.
