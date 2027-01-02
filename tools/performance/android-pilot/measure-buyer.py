@@ -130,13 +130,18 @@ def motion(profile, scale):
             sh("input", "swipe", 520, 1820, 520, 680, 430)
             time.sleep(0.17)
         time.sleep(1)
+        # Read immediately after the gesture, before UIAutomator/capture adds overhead.
+        dump = sh("dumpsys", "gfxinfo", PKG, "framestats")
+        report[profile]["frame_shape"] = frame_shape(dump)
+        save()
         after = visible_products(labels())
         assert after and after != before, "catalog scroll did not expose different cards"
         foreground()
         report[profile]["visible_product_changed"] = True
         save()
+        return dump
 
-    stage(profile + "-scroll-visible", scroll)
+    dump = stage(profile + "-scroll-visible", scroll)
     # Capture after proving real scrolling, even if metric parsing later rejects a dump.
     stage(profile + "-scroll-capture", lambda: screenshot(profile + "-scrolled"))
     after_net = stage(profile + "-fixture-after", traffic)
@@ -145,9 +150,6 @@ def motion(profile, scale):
     save()
 
     def read_frames():
-        dump = sh("dumpsys", "gfxinfo", PKG, "framestats")
-        report[profile]["frame_shape"] = frame_shape(dump)
-        save()
         rendered = frames(dump)
         assert rendered["total_rendered"] > 0 and rendered["profile_count"] > 0
         report[profile]["frame_stats"] = rendered

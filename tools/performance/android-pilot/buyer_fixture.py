@@ -8,7 +8,7 @@ from urllib.parse import parse_qs, urlsplit
 import zlib
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "qa" / "ag116"))
-from checkout import Checkout, sequence  # noqa: E402
+from checkout_readonly import ReadOnlyCheckout  # noqa: E402
 from fixture import PRODUCT, DATA, calls  # noqa: E402
 
 HOST = "127.0.0.1"
@@ -44,7 +44,7 @@ MEDIA = {"requests": 0, "bytes": 0}
 DATA["/store/agestyles/exchange-rate"] = {"exchange_rate": None}
 DATA["/__ag330"] = {"catalog": calls, "media": MEDIA, "fixture_products": len(PRODUCTS)}
 
-class Pilot(Checkout):
+class Pilot(ReadOnlyCheckout):
     def do_GET(self):
         target = urlsplit(self.path)
         path = target.path.rstrip("/")

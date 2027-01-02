@@ -19,7 +19,8 @@ NEW_BRANCH = '''        if mode == 'checkout':
                       and bounds(n)[3] > bounds(n)[1]]
             assert len(method) == 1, 'El método actual debe estar seleccionado'
             locate(r'212[,.]00\\s*usd')
-            locate(r'realizar pedido')
+            submit = locate(r'realizar pedido')
+            assert submit.get('enabled') == 'true', 'Acción final disponible, no pulsada'
             with urllib.request.urlopen('http://127.0.0.1:19081/__sequence', timeout=3) as r:
                 steps=json.load(r)
             assert len(steps) == 3 and steps[:1] == ['address'] and set(steps[1:]) == {'so_A2','so_B2'}

@@ -13,6 +13,7 @@ class Tests(unittest.TestCase):
         self.assertIn("n.get('checked') == 'true'", NEW_BRANCH)
         self.assertIn("212[,.]00", NEW_BRANCH)
         self.assertIn("len(steps) == 3", NEW_BRANCH)
+        self.assertIn("submit.get('enabled') == 'true'", NEW_BRANCH)
         self.assertNotIn("press('realizar pedido')", NEW_BRANCH)
         self.assertIn("sys.exit(0)", NEW_BRANCH)
         # Early-exit branch remains before the historical locator and submit.

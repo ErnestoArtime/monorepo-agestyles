@@ -1,5 +1,5 @@
 name: Android performance pilot (isolated)
-run-name: AG-330 isolated buyer native pilot
+run-name: AG-330 buyer pilot corrected frames and payment review
 on:
   push:
     branches: [main]
@@ -90,7 +90,16 @@ jobs:
           } > "$AG330_ROOT/evidence/preflight.txt"
       - name: Validate synthetic fixture and metric parsers before building
         if: github.event_name == 'push' || inputs.mode == 'buyer'
-        run: python3 -m unittest discover -s tools/performance/android-pilot -p 'test_*.py'
+        run: |
+          set -euo pipefail
+          python3 -m unittest discover -s tools/performance/android-pilot -p 'test_*.py'
+          PYTHONPATH=tools/performance/android-pilot python3 - <<'PY'
+          from pathlib import Path
+          from prepare_checkout import patched
+          patched(Path("tools/qa/ag116/verify.py").read_text(),
+                  Path("packages/buyer-experience/src/lib/payment-providers.ts").read_text())
+          print("PASS: exact current provider label and early-stop checkout oracle")
+          PY
       - name: Stop control AVD before compilation, keep UID firewall
         if: github.event_name == 'push' || inputs.mode == 'buyer'
         run: |
@@ -164,18 +173,34 @@ jobs:
           adb shell pm clear com.eavlabs.agestyles.buyerlab | grep -Fx Success
           kill "$fixture"
           wait "$fixture" || true
-          python3 -u tools/qa/ag116/checkout.py > "$AG330_ROOT/checkout-fixture.log" 2>&1 &
+          python3 -u tools/performance/android-pilot/checkout_readonly.py > "$AG330_ROOT/checkout-fixture.log" 2>&1 &
           fixture=$!
           for i in {1..20}; do curl -fsS http://127.0.0.1:19081/health >/dev/null && break; sleep 1; done
           curl -fsS http://127.0.0.1:19081/health | grep -F synthetic-android-cu
           isolated
           mkdir "$AG330_ROOT/checkout-run"
+          python3 tools/performance/android-pilot/prepare_checkout.py
           checkout=0
-          (cd "$AG330_ROOT/checkout-run" && python3 -u "$GITHUB_WORKSPACE/tools/qa/ag116/verify.py" checkout) || checkout=$?
+          (cd "$AG330_ROOT/checkout-run" && python3 -u verify-ag330.py checkout) || checkout=$?
           mkdir "$AG330_ROOT/evidence/checkout"
           # Only synthetic PNG, never UI XML, logs or APK.
           find "$AG330_ROOT/checkout-run/capturas" -maxdepth 1 -type f -name '*.png' -exec cp {} "$AG330_ROOT/evidence/checkout/" \; || true
-          printf 'measure_exit=%s\ncheckout_exit=%s\n' "$measure" "$checkout" > "$AG330_ROOT/evidence/outcome.txt"
+          printf 'measure_exit=%s\ncheckout_selected_no_submit_exit=%s\n' "$measure" "$checkout" > "$AG330_ROOT/evidence/outcome.txt"
+          python3 - <<'PY'
+          import json, os, urllib.request
+          from pathlib import Path
+          def get(path):
+              with urllib.request.urlopen("http://127.0.0.1:19081"+path, timeout=3) as response:
+                  return json.load(response)
+          sequence=get("/__sequence")
+          counts=get("/__counts")
+          allowed={"address","so_A2","so_B2"}
+          proof={"address":sequence.count("address"),"shipments":sum(s in {"so_A2","so_B2"} for s in sequence),
+                 "only_address_and_shipments":all(s in allowed for s in sequence),
+                 "total_steps":len(sequence),"rejected_writes":counts["rejected_writes"]}
+          (Path(os.environ["AG330_ROOT"])/"evidence/checkout/receipt.json").write_text(json.dumps(proof,indent=2))
+          assert proof["only_address_and_shipments"], "Unexpected operation in read-only checkout fixture"
+          PY
           isolated
           test "$measure" = 0
           test "$checkout" = 0
