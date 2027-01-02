@@ -1,0 +1,206 @@
+{
+  "source": "deb523f9d61074952bba634e4731439559cb380a",
+  "node": "v24.24.0",
+  "n": 10000,
+  "samples": 10,
+  "seed": 20270102,
+  "fieldSelection": "id,seller_id,product_id,variant_id,seller.id,seller.name,product_variant.price_set.id,prices.amount,prices.currency_code,prices.min_quantity,calculated_price,in_stock",
+  "fixture": "AG309 expanded by official default fields; synthetic projection only; inventory helper required fields retained; pre-serialized JSON mock",
+  "parity": {
+    "first": "d5464dbad1342b5aa8422dfab6f955281eb26ecb7235772a7a91db95ebfa2f99",
+    "region_usd{\"sort\":\"featured\"}": "d5464dbad1342b5aa8422dfab6f955281eb26ecb7235772a7a91db95ebfa2f99",
+    "region_usd{\"sort\":\"newest\"}": "d5464dbad1342b5aa8422dfab6f955281eb26ecb7235772a7a91db95ebfa2f99",
+    "region_usd{\"sort\":\"price_asc\",\"offset\":\"240\"}": "d6eaf8f30828a9fe0895cfb38d7ceb3dc463371ca7d721c5f34151a26d8402bf",
+    "region_usd{\"q\":\"camiseta\",\"sort\":\"featured\",\"size\":\"M\"}": "329c9813907d18abfbd79704abddacd4aea3935d67239412056dfc9bdfbcf472",
+    "region_usd{\"q\":\"camiseta\",\"sort\":\"newest\",\"seller_id\":\"sel_1\"}": "d5463e9e1ed175ee9b94b163316776b7e928452ea80d466ec92e3b1ce91cd6b6",
+    "region_usd{\"q\":\"zaptao\",\"sort\":\"featured\"}": "8e4936a32c8a1b2d88b8834f191fe6857999233718529c9976972d4fc7bc9214",
+    "region_usd{\"q\":\"absurdox\",\"sort\":\"newest\"}": "325155aa5c81d308ec051a099ed34cf2b5f7c70341ae620844fb69fa127cf53d",
+    "region_usd{\"on_sale\":\"1\",\"sort\":\"price_desc\"}": "c1eaecc18517236c4caf88861d3f8d2b6fa2383b0fa83b02b9d19c5c45dfa16f",
+    "region_usd{\"seller_id\":\"sel_2\",\"sort\":\"newest\"}": "8049ac578f61cf978e345468dafb50cb96834d5e18eb60f914087528bdf82636",
+    "region_usd{\"seller_id\":\"sel_1\",\"size\":\"L\",\"color\":\"Verde\",\"sort\":\"featured\"}": "6d39c7b2fac027b01513f7220cf3f95b02049f9452f72f7987d0759e7b1b6158",
+    "region_cup{\"sort\":\"featured\"}": "5819a29922d3c9b9ff816cb0b4dbaa32680fa3614940f9b418c1bf32456bd933",
+    "region_cup{\"sort\":\"newest\"}": "5819a29922d3c9b9ff816cb0b4dbaa32680fa3614940f9b418c1bf32456bd933",
+    "region_cup{\"sort\":\"price_asc\",\"offset\":\"240\"}": "eee663656dae0ca4b6c4f9b0200833564f92f0c1a4e5710568f87dfeab701332",
+    "region_cup{\"q\":\"camiseta\",\"sort\":\"featured\",\"size\":\"M\"}": "60f440d15426a20326b5c4581649758467aa8404ca4828a4bcc1fbcb460ea5ce",
+    "region_cup{\"q\":\"camiseta\",\"sort\":\"newest\",\"seller_id\":\"sel_1\"}": "d666b99493ebfffc5d61e309e5266d5381fefc75888c445319ad214dac092f9f",
+    "region_cup{\"q\":\"zaptao\",\"sort\":\"featured\"}": "a67121e8f40ac5d4324d2f6cee7260ea2e33ad43edac31d6d6ac1371d905b4b8",
+    "region_cup{\"q\":\"absurdox\",\"sort\":\"newest\"}": "325155aa5c81d308ec051a099ed34cf2b5f7c70341ae620844fb69fa127cf53d",
+    "region_cup{\"on_sale\":\"1\",\"sort\":\"price_desc\"}": "ff118219d70f50bead797289596925f7f8ade3e62ea6aa4358908de603b83bca",
+    "region_cup{\"seller_id\":\"sel_2\",\"sort\":\"newest\"}": "8889679162aa1f0a76ee156219b9917cda0f749b3049d939f71c71a977d06d83",
+    "region_cup{\"seller_id\":\"sel_1\",\"size\":\"L\",\"color\":\"Verde\",\"sort\":\"featured\"}": "7cba22ae88879788404b2f71cd51df86d087f4f0b89ca99028cd1f3d81f83ca0"
+  },
+  "baseline": {
+    "timing": {
+      "p50": 1095.2991020000009,
+      "p95": 1555.1858329999995,
+      "min": 903.2904959999978,
+      "max": 1555.1858329999995
+    },
+    "counts": {
+      "ms": 1396.583399,
+      "calls": 402,
+      "bytes": 54735303,
+      "offerBytes": 45528413,
+      "rss": 872.7265625
+    },
+    "raw": [
+      {
+        "ms": 1396.583399,
+        "calls": 402,
+        "bytes": 54735303,
+        "offerBytes": 45528413,
+        "rss": 872.7265625
+      },
+      {
+        "ms": 1252.3069479999995,
+        "calls": 402,
+        "bytes": 54735303,
+        "offerBytes": 45528413,
+        "rss": 878.2109375
+      },
+      {
+        "ms": 1095.2991020000009,
+        "calls": 402,
+        "bytes": 54735303,
+        "offerBytes": 45528413,
+        "rss": 965.98828125
+      },
+      {
+        "ms": 1022.1463619999995,
+        "calls": 402,
+        "bytes": 54735303,
+        "offerBytes": 45528413,
+        "rss": 1185.5
+      },
+      {
+        "ms": 1144.5535440000021,
+        "calls": 402,
+        "bytes": 54735303,
+        "offerBytes": 45528413,
+        "rss": 1271.34375
+      },
+      {
+        "ms": 1092.534001,
+        "calls": 402,
+        "bytes": 54735303,
+        "offerBytes": 45528413,
+        "rss": 1393.94921875
+      },
+      {
+        "ms": 903.2904959999978,
+        "calls": 402,
+        "bytes": 54735303,
+        "offerBytes": 45528413,
+        "rss": 1395.2734375
+      },
+      {
+        "ms": 981.3185620000004,
+        "calls": 402,
+        "bytes": 54735303,
+        "offerBytes": 45528413,
+        "rss": 1398.82421875
+      },
+      {
+        "ms": 1219.8718070000032,
+        "calls": 402,
+        "bytes": 54735303,
+        "offerBytes": 45528413,
+        "rss": 1399.6484375
+      },
+      {
+        "ms": 1555.1858329999995,
+        "calls": 402,
+        "bytes": 54735303,
+        "offerBytes": 45528413,
+        "rss": 1397.65234375
+      }
+    ]
+  },
+  "candidate": {
+    "timing": {
+      "p50": 802.7581409999984,
+      "p95": 973.8834260000003,
+      "min": 690.5091119999997,
+      "max": 973.8834260000003
+    },
+    "counts": {
+      "ms": 888.1228379999993,
+      "calls": 402,
+      "bytes": 33315585,
+      "offerBytes": 24108695,
+      "rss": 874.5
+    },
+    "raw": [
+      {
+        "ms": 888.1228379999993,
+        "calls": 402,
+        "bytes": 33315585,
+        "offerBytes": 24108695,
+        "rss": 874.5
+      },
+      {
+        "ms": 719.688091,
+        "calls": 402,
+        "bytes": 33315585,
+        "offerBytes": 24108695,
+        "rss": 875.28125
+      },
+      {
+        "ms": 882.3065820000011,
+        "calls": 402,
+        "bytes": 33315585,
+        "offerBytes": 24108695,
+        "rss": 1028.13671875
+      },
+      {
+        "ms": 955.3997070000005,
+        "calls": 402,
+        "bytes": 33315585,
+        "offerBytes": 24108695,
+        "rss": 1097.5859375
+      },
+      {
+        "ms": 690.5091119999997,
+        "calls": 402,
+        "bytes": 33315585,
+        "offerBytes": 24108695,
+        "rss": 1336.28125
+      },
+      {
+        "ms": 802.7581409999984,
+        "calls": 402,
+        "bytes": 33315585,
+        "offerBytes": 24108695,
+        "rss": 1398.66796875
+      },
+      {
+        "ms": 852.0192859999988,
+        "calls": 402,
+        "bytes": 33315585,
+        "offerBytes": 24108695,
+        "rss": 1395.03125
+      },
+      {
+        "ms": 772.8293460000023,
+        "calls": 402,
+        "bytes": 33315585,
+        "offerBytes": 24108695,
+        "rss": 1397.99609375
+      },
+      {
+        "ms": 711.4042210000007,
+        "calls": 402,
+        "bytes": 33315585,
+        "offerBytes": 24108695,
+        "rss": 1400.328125
+      },
+      {
+        "ms": 973.8834260000003,
+        "calls": 402,
+        "bytes": 33315585,
+        "offerBytes": 24108695,
+        "rss": 1396.66796875
+      }
+    ]
+  }
+}
