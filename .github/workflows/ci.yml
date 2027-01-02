@@ -70,6 +70,9 @@ jobs:
       - name: Run unit tests
         run: pnpm test
 
+      - name: Verify performance measurement harness with synthetic loopback HTTP
+        run: node --test tools/performance/benchmark.test.mjs
+
       - name: Verify buyer chat, delivery location and administration gateways with local synthetic upstreams
         run: node --test tools/scripts/buyer-chat-gateway.test.mjs tools/scripts/buyer-delivery-location.test.mjs tools/scripts/admin-gateway.test.mjs tools/scripts/seller-gateway.test.mjs tools/scripts/gateway-limits.test.mjs tools/scripts/prune-api-images.test.mjs
 
