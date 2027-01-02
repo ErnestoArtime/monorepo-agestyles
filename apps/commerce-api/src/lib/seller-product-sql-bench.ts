@@ -120,7 +120,15 @@ async function seedTemp(db: Sql, n: number) {
 async function expectedSynthetic(n: number, seller: string, raw: Record<string, unknown>) {
   const { searchProducts, filterProducts, isArchived } =
     await import("@agestyles/domain/product-list");
-  const items = [];
+  type FixtureVariant = { id: string; title: string; sku: string | undefined };
+  const items: {
+    id: string;
+    title: string;
+    status: "draft" | "published";
+    metadata: { agestyles_archived_at?: string };
+    categories: { id: string; name: string }[];
+    variants: FixtureVariant[];
+  }[] = [];
   for (let g = 1; g <= n; g++) {
     if (g % 31 === 0) continue;
     const isDraft = g % 5 === 3 || g % 5 === 4;
@@ -128,7 +136,7 @@ async function expectedSynthetic(n: number, seller: string, raw: Record<string, 
     const restricted = (g % 5 === 1 || g % 5 === 2) && g % 13 !== 0;
     const ownAssignment = seller === "A" ? g % 5 === 1 : g % 5 === 2;
     if (isDraft ? !ownsDraft : restricted && !ownAssignment) continue;
-    const variants = [];
+    const variants: FixtureVariant[] = [];
     for (let j = 1; j <= 6; j++) {
       if (g % 37 === 0 && j === 6) continue;
       const sku = ownsDraft

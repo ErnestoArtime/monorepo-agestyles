@@ -68,7 +68,14 @@ export async function verifyActualSqlProductIds(
     items.map((p) => p.id).sort(),
     "Exact SQL visibility differs from pinned Graph",
   );
-  const report = [];
+  const report: {
+    query: Record<string, unknown>;
+    matched: number;
+    hash: string;
+    pageBytes: number;
+    elapsedMs: number;
+    queries: number;
+  }[] = [];
   for (const raw of queries) {
     const q = parseProductPage(raw),
       bindings = await productSqlBindings(seller, q);
