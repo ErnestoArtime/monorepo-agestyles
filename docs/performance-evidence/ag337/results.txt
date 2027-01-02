@@ -1,0 +1,37 @@
+base 360 800 light {"navBottom":800,"navTop":732,"bannerTop":613,"bannerBottom":784,"bannerHeight":171,"overlap":52,"buttonStyles":[],"ga":0}
+base 360 800 dark {"navBottom":800,"navTop":732,"bannerTop":613,"bannerBottom":784,"bannerHeight":171,"overlap":52,"buttonStyles":[],"ga":0}
+base 768 1024 light {"navBottom":1024,"navTop":956,"bannerTop":858,"bannerBottom":1008,"bannerHeight":150,"overlap":52,"buttonStyles":[],"ga":0}
+base 768 1024 dark {"navBottom":1024,"navTop":956,"bannerTop":858,"bannerBottom":1008,"bannerHeight":150,"overlap":52,"buttonStyles":[],"ga":0}
+base 1440 900 light {"navBottom":900,"navTop":832,"bannerTop":734,"bannerBottom":884,"bannerHeight":150,"overlap":52,"buttonStyles":[],"ga":0}
+base 1440 900 dark {"navBottom":900,"navTop":832,"bannerTop":734,"bannerBottom":884,"bannerHeight":150,"overlap":52,"buttonStyles":[],"ga":0}
+base 360 400 light {"navBottom":400,"navTop":332,"bannerTop":213,"bannerBottom":384,"bannerHeight":171,"overlap":52,"buttonStyles":[],"ga":0}
+base 360 400 dark {"navBottom":400,"navTop":332,"bannerTop":213,"bannerBottom":384,"bannerHeight":171,"overlap":52,"buttonStyles":[],"ga":0}
+base 320 240 light {"navBottom":240,"navTop":172,"bannerTop":32,"bannerBottom":224,"bannerHeight":192,"overlap":52,"buttonStyles":[],"ga":0}
+base 320 240 dark {"navBottom":240,"navTop":172,"bannerTop":32,"bannerBottom":224,"bannerHeight":192,"overlap":52,"buttonStyles":[],"ga":0}
+base 720 360 light {"navBottom":360,"navTop":292,"bannerTop":194,"bannerBottom":344,"bannerHeight":150,"overlap":52,"buttonStyles":[],"ga":0}
+base 720 360 dark {"navBottom":360,"navTop":292,"bannerTop":194,"bannerBottom":344,"bannerHeight":150,"overlap":52,"buttonStyles":[],"ga":0}
+candidate 360 800 light {"navBottom":651,"navTop":583,"bannerTop":651,"bannerBottom":800,"bannerHeight":149,"overlap":0,"buttonStyles":[{"height":44,"bg":"rgba(0, 0, 0, 0)","width":164},{"height":44,"bg":"rgba(0, 0, 0, 0)","width":164}],"ga":0}
+focus { outline: 'rgb(16, 16, 16) auto 1px', focus: true } rgb(23, 40, 61)
+candidate 360 800 dark {"navBottom":651,"navTop":583,"bannerTop":651,"bannerBottom":800,"bannerHeight":149,"overlap":0,"buttonStyles":[{"height":44,"bg":"rgba(0, 0, 0, 0)","width":164},{"height":44,"bg":"rgba(0, 0, 0, 0)","width":164}],"ga":0}
+focus { outline: 'rgb(16, 16, 16) auto 1px', focus: true } rgb(185, 203, 224)
+candidate 768 1024 light {"navBottom":915,"navTop":847,"bannerTop":915,"bannerBottom":1024,"bannerHeight":109,"overlap":0,"buttonStyles":[{"height":44,"bg":"rgba(0, 0, 0, 0)","width":344},{"height":44,"bg":"rgba(0, 0, 0, 0)","width":344}],"ga":0}
+focus { outline: 'rgb(16, 16, 16) auto 1px', focus: true } rgb(23, 40, 61)
+candidate 768 1024 dark {"navBottom":915,"navTop":847,"bannerTop":915,"bannerBottom":1024,"bannerHeight":109,"overlap":0,"buttonStyles":[{"height":44,"bg":"rgba(0, 0, 0, 0)","width":344},{"height":44,"bg":"rgba(0, 0, 0, 0)","width":344}],"ga":0}
+focus { outline: 'rgb(16, 16, 16) auto 1px', focus: true } rgb(185, 203, 224)
+candidate 1440 900 light {"navBottom":791,"navTop":723,"bannerTop":791,"bannerBottom":900,"bannerHeight":109,"overlap":0,"buttonStyles":[{"height":44,"bg":"rgba(0, 0, 0, 0)","width":344},{"height":44,"bg":"rgba(0, 0, 0, 0)","width":344}],"ga":0}
+focus { outline: 'rgb(16, 16, 16) auto 1px', focus: true } rgb(23, 40, 61)
+candidate 1440 900 dark {"navBottom":791,"navTop":723,"bannerTop":791,"bannerBottom":900,"bannerHeight":109,"overlap":0,"buttonStyles":[{"height":44,"bg":"rgba(0, 0, 0, 0)","width":344},{"height":44,"bg":"rgba(0, 0, 0, 0)","width":344}],"ga":0}
+focus { outline: 'rgb(16, 16, 16) auto 1px', focus: true } rgb(185, 203, 224)
+candidate 360 400 light {"navBottom":251,"navTop":183,"bannerTop":251,"bannerBottom":400,"bannerHeight":149,"overlap":0,"buttonStyles":[{"height":44,"bg":"rgba(0, 0, 0, 0)","width":164},{"height":44,"bg":"rgba(0, 0, 0, 0)","width":164}],"ga":0}
+focus { outline: 'rgb(16, 16, 16) auto 1px', focus: true } rgb(23, 40, 61)
+candidate 360 400 dark {"navBottom":251,"navTop":183,"bannerTop":251,"bannerBottom":400,"bannerHeight":149,"overlap":0,"buttonStyles":[{"height":44,"bg":"rgba(0, 0, 0, 0)","width":164},{"height":44,"bg":"rgba(0, 0, 0, 0)","width":164}],"ga":0}
+focus { outline: 'rgb(16, 16, 16) auto 1px', focus: true } rgb(185, 203, 224)
+candidate 320 240 light {"navBottom":192,"navTop":124,"bannerTop":192,"bannerBottom":240,"bannerHeight":48,"overlap":0,"buttonStyles":[{"height":44,"bg":"rgba(0, 0, 0, 0)","width":144},{"height":44,"bg":"rgba(0, 0, 0, 0)","width":144}],"ga":0}
+focus { outline: 'rgb(16, 16, 16) auto 1px', focus: true } rgb(23, 40, 61)
+candidate 320 240 dark {"navBottom":192,"navTop":124,"bannerTop":192,"bannerBottom":240,"bannerHeight":48,"overlap":0,"buttonStyles":[{"height":44,"bg":"rgba(0, 0, 0, 0)","width":144},{"height":44,"bg":"rgba(0, 0, 0, 0)","width":144}],"ga":0}
+focus { outline: 'rgb(16, 16, 16) auto 1px', focus: true } rgb(185, 203, 224)
+candidate 720 360 light {"navBottom":251,"navTop":183,"bannerTop":251,"bannerBottom":360,"bannerHeight":109,"overlap":0,"buttonStyles":[{"height":44,"bg":"rgba(0, 0, 0, 0)","width":344},{"height":44,"bg":"rgba(0, 0, 0, 0)","width":344}],"ga":0}
+focus { outline: 'rgb(16, 16, 16) auto 1px', focus: true } rgb(23, 40, 61)
+candidate 720 360 dark {"navBottom":251,"navTop":183,"bannerTop":251,"bannerBottom":360,"bannerHeight":109,"overlap":0,"buttonStyles":[{"height":44,"bg":"rgba(0, 0, 0, 0)","width":344},{"height":44,"bg":"rgba(0, 0, 0, 0)","width":344}],"ga":0}
+focus { outline: 'rgb(16, 16, 16) auto 1px', focus: true } rgb(185, 203, 224)
+PASS: A/B geometry, explicit keyboard rejection, touch/click acceptance including short viewport, login and cart, no analytics before choice.

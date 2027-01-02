@@ -15,6 +15,7 @@ export function CookieBanner() {
   const colors = Colors[useColorScheme() ?? "light"];
   const styles = createStyles(colors);
   const [visible, setVisible] = useState(false);
+  const [focused, setFocused] = useState<"policy" | "accepted" | "rejected" | null>(null);
 
   useEffect(() => {
     if (Platform.OS !== "web") return;
@@ -34,23 +35,43 @@ export function CookieBanner() {
   };
 
   return (
-    <View style={styles.banner} role="dialog" aria-label="Cookies de estadísticas">
+    <View style={styles.banner} role="region" aria-label="Cookies de estadísticas">
       <Text style={styles.text}>
-        Usamos cookies de estadísticas (Google Analytics) para saber qué productos y tiendas se
-        visitan. Solo se activan si aceptas.
+        Google Analytics nos ayuda a saber qué productos y tiendas se visitan. Sus cookies solo se
+        activan si aceptas.
       </Text>
       <Pressable
         accessibilityRole="link"
+        onFocus={() => setFocused("policy")}
+        onBlur={() => setFocused(null)}
         onPress={() => void Linking.openURL(publicStoreUrl("/cookies"))}
       >
-        <Text style={styles.link}>Política de cookies</Text>
+        <Text style={[styles.link, focused === "policy" && styles.focusedLink]}>
+          Política de cookies
+        </Text>
       </Pressable>
       <View style={styles.actions}>
-        <Pressable style={styles.accept} onPress={() => choose("accepted")}>
-          <Text style={styles.acceptText}>Aceptar</Text>
+        <Pressable
+          accessibilityRole="button"
+          style={[styles.choice, focused === "accepted" && styles.focusedChoice]}
+          onFocus={() => setFocused("accepted")}
+          onBlur={() => setFocused(null)}
+          onPress={() => choose("accepted")}
+        >
+          <Text style={[styles.choiceText, focused === "accepted" && styles.focusedChoiceText]}>
+            Aceptar
+          </Text>
         </Pressable>
-        <Pressable style={styles.reject} onPress={() => choose("rejected")}>
-          <Text style={styles.rejectText}>Rechazar</Text>
+        <Pressable
+          accessibilityRole="button"
+          style={[styles.choice, focused === "rejected" && styles.focusedChoice]}
+          onFocus={() => setFocused("rejected")}
+          onBlur={() => setFocused(null)}
+          onPress={() => choose("rejected")}
+        >
+          <Text style={[styles.choiceText, focused === "rejected" && styles.focusedChoiceText]}>
+            Rechazar
+          </Text>
         </Pressable>
       </View>
     </View>
@@ -60,44 +81,42 @@ export function CookieBanner() {
 const createStyles = (colors: (typeof Colors)[keyof typeof Colors]) =>
   StyleSheet.create({
     banner: {
-      position: "fixed" as "absolute",
-      left: 16,
-      right: 16,
-      bottom: 16,
-      zIndex: 60,
-      // `left`/`right` already size the banner to the screen; a width of 100% on top of the
-      // 16 px offsets pushed it past the right edge on phones. Auto margins centre it on desktop.
+      // The root Stack flexes above this banner. Keep it in the layout so neither
+      // navigation nor the bottom of a form is covered by a fixed overlay.
+      alignSelf: "center",
+      width: "100%",
       maxWidth: 720,
-      marginLeft: "auto" as unknown as number,
-      marginRight: "auto" as unknown as number,
-      padding: 16,
-      gap: 10,
+      flexShrink: 0,
+      // On a short viewport or large text, the banner itself can scroll.
+      maxHeight: "min(42vh, max(48px, calc(100vh - 192px)))" as unknown as number,
+      overflow: "auto" as "scroll",
+      paddingHorizontal: 12,
+      paddingTop: 8,
+      paddingBottom: "max(8px, env(safe-area-inset-bottom))" as unknown as number,
+      gap: 6,
       backgroundColor: colors.cardBackground,
-      borderColor: colors.border,
-      borderWidth: StyleSheet.hairlineWidth,
-      borderRadius: 14,
-      shadowColor: "#000",
-      shadowOpacity: 0.18,
-      shadowRadius: 16,
-      shadowOffset: { width: 0, height: 8 },
-      elevation: 8,
+      borderTopColor: colors.border,
+      borderTopWidth: StyleSheet.hairlineWidth,
     },
-    text: { color: colors.text, fontSize: 14, lineHeight: 21 },
+    text: { color: colors.text, fontSize: 14, lineHeight: 20 },
     link: { color: colors.tint, fontSize: 14, textDecorationLine: "underline" },
-    actions: { flexDirection: "row", gap: 10, flexWrap: "wrap" },
-    accept: {
-      backgroundColor: colors.tint,
-      paddingHorizontal: 18,
-      paddingVertical: 10,
+    actions: { flexDirection: "row", gap: 8, flexWrap: "wrap" },
+    choice: {
+      flexGrow: 1,
+      flexBasis: 0,
+      minWidth: 112,
+      minHeight: 44,
+      borderColor: colors.tint,
+      borderWidth: 1,
+      paddingHorizontal: 12,
+      paddingVertical: 8,
+      justifyContent: "center",
+      alignItems: "center",
       borderRadius: 999,
     },
-    acceptText: { color: colors.onTint, fontSize: 14, fontWeight: "700" },
-    reject: {
-      borderColor: colors.border,
-      borderWidth: StyleSheet.hairlineWidth,
-      paddingHorizontal: 18,
-      paddingVertical: 10,
-      borderRadius: 999,
-    },
-    rejectText: { color: colors.text, fontSize: 14, fontWeight: "600" },
+    choiceText: { color: colors.tint, fontSize: 14, fontWeight: "700" },
+    // Explicit, symmetric focus on both choices and the policy in either theme.
+    focusedChoice: { backgroundColor: colors.tint },
+    focusedChoiceText: { color: colors.onTint },
+    focusedLink: { color: colors.onTint, backgroundColor: colors.tint },
   });
