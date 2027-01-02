@@ -29,3 +29,11 @@ Dot cloud: x86_64, Java available, no /dev/kvm, no installed Android SDK, emulat
 ### Initial preflight result
 
 Exact commit `50016fa3f72553cd524141f19b26e74668fe4e3c`, [run 53267650913](https://github.com/ErnestoArtime/monorepo-agestyles/actions/runs/53267650913): SDK download/archive checksum and fresh AVD creation succeeded. The runtime gate rejected a dedicated-UID exec before emulator startup: permission denied for the SDK emulator binary (exit 126). No app was installed, no screenshot or measurement artifact exists. The follow-up grants read/execute access only to the newly downloaded public SDK, checks exact executability from the restricted UID before startup, and keeps HOME private. No change to the runtime firewall or network gate. Retest the lightweight preflight only.
+
+### Preflight corrected and next bounded step
+
+Exact `dacbfc19c9f6294521d6f7cde93e090a5a0b62f7`, [run 53267858302](https://github.com/ErnestoArtime/monorepo-agestyles/actions/runs/53267858302): complete success; KVM usable, SDK/UID startup, Android 36 services, dedicated UID IPv4/IPv6 denial, airplane/Wi-Fi/data/routes and loopback ADB reverse sentinel verified. Artifact 18453566338 is the no-app control, not a product result. The normal monorepo checks at this head failed inherited AG326 lint; do not label this source CI green.
+
+The next runner builds **one current Buyer APK only**, after preflight and after coordination with the web pilot. The native configuration and lockfile at baseline `4737eb9c6061fededfa200db65be4f7684453556` are byte-identical to the preflight fix snapshot; actual A/B measurements still await a second matched build. This step creates a disposable x86_64 binary on the same guarded runner, does not save it as artifact, and uses a private fake HTTP fixture (48 cards, two pages, 12 generated 400px PNGs and original AG116 cart). Product/checkout interaction results only establish synthetic behavior. A separate fake checkout process reuses the exact AG116 fixture on fresh app data, records sequence outcome; no real order, payment, data or endpoint. No Negocio binary or authenticated screen result yet. 
+
+Local before activation: five pure metric parser tests and two fixture tests (real loopback pages/media and explicit write denial), Python AST, YAML and embedded Bash syntax validated. Pending actual build and native runner tests.

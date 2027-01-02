@@ -40,8 +40,8 @@ sudo setfacl -m "u:ag330:rw" /dev/kvm
 sudo -u ag330 test -r /dev/kvm
 sudo -u ag330 test -w /dev/kvm
 sudo -u ag330 env HOME="$AG330_ROOT/home" "$ANDROID_HOME/emulator/emulator" -accel-check
-sudo iptables --wait -I OUTPUT 1 -m owner --uid-owner "$uid" ! -o lo -j REJECT
-sudo ip6tables --wait -I OUTPUT 1 -m owner --uid-owner "$uid" ! -o lo -j REJECT
+sudo iptables --wait -C OUTPUT -m owner --uid-owner "$uid" ! -o lo -j REJECT 2>/dev/null || sudo iptables --wait -I OUTPUT 1 -m owner --uid-owner "$uid" ! -o lo -j REJECT
+sudo ip6tables --wait -C OUTPUT -m owner --uid-owner "$uid" ! -o lo -j REJECT 2>/dev/null || sudo ip6tables --wait -I OUTPUT 1 -m owner --uid-owner "$uid" ! -o lo -j REJECT
 cd "$AG330_ROOT"
 # Start ADB server under the restricted UID, including private loopback forwarding.
 sudo -u ag330 env HOME="$AG330_ROOT/home" "$ANDROID_HOME/platform-tools/adb" start-server

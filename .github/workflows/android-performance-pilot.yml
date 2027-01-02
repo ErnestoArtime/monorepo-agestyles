@@ -1,11 +1,18 @@
 name: Android performance pilot (isolated)
-run-name: AG-330 Android KVM preflight and lab
+run-name: AG-330 isolated buyer native pilot
 on:
   push:
     branches: [main]
     paths:
       - .github/workflows/android-performance-pilot.yml
   workflow_dispatch:
+    inputs:
+      mode:
+        description: "Preflight only or synthetic buyer build"
+        required: true
+        type: choice
+        default: preflight
+        options: [preflight, buyer]
 
 permissions:
   contents: read
@@ -16,7 +23,7 @@ concurrency:
 jobs:
   preflight:
     runs-on: ubuntu-24.04
-    timeout-minutes: 22
+    timeout-minutes: 75
     steps:
       - uses: actions/checkout@v4
         with:
@@ -81,11 +88,102 @@ jobs:
             echo "isolation=verified"
             echo "loopback=verified"
           } > "$AG330_ROOT/evidence/preflight.txt"
+      - name: Validate synthetic fixture and metric parsers before building
+        if: github.event_name == 'push' || inputs.mode == 'buyer'
+        run: python3 -m unittest discover -s tools/performance/android-pilot -p 'test_*.py'
+      - name: Stop control AVD before compilation, keep UID firewall
+        if: github.event_name == 'push' || inputs.mode == 'buyer'
+        run: |
+          set -euo pipefail
+          source tools/performance/android-pilot/preflight.sh
+          isolated
+          adb emu kill
+          sleep 3
+          sudo pkill -TERM -u ag330 || true
+          sleep 2
+          sudo pkill -KILL -u ag330 || true
+          for i in {1..15}; do
+            if ! sudo pgrep -u ag330 >/dev/null; then exit 0; fi
+            sleep 1
+          done
+          echo 'Emulator UID still running; refusing heavy build' >&2
+          exit 1
+      - uses: pnpm/action-setup@v4
+        if: github.event_name == 'push' || inputs.mode == 'buyer'
+        with:
+          version: 10.34.9
+      - uses: actions/setup-node@v4
+        if: github.event_name == 'push' || inputs.mode == 'buyer'
+        with:
+          node-version-file: .node-version
+      - uses: actions/setup-java@v4
+        if: github.event_name == 'push' || inputs.mode == 'buyer'
+        with:
+          distribution: temurin
+          java-version: "17"
+      - name: Build only the disposable buyer APK, no production material
+        if: github.event_name == 'push' || inputs.mode == 'buyer'
+        timeout-minutes: 48
+        run: bash tools/performance/android-pilot/build-buyer.sh
+      - name: Re-establish AVD isolation after compilation
+        if: github.event_name == 'push' || inputs.mode == 'buyer'
+        run: bash tools/performance/android-pilot/preflight.sh
+      - name: Measure startup memory and scrolling, verify synthetic checkout
+        if: github.event_name == 'push' || inputs.mode == 'buyer'
+        timeout-minutes: 18
+        run: |
+          set -euo pipefail
+          source tools/performance/android-pilot/preflight.sh
+          isolated
+          python3 - <<'PY'
+          import hashlib,json,os
+          from pathlib import Path
+          root=Path(os.environ["AG330_ROOT"])
+          info=json.loads((root/"evidence"/"buyer-build.json").read_text())
+          assert info["source_sha"]==os.environ["GITHUB_SHA"]
+          assert hashlib.sha256((root/"buyer-lab.apk").read_bytes()).hexdigest()==info["apk_sha256"]
+          PY
+          adb install --no-incremental "$AG330_ROOT/buyer-lab.apk"
+          adb reverse tcp:19081 tcp:19081
+          isolated
+          python3 -u tools/performance/android-pilot/buyer_fixture.py > "$AG330_ROOT/buyer-fixture.log" 2>&1 &
+          fixture=$!
+          cleanup_fixture() {
+            kill "$fixture" 2>/dev/null || true
+            adb reverse --remove tcp:19081 || true
+          }
+          trap cleanup_fixture EXIT
+          for i in {1..20}; do curl -fsS http://127.0.0.1:19081/health >/dev/null && break; sleep 1; done
+          curl -fsS http://127.0.0.1:19081/health | grep -F synthetic-android-cu
+          isolated
+          measure=0
+          python3 -u tools/performance/android-pilot/measure-buyer.py || measure=$?
+          # Fresh isolated state and the established AG116 fixture for checkout.
+          isolated
+          adb shell am force-stop com.eavlabs.agestyles.buyerlab
+          adb shell pm clear com.eavlabs.agestyles.buyerlab | grep -Fx Success
+          kill "$fixture"
+          wait "$fixture" || true
+          python3 -u tools/qa/ag116/checkout.py > "$AG330_ROOT/checkout-fixture.log" 2>&1 &
+          fixture=$!
+          for i in {1..20}; do curl -fsS http://127.0.0.1:19081/health >/dev/null && break; sleep 1; done
+          curl -fsS http://127.0.0.1:19081/health | grep -F synthetic-android-cu
+          isolated
+          mkdir "$AG330_ROOT/checkout-run"
+          checkout=0
+          (cd "$AG330_ROOT/checkout-run" && python3 -u "$GITHUB_WORKSPACE/tools/qa/ag116/verify.py" checkout) || checkout=$?
+          mkdir "$AG330_ROOT/evidence/checkout"
+          # Only synthetic PNG, never UI XML, logs or APK.
+          find "$AG330_ROOT/checkout-run/capturas" -maxdepth 1 -type f -name '*.png' -exec cp {} "$AG330_ROOT/evidence/checkout/" \; || true
+          printf 'measure_exit=%s\ncheckout_exit=%s\n' "$measure" "$checkout" > "$AG330_ROOT/evidence/outcome.txt"
+          isolated
+          test "$measure" = 0
+          test "$checkout" = 0
       - name: Upload sanitized evidence only
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: ag330-android-preflight
+          name: ag330-android-evidence
           path: ${{ env.AG330_ROOT }}/evidence/
           if-no-files-found: warn
           retention-days: 3
