@@ -1,0 +1,319 @@
+import { createRequire } from "node:module";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { resolve, join } from "node:path";
+import { cpus, totalmem, platform, release } from "node:os";
+import { performance } from "node:perf_hooks";
+import { pathToFileURL } from "node:url";
+
+export function localOrigin(value) {
+  const url = new URL(value);
+  if (
+    url.protocol !== "http:" ||
+    !["localhost", "127.0.0.1", "[::1]"].includes(url.hostname) ||
+    url.username ||
+    url.password ||
+    url.pathname !== "/" ||
+    url.search ||
+    url.hash
+  ) {
+    throw new Error("Only explicit HTTP loopback origins are allowed");
+  }
+  return url.origin;
+}
+
+export function validateConfig(config) {
+  if (config.synthetic !== true || !/^[0-9a-f]{40}$/.test(config.sha)) {
+    throw new Error("Synthetic data and full checkout SHA are required");
+  }
+  if (!config.fixtureRevision || typeof config.fixtureRevision !== "string") {
+    throw new Error("Record the fixture revision");
+  }
+  if (
+    !Number.isInteger(config.repeats) ||
+    config.repeats < 1 ||
+    config.repeats > 30
+  ) {
+    throw new Error("repeats must be 1..30");
+  }
+  const origins = new Set((config.allowedOrigins ?? []).map(localOrigin));
+  if (!Array.isArray(config.scenarios) || !config.scenarios.length) {
+    throw new Error("At least one explicit scenario is required");
+  }
+  const ids = new Set();
+  for (const scenario of config.scenarios) {
+    if (!/^[a-z0-9-]+$/.test(scenario.id) || ids.has(scenario.id)) {
+      throw new Error("Invalid or duplicate scenario id");
+    }
+    ids.add(scenario.id);
+    if (!["tienda", "negocio"].includes(scenario.app))
+      throw new Error("Unknown app");
+    if (!/^\/(?!\/)/.test(scenario.path) || !scenario.readyText?.trim()) {
+      throw new Error("A local path and nonempty readyText are required");
+    }
+    const origin = localOrigin(scenario.origin);
+    if (new URL(scenario.path, origin).origin !== origin)
+      throw new Error("Nonlocal route");
+    origins.add(origin);
+  }
+  return origins;
+}
+
+export function summarize(values) {
+  if (!values.length || values.some((v) => !Number.isFinite(v))) return null;
+  const sorted = [...values].sort((a, b) => a - b);
+  return {
+    count: sorted.length,
+    p50: sorted[Math.floor((sorted.length - 1) / 2)],
+    p95: sorted[Math.ceil(sorted.length * 0.95) - 1],
+    min: sorted[0],
+    max: sorted.at(-1),
+  };
+}
+
+export const profiles = [
+  { width: 360, height: 800, touch: true },
+  { width: 768, height: 1024, touch: true },
+  { width: 1440, height: 900, touch: false },
+];
+
+async function navigation(page, cdp, scenario, dir, label, capture) {
+  const requested = new URL(scenario.path, scenario.origin);
+  const start = performance.now();
+  let transferred = 0;
+  let requests = 0;
+  const onRequest = () => {
+    requests++;
+  };
+  const onFinished = (event) => {
+    transferred += event.encodedDataLength;
+  };
+  cdp.on("Network.requestWillBeSent", onRequest);
+  cdp.on("Network.loadingFinished", onFinished);
+  try {
+    const response = await page.goto(requested.href, {
+      waitUntil: "domcontentloaded",
+    });
+    if (!response?.ok()) throw new Error("Navigation failed");
+    await page.getByText(scenario.readyText, { exact: true }).first().waitFor({
+      state: "visible",
+      timeout: 30000,
+    });
+    const readyMs = performance.now() - start;
+    const final = new URL(page.url());
+    if (
+      final.origin !== requested.origin ||
+      final.pathname !== requested.pathname
+    ) {
+      throw new Error("Unexpected route: possible auth redirect or fallback");
+    }
+    const browser = await page.evaluate(() => {
+      const navigation = performance.getEntriesByType("navigation")[0];
+      return {
+        domContentLoadedMs: navigation?.domContentLoadedEventEnd || null,
+        responseStartMs: navigation?.responseStart ?? null,
+        viewportOverflowPx: Math.max(
+          0,
+          document.documentElement.scrollWidth - innerWidth,
+        ),
+        lcpObservedMs: globalThis.__agestylesLcp ?? null,
+      };
+    });
+    const metric = (await cdp.send("Performance.getMetrics")).metrics;
+    const heapBytes =
+      metric.find((item) => item.name === "JSHeapUsedSize")?.value ?? null;
+    // Snapshot taken immediately after the expected visible UI, not after an arbitrary sleep.
+    const row = {
+      readyMs,
+      transferredBytesToReady: transferred,
+      requestsToReady: requests,
+      heapBytes,
+      ...browser,
+    };
+    if (capture) await page.screenshot({ path: join(dir, label + ".png") });
+    return row;
+  } finally {
+    cdp.off("Network.requestWillBeSent", onRequest);
+    cdp.off("Network.loadingFinished", onFinished);
+  }
+}
+
+export async function run(config, output, chromium) {
+  const origins = validateConfig(config);
+  await mkdir(output, { recursive: true });
+  const browser = await chromium.launch({
+    headless: true,
+    ...(process.env.AG_CHROMIUM_PATH
+      ? { executablePath: process.env.AG_CHROMIUM_PATH }
+      : {}),
+  });
+  const report = {
+    schema: 1,
+    sha: config.sha,
+    fixtureRevision: config.fixtureRevision,
+    synthetic: true,
+    browser: browser.version(),
+    node: process.version,
+    os: {
+      platform: platform(),
+      release: release(),
+      cpu: cpus()[0]?.model,
+      cores: cpus().length,
+      memoryBytes: totalmem(),
+    },
+    startedAt: new Date().toISOString(),
+    cachePolicy:
+      "Playwright routing disables HTTP cache; warm means same browser context, not warm HTTP cache",
+    repeats: config.repeats,
+    samples: [],
+    errors: [],
+  };
+  try {
+    for (const scenario of config.scenarios) {
+      for (const profile of profiles) {
+        for (const colorScheme of ["light", "dark"]) {
+          for (let attempt = 0; attempt < config.repeats; attempt++) {
+            const label = [
+              scenario.id,
+              profile.width,
+              colorScheme,
+              attempt + 1,
+            ].join("-");
+            const context = await browser.newContext({
+              viewport: { width: profile.width, height: profile.height },
+              hasTouch: profile.touch,
+              deviceScaleFactor: 1,
+              colorScheme,
+              reducedMotion: "no-preference",
+              serviceWorkers: "block",
+              ...(scenario.storageState
+                ? { storageState: scenario.storageState }
+                : {}),
+            });
+            try {
+              const blocked = [];
+              await context.route("**/*", async (route) => {
+                const url = new URL(route.request().url());
+                if (
+                  origins.has(url.origin) ||
+                  ["data:", "blob:"].includes(url.protocol)
+                ) {
+                  await route.continue();
+                } else {
+                  blocked.push(url.origin);
+                  await route.abort();
+                }
+              });
+              if (typeof context.routeWebSocket === "function") {
+                await context.routeWebSocket("**/*", (route) => {
+                  const url = new URL(route.url());
+                  blocked.push(url.origin);
+                  route.close();
+                });
+              }
+              await context.addInitScript(() => {
+                try {
+                  new PerformanceObserver((list) => {
+                    for (const entry of list.getEntries())
+                      globalThis.__agestylesLcp = entry.startTime;
+                  }).observe({
+                    type: "largest-contentful-paint",
+                    buffered: true,
+                  });
+                } catch {
+                  /* unsupported browser: report null */
+                }
+              });
+              if (attempt === 0)
+                await context.tracing.start({
+                  screenshots: true,
+                  snapshots: true,
+                });
+              const page = await context.newPage();
+              const errors = [];
+              page.on("pageerror", (error) => errors.push(error.name));
+              const cdp = await context.newCDPSession(page);
+              await cdp.send("Network.enable");
+              await cdp.send("Performance.enable");
+              for (const mode of ["cold-context", "warm-context"]) {
+                const sample = await navigation(
+                  page,
+                  cdp,
+                  scenario,
+                  output,
+                  label + "-" + mode,
+                  attempt === 0,
+                );
+                report.samples.push({
+                  scenario: scenario.id,
+                  app: scenario.app,
+                  viewport: profile.width,
+                  colorScheme,
+                  mode,
+                  attempt: attempt + 1,
+                  ...sample,
+                });
+              }
+              if (blocked.length || errors.length)
+                throw new Error(
+                  "Blocked external request or uncaught page error",
+                );
+            } catch (error) {
+              report.errors.push({
+                label,
+                error: error.name,
+                code: "scenario-failed",
+              });
+            } finally {
+              if (attempt === 0)
+                await context.tracing
+                  .stop({ path: join(output, label + ".zip") })
+                  .catch(() => {
+                    report.errors.push({ label, code: "trace-failed" });
+                  });
+              await context.close();
+            }
+          }
+        }
+      }
+    }
+  } finally {
+    await browser.close();
+    report.finishedAt = new Date().toISOString();
+    report.summary = [];
+    const groups = Map.groupBy(report.samples, (row) =>
+      [row.scenario, row.viewport, row.colorScheme, row.mode].join("/"),
+    );
+    for (const [group, rows] of groups) {
+      report.summary.push({
+        group,
+        readyMs: summarize(rows.map((row) => row.readyMs)),
+        transferredBytesToReady: summarize(
+          rows.map((row) => row.transferredBytesToReady),
+        ),
+        heapBytes: summarize(rows.map((row) => row.heapBytes)),
+      });
+    }
+    report.ok = report.errors.length === 0;
+    await writeFile(
+      join(output, "report.json"),
+      JSON.stringify(report, null, 2) + "\n",
+    );
+  }
+  return report;
+}
+
+if (
+  process.argv[1] &&
+  import.meta.url === pathToFileURL(resolve(process.argv[1])).href
+) {
+  const [configPath, output] = process.argv.slice(2);
+  if (!configPath || !output)
+    throw new Error("Usage: node web-browser.mjs config.json output-dir");
+  const require = createRequire(import.meta.url);
+  const { chromium } = require(
+    process.env.AG_PLAYWRIGHT_MODULE || "playwright",
+  );
+  const config = JSON.parse(await readFile(configPath, "utf8"));
+  const report = await run(config, resolve(output), chromium);
+  if (!report.ok) process.exitCode = 1;
+}
