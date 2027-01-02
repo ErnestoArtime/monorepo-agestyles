@@ -2,8 +2,10 @@ import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 import { readFile, mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
+import { performance } from "node:perf_hooks";
 import { run } from "./web-browser.mjs";
 
+process.umask(0o077);
 const root = process.env.AG315_WORK;
 const key = process.env.EXPO_PUBLIC_MEDUSA_PUBLISHABLE_API_KEY;
 const password = process.env.AGESTYLES_LAB_SEEDED_PASSWORD;
@@ -77,28 +79,39 @@ async function restrict(context) {
   return blocked;
 }
 
+const visibleText = (page, value) =>
+  page.getByText(value, { exact: true }).filter({ visible: true }).first();
+
 async function waitForSeller(page) {
-  // If this seed has just one membership the app selects it automatically.
+  // One membership can open automatically; if there is a selector, choose the actual seed
+  // seller once and then wait for its authenticated dashboard, not merely a hidden selector.
+  let selected = false;
   const deadline = Date.now() + 45000;
   while (Date.now() < deadline) {
-    const chooseStore = page
-      .getByText("Elige una tienda", { exact: true })
-      .first();
-    if (await chooseStore.isVisible()) {
-      await page.getByText("Sole Society", { exact: true }).first().click();
-      await chooseStore.waitFor({ state: "hidden", timeout: 30000 });
-      return;
-    }
     if (
-      await page.getByText("Productos", { exact: true }).first().isVisible()
+      !selected &&
+      (await visibleText(page, "Elige una tienda").isVisible())
     ) {
-      return;
+      await visibleText(page, "Sole Society").click({ timeout: 10000 });
+      selected = true;
+    }
+    if (await visibleText(page, "Productos").isVisible()) {
+      return selected ? "selected" : "automatic";
     }
     await new Promise((resolve) => setTimeout(resolve, 200));
   }
   throw new Error("Synthetic seller session did not initialize");
 }
 
+const responsePaths = new Set([
+  "/negocio/auth/member/emailpass",
+  "/negocio/vendor/sellers",
+  "/negocio/vendor/sellers/select",
+  "/negocio/vendor/members/me",
+  "/negocio/vendor/products",
+  "/admin-app/auth/user/emailpass",
+  "/auth/customer/emailpass",
+]);
 const results = join(root, "results");
 await mkdir(results, { recursive: true });
 const browser = await chromium.launch({ headless: true });
@@ -106,6 +119,62 @@ let buyerTitle;
 let sellerTitle;
 let stage = "buyer-home";
 const statePath = join(root, "seller-state.json");
+const timeline = [];
+const responses = [];
+let sellerMode = null;
+let loginPath = null;
+async function step(name, work) {
+  stage = name;
+  const started = performance.now();
+  let ok = false;
+  try {
+    const value = await work();
+    ok = true;
+    return value;
+  } finally {
+    timeline.push({ stage: name, ok, durationMs: performance.now() - started });
+  }
+}
+function recordResponse(url, method, status) {
+  // Never retain headers, credentials, query, request/response bodies or unrecognized paths.
+  const target = new URL(url);
+  if (
+    allowedOrigins.includes(target.origin) &&
+    responsePaths.has(target.pathname)
+  ) {
+    responses.push({
+      origin: target.origin,
+      path: target.pathname,
+      method,
+      status,
+      stage,
+    });
+  }
+}
+async function saveDiagnostic(ok, error = null) {
+  const payload = {
+    sha,
+    synthetic: true,
+    ok,
+    stage,
+    error,
+    timeline,
+    responses,
+    sellerMode,
+    loginPath,
+  };
+  await writeFile(
+    join(results, "setup-diagnostic.json"),
+    JSON.stringify(payload, null, 2) + "\n",
+  );
+  if (!ok) {
+    await writeFile(
+      join(results, "setup-failure.json"),
+      JSON.stringify({ sha, stage, error, synthetic: true }) + "\n",
+    );
+  }
+}
+
 try {
   const buyerContext = await browser.newContext({
     viewport: { width: 360, height: 800 },
@@ -115,16 +184,19 @@ try {
   try {
     const blocked = await restrict(buyerContext);
     const page = await buyerContext.newPage();
-    const response = await page.goto(tienda, { waitUntil: "domcontentloaded" });
-    assert(response?.ok());
-    buyerTitle = await titleVisible(page);
-    assert.equal(new URL(page.url()).pathname, "/");
-    assert.equal(blocked.length, 0, "Buyer requested external origins");
+    await step("buyer-home", async () => {
+      const response = await page.goto(tienda, {
+        waitUntil: "domcontentloaded",
+      });
+      assert(response?.ok());
+      buyerTitle = await titleVisible(page);
+      assert.equal(new URL(page.url()).pathname, "/");
+      assert.equal(blocked.length, 0, "Buyer requested external origins");
+    });
   } finally {
     await buyerContext.close();
   }
 
-  stage = "seller-login";
   const businessContext = await browser.newContext({
     viewport: { width: 360, height: 800 },
     colorScheme: "light",
@@ -133,30 +205,82 @@ try {
   try {
     const blocked = await restrict(businessContext);
     const page = await businessContext.newPage();
-    await page.goto(negocio, { waitUntil: "domcontentloaded" });
-    await page
-      .getByLabel("Correo del equipo", { exact: true })
-      .fill("seller@mercur.dev");
-    await page.getByLabel("Contraseña", { exact: true }).fill(password);
-    await page.getByRole("button", { name: "Continuar", exact: true }).click();
-    await waitForSeller(page);
-    stage = "seller-products";
-    const response = await page.goto(negocio + "/products", {
-      waitUntil: "domcontentloaded",
+    page.on("response", (response) => {
+      recordResponse(
+        response.url(),
+        response.request().method(),
+        response.status(),
+      );
     });
-    assert(response?.ok());
-    sellerTitle = await titleVisible(page);
-    assert.equal(new URL(page.url()).pathname, "/products");
-    assert.equal(blocked.length, 0, "Seller requested external origins");
-    await businessContext.storageState({ path: statePath });
+    page.on("requestfailed", (request) =>
+      recordResponse(request.url(), request.method(), null),
+    );
+
+    await step("seller-entry-route", async () => {
+      // AG-202 gives login its own path: / also resolves the first tab.
+      const response = await page.goto(negocio + "/entrada", {
+        waitUntil: "domcontentloaded",
+      });
+      assert(response?.ok());
+      const actual = new URL(page.url());
+      loginPath =
+        actual.origin === negocio && ["/entrada", "/"].includes(actual.pathname)
+          ? actual.pathname
+          : "unexpected";
+      assert.equal(loginPath, "/entrada", "Unexpected entry route");
+    });
+
+    // Capture only the clean, logged-out screen before filling either field. No trace during login.
+    await step("seller-entry-before-credentials", () =>
+      page.screenshot({
+        path: join(results, "seller-entry-before-credentials.png"),
+      }),
+    );
+    const email = page
+      .getByLabel("Correo del equipo", { exact: true })
+      .filter({ visible: true })
+      .first();
+    const secret = page
+      .getByLabel("Contraseña", { exact: true })
+      .filter({ visible: true })
+      .first();
+    const submit = page
+      .getByRole("button", { name: "Continuar", exact: true })
+      .filter({ visible: true })
+      .first();
+    await step("seller-email-visible", () =>
+      email.waitFor({ state: "visible", timeout: 15000 }),
+    );
+    await step("seller-password-visible", () =>
+      secret.waitFor({ state: "visible", timeout: 15000 }),
+    );
+    await step("seller-submit-visible", () =>
+      submit.waitFor({ state: "visible", timeout: 15000 }),
+    );
+    await step("seller-fill-email", () => email.fill("seller@mercur.dev"));
+    await step("seller-fill-password", () => secret.fill(password));
+    await step("seller-submit", () => submit.click({ timeout: 15000 }));
+    sellerMode = await step("seller-membership-and-dashboard", () =>
+      waitForSeller(page),
+    );
+    await step("seller-products", async () => {
+      const response = await page.goto(negocio + "/products", {
+        waitUntil: "domcontentloaded",
+      });
+      assert(response?.ok());
+      sellerTitle = await titleVisible(page);
+      assert.equal(new URL(page.url()).pathname, "/products");
+      assert.equal(blocked.length, 0, "Seller requested external origins");
+    });
+    await step("seller-session-state", () =>
+      businessContext.storageState({ path: statePath }),
+    );
   } finally {
     await businessContext.close();
   }
+  await saveDiagnostic(true);
 } catch (error) {
-  await writeFile(
-    join(results, "setup-failure.json"),
-    JSON.stringify({ sha, stage, error: error.name, synthetic: true }) + "\n",
-  );
+  await saveDiagnostic(false, error.name);
   throw new Error(
     "Synthetic UI readiness failed at " + stage + "; no valid baseline",
   );
