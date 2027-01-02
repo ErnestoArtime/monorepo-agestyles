@@ -166,3 +166,42 @@ test("pickup modes isolate private directions from the public landmark", async (
   assert.throws(() => validatePickupMode({ ...exact, location: null }, "exact"), /mapa/);
   assert.throws(() => validatePickupMode(own, "exact"), /modalidad/);
 });
+
+test("delivery-only store quotes a private route but publishes only its zone and landmark", async (t) => {
+  const { quoteFromLocation } = await import("../src/lib/delivery-quote.ts");
+  process.env.JWT_SECRET = "prueba-origen-envios";
+  const origin = { lat: 23.136359, lng: -82.38797 };
+  const privateInfo = await parseInfoBody({
+    ...info,
+    address: { ...info.address, area: "Vedado · Plaza de la Revolución" },
+    fulfillment: { delivery: true, pickup: false },
+    location_public: false,
+    location: origin,
+    pickup_reference: "Cerca del parque",
+  });
+  const stored = storedStoreInfo("sel_ABC", privateInfo);
+  const scope = scopeWith([seller({ metadata: { agestyles_info: stored } })]);
+  const visible = (await readPublicInfo(scope, { sellerId: "sel_ABC" })).info;
+  assert.equal(visible.address.area, privateInfo.address.area);
+  assert.equal(visible.address.reference, privateInfo.pickup_reference);
+  assert.equal(visible.location, null);
+  const own = await fullStoreInfo("sel_ABC", stored);
+  const route = t.mock.method(globalThis, "fetch", async () => {
+    return Response.json({ routes: [{ km: 6.581, line: [origin] }] });
+  });
+  const loc = {
+    mode: "distance",
+    origin: own.location,
+    tariff: { distance: { by_route: true, base: 1, per_km: 0.5, max_km: 7 } },
+  };
+  const quote = await quoteFromLocation({
+    delivery: { by_location: { loc } },
+    locationId: "loc",
+    address: { metadata: { location: { lat: 23.1176342, lng: -82.4311878 } } },
+  });
+  const [url] = route.mock.calls[0].arguments;
+  assert.equal(Number(url.searchParams.get("alat")), origin.lat);
+  assert.equal(Number(url.searchParams.get("alon")), origin.lng);
+  assert.deepEqual(quote, { ok: true, amount: 4.3, detail: "6,6 km por carretera" });
+  assert.doesNotMatch(JSON.stringify({ visible, quote }), /23\.136|82\.387|Calle 26|private_place/);
+});

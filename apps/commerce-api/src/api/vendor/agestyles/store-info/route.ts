@@ -9,7 +9,13 @@ import { readSellerInfo, writeEditedInfo } from "../../../../lib/store-info";
 /** The store's own information, for its team. */
 export async function GET(req: CommissionRequest, res: MedusaResponse) {
   const actor = await resolveCommissionActor(req);
-  res.json({ info: await readSellerInfo(req.scope, actor.sellerId), can_edit: actor.isManager });
+  const info = await readSellerInfo(req.scope, actor.sellerId);
+  if (!actor.isManager && !info.location_public) {
+    info.location = null;
+    info.address = { ...info.address, line: null, reference: null };
+  }
+  res.setHeader("cache-control", "private, no-store");
+  res.json({ info, can_edit: actor.isManager });
 }
 
 /** Only the owner or the store's administration may change it. */

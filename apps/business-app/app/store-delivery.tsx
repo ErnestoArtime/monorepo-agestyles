@@ -12,7 +12,7 @@ import {
 import { AppSwitch } from "@agestyles/ui-native";
 import { Link, useFocusEffect } from "expo-router";
 import { useCallback, useEffect, useState } from "react";
-import { StyleSheet, Text, TextInput, View } from "react-native";
+import { Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import {
   DeliveryTariffEditor,
   draftToBody,
@@ -72,6 +72,7 @@ export default function StoreDeliveryScreen() {
   const [offered, setOffered] = useState(false);
   const [price, setPrice] = useState("");
   const [note, setNote] = useState("");
+  const [privateOrigin, setPrivateOrigin] = useState(false);
   const [pickup, setPickup] = useState(false);
   const [address, setAddress] = useState<StoreAddress>({
     area: "",
@@ -91,7 +92,7 @@ export default function StoreDeliveryScreen() {
   const [notice, setNotice] = useNotice();
 
   const unsaved = useUnsaved(
-    [offered, price, note, pickup, address, useOwn, tariff],
+    [offered, price, note, pickup, address, useOwn, tariff, privateOrigin],
     Boolean(home),
   );
   const { reset } = unsaved;
@@ -103,6 +104,7 @@ export default function StoreDeliveryScreen() {
       setOffered(delivery.offered);
       setNote(delivery.delivery_note ?? "");
       setPickup(delivery.pickup);
+      setPrivateOrigin(!delivery.pickup && !delivery.location_public && Boolean(delivery.location));
       setAddress({
         area: delivery.area ?? "",
         reference: delivery.reference ?? "",
@@ -166,22 +168,25 @@ export default function StoreDeliveryScreen() {
   const mode = home?.mode ?? "fixed";
   const fixed = mode === "fixed";
   const amount = Number(price.trim().replace(",", "."));
+  const deliveryOnly = !pickup && offered && privateOrigin;
   const problem =
-    !pickup && !offered
-      ? "Elige al menos una forma de entregar: recogida o domicilio."
-      : pickup && !address.area.trim()
-        ? "Indica el municipio o barrio."
-        : pickup &&
-            address.pickupMode === "exact" &&
-            !(address.line.trim() && address.lat && address.lng && address.reference.trim())
-          ? "Completa la calle, el número, la referencia y el pin."
-          : pickup && address.pickupMode === "approximate" && !address.publicReference.trim()
-            ? "Indica una referencia pública."
-            : pickup && address.pickupMode === "whatsapp" && !home?.has_whatsapp
-              ? "Añade un WhatsApp en Información de la tienda."
-              : fixed && offered && !/^\d{1,4}([.,]\d{1,2})?$/.test(price.trim())
-                ? "Escribe cuánto cobras por la entrega. Pon 0 si es gratis."
-                : "";
+    deliveryOnly && !(address.lat && address.lng && address.area.trim())
+      ? "Elige la zona y marca el punto privado de salida."
+      : !pickup && !offered
+        ? "Elige al menos una forma de entregar: recogida o domicilio."
+        : pickup && !address.area.trim()
+          ? "Indica el municipio o barrio."
+          : pickup &&
+              address.pickupMode === "exact" &&
+              !(address.line.trim() && address.lat && address.lng && address.reference.trim())
+            ? "Completa la calle, el número, la referencia y el pin."
+            : pickup && address.pickupMode === "approximate" && !address.publicReference.trim()
+              ? "Indica una referencia pública."
+              : pickup && address.pickupMode === "whatsapp" && !home?.has_whatsapp
+                ? "Añade un WhatsApp en Información de la tienda."
+                : fixed && offered && !/^\d{1,4}([.,]\d{1,2})?$/.test(price.trim())
+                  ? "Escribe cuánto cobras por la entrega. Pon 0 si es gratis."
+                  : "";
   const editable = Boolean(offered && data?.can_edit && data.settings.allow_store_prices);
 
   async function save() {
@@ -203,9 +208,15 @@ export default function StoreDeliveryScreen() {
           line: address.line,
           city: address.city,
           location: address.lat && address.lng ? { lat: address.lat, lng: address.lng } : null,
-          location_public: address.pickupMode === "exact",
-          pickup_mode: address.pickupMode,
-          pickup_reference: address.pickupMode === "approximate" ? address.publicReference : null,
+          ...(deliveryOnly ? { private_origin: true } : {}),
+          location_public: !deliveryOnly && address.pickupMode === "exact",
+          pickup_mode: deliveryOnly
+            ? address.publicReference.trim()
+              ? "approximate"
+              : "whatsapp"
+            : address.pickupMode,
+          pickup_reference:
+            deliveryOnly || address.pickupMode === "approximate" ? address.publicReference : null,
           delivery_note: note,
           ...(fixed && offered ? { price: amount } : {}),
         }),
@@ -260,7 +271,16 @@ export default function StoreDeliveryScreen() {
                 accessibilityLabel="Se puede recoger en mi tienda"
                 value={pickup}
                 disabled={!home.can_edit}
-                onValueChange={setPickup}
+                onValueChange={(next) => {
+                  if (next && privateOrigin)
+                    setAddress((prev) => ({
+                      ...prev,
+                      pickupMode: prev.publicReference.trim() ? "approximate" : "whatsapp",
+                    }));
+                  if (!next && address.pickupMode !== "exact" && address.lat && address.lng)
+                    setPrivateOrigin(true);
+                  setPickup(next);
+                }}
               />
             </View>
             {pickup && address.pickupMode === "whatsapp" && !home.has_whatsapp ? (
@@ -269,11 +289,30 @@ export default function StoreDeliveryScreen() {
               </Link>
             ) : null}
           </View>
-          {pickup ? (
+          {!pickup && offered && home.can_edit && (
+            <View style={styles.form}>
+              <Text style={styles.label}>Punto fijo privado para los envíos</Text>
+              <Text style={styles.hint}>
+                {privateOrigin
+                  ? "Solo se mostrarán la zona y la referencia pública que escribas. La calle y el punto de salida serán privados."
+                  : "Configura un origen privado para calcular los kilómetros sin mostrar el punto ni la calle al comprador."}
+              </Text>
+              {!privateOrigin && (
+                <Pressable accessibilityRole="button" onPress={() => setPrivateOrigin(true)}>
+                  <Text style={styles.link}>Configurar origen privado</Text>
+                </Pressable>
+              )}
+            </View>
+          )}
+          {pickup || deliveryOnly ? (
             <StoreAddressFields
-              value={address}
+              deliveryOnly={deliveryOnly}
+              value={deliveryOnly ? { ...address, pickupMode: "approximate" } : address}
               radiusKm={
-                offered && mode === "distance" && data
+                offered &&
+                mode === "distance" &&
+                data &&
+                !(editable && useOwn ? tariff.byRoute : data.settings.distance.by_route)
                   ? Number(
                       (editable && useOwn
                         ? tariff.max_km
@@ -347,7 +386,8 @@ export default function StoreDeliveryScreen() {
           <Section icon="info" title="Cómo se calcula en el marketplace">
             <View style={styles.form}>
               <Text style={styles.label}>La entrega se calcula {MODE_NAME[mode]}.</Text>
-              {mode === "distance" && !(pickup ? address.lat && address.lng : data.has_location) ? (
+              {mode === "distance" &&
+              !(pickup || deliveryOnly ? address.lat && address.lng : data.has_location) ? (
                 <Text accessibilityRole="alert" style={styles.warning}>
                   Tu tienda aún no tiene ubicación en el mapa, así que no se puede calcular la
                   distancia y los compradores no verán la entrega a domicilio.{" "}

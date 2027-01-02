@@ -7,6 +7,7 @@ import { useBusinessTheme } from "../hooks/use-business-theme";
 export type TariffDraft = {
   currency: "usd" | "cup";
   municipality_fees: Record<string, string>;
+  byRoute: boolean;
   base: string;
   per_km: string;
   max_km: string;
@@ -21,6 +22,7 @@ export function tariffToDraft(tariff?: Partial<DeliveryTariff> | null): TariffDr
     municipality_fees: Object.fromEntries(
       Object.entries(tariff?.municipality_fees ?? {}).map(([name, fee]) => [name, text(fee)]),
     ),
+    byRoute: tariff?.distance?.by_route ?? (!tariff?.distance?.per_km && !tariff?.distance?.base),
     base: text(tariff?.distance?.base),
     per_km: text(tariff?.distance?.per_km),
     max_km: text(tariff?.distance?.max_km),
@@ -32,7 +34,12 @@ export function draftToBody(draft: TariffDraft) {
   return {
     currency: draft.currency,
     municipality_fees: draft.municipality_fees,
-    distance: { base: draft.base || 0, per_km: draft.per_km || 0, max_km: draft.max_km || null },
+    distance: {
+      by_route: draft.byRoute,
+      base: draft.base || 0,
+      per_km: draft.per_km || 0,
+      max_km: draft.max_km || null,
+    },
   };
 }
 
@@ -118,18 +125,41 @@ export function DeliveryTariffEditor({
     );
   }
 
-  const fields: [keyof Omit<TariffDraft, "municipality_fees">, string, string][] = [
+  const fields: [keyof Omit<TariffDraft, "municipality_fees" | "byRoute">, string, string][] = [
     ["base", `Precio base (${unit})`, "Se cobra siempre, p. ej. 1"],
     ["per_km", `Precio por kilómetro (${unit})`, "p. ej. 0,5"],
-    ["max_km", "Radio de entrega (km)", "Vacío = sin límite"],
+    [
+      "max_km",
+      value.byRoute ? "Recorrido máximo (km)" : "Radio de entrega (km)",
+      "Vacío = sin límite",
+    ],
   ];
   return (
     <View style={styles.grid}>
       {picker}
+      <Text style={styles.label}>Cómo medir los kilómetros</Text>
+      <View style={styles.row}>
+        {[true, false].map((route) => (
+          <Pressable
+            key={String(route)}
+            accessibilityRole="radio"
+            accessibilityState={{ checked: value.byRoute === route, disabled: !editable }}
+            disabled={!editable}
+            onPress={() => onChange({ ...value, byRoute: route })}
+            style={[styles.chip, value.byRoute === route && styles.chipOn]}
+          >
+            <Text style={value.byRoute === route ? styles.chipOnText : styles.chipText}>
+              {route ? "Por carretera" : "En línea recta"}
+            </Text>
+          </Pressable>
+        ))}
+      </View>
       <Text style={styles.hint}>
-        Precio = base + kilómetros × precio por km. La distancia es en línea recta entre la tienda y
-        el punto que el comprador marca en el mapa. Fuera del radio de entrega no se ofrece el
-        servicio.
+        {value.byRoute
+          ? "Ruta Habana calcula el recorrido en auto desde el punto fijo hasta el destino. Si no encuentra ruta, la entrega no estará disponible."
+          : "Se mide en línea recta desde el punto fijo hasta el destino."}{" "}
+        Se cobra la base más el precio por kilómetro, redondeando la distancia hacia arriba a la
+        décima. Si supera el límite, no se ofrece el envío.
       </Text>
       {fields.map(([key, label, placeholder]) => (
         <View key={key} style={styles.row}>

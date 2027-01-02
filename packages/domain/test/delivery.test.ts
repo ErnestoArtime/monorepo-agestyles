@@ -158,3 +158,18 @@ assert.deepEqual(quoteDelivery({ ...base, mode: "fixed", fixedAmount: -1 }), {
   ok: false,
   reason: "no_price",
 });
+
+const road = parseStoreDelivery(
+  {
+    use_own: true,
+    currency: "cup",
+    distance: { base: 200, per_km: 100, max_km: 7, by_route: true },
+  },
+  "distance",
+);
+assert.equal(road.distance.by_route, true);
+assert.equal(tariffToUsd(road, 200)?.distance.by_route, true);
+assert.deepEqual(
+  quoteDelivery({ ...base, mode: "distance", tariff: road, origin: capitol, destination: miramar }),
+  { ok: false, reason: "route_unavailable" },
+);

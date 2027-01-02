@@ -10,6 +10,7 @@ import {
 export async function GET(req: CommissionRequest, res: MedusaResponse) {
   const actor = await resolveCommissionActor(req);
   const delivery = await readHomeDelivery(req.scope, actor.sellerId);
+  res.setHeader("cache-control", "private, no-store");
   res.json({
     ...delivery,
     ...(!actor.isManager && !delivery.location_public

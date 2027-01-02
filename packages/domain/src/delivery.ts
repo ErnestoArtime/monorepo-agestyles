@@ -13,6 +13,8 @@ export type DeliveryMode = (typeof DELIVERY_MODES)[number];
 export type MunicipalityFees = Record<string, number>;
 
 export type DistanceFees = {
+  /** Absent on existing tariffs, which keep charging straight-line kilometres. */
+  by_route?: boolean;
   base: number;
   per_km: number;
   /** Farthest delivery in kilometres; `null` means no limit. */
@@ -83,6 +85,7 @@ function parseTariff(body: Record<string, unknown>): DeliveryTariff {
     currency,
     municipality_fees: fees,
     distance: {
+      ...(distance.by_route === true ? { by_route: true } : {}),
       base: amount(distance.base ?? 0, "Precio base", max),
       per_km: amount(distance.per_km ?? 0, "Precio por kilómetro", max),
       max_km:
@@ -161,6 +164,7 @@ export function tariffToUsd(
       Object.entries(tariff.municipality_fees).map(([name, fee]) => [name, usd(fee)]),
     ),
     distance: {
+      ...(tariff.distance.by_route ? { by_route: true } : {}),
       base: usd(tariff.distance.base),
       per_km: usd(tariff.distance.per_km),
       max_km: tariff.distance.max_km,
@@ -195,6 +199,7 @@ export type DeliveryUnavailable =
   | "municipality_not_covered"
   | "no_location"
   | "store_without_location"
+  | "route_unavailable"
   | "too_far"
   | "no_price";
 
@@ -203,6 +208,8 @@ export const DELIVERY_UNAVAILABLE_LABEL: Record<DeliveryUnavailable, string> = {
   municipality_not_covered: "Esta tienda no entrega en tu municipio.",
   no_location: "Marca tu dirección en el mapa para calcular la entrega.",
   store_without_location: "La tienda aún no ha marcado su ubicación en el mapa.",
+  route_unavailable:
+    "No se pudo calcular la ruta. Revisa el punto de entrega o vuelve a intentarlo.",
   too_far: "Tu dirección queda fuera del alcance de entrega de esta tienda.",
   no_price: "La entrega no tiene precio configurado.",
 };
@@ -216,6 +223,7 @@ export function quoteDelivery(input: {
   /** The shipping option's own price, used in `fixed` mode. */
   fixedAmount: number | null;
   municipality: string | null | undefined;
+  routeKm?: number | null;
   destination: GeoPoint | null;
   origin: GeoPoint | null;
 }): DeliveryQuote {
@@ -237,7 +245,11 @@ export function quoteDelivery(input: {
   if (!input.origin) return { ok: false, reason: "store_without_location" };
   if (!input.destination) return { ok: false, reason: "no_location" };
   // Charged per started tenth of a kilometre, the figure the buyer sees.
-  const km = Math.ceil(distanceKm(input.origin, input.destination) * 10) / 10;
+  const routed = input.tariff.distance.by_route === true;
+  const measured = routed ? input.routeKm : distanceKm(input.origin, input.destination);
+  if (measured == null || !Number.isFinite(measured) || measured < 0)
+    return { ok: false, reason: "route_unavailable" };
+  const km = Math.ceil(measured * 10) / 10;
   const { base, per_km, max_km } = input.tariff.distance;
   if (
     ![base, per_km, km].every((value) => Number.isFinite(value) && value >= 0) ||
@@ -249,6 +261,6 @@ export function quoteDelivery(input: {
   return {
     ok: true,
     amount: Math.round((base + per_km * km) * 100) / 100,
-    detail: `${km.toFixed(1).replace(".", ",")} km`,
+    detail: `${km.toFixed(1).replace(".", ",")} km${routed ? " por carretera" : ""}`,
   };
 }

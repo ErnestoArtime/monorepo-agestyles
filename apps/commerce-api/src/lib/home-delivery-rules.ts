@@ -31,7 +31,17 @@ export function parsePickup(body: unknown, offered: boolean) {
   const mode = input.pickup_mode;
   if (mode !== undefined && mode !== "exact" && mode !== "approximate" && mode !== "whatsapp")
     return invalid("Elige cómo mostrar la ubicación.");
+  const privateOrigin = input.private_origin === true;
+  if (
+    privateOrigin &&
+    (input.pickup ||
+      !offered ||
+      input.location_public !== false ||
+      (mode !== "approximate" && mode !== "whatsapp"))
+  )
+    return invalid("El punto de salida debe ser privado.");
   const place = {
+    ...(privateOrigin ? { privateOrigin: true } : {}),
     pickup_mode: mode,
     pickup_reference:
       mode === "approximate" ? text(input.pickup_reference, 160, "La referencia pública") : null,
@@ -41,6 +51,7 @@ export function parsePickup(body: unknown, offered: boolean) {
     reference: text(input.reference, 160, "La referencia"),
     delivery_note: text(input.delivery_note, 160, "La nota de envío"),
   };
+  if (privateOrigin && !place.area) return invalid("Elige la zona del punto de salida.");
   if (place.pickup && mode !== undefined && !place.area)
     return invalid("Indica el municipio o barrio.");
   if (place.pickup && mode === "approximate" && !place.pickup_reference)

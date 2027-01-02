@@ -34,7 +34,7 @@ const choices = [
   ["exact", "Ubicación exacta", "Se publican la calle, la referencia y el punto en el mapa."],
   [
     "approximate",
-    "Ubicación aproximada",
+    "Zona y referencia pública",
     "Se muestran la zona y una referencia pública. La calle y el pin quedan privados.",
   ],
   [
@@ -53,10 +53,12 @@ type Suggestion = { line: string; area: string };
 export function StoreAddressFields({
   value,
   radiusKm,
+  deliveryOnly = false,
   editable,
   onChange,
 }: {
   radiusKm?: number;
+  deliveryOnly?: boolean;
   value: StoreAddress;
   editable: boolean;
   onChange: (patch: Partial<StoreAddress>) => void;
@@ -66,7 +68,7 @@ export function StoreAddressFields({
   const toast = useToast();
   const [privateOpen, setPrivateOpen] = useState(false);
   const exact = value.pickupMode === "exact";
-  const details = exact || privateOpen;
+  const details = exact || privateOpen || deliveryOnly;
   const [places, setPlaces] = useState<Place[]>([]);
   const [zone, setZone] = useState<Place | null>(null);
   const [hint, setHint] = useState("");
@@ -142,7 +144,8 @@ export function StoreAddressFields({
       const { line, area } = latest.current;
       const auto = filled.current;
       // Fill each part independently. A house number or a manually named barrio stays intact.
-      const fillArea = !area.trim() || area === auto?.area;
+      const sameMunicipality = area.trim().split(" · ").at(-1) === next.area;
+      const fillArea = !area.trim() || area === auto?.area || (!exact && !sameMunicipality);
       const fillLine = !!next.line && (!line.trim() || line === auto?.line);
       const patch = {
         ...(fillArea ? { area: next.area } : {}),
@@ -152,13 +155,17 @@ export function StoreAddressFields({
       onChange(patch);
       filled.current = { area: fillArea ? next.area : "", line: fillLine ? next.line : "" };
       if (
-        (!fillArea && next.area !== area.trim()) ||
+        (!fillArea && !sameMunicipality) ||
         (!fillLine && next.line && next.line !== line.trim())
       ) {
         setHint("");
         setSuggestion(next);
       } else {
-        setHint("Municipio tomado del mapa. Revisa la calle y el número.");
+        setHint(
+          exact
+            ? "Municipio tomado del mapa. Revisa la calle y el número."
+            : "Punto fijo privado marcado. Revisa la zona que verá el comprador.",
+        );
       }
     } catch (cause) {
       if (!request.signal.aborted)
@@ -203,39 +210,45 @@ export function StoreAddressFields({
 
   return (
     <View style={styles.block}>
-      <Text style={styles.label}>¿Qué verá el comprador?</Text>
-      {choices.map(([mode, label, detail]) => {
-        const active = mode === value.pickupMode;
-        if (!editable && !active) return null;
-        return (
-          <Pressable
-            key={mode}
-            accessibilityRole="radio"
-            accessibilityLabel={label}
-            accessibilityState={{ checked: active, disabled: !editable }}
-            disabled={!editable}
-            onPress={() => {
-              setPrivateOpen(false);
-              onChange({ pickupMode: mode });
-            }}
-            style={[
-              styles.choice,
-              {
-                borderColor: active ? theme.action : theme.border,
-                backgroundColor: active ? theme.quietSurface : theme.surface,
-              },
-            ]}
-          >
-            <View style={[styles.dot, { borderColor: active ? theme.action : theme.muted }]}>
-              {active ? <View style={[styles.center, { backgroundColor: theme.action }]} /> : null}
-            </View>
-            <View style={styles.column}>
-              <Text style={styles.label}>{label}</Text>
-              {active ? <Text style={styles.hint}>{detail}</Text> : null}
-            </View>
-          </Pressable>
-        );
-      })}
+      {!deliveryOnly && (
+        <>
+          <Text style={styles.label}>¿Qué verá el comprador?</Text>
+          {choices.map(([mode, label, detail]) => {
+            const active = mode === value.pickupMode;
+            if (!editable && !active) return null;
+            return (
+              <Pressable
+                key={mode}
+                accessibilityRole="radio"
+                accessibilityLabel={label}
+                accessibilityState={{ checked: active, disabled: !editable }}
+                disabled={!editable}
+                onPress={() => {
+                  setPrivateOpen(false);
+                  onChange({ pickupMode: mode });
+                }}
+                style={[
+                  styles.choice,
+                  {
+                    borderColor: active ? theme.action : theme.border,
+                    backgroundColor: active ? theme.quietSurface : theme.surface,
+                  },
+                ]}
+              >
+                <View style={[styles.dot, { borderColor: active ? theme.action : theme.muted }]}>
+                  {active ? (
+                    <View style={[styles.center, { backgroundColor: theme.action }]} />
+                  ) : null}
+                </View>
+                <View style={styles.column}>
+                  <Text style={styles.label}>{label}</Text>
+                  {active ? <Text style={styles.hint}>{detail}</Text> : null}
+                </View>
+              </Pressable>
+            );
+          })}
+        </>
+      )}
       <View style={styles.columns}>
         <View style={[styles.field, styles.half]}>
           <Text style={styles.label}>Municipio o barrio</Text>
@@ -295,9 +308,9 @@ export function StoreAddressFields({
           )}
         </View>
       ) : null}
-      {value.pickupMode === "approximate" ? (
+      {deliveryOnly || value.pickupMode === "approximate" ? (
         <View style={styles.field}>
-          <Text style={styles.label}>Referencia pública</Text>
+          <Text style={styles.label}>Referencia pública{deliveryOnly ? " (opcional)" : ""}</Text>
           <TextInput
             value={value.publicReference}
             onChangeText={(publicReference) => onChange({ publicReference })}
@@ -311,7 +324,7 @@ export function StoreAddressFields({
           <Text style={styles.hint}>Evita incluir tu calle, número o apartamento.</Text>
         </View>
       ) : null}
-      {!exact && editable ? (
+      {!deliveryOnly && !exact && editable ? (
         <Pressable
           accessibilityRole="button"
           accessibilityState={{ expanded: privateOpen }}
@@ -319,10 +332,11 @@ export function StoreAddressFields({
           onPress={() => setPrivateOpen((v) => !v)}
         >
           <Text style={styles.link}>
-            {privateOpen ? "Ocultar dirección privada" : "Dirección privada y mapa"}
+            {privateOpen ? "Ocultar dirección privada" : "Punto fijo privado y dirección"}
           </Text>
           <Text style={styles.hint}>
-            El pin privado sirve para calcular la entrega por distancia.
+            El comprador verá la zona o la referencia pública. La calle y el punto fijo de salida
+            son privados.
           </Text>
         </Pressable>
       ) : null}
@@ -384,7 +398,9 @@ export function StoreAddressFields({
 
           {editable ? (
             <>
-              <Text style={styles.label}>Punto en el mapa</Text>
+              <Text style={styles.label}>
+                {exact ? "Punto público en el mapa" : "Punto fijo privado de salida"}
+              </Text>
               <Text style={styles.hint}>Toca el mapa y rellenamos la dirección por ti.</Text>
               <Button
                 title="Usar mi ubicación actual"

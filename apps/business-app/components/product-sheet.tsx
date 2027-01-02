@@ -16,6 +16,7 @@ import {
 } from "@agestyles/ui-native";
 import {
   useEffect,
+  useMemo,
   useLayoutEffect,
   useRef,
   useState,
@@ -106,7 +107,6 @@ type Props = {
   /** The products of the list, in its order: the sheet goes from one to the next. */
   items: SellerProduct[];
   openId: string;
-  onMove: (id: string) => void;
   prices: ReadonlyMap<string, OfferPrice>;
   canEdit: boolean;
   canManage: boolean;
@@ -132,8 +132,7 @@ type Hold = "editing" | "stock" | null;
  */
 export function ProductSheet({
   items,
-  openId,
-  onMove,
+  openId: first,
   prices,
   startEditing,
   onClose,
@@ -142,7 +141,8 @@ export function ProductSheet({
   const theme = useBusinessTheme();
   const styles = createStyles(theme);
   const reduced = useReducedMotion();
-  const [first] = useState(openId);
+  // Keep swipes local: switching pages must not re-render the catalog under the sheet.
+  const [openId, onMove] = useState(first);
   const [hold, setHold] = useState<Hold>(startEditing && page.canEdit ? "editing" : null);
   const editing = hold === "editing";
   const [discarding, setDiscarding] = useState(false);
@@ -155,7 +155,8 @@ export function ProductSheet({
   const arrived = useRef(false);
   /** Where an arrow is taking us: what goes past meanwhile is not a stop. */
   const heading = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const index = items.findIndex(({ id }) => id === openId);
+  const positions = useMemo(() => new Map(items.map(({ id }, index) => [id, index])), [items]);
+  const index = positions.get(openId) ?? positions.get(first) ?? -1;
   const item = items[index];
   // Retain full paging offsets without mounting a native view per catalog entry.
   const firstPage = Math.max(0, index - 1);

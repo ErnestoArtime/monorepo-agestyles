@@ -159,19 +159,20 @@ export async function writeHomeDelivery(scope: Scope, sellerId: string, body: un
         );
       const info = await readSellerInfo(scope, sellerId);
       const input = body as Record<string, unknown>;
-      const next = place?.pickup
-        ? {
-            ...info,
-            location_public: place.location_public,
-            pickup_reference:
-              place.pickup_mode === undefined && !place.location_public
-                ? info.pickup_reference
-                : place.pickup_reference,
-            address: { ...info.address, area: place.area, reference: place.reference },
-            fulfillment: { ...info.fulfillment, pickup: true },
-          }
-        : info;
-      if (place?.pickup && place.pickup_mode !== undefined) {
+      const next =
+        place?.pickup || place?.privateOrigin
+          ? {
+              ...info,
+              location_public: place.location_public,
+              pickup_reference:
+                place.pickup_mode === undefined && !place.location_public
+                  ? info.pickup_reference
+                  : place.pickup_reference,
+              address: { ...info.address, area: place.area, reference: place.reference },
+              fulfillment: { ...info.fulfillment, pickup: place.pickup },
+            }
+          : info;
+      if ((place?.pickup || place?.privateOrigin) && place.pickup_mode !== undefined) {
         const updated = await parseInfoBody({
           address: { line: input.line, city: input.city },
           location: input.location,
@@ -179,6 +180,11 @@ export async function writeHomeDelivery(scope: Scope, sellerId: string, body: un
         if ("line" in input) next.address.line = updated.address.line;
         if ("city" in input) next.address.city = updated.address.city;
         if ("location" in input) next.location = updated.location;
+        if (place.privateOrigin && !updated.location)
+          throw new MedusaError(
+            MedusaError.Types.INVALID_DATA,
+            "Marca el punto privado de salida.",
+          );
         validatePickupMode(next, place.pickup_mode);
       }
       const graph = graphOf(scope);

@@ -121,3 +121,18 @@ test("an approximate pickup needs a separate public landmark, WhatsApp clears it
   assert.throws(() => parsePickup({ ...input, area: " " }, true), /municipio/);
   assert.throws(() => parsePickup({ ...input, pickup_mode: "other" }, true), /ubicación/);
 });
+
+test("delivery without pickup only accepts an explicitly private origin and a public zone", () => {
+  const origin = {
+    pickup: false,
+    private_origin: true,
+    location_public: false,
+    pickup_mode: "whatsapp",
+    area: "Vedado · Plaza de la Revolución",
+  };
+  assert.equal(parsePickup(origin, true).privateOrigin, true);
+  assert.equal(parsePickup({ pickup: false }, true).privateOrigin, undefined);
+  assert.throws(() => parsePickup({ ...origin, area: "" }, true), /zona/);
+  assert.throws(() => parsePickup({ ...origin, location_public: true }, true), /privado/);
+  assert.throws(() => parsePickup({ ...origin, pickup_mode: "exact" }, true), /privado/);
+});

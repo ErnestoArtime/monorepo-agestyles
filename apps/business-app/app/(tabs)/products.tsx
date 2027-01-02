@@ -141,7 +141,7 @@ export default function ProductsScreen() {
   const canBring = managesStore(member);
   // The AI is for the owner and the store's administration; the server checks it again (AG-228).
   const canUsePhotos = canEdit && managesStore(member) && plan.has("ai_studio");
-  const { isWideWeb } = useResponsive();
+  const { isWideWeb, width } = useResponsive();
   const canManageProducts = hasPermission(member, "products", "manage");
 
   const latest = useRef(0);
@@ -433,7 +433,7 @@ export default function ProductsScreen() {
     </View>
   ) : null;
 
-  const native = Platform.OS !== "web";
+  const windowed = Platform.OS !== "web" || width < 704;
   const tail =
     !canEdit && items.length ? (
       <Text style={styles.readOnlyNote}>
@@ -565,7 +565,7 @@ export default function ProductsScreen() {
       </Card>
     );
 
-    return native ? (
+    return windowed ? (
       <View style={{ paddingBottom: 12 }}>{card}</View>
     ) : (
       <Reveal key={item.id} id={`product-${item.id}`} index={index}>
@@ -576,7 +576,7 @@ export default function ProductsScreen() {
   return (
     <>
       <OperationList
-        rows={native ? { data: visibleItems, render: renderProduct, tail } : undefined}
+        rows={windowed ? { data: visibleItems, render: renderProduct, tail } : undefined}
         title="Productos"
         subtitle={
           canEdit
@@ -954,10 +954,10 @@ export default function ProductsScreen() {
             <Button title="Limpiar búsqueda y filtros" variant="secondary" onPress={clearFilters} />
           </View>
         ) : null}
-        {!native && visibleItems.length ? (
+        {!windowed && visibleItems.length ? (
           <CardGrid minColumnWidth={330}>{visibleItems.map(renderProduct)}</CardGrid>
         ) : null}
-        {!native && tail}
+        {!windowed && tail}
       </OperationList>
       {sharing && chosen.length ? (
         <ShareProducts option={option} products={chosen} onClose={() => setSharing(false)} />
@@ -983,7 +983,7 @@ export default function ProductsScreen() {
         <ProductSheet
           items={openItems}
           openId={openItem.id}
-          onMove={setOpenId}
+          key={openItem.id}
           prices={prices}
           canEdit={canEdit}
           canManage={canManageProducts}

@@ -17,3 +17,37 @@ test("an absent fixed tariff never becomes free delivery", async () => {
     assert.deepEqual(await quote(valid), { ok: true, amount: Number(valid), detail: null });
   }
 });
+
+test("route tariffs use the local road distance, never client mileage or a straight-line fallback", async (t) => {
+  const request = t.mock.method(globalThis, "fetch", async (url) => {
+    assert.equal(url.origin, "http://127.0.0.1:3108");
+    assert.equal(url.pathname, "/api/route");
+    assert.equal(url.searchParams.get("mode"), "auto");
+    assert.equal(url.searchParams.get("alat"), "23.1363585");
+    assert.equal(url.searchParams.get("blon"), "-82.4311878");
+    return Response.json({ routes: [{ km: 6.581, line: [[1, 2]] }, { km: 8 }] });
+  });
+  const origin = { lat: 23.1363585, lng: -82.3879702 };
+  const destination = { lat: 23.1176342, lng: -82.4311878 };
+  const distance = { base: 1, per_km: 0.5, max_km: 7, by_route: true };
+  const input = {
+    delivery: { by_location: { loc: { mode: "distance", origin, tariff: { distance } } } },
+    locationId: "loc",
+    address: { metadata: { location: destination, routeKm: 1 } },
+  };
+  const quotes = await Promise.all([quoteFromLocation(input), quoteFromLocation(input)]);
+  assert.deepEqual(quotes[0], { ok: true, amount: 4.3, detail: "6,6 km por carretera" });
+  assert.deepEqual(quotes[0], quotes[1]);
+  assert.equal(request.mock.callCount(), 1);
+  distance.max_km = 6;
+  assert.deepEqual(await quoteFromLocation(input), { ok: false, reason: "too_far" });
+  request.mock.mockImplementation(async () => {
+    throw Error("offline");
+  });
+  destination.lat = 23.11;
+  assert.deepEqual(await quoteFromLocation(input), { ok: false, reason: "route_unavailable" });
+  request.mock.mockImplementation(async () => Response.json({ routes: [{ km: -4 }] }));
+  assert.deepEqual(await quoteFromLocation(input), { ok: false, reason: "route_unavailable" });
+  distance.by_route = false;
+  assert.equal((await quoteFromLocation(input)).ok, true);
+});
