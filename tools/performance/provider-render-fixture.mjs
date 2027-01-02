@@ -88,6 +88,15 @@ try {
   ]) {
     await copyFile(join(repo, "packages/buyer-experience/src", name), join(src, name));
   }
+  // AG336 extracted a helper; the original baseline predates it.
+  try {
+    await copyFile(
+      join(repo, "packages/buyer-experience/src/lib/region-read-order.ts"),
+      join(src, "lib/region-read-order.ts"),
+    );
+  } catch (cause) {
+    if (cause?.code !== "ENOENT") throw cause;
+  }
   for (const [name, value] of Object.entries(fixtures)) {
     await writeFile(join(src, name), value);
   }
