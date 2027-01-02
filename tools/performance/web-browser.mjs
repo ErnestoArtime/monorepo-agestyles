@@ -188,6 +188,8 @@ export async function run(config, output, chromium) {
     startedAt: new Date().toISOString(),
     cachePolicy:
       "Playwright routing disables HTTP cache; warm means same browser context, not warm HTTP cache",
+    tracePolicy:
+      "Raw Playwright tracing disabled for all profiles; sanitized metrics and screenshots only",
     repeats: config.repeats,
     releaseMetadataFixture:
       config.syntheticReleaseMetadata === true
@@ -253,11 +255,6 @@ export async function run(config, output, chromium) {
                   /* unsupported browser: report null */
                 }
               });
-              if (attempt === 0)
-                await context.tracing.start({
-                  screenshots: true,
-                  snapshots: true,
-                });
               const page = await context.newPage();
               page.on("pageerror", () => pageErrors++);
               const cdp = await context.newCDPSession(page);
@@ -294,10 +291,6 @@ export async function run(config, output, chromium) {
                 pageErrorCount: pageErrors,
               });
             } finally {
-              if (attempt === 0)
-                await context.tracing.stop({ path: join(output, label + ".zip") }).catch(() => {
-                  report.errors.push({ label, code: "trace-failed" });
-                });
               await context.close();
             }
           }

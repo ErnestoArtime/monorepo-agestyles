@@ -1,11 +1,15 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { mkdtemp, readFile, rm } from "node:fs/promises";
+import { join } from "node:path";
+import { tmpdir } from "node:os";
 import {
   localOrigin,
   validateConfig,
   summarize,
   navigation,
   profileFailureDiagnostic,
+  run,
 } from "./web-browser.mjs";
 
 const fixture = {
@@ -116,4 +120,73 @@ test("profile failure diagnostics classify exact safe phase and never retain pri
     evidence: {},
   });
   assert.equal((await fakeNavigation()()).viewportOverflowPx, 0);
+});
+
+test("neither public nor authenticated browser profiles access raw tracing", async () => {
+  const output = await mkdtemp(join(tmpdir(), "ag327-no-raw-trace-"));
+  let traceAccesses = 0;
+  const chromium = {
+    launch: async () => ({
+      version: () => "fake",
+      close: async () => {},
+      newContext: async () => {
+        let currentUrl;
+        const page = {
+          on: () => {},
+          goto: async (url) => {
+            currentUrl = url;
+            return { ok: () => true, status: () => 200 };
+          },
+          getByText: () => ({ first: () => ({ waitFor: async () => {} }) }),
+          url: () => currentUrl,
+          evaluate: async () => ({ viewportOverflowPx: 0 }),
+          screenshot: async () => {},
+        };
+        return {
+          route: async () => {},
+          routeWebSocket: async () => {},
+          addInitScript: async () => {},
+          newPage: async () => page,
+          newCDPSession: async () => ({
+            on: () => {},
+            off: () => {},
+            send: async () => ({ metrics: [] }),
+          }),
+          close: async () => {},
+          get tracing() {
+            traceAccesses++;
+            assert.fail("Raw tracing must not be accessed");
+          },
+        };
+      },
+    }),
+  };
+  try {
+    const report = await run(
+      {
+        ...fixture,
+        scenarios: [
+          ...fixture.scenarios,
+          {
+            ...fixture.scenarios[0],
+            id: "negocio-sintetico",
+            app: "negocio",
+            storageState: "private-synthetic-storage.json",
+          },
+        ],
+      },
+      output,
+      chromium,
+    );
+    assert.equal(report.ok, true);
+    assert.equal(report.samples.length, 24);
+    assert.equal(traceAccesses, 0);
+    assert.match(report.tracePolicy, /disabled for all profiles/);
+    assert.doesNotMatch(
+      await readFile(join(output, "report.json"), "utf8"),
+      /private-synthetic-storage/,
+    );
+  } finally {
+    await rm(output, { recursive: true, force: true });
+  }
 });
