@@ -178,3 +178,76 @@ test("quick facets count matching records and preserve an unavailable selection"
   assert.equal(source.length, 2);
   assert.equal(totals(rows).unknown, 2);
 });
+
+test("server global selection exports the same Excel rows beyond a single whole-group page", async () => {
+  const { inventoryPage, inventoryExportRows } =
+    await import("../../commerce-api/src/lib/inventory-page-rules.ts");
+  const input = rows.slice(0, 5).map((row, i) => ({
+    sellerId: "store",
+    inventoryItemId: "item" + i,
+    locationId: row.fact.warehouse === "Sur" ? "sur" : "centro",
+    title: row.title,
+    sku: row.sku,
+    inventorySku: row.sku,
+    publicIdentity: { title: row.sku, sku: row.sku },
+    priceSellerId: "store",
+    fact: { ...row.fact, productId: i === 4 ? "p2" : "p" },
+  }));
+  const scope = {
+    sellerId: "store",
+    memberId: "member",
+    permissionsEnforced: true,
+    inventory: "view",
+    products: "view",
+    offers: "view",
+    itemIds: new Set(input.map((r) => r.inventoryItemId)),
+    warehouseIds: new Set(["centro", "sur"]),
+    productIds: new Set(["p", "p2"]),
+    publicProductIds: new Set(),
+  };
+  const ruleSet = {
+    search: inventorySearch,
+    admits,
+    totals,
+    facets: inventoryFacetChoices,
+    breakdown,
+  };
+  const source = { rows: input, complete: true },
+    query = {
+      q: "",
+      filters: {},
+      stock: "all",
+      facet: "size",
+      breakdown: "warehouse",
+      offset: 0,
+      limit: 1,
+    };
+  const page = inventoryPage(scope, source, query, ruleSet);
+  const selection = inventoryExportRows(scope, source, query, ruleSet);
+  assert.equal(page.nextOffset, 1);
+  assert.equal(page.groups[0].rows.length, 4);
+  assert.equal(selection.length, 5);
+  assert.deepEqual(
+    await xlsxToTable(inventoryWorkbook(selection, true)),
+    await xlsxToTable(inventoryWorkbook(rows.slice(0, 5), true)),
+  );
+  const masked = inventoryExportRows(
+    { ...scope, products: "none", offers: "none" },
+    source,
+    query,
+    ruleSet,
+  );
+  const sheet = await xlsxToTable(inventoryWorkbook(masked, false));
+  assert.equal(sheet[0].length, 14);
+  assert.equal(sheet[1][0], "001");
+  assert.equal(sheet[1][1], "001");
+  assert(!("price" in masked[0].fact));
+  assert.throws(() =>
+    inventoryExportRows(
+      scope,
+      { rows: input, complete: false, partialReason: "limit" },
+      query,
+      ruleSet,
+    ),
+  );
+});

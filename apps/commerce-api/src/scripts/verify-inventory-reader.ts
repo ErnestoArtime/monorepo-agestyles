@@ -6,6 +6,8 @@ import { SellerRole } from "@mercurjs/types";
 import { readInventoryPage, type InventoryReaderPorts } from "../lib/inventory-page-reader";
 import { InventoryProjectionError, type InventoryPageQuery } from "../lib/inventory-page-rules";
 import { probeInventorySqlIdentity } from "../lib/inventory-sql-identity";
+import { readCompactInventory } from "../lib/inventory-compact-probe";
+import { runInventoryCompactScale } from "../lib/inventory-compact-scale";
 import { readSqlStock, type StockDatabase, type StockSqlQuery } from "../lib/inventory-sql-stock";
 
 const handles = ["agestyles-lab-a2", "agestyles-lab-b2"] as const;
@@ -39,6 +41,10 @@ export default async function verifyInventoryReader({ container }: ExecArgs) {
   const native = container.resolve(ContainerRegistrationKeys.QUERY);
   const sqlEnabled = process.env.AGESTYLES_INVENTORY_SQL_PROBE === "true";
   const identityEnabled = process.env.AGESTYLES_INVENTORY_SQL_IDENTITY_PROBE === "true";
+  const compactEnabled = process.env.AGESTYLES_INVENTORY_COMPACT_PROBE === "true";
+  const compactDb = compactEnabled
+    ? (container.resolve(ContainerRegistrationKeys.PG_CONNECTION) as unknown as StockDatabase)
+    : undefined;
   const identityDb = identityEnabled
     ? (container.resolve(ContainerRegistrationKeys.PG_CONNECTION) as unknown as StockDatabase)
     : undefined;
@@ -464,6 +470,93 @@ export default async function verifyInventoryReader({ container }: ExecArgs) {
         }),
     );
   };
+  const normalizePage = (page: unknown) =>
+    JSON.parse(JSON.stringify(page), (_key, value) =>
+      value === null && _key === "thumbnail" ? undefined : value,
+    );
+  const compareCompact = async (
+    label: string,
+    ctx: Awaited<ReturnType<typeof ctxFrom>>,
+    params: InventoryPageQuery,
+    expected: Awaited<ReturnType<typeof readInventoryPage>>,
+    headers?: Headers,
+  ) => {
+    if (!compactEnabled || !compactDb) return;
+    const result = await readCompactInventory(
+      ctx,
+      ports.listSellerMembers,
+      compactDb,
+      params,
+      undefined,
+      true,
+    );
+    assert(result.page.complete && result.exportRows);
+    assert.deepEqual(
+      normalizePage(result.page),
+      normalizePage(expected),
+      "Compact SQL vs exact Graph page " + label,
+    );
+    assert.equal(result.exportRows.length, expected.matchedRecords);
+    if (params.offset === 0 && expected.nextOffset === null) {
+      const canonical = (rows: { title: string; sku: string; fact: unknown }[]) =>
+        rows
+          .map((row) => JSON.stringify({ title: row.title, sku: row.sku, fact: row.fact }))
+          .sort();
+      assert.deepEqual(
+        canonical(result.exportRows),
+        canonical(expected.groups.flatMap((group) => group.rows)),
+        label + " global export",
+      );
+    }
+    if (headers) {
+      const asOf = Date.now(),
+        active = await readCompactInventory(
+          ctx,
+          ports.listSellerMembers,
+          compactDb,
+          { ...params, offset: 0, limit: 40 },
+          asOf,
+        );
+      const qs = new URLSearchParams({
+        from: new Date(asOf - 30 * 86400000).toISOString(),
+        to: new Date(asOf).toISOString(),
+        limit: "100",
+      });
+      const log = await request("/vendor/agestyles/inventory-movements?" + qs, 200, headers);
+      assert.equal(
+        log.inventory_movements.length,
+        log.count,
+        "Tiny fixture activity must be complete",
+      );
+      const moved = new Set(
+        log.inventory_movements.map((r: Json) =>
+          JSON.stringify([r.inventory_item_id, r.location_id]),
+        ),
+      );
+      assert(
+        active.page.groups
+          .flatMap((g) => g.rows)
+          .every(
+            (row) =>
+              row.fact.activity ===
+              (moved.has(JSON.stringify([row.inventoryItemId, row.locationId ?? null]))
+                ? "Con movimientos"
+                : "Sin movimientos"),
+          ),
+      );
+    }
+    console.log(
+      "AGESTYLES_INVENTORY_COMPACT_EVIDENCE " +
+        JSON.stringify({
+          label,
+          matched: result.page.matchedRecords,
+          groups: result.page.matchedGroups,
+          exportRows: result.exportRows.length,
+          ...result.diagnostic,
+          activityChecked: !!headers,
+        }),
+    );
+  };
   const reports: Json[] = [];
   const read = async (label: string, ctx: Awaited<ReturnType<typeof ctxFrom>>, q = query) => {
     const start = now(),
@@ -529,6 +622,31 @@ export default async function verifyInventoryReader({ container }: ExecArgs) {
       const foreignIds = new Set(original[1 - i].items.map((row) => row.id));
       const returned = all.groups.flatMap((g) => g.rows);
       verifyNames(returned, i);
+      await compareCompact(`owner-${i + 1}-all`, ctx, { ...query, limit: 40 }, all, owners[i]);
+      await compareCompact(`owner-${i + 1}-page`, ctx, query, first);
+      await compareCompact(`owner-${i + 1}-sku`, ctx, { ...query, q: "sku " + sku }, filtered);
+      if (compactEnabled && compactDb) {
+        const filter = {
+          ...query,
+          filters: { warehouse: returned[0].fact.warehouse },
+          stock: "empty" as const,
+          facet: "size" as const,
+          breakdown: "category" as const,
+          limit: 40,
+        };
+        const expected = await readInventoryPage(ctx, ports, filter);
+        await compareCompact(`owner-${i + 1}-filter`, ctx, filter, expected);
+        await assert.rejects(
+          readCompactInventory(
+            { ...ctx, sellerId: shops[1 - i] },
+            ports.listSellerMembers,
+            compactDb,
+            query,
+          ),
+          (error: unknown) =>
+            error instanceof InventoryProjectionError && error.code === "forbidden",
+        );
+      }
       await identityCheck(`owner-${i + 1}`, ctx, i);
       if (identityEnabled && identityDb)
         await assert.rejects(
@@ -639,6 +757,12 @@ export default async function verifyInventoryReader({ container }: ExecArgs) {
             (error: unknown) =>
               error instanceof InventoryProjectionError && error.code === "forbidden",
           );
+        if (compactEnabled && compactDb)
+          await assert.rejects(
+            readCompactInventory(ctx, ports.listSellerMembers, compactDb, query),
+            (error: unknown) =>
+              error instanceof InventoryProjectionError && error.code === "forbidden",
+          );
         reports.push({ label, denied: true });
         continue;
       }
@@ -646,6 +770,7 @@ export default async function verifyInventoryReader({ container }: ExecArgs) {
       assert.equal(out.complete, true);
       assert.equal(out.totals.physical, original[0].physical);
       await identityCheck(label, ctx, 0);
+      await compareCompact(label, ctx, { ...query, limit: 40 }, out, headers);
       await sqlCheck(label, async () => {
         const sql = await sqlRead(label, ctx, sqlQuery);
         compareStock(sql, out);
@@ -733,4 +858,5 @@ export default async function verifyInventoryReader({ container }: ExecArgs) {
       );
     assert.equal(cleanupFailures.length, 0, "Temporary role cleanup failed");
   }
+  if (compactEnabled && compactDb) await runInventoryCompactScale(compactDb);
 }

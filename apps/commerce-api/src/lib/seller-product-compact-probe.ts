@@ -33,7 +33,7 @@ type CompactVariant = {
   ownSku?: string;
   offerCount: number;
 };
-type Compact = {
+export type Compact = {
   id: string;
   title: string;
   status: string;
@@ -159,10 +159,24 @@ export function graphCompactReference(graph: Row[], own: Row[], authors: Row[], 
     own.every((o) => o.seller_id === seller),
     "Foreign seller offer from source",
   );
+  const byProduct = new Map<unknown, Row[]>();
+  for (const a of authors) {
+    const list = byProduct.get(a.product_id) ?? [];
+    list.push(a);
+    byProduct.set(a.product_id, list);
+  }
+  const byOfferVariant = new Map<unknown, Map<unknown, Row[]>>();
+  for (const o of own) {
+    const variants = byOfferVariant.get(o.product_id) ?? new Map<unknown, Row[]>();
+    const list = variants.get(o.variant_id) ?? [];
+    list.push(o);
+    variants.set(o.variant_id, list);
+    byOfferVariant.set(o.product_id, variants);
+  }
   return unique(
     graph.map((p) => {
       const id = str(p.id);
-      const created = authors.filter((a) => a.product_id === id);
+      const created = byProduct.get(id) ?? [];
       const authored =
         created.length > 0 &&
         created.every((a) => (a.product_change as Row | undefined)?.created_by === seller);
@@ -175,7 +189,7 @@ export function graphCompactReference(graph: Row[], own: Row[], authors: Row[], 
           p.status === "draft" && Boolean((p.metadata as Row | undefined)?.agestyles_archived_at),
         authored,
         variants: rows(p.variants ?? []).map((v) => {
-          const matches = own.filter((o) => o.product_id === id && o.variant_id === v.id);
+          const matches = byOfferVariant.get(id)?.get(v.id) ?? [];
           return {
             id: v.id,
             title: v.title,
@@ -414,13 +428,12 @@ export function assembleCompactCommercial(data: Compact[], seller: string, input
     return n;
   };
   const saleMap = new Map<string, NonNullable<Commercial["sale"]>>();
+  const visibleProductIds = new Set(data.map((p) => p.id));
+  const ownProductIds = new Set([...own.values()].map((o) => o.product_id));
   for (const r of input.sales) {
     const id = str(r.product_id);
-    if (!data.some((p) => p.id === id)) continue;
-    assert(
-      [...own.values()].some((o) => o.product_id === id),
-      "Sale has no verified seller offer",
-    );
+    if (!visibleProductIds.has(id)) continue;
+    assert(ownProductIds.has(id), "Sale has no verified seller offer");
     const ends_at = date(r.ends_at);
     assert(ends_at);
     // The private endpoint's order currently decides the badge for multiple variants.
@@ -487,7 +500,7 @@ export function assembleCompactCommercial(data: Compact[], seller: string, input
 /** Independent in-memory oracle for AG342's deterministic SQL fixture. Commercial values here
  * are synthetic inputs exercising projection semantics, never a Medusa price performance claim.
  */
-function compactFixture(n: number, seller: "A" | "B") {
+export function compactFixture(n: number, seller: "A" | "B") {
   const graph: Row[] = [],
     ownGraph: Row[] = [],
     authors: Row[] = [],
@@ -568,7 +581,7 @@ function compactFixture(n: number, seller: "A" | "B") {
   }
   return { graph, ownGraph, authors, publicRows, privateRows, sales };
 }
-const projectionQueries: Row[] = [
+export const projectionQueries: Row[] = [
   {},
   { q: "Talla M pullover" },
   { q: "A-SKU-1-1" },
@@ -752,4 +765,19 @@ export function verifyLegacyCommercialParity(
     } else if (stock.has(p.id)) unknownVsPartial++;
   }
   return { exactPrices, exactKnownStock, unknownVsPartial };
+}
+
+/** Reusable verified compact input for diagnostic read sessions, not a runtime source. */
+export function compactReadSource(
+  data: Compact[],
+  seller: string,
+  variants: VariantFact[],
+  commercial: Commercial[],
+): ProductPageSource {
+  return {
+    products: structure(data),
+    variants: factsFor(data, seller, variants),
+    commercial,
+    complete: true,
+  };
 }

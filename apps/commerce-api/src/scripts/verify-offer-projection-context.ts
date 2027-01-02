@@ -19,6 +19,11 @@ import { readInventoryPage, type InventoryReaderPorts } from "../lib/inventory-p
 import verifyFavoriteProductFilter from "./verify-favorite-product-filter";
 import { probeSqlInventoryCommercial } from "../lib/inventory-sql-commercial";
 import type { StockDatabase } from "../lib/inventory-sql-stock";
+import { readCompactInventory } from "../lib/inventory-compact-probe";
+import {
+  readDirectPublicOffers,
+  compareDirectPublicOffers,
+} from "../lib/seller-product-direct-probe";
 
 const BASE = "http://127.0.0.1:19081";
 const WIDE = "+in_stock,+calculated_price,*seller";
@@ -237,6 +242,29 @@ export default async function verifyOfferProjectionContext(execArgs: ExecArgs) {
       hash(contract(narrow.offer)),
       "Projection changed public contract: " + label,
     );
+    if (process.env.AGESTYLES_PRODUCT_DIRECT_PROBE === "true") {
+      const direct = await readDirectPublicOffers(container, key!, regionId, wide.offer.seller_id, [
+        wide.offer.product_id,
+      ]);
+      const selected = direct.rows.filter((o) => o.id === offerId);
+      const checked = compareDirectPublicOffers(selected, [
+        wide.offer as unknown as Record<string, unknown>,
+      ]);
+      console.log(
+        "AGESTYLES_PRODUCT_DIRECT_PRICE " +
+          JSON.stringify({
+            label,
+            currency: direct.currency,
+            elapsedMs: direct.elapsedMs,
+            contextMs: direct.contextMs,
+            graphCalls: direct.graphCalls,
+            graphBytes: direct.graphBytes,
+            enrichCalls: direct.enrichCalls,
+            enrichMs: direct.enrichMs,
+            ...checked,
+          }),
+      );
+    }
     evidence.push({
       label,
       hash: hash(contract(wide.offer)),
@@ -608,6 +636,31 @@ export default async function verifyOfferProjectionContext(execArgs: ExecArgs) {
           !Object.prototype.hasOwnProperty.call(noPrivate, "attrs") &&
           !noPrivate.identity,
       );
+      if (process.env.AGESTYLES_INVENTORY_COMPACT_PROBE === "true") {
+        const compact = await readCompactInventory(
+          inventoryContext,
+          ports.listSellerMembers,
+          dbConn,
+          inventoryQuery,
+          undefined,
+          true,
+        );
+        const norm = (page: unknown) =>
+          JSON.parse(JSON.stringify(page), (key, value) =>
+            key === "thumbnail" && value === null ? undefined : value,
+          );
+        assert.deepEqual(norm(compact.page), norm(priced));
+        assert.equal(compact.exportRows?.length, priced.matchedRecords);
+        console.log(
+          "AGESTYLES_INVENTORY_COMPACT_PRICE " +
+            JSON.stringify({
+              label,
+              baseUsd: 40,
+              matched: compact.page.matchedRecords,
+              ...compact.diagnostic,
+            }),
+        );
+      }
       console.log(
         "AGESTYLES_INVENTORY_COMMERCIAL_EVIDENCE " +
           JSON.stringify({

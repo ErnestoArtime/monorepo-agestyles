@@ -162,13 +162,8 @@ function checkScope(scope: ProductPageScope, q: ProductPageQuery) {
 /** Deterministic ID tie-break on equal legacy keys; no claim of cross-request snapshot. */
 const byId = (a: Product, b: Product) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
 
-export async function projectProductPage(
-  scope: ProductPageScope,
-  input: Record<string, unknown>,
-  source: ProductPageSource,
-) {
-  const q = parseProductPage(input);
-  checkScope(scope, q);
+export async function prepareProductPageSource(scope: ProductPageScope, source: ProductPageSource) {
+  checkScope(scope, parseProductPage({}));
   const rules = await import("@agestyles/domain/product-list");
   const canPrices = canView(scope.offers);
   const canStock = canView(scope.inventory);
@@ -262,90 +257,147 @@ export async function projectProductPage(
     })
     .sort(byId);
   const facts = { stock, prices, sales };
-  const inStatus = (item: Product) =>
-    (q.status === "archived") === rules.isArchived(item) &&
-    (q.status === "all" || q.status === "archived" || item.status?.toLowerCase() === q.status);
-  // Partial inputs cannot assert an unpriced total (absence could mean a missing upstream page).
-  if (!source.complete && q.filters.stock === "unpriced")
+  const run = (input: Record<string, unknown>, exportIds?: ReadonlySet<string> | "all") => {
+    const q = parseProductPage(input);
+    checkScope(scope, q);
+    if (exportIds !== undefined && (!canPrices || !canStock))
+      throw new ProductPageError("forbidden");
+    if (exportIds !== undefined && !source.complete) return badSource();
+    const inStatus = (item: Product) =>
+      (q.status === "archived") === rules.isArchived(item) &&
+      (q.status === "all" || q.status === "archived" || item.status?.toLowerCase() === q.status);
+    // Partial inputs cannot assert an unpriced total (absence could mean a missing upstream page).
+    if (!source.complete && q.filters.stock === "unpriced")
+      return {
+        complete: false as const,
+        partialReason: source.partialReason,
+        count: null,
+        observedCount: 0,
+        nextOffset: null,
+        rows: [],
+        facets: null,
+        statusCounts: null,
+        shareableCount: null,
+        capabilities: { prices: canPrices, stock: canStock },
+      };
+    const matches = rules.sortProducts(
+      rules.searchProducts(rules.filterProducts(items, q.filters, facts), q.q),
+      q.sort,
+      facts,
+    );
+    const visible = matches.filter(inStatus);
+    const option = rules.shareOption(visible, q.filters.option, q.q);
+    const eligible =
+      canPrices && canStock
+        ? visible.filter((p) => rules.sharePrice(p, publicPrices, option?.label))
+        : [];
+    const statusCounts = Object.fromEntries(
+      statuses.map((s) => [
+        s,
+        matches.filter((p) =>
+          s === "archived"
+            ? rules.isArchived(p)
+            : !rules.isArchived(p) && (s === "all" || p.status?.toLowerCase() === s),
+        ).length,
+      ]),
+    );
+    const listed = items.filter((p) => rules.isArchived(p) === (q.status === "archived"));
+    const found = rules.categoryChoices(listed);
+    const inCategory = rules.filterProducts(
+      listed,
+      { ...rules.NO_FILTERS, category: q.filters.category },
+      facts,
+    );
+    const sheet = rules.sheetChoices(items, q.filters, q.q, facts, inStatus);
+    const filteredStock = sheet.stock.filter(({ value }) =>
+      value === "out" || value === "low" ? canStock : canPrices,
+    );
+    const page =
+      exportIds === undefined
+        ? visible.slice(q.offset, q.offset + q.limit)
+        : exportIds === "all"
+          ? visible
+          : visible.filter((p) => exportIds.has(p.id));
+    if (exportIds !== undefined && exportIds !== "all" && page.length !== exportIds.size)
+      throw new ProductPageError("invalid-query");
+    const rows = page.map((p) => ({
+      product: p,
+      ...(canStock
+        ? {
+            available: stock.get(p.id) ?? null,
+            variantStock: (p.variants ?? []).map((v) => ({
+              variantId: v.id,
+              available: variantStock.get(v.id) ?? null,
+            })),
+          }
+        : {}),
+      ...(canPrices ? { price: prices.get(p.id) ?? null, sale: sales.get(p.id) ?? null } : {}),
+      ...(canPrices && canStock
+        ? { sharePrice: rules.sharePrice(p, publicPrices, option?.label) ?? null }
+        : {}),
+    }));
     return {
-      complete: false as const,
+      complete: source.complete,
       partialReason: source.partialReason,
-      count: null,
-      observedCount: 0,
-      nextOffset: null,
-      rows: [],
-      facets: null,
-      statusCounts: null,
-      shareableCount: null,
+      count: source.complete ? visible.length : null,
+      observedCount: visible.length,
+      nextOffset:
+        exportIds === undefined && source.complete && q.offset + page.length < visible.length
+          ? q.offset + page.length
+          : null,
+      rows,
+      facets: source.complete
+        ? {
+            categories: found.length > 1 ? found : [],
+            kinds: found.length > 1 && !q.filters.category ? [] : rules.kindChoices(inCategory),
+            options: sheet.options,
+            stock: filteredStock,
+          }
+        : null,
+      statusCounts: source.complete ? statusCounts : null,
+      shareableCount: source.complete && canPrices && canStock ? eligible.length : null,
       capabilities: { prices: canPrices, stock: canStock },
     };
-  const matches = rules.sortProducts(
-    rules.searchProducts(rules.filterProducts(items, q.filters, facts), q.q),
-    q.sort,
-    facts,
-  );
-  const visible = matches.filter(inStatus);
-  const option = rules.shareOption(visible, q.filters.option, q.q);
-  const eligible =
-    canPrices && canStock
-      ? visible.filter((p) => rules.sharePrice(p, publicPrices, option?.label))
-      : [];
-  const statusCounts = Object.fromEntries(
-    statuses.map((s) => [
-      s,
-      matches.filter((p) =>
-        s === "archived"
-          ? rules.isArchived(p)
-          : !rules.isArchived(p) && (s === "all" || p.status?.toLowerCase() === s),
-      ).length,
-    ]),
-  );
-  const listed = items.filter((p) => rules.isArchived(p) === (q.status === "archived"));
-  const found = rules.categoryChoices(listed);
-  const inCategory = rules.filterProducts(
-    listed,
-    { ...rules.NO_FILTERS, category: q.filters.category },
-    facts,
-  );
-  const sheet = rules.sheetChoices(items, q.filters, q.q, facts, inStatus);
-  const filteredStock = sheet.stock.filter(({ value }) =>
-    value === "out" || value === "low" ? canStock : canPrices,
-  );
-  const page = visible.slice(q.offset, q.offset + q.limit);
-  const rows = page.map((p) => ({
-    product: p,
-    ...(canStock
-      ? {
-          available: stock.get(p.id) ?? null,
-          variantStock: (p.variants ?? []).map((v) => ({
-            variantId: v.id,
-            available: variantStock.get(v.id) ?? null,
-          })),
-        }
-      : {}),
-    ...(canPrices ? { price: prices.get(p.id) ?? null, sale: sales.get(p.id) ?? null } : {}),
-    ...(canPrices && canStock
-      ? { sharePrice: rules.sharePrice(p, publicPrices, option?.label) ?? null }
-      : {}),
-  }));
-  return {
-    complete: source.complete,
-    partialReason: source.partialReason,
-    count: source.complete ? visible.length : null,
-    observedCount: visible.length,
-    nextOffset:
-      source.complete && q.offset + page.length < visible.length ? q.offset + page.length : null,
-    rows,
-    facets: source.complete
-      ? {
-          categories: found.length > 1 ? found : [],
-          kinds: found.length > 1 && !q.filters.category ? [] : rules.kindChoices(inCategory),
-          options: sheet.options,
-          stock: filteredStock,
-        }
-      : null,
-    statusCounts: source.complete ? statusCounts : null,
-    shareableCount: source.complete && canPrices && canStock ? eligible.length : null,
-    capabilities: { prices: canPrices, stock: canStock },
   };
+  return {
+    page: (input: Record<string, unknown>) => run(input),
+    export: (input: Record<string, unknown>, selectedIds?: readonly string[]) =>
+      run(input, exportSelection(input, selectedIds)),
+  };
+}
+
+function exportSelection(
+  input: Record<string, unknown>,
+  selectedIds?: readonly string[],
+): ReadonlySet<string> | "all" {
+  if (input.offset !== undefined || input.limit !== undefined)
+    throw new ProductPageError("invalid-query");
+  if (
+    selectedIds !== undefined &&
+    (selectedIds.length > MAX_SOURCE ||
+      selectedIds.some((id) => typeof id !== "string" || !id) ||
+      new Set(selectedIds).size !== selectedIds.length)
+  )
+    throw new ProductPageError("invalid-query");
+  return selectedIds === undefined ? "all" : new Set(selectedIds);
+}
+/** Existing public page contract remains capped at 40; shared export is explicit and guarded. */
+export async function projectProductPage(
+  scope: ProductPageScope,
+  input: Record<string, unknown>,
+  source: ProductPageSource,
+) {
+  checkScope(scope, parseProductPage(input));
+  return (await prepareProductPageSource(scope, source)).page(input);
+}
+/** Exact complete filtered set or explicit selected IDs; no role-mask bypass. */
+export async function projectProductExport(
+  scope: ProductPageScope,
+  input: Record<string, unknown>,
+  source: ProductPageSource,
+  selectedIds?: readonly string[],
+) {
+  exportSelection(input, selectedIds);
+  checkScope(scope, parseProductPage(input));
+  return (await prepareProductPageSource(scope, source)).export(input, selectedIds);
 }

@@ -313,3 +313,22 @@ export function inventoryPage(
     nextOffset: query.offset + query.limit < groups.size ? query.offset + query.limit : null,
   };
 }
+
+/** Exact filtered selection for the existing client workbook, unlike the bounded page.
+ * Partial sources cannot be exported as complete. Prices are redacted before any output. */
+export function inventoryExportRows(
+  scope: InventoryScope,
+  source: InventorySource,
+  query: InventoryPageQuery,
+  rules: InventoryRules,
+) {
+  assertScope(scope);
+  const prices = canView(scope.offers);
+  assertQuery(query, prices);
+  if (!source.complete) throw new InventoryProjectionError("invalid-source");
+  return scopedRows(scope, source)
+    .filter(rules.search(query.q))
+    .filter(({ fact }) => rules.admits(fact, query.filters))
+    .filter(({ fact }) => query.stock === "all" || stateOf(fact) === query.stock)
+    .map((row) => redactRow(row, prices));
+}

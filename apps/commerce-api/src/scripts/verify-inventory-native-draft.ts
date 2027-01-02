@@ -6,6 +6,8 @@ import { ContainerRegistrationKeys } from "@medusajs/framework/utils";
 import { deleteInventoryItemWorkflow } from "@medusajs/medusa/core-flows";
 import { InventoryProjectionError } from "../lib/inventory-page-rules";
 import { probeSqlInventoryCommercial } from "../lib/inventory-sql-commercial";
+import { readCompactInventory } from "../lib/inventory-compact-probe";
+import { verifyNativeDraftProductProjection } from "../lib/seller-product-read-session";
 import { readInventoryPage, type InventoryReaderPorts } from "../lib/inventory-page-reader";
 import type { StockDatabase } from "../lib/inventory-sql-stock";
 type Row = Record<string, any>;
@@ -213,6 +215,20 @@ export async function verifyInventoryNativeDraft(
     assert.equal(summaries[0].product_id, draftId);
     assert.equal(summaries[0].price, null);
     assert.equal(summaries[0].available, 3);
+    if (process.env.AGESTYLES_PRODUCT_DIRECT_PROBE === "true") {
+      const productDb = container.resolve(
+        ContainerRegistrationKeys.PG_CONNECTION,
+      ) as unknown as Parameters<typeof verifyNativeDraftProductProjection>[0];
+      const proof = await verifyNativeDraftProductProjection(
+        productDb,
+        own.sellerId,
+        draftId,
+        variantId,
+        summaries[0],
+        3,
+      );
+      console.log("AGESTYLES_PRODUCT_NATIVE_DRAFT " + JSON.stringify(proof));
+    }
     const q = {
       q: "",
       filters: {},
@@ -234,6 +250,47 @@ export async function verifyInventoryNativeDraft(
         row.fact.status === "Borrador" &&
         (!attributeExpected || row.fact.brand === "AG354Lab"),
     );
+    if (process.env.AGESTYLES_INVENTORY_COMPACT_PROBE === "true") {
+      const compact = await readCompactInventory(
+        ctx,
+        ports.listSellerMembers,
+        db,
+        q,
+        undefined,
+        true,
+      );
+      const norm = (page: unknown) =>
+        JSON.parse(JSON.stringify(page), (key, value) =>
+          key === "thumbnail" && value === null ? undefined : value,
+        );
+      assert.deepEqual(norm(compact.page), norm(projected));
+      const selected = compact.exportRows?.find((row) => row.inventoryItemId === itemId);
+      assert(
+        selected &&
+          selected.fact.productId === draftId &&
+          selected.fact.physical === 3 &&
+          selected.fact.brand === "AG354Lab" &&
+          "price" in selected.fact &&
+          selected.fact.price === null,
+      );
+      const active = await readCompactInventory(ctx, ports.listSellerMembers, db, q, asOf, true);
+      assert.equal(
+        active.exportRows?.find((row) => row.inventoryItemId === itemId)?.fact.activity,
+        "Con movimientos",
+      );
+      console.log(
+        "AGESTYLES_INVENTORY_COMPACT_DRAFT " +
+          JSON.stringify({
+            verified: true,
+            physical: 3,
+            unpriced: true,
+            brand: true,
+            activity: true,
+            globalExport: compact.exportRows?.length,
+            ...compact.diagnostic,
+          }),
+      );
+    }
     const params = new URLSearchParams({
       inventory_item_id: itemId,
       from: new Date(asOf - 30 * 86400000).toISOString(),

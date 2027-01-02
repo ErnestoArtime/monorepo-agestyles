@@ -19,6 +19,14 @@ import {
 } from "../lib/seller-product-sql-bench";
 import { verifyActualSqlProductIds } from "../lib/seller-product-sql-actual";
 import {
+  readDirectPublicOffers,
+  compareDirectPublicOffers,
+} from "../lib/seller-product-direct-probe";
+import {
+  verifyActualProductReadSession,
+  verifyProductReadSessionScale,
+} from "../lib/seller-product-read-session";
+import {
   verifyCompactAgainstGraph,
   verifySyntheticCompact,
 } from "../lib/seller-product-compact-probe";
@@ -326,6 +334,129 @@ export default async function verifyProductGraph({ container }: ExecArgs) {
                 diagnostic,
               }),
           );
+          if (process.env.AGESTYLES_PRODUCT_DIRECT_PROBE === "true") {
+            const reqStart = requests,
+              bytesStart = bytes;
+            const { seller_member: me } = await request(
+              "/vendor/members/me?fields=id,is_owner,permissions",
+              headers,
+            );
+            assert(me?.is_owner === true && typeof me.id === "string");
+            const { data: members } = await native.graph({
+              entity: "member",
+              fields: ["id"],
+              filters: { email: f.email },
+            });
+            assert(members.length === 1 && typeof members[0]?.id === "string");
+            const memberId = members[0]!.id;
+            const sellerModule = container.resolve("seller") as unknown as {
+              listSellerMembers(filters: Record<string, unknown>): Promise<Row[]>;
+            };
+            const links = await sellerModule.listSellerMembers({
+              id: me.id,
+              seller_id: sellerId,
+              member_id: memberId,
+            });
+            assert(
+              links.length === 1 &&
+                links[0]?.id === me.id &&
+                links[0]?.seller_id === sellerId &&
+                links[0]?.member_id === memberId,
+            );
+            const direct = await readDirectPublicOffers(
+              container,
+              key!,
+              region.id,
+              sellerId,
+              visibleIds,
+            );
+            const agreement = compareDirectPublicOffers(direct.rows, publicRows);
+            const identity = {
+              sellerId,
+              memberId,
+              membershipId: me.id,
+              regionId: direct.regionId,
+              currency: direct.currency,
+              channelId: direct.channelId,
+              permissionsEnforced: true,
+              products: me.permissions.products,
+              offers: me.permissions.offers,
+              inventory: me.permissions.inventory_items,
+            };
+            const exportFields = [
+              "id",
+              "title",
+              "description",
+              "variants.id",
+              "variants.title",
+              "variants.sku",
+              "variants.options.value",
+              "variants.options.option.title",
+            ];
+            const session = await verifyActualProductReadSession({
+              db: dbConnection,
+              identity,
+              graph: graph.data,
+              own: own.data,
+              authors: creationRows,
+              legacyProducts: prev,
+              publicDirect: direct.rows,
+              publicHttp: publicRows,
+              privateRows: discounts.offers,
+              sales: discounts.sales,
+              readThumbnails: async (ids) =>
+                (
+                  await native.graph({
+                    entity: "product",
+                    fields: ["id", "thumbnail"],
+                    filters: { id: ids },
+                  })
+                ).data as Row[],
+              readExportGraph: async (ids) =>
+                (
+                  await native.graph({
+                    entity: "product",
+                    fields: exportFields,
+                    filters: { id: ids },
+                  })
+                ).data as Row[],
+              readExportHttp: async (ids) => {
+                assert(ids.length <= 100);
+                const args = new URLSearchParams({
+                  limit: "100",
+                  offset: "0",
+                  fields: exportFields.join(","),
+                });
+                const page = await request("/vendor/products?" + args, headers);
+                assert.equal(page.count, ids.length);
+                const allowed = new Set(ids);
+                assert(
+                  page.products.length === ids.length &&
+                    page.products.every((p: Row) => allowed.has(p.id)),
+                );
+                return page.products as Row[];
+              },
+            });
+            console.log(
+              "AGESTYLES_PRODUCT_DIRECT_REAL " +
+                JSON.stringify({
+                  fixture: f.handle,
+                  currency: direct.currency,
+                  sourceCount: direct.sourceCount,
+                  directMs: direct.elapsedMs,
+                  contextMs: direct.contextMs,
+                  graphCalls: direct.graphCalls,
+                  graphBytes: direct.graphBytes,
+                  enrichCalls: direct.enrichCalls,
+                  enrichMs: direct.enrichMs,
+                  resultBytes: direct.resultBytes,
+                  additionalHttp: requests - reqStart,
+                  additionalBytes: bytes - bytesStart,
+                  agreement,
+                  session,
+                }),
+            );
+          }
         }
       }
       const common = own.data.find((o) => o.sku === f.sku) as Row;
@@ -426,7 +557,10 @@ export default async function verifyProductGraph({ container }: ExecArgs) {
   console.log(
     "PASS: pinned Mercur visibility and Graph paging match two authorized vendor HTTP lists",
   );
-  if (dbConnection && process.env.AGESTYLES_PRODUCT_COMPACT_PROBE === "true") {
+  if (dbConnection && process.env.AGESTYLES_PRODUCT_DIRECT_PROBE === "true") {
+    for (const row of await verifyProductReadSessionScale(dbConnection))
+      console.log("AGESTYLES_PRODUCT_READ_SESSION_SCALE " + JSON.stringify(row));
+  } else if (dbConnection && process.env.AGESTYLES_PRODUCT_COMPACT_PROBE === "true") {
     for (const row of await verifySyntheticCompact(dbConnection))
       console.log("AGESTYLES_PRODUCT_COMPACT_SCALE " + JSON.stringify(row));
   } else if (dbConnection) {
