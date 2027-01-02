@@ -23,13 +23,13 @@ Los filtros/búsquedas/facetas usan el mismo helper `@agestyles/domain/product-l
 
 Node24.24.0, 11 tests existentes de helper AG312 + 8 tests del contrato = 19/19; exacto TypeScript5.9.3 strict en API Node16 (import dinámico del módulo ESM, type import resolution-mode) y Expo bundler; Prettier3.10.1. Fixtures: dos sellers/IDs cruzados, roles independientes, 84 variantes completas, búsqueda SKU más allá de primera página, empate estable, stock0 vs desconocido, precio/público privado separado, opción con cero coincidencias, parcial/duplicados/falta de producto verificado. No es prueba de autorización HTTP.
 
-`node apps/commerce-api/benchmarks/seller-product-page.mjs`, 10 muestras por tamaño, fuente JS sintética, sin DB/HTTP/render: 
+`node apps/commerce-api/benchmarks/seller-product-page.mjs`, 10 muestras por tamaño, fuente JS sintética, sin DB/HTTP/render:
 
 | Productos/variantes | Bytes JSON de productos completos (referencia) | Bytes primera página 40 + agregados | p50/p95 proyección JS (ms) |
-|---|---:|---:|---:|
-| 300/1800 | 139591 | 37995 | 7,9/13,5 |
-| 1000/6000 | 465556 | 38006 | 20,4/42,8 |
-| 10000/60000 | 4665556 | 38020 | 346,1/461,0 |
+| ------------------- | ---------------------------------------------: | ----------------------------------: | -------------------------: |
+| 300/1800            |                                         139591 |                               37995 |                   7,9/13,5 |
+| 1000/6000           |                                         465556 |                               38006 |                  20,4/42,8 |
+| 10000/60000         |                                        4665556 |                               38020 |                346,1/461,0 |
 
 Todos los hashes iguales entre las diez repeticiones por tamaño. Raw `docs/performance-evidence/ag326/projection.json`. La referencia de bytes NO es tráfico antiguo medido; excluye ofertas e HTTP. No afirmar ahorro total de backend ni latencia real. El costo sigue creciendo O(n); limitar páginas no elimina la carga DB. Próximo lector debe medir queries/bytes/RSS con fixtures reales; no activar si empeora coste crítico. Para 10k el costo observado JS justifica plan SQL/proyección incremental futuro, no introducir caché privada global.
 
@@ -41,13 +41,11 @@ Todos los hashes iguales entre las diez repeticiones por tamaño. Raw `docs/perf
 
 Sin despliegue, OTA, migración, CI.yml, producción o nuevas dependencias.
 
-
 ## AG331: sonda Graph real, aún sin ruta
 
 Tras AG325 CI exacta 53267558959 verde completa (Graph offer count=2/skip=0 en dos tiendas y roles independientes, cleanup=0), verificar por separado el origen de Productos mediante helper de visibilidad del paquete fijado Mercur2.4.1 y Graph paginado. `seller-product-graph-probe.ts` limita páginas y exige metadata.count, skip, identidad única, longitud esperada; si falta o cambia, partial. El script `verify-product-graph.ts` exige flag CI, API loopback exacta y DB descartable. Lee dos propietarios A2/B2 sintéticos; compara por hash el conjunto completo de IDs/títulos/status/variantes/SKU de `getSellerProductVisibility(...).graph()` + páginas3 con el endpoint autenticado `/vendor/products` existente. Contrasta oferta scoped Graph páginas1 con descuentos privados y consulta pública regional EUR del mismo ID, seller y variante; exige el mismo master variant en A2/B2 pero diferentes SKU propios, stock booleano y cantidad, 403 de otro seller y un borrador/propuesto propio no visible en el otro. Instrumenta count/skip/filas/ms por Graph, HTTP count/bytes; no imprime tokens o cuerpos. No modifica ofertas, roles, inventario, DB ni API productiva. Reutiliza el lab de CI normal después de AG320 (precios + regiones restaurados) y pruebas comerciales de borradores, sin build paralelo dedicado.
 
 Validación local 3/3 de paginado y contrato con puerto falso, wrapper mock positivo/guardia negativa y TS5.9.3 strict Node16 con framework/Mercur simulados, Prettier3.10.1. No se ha verificado aún el export de helper o Graph real, ni se afirma paridad/latencia hasta CI exacta. El gate no implementa el lector completo: controles de roles, catálogo restringido, snapshot, cálculo precio público/stock, selección y exportación requieren las siguientes fases antes de activar UI.
-
 
 ### AG331: diagnóstico real y correcciones de la sonda (sin cambios del API)
 
@@ -61,7 +59,6 @@ La proyección JS AG326 no justifica hidratar todo el catálogo en cada tecla (1
 
 Para q y filtros no usar Graph q como prefilter ingenuo: helper AG312 tiene NFD/acentos, cada palabra debe existir en título, categoría, SKU propio o variante, alias pullover/camiseta y tamaño exacto tras «talla». Tipo singular/plural se define en el conjunto por categoría antes de otros filtros; facetas categoría/tipo toman cohorte archivo/no archivo, estado se aplica tras filtros/orden y su conteo se calcula sin filtro de estado. Probar equivalencia SQL/JS para casos Unicode y desempate de orden español/números; si no existe paridad, no activar filtro aproximado. Los rangos precio/stock y promociones dependen de hechos regionales computados de Medusa: no sustituir por precio crudo de otra oferta ni stock total sin reservas. Mientras falten estos hechos, no anunciar capacidad completa ni devolver «sin precio» o «agotado» erróneo. Consulta por scope + revisión real, sin una caché privada global. Un cursor/offset estable no equivale a snapshot. Medir dataset sintético 300/1k/10k en PostgreSQL descartable con cardinalidades realistas y mismos índices, 10 muestras frías/calientes, exact hash de IDs, count, facetas, consultas, bytes, buffers y RSS. No hay psql/Postgres/Docker local; no se presentan resultados de SQL aún. Sin nueva ruta/UI ni migración.
 
-
 ### AG331 resultado exacto final
 
 Descendiente `2b47d9a4411eddda7074b72fb7ca98356196f42f`, [CI 53271702190](https://github.com/ErnestoArtime/monorepo-agestyles/actions/runs/53271702190), job 164973603636, completa verde; mismo probe que d0b68f2f, solo corrección lint de test ajeno. Logs: A2 15 productos/4 ofertas, B2 12/2, hashes exactos Graph/HTTP, SKU privado/público propio separado en misma variante, computed EUR49 y stock, 403 ajeno, borrador A2 presente y B2 ausente, cleanup Graph y HTTP verificada. 23 solicitudes HTTP/32.025 bytes y 15 traces Graph de toda la sonda (incluye auth, lectura, fixture y comprobaciones; no es benchmark de la lista). Raw `docs/performance-evidence/ag331/http.json`. Sin ruta o publicación.
@@ -72,20 +69,38 @@ Guard `AGESTYLES_PRODUCT_SQL_PROBE=true` explícito, false/ausente mantiene el m
 
 Benchmark opcional tras cleanup del borrador: PostgreSQL temp tables ON COMMIT DROP y transacción por 300/1k/10k productos, 6 variantes, 2 sellers; no toca tablas reales. Paridad de consultas amplias/selectivas, stock/price no soportados, borradores/archivos, soft-delete producto/link/author/variant/offer, SKU literal idéntico A/B en distinto producto, plural y categoría. Segunda tienda se compara sin timing. 10 muestras warm reproducibles solo de las consultas amplia y texto+talla selectiva y EXPLAIN ANALYZE BUFFERS, hash IDs y 40 IDs con conteo (bytes de IDs, no producto hidratado). Resto únicamente paridad exacta para no multiplicar coste de CI. Duplicate variant propia inyectada en temp al final exige alerta de ambigüedad. Índices temporales modelan fuentes oficiales; no migración. Tiempo por consulta acotado a 10s local en transacción. TS5.9.3 strict Node16 con framework simulado, Prettier exacto; 3/3 tests de parser/guard y fake harness correcto/negativo, AG331 wrapper mock sigue pasando con bandera false. **No existe medición PG todavía**; los resultados reales solo proceden de activación aislada explícita. Si falla, reportar sin volver a activar automáticamente. Sin UI, API runtime ni despliegue/OTA.
 
-
 ### AG342 diagnóstico del primer PostgreSQL real y corrección verificada en local
 
 [CI conjunta 53274210771](https://github.com/ErnestoArtime/monorepo-agestyles/actions/runs/53274210771), job 164981711420, pasó gates normales; AG342 opcional falló después de comprobar el schema real y antes de ejecutar la primera consulta: PostgreSQL `42P18 could not determine data type of parameter $5`. El log evidencia la conversión de literales regex: `'^default( variant)?$'`→`'^default( variant)$5$'` y los otros dos `?`→`$17/$18`. Knex fijado 3.2.10 [positionBindings](https://github.com/knex/knex/blob/3.2.10/lib/dialects/postgres/index.js) sustituye cada pregunta no escapada incluso en literal, por lo que no es un fallo del scope/schema. Cleanup del borrador confirmado, no hubo SQL parity/benchmark en ese run.
 
 Corrección: alternativas explícitas equivalentes (default/default variant comparado por NOT IN, pullover/pulover con sufijos exactos, camiseta/camisetas), sin preguntas SQL; el parser JS conserva las regex originales. Regresión de equivalencia en términos y límites, 4/4 tests y TS exacto. Reproducción real local `knex@3.2.10` `.toSQL().toNative()`: antes 18 placeholders / 15 bindings, después 15/15. Se instaló solo en carpeta temporal `@electric-sql/pglite@0.6.4` (PostgreSQL19 WASM) y `pg@8.23.1`, sin dependencias del repo. El wrapper aplica exactamente `const q=knex.raw(sql,bindings).toSQL().toNative(); return tx.query(q.sql,q.bindings)` y ejecuta `syntheticProductSqlBench` con transacción PGlite y guardia local. **No es el servidor de CI ni medición productiva**, pero sí ejecuta SQL, DDL temporario, esquema/índices sintéticos, binding real, parity con helper JS y EXPLAIN. Todos los 24 casos A-side (8 por tamaño), casos B-side y ambigüedad pasan.
 
-| Productos | Consulta | IDs match | Bytes de página de 40 IDs + count | p50/p95 WASM ms |
-|---|---|---:|---:|---:|
-|300|amplia|166|308|37,8/75,2|
-|300|Talla M pullover|41|301|44,7/54,4|
-|1000|amplia|553|310|46,4/164,9|
-|1000|Talla M pullover|138|311|63,3/80,7|
-|10000|amplia|5523|348|433,6/495,2|
-|10000|Talla M pullover|1380|351|821,1/1057,1|
+| Productos | Consulta         | IDs match | Bytes de página de 40 IDs + count | p50/p95 WASM ms |
+| --------- | ---------------- | --------: | --------------------------------: | --------------: |
+| 300       | amplia           |       166 |                               308 |       37,8/75,2 |
+| 300       | Talla M pullover |        41 |                               301 |       44,7/54,4 |
+| 1000      | amplia           |       553 |                               310 |      46,4/164,9 |
+| 1000      | Talla M pullover |       138 |                               311 |       63,3/80,7 |
+| 10000     | amplia           |      5523 |                               348 |     433,6/495,2 |
+| 10000     | Talla M pullover |      1380 |                               351 |    821,1/1057,1 |
 
 Raw `docs/performance-evidence/ag342/pglite.json`. La consulta selectiva 10k sigue siendo costosa en WASM; no es evidencia de mejora total frente a proyección JS, pues escenario/engine diferentes. Sí prueba sintaxis/bindings y conjunto exacto de IDs sintéticos, con respuesta acotada de IDs; aún falta prueba PostgreSQL real (Graph/SQL/HTTP en datos migrados), hidratación, facetas/orden y coste backend. Siguiente activación única y coordinada opcional tras corrección, sin CI extra automática ni runtime. No cambios productivos.
+
+### AG342 resultado PostgreSQL real y decisión: no habilitar Productos paginados todavía
+
+[CI 53277810862](https://github.com/ErnestoArtime/monorepo-agestyles/actions/runs/53277810862), SHA `3bb0b3cff95587f224f3fba91e5e467c5fc4ed75`, job 164993324574, **agregado failure por AG340 ajeno, paso opcional AG342 success** y gates normales superados. La sonda AG342 ejecutó el schema real migrado y verificó Graph/HTTP/SQL en A2 15 productos (1 draft propio) y B2 12 (0 draft), 8 consultas por tienda con hashes exactos. SKU propio devuelve 1 y SKU ajeno 0 para la variante compartida; ambas tiendas mantienen su visibilidad. 2 consultas SQL por filtro en la pequeña fixture, tiempos observados 6,5–8,0 ms, página de IDs + count y ambigüedad 544B A2/442B B2 al consultar todo. El caso B2 no ve el borrador de A2; el log confirma cleanup del borrador exacto. No son datos de clientes ni latencia HTTP de la aplicación.
+
+Tras cleanup se ejecutaron tablas temporales controladas de 300/1.000/10.000 productos, seis variantes y dos vendedores. Los 24 casos A-side (8 por tamaño) coinciden exactamente en hash de IDs, count y bytes con PGlite; pasan paridad B-side y detección de oferta propia duplicada. Dos consultas por tamaño reciben 10 muestras warm, resto solo paridad. Resultado PostgreSQL real del runner:
+
+| Productos | Consulta         | Coincidencias | Bytes primera página de IDs + conteo |    p50/p95 (ms) | EXPLAIN execution (ms) |
+| --------- | ---------------- | ------------: | -----------------------------------: | --------------: | ---------------------: |
+| 300       | amplia           |           166 |                                  308 |       72,1/74,2 |                   70,5 |
+| 300       | Talla M pullover |            41 |                                  301 |       75,3/88,8 |                   75,3 |
+| 1.000     | amplia           |           553 |                                  310 | 1.270,1/1.340,1 |                1.258,6 |
+| 1.000     | Talla M pullover |           138 |                                  311 | 1.303,2/1.319,3 |                1.290,1 |
+| 10.000    | amplia           |         5.523 |                                  348 | 1.432,5/1.438,7 |                1.463,6 |
+| 10.000    | Talla M pullover |         1.380 |                                  351 | 1.562,8/1.657,2 |                1.619,2 |
+
+Raw sanitizado `docs/performance-evidence/ag342/postgres.json`, proveniente del log exacto; incorpora scopes y series crudas sin credenciales o IDs individuales. A 10k, EXPLAIN registra 69 local-hit y 1.713 local-read blocks (temp). No confundir ~351 bytes de IDs con el tráfico antiguo de productos y ofertas: faltan hidratación de página y variantes, precio/stock, facetas, orden de Negocio (nuevo/nombre/price/stock), selección masiva y exportación. AG316 contó 23/62/152 peticiones antiguas sintéticas; estos protocolos no miden las mismas operaciones, no puede afirmarse un ahorro global o aumento de velocidad. Lo medido es visibilidad/texto exacto con respuesta de IDs acotada, **no un producto paginado listo**.
+
+**Decisión:** cerrar AG342 como diagnóstico validado, no implementar/activar endpoint ni cliente. La latencia aproximada 1,3–1,6 s en 1k/10k es demasiado alta para búsquedas al escribir. Antes de otra implementación, hacer diagnóstico de plan SQL controlado: capturar Total Cost, Planning Time, JIT (si existe), loops/cardinalidades y buffers por nodo; comparar A/B con SET LOCAL jit=off únicamente en laboratorio si está disponible (no se ha probado; un coste fijo de compilación es hipótesis, no causa confirmada). Probar consultas de categoría/estado/ID como recorte seguro antes de agregar variantes, preservando semántica, conteos y facetas completas. Para precio y stock, usar las reglas reales Medusa/región/roles y la evidencia AG341/347, nunca un valor inventado. Si el coste no mejora y falta paridad de negocio completa, mantener camino actual. No lanzar otros pilotos pesados en esta etapa, no hay migración ni despliegue/OTA.
