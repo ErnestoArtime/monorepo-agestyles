@@ -1,0 +1,276 @@
+name: Synthetic Expo web performance pilot
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - .github/workflows/web-performance-pilot.yml
+  workflow_dispatch:
+    inputs:
+      repeats:
+        description: "Repetitions per profile (synthetic, isolated)"
+        required: true
+        type: choice
+        default: "1"
+        options: ["1", "5"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: agestyles-web-performance-pilot
+  cancel-in-progress: false
+
+jobs:
+  lab:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    services:
+      postgres:
+        image: public.ecr.aws/docker/library/postgres@sha256:af0fdbc877fc571fd90e131fc083cd84b6ab35e2123a34192592c016cffb8428
+        env:
+          POSTGRES_USER: agestyles_lab
+          POSTGRES_PASSWORD: 0123456789abcdef
+          POSTGRES_DB: agestyles_mercur_lab
+        ports:
+          - 15472:5432
+        options: >-
+          --health-cmd "pg_isready -U agestyles_lab -d agestyles_mercur_lab"
+          --health-interval 2s
+          --health-timeout 3s
+          --health-retries 20
+      redis:
+        image: public.ecr.aws/docker/library/redis@sha256:7f7d30b7fdd09467bac58198a1f166dd69789d348d4fe859cccb20e0cf287fbe
+        ports:
+          - 16392:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 2s
+          --health-timeout 3s
+          --health-retries 20
+    env:
+      AGESTYLES_CI_DISPOSABLE: "true"
+      AG315_REPEATS: "1"
+      DATABASE_URL: postgres://agestyles_lab:0123456789abcdef@127.0.0.1:15472/agestyles_mercur_lab
+      REDIS_URL: redis://127.0.0.1:16392
+      EXPO_NO_TELEMETRY: "1"
+      PG_IMAGE: public.ecr.aws/docker/library/postgres@sha256:af0fdbc877fc571fd90e131fc083cd84b6ab35e2123a34192592c016cffb8428
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10.34.9
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+      - name: Prepare isolated synthetic environment
+        run: |
+          set -euo pipefail
+          WORK="$RUNNER_TEMP/ag315"
+          mkdir -p "$WORK"
+          chmod 755 "$WORK"
+          umask 077
+          jwt="$(openssl rand -hex 32)"
+          cookie="$(openssl rand -hex 32)"
+          password="$(openssl rand -hex 20)"
+          echo "::add-mask::$jwt"
+          echo "::add-mask::$cookie"
+          echo "::add-mask::$password"
+          printf 'DATABASE_URL=%s\nREDIS_URL=%s\nJWT_SECRET=%s\nCOOKIE_SECRET=%s\n' \
+            "$DATABASE_URL" "$REDIS_URL" "$jwt" "$cookie" > "$WORK/build.env"
+          {
+            echo "AG315_WORK=$WORK"
+            echo "JWT_SECRET=$jwt"
+            echo "COOKIE_SECRET=$cookie"
+            echo "AGESTYLES_LAB_SEEDED_PASSWORD=$password"
+          } >> "$GITHUB_ENV"
+          pnpm install --frozen-lockfile
+      - name: Build disposable API (no image push)
+        run: |
+          set -euo pipefail
+          docker buildx build --load \
+            --secret "id=lab_env,src=$AG315_WORK/build.env" \
+            -t agestyles/commerce-api:ag315 -f apps/commerce-api/Dockerfile.public .
+      - name: Migrate, seed and validate local media fixture
+        run: |
+          set -euo pipefail
+          docker run --rm --network host --env DATABASE_URL --env REDIS_URL \
+            --env JWT_SECRET --env COOKIE_SECRET agestyles/commerce-api:ag315 pnpm migrate
+          docker run --rm --network host --env DATABASE_URL --env REDIS_URL \
+            --env JWT_SECRET --env COOKIE_SECRET --env AGESTYLES_LAB_SEEDED_PASSWORD \
+            agestyles/commerce-api:ag315 pnpm seed
+          python3 tools/performance/web-fixture.py \
+            --seed apps/commerce-api/src/scripts/seed.ts --output "$AG315_WORK/fixture" --synthetic
+
+          # An unrecognized schema or unexpected seed count must fail before API/browser starts.
+          docker run --rm --network host "$PG_IMAGE" \
+            psql "$DATABASE_URL" --no-psqlrc -v ON_ERROR_STOP=1 \
+              -c '\d product' -c '\d image' -c '\d seller'
+          docker run --rm -i --network host "$PG_IMAGE" \
+            psql "$DATABASE_URL" --no-psqlrc -v ON_ERROR_STOP=1 \
+              < "$AG315_WORK/fixture/lab-only.sql"
+
+          key="$(docker run --rm --network host "$PG_IMAGE" \
+            psql "$DATABASE_URL" --no-psqlrc --tuples-only --no-align \
+              -c "SELECT token FROM api_key WHERE type = 'publishable' AND revoked_at IS NULL ORDER BY created_at LIMIT 1")"
+          [[ "$key" =~ ^pk_[a-zA-Z0-9]+$ ]]
+          echo "::add-mask::$key"
+          echo "EXPO_PUBLIC_MEDUSA_PUBLISHABLE_API_KEY=$key" >> "$GITHUB_ENV"
+          echo "AG315_FIXTURE_SHA=$(sha256sum "$AG315_WORK/fixture/manifest.json" | cut -d' ' -f1)" >> "$GITHUB_ENV"
+      - name: Start API and local gateways
+        run: |
+          set -euo pipefail
+          docker run -d --network host --name ag315-api \
+            --env DATABASE_URL --env REDIS_URL --env JWT_SECRET --env COOKIE_SECRET \
+            --env ELTOQUE_WEB_SYNC=false \
+            --env AGESTYLES_EXPO_API_URL=http://127.0.0.1:19290/--/api/v2 \
+            --env AGESTYLES_NOTIFICATIONS_QUIET_HOURS=off \
+            --env AGESTYLES_STOCK_ALERTS=off agestyles/commerce-api:ag315
+          for i in $(seq 1 90); do
+            if curl -fsS http://127.0.0.1:19081/health; then break; fi
+            sleep 2
+          done
+          curl -fsS http://127.0.0.1:19081/health
+
+          python3 -m http.server 18084 --bind 127.0.0.1 \
+            --directory "$AG315_WORK/fixture/media" > "$AG315_WORK/media.log" 2>&1 &
+          echo "$!" > "$AG315_WORK/media.pid"
+
+          GATEWAY_PREFIX="" GATEWAY_PORT=19182 UPSTREAM_PORT=19081 \
+            ALLOWED_ORIGINS=http://127.0.0.1:18083,http://127.0.0.1:18085 \
+            node tools/scripts/buyer-lab-gateway.mjs > "$AG315_WORK/buyer.log" 2>&1 &
+          echo "$!" > "$AG315_WORK/buyer.pid"
+          GATEWAY_PREFIX=/negocio GATEWAY_PORT=19183 UPSTREAM_PORT=19081 \
+            ALLOWED_ORIGINS=http://127.0.0.1:18085 \
+            node tools/scripts/seller-lab-gateway.mjs > "$AG315_WORK/seller.log" 2>&1 &
+          echo "$!" > "$AG315_WORK/seller.pid"
+          GATEWAY_PREFIX=/admin-app GATEWAY_PORT=19188 UPSTREAM_PORT=19081 \
+            ALLOWED_ORIGINS=http://127.0.0.1:18085 \
+            node tools/scripts/admin-gateway.mjs > "$AG315_WORK/admin.log" 2>&1 &
+          echo "$!" > "$AG315_WORK/admin.pid"
+
+          for port in 19183 19188; do
+            for i in $(seq 1 20); do
+              if curl -fsS "http://127.0.0.1:$port/healthz"; then break; fi
+              sleep 1
+            done
+            curl -fsS "http://127.0.0.1:$port/healthz"
+          done
+          # Buyer gateway has no healthz; use its actual read-only Store endpoint.
+          for i in $(seq 1 20); do
+            if curl -fsS -o /dev/null -H "x-publishable-api-key: $EXPO_PUBLIC_MEDUSA_PUBLISHABLE_API_KEY" \
+              http://127.0.0.1:19182/store/regions; then break; fi
+            sleep 1
+          done
+          curl -fsS -o /dev/null -H "x-publishable-api-key: $EXPO_PUBLIC_MEDUSA_PUBLISHABLE_API_KEY" \
+            http://127.0.0.1:19182/store/regions
+      - name: Export real Expo web builds against the lab
+        run: |
+          set -euo pipefail
+          umask 077
+          printf 'BUYER_WEB_MEDUSA_URL=http://127.0.0.1:19182\nBUYER_WEB_MEDUSA_PUBLISHABLE_API_KEY=%s\nEXPO_PUBLIC_BUYER_CHAT_ENABLED=false\n' \
+            "$EXPO_PUBLIC_MEDUSA_PUBLISHABLE_API_KEY" > .env.buyer-web
+          umask 022
+          corepack pnpm lab:web:build:public
+          BUSINESS_WEB_MEDUSA_URL=http://127.0.0.1:19183/negocio \
+            BUSINESS_WEB_BUYER_MEDUSA_URL=http://127.0.0.1:19182 \
+            EXPO_PUBLIC_ADMIN_MEDUSA_URL=http://127.0.0.1:19188/admin-app \
+            EXPO_PUBLIC_STORE_WEB_URL=http://127.0.0.1:18083 \
+            EXPO_PUBLIC_BUYER_CHAT_ENABLED=false \
+            node tools/scripts/build-business-web.mjs
+
+          # Same current runtime family as the project; record exact digest for later comparison.
+          docker pull nginx:alpine
+          nginx_image="$(docker image inspect --format '{{index .RepoDigests 0}}' nginx:alpine)"
+          echo "$nginx_image" > "$AG315_WORK/nginx-image.txt"
+          docker run -d --name ag315-tienda -p 127.0.0.1:18083:80 \
+            -v "$PWD/apps/buyer-app/dist:/usr/share/nginx/html:ro" \
+            -v "$PWD/apps/buyer-app/nginx.conf:/etc/nginx/conf.d/default.conf:ro" "$nginx_image"
+          docker run -d --name ag315-negocio -p 127.0.0.1:18085:80 \
+            -v "$PWD/apps/business-app/dist:/usr/share/nginx/html:ro" \
+            -v "$PWD/apps/business-app/nginx.conf:/etc/nginx/conf.d/default.conf:ro" "$nginx_image"
+          for port in 18083 18085; do
+            for i in $(seq 1 20); do
+              if curl -fsS "http://127.0.0.1:$port/healthz"; then break; fi
+              sleep 1
+            done
+            curl -fsS "http://127.0.0.1:$port/healthz"
+          done
+      - name: Prepare pinned browser outside the project
+        run: |
+          set -euo pipefail
+          npm install --prefix "$AG315_WORK/pw" --no-audit --no-fund --no-package-lock playwright@1.56.1
+          PLAYWRIGHT_BROWSERS_PATH="$AG315_WORK/pw-browsers" \
+            "$AG315_WORK/pw/node_modules/.bin/playwright" install --with-deps chromium
+          mkdir -p "$AG315_WORK/browser/results"
+          cp tools/performance/web-browser.mjs tools/performance/web-pilot-session.mjs "$AG315_WORK/browser/"
+          cp apps/commerce-api/src/scripts/seed.ts "$AG315_WORK/browser/seed.ts"
+          cp "$AG315_WORK/fixture/manifest.json" "$AG315_WORK/browser/fixture-manifest.json"
+          cp "$AG315_WORK/fixture/manifest.json" "$AG315_WORK/browser/results/fixture-manifest.json"
+          cp "$AG315_WORK/nginx-image.txt" "$AG315_WORK/browser/results/nginx-image.txt"
+          {
+            node --version
+            pnpm --version
+            "$AG315_WORK/pw/node_modules/.bin/playwright" --version
+          } > "$AG315_WORK/browser/results/tool-versions.txt"
+          sudo useradd --system --home-dir "$AG315_WORK/browser" --shell /usr/sbin/nologin ag315
+          sudo chown -R ag315:ag315 "$AG315_WORK/browser"
+          chmod -R a+rX "$AG315_WORK/pw" "$AG315_WORK/pw-browsers"
+      - name: Measure synthetic Tienda and authenticated Negocio (no browser egress)
+        env:
+          DISPATCH_REPEATS: ${{ inputs.repeats }}
+        run: |
+          set -euo pipefail
+          repeats="${DISPATCH_REPEATS:-1}"
+          [[ "$repeats" = "1" || "$repeats" = "5" ]]
+          browser_uid="$(id -u ag315)"
+          remove_rules() {
+            sudo iptables --wait -D OUTPUT -m owner --uid-owner "$browser_uid" ! -o lo -j REJECT 2>/dev/null || true
+            sudo ip6tables --wait -D OUTPUT -m owner --uid-owner "$browser_uid" ! -o lo -j REJECT 2>/dev/null || true
+          }
+          trap remove_rules EXIT
+          # Firewall applies only to the dedicated unprivileged browser user.
+          # Fail closed if either IPv4 or IPv6 rule cannot be installed.
+          sudo iptables --wait -I OUTPUT 1 -m owner --uid-owner "$browser_uid" ! -o lo -j REJECT
+          sudo ip6tables --wait -I OUTPUT 1 -m owner --uid-owner "$browser_uid" ! -o lo -j REJECT
+          sudo -u ag315 env \
+            HOME="$AG315_WORK/browser" \
+            AG315_WORK="$AG315_WORK/browser" \
+            AG315_REPEATS="$repeats" \
+            AG315_FIXTURE_SHA="$AG315_FIXTURE_SHA" \
+            AGESTYLES_CI_DISPOSABLE=true \
+            AGESTYLES_LAB_SEEDED_PASSWORD="$AGESTYLES_LAB_SEEDED_PASSWORD" \
+            EXPO_PUBLIC_MEDUSA_PUBLISHABLE_API_KEY="$EXPO_PUBLIC_MEDUSA_PUBLISHABLE_API_KEY" \
+            GITHUB_SHA="$GITHUB_SHA" \
+            AG_PLAYWRIGHT_MODULE="$AG315_WORK/pw/node_modules/playwright" \
+            PLAYWRIGHT_BROWSERS_PATH="$AG315_WORK/pw-browsers" \
+            "$(command -v node)" "$AG315_WORK/browser/web-pilot-session.mjs"
+      - name: Save only synthetic reports, screenshots and traces
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ag315-web-performance-${{ github.sha }}
+          path: |
+            ${{ runner.temp }}/ag315/browser/results/
+          if-no-files-found: ignore
+          retention-days: 7
+      - name: Clean up only this disposable pilot
+        if: always()
+        run: |
+          set -euo pipefail
+          if id ag315 >/dev/null 2>&1; then
+            browser_uid="$(id -u ag315)"
+            sudo iptables --wait -D OUTPUT -m owner --uid-owner "$browser_uid" ! -o lo -j REJECT 2>/dev/null || true
+            sudo ip6tables --wait -D OUTPUT -m owner --uid-owner "$browser_uid" ! -o lo -j REJECT 2>/dev/null || true
+          fi
+          for name in ag315-tienda ag315-negocio ag315-api; do docker rm -f "$name" || true; done
+          for service in media buyer seller admin; do
+            pidfile="$RUNNER_TEMP/ag315/$service.pid"
+            if [ -f "$pidfile" ]; then
+              pid="$(cat "$pidfile")"
+              [[ "$pid" =~ ^[0-9]+$ ]] && kill "$pid" 2>/dev/null || true
+            fi
+          done
+          rm -f "$RUNNER_TEMP/ag315/build.env" .env.buyer-web
+          sudo rm -f "$RUNNER_TEMP/ag315/browser/seller-state.json"
