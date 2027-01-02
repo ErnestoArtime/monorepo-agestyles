@@ -98,6 +98,11 @@ test("public catalog indexes photos but does not add products without a buyable 
     }
     if (url.pathname === "/store/sellers") return Response.json({ sellers: [] });
     assert.equal(url.pathname, "/store/offers");
+    assert.equal(url.searchParams.get("region_id"), "region_test_gallery");
+    assert.equal(
+      url.searchParams.get("fields"),
+      "id,seller_id,product_id,variant_id,seller.id,seller.name,product_variant.price_set.id,prices.amount,prices.currency_code,prices.min_quantity,calculated_price,in_stock",
+    );
     return Response.json({
       offers: [
         {

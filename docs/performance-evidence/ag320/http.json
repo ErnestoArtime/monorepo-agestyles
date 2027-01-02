@@ -1,0 +1,62 @@
+{
+  "commit": "90dc5c90a508c7d66a68450fce212287817427cb",
+  "ciRun": 53261481779,
+  "job": 164941296937,
+  "evidence": [
+    {
+      "label": "EUR base unaffected",
+      "hash": "e48563cc3fbffa41e09975cdc099bbb72276e62d968d63039bf2749d3be9bd46",
+      "wideBytes": 2404,
+      "narrowBytes": 1754
+    },
+    {
+      "label": "USD base + quantity ladder",
+      "hash": "de94ad5d8d4d2f580a8ee92aeff56457f6995488f8f90c8ca82fb0d39c1df17d",
+      "wideBytes": 2404,
+      "narrowBytes": 1754
+    },
+    {
+      "label": "EUR zero stock",
+      "hash": "711f68fbccbc8645d20c572d842729bf157619bff8c8e2626420ef42a94d6a32",
+      "wideBytes": 2164,
+      "narrowBytes": 1564
+    },
+    {
+      "label": "EUR unaffected other seller",
+      "hash": "79468e8b1cddcfe2ba9685c06432c4ad81579a0c741e5b62804d65d09792a6b9",
+      "wideBytes": 2175,
+      "narrowBytes": 1565
+    },
+    {
+      "label": "USD other-seller price absence",
+      "hash": "da5cf9f20139a03d2094f0c98400918ee00b501cd7373dd85e9ed69bf1cdf5c6",
+      "wideBytes": 1521,
+      "narrowBytes": 911
+    },
+    {
+      "label": "USD sale + tier",
+      "hash": "4ab2cbc5db1de8696d13851faa8fcf5d46aa46a9e68d5dbb54e10ed57a1b7776",
+      "wideBytes": 2435,
+      "narrowBytes": 1785
+    },
+    {
+      "label": "EUR unchanged during USD sale",
+      "hash": "e48563cc3fbffa41e09975cdc099bbb72276e62d968d63039bf2749d3be9bd46",
+      "wideBytes": 2404,
+      "narrowBytes": 1754
+    },
+    {
+      "label": "EUR other seller unaffected by sale",
+      "hash": "79468e8b1cddcfe2ba9685c06432c4ad81579a0c741e5b62804d65d09792a6b9",
+      "wideBytes": 2175,
+      "narrowBytes": 1565
+    },
+    {
+      "label": "restored EUR base",
+      "hash": "ad12bb3262b9f3e78b8bcd33b6894ec06d98a8b074bd1167ba93c0adebe51852",
+      "wideBytes": 2175,
+      "narrowBytes": 1565
+    }
+  ],
+  "limitations": "Pinned createOffersWorkflow rejects missing inventory links; stock helper returns boolean/0 for no links. No corruption created. All changes restored in disposable database only."
+}

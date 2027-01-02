@@ -65,3 +65,12 @@ Verifica la identidad exacta de A2 (`agestyles_lab_fixture=multi-store-v1`), pre
 ### AG-317: resultado HTTP real del seed original
 
 [CI exacta 53259858808](https://github.com/ErnestoArtime/monorepo-agestyles/actions/runs/53259858808) completa verde, job 164936163058. Cinco comparaciones: 100+100 ofertas globales, A2/B2 dos cada uno y producto común 30. 234 filas observadas (no son necesariamente ofertas únicas), computed/price_set 234, stock positivo 233, stock cero 1, unknown 0, ladder 0; solo EUR. Bytes JSON no comprimido 532.184→380.675 (-28,5%). Los cinco hashes de contrato coinciden. Tiempos wide/narrow ms: 541/329, 296/301, 34/27, 32/26, 111/171. Resultados mixtos y muestra no válida para p95; no equipararlos al rendimiento de toda la API. Evidencia JSON del log en `docs/performance-evidence/ag317/http.json`. Faltan contexto USD/ladder/sale; AG-320 lo prueba, no aplicar candidato todavía.
+
+
+### AG-320: contexto HTTP real completado
+
+[CI exacta 53261481779](https://github.com/ErnestoArtime/monorepo-agestyles/actions/runs/53261481779) verde completa, job 164941296937, commit `90dc5c90`. Nueve hashes de contrato iguales: EUR base, USD base + tier por cantidad, inventario cero EUR, EUR de otro vendedor, ausencia de precio USD ajeno, rebaja USD + tier, EUR sin efecto de la rebaja, EUR ajeno sin efecto y EUR restaurado. La sonda finalizó correctamente tras restaurar los datos sintéticos. Total de las nueve comparaciones: 19.857→14.217 bytes JSON sin compresión (-28,4%). No extrapolar a latencia, memoria ni todos los datos del VPS. Evidencia `docs/performance-evidence/ag320/http.json`.
+
+## AG-324: aplicar únicamente la proyección probada
+
+El índice de catálogo usa la lista narrow validada por AG317/320. Se conservan el precio calculado, moneda y tramos por cantidad, stock, IDs de oferta/producto/variante/tienda y nombre de tienda, sin cambiar el tamaño de página, filtros, caché, detalle, checkout ni autorización. El test de catálogo comprueba literalmente los campos y región de la petición indexada; el CI normal conserva las sondas wide/narrow. No se cambia código de Medusa, datos ni dependencias. Sin despliegue/OTA; las cifras anteriores son comparaciones del laboratorio, no mediciones productivas del cambio.

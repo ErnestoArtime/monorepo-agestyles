@@ -419,7 +419,9 @@ async function buildIndex(
     }),
     fetchAll<StoreOffer>("/store/offers", "offers", publishableKey, {
       region_id: regionId,
-      fields: "+in_stock,+calculated_price,*seller",
+      // AG-317/320: preserve the computed prices and stock, without unused offer fields.
+      fields:
+        "id,seller_id,product_id,variant_id,seller.id,seller.name,product_variant.price_set.id,prices.amount,prices.currency_code,prices.min_quantity,calculated_price,in_stock",
     }),
     // The offers never say how their store sells, only the public list of stores does (AG-203).
     fetchAll<StoreSeller>("/store/sellers", "sellers", publishableKey, {
