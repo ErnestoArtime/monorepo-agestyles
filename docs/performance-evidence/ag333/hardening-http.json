@@ -1,0 +1,827 @@
+{
+  "runId": 53271098833,
+  "jobId": 164971684381,
+  "headSha": "0eb5655037085f9fb1e541d977f611371266fc46",
+  "scope": "Actual disposable Medusa CI; inventory identity and USD gates success; workflow failed later unrelated AG331 missing own draft fixture",
+  "graph": {
+    "existing": [
+      {
+        "count": 2,
+        "physical": 25,
+        "reserved": 0,
+        "bytes": 680,
+        "requests": 2,
+        "elapsedMs": 27.72
+      },
+      {
+        "count": 2,
+        "physical": 50,
+        "reserved": 0,
+        "bytes": 680,
+        "requests": 2,
+        "elapsedMs": 24.29
+      }
+    ],
+    "reports": [
+      {
+        "label": "owner-1",
+        "complete": true,
+        "partialReason": null,
+        "matchedGroups": 2,
+        "matchedRecords": 2,
+        "loadedRecords": 2,
+        "stockCounts": {
+          "all": 2,
+          "empty": 1,
+          "low": 0,
+          "available": 1,
+          "unknown": 0
+        },
+        "totals": {
+          "physical": 25,
+          "reserved": 0,
+          "available": 25,
+          "value": 0,
+          "unknown": 0,
+          "missingWarehouse": 0,
+          "unpriced": 25,
+          "products": 2
+        },
+        "bytes": 1487,
+        "graphCalls": 9,
+        "elapsedMs": 132.43
+      },
+      {
+        "label": "owner-1-sku",
+        "complete": true,
+        "partialReason": null,
+        "matchedGroups": 1,
+        "matchedRecords": 1,
+        "loadedRecords": 2,
+        "stockCounts": {
+          "all": 1,
+          "empty": 1,
+          "low": 0,
+          "available": 0,
+          "unknown": 0
+        },
+        "totals": {
+          "physical": 0,
+          "reserved": 0,
+          "available": 0,
+          "value": 0,
+          "unknown": 0,
+          "missingWarehouse": 0,
+          "unpriced": 0,
+          "products": 1
+        },
+        "bytes": 1426,
+        "graphCalls": 9,
+        "elapsedMs": 55.2
+      },
+      {
+        "label": "owner-1-page2",
+        "complete": true,
+        "partialReason": null,
+        "matchedGroups": 2,
+        "matchedRecords": 2,
+        "loadedRecords": 2,
+        "stockCounts": {
+          "all": 2,
+          "empty": 1,
+          "low": 0,
+          "available": 1,
+          "unknown": 0
+        },
+        "totals": {
+          "physical": 25,
+          "reserved": 0,
+          "available": 25,
+          "value": 0,
+          "unknown": 0,
+          "missingWarehouse": 0,
+          "unpriced": 25,
+          "products": 2
+        },
+        "bytes": 1432,
+        "graphCalls": 9,
+        "elapsedMs": 52.23
+      },
+      {
+        "label": "owner-1-all",
+        "complete": true,
+        "partialReason": null,
+        "matchedGroups": 2,
+        "matchedRecords": 2,
+        "loadedRecords": 2,
+        "stockCounts": {
+          "all": 2,
+          "empty": 1,
+          "low": 0,
+          "available": 1,
+          "unknown": 0
+        },
+        "totals": {
+          "physical": 25,
+          "reserved": 0,
+          "available": 25,
+          "value": 0,
+          "unknown": 0,
+          "missingWarehouse": 0,
+          "unpriced": 25,
+          "products": 2
+        },
+        "bytes": 2369,
+        "graphCalls": 9,
+        "elapsedMs": 56.09
+      },
+      {
+        "label": "owner-2",
+        "complete": true,
+        "partialReason": null,
+        "matchedGroups": 1,
+        "matchedRecords": 2,
+        "loadedRecords": 2,
+        "stockCounts": {
+          "all": 2,
+          "empty": 0,
+          "low": 0,
+          "available": 2,
+          "unknown": 0
+        },
+        "totals": {
+          "physical": 50,
+          "reserved": 0,
+          "available": 50,
+          "value": 0,
+          "unknown": 0,
+          "missingWarehouse": 0,
+          "unpriced": 50,
+          "products": 1
+        },
+        "bytes": 2368,
+        "graphCalls": 9,
+        "elapsedMs": 46.32
+      },
+      {
+        "label": "owner-2-sku",
+        "complete": true,
+        "partialReason": null,
+        "matchedGroups": 1,
+        "matchedRecords": 1,
+        "loadedRecords": 2,
+        "stockCounts": {
+          "all": 1,
+          "empty": 0,
+          "low": 0,
+          "available": 1,
+          "unknown": 0
+        },
+        "totals": {
+          "physical": 25,
+          "reserved": 0,
+          "available": 25,
+          "value": 0,
+          "unknown": 0,
+          "missingWarehouse": 0,
+          "unpriced": 25,
+          "products": 1
+        },
+        "bytes": 1490,
+        "graphCalls": 9,
+        "elapsedMs": 43.82
+      },
+      {
+        "label": "owner-2-all",
+        "complete": true,
+        "partialReason": null,
+        "matchedGroups": 1,
+        "matchedRecords": 2,
+        "loadedRecords": 2,
+        "stockCounts": {
+          "all": 2,
+          "empty": 0,
+          "low": 0,
+          "available": 2,
+          "unknown": 0
+        },
+        "totals": {
+          "physical": 50,
+          "reserved": 0,
+          "available": 50,
+          "value": 0,
+          "unknown": 0,
+          "missingWarehouse": 0,
+          "unpriced": 50,
+          "products": 1
+        },
+        "bytes": 2368,
+        "graphCalls": 9,
+        "elapsedMs": 44.25
+      },
+      {
+        "label": "inventory",
+        "complete": true,
+        "partialReason": null,
+        "matchedGroups": 2,
+        "matchedRecords": 2,
+        "loadedRecords": 2,
+        "stockCounts": {
+          "all": 2,
+          "empty": 1,
+          "low": 0,
+          "available": 1,
+          "unknown": 0
+        },
+        "totals": {
+          "physical": 25,
+          "reserved": 0,
+          "available": 25,
+          "unknown": 0,
+          "missingWarehouse": 0,
+          "products": 0
+        },
+        "bytes": 1951,
+        "graphCalls": 4,
+        "elapsedMs": 11.57
+      },
+      {
+        "label": "support",
+        "complete": true,
+        "partialReason": null,
+        "matchedGroups": 2,
+        "matchedRecords": 2,
+        "loadedRecords": 2,
+        "stockCounts": {
+          "all": 2,
+          "empty": 1,
+          "low": 0,
+          "available": 1,
+          "unknown": 0
+        },
+        "totals": {
+          "physical": 25,
+          "reserved": 0,
+          "available": 25,
+          "value": 0,
+          "unknown": 0,
+          "missingWarehouse": 0,
+          "unpriced": 25,
+          "products": 2
+        },
+        "bytes": 2369,
+        "graphCalls": 9,
+        "elapsedMs": 37.26
+      },
+      {
+        "label": "accounting",
+        "denied": true
+      }
+    ],
+    "traces": [
+      {
+        "entity": "stock_location_seller",
+        "count": 1,
+        "skip": 0,
+        "rows": 1,
+        "elapsedMs": 11.63
+      },
+      {
+        "entity": "inventory_item_seller",
+        "count": 2,
+        "skip": 0,
+        "rows": 2,
+        "elapsedMs": 12.03
+      },
+      {
+        "entity": "stock_location",
+        "count": 1,
+        "skip": 0,
+        "rows": 1,
+        "elapsedMs": 22.59
+      },
+      {
+        "entity": "product_seller",
+        "count": 0,
+        "skip": 0,
+        "rows": 0,
+        "elapsedMs": 27.91
+      },
+      {
+        "entity": "product_change_action",
+        "count": 0,
+        "skip": 0,
+        "rows": 0,
+        "elapsedMs": 33.65
+      },
+      {
+        "entity": "inventory_item",
+        "count": 2,
+        "skip": 0,
+        "rows": 2,
+        "elapsedMs": 38.43
+      },
+      {
+        "entity": "offer",
+        "count": 2,
+        "skip": 0,
+        "rows": 2,
+        "elapsedMs": 44.9
+      },
+      {
+        "entity": "product_variant",
+        "count": 2,
+        "skip": 0,
+        "rows": 2,
+        "elapsedMs": 6.14
+      },
+      {
+        "entity": "product",
+        "count": 2,
+        "skip": 0,
+        "rows": 2,
+        "elapsedMs": 25.62
+      },
+      {
+        "entity": "inventory_item_seller",
+        "count": 2,
+        "skip": 0,
+        "rows": 2,
+        "elapsedMs": 6.51
+      },
+      {
+        "entity": "stock_location_seller",
+        "count": 1,
+        "skip": 0,
+        "rows": 1,
+        "elapsedMs": 7.03
+      },
+      {
+        "entity": "stock_location",
+        "count": 1,
+        "skip": 0,
+        "rows": 1,
+        "elapsedMs": 10.78
+      },
+      {
+        "entity": "product_change_action",
+        "count": 0,
+        "skip": 0,
+        "rows": 0,
+        "elapsedMs": 16.42
+      },
+      {
+        "entity": "product_seller",
+        "count": 0,
+        "skip": 0,
+        "rows": 0,
+        "elapsedMs": 18.44
+      },
+      {
+        "entity": "inventory_item",
+        "count": 2,
+        "skip": 0,
+        "rows": 2,
+        "elapsedMs": 18.72
+      },
+      {
+        "entity": "offer",
+        "count": 2,
+        "skip": 0,
+        "rows": 2,
+        "elapsedMs": 23.11
+      },
+      {
+        "entity": "product_variant",
+        "count": 2,
+        "skip": 0,
+        "rows": 2,
+        "elapsedMs": 3.17
+      },
+      {
+        "entity": "product",
+        "count": 2,
+        "skip": 0,
+        "rows": 2,
+        "elapsedMs": 18
+      },
+      {
+        "entity": "stock_location_seller",
+        "count": 1,
+        "skip": 0,
+        "rows": 1,
+        "elapsedMs": 4.59
+      },
+      {
+        "entity": "inventory_item_seller",
+        "count": 2,
+        "skip": 0,
+        "rows": 2,
+        "elapsedMs": 5.27
+      },
+      {
+        "entity": "product_change_action",
+        "count": 0,
+        "skip": 0,
+        "rows": 0,
+        "elapsedMs": 10.66
+      },
+      {
+        "entity": "stock_location",
+        "count": 1,
+        "skip": 0,
+        "rows": 1,
+        "elapsedMs": 12.47
+      },
+      {
+        "entity": "product_seller",
+        "count": 0,
+        "skip": 0,
+        "rows": 0,
+        "elapsedMs": 12.54
+      },
+      {
+        "entity": "inventory_item",
+        "count": 2,
+        "skip": 0,
+        "rows": 2,
+        "elapsedMs": 18.69
+      },
+      {
+        "entity": "offer",
+        "count": 2,
+        "skip": 0,
+        "rows": 2,
+        "elapsedMs": 23.04
+      },
+      {
+        "entity": "product_variant",
+        "count": 2,
+        "skip": 0,
+        "rows": 2,
+        "elapsedMs": 3.51
+      },
+      {
+        "entity": "product",
+        "count": 2,
+        "skip": 0,
+        "rows": 2,
+        "elapsedMs": 17.15
+      },
+      {
+        "entity": "stock_location_seller",
+        "count": 1,
+        "skip": 0,
+        "rows": 1,
+        "elapsedMs": 3.99
+      },
+      {
+        "entity": "inventory_item_seller",
+        "count": 2,
+        "skip": 0,
+        "rows": 2,
+        "elapsedMs": 4.3
+      },
+      {
+        "entity": "stock_location",
+        "count": 1,
+        "skip": 0,
+        "rows": 1,
+        "elapsedMs": 11.56
+      },
+      {
+        "entity": "product_seller",
+        "count": 0,
+        "skip": 0,
+        "rows": 0,
+        "elapsedMs": 11.66
+      },
+      {
+        "entity": "product_change_action",
+        "count": 0,
+        "skip": 0,
+        "rows": 0,
+        "elapsedMs": 14.06
+      },
+      {
+        "entity": "inventory_item",
+        "count": 2,
+        "skip": 0,
+        "rows": 2,
+        "elapsedMs": 18.07
+      },
+      {
+        "entity": "offer",
+        "count": 2,
+        "skip": 0,
+        "rows": 2,
+        "elapsedMs": 22.44
+      },
+      {
+        "entity": "product_variant",
+        "count": 2,
+        "skip": 0,
+        "rows": 2,
+        "elapsedMs": 3.58
+      },
+      {
+        "entity": "product",
+        "count": 2,
+        "skip": 0,
+        "rows": 2,
+        "elapsedMs": 22.29
+      },
+      {
+        "entity": "inventory_item_seller",
+        "count": 2,
+        "skip": 0,
+        "rows": 2,
+        "elapsedMs": 3.88
+      },
+      {
+        "entity": "stock_location_seller",
+        "count": 1,
+        "skip": 0,
+        "rows": 1,
+        "elapsedMs": 3.87
+      },
+      {
+        "entity": "stock_location",
+        "count": 1,
+        "skip": 0,
+        "rows": 1,
+        "elapsedMs": 8.36
+      },
+      {
+        "entity": "product_seller",
+        "count": 0,
+        "skip": 0,
+        "rows": 0,
+        "elapsedMs": 11.52
+      },
+      {
+        "entity": "product_change_action",
+        "count": 0,
+        "skip": 0,
+        "rows": 0,
+        "elapsedMs": 14.34
+      },
+      {
+        "entity": "inventory_item",
+        "count": 2,
+        "skip": 0,
+        "rows": 2,
+        "elapsedMs": 16.4
+      },
+      {
+        "entity": "offer",
+        "count": 2,
+        "skip": 0,
+        "rows": 2,
+        "elapsedMs": 20.61
+      },
+      {
+        "entity": "product_variant",
+        "count": 2,
+        "skip": 0,
+        "rows": 2,
+        "elapsedMs": 3.85
+      },
+      {
+        "entity": "product",
+        "count": 1,
+        "skip": 0,
+        "rows": 1,
+        "elapsedMs": 14.19
+      },
+      {
+        "entity": "stock_location_seller",
+        "count": 1,
+        "skip": 0,
+        "rows": 1,
+        "elapsedMs": 2.57
+      },
+      {
+        "entity": "inventory_item_seller",
+        "count": 2,
+        "skip": 0,
+        "rows": 2,
+        "elapsedMs": 3.03
+      },
+      {
+        "entity": "product_seller",
+        "count": 0,
+        "skip": 0,
+        "rows": 0,
+        "elapsedMs": 12.26
+      },
+      {
+        "entity": "stock_location",
+        "count": 1,
+        "skip": 0,
+        "rows": 1,
+        "elapsedMs": 12.49
+      },
+      {
+        "entity": "product_change_action",
+        "count": 0,
+        "skip": 0,
+        "rows": 0,
+        "elapsedMs": 14.76
+      },
+      {
+        "entity": "inventory_item",
+        "count": 2,
+        "skip": 0,
+        "rows": 2,
+        "elapsedMs": 16.86
+      },
+      {
+        "entity": "offer",
+        "count": 2,
+        "skip": 0,
+        "rows": 2,
+        "elapsedMs": 20.84
+      },
+      {
+        "entity": "product_variant",
+        "count": 2,
+        "skip": 0,
+        "rows": 2,
+        "elapsedMs": 3.27
+      },
+      {
+        "entity": "product",
+        "count": 1,
+        "skip": 0,
+        "rows": 1,
+        "elapsedMs": 13.88
+      },
+      {
+        "entity": "inventory_item_seller",
+        "count": 2,
+        "skip": 0,
+        "rows": 2,
+        "elapsedMs": 3.55
+      },
+      {
+        "entity": "stock_location_seller",
+        "count": 1,
+        "skip": 0,
+        "rows": 1,
+        "elapsedMs": 3.78
+      },
+      {
+        "entity": "stock_location",
+        "count": 1,
+        "skip": 0,
+        "rows": 1,
+        "elapsedMs": 6.92
+      },
+      {
+        "entity": "product_seller",
+        "count": 0,
+        "skip": 0,
+        "rows": 0,
+        "elapsedMs": 11.23
+      },
+      {
+        "entity": "product_change_action",
+        "count": 0,
+        "skip": 0,
+        "rows": 0,
+        "elapsedMs": 13.27
+      },
+      {
+        "entity": "inventory_item",
+        "count": 2,
+        "skip": 0,
+        "rows": 2,
+        "elapsedMs": 15.05
+      },
+      {
+        "entity": "offer",
+        "count": 2,
+        "skip": 0,
+        "rows": 2,
+        "elapsedMs": 19.33
+      },
+      {
+        "entity": "product_variant",
+        "count": 2,
+        "skip": 0,
+        "rows": 2,
+        "elapsedMs": 3.87
+      },
+      {
+        "entity": "product",
+        "count": 1,
+        "skip": 0,
+        "rows": 1,
+        "elapsedMs": 14.48
+      },
+      {
+        "entity": "stock_location_seller",
+        "count": 1,
+        "skip": 0,
+        "rows": 1,
+        "elapsedMs": 3.31
+      },
+      {
+        "entity": "inventory_item_seller",
+        "count": 2,
+        "skip": 0,
+        "rows": 2,
+        "elapsedMs": 3.56
+      },
+      {
+        "entity": "stock_location",
+        "count": 1,
+        "skip": 0,
+        "rows": 1,
+        "elapsedMs": 4.87
+      },
+      {
+        "entity": "inventory_item",
+        "count": 2,
+        "skip": 0,
+        "rows": 2,
+        "elapsedMs": 5.67
+      },
+      {
+        "entity": "inventory_item_seller",
+        "count": 2,
+        "skip": 0,
+        "rows": 2,
+        "elapsedMs": 3.09
+      },
+      {
+        "entity": "stock_location_seller",
+        "count": 1,
+        "skip": 0,
+        "rows": 1,
+        "elapsedMs": 3.1
+      },
+      {
+        "entity": "product_seller",
+        "count": 0,
+        "skip": 0,
+        "rows": 0,
+        "elapsedMs": 8.65
+      },
+      {
+        "entity": "stock_location",
+        "count": 1,
+        "skip": 0,
+        "rows": 1,
+        "elapsedMs": 8.99
+      },
+      {
+        "entity": "product_change_action",
+        "count": 0,
+        "skip": 0,
+        "rows": 0,
+        "elapsedMs": 10.75
+      },
+      {
+        "entity": "inventory_item",
+        "count": 2,
+        "skip": 0,
+        "rows": 2,
+        "elapsedMs": 12.37
+      },
+      {
+        "entity": "offer",
+        "count": 2,
+        "skip": 0,
+        "rows": 2,
+        "elapsedMs": 16.71
+      },
+      {
+        "entity": "product_variant",
+        "count": 2,
+        "skip": 0,
+        "rows": 2,
+        "elapsedMs": 2.45
+      },
+      {
+        "entity": "product",
+        "count": 2,
+        "skip": 0,
+        "rows": 2,
+        "elapsedMs": 12.17
+      }
+    ],
+    "cleanupFailures": 0
+  },
+  "price": {
+    "complete": true,
+    "physical": 22,
+    "baseUsd": 40,
+    "value": 880,
+    "rows": 1,
+    "foreignMatched": 0,
+    "masked": true,
+    "ladderIgnored": true
+  }
+}
