@@ -1,0 +1,100 @@
+name: Android performance pilot (isolated)
+run-name: AG-330 Android KVM preflight and lab
+on:
+  push:
+    branches: [main]
+    paths:
+      - .github/workflows/android-performance-pilot.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+concurrency:
+  group: agestyles-android-performance-pilot
+  cancel-in-progress: false
+
+jobs:
+  preflight:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 22
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Install pinned command line SDK and fresh AVD
+        run: |
+          set -euo pipefail
+          test -c /dev/kvm
+          ROOT="$(mktemp -d /tmp/ag330.XXXXXX)"
+          chmod 755 "$ROOT"
+          echo "AG330_ROOT=$ROOT" >> "$GITHUB_ENV"
+          mkdir -p "$ROOT/sdk/cmdline-tools/latest" "$ROOT/home" "$ROOT/evidence"
+          export ANDROID_HOME="$ROOT/sdk" ANDROID_SDK_ROOT="$ROOT/sdk"
+          echo "ANDROID_HOME=$ANDROID_HOME" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=$ANDROID_SDK_ROOT" >> "$GITHUB_ENV"
+          curl -fsS --proto '=https' --retry 2 --max-time 120 'https://dl.google.com/android/repository/commandlinetools-linux-17093898_latest.zip' -o "$ROOT/cmdline.zip"
+          echo "004febf4fc1c08a429c3a8bb9811ce5b48c69652  $ROOT/cmdline.zip" | sha1sum --check
+          unzip -q "$ROOT/cmdline.zip" -d "$ROOT/cmdline"
+          cp -a "$ROOT/cmdline/cmdline-tools/." "$ANDROID_HOME/cmdline-tools/latest/"
+          export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$PATH"
+          sdkmanager --licenses < <(yes) > /dev/null
+          sdkmanager --install emulator platform-tools 'system-images;android-36;google_apis;x86_64'
+          sudo useradd --system --home-dir "$ROOT/home" --shell /usr/sbin/nologin ag330
+          sudo chown ag330:ag330 "$ROOT/home"
+          sudo chmod 700 "$ROOT/home"
+          cd "$ROOT"
+          echo no | sudo -u ag330 env HOME="$ROOT/home" ANDROID_HOME="$ANDROID_HOME" ANDROID_SDK_ROOT="$ANDROID_HOME" \
+            "$ANDROID_HOME/cmdline-tools/latest/bin/avdmanager" create avd --name ag330 \
+            --package 'system-images;android-36;google_apis;x86_64' --device pixel_6 --force
+      - name: Fail closed before any APK build or install
+        run: bash tools/performance/android-pilot/preflight.sh
+      - name: Verify private ADB reverse and capture no-app control
+        run: |
+          set -euo pipefail
+          source tools/performance/android-pilot/preflight.sh
+          isolated
+          mkdir -p "$AG330_ROOT/fixture"
+          printf 'ag330-loopback-only\n' > "$AG330_ROOT/fixture/health"
+          python3 -m http.server 19081 --bind 127.0.0.1 --directory "$AG330_ROOT/fixture" > /dev/null 2>&1 &
+          server=$!
+          trap 'adb reverse --remove tcp:19081 || true; kill "$server" || true' EXIT
+          for i in {1..10}; do curl -fsS http://127.0.0.1:19081/health >/dev/null && break; sleep 1; done
+          curl -fsS http://127.0.0.1:19081/health | grep -Fx ag330-loopback-only
+          adb reverse tcp:19081 tcp:19081
+          isolated
+          { printf 'GET /health HTTP/1.0\r\nHost: 127.0.0.1\r\n\r\n'; sleep 2; } |
+            timeout 12 "$ANDROID_HOME/platform-tools/adb" -s emulator-5554 shell -T 'toybox nc -w 4 127.0.0.1 19081' |
+            grep -F ag330-loopback-only
+          isolated
+          adb exec-out screencap -p > "$AG330_ROOT/evidence/control.png"
+          test -s "$AG330_ROOT/evidence/control.png"
+          {
+            echo "sha=$GITHUB_SHA"
+            echo "api=$(avd getprop ro.build.version.sdk)"
+            echo "abi=$(avd getprop ro.product.cpu.abilist)"
+            echo "isolation=verified"
+            echo "loopback=verified"
+          } > "$AG330_ROOT/evidence/preflight.txt"
+      - name: Upload sanitized evidence only
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: ag330-android-preflight
+          path: ${{ env.AG330_ROOT }}/evidence/
+          if-no-files-found: warn
+          retention-days: 3
+      - name: Clean up emulator and private firewall
+        if: always()
+        run: |
+          if [[ -n "${AG330_ROOT:-}" && -x "$AG330_ROOT/sdk/platform-tools/adb" ]]; then
+            "$AG330_ROOT/sdk/platform-tools/adb" -s emulator-5554 emu kill || true
+          fi
+          if id ag330 >/dev/null 2>&1; then
+            # Keep denial until all emulator UID processes are gone.
+            sudo pkill -TERM -u ag330 || true
+            sleep 2
+            sudo pkill -KILL -u ag330 || true
+            uid="$(id -u ag330)"
+            sudo iptables --wait -D OUTPUT -m owner --uid-owner "$uid" ! -o lo -j REJECT || true
+            sudo ip6tables --wait -D OUTPUT -m owner --uid-owner "$uid" ! -o lo -j REJECT || true
+          fi
