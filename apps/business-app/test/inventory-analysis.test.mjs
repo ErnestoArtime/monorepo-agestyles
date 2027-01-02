@@ -1,6 +1,14 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { catalogIndex, levelFact, totals, breakdown, admits } from "../lib/inventory-analysis.ts";
+import {
+  catalogIndex,
+  levelFact,
+  totals,
+  breakdown,
+  admits,
+  inventorySearch,
+  inventoryFacetChoices,
+} from "../lib/inventory-analysis.ts";
 import { inventoryWorkbook } from "../lib/inventory-workbook.ts";
 import { xlsxToTable } from "../../../packages/domain/src/xlsx.ts";
 const p = {
@@ -120,4 +128,53 @@ test("Excel keeps literal SKU and text, omits prices without access", async () =
     assert.equal(sheet[1][15], priced ? "75" : undefined);
     assert.equal(sheet[2][10] || "", "");
   }
+});
+
+test("inventory search accepts title, aliases, SKU, warehouse and exact size", () => {
+  const shirts = [
+    {
+      sku: "AGS-L-01",
+      title: "Camiseta básica · L / Azul",
+      item: { id: "a", sku: "COD-ANTIGUO" },
+      fact: { ...rows[0].fact, kind: "Pullovers", size: "L", color: "Azul", warehouse: "Sur" },
+    },
+    {
+      sku: "AGS-XL-02",
+      title: "Pullover negro · XL",
+      fact: { ...rows[1].fact, kind: "Pullovers", size: "XL", color: "Negro", warehouse: "Centro" },
+    },
+  ];
+  const find = (query) => shirts.filter(inventorySearch(query)).map(({ sku }) => sku);
+  assert.deepEqual(find("pulóver talla L"), ["AGS-L-01"]);
+  assert.deepEqual(find("L"), ["AGS-L-01"]);
+  assert.deepEqual(find("sku COD-ANTIGUO"), ["AGS-L-01"]);
+  assert.deepEqual(find("código AGS-XL"), ["AGS-XL-02"]);
+  assert.deepEqual(find("camiseta azul Sur"), ["AGS-L-01"]);
+  assert.deepEqual(find("SKU camiseta"), []);
+  assert.deepEqual(find(""), ["AGS-L-01", "AGS-XL-02"]);
+  assert.deepEqual(
+    rows
+      .slice(0, 5)
+      .filter(inventorySearch("talla 32"))
+      .map(({ sku }) => sku),
+    ["002", "002", "002"],
+  );
+  assert.deepEqual(rows.slice(0, 5).filter(inventorySearch("talla 3")), []);
+});
+
+test("quick facets count matching records and preserve an unavailable selection", () => {
+  const source = rows.filter(({ fact }) => fact.available === 0);
+  const choices = inventoryFacetChoices(source, { size: "30", color: "Negro" }, "size");
+  assert.deepEqual(choices, [{ value: "30", count: 1 }]);
+  const zero = inventoryFacetChoices(source, { size: "99", warehouse: "Ninguno" }, "size");
+  assert.deepEqual(zero, [{ value: "99", count: 0 }]);
+  const sizes = inventoryFacetChoices(rows, {}, "size");
+  assert.deepEqual(sizes, [
+    { value: "30", count: 2 },
+    { value: "32", count: 3 },
+    { value: "Sin talla", count: 1 },
+  ]);
+  // Unknown stock stays distinct from a confirmed available quantity of zero.
+  assert.equal(source.length, 2);
+  assert.equal(totals(rows).unknown, 2);
 });

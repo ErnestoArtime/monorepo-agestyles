@@ -18,7 +18,6 @@ export function InventoryInsights({
   change,
   analysis,
   setAnalysis,
-  clear,
   filtered,
   prices,
   partial,
@@ -31,7 +30,6 @@ export function InventoryInsights({
   change: (f: Filters) => void;
   analysis: boolean;
   setAnalysis: (v: boolean) => void;
-  clear: () => void;
   filtered: boolean;
   prices: boolean;
   partial: boolean;
@@ -98,24 +96,8 @@ export function InventoryInsights({
         {pill("Existencias", !analysis, () => setAnalysis(false), true)}
         {pill("Análisis", analysis, () => setAnalysis(true), true)}
       </View>
-      {filtered ? (
-        <View style={s.flex}>
-          {keys.map((k) =>
-            filters[k]
-              ? pill(dimensions[k] + " · " + filters[k] + " ×", false, () =>
-                  change({ ...filters, [k]: undefined }),
-                )
-              : null,
-          )}
-          {filters.min || filters.max
-            ? pill((filters.min || "0") + " – " + (filters.max || "∞") + " USD ×", false, () =>
-                change({ ...filters, min: "", max: "" }),
-              )
-            : null}
-          {pill("Limpiar filtros", false, clear)}
-        </View>
-      ) : null}
       <View style={[s.card, { borderColor: t.border, backgroundColor: t.surface }]}>
+        {filtered ? <Text style={muted}>Totales de la selección · {records}</Text> : null}
         <View style={s.flex}>
           {metric("Físicas", count(sum.physical))}
           {metric("Reservadas", count(sum.reserved))}

@@ -3,7 +3,7 @@ import { FirstEntry } from "../../components/first-entry";
 import { OperationSummary } from "../../components/operation-summary";
 import { ManagementPanel, ResponsiveManagementList } from "../../components/management-list";
 import { useNotice } from "../../hooks/use-notice";
-import { Button, ChipRow, PopWhen, Reveal, SearchField } from "@agestyles/ui-native";
+import { Button, ChipRow, PillGroup, PopWhen, Reveal, SearchField } from "@agestyles/ui-native";
 import { mediaVariant } from "@agestyles/api-client/media";
 import { Icon } from "@agestyles/icons";
 import { useLocalSearchParams, useRouter } from "expo-router";
@@ -17,7 +17,6 @@ import { useStockAlert } from "../../hooks/use-stock-alert";
 import { useAttempt } from "../../hooks/use-attempt";
 import { isNetworkError } from "../../lib/network";
 import { fetchAll } from "../../lib/pages";
-import { plain } from "../../lib/product-list";
 import { freeUnits } from "../../lib/stock-edit";
 import {
   movementQuery,
@@ -33,6 +32,10 @@ import {
   catalogIndex,
   levelFact,
   admits,
+  dimensions,
+  inventoryFacetChoices,
+  inventorySearch,
+  type Dimension,
   type CatalogProduct,
   type InventoryItem,
   type Filters,
@@ -46,6 +49,20 @@ const fullName = (name?: ItemName) =>
 
 /** Rows drawn at once: a store can have hundreds, and each one has its own buttons. */
 const PAGE = 40;
+const quickDimensions = ["category", "size", "warehouse", "kind", "brand", "color"] as const;
+type QuickDimension = (typeof quickDimensions)[number];
+const stockLabels = {
+  all: "Todos",
+  empty: "Sin stock",
+  low: "1–2 uds.",
+  available: "Más de 2",
+  unknown: "Sin datos",
+} as const;
+
+function stockState(level: Level) {
+  const n = freeUnits(level);
+  return n == null ? "unknown" : n <= 0 ? "empty" : n <= 2 ? "low" : "available";
+}
 
 export default function InventoryScreen() {
   const theme = useBusinessTheme();
@@ -86,6 +103,8 @@ export default function InventoryScreen() {
   const [detailKey, setDetailKey] = useState("");
   const [stock, setStock] = useState<"all" | "low" | "empty" | "available" | "unknown">("all");
   const [query, setQuery] = useState("");
+  const [quickOpen, setQuickOpen] = useState(false);
+  const [quickDimension, setQuickDimension] = useState<QuickDimension>("category");
   const [type, setType] = useState<MovementType>("alta");
   const [quantity, setQuantity] = useState("");
   const [reason, setReason] = useState("");
@@ -103,6 +122,9 @@ export default function InventoryScreen() {
     setOffers([]);
     setQuery("");
     setFilters({});
+    setQuickOpen(false);
+    setQuickDimension("category");
+    setShown(PAGE);
     setAnalysis(false);
     setUndo(null);
   }, [seller?.id, asked]);
@@ -357,33 +379,43 @@ export default function InventoryScreen() {
       }),
     [items, identify, moved],
   );
-  const words = plain(query).split(/\s+/).filter(Boolean);
-  const matches = rows.filter(({ sku, title, fact }) => {
-    if (!admits(fact, filters)) return false;
-    const text = plain(
-      [
-        title,
-        sku,
-        fact.warehouse,
-        fact.size,
-        fact.kind,
-        fact.brand,
-        fact.color,
-        fact.category,
-      ].join(" "),
-    );
-    return words.every((w) => text.includes(w));
-  });
-  function stockState(level: Level) {
-    const n = freeUnits(level);
-    return n == null ? "unknown" : n <= 0 ? "empty" : n <= 2 ? "low" : "available";
-  }
+  const queryMatches = useMemo(() => rows.filter(inventorySearch(query)), [rows, query]);
+  const matches = useMemo(
+    () => queryMatches.filter(({ fact }) => admits(fact, filters)),
+    [queryMatches, filters],
+  );
   /** Amber only for what the store wants to be warned of: a single piece is normal in most. */
   const isShort = (level: Level) => {
     const units = freeUnits(level);
     return units != null && units > 0 && units <= threshold;
   };
-  const visible = matches.filter((row) => stock === "all" || stockState(row.level) === stock);
+  const visible = useMemo(
+    () => matches.filter((row) => stock === "all" || stockState(row.level) === stock),
+    [matches, stock],
+  );
+  const quickChoices = useMemo(
+    () =>
+      quickOpen
+        ? inventoryFacetChoices(
+            queryMatches.filter((row) => stock === "all" || stockState(row.level) === stock),
+            filters,
+            quickDimension,
+          )
+        : [],
+    [quickOpen, queryMatches, filters, stock, quickDimension],
+  );
+  const activeDimensions = (Object.keys(dimensions) as Dimension[]).filter((key) => filters[key]);
+  const activeCount =
+    activeDimensions.length + Number(Boolean(filters.min || filters.max)) + Number(stock !== "all");
+  const filtered = Boolean(query.trim()) || activeCount > 0;
+  const changeFilters = (next: Filters) => {
+    setFilters(next);
+    setShown(PAGE);
+  };
+  const changeStock = (next: typeof stock) => {
+    setStock(next);
+    setShown(PAGE);
+  };
   // One card per product with its sizes inside, in the order they come (AG-210).
   const products = [
     ...visible
@@ -630,6 +662,108 @@ export default function InventoryScreen() {
     );
   }
 
+  function removeChip(label: string, onPress: () => void) {
+    return (
+      <Pressable
+        key={label}
+        accessibilityRole="button"
+        accessibilityLabel={"Quitar filtro " + label}
+        onPress={onPress}
+        style={({ pressed }) => [styles.filterChip, pressed && styles.disabled]}
+      >
+        <Text style={styles.filterChipText}>{label}</Text>
+        <Icon name="close" size={16} color={theme.action} />
+      </Pressable>
+    );
+  }
+  const searchControls = items.length ? (
+    <View style={styles.search}>
+      <View style={styles.searchRow}>
+        <View style={styles.searchInput}>
+          <SearchField
+            value={query}
+            onChangeText={(text) => {
+              setQuery(text);
+              setShown(PAGE);
+            }}
+            placeholder="Producto, talla o SKU"
+            accessibilityLabel="Buscar en inventario"
+            autoCapitalize="none"
+          />
+        </View>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={
+            activeCount
+              ? "Filtros de inventario, " + activeCount + " activos"
+              : "Filtros de inventario"
+          }
+          accessibilityState={{ expanded: quickOpen }}
+          onPress={() => setQuickOpen((value) => !value)}
+          style={({ pressed }) => [
+            styles.filterButton,
+            quickOpen && styles.filterButtonOpen,
+            pressed && styles.disabled,
+          ]}
+        >
+          <Icon name="sliders" size={18} color={theme.action} />
+          <Text style={styles.filterChipText}>Filtros{activeCount ? " · " + activeCount : ""}</Text>
+        </Pressable>
+      </View>
+      {filtered ? (
+        <>
+          <View style={styles.searchResult}>
+            <Text accessibilityLiveRegion="polite" style={styles.itemSub}>
+              {visible.length} de {rows.length} registros cargados
+            </Text>
+            <Pressable accessibilityRole="button" onPress={clear} style={styles.inlineLink}>
+              <Text style={styles.linkText}>Limpiar filtros</Text>
+            </Pressable>
+          </View>
+          {activeCount ? (
+            <ChipRow wrap accessibilityLabel="Filtros activos">
+              {activeDimensions.map((key) =>
+                removeChip(dimensions[key] + " · " + filters[key], () =>
+                  changeFilters({ ...filters, [key]: undefined }),
+                ),
+              )}
+              {filters.min || filters.max
+                ? removeChip((filters.min || "0") + " – " + (filters.max || "∞") + " USD", () =>
+                    changeFilters({ ...filters, min: undefined, max: undefined }),
+                  )
+                : null}
+              {stock !== "all" ? removeChip(stockLabels[stock], () => changeStock("all")) : null}
+            </ChipRow>
+          ) : null}
+        </>
+      ) : null}
+      {quickOpen ? (
+        <View style={styles.quickPanel}>
+          <PillGroup<QuickDimension>
+            accessibilityLabel="Tipo de filtro"
+            options={quickDimensions.map((key) => ({ value: key, label: dimensions[key] }))}
+            value={quickDimension}
+            onChange={setQuickDimension}
+          />
+          <PillGroup
+            accessibilityLabel={"Filtrar por " + dimensions[quickDimension]}
+            options={[
+              { value: "", label: "Todos" },
+              ...quickChoices.map(({ value, count }) => ({ value, label: value + " · " + count })),
+            ]}
+            value={filters[quickDimension] ?? ""}
+            onChange={(value) =>
+              changeFilters({ ...filters, [quickDimension]: value || undefined })
+            }
+          />
+          {!quickChoices.length ? (
+            <Text style={styles.itemSub}>No hay opciones con los filtros actuales.</Text>
+          ) : null}
+        </View>
+      ) : null}
+    </View>
+  ) : null;
+
   return (
     <OperationList
       title="Inventario"
@@ -669,33 +803,14 @@ export default function InventoryScreen() {
         </View>
       ) : null}
       {items.length ? (
-        // The search sits above the list, like the one in Productos, not inside its frame.
-        <View style={styles.search}>
-          <SearchField
-            value={query}
-            onChangeText={(text) => {
-              setQuery(text);
-              setShown(PAGE);
-            }}
-            placeholder={
-              severalPlaces ? "Buscar prenda, talla, SKU o almacén" : "Buscar prenda, talla o SKU"
-            }
-          />
-        </View>
-      ) : null}
-      {items.length ? (
         <InventoryInsights
           key={seller?.id}
           rows={visible}
           analysis={analysis}
           setAnalysis={setAnalysis}
           filters={filters}
-          change={(f) => {
-            setFilters(f);
-            setShown(PAGE);
-          }}
-          clear={clear}
-          filtered={!!query || stock !== "all" || Object.values(filters).some(Boolean)}
+          change={changeFilters}
+          filtered={filtered}
           prices={canPrice}
           warning={warning}
           partial={truncated}
@@ -716,9 +831,10 @@ export default function InventoryScreen() {
             { value: "unknown", label: "Sin datos" },
           ]}
           value={stock}
-          onChange={setStock}
+          onChange={changeStock}
         />
       ) : null}
+      {searchControls}
       {items.length && !analysis ? (
         <Section first title={`Registros · ${visible.length}`}>
           {visible.length ? (
@@ -842,7 +958,47 @@ const createStyles = (theme: ReturnType<typeof useBusinessTheme>) =>
     },
     linkText: { color: theme.action, fontSize: 14, fontWeight: "500" },
     inlineLink: { minHeight: 44, justifyContent: "center" },
-    search: { marginBottom: 14 },
+    search: { marginBottom: 12, gap: 8 },
+    searchRow: { flexDirection: "row", alignItems: "center", flexWrap: "wrap", gap: 8 },
+    searchInput: { flex: 1, minWidth: 150 },
+    filterButton: {
+      flexDirection: "row",
+      gap: 6,
+      minHeight: 44,
+      paddingHorizontal: 12,
+      alignItems: "center",
+      justifyContent: "center",
+      borderWidth: 1,
+      borderColor: theme.border,
+      borderRadius: 10,
+      backgroundColor: theme.surface,
+    },
+    filterButtonOpen: { borderColor: theme.action, backgroundColor: theme.selectedSurface },
+    filterChip: {
+      minHeight: 44,
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 6,
+      borderRadius: 12,
+      backgroundColor: theme.quietSurface,
+      paddingHorizontal: 10,
+    },
+    filterChipText: { color: theme.action, fontWeight: "600", fontSize: 14 },
+    searchResult: {
+      flexDirection: "row",
+      justifyContent: "space-between",
+      alignItems: "center",
+      flexWrap: "wrap",
+      gap: 8,
+    },
+    quickPanel: {
+      borderWidth: 1,
+      borderColor: theme.border,
+      borderRadius: 12,
+      backgroundColor: theme.surface,
+      padding: 10,
+      gap: 10,
+    },
     productHeading: {
       flexDirection: "row",
       alignItems: "center",

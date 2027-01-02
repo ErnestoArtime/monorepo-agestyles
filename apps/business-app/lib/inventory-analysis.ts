@@ -248,3 +248,73 @@ export function breakdown(rows: Entry[], key: Dimension) {
         a.name.localeCompare(b.name, "es", { numeric: true }),
     );
 }
+
+// A row contains the identifiers actually available to this role, including the old inventory SKU.
+type SearchableInventoryRow = { title: string; sku: string; fact: Fact; item?: InventoryItem };
+
+/** Accent-insensitive words; explicit SKU and size terms avoid matching unrelated titles. */
+export function inventorySearch(query: string) {
+  const words = clean(query).split(/\s+/).filter(Boolean);
+  const skuOnly = words.length > 1 && /^(sku|codigo):?$/.test(words[0]!);
+  if (skuOnly) words.shift();
+  const requestedSizes: string[] = [];
+  const terms: string[] = [];
+  for (let i = 0; i < words.length; i++) {
+    const word = words[i]!;
+    if (!skuOnly && /^tallas?:?$/.test(word)) {
+      if (words[i + 1]) requestedSizes.push(words[++i]!);
+    } else if (!skuOnly && words.length === 1 && sizes.includes(word.toUpperCase())) {
+      requestedSizes.push(word);
+    } else {
+      terms.push(word);
+    }
+  }
+  return ({ title, sku, fact, item }: SearchableInventoryRow) => {
+    if (requestedSizes.some((size) => clean(fact.size) !== size)) return false;
+    if (!terms.length) return true;
+    const codes = [sku, item?.sku, ...(item?.variants ?? []).map((variant) => variant.sku)];
+    const text = clean(
+      (skuOnly
+        ? codes
+        : [
+            ...codes,
+            title,
+            fact.warehouse,
+            fact.size,
+            fact.kind,
+            fact.brand,
+            fact.color,
+            fact.category,
+          ]
+      )
+        .filter(Boolean)
+        .join(" "),
+    );
+    return terms.every((word) =>
+      !skuOnly && /^(pullover|pulover)(es|s)?$|^camisetas?$/.test(word)
+        ? /\b(pullover|pulover)(es|s)?\b|\bcamisetas?\b/.test(text)
+        : text.includes(word),
+    );
+  };
+}
+
+/** Choices reflect all other filters, but keep the selected value even when it matches nothing. */
+export function inventoryFacetChoices(rows: Entry[], filters: Filters, dimension: Dimension) {
+  const scope = { ...filters, [dimension]: undefined };
+  const counts = new Map<string, number>();
+  for (const { fact } of rows) {
+    if (!admits(fact, scope)) continue;
+    const name = fact[dimension];
+    counts.set(name, (counts.get(name) ?? 0) + 1);
+  }
+  const selected = filters[dimension];
+  if (selected && !counts.has(selected)) counts.set(selected, 0);
+  const rank = (s: string) => (sizes.includes(s) ? sizes.indexOf(s) : /^\d/.test(s) ? 20 : 30);
+  return [...counts]
+    .map(([value, count]) => ({ value, count }))
+    .sort(
+      (a, b) =>
+        (dimension === "size" ? rank(a.value) - rank(b.value) : b.count - a.count) ||
+        a.value.localeCompare(b.value, "es", { numeric: true }),
+    );
+}
