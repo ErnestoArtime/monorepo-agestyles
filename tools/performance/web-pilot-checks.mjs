@@ -99,3 +99,64 @@ export async function fulfillSyntheticReleaseMetadata(route, enabled) {
   });
   return true;
 }
+
+/** Real browser preflight before expensive lab builds. Browser UID firewall stays active. */
+export async function verifyReleaseMetadataInBrowser(browser) {
+  const { createServer } = await import("node:http");
+  const server = createServer((_req, res) => {
+    res.writeHead(200, { "content-type": "text/html" });
+    res.end("<!doctype html><title>Synthetic metadata preflight</title>");
+  });
+  await new Promise((resolve, reject) => {
+    server.once("error", reject);
+    server.listen(18085, "127.0.0.1", resolve);
+  });
+  let context;
+  try {
+    context = await browser.newContext({ serviceWorkers: "block" });
+    let fulfilled = 0;
+    let rejected = 0;
+    await context.route("**/*", async (route) => {
+      if (await fulfillSyntheticReleaseMetadata(route, true)) {
+        fulfilled++;
+      } else if (new URL(route.request().url()).origin === syntheticReleaseMetadata.origin) {
+        await route.continue();
+      } else {
+        rejected++;
+        await route.abort();
+      }
+    });
+    const page = await context.newPage();
+    assert((await page.goto(syntheticReleaseMetadata.origin))?.ok());
+    const result = await page.evaluate(async (url) => {
+      const version = (await (await fetch(url)).json()).version;
+      const denied = [];
+      for (const [target, method] of [
+        [url + "?q=1", "GET"],
+        [url.replace(".apk.json", ".apk"), "GET"],
+        [url, "POST"],
+      ]) {
+        try {
+          await fetch(target, { method });
+          denied.push(false);
+        } catch {
+          denied.push(true);
+        }
+      }
+      return { version, denied };
+    }, syntheticReleaseMetadata.url);
+    assert.equal(result.version, syntheticReleaseMetadata.version);
+    assert.deepEqual(result.denied, [true, true, true]);
+    assert.equal(fulfilled, 1);
+    assert.equal(rejected, 3);
+    return { version: result.version, fulfilled, rejected };
+  } finally {
+    try {
+      await context?.close();
+    } finally {
+      await new Promise((resolve, reject) => {
+        server.close((error) => (error ? reject(error) : resolve()));
+      });
+    }
+  }
+}

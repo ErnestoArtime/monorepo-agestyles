@@ -1,6 +1,12 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { localOrigin, validateConfig, summarize } from "./web-browser.mjs";
+import {
+  localOrigin,
+  validateConfig,
+  summarize,
+  navigation,
+  profileFailureDiagnostic,
+} from "./web-browser.mjs";
 
 const fixture = {
   synthetic: true,
@@ -42,4 +48,72 @@ test("summaries never treat missing values as zero", () => {
     min: 10,
     max: 30,
   });
+});
+
+const privateMarker =
+  "https://example.test/secret?token=bogus email=no-one@example.test body=secret";
+function fakeNavigation({ status = 200, failAt, final = "http://127.0.0.1:18081/" } = {}) {
+  const fail = () => {
+    throw new Error(privateMarker);
+  };
+  const page = {
+    goto: async () => {
+      if (failAt === "navigation-request") fail();
+      return { status: () => status, ok: () => status === 200 };
+    },
+    getByText: () => ({
+      first: () => ({
+        waitFor: async () => {
+          if (failAt === "seed-title") fail();
+        },
+      }),
+    }),
+    url: () => final,
+    evaluate: async () => {
+      if (failAt === "measurement") fail();
+      return { lcpObservedMs: null, viewportOverflowPx: 0 };
+    },
+    screenshot: async () => {
+      if (failAt === "capture") fail();
+    },
+  };
+  const cdp = { on: () => {}, off: () => {}, send: async () => ({ metrics: [] }) };
+  return () => navigation(page, cdp, fixture.scenarios[0], "/tmp", "fake", true);
+}
+
+test("profile failure diagnostics classify exact safe phase and never retain private text", async () => {
+  const cases = [
+    [{ failAt: "navigation-request" }, "navigation-request", {}],
+    [{ status: 404 }, "navigation-status", { status: 404 }],
+    [{ failAt: "seed-title" }, "seed-title", { status: 200, seedTitleVisible: false }],
+    [
+      { final: privateMarker },
+      "route",
+      { status: 200, seedTitleVisible: true, expectedOrigin: false, expectedPath: false },
+    ],
+    [
+      { failAt: "measurement" },
+      "measurement",
+      { status: 200, seedTitleVisible: true, expectedOrigin: true, expectedPath: true },
+    ],
+    [
+      { failAt: "capture" },
+      "capture",
+      { status: 200, seedTitleVisible: true, expectedOrigin: true, expectedPath: true },
+    ],
+  ];
+  for (const [options, code, evidence] of cases) {
+    await assert.rejects(fakeNavigation(options), (error) => {
+      const diagnostic = profileFailureDiagnostic(error);
+      assert.deepEqual(diagnostic, { code, evidence });
+      assert.equal(JSON.stringify(diagnostic).includes("secret"), false);
+      assert.equal(JSON.stringify(diagnostic).includes("example.test"), false);
+      return true;
+    });
+  }
+  assert.deepEqual(profileFailureDiagnostic(new Error(privateMarker)), {
+    code: "profile-setup",
+    evidence: {},
+  });
+  assert.equal((await fakeNavigation()()).viewportOverflowPx, 0);
 });

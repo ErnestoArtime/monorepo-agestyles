@@ -1,5 +1,5 @@
 name: Synthetic Expo web performance pilot
-run-name: Synthetic web pilot AG327
+run-name: Synthetic web pilot AG327 with exact metadata fixture
 
 on:
   push:
@@ -109,7 +109,7 @@ jobs:
           PLAYWRIGHT_BROWSERS_PATH="$BROWSER_ROOT/pw-browsers" \
             "$BROWSER_ROOT/pw/node_modules/.bin/playwright" install --with-deps chromium
           chmod -R a+rX "$BROWSER_ROOT/pw" "$BROWSER_ROOT/pw-browsers"
-          node --test tools/performance/web-pilot-checks.test.mjs
+          node --test tools/performance/web-pilot-checks.test.mjs tools/performance/web-browser.test.mjs
           cp tools/performance/web-browser.mjs tools/performance/web-pilot-session.mjs tools/performance/web-pilot-checks.mjs "$BROWSER_ROOT/session/"
           cp apps/commerce-api/src/scripts/seed.ts "$BROWSER_ROOT/session/seed.ts"
           sudo chown -R ag315:ag315 "$BROWSER_ROOT/session"
@@ -130,7 +130,7 @@ jobs:
           sudo -u ag315 env HOME="$BROWSER_ROOT/session" \
             AG_PLAYWRIGHT_MODULE="$BROWSER_ROOT/pw/node_modules/playwright" \
             PLAYWRIGHT_BROWSERS_PATH="$BROWSER_ROOT/pw-browsers" \
-            "$(command -v node)" -e 'const {chromium}=require(process.env.AG_PLAYWRIGHT_MODULE); (async()=>{const browser=await chromium.launch({headless:true});try{const page=await browser.newPage();await page.goto("about:blank");console.log("Isolated Chromium",browser.version());}finally{await browser.close();}})().catch(e=>{console.error(e);process.exitCode=1;})'
+            "$(command -v node)" -e 'const {chromium}=require(process.env.AG_PLAYWRIGHT_MODULE); (async()=>{const browser=await chromium.launch({headless:true});try{const {verifyReleaseMetadataInBrowser}=await import("./session/web-pilot-checks.mjs");const result=await verifyReleaseMetadataInBrowser(browser);console.log("Isolated Chromium",browser.version(),"metadata fixture",JSON.stringify(result));}finally{await browser.close();}})().catch(()=>{console.error("Isolated Chromium metadata preflight failed");process.exitCode=1;})'
       - name: Build disposable API (no image push)
         run: |
           set -euo pipefail

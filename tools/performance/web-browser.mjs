@@ -4,7 +4,11 @@ import { resolve, join } from "node:path";
 import { cpus, totalmem, platform, release } from "node:os";
 import { performance } from "node:perf_hooks";
 import { pathToFileURL } from "node:url";
-import { fulfillSyntheticReleaseMetadata, syntheticReleaseMetadata } from "./web-pilot-checks.mjs";
+import {
+  fulfillSyntheticReleaseMetadata,
+  syntheticReleaseMetadata,
+  recordBlocked,
+} from "./web-pilot-checks.mjs";
 
 export function localOrigin(value) {
   const url = new URL(value);
@@ -74,11 +78,29 @@ export const profiles = [
   { width: 1440, height: 900, touch: false },
 ];
 
-async function navigation(page, cdp, scenario, dir, label, capture) {
+class ProfileFailure extends Error {
+  constructor(code, evidence = {}) {
+    super(code);
+    this.code = code;
+    this.evidence = evidence;
+  }
+}
+
+/** Do not emit original errors: browser exceptions may contain URLs, headers or credentials. */
+export function profileFailureDiagnostic(error) {
+  if (error instanceof ProfileFailure) {
+    return { code: error.code, evidence: error.evidence };
+  }
+  return { code: "profile-setup", evidence: {} };
+}
+
+export async function navigation(page, cdp, scenario, dir, label, capture) {
   const requested = new URL(scenario.path, scenario.origin);
   const start = performance.now();
   let transferred = 0;
   let requests = 0;
+  let phase = "navigation-request";
+  const evidence = {};
   const onRequest = () => {
     requests++;
   };
@@ -91,16 +113,26 @@ async function navigation(page, cdp, scenario, dir, label, capture) {
     const response = await page.goto(requested.href, {
       waitUntil: "domcontentloaded",
     });
-    if (!response?.ok()) throw new Error("Navigation failed");
+    const status = response?.status();
+    evidence.status = Number.isInteger(status) ? status : null;
+    phase = "navigation-status";
+    if (!response?.ok()) throw new ProfileFailure(phase, evidence);
+    phase = "seed-title";
+    evidence.seedTitleVisible = false;
     await page.getByText(scenario.readyText, { exact: true }).first().waitFor({
       state: "visible",
       timeout: 30000,
     });
+    evidence.seedTitleVisible = true;
     const readyMs = performance.now() - start;
+    phase = "route";
     const final = new URL(page.url());
-    if (final.origin !== requested.origin || final.pathname !== requested.pathname) {
-      throw new Error("Unexpected route: possible auth redirect or fallback");
+    evidence.expectedOrigin = final.origin === requested.origin;
+    evidence.expectedPath = final.pathname === requested.pathname;
+    if (!evidence.expectedOrigin || !evidence.expectedPath) {
+      throw new ProfileFailure(phase, evidence);
     }
+    phase = "measurement";
     const browser = await page.evaluate(() => {
       const navigation = performance.getEntriesByType("navigation")[0];
       return {
@@ -120,8 +152,12 @@ async function navigation(page, cdp, scenario, dir, label, capture) {
       heapBytes,
       ...browser,
     };
+    phase = "capture";
     if (capture) await page.screenshot({ path: join(dir, label + ".png") });
     return row;
+  } catch (error) {
+    if (error instanceof ProfileFailure) throw error;
+    throw new ProfileFailure(phase, evidence);
   } finally {
     cdp.off("Network.requestWillBeSent", onRequest);
     cdp.off("Network.loadingFinished", onFinished);
@@ -175,8 +211,10 @@ export async function run(config, output, chromium) {
               serviceWorkers: "block",
               ...(scenario.storageState ? { storageState: scenario.storageState } : {}),
             });
+            const blocked = [];
+            let pageErrors = 0;
+            let mode = null;
             try {
-              const blocked = [];
               await context.route("**/*", async (route) => {
                 const url = new URL(route.request().url());
                 if (
@@ -191,14 +229,14 @@ export async function run(config, output, chromium) {
                 if (origins.has(url.origin) || ["data:", "blob:"].includes(url.protocol)) {
                   await route.continue();
                 } else {
-                  blocked.push(url.origin);
+                  recordBlocked(blocked, url.href, "http", mode ?? "profile-setup");
                   await route.abort();
                 }
               });
               if (typeof context.routeWebSocket === "function") {
                 await context.routeWebSocket("**/*", (route) => {
                   const url = new URL(route.url());
-                  blocked.push(url.origin);
+                  recordBlocked(blocked, url.href, "websocket", mode ?? "profile-setup");
                   route.close();
                 });
               }
@@ -221,12 +259,12 @@ export async function run(config, output, chromium) {
                   snapshots: true,
                 });
               const page = await context.newPage();
-              const errors = [];
-              page.on("pageerror", (error) => errors.push(error.name));
+              page.on("pageerror", () => pageErrors++);
               const cdp = await context.newCDPSession(page);
               await cdp.send("Network.enable");
               await cdp.send("Performance.enable");
-              for (const mode of ["cold-context", "warm-context"]) {
+              for (const currentMode of ["cold-context", "warm-context"]) {
+                mode = currentMode;
                 const sample = await navigation(
                   page,
                   cdp,
@@ -245,13 +283,15 @@ export async function run(config, output, chromium) {
                   ...sample,
                 });
               }
-              if (blocked.length || errors.length)
-                throw new Error("Blocked external request or uncaught page error");
+              if (blocked.length) throw new ProfileFailure("egress");
+              if (pageErrors) throw new ProfileFailure("page-error");
             } catch (error) {
               report.errors.push({
                 label,
-                error: error.name,
-                code: "scenario-failed",
+                mode,
+                ...profileFailureDiagnostic(error),
+                blocked,
+                pageErrorCount: pageErrors,
               });
             } finally {
               if (attempt === 0)
