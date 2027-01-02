@@ -1,4 +1,5 @@
 name: Synthetic Expo web performance pilot
+run-name: AG-322 instrumented synthetic web readiness and measurement
 
 on:
   push:
