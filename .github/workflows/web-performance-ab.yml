@@ -2,6 +2,10 @@ name: Synthetic Expo frontend A-B comparison
 run-name: AG339 synthetic frontend-only comparison
 
 on:
+  push:
+    branches: [main]
+    paths:
+      - .github/workflows/web-performance-ab.yml
   workflow_dispatch:
     inputs:
       baseline:
@@ -35,6 +39,8 @@ concurrency:
 
 jobs:
   lab:
+    if: >-
+      ${{ github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.event.before == 'ea56082373628e8dbb7cea234e118878d95fddbb' && github.event.head_commit.message == 'test(AG-349): activa comparación Negocio congelada una vez') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     services:
@@ -79,10 +85,10 @@ jobs:
           cache: pnpm
       - name: Prepare isolated synthetic source revisions
         env:
-          BASELINE_INPUT: ${{ inputs.baseline }}
-          CANDIDATE_INPUT: ${{ inputs.candidate }}
-          REPEATS_INPUT: ${{ inputs.repeats }}
-          SCOPE_INPUT: ${{ inputs.scope }}
+          BASELINE_INPUT: ${{ inputs.baseline || 'a9b9d075319aa8fb5251357263d9751a256ecdf7' }}
+          CANDIDATE_INPUT: ${{ inputs.candidate || '41227931519ab97e0b7bbfe656658b00bc1cbeec' }}
+          REPEATS_INPUT: ${{ inputs.repeats || '10' }}
+          SCOPE_INPUT: ${{ inputs.scope || 'negocio' }}
         run: |
           set -euo pipefail
           WORK="$RUNNER_TEMP/ag339"
