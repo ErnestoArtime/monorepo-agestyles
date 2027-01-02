@@ -38,6 +38,7 @@ Estados: `pendiente` · `en curso` · `bloqueada` · `hecha · revisión pendien
 
 | ID | Tarea | Responsable | Estado | Siguiente paso |
 |---|---|---|---|---|
+| AG-307 | Tienda · Novedades al regresar existencias tras agotarse un producto | codex | en curso (2 ene 2027 UTC) | Depende de AG-306. Eventos reales de inventario, ámbito de vendedor/producto, catálogo; sin producción. |
 | AG-306 | Tienda · ordenar «Más nuevos» por primera publicación efectiva | codex | en curso (2 ene 2027 UTC) | f679f1b4, 32d2c592 y 33f518d8. CI 53236585299 verde con publicación/republicación real y moderación; auditoría real de 203 IDs en 11 ms. Regresión de concurrencia reproducida y corregida (26 pruebas locales). CI final 53238345603 en curso. Sin despliegue ni OTA. |
 | AG-303 | Origen privado y kilometraje por ruta, control de tarjetas al recorrer Productos | codex | en curso | Negocio, tarifas y cálculo interno. |
 | AG-302 | Fluidez de Productos, pie de Inventario y barrios de Ruta Habana con área de entrega | codex | hecha · revisión pendiente | af8385d2. Export Android y pruebas locales correctas. Faltan teléfono, autorización y despliegue. |
