@@ -1,0 +1,573 @@
+{
+  "runId": 53319389822,
+  "jobId": 165124385024,
+  "commit": "8346da1640267be7e135a12d389420c70705b71a",
+  "overall": "failure only AG364 USD and native",
+  "outcomes": {
+    "seed": "success",
+    "role": "success",
+    "inventory": "success",
+    "candidate": "success",
+    "USD": "failure",
+    "native": "failure"
+  },
+  "actual": [
+    {
+      "fixture": "agestyles-lab-a2",
+      "visible": 12,
+      "structureMs": 19.655737000000045,
+      "structureBytes": 7349,
+      "legacyCommercialMs": 112.59509400000024,
+      "legacyHttpPrivateMs": 54.569113000000016,
+      "legacyHttpPrivateBytes": 391,
+      "legacyHttpPublicMs": 70.41483700000026,
+      "legacyHttpPublicBytes": 3157,
+      "legacyPrivateBytes": 369,
+      "legacyPublicBytes": 2022,
+      "fullScopedMs": 48.66595600000028,
+      "fullScopedPrivate": {
+        "graphCalls": 2,
+        "graphBytes": 1722,
+        "linkCalls": 2,
+        "linkBytes": 307,
+        "elapsedMs": 38.391915000000154,
+        "rows": 2,
+        "resultBytes": 369,
+        "candidates": 12,
+        "ownedLocations": 1,
+        "ownedItems": 2
+      },
+      "fullScopedSale": {
+        "elapsedMs": 0.08809999999994034,
+        "sqlRows": 0,
+        "sqlBytes": 0,
+        "graphCalls": 0,
+        "graphBytes": 0
+      },
+      "samples": [
+        {
+          "queryKeys": [],
+          "queryType": "broad",
+          "candidateProducts": 12,
+          "count": 12,
+          "candidateMs": 0.5572500000002947,
+          "scopedCommercialMs": 38.35224299999982,
+          "totalWithOracleMs": 42.57118799999989,
+          "private": {
+            "graphCalls": 2,
+            "graphBytes": 1722,
+            "linkCalls": 2,
+            "linkBytes": 307,
+            "elapsedMs": 30.120456999999988,
+            "rows": 2,
+            "resultBytes": 369,
+            "candidates": 12,
+            "ownedLocations": 1,
+            "ownedItems": 2
+          },
+          "sale": {
+            "elapsedMs": 0.015483000000131142,
+            "sqlRows": 0,
+            "sqlBytes": 0,
+            "graphCalls": 0,
+            "graphBytes": 0
+          },
+          "publicGraphCalls": 1,
+          "publicGraphBytes": 1659,
+          "publicResultBytes": 2022,
+          "pageBytes": 14063,
+          "hash": "365a7eb9985926a3eaa9d31213150b2f36824d0897a2a07538523d23b6e54901"
+        },
+        {
+          "queryKeys": ["q"],
+          "queryType": "own-sku",
+          "candidateProducts": 1,
+          "count": 1,
+          "candidateMs": 0.32334599999967395,
+          "scopedCommercialMs": 43.61772199999996,
+          "totalWithOracleMs": 45.091669999999795,
+          "private": {
+            "graphCalls": 2,
+            "graphBytes": 862,
+            "linkCalls": 2,
+            "linkBytes": 205,
+            "elapsedMs": 32.19185900000002,
+            "rows": 1,
+            "resultBytes": 185,
+            "candidates": 1,
+            "ownedLocations": 1,
+            "ownedItems": 1
+          },
+          "sale": {
+            "elapsedMs": 0.01105600000028062,
+            "sqlRows": 0,
+            "sqlBytes": 0,
+            "graphCalls": 0,
+            "graphBytes": 0
+          },
+          "publicGraphCalls": 1,
+          "publicGraphBytes": 830,
+          "publicResultBytes": 1011,
+          "pageBytes": 2073,
+          "hash": "b928f4f63dd364183a3dbb99d6abff5a1796fdf715dac90507ac2584beaf0250"
+        },
+        {
+          "queryKeys": ["q"],
+          "queryType": "foreign-sku",
+          "candidateProducts": 0,
+          "count": 0,
+          "candidateMs": 0.09967699999970137,
+          "scopedCommercialMs": 3.1271339999998418,
+          "totalWithOracleMs": 3.9231449999997494,
+          "private": {
+            "graphCalls": 0,
+            "graphBytes": 0,
+            "linkCalls": 0,
+            "linkBytes": 0,
+            "elapsedMs": 0.010515999999824999,
+            "rows": 0,
+            "resultBytes": 2,
+            "candidates": 0,
+            "ownedLocations": 0,
+            "ownedItems": 0
+          },
+          "sale": {
+            "elapsedMs": 0.0055179999999381835,
+            "sqlRows": 0,
+            "sqlBytes": 0,
+            "graphCalls": 0,
+            "graphBytes": 0
+          },
+          "publicGraphCalls": 0,
+          "publicGraphBytes": 0,
+          "publicResultBytes": 2,
+          "pageBytes": 646,
+          "hash": "ee1efdd6ee3af98a8a974376b163ee00d4a523faa5a35cb5397813361a3489d6"
+        },
+        {
+          "queryKeys": ["q", "sort", "stock"],
+          "queryType": "own-sku",
+          "candidateProducts": 1,
+          "count": 0,
+          "candidateMs": 0.0823009999999158,
+          "scopedCommercialMs": 33.696452000000136,
+          "totalWithOracleMs": 34.79353500000025,
+          "private": {
+            "graphCalls": 2,
+            "graphBytes": 862,
+            "linkCalls": 2,
+            "linkBytes": 205,
+            "elapsedMs": 23.834158000000116,
+            "rows": 1,
+            "resultBytes": 185,
+            "candidates": 1,
+            "ownedLocations": 1,
+            "ownedItems": 1
+          },
+          "sale": {
+            "elapsedMs": 0.013220000000274013,
+            "sqlRows": 0,
+            "sqlBytes": 0,
+            "graphCalls": 0,
+            "graphBytes": 0
+          },
+          "publicGraphCalls": 1,
+          "publicGraphBytes": 830,
+          "publicResultBytes": 1011,
+          "pageBytes": 698,
+          "hash": "913c8043933cb49282e73a99b4fe06e9cfbb8222300bd461e1b305bb55342159"
+        },
+        {
+          "queryKeys": ["q", "sort"],
+          "queryType": "text",
+          "candidateProducts": 0,
+          "count": 0,
+          "candidateMs": 0.2402830000000904,
+          "scopedCommercialMs": 4.227267000000211,
+          "totalWithOracleMs": 5.375035000000025,
+          "private": {
+            "graphCalls": 0,
+            "graphBytes": 0,
+            "linkCalls": 0,
+            "linkBytes": 0,
+            "elapsedMs": 0.007542000000285043,
+            "rows": 0,
+            "resultBytes": 2,
+            "candidates": 0,
+            "ownedLocations": 0,
+            "ownedItems": 0
+          },
+          "sale": {
+            "elapsedMs": 0.0069899999998597195,
+            "sqlRows": 0,
+            "sqlBytes": 0,
+            "graphCalls": 0,
+            "graphBytes": 0
+          },
+          "publicGraphCalls": 0,
+          "publicGraphBytes": 0,
+          "publicResultBytes": 2,
+          "pageBytes": 646,
+          "hash": "ee1efdd6ee3af98a8a974376b163ee00d4a523faa5a35cb5397813361a3489d6"
+        },
+        {
+          "queryKeys": ["category", "sort"],
+          "queryType": "category",
+          "candidateProducts": 3,
+          "count": 3,
+          "candidateMs": 0.13998599999968064,
+          "scopedCommercialMs": 26.892229000000043,
+          "totalWithOracleMs": 28.37911499999973,
+          "private": {
+            "graphCalls": 2,
+            "graphBytes": 862,
+            "linkCalls": 2,
+            "linkBytes": 205,
+            "elapsedMs": 25.249062000000322,
+            "rows": 1,
+            "resultBytes": 185,
+            "candidates": 3,
+            "ownedLocations": 1,
+            "ownedItems": 1
+          },
+          "sale": {
+            "elapsedMs": 0.013390000000072177,
+            "sqlRows": 0,
+            "sqlBytes": 0,
+            "graphCalls": 0,
+            "graphBytes": 0
+          },
+          "publicGraphCalls": 1,
+          "publicGraphBytes": 830,
+          "publicResultBytes": 1012,
+          "pageBytes": 4259,
+          "hash": "a01ef34d0f5c3344fda1ae878d20cd7525374d1f7a9b6ac22243a72d01777af9"
+        }
+      ],
+      "priceMask": {
+        "graphCalls": 1,
+        "graphBytes": 546,
+        "linkCalls": 0,
+        "linkBytes": 0,
+        "elapsedMs": 7.6588339999998425,
+        "rows": 1,
+        "resultBytes": 187,
+        "candidates": 1,
+        "ownedLocations": 0,
+        "ownedItems": 0
+      },
+      "stockMask": {
+        "graphCalls": 2,
+        "graphBytes": 536,
+        "linkCalls": 2,
+        "linkBytes": 205,
+        "elapsedMs": 7.586121000000276,
+        "rows": 1,
+        "resultBytes": 185,
+        "candidates": 1,
+        "ownedLocations": 1,
+        "ownedItems": 1
+      },
+      "roleMaskScope": "authorized owner with narrower field selection; not a mixed-role session"
+    },
+    {
+      "fixture": "agestyles-lab-b2",
+      "visible": 12,
+      "structureMs": 12.419574999999895,
+      "structureBytes": 7348,
+      "legacyCommercialMs": 35.525842000000466,
+      "legacyHttpPrivateMs": 41.04146700000001,
+      "legacyHttpPrivateBytes": 391,
+      "legacyHttpPublicMs": 46.234669000000395,
+      "legacyHttpPublicBytes": 3157,
+      "legacyPrivateBytes": 369,
+      "legacyPublicBytes": 2021,
+      "fullScopedMs": 27.08842199999981,
+      "fullScopedPrivate": {
+        "graphCalls": 2,
+        "graphBytes": 1722,
+        "linkCalls": 2,
+        "linkBytes": 307,
+        "elapsedMs": 25.20591500000046,
+        "rows": 2,
+        "resultBytes": 369,
+        "candidates": 12,
+        "ownedLocations": 1,
+        "ownedItems": 2
+      },
+      "fullScopedSale": {
+        "elapsedMs": 0.025236999999833643,
+        "sqlRows": 0,
+        "sqlBytes": 0,
+        "graphCalls": 0,
+        "graphBytes": 0
+      },
+      "samples": [
+        {
+          "queryKeys": [],
+          "queryType": "broad",
+          "candidateProducts": 12,
+          "count": 12,
+          "candidateMs": 0.1223600000002989,
+          "scopedCommercialMs": 27.270677000000433,
+          "totalWithOracleMs": 28.535327000000507,
+          "private": {
+            "graphCalls": 2,
+            "graphBytes": 1722,
+            "linkCalls": 2,
+            "linkBytes": 307,
+            "elapsedMs": 25.274921000000177,
+            "rows": 2,
+            "resultBytes": 369,
+            "candidates": 12,
+            "ownedLocations": 1,
+            "ownedItems": 2
+          },
+          "sale": {
+            "elapsedMs": 0.015243000000737084,
+            "sqlRows": 0,
+            "sqlBytes": 0,
+            "graphCalls": 0,
+            "graphBytes": 0
+          },
+          "publicGraphCalls": 1,
+          "publicGraphBytes": 1659,
+          "publicResultBytes": 2021,
+          "pageBytes": 14018,
+          "hash": "8c62efa6f2212eb6b7cb7546f7446094f80142b087172b87f83dece6f00cbbb0"
+        },
+        {
+          "queryKeys": ["q"],
+          "queryType": "own-sku",
+          "candidateProducts": 1,
+          "count": 1,
+          "candidateMs": 0.0923560000001089,
+          "scopedCommercialMs": 30.62864399999944,
+          "totalWithOracleMs": 31.798415000000205,
+          "private": {
+            "graphCalls": 2,
+            "graphBytes": 1722,
+            "linkCalls": 2,
+            "linkBytes": 307,
+            "elapsedMs": 26.071622999999818,
+            "rows": 2,
+            "resultBytes": 369,
+            "candidates": 1,
+            "ownedLocations": 1,
+            "ownedItems": 2
+          },
+          "sale": {
+            "elapsedMs": 0.00926400000025751,
+            "sqlRows": 0,
+            "sqlBytes": 0,
+            "graphCalls": 0,
+            "graphBytes": 0
+          },
+          "publicGraphCalls": 1,
+          "publicGraphBytes": 1659,
+          "publicResultBytes": 2021,
+          "pageBytes": 2105,
+          "hash": "b7c68aae3bcdc75c2ab45905b43103482c60bbdbc31ba2e1f72d4ac2702117cf"
+        },
+        {
+          "queryKeys": ["q"],
+          "queryType": "foreign-sku",
+          "candidateProducts": 0,
+          "count": 0,
+          "candidateMs": 0.1129560000008496,
+          "scopedCommercialMs": 2.605876999999964,
+          "totalWithOracleMs": 3.152581000000282,
+          "private": {
+            "graphCalls": 0,
+            "graphBytes": 0,
+            "linkCalls": 0,
+            "linkBytes": 0,
+            "elapsedMs": 0.009012999999868043,
+            "rows": 0,
+            "resultBytes": 2,
+            "candidates": 0,
+            "ownedLocations": 0,
+            "ownedItems": 0
+          },
+          "sale": {
+            "elapsedMs": 0.008412000000134867,
+            "sqlRows": 0,
+            "sqlBytes": 0,
+            "graphCalls": 0,
+            "graphBytes": 0
+          },
+          "publicGraphCalls": 0,
+          "publicGraphBytes": 0,
+          "publicResultBytes": 2,
+          "pageBytes": 646,
+          "hash": "ee1efdd6ee3af98a8a974376b163ee00d4a523faa5a35cb5397813361a3489d6"
+        },
+        {
+          "queryKeys": ["q", "sort", "stock"],
+          "queryType": "own-sku",
+          "candidateProducts": 1,
+          "count": 0,
+          "candidateMs": 0.06354300000020885,
+          "scopedCommercialMs": 27.12259300000005,
+          "totalWithOracleMs": 28.00535200000013,
+          "private": {
+            "graphCalls": 2,
+            "graphBytes": 1722,
+            "linkCalls": 2,
+            "linkBytes": 307,
+            "elapsedMs": 21.70035899999948,
+            "rows": 2,
+            "resultBytes": 369,
+            "candidates": 1,
+            "ownedLocations": 1,
+            "ownedItems": 2
+          },
+          "sale": {
+            "elapsedMs": 0.02997400000003836,
+            "sqlRows": 0,
+            "sqlBytes": 0,
+            "graphCalls": 0,
+            "graphBytes": 0
+          },
+          "publicGraphCalls": 1,
+          "publicGraphBytes": 1659,
+          "publicResultBytes": 2021,
+          "pageBytes": 698,
+          "hash": "913c8043933cb49282e73a99b4fe06e9cfbb8222300bd461e1b305bb55342159"
+        },
+        {
+          "queryKeys": ["q", "sort"],
+          "queryType": "text",
+          "candidateProducts": 0,
+          "count": 0,
+          "candidateMs": 0.16804700000011508,
+          "scopedCommercialMs": 3.2819110000000364,
+          "totalWithOracleMs": 4.377011999999922,
+          "private": {
+            "graphCalls": 0,
+            "graphBytes": 0,
+            "linkCalls": 0,
+            "linkBytes": 0,
+            "elapsedMs": 0.008162000000083935,
+            "rows": 0,
+            "resultBytes": 2,
+            "candidates": 0,
+            "ownedLocations": 0,
+            "ownedItems": 0
+          },
+          "sale": {
+            "elapsedMs": 0.007881999999881373,
+            "sqlRows": 0,
+            "sqlBytes": 0,
+            "graphCalls": 0,
+            "graphBytes": 0
+          },
+          "publicGraphCalls": 0,
+          "publicGraphBytes": 0,
+          "publicResultBytes": 2,
+          "pageBytes": 646,
+          "hash": "ee1efdd6ee3af98a8a974376b163ee00d4a523faa5a35cb5397813361a3489d6"
+        },
+        {
+          "queryKeys": ["category", "sort"],
+          "queryType": "category",
+          "candidateProducts": 3,
+          "count": 3,
+          "candidateMs": 0.060508999999910884,
+          "scopedCommercialMs": 9.096567999999934,
+          "totalWithOracleMs": 10.078271999999743,
+          "private": {
+            "graphCalls": 1,
+            "graphBytes": 2,
+            "linkCalls": 1,
+            "linkBytes": 102,
+            "elapsedMs": 8.594538999999713,
+            "rows": 0,
+            "resultBytes": 2,
+            "candidates": 3,
+            "ownedLocations": 1,
+            "ownedItems": 0
+          },
+          "sale": {
+            "elapsedMs": 0.009393000000272878,
+            "sqlRows": 0,
+            "sqlBytes": 0,
+            "graphCalls": 0,
+            "graphBytes": 0
+          },
+          "publicGraphCalls": 1,
+          "publicGraphBytes": 2,
+          "publicResultBytes": 2,
+          "pageBytes": 4182,
+          "hash": "0757e45e7a0d0547c1d14104ad18398b7dd801c925462827ea625a8cfa4c3eae"
+        }
+      ],
+      "priceMask": {
+        "graphCalls": 1,
+        "graphBytes": 1091,
+        "linkCalls": 0,
+        "linkBytes": 0,
+        "elapsedMs": 9.096357999999782,
+        "rows": 2,
+        "resultBytes": 373,
+        "candidates": 1,
+        "ownedLocations": 0,
+        "ownedItems": 0
+      },
+      "stockMask": {
+        "graphCalls": 2,
+        "graphBytes": 1070,
+        "linkCalls": 2,
+        "linkBytes": 307,
+        "elapsedMs": 7.99771199999941,
+        "rows": 2,
+        "resultBytes": 369,
+        "candidates": 1,
+        "ownedLocations": 1,
+        "ownedItems": 2
+      },
+      "roleMaskScope": "authorized owner with narrower field selection; not a mixed-role session"
+    }
+  ],
+  "usdBase": {
+    "base": 40,
+    "public": 40,
+    "activeSale": false,
+    "private": {
+      "graphCalls": 2,
+      "graphBytes": 1259,
+      "linkCalls": 2,
+      "linkBytes": 205,
+      "elapsedMs": 33.33009200000015,
+      "rows": 1,
+      "resultBytes": 183,
+      "candidates": 1,
+      "ownedLocations": 1,
+      "ownedItems": 1
+    },
+    "sale": {
+      "elapsedMs": 8.558906000000206,
+      "sqlRows": 0,
+      "sqlBytes": 2,
+      "graphCalls": 0,
+      "graphBytes": 0
+    },
+    "publicMs": 43.41193899999962
+  },
+  "usdFailure": {
+    "publicSale35Verified": true,
+    "legacyBadgeParity": true,
+    "activeBadgeExpected": true,
+    "activeBadgeObserved": false,
+    "stack": "verifyCandidatePriceContext:208",
+    "fixtureMetadata": "createSellerPriceListsWorkflow fixture does not supply AgeStyles normal_price; likely why badge absent, not positive proof"
+  },
+  "nativeFailure": {
+    "assertion": "Foreign native draft variant",
+    "stack": "readCandidatePrivateFacts:192",
+    "compoundPredicate": "allowed id + exact product + authored draft + no offer + Graph draft status + master SKU",
+    "zeroCleanup": true,
+    "itemCleanup": true,
+    "productCleanup": true
+  }
+}

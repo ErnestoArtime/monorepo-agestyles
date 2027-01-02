@@ -22,3 +22,26 @@ El lector privado diagnóstico separa campos:
 ## Límite y próxima decisión
 
 No hay endpoint/cliente nuevo. Broad sigue O(N) por las facetas comerciales y no se afirma solución a escala. Si gate real exacto, integrar selectivas bajo flag con contrato query-bound y path broad explícito (sin fallback de red/403). Necesita validar roles reales y ties, y decidir export completo. Para primera página broad una proyección materializada/invalidation exacta necesita enumerar modificaciones de producto/offer/SKU/stock-reserva/precio/promos/roles/canal/ubicación y cambios temporales; TTL/max(updated_at) no garantizan ausencia de cambios o hard deletes. No añadir caché persistente ni migraciones ahora. Si el Graph/SQL real no prueba todo, detener diagnóstico y documentar el límite, no habilitar piloto.
+
+## Primera ejecución real (CI53319389822)
+
+Commit `8346da1640267be7e135a12d389420c70705b71a`, [run53319389822](https://github.com/ErnestoArtime/monorepo-agestyles/actions/runs/53319389822), job165124385024. Mandatory lint/format/unit/typecheck/image/migration/seed y pruebas normales verdes. Agregado **failure**: AG363 seed=success, AG355 role=success, AG359 inventory=success, AG364 candidate=success, AG364 USD=failure, AG364 native=failure. Sin equiparar success aparente de continue-on-error.
+
+**Candidato EUR real**: A2/B2 ambos 12 visibles, 12/12 consultas exactas contra fuente completa, incluyendo HTTP discounts y public offers autentificado/clave/región. Cero coincidencias de SKU ajeno y texto ausente, ninguna llamada comercial Graph/link en esos casos. Fuente estructural 7.349/7.348B, 19,66/12,42ms.
+
+| Consulta   | A2 candidatos/Graph+link comercial B | A2 scoped ms | B2 candidatos/Graph+link comercial B | B2 scoped ms |
+| ---------- | -----------------------------------: | -----------: | -----------------------------------: | -----------: |
+| Amplia     |                             12/3.688 |        38,35 |                             12/3.688 |        27,27 |
+| SKU propio |                              1/1.897 |        43,62 |                              1/3.688 |        30,63 |
+| SKU ajeno  |                                  0/0 |         3,13 |                                  0/0 |         2,61 |
+| Categoría  |                              3/1.897 |        26,89 |                                3/106 |         9,10 |
+
+B2 tiene dos ofertas del mismo producto y el SKU selecciona ambos hechos correctamente. A2 SKU reduce bytes Graph+link 48,6%, no mejora el tiempo en esta fixture pequeña; no atribuir causalidad a una medición aislada completa. El tiempo scoped incluye lector directo público, privado y venta; la estructura se lee aparte por consulta en un futuro endpoint. No latencia de usuario/10k actual. Los tiempos legacy HTTP privado/público A54,57/70,41ms, B41,04/46,23ms corresponden a requests individuales; no usarlos como A/B causal.
+
+Máscaras en owner autorizado: price-only 1 Graph/0 links (A546B B1.091B) y stock-only 2 Graph+2 links, paridad valores, sin lectura privada de campo ajeno. AG359 verifica además los roles reales Inventory/Accounting rechazados antes de lector Products AG358, no equivale a todos los posibles roles mixtos.
+
+**USD parcial**: base40/quantity36 ignorado, public40, private1 exacta; venta pública35 con tier confirmada por helper directo. scoped badge y legacy badge iguales (ninguno), no se llega a prueba positiva porque la fixture AG320 de precio público no añade `metadata.normal_price` que requiere `currentSales`. El fallo es la comprobación final false!==true, no una discrepancia observada de precio/stock. `createSellerPriceListsWorkflow` usado en AgeStyles changeDiscounts añade `metadata:{normal_price:normal}`; corrección estrecha propuesta sólo para fixture opt-in, con existing finally verificando restauración.
+
+**Native draft**: falla el assert compuesto "Foreign native draft variant", sin prueba de fuga. Se verifica restauración a stock0, item y borrador eliminados. Diagnóstico exacto local: compact opt ausente produce undefined, nuevo lector opt Graph ausente null; comparar ambos sin normalizar rechaza SKU ausente. Reproducción de ambas rutas antigua con draft null/undefined y offer null/undefined produce mismo fallo, ambos normalizados pasan; SKU real diferente sigue rechazado antes de leer niveles. 12/12 local después de fix+prueba de metadata, strict TS, Prettier. Pendiente resultado de única corrección dirigida aprobada, no se afirma native/venta green aún.
+
+Raw `actual.json` guarda evidencia sanitizada; ningún endpoint/cliente activado. La siguiente decisión práctica es sólo un flag piloto de consultas selectivas con contrato completo y permisos verificados, broad y export completo explícitamente sin cambiar; no una caché nueva ni sustitución global. No fallback en 403/409/fallo de red. No producción/OTA.
