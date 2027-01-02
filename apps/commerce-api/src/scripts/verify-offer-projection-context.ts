@@ -1,3 +1,4 @@
+import { verifyCandidatePriceContext } from "./verify-product-candidate-scope";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import type { ExecArgs } from "@medusajs/framework/types";
@@ -677,6 +678,14 @@ export default async function verifyOfferProjectionContext(execArgs: ExecArgs) {
       );
     };
     await inventoryCommercialProbe("USD base and ladder");
+    await verifyCandidatePriceContext(container, {
+      sellerId: target.seller_id,
+      variantId: target.variant_id,
+      regionId: usd.id,
+      expectedBase: 40,
+      expectedPublic: 40,
+      activeSale: false,
+    });
     await compare("EUR zero stock", eur.id, soldOut.id, {
       currency: "eur",
       amount: 51,
@@ -727,6 +736,14 @@ export default async function verifyOfferProjectionContext(execArgs: ExecArgs) {
       ladder: true,
     });
     await inventoryCommercialProbe("USD active sale retains base");
+    await verifyCandidatePriceContext(container, {
+      sellerId: target.seller_id,
+      variantId: target.variant_id,
+      regionId: usd.id,
+      expectedBase: 40,
+      expectedPublic: 35,
+      activeSale: true,
+    });
     await compare("EUR unchanged during USD sale", eur.id, target.id, {
       currency: "eur",
       amount: 49,

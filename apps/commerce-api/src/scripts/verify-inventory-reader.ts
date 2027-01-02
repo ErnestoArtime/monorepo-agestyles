@@ -236,6 +236,13 @@ export default async function verifyInventoryReader({ container }: ExecArgs) {
       elapsedMs: Math.round((now() - start) * 100) / 100,
     });
   }
+  if (labEnabled)
+    console.log(
+      "AGESTYLES_INVENTORY_LAB_FIXTURE " +
+        JSON.stringify(
+          original.map(({ count, physical, reserved }) => ({ count, physical, reserved })),
+        ),
+    );
   assert(
     original.every((row) => row.count >= 2 && row.physical >= 25),
     "Synthetic offer fixture required",

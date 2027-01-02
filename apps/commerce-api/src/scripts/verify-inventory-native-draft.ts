@@ -1,3 +1,4 @@
+import { verifyCandidateNativeProduct } from "./verify-product-candidate-scope";
 /** AG354 verified official draft first-entry fixture. Called inside AG331 isolated draft lifetime only. */
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
@@ -218,6 +219,12 @@ export async function verifyInventoryNativeDraft(
     assert.equal(summaries[0].product_id, draftId);
     assert.equal(summaries[0].price, null);
     assert.equal(summaries[0].available, 3);
+    await verifyCandidateNativeProduct(container, {
+      sellerId: own.sellerId,
+      draftId,
+      variantId,
+      expectedUnits: 3,
+    });
     if (process.env.AGESTYLES_PRODUCT_DIRECT_PROBE === "true") {
       const productDb = container.resolve(
         ContainerRegistrationKeys.PG_CONNECTION,

@@ -1,0 +1,13 @@
+CI 53315805190, exact 67c29d92f21beb4cb46e2cf937ea3e98924d09e7, job 165112995079
+Source: decoded GitHub job log; selected sanitized markers only, no credentials or identifiers.
+Mandatory AG325 earlier, before stock mutations:
+[{"count":2,"physical":25,"reserved":0,"bytes":680,"requests":2,"elapsedMs":20.73},{"count":2,"physical":50,"reserved":0,"bytes":680,"requests":2,"elapsedMs":16.01}]
+Temporary role cleanupFailures=0
+Optional AG359 rerun after other mutating test suites, before route assertions:
+error:   Error running script: Synthetic offer fixture required
+at verifyInventoryReader (apps/commerce-api/src/scripts/verify-inventory-reader.ts:239:9)
+AGESTYLES_INVENTORY_DRAFT_EVIDENCE {"native":true,"attributes":1,"brandVerified":true,"unpriced":true,"physical":3,"available":3,"activityLocations":1,"legacySummary":true,"sharedGraph":true,"foreignDenied":true,"idempotent":true}
+AGESTYLES_INVENTORY_LAB_MUTATION {"stale409":true,"exportRefused":true,"refreshZero":true,"unpriced":true}
+AGESTYLES_INVENTORY_DRAFT_ZERO_CLEANUP {"verified":true}
+AGESTYLES_INVENTORY_DRAFT_ITEM_CLEANUP {"verified":true,"retainedOrphanRemoved":false}
+AG-355 role=failure; AG-358 product=success; AG-359 inventory=failure; AG-358/359 native=success

@@ -1,4 +1,5 @@
 import { ExecArgs } from "@medusajs/framework/types";
+import { groupSeedOffersBySeller } from "./seed-offer-batches";
 import {
   ContainerRegistrationKeys,
   Modules,
@@ -1037,7 +1038,17 @@ export default async function seedDemoData({ container }: ExecArgs) {
     }
   }
 
-  await createOffersWorkflow(container).run({ input: { offers } });
+  for (const batch of groupSeedOffersBySeller(offers)) {
+    const { result } = await createOffersWorkflow(container).run({ input: { offers: batch } });
+    const expected = new Set(batch.map((offer) => offer.sku));
+    if (
+      result.length !== batch.length ||
+      result.some((offer) => offer.seller_id !== batch[0].seller_id || !expected.delete(offer.sku)) ||
+      expected.size !== 0
+    ) {
+      throw new Error("Unexpected demo seed offer result");
+    }
+  }
   logger.info(
     `Finished creating ${offers.length} offers across ${sellers.length} sellers.`
   );
