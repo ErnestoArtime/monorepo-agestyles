@@ -4,15 +4,15 @@
 
 ## 1. Problema confirmado en código
 
-| Entrada | Comportamiento actual | Impacto |
-|---|---|---|
-| `apps/business-app/app/(tabs)/products.tsx` | Carga secuencial todas las páginas de 100 en `/vendor/products`; después combina el índice de ofertas y descuentos | Bloquea primera lista hasta leer todas las páginas y repite al recuperar foco |
-| `apps/business-app/lib/offer-skus.ts` | Lee `/store/regions`, primera página de `/store/offers` y páginas restantes en Promise.all, máximo 5.000 | Ráfaga de hasta 49 peticiones programadas y resultados públicos incompletos en tiendas grandes |
-| `apps/business-app/app/(tabs)/inventory.tsx` y `lib/pages.ts` | Lee inventario, productos, descuentos y almacenes; `fetchAll` tiene máximo 2.000 filas por colección | Informe parcial, según proveedor y rol; no se recupera el resto con «Ver más» porque solo amplía las tarjetas dibujadas |
-| `apps/commerce-api/src/api/vendor/agestyles/discounts/route.ts` | Verifica identidad/permiso de ofertas y llama a descuentos + `storeOffers` en `src/lib/product-sale.ts`; cuatro consultas graph de ofertas, almacenes, productos e ítems y otra de variantes de borradores | No es un endpoint paginado de catálogo, contiene información necesaria para AG-258 |
-| `apps/business-app/components/operation-list.tsx` | FlatList cuando recibe rows: initialNumToRender=6, maxToRenderPerBatch=5, windowSize=5; si no, ScrollView | Ya virtualiza la lista de Productos en móvil; no se justifica reemplazar todo |
-| `apps/business-app/components/card-grid.tsx` | 1–3 columnas, ancho medido, min=330 en Productos, gap=12, monta todos los children | Escritorio de Productos (>=704 px) pinta `visibleItems.map(renderProduct)` completo |
-| `apps/business-app/components/management-list.tsx` | Tabla adaptativa y componente `ManagementPager` | Aprovechar patrón de paginación sin introducir biblioteca |
+| Entrada                                                         | Comportamiento actual                                                                                                                                                                                      | Impacto                                                                                                                 |
+| --------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
+| `apps/business-app/app/(tabs)/products.tsx`                     | Carga secuencial todas las páginas de 100 en `/vendor/products`; después combina el índice de ofertas y descuentos                                                                                         | Bloquea primera lista hasta leer todas las páginas y repite al recuperar foco                                           |
+| `apps/business-app/lib/offer-skus.ts`                           | Lee `/store/regions`, primera página de `/store/offers` y páginas restantes en Promise.all, máximo 5.000                                                                                                   | Ráfaga de hasta 49 peticiones programadas y resultados públicos incompletos en tiendas grandes                          |
+| `apps/business-app/app/(tabs)/inventory.tsx` y `lib/pages.ts`   | Lee inventario, productos, descuentos y almacenes; `fetchAll` tiene máximo 2.000 filas por colección                                                                                                       | Informe parcial, según proveedor y rol; no se recupera el resto con «Ver más» porque solo amplía las tarjetas dibujadas |
+| `apps/commerce-api/src/api/vendor/agestyles/discounts/route.ts` | Verifica identidad/permiso de ofertas y llama a descuentos + `storeOffers` en `src/lib/product-sale.ts`; cuatro consultas graph de ofertas, almacenes, productos e ítems y otra de variantes de borradores | No es un endpoint paginado de catálogo, contiene información necesaria para AG-258                                      |
+| `apps/business-app/components/operation-list.tsx`               | FlatList cuando recibe rows: initialNumToRender=6, maxToRenderPerBatch=5, windowSize=5; si no, ScrollView                                                                                                  | Ya virtualiza la lista de Productos en móvil; no se justifica reemplazar todo                                           |
+| `apps/business-app/components/card-grid.tsx`                    | 1–3 columnas, ancho medido, min=330 en Productos, gap=12, monta todos los children                                                                                                                         | Escritorio de Productos (>=704 px) pinta `visibleItems.map(renderProduct)` completo                                     |
+| `apps/business-app/components/management-list.tsx`              | Tabla adaptativa y componente `ManagementPager`                                                                                                                                                            | Aprovechar patrón de paginación sin introducir biblioteca                                                               |
 
 Las rutas `/vendor/products` y `/vendor/inventory-items` provienen de la versión fijada de Mercur, según `apps/commerce-api/.mercur/routes.d.ts`. No se propone parchear Medusa/Mercur. Hay precedente propio para el diseño: `apps/commerce-api/src/api/vendor/agestyles/orders/{route.ts,summary/route.ts,export/route.ts}`, `src/lib/order-list.ts`, con filtros globales antes de paginar, agregados y exportación; su autorización y gateway son específicos.
 
@@ -21,10 +21,10 @@ Las rutas `/vendor/products` y `/vendor/inventory-items` provienen de la versió
 El script manual ejecuta código real de `fetchAll`, `loadOfferIndex` y bucle extraído literalmente de Productos en Node 24 y TypeScript 5.9.3, con respuestas sintéticas deterministas y sin llamadas externas. Se simularon seis ofertas y seis artículos de inventario por producto, permisos completos y sin fallback; descuentos es una respuesta simulada vacía. No hay medición de latencia, memoria, red, base de datos, render o concurrencia HTTP: se cuentan llamadas y promesas programadas.
 
 | Productos | Artículos/ofertas sintéticos | Peticiones Productos | Ofertas recuperadas | Peticiones Inventario | Artículos Inventario | Completo |
-|---:|---:|---:|---:|---:|---:|---|
-| 300 | 1.800 | 23 | 1.800/1.800 | 23 | 1.800/1.800 | Sí |
-| 1.000 | 6.000 | 62 | 5.000/6.000 | 32 | 2.000/6.000 | No |
-| 10.000 | 60.000 | 152 | 5.000/60.000 | 42 | 2.000/60.000 | No |
+| --------: | ---------------------------: | -------------------: | ------------------: | --------------------: | -------------------: | -------- |
+|       300 |                        1.800 |                   23 |         1.800/1.800 |                    23 |          1.800/1.800 | Sí       |
+|     1.000 |                        6.000 |                   62 |         5.000/6.000 |                    32 |          2.000/6.000 | No       |
+|    10.000 |                       60.000 |                  152 |        5.000/60.000 |                    42 |         2.000/60.000 | No       |
 
 No se ha observado un fallo en tiendas concretas ni se afirma que esos volúmenes representen producción. El tope existe en el código. Una ampliación del tope por sí sola empeora tráfico/latencia y no resuelve el problema. La propuesta busca evitar ambos.
 
@@ -49,22 +49,22 @@ Esquema ilustrativo (no datos reales):
 ```ts
 type InventoryList = {
   groups: Array<{
-    key: string
-    productId?: string
-    rows: InventoryListRow[] // Los niveles/variantes completos del grupo.
-  }>
-  matchedGroups: number
-  matchedRecords: number
-  loadedGroups: number
-  totals: InventoryTotals // Totales de toda la selección, no solo esta página.
-  stockCounts: Record<"all"|"empty"|"low"|"available"|"unknown", number>
-  facets: Partial<Record<Dimension, Array<{ value: string; count: number }>>>
-  breakdown: Array<InventoryBreakdown>
-  nextCursor: string | null
-  complete: boolean
-  partialReason?: string
-  asOf: string
-}
+    key: string;
+    productId?: string;
+    rows: InventoryListRow[]; // Los niveles/variantes completos del grupo.
+  }>;
+  matchedGroups: number;
+  matchedRecords: number;
+  loadedGroups: number;
+  totals: InventoryTotals; // Totales de toda la selección, no solo esta página.
+  stockCounts: Record<"all" | "empty" | "low" | "available" | "unknown", number>;
+  facets: Partial<Record<Dimension, Array<{ value: string; count: number }>>>;
+  breakdown: Array<InventoryBreakdown>;
+  nextCursor: string | null;
+  complete: boolean;
+  partialReason?: string;
+  asOf: string;
+};
 ```
 
 El registro conserva referencia exacta `inventory_item_id` + `location_id` (o identidad explícita sin almacén), SKU visible, título, datos autorizados de nivel, Fact normalizado y permisos de presentación. Mantener grupo por producto o fila sin identidad conforme a `InventoryScreen`; jamás descartar variantes al cortar una página. Si un solo grupo es excepcionalmente grande, marcar limitación explícita y paginar su detalle de forma separada; los totales seguirán contando todas sus filas. No confundir `matchedRecords` (niveles o filas desconocidas) y `matchedGroups` (tarjetas).
@@ -124,15 +124,15 @@ Cuando AG-303 libere Productos y AG-315 permita medir una sesión real, primer c
 
 ## 5. Pruebas y criterios de aceptación antes de cualquier publicación
 
-| Gate | Casos | Evidencia |
-|---|---|---|
-| Paridad pura | Conjuntos completos, selección por stock/desconocido, variantes/SKU duplicado, sin almacén, filtros exactos y alias, categoría compuesta, 30 días actividad, faceta 0 seleccionada, totales físicos/reservados/disponibles, archivo/borrador, precios | Comparación ID+facetas+totales contra versión anterior en fixtures |
-| Paginación | `limit=1`/tie, primera/última, grupo muchas variantes, cursor inválido, cambio de filtro, cursor de otra tienda y revisión/stock concurrente | Sin duplicados ni omisiones en dataset fijo, no dividir grupo, conteos completos, estado explícito si incompleto |
-| Autorización | Dos tiendas y roles, SKU igual, item y almacén ajenos, precios sin permiso, token revocado, endpoint/gateway | 401/403 correcto sin campos/IDs ajenos, no writes nuevos |
-| Exportaciones/selección | Inventario Excel global filtrado, CSV catálogo entero, share máx. 30 elegibles, selección masiva global y confirmación | Mismos registros/cifras/SKU, ninguna exportación parcial presentada como completa, no nuevas acciones reales |
-| Rendimiento | Fixture 300/1k/10k, red lenta reproducible, p50/p95, bytes, queries, heap/RSS; EXPLAIN si SQL | Misma semántica; medir 1 petición inicial + agregados/facetas según contrato (objetivo, no resultado aún). No desplegar si aumenta CPU/latencia crítica |
-| Flujos reales en laboratorio | Login, cargar/detalle, cambiar tienda/filtros, movimiento falso aislado, perder ACK/reintentar, navegación back, exportar, reducir movimiento | Navegador Expo real; Android físico separado cuando disponible, no confundir mocks con producción |
-| Publicación | Flag off, staging canary, rollback probado, copia restaurada si migración, CI exacta aprobada | Aprobación explícita para despliegue/OTA, monitorización sin datos privados |
+| Gate                         | Casos                                                                                                                                                                                                                                                 | Evidencia                                                                                                                                               |
+| ---------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Paridad pura                 | Conjuntos completos, selección por stock/desconocido, variantes/SKU duplicado, sin almacén, filtros exactos y alias, categoría compuesta, 30 días actividad, faceta 0 seleccionada, totales físicos/reservados/disponibles, archivo/borrador, precios | Comparación ID+facetas+totales contra versión anterior en fixtures                                                                                      |
+| Paginación                   | `limit=1`/tie, primera/última, grupo muchas variantes, cursor inválido, cambio de filtro, cursor de otra tienda y revisión/stock concurrente                                                                                                          | Sin duplicados ni omisiones en dataset fijo, no dividir grupo, conteos completos, estado explícito si incompleto                                        |
+| Autorización                 | Dos tiendas y roles, SKU igual, item y almacén ajenos, precios sin permiso, token revocado, endpoint/gateway                                                                                                                                          | 401/403 correcto sin campos/IDs ajenos, no writes nuevos                                                                                                |
+| Exportaciones/selección      | Inventario Excel global filtrado, CSV catálogo entero, share máx. 30 elegibles, selección masiva global y confirmación                                                                                                                                | Mismos registros/cifras/SKU, ninguna exportación parcial presentada como completa, no nuevas acciones reales                                            |
+| Rendimiento                  | Fixture 300/1k/10k, red lenta reproducible, p50/p95, bytes, queries, heap/RSS; EXPLAIN si SQL                                                                                                                                                         | Misma semántica; medir 1 petición inicial + agregados/facetas según contrato (objetivo, no resultado aún). No desplegar si aumenta CPU/latencia crítica |
+| Flujos reales en laboratorio | Login, cargar/detalle, cambiar tienda/filtros, movimiento falso aislado, perder ACK/reintentar, navegación back, exportar, reducir movimiento                                                                                                         | Navegador Expo real; Android físico separado cuando disponible, no confundir mocks con producción                                                       |
+| Publicación                  | Flag off, staging canary, rollback probado, copia restaurada si migración, CI exacta aprobada                                                                                                                                                         | Aprobación explícita para despliegue/OTA, monitorización sin datos privados                                                                             |
 
 ## 6. Repetir el conteo sintético
 
@@ -161,3 +161,13 @@ El primer módulo `apps/commerce-api/src/lib/inventory-page-rules.ts` es deliber
 - Siete pruebas sintéticas, dos tiendas, almacén/ítem ajenos, precio de otra tienda, roles independientes, tokens/contexto ausentes, alias SKU, búsqueda posterior a primera página, faceta propia, agotado vs desconocido, coherencia de totales y páginas (grupo de 84 registros entero), inválidos/duplicados y fuente parcial. Node 24.24.0 y TypeScript 5.9.3: 7/7 pruebas mediante fuentes reales transpiladas en memoria; strict typecheck del módulo y comprobación de asignabilidad del adaptador con helper AG-314 real. Prettier aplicado. CI normal debe ejecutar el test existente por glob, sin cambios en CI.yml.
 
 **Próximo gate:** lector de Graph/SQL seller-scoped + guard de actor, fuente pública separada de privada, control de partial, paridad compartida y prueba HTTP aislada de dos tiendas/roles al mismo tiempo que se crea la ruta, gateway y feature flag (apagada); no exponer un endpoint basado únicamente en estos tests puros. No se implementó exportación, mutación, integración UI, migración ni despliegue.
+
+## AG-323: lector inerte, reglas compartidas y prueba del límite de confianza
+
+La implementación de `inventory-analysis` se mueve sin cambiar la semántica a `@agestyles/domain/inventory-analysis`. El archivo de Negocio conserva su exportación. El único cambio en los tipos es sustituir el import de `StoreOffer` por un contrato estructural idéntico. No cambia la pantalla, su buscador AG314, su exportación ni el API actual.
+
+El lector `inventory-page-reader.ts` recibe contexto y puertos Graph/membresía, aún sin ruta ni adaptador HTTP. Requiere actor member, seller y membership específicos, permisos efectivos e inventario de lectura. Relee la membresía exacta (patrón `seller-permissions`/`resolveCommissionActor`); consulta primero relaciones `inventory_item_seller` y `stock_location_seller` con seller explícito, luego los IDs en lotes de 200. No usa resultados de otro seller, otro almacén o una oferta basada solo en SKU. Precios solo con permiso offers, enlace exacto de inventario y base USD de `basePrice`, no ladder; identidad privada solo con products y producto unido por relación de propiedad/creación o por variante+oferta+ítem exactos; no se deduce identidad pública del estado published. El fallback hasta disponer de fuente pública verificada es neutro, con SKU autorizado del inventario. No consulta actividad histórica todavía (queda Sin consultar).
+
+Cada lectura Graph solicita página de hasta 200 con orden y metadata.count. Sin metadata, devuelve solo primera página bounded con partial; si los conteos cambian, sobran/ faltan filas, o hay ambigüedad de identidad/nivel, indica partial. Cap de 20.000 registros por colección y proyección. No confundir partial con un total exacto, offset con snapshot ni unknown con cero. Los valores no numéricos o reservas ausentes no se convierten en cantidades disponibles. Estos puertos no prueban la semántica Graph real: hay que verificar fields, count, orden y acceso con Medusa real en entorno efímero antes de conectar; los conjuntos fuente aún son O(n), no se afirma mejora de latencia ni SQL. La consulta inválida debe rechazarse en la capa HTTP antes de hidratar el lector.
+
+**Verificación local:** 6 pruebas de lector con puertos falsos, 7 de AG318 y 7 de AG314 (incluye workbook Excel real y decodificación); 20/20 con Node24.24, TS5.9.3, transpile de fuentes exactas y dependencia framework simulada solo para basePrice (función real). TS strict módulo + reglas compartidas y adaptadores en compilador virtual, Prettier. No cuenta como prueba HTTP/DB, de rendimiento de app ni de permisos Mercur en ejecución. La siguiente fase no procede hasta CI exacta y un gate desechable con dos cuentas/tiendas, roles inventario/soporte/contabilidad, identidad/links cruzados, parcial y paginado real, mismo filtro/exportación y no mutación (rollback: feature flag UI apagada, sin migración, retirar ruta/gateway nueva). Sin producción ni OTA.
