@@ -10,11 +10,12 @@ AG-311 separado de AG-309. Base exacta ea77bef0. El patch únicamente introduce 
 - WeakMap tiene memoria transitoria adicional por comparación; medir heap/RSS y tráfico HTTP en laboratorio real, sin extrapolar esta medida.
 
 ## Reproducción
-Usar dos checkouts o copias exactas lado a lado `native-exact` y `native-candidate`. Copiar `novelty-comparator.patch` fuera y aplicar solo al candidato. Copiar `ab.mjs` a `native-exact/apps/commerce-api/benchmarks/ab.mjs`. Con Node24 ejecutar desde cualquier cwd:
+
+En un clon local del repositorio (sin instalar dependencias nuevas), desde main que contiene el reproductor:
 
 ```bash
-node native-exact/apps/commerce-api/benchmarks/ab.mjs 10000 20 > ab10k.json
+git worktree add --detach /tmp/agestyles-ab-base ea77bef0e909fb402af0305181964de4e17e0468
+node apps/commerce-api/benchmarks/catalog-ab.mjs /tmp/agestyles-ab-base 10000 20 > ab10k.json
 ```
 
-La prueba de laboratorio se ejecutó con `BENCHMARK_SOURCE_SHA=ea77bef0e909fb402af0305181964de4e17e0468` en copias mínimas, sin .git. Si entorno compartido no permite mismo perfil/rendimiento repetir 2–3 rondas. No publicar sin revisión, test completo, control de regresiones en AG306/307 e integración/disposable HTTP. En el candidato final se añadió una regresión de vigencia por consulta, fecha inválida y desempate; 30/30 pruebas locales. Sin despliegue ni cambios de producción.
-
+El candidato original fue `2595954ba86c5a8f25c478a129ca7ce52fbbcf68`. Para repetirlo exactamente, usar un worktree de ese commit y copiar únicamente el reproductor desde main a su misma ruta. El script informa ambas revisiones; carga los dos módulos reales con Node 24 y usa la misma fixture sintética. Los imports de dominio se resuelven a la copia candidata: las dos fuentes de dominio son idénticas en ambas revisiones originales. No comparar revisiones con cambios en esos imports sin revisar el resolver. Smoke ejecutado con las dos copias exactas, 100 productos, 10 muestras, 7 hashes iguales. No usar el VPS para estrés ni extrapolar a HTTP/BD. En el candidato final se añadió regresión de vigencia por consulta, fecha inválida y desempate; 30/30 pruebas locales. Sin despliegue ni cambios de producción.
