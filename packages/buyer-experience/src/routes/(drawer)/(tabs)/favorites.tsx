@@ -19,7 +19,7 @@ import {
 import { storeLabel } from "../../../lib/storefront";
 import { confirmedVariantLabels } from "../../../lib/card-variant-labels";
 import type { HttpTypes } from "@medusajs/types";
-import React, { useCallback, useEffect, useRef, useState } from "react";
+import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
   ActivityIndicator,
   FlatList,
@@ -31,11 +31,16 @@ import {
 
 const PAGE_SIZE = 100;
 
-async function favoriteStores(products: HttpTypes.StoreProduct[], regionId: string) {
+async function favoriteStores(
+  products: HttpTypes.StoreProduct[],
+  regionId: string,
+  isCurrent: () => boolean,
+) {
   const sellers = new Map<string, Map<string, { name: string }>>();
   const offers = new Map<string, StoreOffer[]>();
   const limit = 100;
   for (let offset = 0, count = products.length ? 1 : 0; offset < count; offset += limit) {
+    if (!isCurrent()) return null;
     const page = await sdk.client.fetch<StoreOfferList>("/store/offers", {
       query: {
         product_id: products.map((product) => product.id),
@@ -45,6 +50,7 @@ async function favoriteStores(products: HttpTypes.StoreProduct[], regionId: stri
         offset,
       },
     });
+    if (!isCurrent()) return null;
     count = page.count;
     for (const offer of page.offers) {
       const rows = offers.get(offer.product_id) ?? [];
@@ -147,9 +153,19 @@ function FavoriteProducts() {
   const [errorScope, setErrorScope] = useState<number | null>(null);
   const error = ready && errorScope === ownerScope;
   const requestId = useRef(0);
+  const loaderScope = useMemo(
+    () => ({ favoriteIds, ready, selectedRegion, ownerScope }),
+    [favoriteIds, ready, selectedRegion, ownerScope],
+  );
+  const activeScope = useRef<typeof loaderScope | null>(null);
 
-  const loadFavorites = useCallback(async () => {
+  const loadFavorites = useCallback(async (): Promise<void> => {
+    // A retained retry handler from an old render must not replace the active request.
+    if (activeScope.current !== loaderScope) return;
+    const { favoriteIds, ready, selectedRegion, ownerScope } = loaderScope;
     const currentRequestId = ++requestId.current;
+    const isCurrent = () =>
+      activeScope.current === loaderScope && currentRequestId === requestId.current;
     if (!ready || !selectedRegion || favoriteIds.length === 0) {
       setProducts([]);
       setLoadedScope(ownerScope);
@@ -166,20 +182,22 @@ function FavoriteProducts() {
       let offset = 0;
       let total = Number.POSITIVE_INFINITY;
       while (offset < total && found.length < wanted.size) {
+        if (!isCurrent()) return;
         const page = await listStoreProducts(sdk.client, {
           regionId: selectedRegion.id,
           limit: PAGE_SIZE,
           offset,
         });
+        if (!isCurrent()) return;
         total = page.count;
         found.push(...page.products.filter((product) => wanted.has(product.id)));
         offset += page.products.length;
         if (page.products.length === 0) break;
       }
-      if (currentRequestId !== requestId.current) return;
+      if (!isCurrent()) return;
       // Which store sells each one, as in the catalog; without it the card still works (AG-162).
-      const labels = await favoriteStores(found, selectedRegion.id).catch(() => null);
-      if (currentRequestId !== requestId.current) return;
+      const labels = await favoriteStores(found, selectedRegion.id, isCurrent).catch(() => null);
+      if (!isCurrent()) return;
       setProducts(
         labels
           ? found.map((product) => ({
@@ -190,12 +208,21 @@ function FavoriteProducts() {
       );
       setLoadedScope(ownerScope);
     } catch {
-      if (currentRequestId !== requestId.current) return;
+      if (!isCurrent()) return;
       setErrorScope(ownerScope);
     } finally {
-      if (currentRequestId === requestId.current) setLoading(false);
+      if (isCurrent()) setLoading(false);
     }
-  }, [favoriteIds, ready, selectedRegion, ownerScope]);
+  }, [loaderScope]);
+
+  // Invalidate before the next passive reload or unmount can permit a late page to continue.
+  useLayoutEffect(() => {
+    activeScope.current = loaderScope;
+    return () => {
+      activeScope.current = null;
+      requestId.current += 1;
+    };
+  }, [loaderScope]);
 
   useEffect(() => {
     void loadFavorites();
