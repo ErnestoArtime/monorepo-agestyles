@@ -90,6 +90,8 @@ export type CatalogParams = {
   section?: string;
   /** Products of a shared selection, separated by commas (AG-227). */
   productIds?: string;
+  /** With `productIds`: also those that are sold out now, marked as such (AG-360). */
+  soldOut?: boolean;
   minPrice?: number;
   maxPrice?: number;
   color?: string | null;
@@ -114,6 +116,7 @@ export function fetchCatalog(params: CatalogParams) {
       ...(params.sellerId && params.outfitFor ? { outfit_for: params.outfitFor } : {}),
       ...(params.sellerId && params.section ? { section: params.section } : {}),
       ...(params.productIds ? { product_ids: params.productIds } : {}),
+      ...(params.productIds && params.soldOut ? { sold_out: "1" } : {}),
       ...(params.minPrice !== undefined ? { min_price: String(params.minPrice) } : {}),
       ...(params.maxPrice !== undefined ? { max_price: String(params.maxPrice) } : {}),
       ...(params.color ? { color: params.color } : {}),

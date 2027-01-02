@@ -7,17 +7,12 @@ import { Colors } from "../../../constants/theme";
 import { useFavorites } from "../../../context/favorites-context";
 import { useRegion } from "../../../context/region-context";
 import { useColorScheme } from "../../../hooks/use-color-scheme";
-import { buyerPath, sdk } from "../../../config";
+import { buyerPath } from "../../../config";
 import { Icon } from "@agestyles/icons";
 import { useFollows } from "../../../context/follows-context";
 import { useRouter } from "expo-router";
-import {
-  listStoreProducts,
-  type StoreOffer,
-  type StoreOfferList,
-} from "@agestyles/api-client/store";
-import { storeLabel } from "../../../lib/storefront";
-import { confirmedVariantLabels } from "../../../lib/card-variant-labels";
+import { favoriteCards } from "../../../lib/favorite-cards";
+import { cardAsProduct, fetchCatalog } from "../../../lib/storefront";
 import type { HttpTypes } from "@medusajs/types";
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
@@ -28,52 +23,6 @@ import {
   TouchableOpacity,
   View,
 } from "react-native";
-
-const PAGE_SIZE = 100;
-
-async function favoriteStores(
-  products: HttpTypes.StoreProduct[],
-  regionId: string,
-  isCurrent: () => boolean,
-) {
-  const sellers = new Map<string, Map<string, { name: string }>>();
-  const offers = new Map<string, StoreOffer[]>();
-  const limit = 100;
-  for (let offset = 0, count = products.length ? 1 : 0; offset < count; offset += limit) {
-    if (!isCurrent()) return null;
-    const page = await sdk.client.fetch<StoreOfferList>("/store/offers", {
-      query: {
-        product_id: products.map((product) => product.id),
-        region_id: regionId,
-        fields: "+in_stock,+calculated_price,*seller",
-        limit,
-        offset,
-      },
-    });
-    if (!isCurrent()) return null;
-    count = page.count;
-    for (const offer of page.offers) {
-      const rows = offers.get(offer.product_id) ?? [];
-      rows.push(offer);
-      offers.set(offer.product_id, rows);
-      if (!offer.seller) continue;
-      const known = sellers.get(offer.product_id) ?? new Map<string, { name: string }>();
-      sellers.set(offer.product_id, known.set(offer.seller_id, offer.seller));
-    }
-  }
-  return new Map(
-    products.map((product) => [
-      product.id,
-      {
-        store_label: storeLabel([...(sellers.get(product.id)?.values() ?? [])]),
-        available_variant_labels: confirmedVariantLabels(
-          product.variants,
-          offers.get(product.id) ?? [],
-        ),
-      },
-    ]),
-  );
-}
 
 type FavoritesTab = "productos" | "tiendas";
 
@@ -145,19 +94,22 @@ function FavoriteProducts() {
   const colors = Colors[colorScheme ?? "light"];
   const { favoriteIds, ready, ownerScope, error: storageError, retryOwner } = useFavorites();
   const { selectedRegion, loading: regionLoading, error: regionError, reloadRegions } = useRegion();
-  // A price/availability snapshot is meaningful only for the exact selected region and list.
+  // A price/availability snapshot is meaningful only for the exact owner and selected region.
   // Equal region values (e.g. a background refresh returning a new object) keep the same snapshot.
   const regionId = selectedRegion?.id;
   const currency = selectedRegion?.currency_code;
   const scopeKey = useMemo(
-    () =>
-      ready && regionId
-        ? JSON.stringify([ownerScope, regionId, currency ?? null, favoriteIds])
-        : null,
-    [ready, ownerScope, regionId, currency, favoriteIds],
+    () => (ready && regionId ? JSON.stringify([ownerScope, regionId, currency ?? null]) : null),
+    [ready, ownerScope, regionId, currency],
   );
-  const [products, setProducts] = useState<HttpTypes.StoreProduct[]>([]);
-  const [loadedScope, setLoadedScope] = useState<string | null>(null);
+  // Which favourites were asked for: taking one out only hides its card, nothing is read again.
+  const [loaded, setLoaded] = useState<{
+    scope: string;
+    asked: ReadonlySet<string>;
+    products: HttpTypes.StoreProduct[];
+  } | null>(null);
+  const current = loaded !== null && loaded.scope === scopeKey ? loaded : null;
+  const complete = current !== null && favoriteIds.every((id) => current.asked.has(id));
   const [loadingScope, setLoadingScope] = useState<string | null>(null);
   const [errorScope, setErrorScope] = useState<string | null>(null);
   const error = scopeKey !== null && errorScope === scopeKey;
@@ -185,8 +137,6 @@ function FavoriteProducts() {
     const isCurrent = () =>
       activeScope.current === loaderScope && currentRequestId === requestId.current;
     if (!ready || !selectedRegion || scopeKey === null || favoriteIds.length === 0) {
-      setProducts([]);
-      setLoadedScope(scopeKey);
       setLoadingScope(null);
       setErrorScope(null);
       return;
@@ -195,36 +145,15 @@ function FavoriteProducts() {
     setLoadingScope(scopeKey);
     setErrorScope(null);
     try {
-      const wanted = new Set(favoriteIds);
-      const found: HttpTypes.StoreProduct[] = [];
-      let offset = 0;
-      let total = Number.POSITIVE_INFINITY;
-      while (offset < total && found.length < wanted.size) {
-        if (!isCurrent()) return;
-        const page = await listStoreProducts(sdk.client, {
-          regionId: selectedRegion.id,
-          limit: PAGE_SIZE,
-          offset,
-        });
-        if (!isCurrent()) return;
-        total = page.count;
-        found.push(...page.products.filter((product) => wanted.has(product.id)));
-        offset += page.products.length;
-        if (page.products.length === 0) break;
-      }
-      if (!isCurrent()) return;
-      // Which store sells each one, as in the catalog; without it the card still works (AG-162).
-      const labels = await favoriteStores(found, selectedRegion.id, isCurrent).catch(() => null);
-      if (!isCurrent()) return;
-      setProducts(
-        labels
-          ? found.map((product) => ({
-              ...product,
-              metadata: { ...product.metadata, ...labels.get(product.id) },
-            }))
-          : found,
+      const cards = await favoriteCards(favoriteIds, (productIds, limit) =>
+        fetchCatalog({ regionId: selectedRegion.id, productIds, soldOut: true, limit }),
       );
-      setLoadedScope(scopeKey);
+      if (!isCurrent()) return;
+      setLoaded({
+        scope: scopeKey,
+        asked: new Set(favoriteIds),
+        products: cards.map((card) => cardAsProduct(card)),
+      });
     } catch {
       if (!isCurrent()) return;
       setErrorScope(scopeKey);
@@ -242,15 +171,22 @@ function FavoriteProducts() {
     };
   }, [loaderScope]);
 
+  const completeRef = useRef(complete);
+  completeRef.current = complete;
   useEffect(() => {
-    void loadFavorites();
+    if (completeRef.current) {
+      setLoadingScope(null);
+      setErrorScope(null);
+    } else void loadFavorites();
   }, [loadFavorites]);
 
-  // Never relabel confirmed data from another region or favorite set using the new selection.
-  const visibleProducts = scopeKey !== null && loadedScope === scopeKey ? products : [];
+  // Never relabel confirmed data from another region or owner using the new selection.
+  const visibleProducts = useMemo(() => {
+    const saved = new Set(favoriteIds);
+    return current?.products.filter(({ id }) => saved.has(id)) ?? [];
+  }, [current, favoriteIds]);
   const activeSheet = scopeKey !== null && sheet?.scope === sheetScope ? sheet : null;
-  const awaitingSnapshot =
-    scopeKey !== null && favoriteIds.length > 0 && loadedScope !== scopeKey && !error;
+  const awaitingSnapshot = scopeKey !== null && favoriteIds.length > 0 && !complete && !error;
   const needsRegion = ready && favoriteIds.length > 0 && !selectedRegion;
   const regionUnavailable = needsRegion && !regionLoading;
   const waiting =

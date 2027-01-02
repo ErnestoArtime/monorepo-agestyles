@@ -47,10 +47,14 @@ export async function GET(req: MedusaRequest, res: MedusaResponse) {
   // On a store's page its own featured products go first, and its sections filter.
   const sellerId =
     query.seller_id && /^sel_[A-Za-z0-9]+$/.test(query.seller_id) ? query.seller_id : null;
+  // The buyer's favourites (AG-360): theirs stay on the list, marked, when they sell out.
+  const saved = selection && !sellerId && req.query.sold_out === "1" ? selection : null;
   // If the list of kept products cannot be read, the catalog still shows what can be bought.
-  const shown = await restockService(req.scope)
-    .watchScopes()
-    .catch(() => new Map<string, Set<string | null>>());
+  const shown = saved
+    ? new Map(saved.map((id) => [id, new Set<string | null>([null])]))
+    : await restockService(req.scope)
+        .watchScopes()
+        .catch(() => new Map<string, Set<string | null>>());
   const [shownCards, home, sections] = await Promise.all([
     catalogWithSoldOut(
       regionId,
@@ -74,7 +78,9 @@ export async function GET(req: MedusaRequest, res: MedusaResponse) {
   const outfit =
     outfitFor && sellerId ? outfitProducts(shownCards, outfitFor, sellerId) : undefined;
   const cards =
-    selection || outfitFor ? shownCards.filter((card) => !card.sold_out) : [...shownCards];
+    (selection && !saved) || outfitFor
+      ? shownCards.filter((card) => !card.sold_out)
+      : [...shownCards];
   try {
     const dates = await req.scope
       .resolve<InventoryMovementsService>(AGESTYLES_INVENTORY_MOVEMENTS_MODULE)

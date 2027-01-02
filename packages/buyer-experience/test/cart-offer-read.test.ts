@@ -1,6 +1,13 @@
 import assert from "node:assert/strict";
+import { registerHooks } from "node:module";
 import { test } from "node:test";
-import { cartOfferReadKey, createCartOfferReadGuard } from "../src/lib/cart-offer-read.ts";
+
+registerHooks({
+  resolve: (specifier, context, next) =>
+    next(specifier === "./line-discount" ? "./line-discount.ts" : specifier, context),
+});
+const { cartOfferRead, cartOfferReadKey, createCartOfferReadGuard, stillDescribes } =
+  await import("../src/lib/cart-offer-read.ts");
 
 const cart = (quantity = 1, offer = "offer-a") => ({
   id: "cart-a",
@@ -70,4 +77,19 @@ test("concurrent same-key checks and clear/reopen cannot admit an old completion
   const reopened = guard.begin(key);
   assert.equal(guard.accepts(reopened, key), true);
   assert.equal(guard.accepts(latest, key), false);
+});
+
+test("the last read stays while the quantity changes, never for another cart or a new product", () => {
+  const read = cartOfferRead(cart());
+  assert.equal(stillDescribes(read, cart(5)), true);
+  assert.equal(stillDescribes(read, { ...cart(), items: [] }), true);
+  assert.equal(stillDescribes(read, cart(1, "offer-b")), false);
+  for (const other of [
+    { ...cart(), id: "cart-b" },
+    { ...cart(), region_id: "region-b" },
+    { ...cart(), customer_id: "customer-b" },
+    { ...cart(), sales_channel_id: "channel-b" },
+    null,
+  ])
+    assert.equal(stillDescribes(read, other), false);
 });

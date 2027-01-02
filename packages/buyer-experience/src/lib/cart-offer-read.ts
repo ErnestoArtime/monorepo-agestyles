@@ -1,3 +1,5 @@
+import { lineOfferId } from "./line-discount";
+
 type CartOfferSnapshot = {
   id: string;
   region_id?: string | null;
@@ -24,6 +26,28 @@ export function cartOfferReadKey(cart: CartOfferSnapshot | null): string {
     ]),
   ]);
 }
+
+/** Whose cart and where: what was read for another one is never shown. */
+const cartScope = (cart: CartOfferSnapshot | null) =>
+  JSON.stringify([cart?.id, cart?.region_id, cart?.customer_id, cart?.sales_channel_id]);
+
+const offersOf = (cart: CartOfferSnapshot | null) =>
+  (cart?.items ?? []).flatMap((item) => lineOfferId(item) ?? []);
+
+/** What a read asked for, to know later which carts it still speaks about. */
+export const cartOfferRead = (cart: CartOfferSnapshot | null) => ({
+  scope: cartScope(cart),
+  asked: new Set(offersOf(cart)),
+});
+
+/**
+ * Changing a quantity or taking a line out keeps the stores and units of the last read until the
+ * new one arrives (AG-360). A product it did not ask about is unknown, not «Ya no está a la venta».
+ */
+export const stillDescribes = (
+  read: ReturnType<typeof cartOfferRead>,
+  cart: CartOfferSnapshot | null,
+) => read.scope === cartScope(cart) && offersOf(cart).every((id) => read.asked.has(id));
 
 type ReadTicket = { key: string; generation: number };
 

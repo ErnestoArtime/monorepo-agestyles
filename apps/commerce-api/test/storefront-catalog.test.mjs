@@ -9,6 +9,7 @@ const {
   catalogGallery,
   outfitProducts,
   catalogIndex,
+  catalogMaxAge,
   catalogWithSoldOut,
   compareSizes,
   parseCatalogQuery,
@@ -729,4 +730,84 @@ test("novelty date cache is scoped to a single query, including invalid dates an
   assert.deepEqual(ids(), ["b", "a", "c"]);
   b.restocked_at = "invalid";
   assert.deepEqual(ids(), ["a", "b", "c"]);
+});
+
+test("after a minute the previous catalog is served while one request renews it", async (t) => {
+  t.mock.timers.enable({ apis: ["Date"], now: Date.parse("2027-01-02T12:00:00Z") });
+  clearCatalogCache();
+  let price = 10;
+  let reads = 0;
+  let hold = null;
+  let fail = false;
+  t.mock.method(globalThis, "fetch", async (url) => {
+    if (url.pathname === "/store/products") {
+      reads++;
+      if (fail) return new Response("", { status: 500 });
+      await hold;
+      return Response.json({ products: [{ id: "swr", title: "swr" }] });
+    }
+    if (url.pathname === "/store/product-categories")
+      return Response.json({ product_categories: [] });
+    if (url.pathname === "/store/sellers") return Response.json({ sellers: [] });
+    const amount = price;
+    await hold;
+    return Response.json({
+      offers: [
+        {
+          id: "offer-swr",
+          seller_id: "sel_1",
+          product_id: "swr",
+          variant_id: "swr",
+          in_stock: true,
+          calculated_price: { calculated_amount: amount, currency_code: "usd" },
+        },
+      ],
+    });
+  });
+  const read = async () => (await catalogIndex("reg_swr", "pk_swr"))[0].price;
+  const settle = () => new Promise((resolve) => setImmediate(resolve));
+  const MIN = 60_000;
+  assert.equal(await read(), 10);
+
+  // Nobody waits for the renewal, and several visits share it.
+  price = 11;
+  t.mock.timers.tick(2 * MIN);
+  let release;
+  hold = new Promise((resolve) => (release = resolve));
+  assert.deepEqual(await Promise.all([read(), read(), read()]), [10, 10, 10]);
+  assert.equal(catalogMaxAge("reg_swr", "pk_swr"), 0, "a browser does not keep an old list");
+  assert.equal(reads, 2);
+  release();
+  hold = null;
+  await settle();
+  assert.equal(await read(), 11);
+  assert.equal(reads, 2);
+
+  // A store changes a price while the list is being renewed: that renewal is thrown away.
+  t.mock.timers.tick(2 * MIN);
+  hold = new Promise((resolve) => (release = resolve));
+  assert.equal(await read(), 11);
+  price = 12;
+  clearCatalogCache();
+  const fresh = read();
+  release();
+  hold = null;
+  assert.equal(await fresh, 12);
+  await settle();
+  assert.equal(await read(), 12);
+
+  // If it cannot be renewed the list stays a while, without asking on every visit…
+  t.mock.timers.tick(2 * MIN);
+  fail = true;
+  const before = reads;
+  assert.equal(await read(), 12);
+  await settle();
+  assert.equal(await read(), 12);
+  assert.equal(reads, before + 1);
+  // …but never more than ten minutes.
+  t.mock.timers.tick(9 * MIN);
+  await assert.rejects(read());
+  fail = false;
+  price = 13;
+  assert.equal(await read(), 13);
 });

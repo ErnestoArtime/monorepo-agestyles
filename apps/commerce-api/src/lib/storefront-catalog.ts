@@ -163,14 +163,25 @@ type LoadSales = () => Promise<CatalogSale[]>;
 const noSales: LoadSales = async () => [];
 
 const TTL_MS = 60_000;
+/** The oldest list a visit may get while the next one is read; `warm-catalog` renews it before. */
+const STALE_MS = 10 * 60_000;
+const RETRY_MS = 5_000;
 const PAGE = 100;
 type Index = {
   /** When the next sale starts or ends: the prices of this index are only right until then. */
   until: number;
+  /** Until when it may still be served while it is renewed: never past a sale's start or end. */
+  staleUntil: number;
   available: CatalogCard[];
   products: { card: CatalogCard; available: StoreOffer[]; exhausted: StoreOffer[] }[];
 };
-const cache = new Map<string, { until: number; index: Promise<Index> }>();
+type CacheEntry = {
+  until: number;
+  staleUntil: number;
+  index: Promise<Index>;
+  renewing?: boolean;
+};
+const cache = new Map<string, CacheEntry>();
 
 /** A store changed a price or a sale: the next visit reads them again. */
 export const clearCatalogCache = () => cache.clear();
@@ -404,13 +415,13 @@ async function buildIndex(
       .filter((sale) => !sale.starts_at || Date.parse(sale.starts_at) <= startedAt)
       .map((sale) => [sale.offer_id, sale]),
   );
-  const until = Math.min(
-    startedAt + TTL_MS,
+  const nextChange = Math.min(
     ...sales
       .flatMap((sale) => [sale.starts_at, sale.ends_at])
       .map((at) => (at ? Date.parse(at) : 0))
       .filter((at) => at > startedAt),
   );
+  const until = Math.min(startedAt + TTL_MS, nextChange);
   const [products, offers, sellers, ratings, categories] = await Promise.all([
     fetchAll<StoreProduct>("/store/products", "products", publishableKey, {
       region_id: regionId,
@@ -495,7 +506,10 @@ async function buildIndex(
     group.set(offer.product_id, rows);
   }
   const index: Index = {
-    until: publications.failed ? Math.min(until, startedAt + 5_000) : until,
+    until: publications.failed ? Math.min(until, startedAt + RETRY_MS) : until,
+    staleUntil: publications.failed
+      ? Math.min(until, startedAt + RETRY_MS)
+      : Math.min(startedAt + STALE_MS, nextChange),
     available: [],
     products: [],
   };
@@ -562,7 +576,11 @@ async function buildIndex(
   return index;
 }
 
-/** Cached per region and publishable key for a minute; a failed build is not cached. */
+/**
+ * Cached per region and publishable key for a minute; a failed build is not cached. Reading the
+ * whole catalog takes seconds, so after that minute the previous list is served while one request
+ * renews it behind (AG-360): nobody waits, and only for `STALE_MS`.
+ */
 function cachedIndex(
   regionId: string,
   publishableKey: string,
@@ -571,14 +589,39 @@ function cachedIndex(
   loadPublications: LoadPublications,
 ): Promise<Index> {
   const key = `${regionId}:${publishableKey}`;
+  const build = () =>
+    buildIndex(regionId, publishableKey, loadSales, loadRatings, loadPublications);
   const hit = cache.get(key);
-  if (hit && Date.now() <= hit.until) return hit.index;
-  const index = buildIndex(regionId, publishableKey, loadSales, loadRatings, loadPublications);
-  const entry = { until: Date.now() + TTL_MS, index };
+  const now = Date.now();
+  if (hit && now <= hit.until) return hit.index;
+  if (hit && now <= hit.staleUntil) {
+    if (!hit.renewing) {
+      hit.renewing = true;
+      build().then(
+        (built) => {
+          // A store may have changed something meanwhile: then this list is already old.
+          if (cache.get(key) === hit)
+            cache.set(key, {
+              until: built.until,
+              staleUntil: built.staleUntil,
+              index: Promise.resolve(built),
+            });
+        },
+        () => {
+          hit.renewing = false;
+          hit.until = Math.min(Date.now() + RETRY_MS, hit.staleUntil);
+        },
+      );
+    }
+    return hit.index;
+  }
+  const index = build();
+  const entry: CacheEntry = { until: now + TTL_MS, staleUntil: now + TTL_MS, index };
   cache.set(key, entry);
   index.then(
     (built) => {
       entry.until = built.until;
+      entry.staleUntil = built.staleUntil;
     },
     () => {
       if (cache.get(key) === entry) cache.delete(key);
