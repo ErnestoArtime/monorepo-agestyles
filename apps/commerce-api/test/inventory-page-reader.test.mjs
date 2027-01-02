@@ -30,6 +30,7 @@ function fixture({ extra = 0, noMetadata = false, foreign = false, mismatch = fa
     id: "p-" + s,
     title: "Private " + s,
     status: "draft",
+    thumbnail: "/private-" + s + ".webp",
     categories: [{ name: "Category " + s }],
     variants: [{ id: "v-" + s, sku: "same", title: "M" }],
   }));
@@ -63,6 +64,12 @@ function fixture({ extra = 0, noMetadata = false, foreign = false, mismatch = fa
     product_seller: sellers.map((s) => ({ seller_id: s, product_id: "p-" + s })),
     product_change_action: [],
     product: products,
+    product_variant: sellers.map((s) => ({
+      id: "v-" + s,
+      product_id: "p-" + s,
+      title: "M",
+      sku: "same",
+    })),
     offer: sellers.map((s) => ({
       id: "o-" + s,
       seller_id: s,
@@ -200,4 +207,66 @@ test("missing quantities and no local warehouse remain unknown, not zero", async
   assert.equal(missing.stockCounts.unknown, 1);
   assert.equal(missing.totals.missingWarehouse, 1);
   assert.equal(missing.stockCounts.empty, 0);
+});
+
+test("Mercur offer item without native variant resolves exact variant and product, never shared SKU", async () => {
+  const f = fixture();
+  f.sources.inventory_item[0].variants = [];
+  f.sources.product_seller = [];
+  const result = await readInventoryPage(context(), f.ports, q);
+  const row = result.groups[0].rows[0];
+  assert.equal(result.complete, true);
+  assert.equal(row.fact.productId, "p-a");
+  assert.deepEqual(row.name, {
+    id: "p-a",
+    product: "Private a",
+    variant: "M",
+    thumbnail: "/private-a.webp",
+  });
+  assert.equal(result.totals.products, 1);
+  assert.equal(result.totals.value, 28);
+  assert(f.calls.some((c) => c[0] === "product_variant" && JSON.stringify(c[1].id) === '["v-a"]'));
+  assert.doesNotMatch(JSON.stringify(result), /Private b|private-b.webp|p-b/);
+  // Product right without offer right sees product identity but never queries price fields.
+  const f2 = fixture();
+  f2.sources.inventory_item[0].variants = [];
+  f2.sources.product_seller = [];
+  const productOnly = await readInventoryPage(
+    context("a", { inventory_items: "view", products: "view" }),
+    f2.ports,
+    q,
+  );
+  assert.equal(productOnly.groups[0].rows[0].name.id, "p-a");
+  assert.equal(productOnly.totals.value, undefined);
+  assert(!Object.hasOwn(productOnly.groups[0].rows[0].fact, "price"));
+  assert(
+    f2.calls
+      .filter((c) => c[0] === "offer")
+      .every((c) => !c[2].some((field) => field.startsWith("prices.") || field === "sku")),
+  );
+});
+
+test("foreign, duplicate, missing and mismatched exact variants cannot enrich an unlinked item", async () => {
+  for (const kind of ["foreign", "duplicate", "missing", "unlinked", "duplicate-offer"]) {
+    const f = fixture();
+    f.sources.inventory_item[0].variants = [];
+    f.sources.product_seller = [];
+    if (kind === "foreign") f.sources.product_variant[0].product_id = "p-b";
+    if (kind === "duplicate") f.sources.product_variant.push({ ...f.sources.product_variant[0] });
+    if (kind === "missing") f.sources.product_variant.shift();
+    if (kind === "unlinked") f.sources.offer[0].inventory_item_link.inventory_item_id = "not-owned";
+    if (kind === "duplicate-offer") f.sources.offer.push({ ...f.sources.offer[0], id: "dupe" });
+    const result = await readInventoryPage(context(), f.ports, q);
+    const row = result.groups[0].rows[0];
+    assert.equal(result.complete, false, kind);
+    assert.equal(row.fact.productId, undefined, kind);
+    assert.equal(row.name, undefined, kind);
+    assert.equal(row.fact.price, null, kind);
+    assert.equal(row.fact.available, 3, kind);
+    assert.doesNotMatch(
+      JSON.stringify(result),
+      /Private a|Private b|private-a.webp|private-b.webp|p-b/,
+      kind,
+    );
+  }
 });

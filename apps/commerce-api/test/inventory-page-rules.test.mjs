@@ -260,3 +260,30 @@ test("a group larger than a page stays intact and offsets count groups, not ware
   assert.equal(first.nextOffset, 1);
   assert.equal(second.nextOffset, null);
 });
+
+test("private product name/variant/thumbnail survive only the exact product scope", () => {
+  const name = {
+    id: "product_a",
+    product: "PRIVATE NAME",
+    variant: "L",
+    thumbnail: "/private.webp",
+  };
+  const source = { rows: [sourceRow("item_a1", { name })], complete: true };
+  const own = inventoryPage(scope, source, query, rules);
+  assert.deepEqual(own.groups[0].rows[0].name, name);
+  for (const denied of [
+    { ...scope, products: "none" },
+    { ...scope, productIds: new Set() },
+  ]) {
+    const redacted = inventoryPage(denied, source, query, rules);
+    assert.equal(redacted.groups[0].rows[0].name, undefined);
+    assert.doesNotMatch(JSON.stringify(redacted), /PRIVATE NAME|private.webp/);
+  }
+  const mismatch = inventoryPage(
+    scope,
+    { ...source, rows: [sourceRow("item_a1", { name: { ...name, id: "product_z" } })] },
+    query,
+    rules,
+  );
+  assert.equal(mismatch.groups[0].rows[0].name, undefined);
+});

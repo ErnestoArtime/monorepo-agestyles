@@ -31,6 +31,12 @@ export type StockState = "empty" | "low" | "available" | "unknown";
 export type StockFilter = StockState | "all";
 type Right = "view" | "edit" | "manage" | "none";
 type Identity = { title: string; sku: string; productId?: string };
+export type InventoryProductName = {
+  id: string;
+  product: string;
+  variant: string | null;
+  thumbnail?: string | null;
+};
 
 /** IDs and public product identity come from independently verified, seller-scoped reads.
  * A future gateway must not populate any of this from query/body identifiers.
@@ -56,6 +62,8 @@ export type InventorySourceRow = {
   sku: string;
   inventorySku?: string;
   catalogSkus?: string[];
+  /** Verified private catalog metadata, exposed only with product scope. */
+  name?: InventoryProductName;
   /** A verified public name, SKU and optional public product ID. Never a private catalog fallback. */
   publicIdentity: Identity;
   priceSellerId?: string;
@@ -68,6 +76,7 @@ export type InventoryRow = {
   locationId?: string;
   title: string;
   sku: string;
+  name?: InventoryProductName;
   /** Search adapter sees only known identifiers of the authorized row. */
   item: { id: string; sku?: string; variants?: { sku: string }[] };
   fact: InventoryFact;
@@ -213,6 +222,16 @@ function scopedRows(scope: InventoryScope, source: InventorySource): InventoryRo
       ...(row.locationId ? { locationId: row.locationId } : {}),
       title: ownProduct ? row.title : row.publicIdentity.title,
       sku: ownProduct ? row.sku : row.publicIdentity.sku,
+      ...(ownProduct && row.name && row.name.id === productId
+        ? {
+            name: {
+              id: row.name.id,
+              product: row.name.product,
+              variant: row.name.variant,
+              ...(row.name.thumbnail !== undefined ? { thumbnail: row.name.thumbnail } : {}),
+            },
+          }
+        : {}),
       item: {
         id: row.inventoryItemId,
         ...(row.inventorySku ? { sku: row.inventorySku } : {}),

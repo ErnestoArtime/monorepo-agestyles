@@ -187,7 +187,7 @@ export async function readInventoryPage(
           product_change: { created_by: sellerId },
         })
       : Promise.resolve([]),
-    canView(offers)
+    canView(offers) || canView(products)
       ? read(
           "offer",
           [
@@ -195,15 +195,19 @@ export async function readInventoryPage(
             "seller_id",
             "variant_id",
             "product_id",
-            "sku",
+            ...(canView(offers) ? ["sku"] : []),
             "inventory_item_link.inventory_item_id",
             "inventory_item_link.required_quantity",
-            "prices.amount",
-            "prices.currency_code",
-            "prices.min_quantity",
-            "prices.max_quantity",
-            "prices.price_rules.attribute",
-            "prices.price_rules.value",
+            ...(canView(offers)
+              ? [
+                  "prices.amount",
+                  "prices.currency_code",
+                  "prices.min_quantity",
+                  "prices.max_quantity",
+                  "prices.price_rules.attribute",
+                  "prices.price_rules.value",
+                ]
+              : []),
           ],
           { seller_id: sellerId },
         )
@@ -246,6 +250,35 @@ export async function readInventoryPage(
     matched.push(row);
     offerByItem.set(itemId, matched);
   }
+  // Mercur creates its own inventory item for an offer; the native variant association may be
+  // absent. Verify the exact offer variant independently before using product metadata.
+  const requestedVariants = new Set<string>();
+  if (canView(products))
+    for (const candidates of offerByItem.values()) {
+      if (candidates.length === 1) requestedVariants.add(id(candidates[0].variant_id)!);
+    }
+  const fetchedVariants = await batches(
+    "product_variant",
+    ["id", "product_id", "title", "sku"],
+    requestedVariants,
+  );
+  const variantById = new Map<string, Row>();
+  const ambiguousVariants = new Set<string>();
+  for (const row of fetchedVariants) {
+    const variantId = id(row.id);
+    if (!variantId || !requestedVariants.has(variantId) || !id(row.product_id)) {
+      partial("inconsistent-source");
+      continue;
+    }
+    if (variantById.has(variantId) || ambiguousVariants.has(variantId)) {
+      variantById.delete(variantId);
+      ambiguousVariants.add(variantId);
+      partial("inconsistent-source");
+      continue;
+    }
+    variantById.set(variantId, row);
+  }
+  if (variantById.size !== requestedVariants.size) partial("source-unavailable");
   const names = new Map<string, string>();
   for (const row of warehouses) {
     const warehouseId = id(row.id);
@@ -267,24 +300,39 @@ export async function readInventoryPage(
     const variants = canView(products) ? records(row.variants) : [];
     const exact = variants.filter((v) => id(v.id) && id(object(v.product)?.id));
     // Cannot pick a variant when the same item represents several different variants.
-    if (variants.length > 1 || exact.length !== variants.length) partial("inconsistent-source");
-    const v = variants.length === 1 && exact.length === 1 ? exact[0] : undefined;
-    const productId = id(object(v?.product)?.id);
+    const nativeAmbiguous = variants.length > 1 || exact.length !== variants.length;
+    if (nativeAmbiguous) partial("inconsistent-source");
+    const nativeVariant = variants.length === 1 && exact.length === 1 ? exact[0] : undefined;
+    const nativeProduct = id(object(nativeVariant?.product)?.id);
     const candidates = offerByItem.get(itemId) ?? [];
     const offer = candidates.length === 1 ? candidates[0] : undefined;
     if (candidates.length > 1) partial("inconsistent-source");
+    const offeredVariant =
+      offer && canView(products) ? variantById.get(id(offer.variant_id)!) : undefined;
     const alignedOffer =
       offer &&
       (!canView(products) ||
-        variants.length === 0 ||
-        (v && offer.variant_id === v.id && offer.product_id === productId))
+        (!nativeAmbiguous &&
+          offeredVariant &&
+          offeredVariant.product_id === offer.product_id &&
+          (!nativeVariant ||
+            (nativeVariant.id === offeredVariant.id &&
+              nativeProduct === offeredVariant.product_id))))
         ? offer
         : undefined;
     if (offer && !alignedOffer) partial("inconsistent-source");
-    // Product identity requires an exact seller link or an exact offer AND inventory-variant link.
-    if (v && productId && alignedOffer && canView(products)) productIds.add(productId);
+    // Prefer a verified exact offer link; never choose a product by a shared/colliding SKU.
+    const verifiedOffered = alignedOffer && offeredVariant;
+    const v =
+      nativeAmbiguous || candidates.length > 1 || (offer && !alignedOffer)
+        ? undefined
+        : (verifiedOffered ?? nativeVariant);
+    const productId = verifiedOffered ? id(verifiedOffered.product_id) : id(object(v?.product)?.id);
     const allowedProduct =
-      productId && (explicitProductIds.has(productId) || !!alignedOffer) ? productId : undefined;
+      productId && v && (explicitProductIds.has(productId) || !!verifiedOffered)
+        ? productId
+        : undefined;
+    if (allowedProduct) productIds.add(allowedProduct);
     const item: InventoryItem = {
       id: itemId,
       sku: id(row.sku),
@@ -302,9 +350,10 @@ export async function readInventoryPage(
         : {}),
     };
     // Never take arbitrary graph price or private product data from a nested relation.
-    const price = alignedOffer
-      ? basePrice(records(alignedOffer.prices) as OfferPrice[])
-      : undefined;
+    const price =
+      alignedOffer && canView(offers)
+        ? basePrice(records(alignedOffer.prices) as OfferPrice[])
+        : undefined;
     const ownOffer: InventoryOffer | undefined = alignedOffer
       ? {
           product_id: id(alignedOffer.product_id)!,
@@ -409,6 +458,7 @@ export async function readInventoryPage(
           ? [facts.name.product, facts.name.variant].filter(Boolean).join(" · ")
           : item.sku || "Artículo",
         sku: facts.sku,
+        name: facts.name,
         inventorySku: item.sku,
         catalogSkus: p ? item.variants?.flatMap((v) => (v.sku ? [v.sku] : [])) : undefined,
         publicIdentity: { title: item.sku || "Artículo", sku: item.sku ?? "" },

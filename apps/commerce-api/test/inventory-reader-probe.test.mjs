@@ -68,6 +68,7 @@ test("inventory Graph gate cleans temporary memberships including after /me fail
       id: "p-" + s + n,
       title: "Product " + s + n,
       status: "published",
+      thumbnail: "/photo-" + s + n + ".webp",
       variants: [{ id: "v-" + s + n, title: "M" }],
     })),
   );
@@ -80,6 +81,7 @@ test("inventory Graph gate cleans temporary memberships including after /me fail
     prices: [{ amount: 49, currency_code: "eur" }],
     inventory_item_link: { inventory_item_id: i.id, required_quantity: 1 },
   }));
+  for (const item of items) item.variants = [];
   const sources = {
     seller: stores,
     member: members,
@@ -87,7 +89,8 @@ test("inventory Graph gate cleans temporary memberships including after /me fail
     stock_location_seller: shops.map((s) => ({ seller_id: s, stock_location_id: "w-" + s })),
     inventory_item: items,
     stock_location: shops.map((s) => ({ id: "w-" + s, name: "Warehouse " + s })),
-    product_seller: products.map((p) => ({ seller_id: p.id[2], product_id: p.id })),
+    product_seller: [],
+    product_variant: products.flatMap((p) => p.variants.map((v) => ({ ...v, product_id: p.id }))),
     product_change_action: [],
     product: products,
     offer: offers,
@@ -158,6 +161,12 @@ test("inventory Graph gate cleans temporary memberships including after /me fail
       const l = links.find((x) => x.member_id === member.id && x.seller_id === shop);
       if (failSupport && l.role === SellerRole.SUPPORT) return json(500, {});
       return json(200, { seller_member: { id: l.id, permissions: rights[l.role] } });
+    }
+    if (p.startsWith("/vendor/products/")) {
+      const product = products.find((row) => row.id === p.split("/").at(-1));
+      if (!product || !offers.some((o) => o.seller_id === shop && o.product_id === product.id))
+        return json(403, {});
+      return json(200, { product });
     }
     if (p === "/vendor/inventory-items") {
       let data = items.filter((i) => i.id[2] === shop);

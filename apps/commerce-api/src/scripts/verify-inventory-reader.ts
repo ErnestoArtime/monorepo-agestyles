@@ -222,6 +222,74 @@ export default async function verifyInventoryReader({ container }: ExecArgs) {
     original.every((row) => row.count >= 2 && row.physical >= 25),
     "Synthetic offer fixture required",
   );
+  // Independent owner HTTP product detail, with IDs from the exact seller offer/inventory link.
+  // Mercur's real fixture has no native inventory_item.variants relation on these items.
+  const expectedNames: Map<
+    string,
+    { id: string; product: string; variant: string | null; thumbnail?: string | null }
+  >[] = [];
+  for (let i = 0; i < shops.length; i++) {
+    const { data: offers } = await native.graph({
+      entity: "offer",
+      fields: ["seller_id", "variant_id", "product_id", "inventory_item_link.inventory_item_id"],
+      filters: { seller_id: shops[i] },
+    });
+    const names = new Map<
+      string,
+      { id: string; product: string; variant: string | null; thumbnail?: string | null }
+    >();
+    for (const raw of offers) {
+      const offer = raw as Json;
+      assert.equal(offer.seller_id, shops[i]);
+      const links = Array.isArray(offer.inventory_item_link)
+        ? offer.inventory_item_link
+        : [offer.inventory_item_link];
+      assert.equal(links.length, 1);
+      const itemId = links[0]?.inventory_item_id;
+      assert(original[i].items.some((item) => item.id === itemId));
+      assert(!names.has(itemId));
+      const productResponse = await request(
+        `/vendor/products/${offer.product_id}?fields=id,title,thumbnail,variants.id,variants.title`,
+        200,
+        owners[i],
+      );
+      const p = productResponse.product;
+      assert.equal(p.id, offer.product_id);
+      const variant = p.variants.find((v: Json) => v.id === offer.variant_id);
+      assert(variant && typeof p.title === "string");
+      names.set(itemId, {
+        id: p.id,
+        product: p.title,
+        variant:
+          !variant.title || /^default( variant| title)?$/i.test(variant.title)
+            ? null
+            : variant.title,
+        thumbnail: p.thumbnail,
+      });
+    }
+    assert.equal(names.size, 2, "Expected exact two-offer fixture");
+    expectedNames.push(names);
+  }
+  const verifyNames = (
+    rows: {
+      inventoryItemId: string;
+      name?: { id: string; product: string; variant: string | null; thumbnail?: string | null };
+      fact: { productId?: string };
+    }[],
+    index: number,
+  ) => {
+    const expected = expectedNames[index];
+    assert.equal(rows.length, expected.size);
+    for (const row of rows) {
+      const name = expected.get(row.inventoryItemId);
+      assert(name && row.name);
+      assert.equal(row.fact.productId, name.id);
+      assert.equal(row.name.id, name.id);
+      assert.equal(row.name.product, name.product);
+      assert.equal(row.name.variant, name.variant);
+      assert.equal(row.name.thumbnail ?? null, name.thumbnail ?? null);
+    }
+  };
   const reports: Json[] = [];
   const read = async (label: string, ctx: Awaited<ReturnType<typeof ctxFrom>>, q = query) => {
     const start = now(),
@@ -286,6 +354,11 @@ export default async function verifyInventoryReader({ container }: ExecArgs) {
       const ownIds = new Set(expected.items.map((row) => row.id));
       const foreignIds = new Set(original[1 - i].items.map((row) => row.id));
       const returned = all.groups.flatMap((g) => g.rows);
+      verifyNames(returned, i);
+      assert.equal(
+        all.totals.products,
+        new Set([...expectedNames[i].values()].map((name) => name.id)).size,
+      );
       assert(
         returned.every(
           (row) => ownIds.has(row.inventoryItemId) && !foreignIds.has(row.inventoryItemId),
@@ -341,10 +414,18 @@ export default async function verifyInventoryReader({ container }: ExecArgs) {
             .flatMap((g) => g.rows)
             .every(
               (row) =>
-                !Object.prototype.hasOwnProperty.call(row.fact, "price") && !row.fact.productId,
+                !Object.prototype.hasOwnProperty.call(row.fact, "price") &&
+                !row.fact.productId &&
+                !row.name,
             ),
         );
-      } else assert(Object.prototype.hasOwnProperty.call(out.totals, "value"));
+      } else {
+        assert(Object.prototype.hasOwnProperty.call(out.totals, "value"));
+        verifyNames(
+          out.groups.flatMap((g) => g.rows),
+          0,
+        );
+      }
     }
   } finally {
     const cleanupFailures: string[] = [];
