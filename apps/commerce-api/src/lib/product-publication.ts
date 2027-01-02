@@ -148,25 +148,35 @@ const sortDate = (value: unknown) => {
   return date ? Date.parse(date) : 0;
 };
 
+type NoveltyCard = {
+  id: string;
+  publication_at?: string | null;
+  restocked_at?: string | null;
+  created_at?: string | null;
+};
+
+const noveltyTime = (product: NoveltyCard) =>
+  Math.max(
+    sortDate(product.restocked_at),
+    sortDate(product.publication_at) || sortDate(product.created_at),
+  );
+const byNovelty = (a: NoveltyCard, b: NoveltyCard, at: (product: NoveltyCard) => number) =>
+  at(b) - at(a) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
+
 /** Stable before pagination even when two products share the same date or lack history. */
-export function newestFirst(
-  a: {
-    id: string;
-    publication_at?: string | null;
-    restocked_at?: string | null;
-    created_at?: string | null;
-  },
-  b: {
-    id: string;
-    publication_at?: string | null;
-    restocked_at?: string | null;
-    created_at?: string | null;
-  },
-) {
-  const time = (product: typeof a) =>
-    Math.max(
-      sortDate(product.restocked_at),
-      sortDate(product.publication_at) || sortDate(product.created_at),
-    );
-  return time(b) - time(a) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
+export function newestFirst(a: NoveltyCard, b: NoveltyCard) {
+  return byNovelty(a, b, noveltyTime);
+}
+
+/** Cache parsing only within a single sort, never across publication or restock changes. */
+export function catalogNoveltyComparator() {
+  const dates = new WeakMap<NoveltyCard, number>();
+  const at = (product: NoveltyCard) => {
+    const known = dates.get(product);
+    if (known !== undefined) return known;
+    const time = noveltyTime(product);
+    dates.set(product, time);
+    return time;
+  };
+  return (a: NoveltyCard, b: NoveltyCard) => byNovelty(a, b, at);
 }

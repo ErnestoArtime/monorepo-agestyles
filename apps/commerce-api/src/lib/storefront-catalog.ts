@@ -1,7 +1,7 @@
 import type { MedusaContainer } from "@medusajs/framework/types";
 import { foldText as normalize, searchRank, searchTerms } from "./catalog-search-rules";
 import {
-  newestFirst,
+  catalogNoveltyComparator,
   publicationDate,
   recordedPublicationDate,
   type PublicationEvidence,
@@ -941,6 +941,7 @@ export function queryCatalog(
       ? colored.map((card) => [card, searchRank(terms, card.title, searchable(card)) ?? 3])
       : [],
   );
+  const newestFirst = catalogNoveltyComparator();
   const sorted = [...colored].sort((a, b) => {
     // What cannot be bought now goes last, whatever the order.
     if (Boolean(a.sold_out) !== Boolean(b.sold_out)) return a.sold_out ? 1 : -1;

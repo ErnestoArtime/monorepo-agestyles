@@ -712,3 +712,16 @@ test("late absence cannot erase a first-publication date verified by another reg
   );
   assert.equal(later[0].publication_at, early, "A later restoration is not first publication");
 });
+
+test("novelty date cache is scoped to a single query, including invalid dates and ties", () => {
+  const a = card("a", { publication_at: "2026-12-02T00:00:00Z" });
+  const b = card("b", { publication_at: "2026-12-01T00:00:00Z" });
+  const c = card("c", { publication_at: "invalid", created_at: "2026-12-01T00:00:00Z" });
+  const ids = () =>
+    queryCatalog([c, b, a], parseCatalogQuery({ sort: "newest" })).products.map((p) => p.id);
+  assert.deepEqual(ids(), ["a", "b", "c"]);
+  b.restocked_at = "2026-12-03T00:00:00Z";
+  assert.deepEqual(ids(), ["b", "a", "c"]);
+  b.restocked_at = "invalid";
+  assert.deepEqual(ids(), ["a", "b", "c"]);
+});
