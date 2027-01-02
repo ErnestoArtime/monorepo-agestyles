@@ -51,3 +51,38 @@ test("route tariffs use the local road distance, never client mileage or a strai
   distance.by_route = false;
   assert.equal((await quoteFromLocation(input)).ok, true);
 });
+
+test("a router restart keeps a validated journey, never a cached price or another destination", async (t) => {
+  let now = Date.now();
+  t.mock.method(Date, "now", () => now);
+  const route = t.mock.method(globalThis, "fetch", async () =>
+    Response.json({ routes: [{ km: 4 }] }),
+  );
+  route.mock.mockImplementationOnce(async () => new Response(null, { status: 503 }));
+  const distance = { by_route: true, base: 1, per_km: 1, max_km: null };
+  const loc = { mode: "distance", origin: { lat: 23.1, lng: -82.3 }, tariff: { distance } };
+  const location = { lat: 23.2, lng: -82.35 };
+  const quote = () =>
+    quoteFromLocation({
+      delivery: { by_location: { loc } },
+      locationId: "loc",
+      address: { metadata: { location } },
+    });
+  assert.equal((await quote()).amount, 5);
+  assert.equal(route.mock.callCount(), 2);
+  route.mock.mockImplementation(async () => new Response(null, { status: 503 }));
+  now += 16 * 60000;
+  distance.base = 2;
+  assert.equal((await quote()).amount, 6);
+  assert.equal(route.mock.callCount(), 4);
+  location.lng = -82.36;
+  assert.deepEqual(await quote(), { ok: false, reason: "route_unavailable" });
+  location.lng = -82.35;
+  now += 61 * 60000;
+  assert.deepEqual(await quote(), { ok: false, reason: "route_unavailable" });
+  route.mock.mockImplementation(async () => Response.json({ routes: [{ km: 5 }] }));
+  assert.equal((await quote()).amount, 7);
+  now += 16 * 60000;
+  route.mock.mockImplementation(async () => new Response(null, { status: 422 }));
+  assert.deepEqual(await quote(), { ok: false, reason: "route_unavailable" });
+});

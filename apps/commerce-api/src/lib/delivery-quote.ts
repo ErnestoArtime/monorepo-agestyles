@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import type {
   DeliveryMode,
   DeliveryQuote,
@@ -27,9 +28,34 @@ export type DeliveryAddress = {
   metadata?: Record<string, unknown> | null;
 } | null;
 
-// Only the server talks to Ruta Habana. Cache distances briefly to share work between
-// the shipping-options preview and the fulfillment provider. Never cache route geometry.
-const routes = new Map<string, { until: number; result: Promise<number | null> }>();
+// Keep only a distance and an opaque key for each ordered pair. Pricing still uses
+// the current tariff, including any changes to the store's maximum distance.
+const freshMs = 15 * 60_000;
+const maxAgeMs = 60 * 60_000;
+type Journey = { km: number; measured: number };
+const routes = new Map<string, { last?: Journey; pending?: Promise<number | null> }>();
+
+async function measure(url: URL): Promise<number | null | "temporary"> {
+  for (let attempt = 0; attempt < 2; attempt++) {
+    if (attempt) await new Promise((resolve) => setTimeout(resolve, 150));
+    try {
+      const response = await fetch(url, { signal: AbortSignal.timeout(2150), redirect: "error" });
+      if (!response.ok) {
+        await response.body?.cancel();
+        if (response.status === 429) return "temporary";
+        if (response.status >= 500 || response.status === 408) continue;
+        return null;
+      }
+      const body = (await response.json()) as { routes?: { km?: number }[] };
+      const km = body.routes?.[0]?.km;
+      return typeof km === "number" && Number.isFinite(km) && km > 0 ? km : null;
+    } catch {
+      /* Retry a transport failure once within the checkout latency budget. */
+    }
+  }
+  return "temporary";
+}
+
 async function roadKm(origin: GeoPoint, destination: GeoPoint): Promise<number | null> {
   const url = new URL("http://127.0.0.1:3108/api/route");
   url.search = new URLSearchParams({
@@ -39,29 +65,28 @@ async function roadKm(origin: GeoPoint, destination: GeoPoint): Promise<number |
     blat: String(destination.lat),
     blon: String(destination.lng),
   }).toString();
-  const key = url.search;
-  const now = Date.now();
-  const previous = routes.get(key);
-  if (previous && previous.until > now) return previous.result;
-  const result = (async () => {
-    try {
-      const response = await fetch(url, { signal: AbortSignal.timeout(4500), redirect: "error" });
-      if (!response.ok) return null;
-      const body = (await response.json()) as { routes?: { km?: number }[] };
-      const km = body.routes?.[0]?.km;
-      return typeof km === "number" && Number.isFinite(km) && km > 0 ? km : null;
-    } catch {
+  const key = createHash("sha256").update(url.search).digest("hex");
+  const entry = routes.get(key) ?? {};
+  if (entry.pending) return entry.pending;
+  if (entry.last && Date.now() - entry.last.measured < freshMs) return entry.last.km;
+  if (!routes.has(key) && routes.size >= 256) routes.delete(routes.keys().next().value!);
+  routes.set(key, entry);
+  entry.pending = measure(url)
+    .then((result) => {
+      if (typeof result === "number") {
+        entry.last = { km: result, measured: Date.now() };
+        return result;
+      }
+      // Never override a definitive "no route" or renew the age after an outage.
+      if (result === "temporary" && entry.last && Date.now() - entry.last.measured < maxAgeMs)
+        return entry.last.km;
+      if (routes.get(key) === entry) routes.delete(key);
       return null;
-    }
-  })();
-  if (routes.size >= 256) routes.delete(routes.keys().next().value!);
-  routes.set(key, { until: now + 60000, result });
-  const clear = () => {
-    if (routes.get(key)?.result === result) routes.delete(key);
-  };
-  if ((await result) === null) clear();
-  else setTimeout(clear, 60000).unref();
-  return result;
+    })
+    .finally(() => {
+      entry.pending = undefined;
+    });
+  return entry.pending;
 }
 
 /** Price of one store's home delivery to the cart's address. */

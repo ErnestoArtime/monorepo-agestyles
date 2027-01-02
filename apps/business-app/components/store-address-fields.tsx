@@ -145,7 +145,7 @@ export function StoreAddressFields({
       const auto = filled.current;
       // Fill each part independently. A house number or a manually named barrio stays intact.
       const sameMunicipality = area.trim().split(" · ").at(-1) === next.area;
-      const fillArea = !area.trim() || area === auto?.area || (!exact && !sameMunicipality);
+      const fillArea = !area.trim() || area === auto?.area;
       const fillLine = !!next.line && (!line.trim() || line === auto?.line);
       const patch = {
         ...(fillArea ? { area: next.area } : {}),
