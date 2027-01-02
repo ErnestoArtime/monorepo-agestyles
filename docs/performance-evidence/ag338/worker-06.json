@@ -1,0 +1,303 @@
+{
+  "n": 1000,
+  "method": "legacy",
+  "role": "inventory",
+  "fixture": { "products": 1000, "inventoryItems": 6000, "offers": 5400 },
+  "samples": [
+    {
+      "initial": {
+        "wallMs": 81.91,
+        "cpuMs": 155.57,
+        "rssBeforeMiB": 182.62,
+        "rssAfterMiB": 194.74,
+        "heapBeforeMiB": 30.64,
+        "heapAfterMiB": 49.02,
+        "processHighWaterMiB": 194.74
+      },
+      "selected": {
+        "wallMs": 8.35,
+        "cpuMs": 11.4,
+        "rssBeforeMiB": 194.74,
+        "rssAfterMiB": 196.24,
+        "heapBeforeMiB": 49.04,
+        "heapAfterMiB": 50.65,
+        "processHighWaterMiB": 196.24
+      },
+      "initialReads": {
+        "byRoute": {
+          "/vendor/inventory-items": {
+            "requests": 20,
+            "records": 2000,
+            "logicalJsonBytes": 353771
+          },
+          "/vendor/stock-locations": { "requests": 1, "records": 4, "logicalJsonBytes": 159 },
+          "/store/regions": { "requests": 1, "records": 1, "logicalJsonBytes": 32 },
+          "/store/offers": { "requests": 20, "records": 2000, "logicalJsonBytes": 435169 }
+        },
+        "totalRequests": 42,
+        "totalRecords": 4005,
+        "logicalJsonBytes": 789131
+      },
+      "selectedReads": {
+        "byRoute": {},
+        "totalRequests": 0,
+        "totalRecords": 0,
+        "logicalJsonBytes": 0
+      },
+      "farReads": { "byRoute": {}, "totalRequests": 0, "totalRecords": 0, "logicalJsonBytes": 0 }
+    },
+    {
+      "initial": {
+        "wallMs": 55.07,
+        "cpuMs": 94.19,
+        "rssBeforeMiB": 199.99,
+        "rssAfterMiB": 199.99,
+        "heapBeforeMiB": 30.47,
+        "heapAfterMiB": 46.55,
+        "processHighWaterMiB": 199.99
+      },
+      "selected": {
+        "wallMs": 4.94,
+        "cpuMs": 6.67,
+        "rssBeforeMiB": 199.99,
+        "rssAfterMiB": 199.99,
+        "heapBeforeMiB": 46.58,
+        "heapAfterMiB": 48.19,
+        "processHighWaterMiB": 199.99
+      },
+      "initialReads": {
+        "byRoute": {
+          "/vendor/inventory-items": {
+            "requests": 20,
+            "records": 2000,
+            "logicalJsonBytes": 353771
+          },
+          "/vendor/stock-locations": { "requests": 1, "records": 4, "logicalJsonBytes": 159 },
+          "/store/regions": { "requests": 1, "records": 1, "logicalJsonBytes": 32 },
+          "/store/offers": { "requests": 20, "records": 2000, "logicalJsonBytes": 435169 }
+        },
+        "totalRequests": 42,
+        "totalRecords": 4005,
+        "logicalJsonBytes": 789131
+      },
+      "selectedReads": {
+        "byRoute": {},
+        "totalRequests": 0,
+        "totalRecords": 0,
+        "logicalJsonBytes": 0
+      },
+      "farReads": { "byRoute": {}, "totalRequests": 0, "totalRecords": 0, "logicalJsonBytes": 0 }
+    },
+    {
+      "initial": {
+        "wallMs": 41.56,
+        "cpuMs": 54.75,
+        "rssBeforeMiB": 199.99,
+        "rssAfterMiB": 199.99,
+        "heapBeforeMiB": 30.5,
+        "heapAfterMiB": 46.55,
+        "processHighWaterMiB": 199.99
+      },
+      "selected": {
+        "wallMs": 3.57,
+        "cpuMs": 2.28,
+        "rssBeforeMiB": 199.99,
+        "rssAfterMiB": 199.99,
+        "heapBeforeMiB": 46.58,
+        "heapAfterMiB": 48.16,
+        "processHighWaterMiB": 199.99
+      },
+      "initialReads": {
+        "byRoute": {
+          "/vendor/inventory-items": {
+            "requests": 20,
+            "records": 2000,
+            "logicalJsonBytes": 353771
+          },
+          "/vendor/stock-locations": { "requests": 1, "records": 4, "logicalJsonBytes": 159 },
+          "/store/regions": { "requests": 1, "records": 1, "logicalJsonBytes": 32 },
+          "/store/offers": { "requests": 20, "records": 2000, "logicalJsonBytes": 435169 }
+        },
+        "totalRequests": 42,
+        "totalRecords": 4005,
+        "logicalJsonBytes": 789131
+      },
+      "selectedReads": {
+        "byRoute": {},
+        "totalRequests": 0,
+        "totalRecords": 0,
+        "logicalJsonBytes": 0
+      },
+      "farReads": { "byRoute": {}, "totalRequests": 0, "totalRecords": 0, "logicalJsonBytes": 0 }
+    },
+    {
+      "initial": {
+        "wallMs": 33.39,
+        "cpuMs": 50.63,
+        "rssBeforeMiB": 199.87,
+        "rssAfterMiB": 199.87,
+        "heapBeforeMiB": 30.51,
+        "heapAfterMiB": 46.55,
+        "processHighWaterMiB": 199.99
+      },
+      "selected": {
+        "wallMs": 3.7,
+        "cpuMs": 3.91,
+        "rssBeforeMiB": 199.87,
+        "rssAfterMiB": 199.87,
+        "heapBeforeMiB": 46.58,
+        "heapAfterMiB": 48.17,
+        "processHighWaterMiB": 199.99
+      },
+      "initialReads": {
+        "byRoute": {
+          "/vendor/inventory-items": {
+            "requests": 20,
+            "records": 2000,
+            "logicalJsonBytes": 353771
+          },
+          "/vendor/stock-locations": { "requests": 1, "records": 4, "logicalJsonBytes": 159 },
+          "/store/regions": { "requests": 1, "records": 1, "logicalJsonBytes": 32 },
+          "/store/offers": { "requests": 20, "records": 2000, "logicalJsonBytes": 435169 }
+        },
+        "totalRequests": 42,
+        "totalRecords": 4005,
+        "logicalJsonBytes": 789131
+      },
+      "selectedReads": {
+        "byRoute": {},
+        "totalRequests": 0,
+        "totalRecords": 0,
+        "logicalJsonBytes": 0
+      },
+      "farReads": { "byRoute": {}, "totalRequests": 0, "totalRecords": 0, "logicalJsonBytes": 0 }
+    },
+    {
+      "initial": {
+        "wallMs": 43.51,
+        "cpuMs": 50.84,
+        "rssBeforeMiB": 199.87,
+        "rssAfterMiB": 199.87,
+        "heapBeforeMiB": 30.52,
+        "heapAfterMiB": 46.56,
+        "processHighWaterMiB": 199.99
+      },
+      "selected": {
+        "wallMs": 4.03,
+        "cpuMs": 4.44,
+        "rssBeforeMiB": 199.87,
+        "rssAfterMiB": 199.87,
+        "heapBeforeMiB": 46.58,
+        "heapAfterMiB": 48.16,
+        "processHighWaterMiB": 199.99
+      },
+      "initialReads": {
+        "byRoute": {
+          "/vendor/inventory-items": {
+            "requests": 20,
+            "records": 2000,
+            "logicalJsonBytes": 353771
+          },
+          "/vendor/stock-locations": { "requests": 1, "records": 4, "logicalJsonBytes": 159 },
+          "/store/regions": { "requests": 1, "records": 1, "logicalJsonBytes": 32 },
+          "/store/offers": { "requests": 20, "records": 2000, "logicalJsonBytes": 435169 }
+        },
+        "totalRequests": 42,
+        "totalRecords": 4005,
+        "logicalJsonBytes": 789131
+      },
+      "selectedReads": {
+        "byRoute": {},
+        "totalRequests": 0,
+        "totalRecords": 0,
+        "logicalJsonBytes": 0
+      },
+      "farReads": { "byRoute": {}, "totalRequests": 0, "totalRecords": 0, "logicalJsonBytes": 0 }
+    }
+  ],
+  "result": {
+    "initial": {
+      "complete": false,
+      "matchedRecords": 2000,
+      "matchedGroups": 334,
+      "loadedRecords": 2000,
+      "totals": {
+        "physical": 11860,
+        "reserved": 456,
+        "available": 11404,
+        "unknown": 21,
+        "missingWarehouse": 21,
+        "products": 334
+      },
+      "stockCounts": { "all": 2000, "empty": 190, "low": 306, "available": 1483, "unknown": 21 },
+      "facetHash": "a709fe8d25889119c08670e87f01aa141e5b4aa975c340b8763b29f479a5cf46",
+      "breakdownHash": "50b656c9e2cd468470881a76096a6ac8dd78fd666ec158049d2eef8e05e3b160",
+      "pageHash": "b65a7f84bb3702e89056c553504f9169c2ba98717f91f04a6604824a66a25c5b",
+      "stockHash": "673996c84e1dd8f5b231208c0a4b96f0acb7c5de612eb793e16b8a6bb2bbec46",
+      "pageRecords": 240
+    },
+    "selected": {
+      "complete": false,
+      "matchedRecords": 1,
+      "matchedGroups": 1,
+      "loadedRecords": 2000,
+      "totals": {
+        "physical": 7,
+        "reserved": 0,
+        "available": 7,
+        "unknown": 0,
+        "missingWarehouse": 0,
+        "products": 1
+      },
+      "stockCounts": { "all": 1, "empty": 0, "low": 0, "available": 1, "unknown": 0 },
+      "facetHash": "7b85f141b5907ec8fd70b550cc2ed3229eac8011f308024c3a71971a6aa96b19",
+      "breakdownHash": "7e62d300588cfb8f8a56051b5a9ce05e76a4ef9ccf5d0894f8a6d08e4bb5f6ad",
+      "pageHash": "0d9b1d4f5b4e6d7b64738a991e95802ae83d3f909d763659970ac1b2cfddf420",
+      "stockHash": "6bf294faf58088d8f0f0686c7c58c674c46b8d1fa35c780f21113c7e2f572dba",
+      "pageRecords": 1
+    },
+    "far": {
+      "complete": false,
+      "matchedRecords": 0,
+      "matchedGroups": 0,
+      "loadedRecords": 2000,
+      "totals": {
+        "physical": 0,
+        "reserved": 0,
+        "available": 0,
+        "unknown": 0,
+        "missingWarehouse": 0,
+        "products": 0
+      },
+      "stockCounts": { "all": 0, "empty": 0, "low": 0, "available": 0, "unknown": 0 },
+      "facetHash": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+      "breakdownHash": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+      "pageHash": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+      "stockHash": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+      "pageRecords": 0
+    },
+    "mixed": {
+      "complete": false,
+      "matchedRecords": 25,
+      "matchedGroups": 25,
+      "loadedRecords": 2000,
+      "totals": {
+        "physical": 62,
+        "reserved": 25,
+        "available": 37,
+        "unknown": 0,
+        "missingWarehouse": 0,
+        "products": 25
+      },
+      "stockCounts": { "all": 164, "empty": 26, "low": 25, "available": 113, "unknown": 0 },
+      "facetHash": "793b2960c9a1c97ec42b0dc59b7ce8365bf61267879301fc2b4e2e7324d748b0",
+      "breakdownHash": "3f319dccc9afdfd4828d6758efbf42cccf7853a42b12fd904234881a6bc3ac4f",
+      "pageHash": "5e5f2f9668fac85a1dcafd6e447539c4ab4cd23086e6ed97c846c9fd5a4c5135",
+      "stockHash": "72f616fc7a38c889b9df34f186dadc9f431aad013a6bd31af923de8bf9040676",
+      "pageRecords": 25
+    },
+    "worksheetHash": null,
+    "initialPageJsonBytes": 117202,
+    "legacyCatalogComplete": false
+  }
+}
