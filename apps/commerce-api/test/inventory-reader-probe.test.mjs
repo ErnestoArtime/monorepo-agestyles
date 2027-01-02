@@ -1,11 +1,13 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { SellerRole } from "@mercurjs/types";
+import { ContainerRegistrationKeys } from "@medusajs/framework/utils";
 import "./fixtures/relative-ts.mjs";
 const { default: verify } = await import("../src/scripts/verify-inventory-reader.ts");
 test("inventory Graph gate cleans temporary memberships including after /me failure", async (t) => {
   const environment = {
     AGESTYLES_CI_DISPOSABLE: "true",
+    AGESTYLES_INVENTORY_SQL_PROBE: "false",
     DATABASE_URL: "postgres://placeholder@127.0.0.1:15472/agestyles_mercur_lab",
     EXPO_PUBLIC_MEDUSA_URL: "http://127.0.0.1:19081",
     AGESTYLES_LAB_SEEDED_PASSWORD: "fixture-password",
@@ -205,6 +207,48 @@ test("inventory Graph gate cleans temporary memberships including after /me fail
         !line.includes("membership-new"),
     ),
   );
+  // Explicit one-shot optional probe: unsupported schema is not falsely green and no SQL data
+  // query is constructed. Normal runs above did not resolve PG at all.
+  process.env.AGESTYLES_INVENTORY_SQL_PROBE = "true";
+  failSupport = false;
+  const sqlCalls = [];
+  const sqlDb = {
+    async transaction(work) {
+      return work({
+        async raw(sql) {
+          sqlCalls.push(sql);
+          if (sql.includes("information_schema.columns")) return { rows: [] };
+          return { rows: [] };
+        },
+      });
+    },
+  };
+  await assert.rejects(
+    verify({
+      container: {
+        resolve(k) {
+          return k === "seller"
+            ? seller
+            : k === ContainerRegistrationKeys.PG_CONNECTION
+              ? sqlDb
+              : native;
+        },
+      },
+    }),
+  );
+  assert.equal(cleanup, 5);
+  assert.equal(links.length, 2);
+  assert(sqlCalls.some((s) => s.includes("information_schema.columns")));
+  assert(!sqlCalls.some((s) => s.includes("own_item_links")));
+  const sqlLine = evidence.find((line) => line.startsWith("AGESTYLES_INVENTORY_SQL_EVIDENCE "));
+  assert(sqlLine);
+  const report = JSON.parse(sqlLine.slice("AGESTYLES_INVENTORY_SQL_EVIDENCE ".length));
+  assert(
+    report.reports.some(
+      (r) => r.capability === "negative" && r.partialReason === "unverified-schema",
+    ),
+  );
+  assert.equal(report.cleanupFailures, 0);
 });
 
 test("probe refuses non-disposable environment before touching the container", async (t) => {

@@ -5,6 +5,7 @@ import { ContainerRegistrationKeys } from "@medusajs/framework/utils";
 import { SellerRole } from "@mercurjs/types";
 import { readInventoryPage, type InventoryReaderPorts } from "../lib/inventory-page-reader";
 import { InventoryProjectionError, type InventoryPageQuery } from "../lib/inventory-page-rules";
+import { readSqlStock, type StockDatabase, type StockSqlQuery } from "../lib/inventory-sql-stock";
 
 const handles = ["agestyles-lab-a2", "agestyles-lab-b2"] as const;
 const fixture = "multi-store-v1";
@@ -35,6 +36,10 @@ export default async function verifyInventoryReader({ container }: ExecArgs) {
   assert.equal(base, "http://127.0.0.1:19081");
   assert(password && password.length >= 12, "Missing fixture password");
   const native = container.resolve(ContainerRegistrationKeys.QUERY);
+  const sqlEnabled = process.env.AGESTYLES_INVENTORY_SQL_PROBE === "true";
+  const sqlDb = sqlEnabled
+    ? (container.resolve(ContainerRegistrationKeys.PG_CONNECTION) as unknown as StockDatabase)
+    : undefined;
   const sellerService = container.resolve("seller") as unknown as Pick<
     InventoryReaderPorts,
     "listSellerMembers"
@@ -290,6 +295,100 @@ export default async function verifyInventoryReader({ container }: ExecArgs) {
       assert.equal(row.name.thumbnail ?? null, name.thumbnail ?? null);
     }
   };
+  const sqlReports: Json[] = [];
+  const sqlRead = async (
+    label: string,
+    ctx: Awaited<ReturnType<typeof ctxFrom>>,
+    params: StockSqlQuery,
+    explain = false,
+  ) => {
+    assert(sqlEnabled && sqlDb, "SQL prototype is disabled");
+    const start = now();
+    const out = await readSqlStock(ctx, ports.listSellerMembers, sqlDb, params, explain);
+    sqlReports.push(
+      out.complete
+        ? {
+            label,
+            capability: "observed",
+            complete: true,
+            matchedRecords: out.matchedRecords,
+            totals: out.totals,
+            stockCounts: out.stockCounts,
+            facets: out.facets,
+            pageRecords: out.rows.length,
+            elapsedMs: Math.round((now() - start) * 100) / 100,
+            schema: out.schema,
+            schemaEvidence: out.schemaEvidence,
+            plan: out.plan,
+          }
+        : {
+            label,
+            capability: "negative",
+            complete: false,
+            partialReason: out.partialReason,
+            schema: out.schema,
+            ...("schemaCandidates" in out ? { schemaCandidates: out.schemaCandidates } : {}),
+            ...("issues" in out ? { issues: out.issues } : {}),
+          },
+    );
+    return out;
+  };
+  const sqlCheck = async (label: string, work: () => Promise<void>) => {
+    if (!sqlEnabled) return;
+    try {
+      await work();
+      sqlReports.push({ label, capability: "verified" });
+    } catch (error) {
+      sqlReports.push({
+        label,
+        capability: error instanceof assert.AssertionError ? "negative" : "error",
+        check: "schema-or-parity",
+      });
+      throw error;
+    }
+  };
+  const sqlQuery: StockSqlQuery = { stock: "all", offset: 0, limit: 40 };
+  const orderStock = (rows: unknown[][]) =>
+    rows.sort((a, b) => JSON.stringify(a.slice(0, 2)).localeCompare(JSON.stringify(b.slice(0, 2))));
+  const compareStock = (
+    out: Awaited<ReturnType<typeof sqlRead>>,
+    graph: Awaited<ReturnType<typeof readInventoryPage>>,
+  ) => {
+    assert(out.complete, "SQL stock reader must be complete in fixture");
+    assert(graph.complete);
+    for (const field of [
+      "physical",
+      "reserved",
+      "available",
+      "unknown",
+      "missingWarehouse",
+    ] as const)
+      assert.equal(out.totals[field], graph.totals[field]);
+    assert.equal(out.matchedRecords, graph.matchedRecords);
+    assert.deepEqual(out.stockCounts, graph.stockCounts);
+    assert.deepEqual(out.facets, graph.facets);
+    const direct = graph.groups
+      .flatMap((g) => g.rows)
+      .map((row) => [
+        row.inventoryItemId,
+        row.locationId ?? null,
+        row.fact.warehouse,
+        row.fact.physical,
+        row.fact.reserved,
+        row.fact.available,
+      ]);
+    const viaSql = out.rows.map((row) => [
+      row.inventoryItemId,
+      row.locationId ?? null,
+      row.warehouse,
+      row.physical,
+      row.reserved,
+      row.available,
+    ]);
+    assert.deepEqual(orderStock(viaSql), orderStock(direct));
+    assert(out.rows.every((row) => !("name" in row) && !("price" in row)));
+    assert(!("value" in out.totals));
+  };
   const reports: Json[] = [];
   const read = async (label: string, ctx: Awaited<ReturnType<typeof ctxFrom>>, q = query) => {
     const start = now(),
@@ -355,6 +454,46 @@ export default async function verifyInventoryReader({ container }: ExecArgs) {
       const foreignIds = new Set(original[1 - i].items.map((row) => row.id));
       const returned = all.groups.flatMap((g) => g.rows);
       verifyNames(returned, i);
+      await sqlCheck(`owner-${i + 1}-verification`, async () => {
+        const sql = await sqlRead(`owner-${i + 1}-stock`, ctx, sqlQuery, true);
+        compareStock(sql, all);
+        assert(sql.complete);
+        assert(sql.schemaEvidence && sql.plan?.nodes.length);
+        const sqlPage = await sqlRead(`owner-${i + 1}-page2`, ctx, {
+          ...sqlQuery,
+          offset: 1,
+          limit: 1,
+        });
+        assert(sqlPage.complete);
+        assert.equal(sqlPage.matchedRecords, sql.matchedRecords);
+        assert.deepEqual(sqlPage.rows, sql.rows.slice(1, 2));
+        const empty = await read(`owner-${i + 1}-empty`, ctx, {
+          ...query,
+          stock: "empty",
+          limit: 40,
+        });
+        const sqlEmpty = await sqlRead(`owner-${i + 1}-empty`, ctx, {
+          ...sqlQuery,
+          stock: "empty",
+        });
+        compareStock(sqlEmpty, empty);
+        const missing = await sqlRead(`owner-${i + 1}-warehouse-absent`, ctx, {
+          ...sqlQuery,
+          warehouse: "AG341-fixture-absent",
+        });
+        assert(missing.complete);
+        assert.equal(missing.matchedRecords, 0);
+        assert(missing.facets.some((f) => f.value === "AG341-fixture-absent" && f.count === 0));
+        await assert.rejects(
+          readSqlStock(
+            { ...ctx, sellerId: shops[1 - i] },
+            ports.listSellerMembers,
+            sqlDb!,
+            sqlQuery,
+          ),
+          (err: unknown) => err instanceof InventoryProjectionError && err.code === "forbidden",
+        );
+      });
       assert.equal(
         all.totals.products,
         new Set([...expectedNames[i].values()].map((name) => name.id)).size,
@@ -401,12 +540,23 @@ export default async function verifyInventoryReader({ container }: ExecArgs) {
           (err: unknown) => err instanceof InventoryProjectionError && err.code === "forbidden",
         );
         assert.equal(traces.length, count);
+        await sqlCheck(label, async () => {
+          await assert.rejects(
+            readSqlStock(ctx, ports.listSellerMembers, sqlDb!, sqlQuery),
+            (err: unknown) => err instanceof InventoryProjectionError && err.code === "forbidden",
+          );
+          sqlReports.push({ label, denied: true });
+        });
         reports.push({ label, denied: true });
         continue;
       }
       const out = await read(label, ctx, { ...query, limit: 40 });
       assert.equal(out.complete, true);
       assert.equal(out.totals.physical, original[0].physical);
+      await sqlCheck(label, async () => {
+        const sql = await sqlRead(label, ctx, sqlQuery);
+        compareStock(sql, out);
+      });
       if (label === "inventory") {
         assert(!Object.prototype.hasOwnProperty.call(out.totals, "value"));
         assert(
@@ -483,6 +633,11 @@ export default async function verifyInventoryReader({ container }: ExecArgs) {
           cleanupFailures: cleanupFailures.length,
         }),
     );
+    if (sqlEnabled)
+      console.log(
+        "AGESTYLES_INVENTORY_SQL_EVIDENCE " +
+          JSON.stringify({ reports: sqlReports, cleanupFailures: cleanupFailures.length }),
+      );
     assert.equal(cleanupFailures.length, 0, "Temporary role cleanup failed");
   }
 }

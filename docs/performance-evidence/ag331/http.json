@@ -1,0 +1,138 @@
+{
+  "commit": "2b47d9a4411eddda7074b72fb7ca98356196f42f",
+  "runId": 53271702190,
+  "jobId": 164973603636,
+  "cleanupVerified": true,
+  "evidence": [
+    {
+      "fixture": "agestyles-lab-a2",
+      "productCount": 15,
+      "graphHash": "a861055da6aa3183dc8a13ffc10cdda82aa84cc1333a94574512b26fdd16205f",
+      "offerCount": 4,
+      "sharedPublicStock": true,
+      "privateSkuMatches": true,
+      "publicSkuMatches": true,
+      "foreignDenial": true
+    },
+    {
+      "fixture": "agestyles-lab-b2",
+      "productCount": 12,
+      "graphHash": "f79ef16565fe2e996df8a9949df5e1774cb5ed3d61d74fd12745bab3320eac75",
+      "offerCount": 2,
+      "sharedPublicStock": true,
+      "privateSkuMatches": true,
+      "publicSkuMatches": true,
+      "foreignDenial": true
+    }
+  ],
+  "ownDraft": 1,
+  "graphTraces": [
+    {
+      "entity": "product",
+      "count": 15,
+      "skip": 0,
+      "rows": 3,
+      "elapsedMs": 22.13
+    },
+    {
+      "entity": "product",
+      "count": 15,
+      "skip": 3,
+      "rows": 3,
+      "elapsedMs": 10.8
+    },
+    {
+      "entity": "product",
+      "count": 15,
+      "skip": 6,
+      "rows": 3,
+      "elapsedMs": 8.89
+    },
+    {
+      "entity": "product",
+      "count": 15,
+      "skip": 9,
+      "rows": 3,
+      "elapsedMs": 8.86
+    },
+    {
+      "entity": "product",
+      "count": 15,
+      "skip": 12,
+      "rows": 3,
+      "elapsedMs": 7.37
+    },
+    {
+      "entity": "offer",
+      "count": 4,
+      "skip": 0,
+      "rows": 1,
+      "elapsedMs": 27.64
+    },
+    {
+      "entity": "offer",
+      "count": 4,
+      "skip": 1,
+      "rows": 1,
+      "elapsedMs": 11.67
+    },
+    {
+      "entity": "offer",
+      "count": 4,
+      "skip": 2,
+      "rows": 1,
+      "elapsedMs": 10.61
+    },
+    {
+      "entity": "offer",
+      "count": 4,
+      "skip": 3,
+      "rows": 1,
+      "elapsedMs": 10.21
+    },
+    {
+      "entity": "product",
+      "count": 12,
+      "skip": 0,
+      "rows": 3,
+      "elapsedMs": 9.94
+    },
+    {
+      "entity": "product",
+      "count": 12,
+      "skip": 3,
+      "rows": 3,
+      "elapsedMs": 6.79
+    },
+    {
+      "entity": "product",
+      "count": 12,
+      "skip": 6,
+      "rows": 3,
+      "elapsedMs": 7.1
+    },
+    {
+      "entity": "product",
+      "count": 12,
+      "skip": 9,
+      "rows": 3,
+      "elapsedMs": 7.12
+    },
+    {
+      "entity": "offer",
+      "count": 2,
+      "skip": 0,
+      "rows": 1,
+      "elapsedMs": 5.65
+    },
+    {
+      "entity": "offer",
+      "count": 2,
+      "skip": 1,
+      "rows": 1,
+      "elapsedMs": 4.36
+    }
+  ],
+  "requests": 23,
+  "bytes": 32025
+}

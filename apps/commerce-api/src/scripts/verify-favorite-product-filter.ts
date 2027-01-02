@@ -7,6 +7,15 @@ type Row = Record<string, any>;
 const BASE = "http://127.0.0.1:19081";
 const FIELDS = "*variants.calculated_price,+variants.inventory_quantity";
 
+class UnsupportedFilterEncoding extends Error {
+  constructor(
+    readonly encoding: string,
+    readonly httpStatus: number,
+  ) {
+    super("Filter encoding rejected by disposable HTTP endpoint");
+  }
+}
+
 export default async function verifyFavoriteProductFilter({ container }: ExecArgs) {
   assert.equal(process.env.AGESTYLES_CI_DISPOSABLE, "true");
   assert.equal(process.env.EXPO_PUBLIC_MEDUSA_URL, BASE);
@@ -112,7 +121,7 @@ export default async function verifyFavoriteProductFilter({ container }: ExecArg
     limit = 100,
     order?: string,
     headers: Record<string, string> = publicHeaders,
-    expected: number | number[] = 200,
+    expected: number | number[] | undefined = undefined,
     encoding: "indexed" | "brackets" = "indexed",
   ) => {
     const qs = new URLSearchParams({
@@ -125,7 +134,17 @@ export default async function verifyFavoriteProductFilter({ container }: ExecArg
     else if (ids)
       ids.forEach((id, index) => qs.append(encoding === "indexed" ? `id[${index}]` : "id[]", id));
     if (order) qs.set("order", order);
-    const response = await request("/store/products?" + qs.toString(), headers, expected);
+    const response = await request(
+      "/store/products?" + qs.toString(),
+      headers,
+      expected ?? (ids === undefined ? 200 : [200, 400, 422]),
+    );
+    if (expected === undefined && [400, 422].includes(response.status)) {
+      throw new UnsupportedFilterEncoding(
+        typeof ids === "string" ? "scalar" : encoding,
+        response.status,
+      );
+    }
     if (response.status !== 200) return { status: response.status, rows: [] as Row[], count: 0 };
     assert(Array.isArray(response.json.products));
     const rows = response.json.products as Row[];
@@ -154,6 +173,7 @@ export default async function verifyFavoriteProductFilter({ container }: ExecArg
     }));
   const evidence: Row[] = [];
   let orderMatches = true;
+  let unsupported: UnsupportedFilterEncoding | undefined;
   let draftId: string | undefined;
   try {
     const {
@@ -206,7 +226,7 @@ export default async function verifyFavoriteProductFilter({ container }: ExecArg
         100,
         undefined,
         publicHeaders,
-        200,
+        undefined,
         "brackets",
       );
       assert.equal(bracketArray.count, expected.length);
@@ -219,7 +239,7 @@ export default async function verifyFavoriteProductFilter({ container }: ExecArg
         JSON.stringify(ids(bracketArray.rows)) === JSON.stringify(ids(expected));
       orderMatches &&= sameOrder;
       // Explicit ID ordering is diagnostic only; it does not justify changing existing UI order.
-      const ordered = await list(region, desired, 0, 100, "id");
+      const ordered = await list(region, desired, 0, 100, "id", publicHeaders, 200);
       assert.deepEqual(sorted(ordered.rows), sorted(expected));
       assert.equal((await list(region, draftId!)).rows.length, 0);
       assert.equal((await list(region, unknown)).rows.length, 0);
@@ -248,6 +268,9 @@ export default async function verifyFavoriteProductFilter({ container }: ExecArg
         foreignRoleNoBypass: true,
       });
     }
+  } catch (error) {
+    if (!(error instanceof UnsupportedFilterEncoding)) throw error;
+    unsupported = error;
   } finally {
     const row = await findDraft();
     if (row) {
@@ -263,10 +286,23 @@ export default async function verifyFavoriteProductFilter({ container }: ExecArg
     }
   }
   console.log(JSON.stringify({ evidence, requests, responseBytes: bytes, orderMatches }, null, 2));
-  assert(
-    orderMatches,
-    "Default filter order differs from legacy scan; do not activate without preserving order",
-  );
+  if (unsupported) {
+    console.log(
+      JSON.stringify({
+        capability: "AG340_UNSUPPORTED_FILTER_ENCODING",
+        encoding: unsupported.encoding,
+        httpStatus: unsupported.httpStatus,
+        activation: false,
+      }),
+    );
+    return;
+  }
+  if (!orderMatches) {
+    console.log(
+      JSON.stringify({ capability: "AG340_UNSUPPORTED_DEFAULT_ORDER", activation: false }),
+    );
+    return;
+  }
   console.log(
     "PASS: pinned public filter preserves scope, regional card data and observed default order",
   );

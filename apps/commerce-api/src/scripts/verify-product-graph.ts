@@ -11,6 +11,12 @@ import {
   productContract,
   type ProductReadPort,
 } from "../lib/seller-product-graph-probe";
+import {
+  assertDisposableProductSqlEnv,
+  verifyProductSchema,
+  syntheticProductSqlBench,
+} from "../lib/seller-product-sql-bench";
+import { verifyActualSqlProductIds } from "../lib/seller-product-sql-actual";
 
 type Row = Record<string, any>;
 const BASE = "http://127.0.0.1:19081";
@@ -32,6 +38,17 @@ export default async function verifyProductGraph({ container }: ExecArgs) {
   assert(password && password.length >= 12);
   assert(key?.startsWith("pk_"));
   const native = container.resolve(ContainerRegistrationKeys.QUERY);
+  const sqlEnabled = process.env.AGESTYLES_PRODUCT_SQL_PROBE === "true";
+  const dbConnection = sqlEnabled
+    ? (container.resolve(ContainerRegistrationKeys.PG_CONNECTION) as unknown as Parameters<
+        typeof syntheticProductSqlBench
+      >[0])
+    : undefined;
+  if (dbConnection) {
+    assertDisposableProductSqlEnv(process.env);
+    // Check actual migrated schema before any temporary fixture work.
+    await verifyProductSchema(dbConnection);
+  }
   // Mercur 2.4.1 exposes wildcard subpath './*' and its own visibility implementation.
   const { getSellerProductVisibility } = await import("@mercurjs/core/api/vendor/products/helpers");
   let requests = 0,
@@ -203,6 +220,38 @@ export default async function verifyProductGraph({ container }: ExecArgs) {
       );
       assert.equal(own.complete, true, "Offer pagination contract incomplete");
       assert(own.data.length > 0 && own.data.every((o) => o.seller_id === sellerId));
+      if (dbConnection) {
+        const visibleIds = graph.data.map((p) => String(p.id));
+        const creationRows: Row[] = [];
+        for (let offset = 0; offset < visibleIds.length; offset += 200) {
+          const page = await readProductGraphPages(
+            port,
+            "product_change_action",
+            ["id", "product_id", "product_change.created_by", "action"],
+            { product_id: visibleIds.slice(offset, offset + 200), action: "PRODUCT_ADD" },
+          );
+          assert(page.complete, "Author provenance Graph pages incomplete");
+          creationRows.push(...page.data);
+        }
+        const sqlEvidence = await verifyActualSqlProductIds(
+          dbConnection,
+          sellerId,
+          graph.data,
+          own.data,
+          creationRows,
+          [
+            {},
+            { status: "draft" },
+            { status: "archived" },
+            { status: "published" },
+            { q: f.sku },
+            { q: FIXTURES[1 - i]!.sku },
+            { q: "Talla M" },
+            { q: "pullover" },
+          ],
+        );
+        console.log(JSON.stringify({ fixture: f.handle, sqlDiagnostic: sqlEvidence }));
+      }
       const common = own.data.find((o) => o.sku === f.sku) as Row;
       assert(common && idMap.has(common.product_id), "Shared master fixture missing");
       sharedVariants.push(common.variant_id);
@@ -286,4 +335,9 @@ export default async function verifyProductGraph({ container }: ExecArgs) {
   console.log(
     "PASS: pinned Mercur visibility and Graph paging match two authorized vendor HTTP lists",
   );
+  if (dbConnection) {
+    const sqlBench = await syntheticProductSqlBench(dbConnection);
+    console.log("AGESTYLES_PRODUCT_SQL_EVIDENCE " + JSON.stringify(sqlBench));
+    console.log("PASS: SQL scope/text diagnostic and temporary benchmark");
+  }
 }
