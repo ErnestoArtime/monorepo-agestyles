@@ -24,3 +24,25 @@ AG359 coordina roles mixtos y borrador stock nativo positivo antes de la limpiez
 
 - Gate HTTP completo, role masks, control de concurrencia de edición y mutación de stock y prueba física. El resultado del piloto sólo habilita una siguiente fase, no una migración.
 - Coste completo de lectura de precios a escala (AG357 10.000 sintéticos excluyen Medusa real, ~11,66MB fuente), búsqueda repetida, presión multiusuario e invalidación sin sesiones persistentes no acotadas.
+
+## Resultado real (CI53315805190)
+
+Commit `67c29d92f21beb4cb46e2cf937ea3e98924d09e7`, [run 53315805190](https://github.com/ErnestoArtime/monorepo-agestyles/actions/runs/53315805190), job165112995079. Agregado estricto **failure**: AG355 role=failure, AG358 product=success, AG359 inventory=failure ("Synthetic offer fixture required"), AG358/359 native=success. Pasos normales, lint, format, tests, typecheck, imagen y checks comerciales/verificación web verdes. No interpretar éxito aparente de continue-on-error como prueba. **Las sondas HTTP de Productos y borrador nativo sí pasan**.
+
+49 peticiones HTTP reales al API desechable:
+
+| Métrica                                    |          A2 |          B2 |
+| ------------------------------------------ | ----------: | ----------: |
+| Productos activos/catálogo completo exacto |       14/14 |       12/12 |
+| Ofertas exportadas exactas                 |           4 |           2 |
+| Páginas de 4 filas medidas                 |           4 |           3 |
+| HTTP min–max ms                            | 48,96–76,71 | 36,85–39,10 |
+| HTTP mediana ms                            |       50,32 |       38,59 |
+| Cuerpo página min–max B                    | 3.914–6.385 | 6.170–6.316 |
+| Fuente reconstruida por petición B         |      24.951 |      23.248 |
+| Exportar selección B                       |       1.019 |       1.954 |
+| Exportar catálogo completo B               |      19.322 |      18.336 |
+
+Precio EUR49 conforme a cálculo público de la variante exacta, filtros, facetas y orden entre páginas, búsqueda SKU propio/extranjero, 403 foreign, export filtrado/seleccionado/completo conforme a catálogo y descuentos legado. Versiones de otros sellers no utilizables; 409 al crear y borrar borrador propio UUID, borrador sólo del titular, limpieza verificada y versión anterior restaurada. Native stock positivo 3, sin precio/oferta para venta, share null. Contexto real EUR único; USD/ladder/sale de AG357 previo no es nueva verificación HTTP USD. RSS total acumulado del servidor 515–562MB, no memoria atribuible por petición ni benchmark de escala. Raw `http.json`.
+
+El check mixto AG358 incluido en AG359 no se alcanzó porque la fixture de esa sonda falló antes; 403 pre-read sigue probado local. Roles válidos de sólo precios/inventario requieren lector separado y prueba real. Endpoint sólo en laboratorio; el piloto y cualquier cambio de interfaz siguen desactivados. No se ha hecho migración ni publicación.

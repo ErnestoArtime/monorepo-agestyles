@@ -1,0 +1,201 @@
+{
+  "runId": 53315805190,
+  "jobId": 165112995079,
+  "commit": "67c29d92f21beb4cb46e2cf937ea3e98924d09e7",
+  "overall": "failure; AG355 role=failure; AG358 product=success; AG359 inventory=failure; AG358/359 native=success",
+  "product": {
+    "evidence": [
+      {
+        "fixture": "agestyles-lab-a2",
+        "count": 14,
+        "wholeCount": 14,
+        "offerRows": 4,
+        "pageSamples": [
+          {
+            "ms": 76.71061099999997,
+            "bytes": 4907,
+            "diagnostic": {
+              "totalMs": 68.65006699998048,
+              "compactMs": 12.756033000012394,
+              "compactBytes": 7985,
+              "ownRows": 4,
+              "ownGraphBytes": 906,
+              "privatePublicMs": 38.37200100001064,
+              "publicMs": 38.21644600000582,
+              "publicRows": 4,
+              "publicGraphBytes": 3343,
+              "privateBytes": 763,
+              "sourceBytes": 24951,
+              "buildMs": 0.5559979999961797,
+              "prepareMs": 0.672984999982873,
+              "rssBytes": 515440640,
+              "heapUsedBytes": 259648192
+            }
+          },
+          {
+            "ms": 49.40368900000021,
+            "bytes": 6347,
+            "diagnostic": {
+              "totalMs": 43.43414800000028,
+              "compactMs": 7.082478000025731,
+              "compactBytes": 7985,
+              "ownRows": 4,
+              "ownGraphBytes": 906,
+              "privatePublicMs": 26.99142700000084,
+              "publicMs": 26.965506999986246,
+              "publicRows": 4,
+              "publicGraphBytes": 3343,
+              "privateBytes": 763,
+              "sourceBytes": 24951,
+              "buildMs": 0.3305479999980889,
+              "prepareMs": 0.16214400000171736,
+              "rssBytes": 527892480,
+              "heapUsedBytes": 272411744
+            }
+          },
+          {
+            "ms": 51.23904700000003,
+            "bytes": 6385,
+            "diagnostic": {
+              "totalMs": 45.4770739999949,
+              "compactMs": 6.58849399999599,
+              "compactBytes": 7985,
+              "ownRows": 4,
+              "ownGraphBytes": 906,
+              "privatePublicMs": 31.06988100000308,
+              "publicMs": 31.044561999995494,
+              "publicRows": 4,
+              "publicGraphBytes": 3343,
+              "privateBytes": 763,
+              "sourceBytes": 24951,
+              "buildMs": 0.1935620000003837,
+              "prepareMs": 0.09926000001723878,
+              "rssBytes": 536150016,
+              "heapUsedBytes": 236598144
+            }
+          },
+          {
+            "ms": 48.963976,
+            "bytes": 3914,
+            "diagnostic": {
+              "totalMs": 43.43273199998657,
+              "compactMs": 9.56671399998595,
+              "compactBytes": 7985,
+              "ownRows": 4,
+              "ownGraphBytes": 906,
+              "privatePublicMs": 25.421719999983907,
+              "publicMs": 25.393708000017796,
+              "publicRows": 4,
+              "publicGraphBytes": 3343,
+              "privateBytes": 763,
+              "sourceBytes": 24951,
+              "buildMs": 0.19127799998386763,
+              "prepareMs": 0.09673600000678562,
+              "rssBytes": 536281088,
+              "heapUsedBytes": 249259712
+            }
+          }
+        ],
+        "selectedBytes": 1019,
+        "wholeBytes": 19322,
+        "foreignDenied": true,
+        "privateExportExact": true,
+        "publicPrice": {
+          "amount": 49,
+          "currency_code": "eur",
+          "from": false
+        }
+      },
+      {
+        "fixture": "agestyles-lab-b2",
+        "count": 12,
+        "wholeCount": 12,
+        "offerRows": 2,
+        "pageSamples": [
+          {
+            "ms": 38.585707000000184,
+            "bytes": 6170,
+            "diagnostic": {
+              "totalMs": 33.25234699997236,
+              "compactMs": 5.243155999982264,
+              "compactBytes": 7348,
+              "ownRows": 2,
+              "ownGraphBytes": 439,
+              "privatePublicMs": 21.128896999987774,
+              "publicMs": 21.106174000015017,
+              "publicRows": 2,
+              "publicGraphBytes": 1659,
+              "privateBytes": 369,
+              "sourceBytes": 23248,
+              "buildMs": 0.16062199999578297,
+              "prepareMs": 0.08019099998637103,
+              "rssBytes": 561577984,
+              "heapUsedBytes": 269819824
+            }
+          },
+          {
+            "ms": 39.10047499999973,
+            "bytes": 6316,
+            "diagnostic": {
+              "totalMs": 34.228739000012865,
+              "compactMs": 4.937455000006594,
+              "compactBytes": 7348,
+              "ownRows": 2,
+              "ownGraphBytes": 439,
+              "privatePublicMs": 22.534112000023015,
+              "publicMs": 22.51242899999488,
+              "publicRows": 2,
+              "publicGraphBytes": 1659,
+              "privateBytes": 369,
+              "sourceBytes": 23248,
+              "buildMs": 0.16663100000005215,
+              "prepareMs": 0.07892899998114444,
+              "rssBytes": 561709056,
+              "heapUsedBytes": 280506864
+            }
+          },
+          {
+            "ms": 36.853937000000315,
+            "bytes": 6173,
+            "diagnostic": {
+              "totalMs": 31.672045000013895,
+              "compactMs": 4.744504000002053,
+              "compactBytes": 7348,
+              "ownRows": 2,
+              "ownGraphBytes": 439,
+              "privatePublicMs": 20.062310000008438,
+              "publicMs": 20.041940000024624,
+              "publicRows": 2,
+              "publicGraphBytes": 1659,
+              "privateBytes": 369,
+              "sourceBytes": 23248,
+              "buildMs": 0.15185899997595698,
+              "prepareMs": 0.07547400001203641,
+              "rssBytes": 561709056,
+              "heapUsedBytes": 291107064
+            }
+          }
+        ],
+        "selectedBytes": 1954,
+        "wholeBytes": 18336,
+        "foreignDenied": true,
+        "privateExportExact": true,
+        "publicPrice": {
+          "amount": 49,
+          "currency_code": "eur",
+          "from": true
+        }
+      }
+    ],
+    "totalRequests": 49,
+    "staleMutation": true,
+    "cleanup": true,
+    "crossSellerVersionDenied": true,
+    "regionCurrencies": ["eur"]
+  },
+  "native": {
+    "verified": true,
+    "available": 3,
+    "unpriced": true
+  }
+}
