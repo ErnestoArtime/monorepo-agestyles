@@ -32,3 +32,37 @@ No medir porcentaje de reducción de memoria de una aplicación: JSON source byt
 ## Gate real compartido pendiente
 
 Mismo laboratorio CI: AG355 role, AG356 compacto, AG320 USD temporal y AG331 sesión/directo incluida prueba nativa de borrador, 300/1k/10k SQL temporal. La comparación actual HTTP y helper cubre pocos productos de los vendedores sintéticos, no 10k reales. Cada etapa opt-in y agregador estricto; las etapas previas obligatorias permanecen intactas. No publicar nada.
+
+## Resultado real · CI compartido 2 ene 2027 UTC
+
+Commit `b0ad434cbc902e1f3c5fc28c05641ce260329ec5`, [CI53309839686](https://github.com/ErnestoArtime/monorepo-agestyles/actions/runs/53309839686), job165094275638. **Todos los controles obligatorios pasaron**; el resultado global es failure **únicamente por AG355 role**. El agregador estricto informó `AG-355 role=failure; AG-356 inventory=success; AG-356/357 USD=success; AG-356/357 product=success`. No confundir la conclusión aparente de los pasos continue-on-error con su outcome. AG357 USD y Productos pasaron realmente.
+
+### Helper Commerce directo real
+
+A2/B2 EUR: 4/2 ofertas exactas en identidad, SKU, price-set, IDs calculado/original, importe/currency, qty/in_stock contra HTTP; una Graph lectura cada una, 3.343/1.659 B de Graph, un enriquecimiento 11,40/7,36 ms. Directo completo48,46/31,21 ms (contexto12,86/6,21 ms). Son fixtures diminutos; no comparar como A/B global de velocidad ni atribuir reducción de backend sin costo completo.
+
+Nueve escenarios adicionales AG320: EUR49 estable, USD40 escalera presente, EUR0 stock, otro vendedor EUR independiente y USD sin precio, USD35 rebaja/tier, EUR sin cambios durante rebaja, otro vendedor sin cambios y EUR restaurado. Los nueve hashes del contrato directo coinciden exactamente con HTTP; restauración EUR coincide con el inicial. Directo18,89–58,91 ms por observación; la escalera está presente y se respeta el cálculo de cantidad normal, no es una prueba de checkout a cantidad3. El borrador nativo autorizado oficialmente con stock3 y sin oferta/precio público se comprobó unpriced y share nulo en Productos; su ciclo de limpieza pertenece a AG356/354.
+
+### Sesión real de catálogo pequeño
+
+| Vendedor | Productos | SQL compacto ms / B | Sesión fuente JSON B | Build / prepare ms | Export Graph / HTTP ms | Productos/variantes export |
+| -------- | --------: | ------------------: | -------------------: | -----------------: | ---------------------: | -------------------------: |
+| A2       |        15 |       11,24 / 8.284 |               25.523 |        0,59 / 0,19 |          38,24 / 50,88 |                    15 / 75 |
+| B2       |        12 |        6,59 / 7.348 |               23.248 |        0,21 / 0,09 |          25,53 / 50,73 |                    12 / 72 |
+
+36 consultas de sesión exactas (18 por vendedor), versión Graph/HTTP igual, 27 precios de presentación exactos frente a legado, stock completo2/0 y desconocido vs parcial2/1. Hidratación thumbnail sólo página15/12 y payload catálogo privado Graph/HTTP exacto (descripción, variantes/opciones, SKU enmascarado y base USD privada). JIT local restaurado on misma conexión. Comercio privado/HTTP reutilizado del oráculo del mismo diagnóstico; 2 HTTP adicionales por vendedor de contexto miembro y export, 21.494/20.580 B. No es un endpoint ni un coste completo de tráfico real.
+
+### Escala PostgreSQL real, hechos comerciales sintéticos
+
+| Fixture | Visibles |         SQL ms / B | Ensamblaje ms | Build / prepare ms | Máx consulta ms | Export catálogo |
+| ------- | -------: | -----------------: | ------------: | -----------------: | --------------: | --------------: |
+| 300 A   |      173 |     11,77 / 80.198 |          2,28 |        3,55 / 0,97 |            4,31 |             173 |
+| 300 B   |      174 |     10,75 / 80.585 |          1,98 |        2,96 / 0,69 |            3,30 |             174 |
+| 1k A    |      577 |    25,52 / 269.759 |          6,89 |        9,56 / 1,51 |            9,25 |             577 |
+| 1k B    |      577 |    26,47 / 269.654 |          3,91 |        8,65 / 1,64 |            7,62 |             577 |
+| 10k A   |    5.774 | 236,51 / 2.795.277 |         91,73 |     110,18 / 25,85 |           67,11 |           5.774 |
+| 10k B   |    5.775 | 237,21 / 2.796.078 |         96,04 |     106,23 / 28,95 |           67,61 |           5.775 |
+
+108/108 hashes exactos frente a PGlite, versión obsoleta rechazada en los seis conjuntos, export todo catálogo incluye archivados. 10k A/B fuente sesión JSON11,66/11,65 MB; sólo insumos comerciales sintéticos8,27 MB por vendedor. Medición de preparación distinta de consulta reutilizada (18 consultas heterogéneas, no p95). Antes de incluir el costo real Medusa, la preparación 10k SQL+ensamblaje+versión+prepare suma464,27/468,43 ms. RSS acumulada después de consultas 767,8/947,0 MB y heap367,3/655,2 MB (incluye proceso/fixtures previos/GC; **no** memoria incremental de una sesión ni del servidor DB). No se permite caché por usuario ilimitada. La escala no probó 10k cálculos reales de ofertas.
+
+[postgres.json](./postgres.json) conserva registros JSON saneados de los logs exactos, SHA256 `160b494696a0d590468093ff260c5740cfe557f19899f9d874c655ea7c368b00`. Sólo AG355 falló en agregado; no afirmar CI global verde. Siguiente: prueba real de ruta versionada bajo guardia efímera con membresía/roles exactos, versión/actualizaciones entre páginas, filtro/export, costes e invalidación. No activar frontend, producción ni OTA.
