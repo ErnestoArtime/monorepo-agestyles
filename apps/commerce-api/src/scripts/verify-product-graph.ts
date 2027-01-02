@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { createHash } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import type { ExecArgs } from "@medusajs/framework/types";
 import { ContainerRegistrationKeys } from "@medusajs/framework/utils";
 import {
@@ -108,113 +108,181 @@ export default async function verifyProductGraph({ container }: ExecArgs) {
   });
   const region = (regionBody.regions as Row[]).find((r) => r.currency_code === "eur");
   assert(region && typeof region.id === "string");
+  // The earlier commercial test publishes its drafts; create one explicit unsold fixture here.
+  // Only the already verified A2 owner may create/delete this exact unique test record.
+  const draftRequest = randomUUID();
+  const draftTitle = "AG331 isolated draft " + draftRequest;
+  const draftMark = shops[0]!.sellerId + ":" + draftRequest;
+  const findDraft = async () => {
+    const { data } = await native.graph({
+      entity: "product",
+      fields: ["id", "title", "status", "metadata"],
+      filters: { title: draftTitle },
+    });
+    assert(data.length <= 1, "Unique draft fixture title expected");
+    const row = data[0] as Row | undefined;
+    if (row)
+      assert(
+        row.title === draftTitle &&
+          row.metadata?.agestyles_request_id === draftMark &&
+          row.status === "draft" &&
+          typeof row.id === "string",
+        "Refuse cleanup of any other record",
+      );
+    return row;
+  };
+  assert.equal(await findDraft(), undefined, "Unique disposable marker already exists");
+  let draftId: string | undefined;
   const evidence: Row[] = [];
-  const verifiedProducts: Map<string, Row>[] = [];
-  const sharedVariants: string[] = [];
-  for (let i = 0; i < shops.length; i++) {
-    const { sellerId, headers, f } = shops[i]!;
-    const visibility = await getSellerProductVisibility(container, sellerId);
-    const graph = await readProductGraphPages(
-      port,
-      "product",
-      VENDOR_PRODUCT_FIELDS,
-      await visibility.graph(),
-      3,
+  try {
+    // Use the existing authorized route, no stock, price, publication or direct SQL.
+    const { product, repeated } = await request(
+      "/vendor/agestyles/products",
+      shops[0]!.headers,
+      201,
+      {
+        title: draftTitle,
+        request_id: draftRequest,
+        draft: true,
+        variants: [{ title: "Única" }],
+      },
     );
-    assert.equal(graph.complete, true, "Graph pagination contract incomplete");
-    const prev: Row[] = [];
-    let expected: number | undefined;
-    for (let offset = 0; offset < 20000; offset += 3) {
-      const args = new URLSearchParams({
-        limit: "3",
-        offset: String(offset),
-        fields: VENDOR_PRODUCT_FIELDS.join(","),
+    assert.equal(repeated, false);
+    assert(product?.status === "draft" && typeof product.id === "string");
+    draftId = product.id;
+    assert.equal((await findDraft())?.id, draftId);
+    await request("/vendor/products/" + draftId + "?fields=id,status", shops[0]!.headers, 200);
+    await request("/vendor/products/" + draftId + "?fields=id,status", shops[1]!.headers, 404);
+
+    const verifiedProducts: Map<string, Row>[] = [];
+    const sharedVariants: string[] = [];
+    for (let i = 0; i < shops.length; i++) {
+      const { sellerId, headers, f } = shops[i]!;
+      const visibility = await getSellerProductVisibility(container, sellerId);
+      const graph = await readProductGraphPages(
+        port,
+        "product",
+        VENDOR_PRODUCT_FIELDS,
+        await visibility.graph(),
+        3,
+      );
+      assert.equal(graph.complete, true, "Graph pagination contract incomplete");
+      const prev: Row[] = [];
+      let expected: number | undefined;
+      for (let offset = 0; offset < 20000; offset += 3) {
+        const args = new URLSearchParams({
+          limit: "3",
+          offset: String(offset),
+          fields: VENDOR_PRODUCT_FIELDS.join(","),
+        });
+        const page = await request("/vendor/products?" + args, headers);
+        assert(Number.isSafeInteger(page.count) && page.count >= 0);
+        assert(
+          expected === undefined || expected === page.count,
+          "Vendor count changed during read",
+        );
+        expected = page.count;
+        assert.equal(page.products.length, Math.min(3, expected! - offset));
+        prev.push(...page.products);
+        if (prev.length === expected) break;
+      }
+      assert.equal(prev.length, expected);
+      const g = productContract(graph.data),
+        h = productContract(prev);
+      assert.equal(hash(g), hash(h), "Graph and actual vendor/products differ");
+      const idMap = new Map(g.map((x) => [String(x.id), x]));
+      assert.equal(idMap.size, g.length);
+      verifiedProducts.push(idMap);
+      // Offer facts are seller-scoped; do not traverse prices of shared master variants.
+      const own = await readProductGraphPages(
+        port,
+        "offer",
+        OWN_OFFER_FIELDS,
+        { seller_id: sellerId },
+        1,
+      );
+      assert.equal(own.complete, true, "Offer pagination contract incomplete");
+      assert(own.data.length > 0 && own.data.every((o) => o.seller_id === sellerId));
+      const common = own.data.find((o) => o.sku === f.sku) as Row;
+      assert(common && idMap.has(common.product_id), "Shared master fixture missing");
+      sharedVariants.push(common.variant_id);
+      const discount = await request("/vendor/agestyles/discounts", headers);
+      const privateOffer = (discount.offers as Row[]).find(
+        (o) => o.variant_id === common.variant_id && o.product_id === common.product_id,
+      );
+      assert.equal(privateOffer?.sku, f.sku);
+      const qs = new URLSearchParams({
+        seller_id: sellerId,
+        region_id: region.id,
+        id: common.id,
+        fields: PRODUCT_PUBLIC_OFFER_FIELDS,
+        limit: "1",
       });
-      const page = await request("/vendor/products?" + args, headers);
-      assert(Number.isSafeInteger(page.count) && page.count >= 0);
-      assert(expected === undefined || expected === page.count, "Vendor count changed during read");
-      expected = page.count;
-      assert.equal(page.products.length, Math.min(3, expected! - offset));
-      prev.push(...page.products);
-      if (prev.length === expected) break;
+      const publicPage = await request("/store/offers?" + qs, { "x-publishable-api-key": key! });
+      const offer = publicPage.offers?.[0];
+      assert(
+        publicPage.offers?.length === 1 && offer.id === common.id && offer.seller_id === sellerId,
+      );
+      assert.equal(offer.variant_id, common.variant_id);
+      assert.equal(offer.sku, f.sku);
+      assert(
+        computedProductOffer(offer, "eur"),
+        "Explicit regional computed price/stock/price-set required",
+      );
+      assert.equal(
+        Number(offer.calculated_price.calculated_amount),
+        49,
+        "Fixture EUR amount changed",
+      );
+      await request(
+        "/vendor/products?limit=1&fields=id",
+        { ...headers, "x-seller-id": shops[1 - i]!.sellerId },
+        403,
+      );
+      evidence.push({
+        fixture: f.handle,
+        productCount: g.length,
+        graphHash: hash(g),
+        offerCount: own.data.length,
+        sharedPublicStock: offer.in_stock,
+        privateSkuMatches: true,
+        publicSkuMatches: true,
+        foreignDenial: true,
+      });
     }
-    assert.equal(prev.length, expected);
-    const g = productContract(graph.data),
-      h = productContract(prev);
-    assert.equal(hash(g), hash(h), "Graph and actual vendor/products differ");
-    const idMap = new Map(g.map((x) => [String(x.id), x]));
-    assert.equal(idMap.size, g.length);
-    verifiedProducts.push(idMap);
-    // Offer facts are seller-scoped; do not traverse prices of shared master variants.
-    const own = await readProductGraphPages(
-      port,
-      "offer",
-      OWN_OFFER_FIELDS,
-      { seller_id: sellerId },
-      1,
-    );
-    assert.equal(own.complete, true, "Offer pagination contract incomplete");
-    assert(own.data.length > 0 && own.data.every((o) => o.seller_id === sellerId));
-    const common = own.data.find((o) => o.sku === f.sku) as Row;
-    assert(common && idMap.has(common.product_id), "Shared master fixture missing");
-    sharedVariants.push(common.variant_id);
-    const discount = await request("/vendor/agestyles/discounts", headers);
-    const privateOffer = (discount.offers as Row[]).find(
-      (o) => o.variant_id === common.variant_id && o.product_id === common.product_id,
-    );
-    assert.equal(privateOffer?.sku, f.sku);
-    const qs = new URLSearchParams({
-      seller_id: sellerId,
-      region_id: region.id,
-      id: common.id,
-      fields: PRODUCT_PUBLIC_OFFER_FIELDS,
-      limit: "1",
-    });
-    const publicPage = await request("/store/offers?" + qs, { "x-publishable-api-key": key! });
-    const offer = publicPage.offers?.[0];
-    assert(
-      publicPage.offers?.length === 1 && offer.id === common.id && offer.seller_id === sellerId,
-    );
-    assert.equal(offer.variant_id, common.variant_id);
-    assert.equal(offer.sku, f.sku);
-    assert(
-      computedProductOffer(offer, "eur"),
-      "Explicit regional computed price/stock/price-set required",
-    );
     assert.equal(
-      Number(offer.calculated_price.calculated_amount),
-      49,
-      "Fixture EUR amount changed",
+      sharedVariants[0],
+      sharedVariants[1],
+      "Same shared variant must have independent seller SKUs",
     );
-    await request(
-      "/vendor/products?limit=1&fields=id",
-      { ...headers, "x-seller-id": shops[1 - i]!.sellerId },
-      403,
+    assert(
+      draftId && verifiedProducts[0]!.get(draftId)?.status === "draft",
+      "The marked A2 draft must be visible in its full list",
     );
-    evidence.push({
-      fixture: f.handle,
-      productCount: g.length,
-      graphHash: hash(g),
-      offerCount: own.data.length,
-      sharedPublicStock: offer.in_stock,
-      privateSkuMatches: true,
-      publicSkuMatches: true,
-      foreignDenial: true,
-    });
+    assert(!verifiedProducts[1]!.has(draftId), "A2 draft must not appear in B2 list");
+    console.log(
+      JSON.stringify({ evidence, ownDraft: 1, graphTraces: traces, requests, bytes }, null, 2),
+    );
+  } finally {
+    // Also recover the exact record if an HTTP reply was lost after successful creation.
+    const row = await findDraft();
+    if (row) {
+      if (draftId !== undefined) assert.equal(row.id, draftId);
+      const id = String(row.id);
+      const cleanup = await request(
+        "/vendor/agestyles/products/" + id + "/changes",
+        shops[0]!.headers,
+        200,
+        { action: "delete" },
+      );
+      assert.equal(cleanup.deleted, true, "Existing cleanup route must delete unsold fixture");
+      assert.equal(await findDraft(), undefined, "Disposable draft remained after cleanup");
+      await request("/vendor/products/" + id + "?fields=id", shops[0]!.headers, 404);
+    } else if (draftId !== undefined) {
+      await request("/vendor/products/" + draftId + "?fields=id", shops[0]!.headers, 404);
+    }
+    console.log("AG331 draft cleanup verified");
   }
-  assert.equal(
-    sharedVariants[0],
-    sharedVariants[1],
-    "Same shared variant must have independent seller SKUs",
-  );
-  const createdOnly = verifiedProducts[0]!.values();
-  const ownDraft = [...createdOnly]
-    .filter((p) => p.status === "draft" || p.status === "proposed")
-    .filter((p) => !verifiedProducts[1]!.has(String(p.id))).length;
-  assert(ownDraft > 0, "Need own draft/proposed fixture from earlier commercial checks");
-  console.log(
-    JSON.stringify({ evidence, ownDraft, graphTraces: traces, requests, bytes }, null, 2),
-  );
   console.log(
     "PASS: pinned Mercur visibility and Graph paging match two authorized vendor HTTP lists",
   );
