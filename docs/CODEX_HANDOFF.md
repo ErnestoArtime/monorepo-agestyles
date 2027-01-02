@@ -4600,3 +4600,8 @@ Revisado `d33422fa` en laboratorio con copia de producción. Pruebas: Tienda 117
 - **Para el laboratorio** · `lab.sh` vacía Redis después de arrancar la API y borra las tareas programadas: reiniciar `lab240-api` para probarlas.
 - **Anticuado** · `tools/performance/favorite-{scan,cancel,snapshot}-fixture.mjs` simulan la lectura antigua de Favoritos; solo valen para commits anteriores.
 - Publicar primero la API y después la Tienda. Sin migraciones.
+
+## Turno 2027-01-02 — codex: AG-356 compact Inventory real
+
+- `b0ad434c` CI53309839686 job165094275638 AG356 inventory, shared USD and native success; normal gates including workbook row parity pass, aggregate failure solely AG355 role diagnostic. A/B two items each, 10 owner/role page/filter/sku scenarios compare exact Graph, global export and activity through existing HTTP, inventory mask/no thumbnail; tiny 1–2 SQL, all A2 9.38+2.96ms, B2 7.09+.93. USD40 both base/ladder and sale, native draft3/unpriced/brand/activity, global export5, cleanup AG354 verified.
+- Actual temp scale 300/1k×6×2: tuple757076/2525203 B vs objects1364349/4549756 (-44.5%); all page136969/136988 B, exact1104, foreign337. Global 1800/6000 export rows, whole group/lazy40. Medians SQL+projection+hydration separately all 52.73+31.17+2.38 /165.96+87.49+5.64ms, exact54.33+24.31+2.53 /164.70+83.78+5.05, export31.25/88.00ms. Not apples-to-apples full HTTP at scale and still full compact O(n) every query. Raw complete per scenario `docs/performance-evidence/ag356/raw.txt`. Next AG359 lab-only versioned endpoint and price provenance, no production/user UI activation.
