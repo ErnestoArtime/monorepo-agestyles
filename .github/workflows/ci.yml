@@ -218,6 +218,23 @@ jobs:
             agestyles/commerce-api:ci \
             pnpm exec medusa exec ./src/scripts/seed-lab-multistore-offers.ts
 
+      - name: Verify scoped inventory reader on disposable Medusa data (AG-325)
+        env:
+          DATABASE_URL: postgres://agestyles_lab:0123456789abcdef@127.0.0.1:15472/agestyles_mercur_lab
+          REDIS_URL: redis://127.0.0.1:16392
+          JWT_SECRET: ci_jwt_0123456789abcdef0123456789abcdef
+          COOKIE_SECRET: ci_cookie_0123456789abcdef0123456789abcdef
+          EXPO_PUBLIC_MEDUSA_URL: http://127.0.0.1:19081
+          AGESTYLES_LAB_SEEDED_PASSWORD: ci_lab_password_0123456789
+          AGESTYLES_CI_DISPOSABLE: "true"
+        run: |
+          docker run --rm --network host \
+            --env DATABASE_URL --env REDIS_URL --env JWT_SECRET --env COOKIE_SECRET \
+            --env EXPO_PUBLIC_MEDUSA_URL --env AGESTYLES_CI_DISPOSABLE \
+            --env AGESTYLES_LAB_SEEDED_PASSWORD \
+            agestyles/commerce-api:ci \
+            pnpm exec medusa exec ./src/scripts/verify-inventory-reader.ts
+
       - name: Verify public offer field projection on disposable data (AG-317)
         env:
           EXPO_PUBLIC_MEDUSA_URL: http://127.0.0.1:19081
