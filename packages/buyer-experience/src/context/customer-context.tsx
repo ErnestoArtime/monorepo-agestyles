@@ -9,6 +9,7 @@ import React, {
   useCallback,
   useContext,
   useEffect,
+  useLayoutEffect,
   useRef,
   useState,
 } from "react";
@@ -99,11 +100,13 @@ export function CustomerProvider({ children }: { children: ReactNode }) {
   // It recovers by itself when the connection is back or the app is opened again.
   useKeepTrying(unreachable, restore);
 
-  const { ready: favoritesReady, setOwner } = useFavorites();
-  useEffect(() => {
+  const { restored: favoritesRestored, setOwner } = useFavorites();
+  useLayoutEffect(() => {
     // Without connection it is not known who is there: the last person's stay.
-    if (favoritesReady && !loading && !unreachable) setOwner(customer?.id ?? null);
-  }, [customer?.id, favoritesReady, loading, setOwner, unreachable]);
+    // Once the session is known, clear the previous list before a visible paint. Initial restore
+    // and owner readiness are separate: a newer login must be observed during an older switch.
+    if (favoritesRestored && !loading && !unreachable) setOwner(customer?.id ?? null);
+  }, [customer?.id, favoritesRestored, loading, setOwner, unreachable]);
 
   const checkSession = useCallback(async () => {
     await restore();

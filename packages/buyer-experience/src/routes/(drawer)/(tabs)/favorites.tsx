@@ -137,26 +137,29 @@ function FavoriteProducts() {
   const { columns, isWideWeb } = useResponsive();
   const colorScheme = useColorScheme();
   const colors = Colors[colorScheme ?? "light"];
-  const { favoriteIds, ready } = useFavorites();
+  const { favoriteIds, ready, ownerScope, error: storageError, retryOwner } = useFavorites();
   const { selectedRegion } = useRegion();
   const [products, setProducts] = useState<HttpTypes.StoreProduct[]>([]);
-  // Quick view, as in the catalog.
-  const [sheetProductId, setSheetProductId] = useState<string | null>(null);
+  const [loadedScope, setLoadedScope] = useState<number | null>(null);
+  // Quick view belongs to the owner that opened it.
+  const [sheet, setSheet] = useState<{ productId: string; scope: number } | null>(null);
   const [loading, setLoading] = useState(false);
-  const [error, setError] = useState(false);
+  const [errorScope, setErrorScope] = useState<number | null>(null);
+  const error = ready && errorScope === ownerScope;
   const requestId = useRef(0);
 
   const loadFavorites = useCallback(async () => {
     const currentRequestId = ++requestId.current;
     if (!ready || !selectedRegion || favoriteIds.length === 0) {
       setProducts([]);
+      setLoadedScope(ownerScope);
       setLoading(false);
-      setError(false);
+      setErrorScope(null);
       return;
     }
 
     setLoading(true);
-    setError(false);
+    setErrorScope(null);
     try {
       const wanted = new Set(favoriteIds);
       const found: HttpTypes.StoreProduct[] = [];
@@ -185,45 +188,49 @@ function FavoriteProducts() {
             }))
           : found,
       );
+      setLoadedScope(ownerScope);
     } catch {
       if (currentRequestId !== requestId.current) return;
-      setError(true);
+      setErrorScope(ownerScope);
     } finally {
       if (currentRequestId === requestId.current) setLoading(false);
     }
-  }, [favoriteIds, ready, selectedRegion]);
+  }, [favoriteIds, ready, selectedRegion, ownerScope]);
 
   useEffect(() => {
     void loadFavorites();
   }, [loadFavorites]);
 
-  const message =
-    !ready || loading
-      ? "Cargando tus favoritos…"
-      : error
-        ? "No se pudieron cargar tus favoritos. Vuelve a intentarlo."
-        : favoriteIds.length === 0
-          ? "Toca el corazón de un producto para encontrarlo aquí."
-          : "Tus favoritos no están disponibles en esta región por ahora.";
+  // Even before the fetch effect clears state, do not paint a previous owner's products.
+  const visibleProducts = ready && loadedScope === ownerScope ? products : [];
+  const awaitingOwner = ready && favoriteIds.length > 0 && loadedScope !== ownerScope && !error;
+  const waiting = !storageError && (!ready || loading || awaitingOwner);
+  const message = waiting
+    ? "Cargando tus favoritos…"
+    : error
+      ? "No se pudieron cargar tus favoritos. Vuelve a intentarlo."
+      : favoriteIds.length === 0
+        ? "Toca el corazón de un producto para encontrarlo aquí."
+        : "Tus favoritos no están disponibles en esta región por ahora.";
 
   return (
     <View style={[styles.container, { backgroundColor: colors.background }]}>
       <FlatList
-        data={products}
+        data={visibleProducts}
         key={`favorites-${columns}`}
         keyExtractor={(product) => product.id}
         numColumns={columns}
         // The list fails, and the page stays blank, with this style and a single column (AG-202).
         columnWrapperStyle={columns > 1 ? [styles.row, isWideWeb && styles.wideRow] : undefined}
         contentContainerStyle={[
-          products.length ? styles.list : styles.emptyList,
+          visibleProducts.length ? styles.list : styles.emptyList,
           isWideWeb && styles.listWide,
         ]}
         ListFooterComponent={isWideWeb ? <WebFooter /> : null}
         ListFooterComponentStyle={isWideWeb && styles.footer}
         ListEmptyComponent={
           <View style={[styles.emptyState, isWideWeb && styles.wide]}>
-            {(!ready || loading) && (
+            {waiting && (
               <>
                 <ActivityIndicator color={colors.tint} />
                 <Text style={[styles.emptyText, { color: colors.icon }]}>
@@ -231,22 +238,22 @@ function FavoriteProducts() {
                 </Text>
               </>
             )}
-            {error ? (
+            {storageError || error ? (
               <>
                 <Text style={[styles.emptyText, { color: colors.text }]}>
-                  No se pudieron cargar tus favoritos.
+                  {storageError ?? "No se pudieron cargar tus favoritos."}
                 </Text>
                 <TouchableOpacity
                   accessibilityRole="button"
                   accessibilityLabel="Volver a cargar favoritos"
-                  onPress={() => void loadFavorites()}
+                  onPress={storageError ? retryOwner : () => void loadFavorites()}
                   style={[styles.retryButton, { backgroundColor: colors.tint }]}
                 >
                   <Text style={[styles.retryText, { color: colors.onTint }]}>Reintentar</Text>
                 </TouchableOpacity>
               </>
             ) : null}
-            {!error && ready && !loading && (
+            {!storageError && !error && ready && !waiting && (
               <>
                 <View style={[styles.emptyIcon, { backgroundColor: colors.surfaceMuted }]}>
                   <Icon name="heart" size={28} color={colors.tint} />
@@ -285,14 +292,14 @@ function FavoriteProducts() {
           <ProductCard
             product={item}
             columns={columns}
-            onOpen={(product) => setSheetProductId(product.id)}
+            onOpen={(product) => setSheet({ productId: product.id, scope: ownerScope })}
           />
         )}
       />
       <ProductDetail
         layout="sheet"
-        productId={sheetProductId}
-        onClose={() => setSheetProductId(null)}
+        productId={ready && sheet?.scope === ownerScope ? sheet.productId : null}
+        onClose={() => setSheet(null)}
       />
     </View>
   );
