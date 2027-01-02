@@ -9,6 +9,7 @@ import {
   summarize,
   navigation,
   profileFailureDiagnostic,
+  compareInteraction,
   run,
 } from "./web-browser.mjs";
 
@@ -189,4 +190,76 @@ test("neither public nor authenticated browser profiles access raw tracing", asy
   } finally {
     await rm(output, { recursive: true, force: true });
   }
+});
+
+test("comparison search rejects consent without analytics and requires stable target/exclusion", async () => {
+  let rejected = false,
+    filtered = false;
+  const make = (isVisible, extra = {}) => ({
+    filter() {
+      return this;
+    },
+    first() {
+      return this;
+    },
+    isVisible: async () => isVisible(),
+    waitFor: async ({ state }) => assert.equal(isVisible(), state === "visible"),
+    ...extra,
+  });
+  const page = {
+    evaluate: async (fn) => (fn.toString().includes("matchMedia") ? true : 0),
+    url: () => "http://127.0.0.1:18081/",
+    getByText: (text) =>
+      text === "Rechazar"
+        ? make(() => !rejected, {
+            click: async () => {
+              rejected = true;
+            },
+          })
+        : text === "Fixture A"
+          ? make(() => true)
+          : make(() => !filtered),
+    getByPlaceholder: () =>
+      make(() => true, {
+        fill: async (value) => {
+          assert.equal(value, "A");
+          filtered = true;
+        },
+      }),
+    screenshot: async () => {},
+  };
+  const scenario = {
+    origin: "http://127.0.0.1:18081",
+    path: "/",
+    interaction: {
+      placeholder: "Buscar",
+      query: "A",
+      target: "Fixture A",
+      exclude: "Fixture B",
+      consent: "reject",
+    },
+  };
+  const result = await compareInteraction(
+    page,
+    scenario,
+    "cold-context",
+    "reduce",
+    "/tmp",
+    "fake",
+    false,
+  );
+  assert.equal(result.reducedMotionVerified, true);
+  assert.equal(result.interactionVerified, true);
+  assert.equal(result.consentState, "rejected");
+  assert.ok(Number.isFinite(result.searchResultMs) && result.searchResultMs >= 0);
+  filtered = false;
+  assert.equal(
+    (await compareInteraction(page, scenario, "warm-context", "reduce", "/tmp", "fake", false))
+      .consentState,
+    "rejected",
+  );
+  await assert.rejects(
+    compareInteraction(page, scenario, "warm-context", "no-preference", "/tmp", "fake", false),
+    (error) => profileFailureDiagnostic(error).code === "reduced-motion",
+  );
 });

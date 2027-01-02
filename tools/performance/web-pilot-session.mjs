@@ -17,11 +17,46 @@ const key = process.env.EXPO_PUBLIC_MEDUSA_PUBLISHABLE_API_KEY;
 const password = process.env.AGESTYLES_LAB_SEEDED_PASSWORD;
 const sha = process.env.GITHUB_SHA;
 const repeats = Number(process.env.AG315_REPEATS || "1");
+const comparison =
+  process.env.AG339_COMPARE === "true"
+    ? {
+        baselineSha: process.env.AG339_BASELINE_SHA,
+        candidateSha: process.env.AG339_CANDIDATE_SHA,
+        apiSha: process.env.AG339_CANDIDATE_SHA,
+        variant: process.env.AG339_VARIANT,
+      }
+    : null;
+const comparisonInteractions = {
+  tienda: {
+    placeholder: "Buscar productos",
+    query: "Wire Buckle",
+    target: "Meridian Wire Buckle Clog",
+    exclude: "Meridian Clog Slide",
+    consent: "reject",
+  },
+  negocio: {
+    placeholder: "Nombre, talla, color o SKU",
+    query: "Apex Pool",
+    target: "Apex Pool Slides",
+    exclude: "Cityline Canvas High Top",
+    consent: "none",
+  },
+};
+
 assert(process.env.AGESTYLES_CI_DISPOSABLE === "true");
 assert(root?.startsWith("/tmp/") || root?.startsWith("/home/runner/work/_temp/"));
 assert(/^pk_[a-zA-Z0-9]+$/.test(key ?? ""));
 assert(password?.length >= 12 && /^[0-9a-f]{40}$/.test(sha ?? ""));
-assert(Number.isInteger(repeats) && repeats >= 1 && repeats <= 5);
+assert(
+  Number.isInteger(repeats) &&
+    (comparison ? repeats >= 10 && repeats <= 30 : repeats >= 1 && repeats <= 5),
+);
+if (comparison) {
+  assert(comparison.variant === "baseline" || comparison.variant === "candidate");
+  assert(
+    sha === (comparison.variant === "baseline" ? comparison.baselineSha : comparison.candidateSha),
+  );
+}
 const require = createRequire(import.meta.url);
 const { chromium } = require(process.env.AG_PLAYWRIGHT_MODULE);
 const tienda = "http://127.0.0.1:18083";
@@ -39,14 +74,20 @@ const allowedOrigins = [
 const seed = await readFile(join(root, "seed.ts"), "utf8");
 const titles = [...seed.matchAll(/^\s{4}title: "([^"]+)",$/gm)].map((match) => match[1]);
 assert(titles.length >= 10, "Unexpected seed titles");
+if (comparison)
+  for (const x of Object.values(comparisonInteractions))
+    assert(
+      titles.includes(x.target) && titles.includes(x.exclude),
+      "Comparison fixture titles missing",
+    );
 const fixture = JSON.parse(await readFile(join(root, "fixture-manifest.json"), "utf8"));
 assert(fixture.synthetic === true);
 assert(fixture.photos >= 1 && fixture.sellers >= 1);
 
-async function titleVisible(page) {
+async function titleVisible(page, expectedTitle) {
   const deadline = Date.now() + 45000;
   while (Date.now() < deadline) {
-    for (const title of titles) {
+    for (const title of expectedTitle ? [expectedTitle] : titles) {
       if (await page.getByText(title, { exact: true }).first().isVisible()) {
         return title;
       }
@@ -190,7 +231,10 @@ try {
         waitUntil: "domcontentloaded",
       });
       assert(response?.ok());
-      buyerTitle = await titleVisible(page);
+      buyerTitle = await titleVisible(
+        page,
+        comparison ? comparisonInteractions.tienda.target : undefined,
+      );
       assert.equal(new URL(page.url()).pathname, "/");
       assert.equal(blocked.length, 0, "Buyer requested external origins");
     });
@@ -253,7 +297,8 @@ try {
     sellerTitle = await checkSellerProducts({
       page,
       expectedOrigin: negocio,
-      titleVisible,
+      titleVisible: (page) =>
+        titleVisible(page, comparison ? comparisonInteractions.negocio.target : undefined),
       step,
       blocked,
       evidence: sellerProductEvidence,
@@ -278,6 +323,7 @@ const configuration = {
   repeats,
   allowedOrigins,
   syntheticReleaseMetadata: true,
+  ...(comparison ? { comparison } : {}),
   scenarios: [
     {
       id: "tienda-inicio",
@@ -285,6 +331,7 @@ const configuration = {
       origin: tienda,
       path: "/",
       readyText: buyerTitle,
+      ...(comparison ? { interaction: comparisonInteractions.tienda } : {}),
     },
     {
       id: "negocio-productos",
@@ -292,11 +339,15 @@ const configuration = {
       origin: negocio,
       path: "/products",
       readyText: sellerTitle,
+      ...(comparison ? { interaction: comparisonInteractions.negocio } : {}),
       storageState: statePath,
     },
   ],
 };
 const report = await run(configuration, results, chromium);
 assert(report.ok, "At least one scenario failed");
-assert.equal(report.samples.length, 2 * 3 * 2 * 2 * repeats);
+assert.equal(
+  report.samples.length,
+  comparison ? 2 * 2 * 1 * 2 * 2 * repeats : 2 * 3 * 2 * 2 * repeats,
+);
 console.log("All synthetic web scenarios rendered:", report.samples.length);

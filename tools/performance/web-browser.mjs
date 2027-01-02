@@ -164,16 +164,122 @@ export async function navigation(page, cdp, scenario, dir, label, capture) {
   }
 }
 
+/** Read-only frontend search, same fixed result and excluded item in both revisions. */
+export async function compareInteraction(
+  page,
+  scenario,
+  mode,
+  reducedMotion,
+  output,
+  label,
+  capture,
+) {
+  const x = scenario.interaction;
+  const expectedReduced = reducedMotion === "reduce";
+  if (
+    (await page.evaluate(() => matchMedia("(prefers-reduced-motion: reduce)").matches)) !==
+    expectedReduced
+  ) {
+    throw new ProfileFailure("reduced-motion");
+  }
+  let consentState = "not-applicable";
+  if (x.consent === "reject") {
+    const reject = page.getByText("Rechazar", { exact: true }).filter({ visible: true }).first();
+    try {
+      if (mode === "cold-context") {
+        await reject.waitFor({ state: "visible", timeout: 10000 });
+        await reject.click({ timeout: 10000 });
+        await reject.waitFor({ state: "hidden", timeout: 10000 });
+      } else if (await reject.isVisible()) {
+        throw new Error("Consent not retained");
+      }
+    } catch {
+      throw new ProfileFailure("consent");
+    }
+    consentState = "rejected";
+  }
+  const search = page
+    .getByPlaceholder(x.placeholder, { exact: true })
+    .filter({ visible: true })
+    .first();
+  const target = page.getByText(x.target, { exact: true }).filter({ visible: true }).first();
+  const exclude = page.getByText(x.exclude, { exact: true }).filter({ visible: true }).first();
+  try {
+    await search.waitFor({ state: "visible", timeout: 10000 });
+    await target.waitFor({ state: "visible", timeout: 10000 });
+    await exclude.waitFor({ state: "visible", timeout: 10000 });
+  } catch {
+    throw new ProfileFailure("interaction-precondition");
+  }
+  if (capture) await page.screenshot({ path: join(output, label + "-consented.png") });
+  const started = performance.now();
+  try {
+    await search.fill(x.query, { timeout: 10000 });
+    const deadline = Date.now() + 30000;
+    while (Date.now() < deadline) {
+      if ((await target.isVisible()) && !(await exclude.isVisible())) {
+        await new Promise((resolve) => setTimeout(resolve, 100));
+        if ((await target.isVisible()) && !(await exclude.isVisible())) {
+          const searchResultMs = performance.now() - started;
+          const expected = new URL(scenario.path, scenario.origin);
+          const final = new URL(page.url());
+          if (final.origin !== expected.origin || final.pathname !== expected.pathname)
+            throw new ProfileFailure("interaction-route");
+          const postSearchOverflowPx = await page.evaluate(() =>
+            Math.max(0, document.documentElement.scrollWidth - innerWidth),
+          );
+          if (postSearchOverflowPx !== 0) throw new ProfileFailure("interaction-overflow");
+          if (capture) await page.screenshot({ path: join(output, label + "-search.png") });
+          return {
+            searchResultMs,
+            interactionVerified: true,
+            interactionPathVerified: true,
+            postSearchOverflowPx,
+            reducedMotionVerified: true,
+            consentState,
+          };
+        }
+      }
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    }
+  } catch (error) {
+    if (error instanceof ProfileFailure) throw error;
+    throw new ProfileFailure("interaction-search");
+  }
+  throw new ProfileFailure("interaction-search");
+}
+
 export async function run(config, output, chromium) {
   const origins = validateConfig(config);
+  const ab = config.comparison ? await import("./web-ab-compare.mjs") : null;
+  ab?.validateComparison(config);
+  const chosenProfiles = ab
+    ? profiles.filter((profile) => ab.AB_WIDTHS.includes(profile.width))
+    : profiles;
+  const colorSchemes = ab ? ["light"] : ["light", "dark"];
+  const motionModes = ab ? ab.AB_MOTION : ["no-preference"];
   await mkdir(output, { recursive: true });
   const browser = await chromium.launch({
     headless: true,
     ...(process.env.AG_CHROMIUM_PATH ? { executablePath: process.env.AG_CHROMIUM_PATH } : {}),
   });
   const report = {
-    schema: 1,
+    schema: ab ? 2 : 1,
     sha: config.sha,
+    ...(ab
+      ? {
+          comparison: config.comparison,
+          pacing: "3s between authenticated contexts, outside timings; preserve gateway limits",
+          scenarios: config.scenarios.map(({ id, app, origin, path, readyText, interaction }) => ({
+            id,
+            app,
+            origin,
+            path,
+            readyText,
+            interaction,
+          })),
+        }
+      : {}),
     fixtureRevision: config.fixtureRevision,
     synthetic: true,
     browser: browser.version(),
@@ -200,98 +306,121 @@ export async function run(config, output, chromium) {
   };
   try {
     for (const scenario of config.scenarios) {
-      for (const profile of profiles) {
-        for (const colorScheme of ["light", "dark"]) {
-          for (let attempt = 0; attempt < config.repeats; attempt++) {
-            const label = [scenario.id, profile.width, colorScheme, attempt + 1].join("-");
-            const context = await browser.newContext({
-              viewport: { width: profile.width, height: profile.height },
-              hasTouch: profile.touch,
-              deviceScaleFactor: 1,
-              colorScheme,
-              reducedMotion: "no-preference",
-              serviceWorkers: "block",
-              ...(scenario.storageState ? { storageState: scenario.storageState } : {}),
-            });
-            const blocked = [];
-            let pageErrors = 0;
-            let mode = null;
-            try {
-              await context.route("**/*", async (route) => {
-                const url = new URL(route.request().url());
-                if (
-                  await fulfillSyntheticReleaseMetadata(
-                    route,
-                    scenario.app === "negocio" && config.syntheticReleaseMetadata === true,
-                  )
-                ) {
-                  report.releaseMetadataFixture.hits++;
-                  return;
-                }
-                if (origins.has(url.origin) || ["data:", "blob:"].includes(url.protocol)) {
-                  await route.continue();
-                } else {
-                  recordBlocked(blocked, url.href, "http", mode ?? "profile-setup");
-                  await route.abort();
-                }
+      for (const profile of chosenProfiles) {
+        for (const colorScheme of colorSchemes) {
+          for (const reducedMotion of motionModes) {
+            for (let attempt = 0; attempt < config.repeats; attempt++) {
+              const label = [
+                scenario.id,
+                profile.width,
+                colorScheme,
+                ...(ab ? [reducedMotion] : []),
+                attempt + 1,
+              ].join("-");
+              const context = await browser.newContext({
+                viewport: { width: profile.width, height: profile.height },
+                hasTouch: profile.touch,
+                deviceScaleFactor: 1,
+                colorScheme,
+                reducedMotion,
+                serviceWorkers: "block",
+                ...(scenario.storageState ? { storageState: scenario.storageState } : {}),
               });
-              if (typeof context.routeWebSocket === "function") {
-                await context.routeWebSocket("**/*", (route) => {
-                  const url = new URL(route.url());
-                  recordBlocked(blocked, url.href, "websocket", mode ?? "profile-setup");
-                  route.close();
+              const blocked = [];
+              let pageErrors = 0;
+              let mode = null;
+              try {
+                await context.route("**/*", async (route) => {
+                  const url = new URL(route.request().url());
+                  if (
+                    await fulfillSyntheticReleaseMetadata(
+                      route,
+                      scenario.app === "negocio" && config.syntheticReleaseMetadata === true,
+                    )
+                  ) {
+                    report.releaseMetadataFixture.hits++;
+                    return;
+                  }
+                  if (origins.has(url.origin) || ["data:", "blob:"].includes(url.protocol)) {
+                    await route.continue();
+                  } else {
+                    recordBlocked(blocked, url.href, "http", mode ?? "profile-setup");
+                    await route.abort();
+                  }
                 });
-              }
-              await context.addInitScript(() => {
-                try {
-                  new PerformanceObserver((list) => {
-                    for (const entry of list.getEntries())
-                      globalThis.__agestylesLcp = entry.startTime;
-                  }).observe({
-                    type: "largest-contentful-paint",
-                    buffered: true,
+                if (typeof context.routeWebSocket === "function") {
+                  await context.routeWebSocket("**/*", (route) => {
+                    const url = new URL(route.url());
+                    recordBlocked(blocked, url.href, "websocket", mode ?? "profile-setup");
+                    route.close();
                   });
-                } catch {
-                  /* unsupported browser: report null */
                 }
-              });
-              const page = await context.newPage();
-              page.on("pageerror", () => pageErrors++);
-              const cdp = await context.newCDPSession(page);
-              await cdp.send("Network.enable");
-              await cdp.send("Performance.enable");
-              for (const currentMode of ["cold-context", "warm-context"]) {
-                mode = currentMode;
-                const sample = await navigation(
-                  page,
-                  cdp,
-                  scenario,
-                  output,
-                  label + "-" + mode,
-                  attempt === 0,
-                );
-                report.samples.push({
-                  scenario: scenario.id,
-                  app: scenario.app,
-                  viewport: profile.width,
-                  colorScheme,
-                  mode,
-                  attempt: attempt + 1,
-                  ...sample,
+                await context.addInitScript(() => {
+                  try {
+                    new PerformanceObserver((list) => {
+                      for (const entry of list.getEntries())
+                        globalThis.__agestylesLcp = entry.startTime;
+                    }).observe({
+                      type: "largest-contentful-paint",
+                      buffered: true,
+                    });
+                  } catch {
+                    /* unsupported browser: report null */
+                  }
                 });
+                const page = await context.newPage();
+                page.on("pageerror", () => pageErrors++);
+                const cdp = await context.newCDPSession(page);
+                await cdp.send("Network.enable");
+                await cdp.send("Performance.enable");
+                for (const currentMode of ["cold-context", "warm-context"]) {
+                  mode = currentMode;
+                  const sample = await navigation(
+                    page,
+                    cdp,
+                    scenario,
+                    output,
+                    label + "-" + mode,
+                    attempt === 0,
+                  );
+                  report.samples.push({
+                    scenario: scenario.id,
+                    app: scenario.app,
+                    viewport: profile.width,
+                    colorScheme,
+                    mode,
+                    attempt: attempt + 1,
+                    reducedMotion,
+                    ...sample,
+                    ...(ab
+                      ? await compareInteraction(
+                          page,
+                          scenario,
+                          mode,
+                          reducedMotion,
+                          output,
+                          label + "-" + mode,
+                          attempt === 0,
+                        )
+                      : {}),
+                  });
+                }
+                if (blocked.length) throw new ProfileFailure("egress");
+                if (pageErrors) throw new ProfileFailure("page-error");
+              } catch (error) {
+                report.errors.push({
+                  label,
+                  mode,
+                  ...profileFailureDiagnostic(error),
+                  blocked,
+                  pageErrorCount: pageErrors,
+                });
+              } finally {
+                await context.close();
               }
-              if (blocked.length) throw new ProfileFailure("egress");
-              if (pageErrors) throw new ProfileFailure("page-error");
-            } catch (error) {
-              report.errors.push({
-                label,
-                mode,
-                ...profileFailureDiagnostic(error),
-                blocked,
-                pageErrorCount: pageErrors,
-              });
-            } finally {
-              await context.close();
+              // Pace repeated authenticated reads rather than relax the existing per-session limit.
+              if (ab && scenario.app === "negocio")
+                await new Promise((resolve) => setTimeout(resolve, 3000));
             }
           }
         }
@@ -302,14 +431,28 @@ export async function run(config, output, chromium) {
     report.finishedAt = new Date().toISOString();
     report.summary = [];
     const groups = Map.groupBy(report.samples, (row) =>
-      [row.scenario, row.viewport, row.colorScheme, row.mode].join("/"),
+      [
+        row.scenario,
+        row.viewport,
+        row.colorScheme,
+        ...(ab ? [row.reducedMotion] : []),
+        row.mode,
+      ].join("/"),
     );
+    const summarizeForReport = (values) => {
+      const out = summarize(values);
+      if (ab && out && out.count < 20) out.p95 = null;
+      return out;
+    };
     for (const [group, rows] of groups) {
       report.summary.push({
         group,
-        readyMs: summarize(rows.map((row) => row.readyMs)),
-        transferredBytesToReady: summarize(rows.map((row) => row.transferredBytesToReady)),
-        heapBytes: summarize(rows.map((row) => row.heapBytes)),
+        readyMs: summarizeForReport(rows.map((row) => row.readyMs)),
+        transferredBytesToReady: summarizeForReport(rows.map((row) => row.transferredBytesToReady)),
+        heapBytes: summarizeForReport(rows.map((row) => row.heapBytes)),
+        ...(ab
+          ? { searchResultMs: summarizeForReport(rows.map((row) => row.searchResultMs)) }
+          : {}),
       });
     }
     report.ok = report.errors.length === 0;
