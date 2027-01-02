@@ -24,6 +24,7 @@ const comparison =
         candidateSha: process.env.AG339_CANDIDATE_SHA,
         apiSha: process.env.AG339_CANDIDATE_SHA,
         variant: process.env.AG339_VARIANT,
+        scope: process.env.AG339_SCOPE || "both",
       }
     : null;
 const comparisonInteractions = {
@@ -53,10 +54,13 @@ assert(
 );
 if (comparison) {
   assert(comparison.variant === "baseline" || comparison.variant === "candidate");
+  assert(["both", "tienda", "negocio"].includes(comparison.scope));
   assert(
     sha === (comparison.variant === "baseline" ? comparison.baselineSha : comparison.candidateSha),
   );
 }
+const includeBuyer = !comparison || comparison.scope !== "negocio";
+const includeSeller = !comparison || comparison.scope !== "tienda";
 const require = createRequire(import.meta.url);
 const { chromium } = require(process.env.AG_PLAYWRIGHT_MODULE);
 const tienda = "http://127.0.0.1:18083";
@@ -218,95 +222,103 @@ async function saveDiagnostic(ok, error = null) {
 }
 
 try {
-  const buyerContext = await browser.newContext({
-    viewport: { width: 360, height: 800 },
-    colorScheme: "light",
-    serviceWorkers: "block",
-  });
-  try {
-    const blocked = await restrict(buyerContext);
-    const page = await buyerContext.newPage();
-    await step("buyer-home", async () => {
-      const response = await page.goto(tienda, {
-        waitUntil: "domcontentloaded",
-      });
-      assert(response?.ok());
-      buyerTitle = await titleVisible(
-        page,
-        comparison ? comparisonInteractions.tienda.target : undefined,
-      );
-      assert.equal(new URL(page.url()).pathname, "/");
-      assert.equal(blocked.length, 0, "Buyer requested external origins");
+  if (includeBuyer) {
+    const buyerContext = await browser.newContext({
+      viewport: { width: 360, height: 800 },
+      colorScheme: "light",
+      serviceWorkers: "block",
     });
-  } finally {
-    await buyerContext.close();
+    try {
+      const blocked = await restrict(buyerContext);
+      const page = await buyerContext.newPage();
+      await step("buyer-home", async () => {
+        const response = await page.goto(tienda, {
+          waitUntil: "domcontentloaded",
+        });
+        assert(response?.ok());
+        buyerTitle = await titleVisible(
+          page,
+          comparison ? comparisonInteractions.tienda.target : undefined,
+        );
+        assert.equal(new URL(page.url()).pathname, "/");
+        assert.equal(blocked.length, 0, "Buyer requested external origins");
+      });
+    } finally {
+      await buyerContext.close();
+    }
   }
-
-  const businessContext = await browser.newContext({
-    viewport: { width: 360, height: 800 },
-    colorScheme: "light",
-    serviceWorkers: "block",
-  });
-  try {
-    const blocked = await restrict(businessContext, metadataFixtureHits);
-    sellerBlocked = blocked;
-    const page = await businessContext.newPage();
-    page.on("response", (response) => {
-      recordResponse(response.url(), response.request().method(), response.status());
+  if (includeSeller) {
+    const businessContext = await browser.newContext({
+      viewport: { width: 360, height: 800 },
+      colorScheme: "light",
+      serviceWorkers: "block",
     });
-    page.on("requestfailed", (request) => recordResponse(request.url(), request.method(), null));
-
-    await step("seller-entry-route", async () => {
-      // AG-202 gives login its own path: / also resolves the first tab.
-      const response = await page.goto(negocio + "/entrada", {
-        waitUntil: "domcontentloaded",
+    try {
+      const blocked = await restrict(businessContext, metadataFixtureHits);
+      sellerBlocked = blocked;
+      const page = await businessContext.newPage();
+      page.on("response", (response) => {
+        recordResponse(response.url(), response.request().method(), response.status());
       });
-      assert(response?.ok());
-      const actual = new URL(page.url());
-      loginPath =
-        actual.origin === negocio && ["/entrada", "/"].includes(actual.pathname)
-          ? actual.pathname
-          : "unexpected";
-      assert.equal(loginPath, "/entrada", "Unexpected entry route");
-    });
+      page.on("requestfailed", (request) => recordResponse(request.url(), request.method(), null));
 
-    const email = page
-      .getByLabel("Correo del equipo", { exact: true })
-      .filter({ visible: true })
-      .first();
-    const secret = page.getByLabel("Contraseña", { exact: true }).filter({ visible: true }).first();
-    const submit = page
-      .getByRole("button", { name: "Continuar", exact: true })
-      .filter({ visible: true })
-      .first();
-    await step("seller-email-visible", () => email.waitFor({ state: "visible", timeout: 15000 }));
-    await step("seller-password-visible", () =>
-      secret.waitFor({ state: "visible", timeout: 15000 }),
-    );
-    await step("seller-submit-visible", () => submit.waitFor({ state: "visible", timeout: 15000 }));
-    // Capture only the clean, logged-out screen before filling either field. No trace during login.
-    await step("seller-entry-before-credentials", () =>
-      page.screenshot({
-        path: join(results, "seller-entry-before-credentials.png"),
-      }),
-    );
-    await step("seller-fill-email", () => email.fill("seller@mercur.dev"));
-    await step("seller-fill-password", () => secret.fill(password));
-    await step("seller-submit", () => submit.click({ timeout: 15000 }));
-    sellerMode = await step("seller-membership-and-dashboard", () => waitForSeller(page));
-    sellerTitle = await checkSellerProducts({
-      page,
-      expectedOrigin: negocio,
-      titleVisible: (page) =>
-        titleVisible(page, comparison ? comparisonInteractions.negocio.target : undefined),
-      step,
-      blocked,
-      evidence: sellerProductEvidence,
-      capture: () => page.screenshot({ path: join(results, "seller-products-ready.png") }),
-    });
-    await step("seller-session-state", () => businessContext.storageState({ path: statePath }));
-  } finally {
-    await businessContext.close();
+      await step("seller-entry-route", async () => {
+        // AG-202 gives login its own path: / also resolves the first tab.
+        const response = await page.goto(negocio + "/entrada", {
+          waitUntil: "domcontentloaded",
+        });
+        assert(response?.ok());
+        const actual = new URL(page.url());
+        loginPath =
+          actual.origin === negocio && ["/entrada", "/"].includes(actual.pathname)
+            ? actual.pathname
+            : "unexpected";
+        assert.equal(loginPath, "/entrada", "Unexpected entry route");
+      });
+
+      const email = page
+        .getByLabel("Correo del equipo", { exact: true })
+        .filter({ visible: true })
+        .first();
+      const secret = page
+        .getByLabel("Contraseña", { exact: true })
+        .filter({ visible: true })
+        .first();
+      const submit = page
+        .getByRole("button", { name: "Continuar", exact: true })
+        .filter({ visible: true })
+        .first();
+      await step("seller-email-visible", () => email.waitFor({ state: "visible", timeout: 15000 }));
+      await step("seller-password-visible", () =>
+        secret.waitFor({ state: "visible", timeout: 15000 }),
+      );
+      await step("seller-submit-visible", () =>
+        submit.waitFor({ state: "visible", timeout: 15000 }),
+      );
+      // Capture only the clean, logged-out screen before filling either field. No trace during login.
+      await step("seller-entry-before-credentials", () =>
+        page.screenshot({
+          path: join(results, "seller-entry-before-credentials.png"),
+        }),
+      );
+      await step("seller-fill-email", () => email.fill("seller@mercur.dev"));
+      await step("seller-fill-password", () => secret.fill(password));
+      await step("seller-submit", () => submit.click({ timeout: 15000 }));
+      sellerMode = await step("seller-membership-and-dashboard", () => waitForSeller(page));
+      sellerTitle = await checkSellerProducts({
+        page,
+        expectedOrigin: negocio,
+        titleVisible: (page) =>
+          titleVisible(page, comparison ? comparisonInteractions.negocio.target : undefined),
+        step,
+        blocked,
+        evidence: sellerProductEvidence,
+        capture: () => page.screenshot({ path: join(results, "seller-products-ready.png") }),
+      });
+      await step("seller-session-state", () => businessContext.storageState({ path: statePath }));
+    } finally {
+      await businessContext.close();
+    }
   }
   await saveDiagnostic(true);
 } catch (error) {
@@ -342,12 +354,12 @@ const configuration = {
       ...(comparison ? { interaction: comparisonInteractions.negocio } : {}),
       storageState: statePath,
     },
-  ],
+  ].filter((s) => (s.app === "tienda" ? includeBuyer : includeSeller)),
 };
 const report = await run(configuration, results, chromium);
 assert(report.ok, "At least one scenario failed");
 assert.equal(
   report.samples.length,
-  comparison ? 2 * 2 * 1 * 2 * 2 * repeats : 2 * 3 * 2 * 2 * repeats,
+  comparison ? configuration.scenarios.length * 2 * 1 * 2 * 2 * repeats : 2 * 3 * 2 * 2 * repeats,
 );
 console.log("All synthetic web scenarios rendered:", report.samples.length);

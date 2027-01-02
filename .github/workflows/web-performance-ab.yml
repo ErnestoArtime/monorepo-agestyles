@@ -13,6 +13,12 @@ on:
         description: "Full verified candidate commit SHA (API used by both clients)"
         required: true
         type: string
+      scope:
+        description: "Compare only the selected frontend; both is optional"
+        required: true
+        type: choice
+        default: "negocio"
+        options: ["negocio", "tienda", "both"]
       repeats:
         description: "Repetitions per app, viewport, motion and context"
         required: true
@@ -76,6 +82,7 @@ jobs:
           BASELINE_INPUT: ${{ inputs.baseline }}
           CANDIDATE_INPUT: ${{ inputs.candidate }}
           REPEATS_INPUT: ${{ inputs.repeats }}
+          SCOPE_INPUT: ${{ inputs.scope }}
         run: |
           set -euo pipefail
           WORK="$RUNNER_TEMP/ag339"
@@ -84,6 +91,7 @@ jobs:
           [[ "$BASELINE_INPUT" =~ ^[a-f0-9]{40}$ && "$CANDIDATE_INPUT" =~ ^[a-f0-9]{40}$ ]]
           [[ "$BASELINE_INPUT" != "$CANDIDATE_INPUT" ]]
           [[ "$REPEATS_INPUT" = 10 || "$REPEATS_INPUT" = 20 ]]
+          [[ "$SCOPE_INPUT" = negocio || "$SCOPE_INPUT" = tienda || "$SCOPE_INPUT" = both ]]
           git cat-file -e "$BASELINE_INPUT^{commit}"
           git cat-file -e "$CANDIDATE_INPUT^{commit}"
           git merge-base --is-ancestor "$BASELINE_INPUT" "$CANDIDATE_INPUT"
@@ -99,12 +107,12 @@ jobs:
           for variant in baseline candidate; do
             (cd "$WORK/sources/$variant" && pnpm install --frozen-lockfile)
           done
-          python3 - "$WORK" "$BASELINE_INPUT" "$CANDIDATE_INPUT" <<'PY'
+          python3 - "$WORK" "$BASELINE_INPUT" "$CANDIDATE_INPUT" "$SCOPE_INPUT" <<'PY'
           import hashlib, json, pathlib, sys
-          work, baseline, candidate=sys.argv[1:]
+          work, baseline, candidate, scope=sys.argv[1:]
           root=pathlib.Path(work)
           paths=["apps/commerce-api/src/scripts/seed.ts","apps/buyer-app/nginx.conf","apps/business-app/nginx.conf","pnpm-lock.yaml",".node-version"]
-          evidence={"synthetic":True,"baselineSha":baseline,"candidateSha":candidate,"apiSha":candidate,"revisionFiles":{}}
+          evidence={"synthetic":True,"baselineSha":baseline,"candidateSha":candidate,"apiSha":candidate,"scope":scope,"revisionFiles":{}}
           for variant in ["baseline","candidate"]:
               evidence["revisionFiles"][variant]={p:hashlib.sha256((root/"sources"/variant/p).read_bytes()).hexdigest() for p in paths}
           (root/"results"/"revisions.json").write_text(json.dumps(evidence, indent=2)+"\n")
@@ -113,6 +121,7 @@ jobs:
             echo "AG339_BASELINE_SHA=$BASELINE_INPUT"
             echo "AG339_CANDIDATE_SHA=$CANDIDATE_INPUT"
             echo "AG339_REPEATS=$REPEATS_INPUT"
+            echo "AG339_SCOPE=$SCOPE_INPUT"
           } >> "$GITHUB_ENV"
           umask 077
           jwt="$(openssl rand -hex 32)"
@@ -261,28 +270,33 @@ jobs:
           for variant in baseline candidate; do
             (
             cd "$AG315_WORK/sources/$variant"
-            umask 077
-            printf 'BUYER_WEB_MEDUSA_URL=http://127.0.0.1:19182\nBUYER_WEB_MEDUSA_PUBLISHABLE_API_KEY=%s\nEXPO_PUBLIC_BUYER_CHAT_ENABLED=false\n' \
-              "$EXPO_PUBLIC_MEDUSA_PUBLISHABLE_API_KEY" > .env.buyer-web
-            umask 022
-            corepack pnpm lab:web:build:public
-            BUSINESS_WEB_MEDUSA_URL=http://127.0.0.1:19183/negocio \
-              BUSINESS_WEB_BUYER_MEDUSA_URL=http://127.0.0.1:19182 \
-              EXPO_PUBLIC_ADMIN_MEDUSA_URL=http://127.0.0.1:19188/admin-app \
-              EXPO_PUBLIC_STORE_WEB_URL=http://127.0.0.1:18083 \
-              EXPO_PUBLIC_BUYER_CHAT_ENABLED=false \
-              node tools/scripts/build-business-web.mjs
+            if [[ "$AG339_SCOPE" != negocio ]]; then
+              umask 077
+              printf 'BUYER_WEB_MEDUSA_URL=http://127.0.0.1:19182\nBUYER_WEB_MEDUSA_PUBLISHABLE_API_KEY=%s\nEXPO_PUBLIC_BUYER_CHAT_ENABLED=false\n' \
+                "$EXPO_PUBLIC_MEDUSA_PUBLISHABLE_API_KEY" > .env.buyer-web
+              umask 022
+              corepack pnpm lab:web:build:public
+            fi
+            if [[ "$AG339_SCOPE" != tienda ]]; then
+              BUSINESS_WEB_MEDUSA_URL=http://127.0.0.1:19183/negocio \
+                BUSINESS_WEB_BUYER_MEDUSA_URL=http://127.0.0.1:19182 \
+                EXPO_PUBLIC_ADMIN_MEDUSA_URL=http://127.0.0.1:19188/admin-app \
+                EXPO_PUBLIC_STORE_WEB_URL=http://127.0.0.1:18083 \
+                EXPO_PUBLIC_BUYER_CHAT_ENABLED=false \
+                node tools/scripts/build-business-web.mjs
+            fi
             )
           done
           docker pull nginx:alpine
           nginx_image="$(docker image inspect --format '{{index .RepoDigests 0}}' nginx:alpine)"
           echo "$nginx_image" > "$AG315_WORK/results/nginx-image.txt"
           echo "AG339_NGINX_IMAGE=$nginx_image" >> "$GITHUB_ENV"
-          python3 - "$AG315_WORK" <<'PY'
+          python3 - "$AG315_WORK" "$AG339_SCOPE" <<'PY'
           import json, pathlib, sys
           root=pathlib.Path(sys.argv[1]); rows=[]
+          apps={"tienda":["buyer-app"],"negocio":["business-app"],"both":["buyer-app","business-app"]}[sys.argv[2]]
           for variant in ["baseline","candidate"]:
-              for app in ["buyer-app","business-app"]:
+              for app in apps:
                   dist=root/"sources"/variant/"apps"/app/"dist"
                   files=[p for p in dist.rglob("*") if p.is_file()]
                   if not files: raise RuntimeError("Missing export")
@@ -317,13 +331,23 @@ jobs:
             source="$AG315_WORK/sources/$variant"
             [[ "$variant" = baseline ]] && revision="$AG339_BASELINE_SHA" || revision="$AG339_CANDIDATE_SHA"
             session="$AG315_BROWSER_ROOT/$variant"
-            docker run -d --name ag315-tienda -p 127.0.0.1:18083:80 \
-              -v "$source/apps/buyer-app/dist:/usr/share/nginx/html:ro" \
-              -v "$source/apps/buyer-app/nginx.conf:/etc/nginx/conf.d/default.conf:ro" "$AG339_NGINX_IMAGE"
-            docker run -d --name ag315-negocio -p 127.0.0.1:18085:80 \
-              -v "$source/apps/business-app/dist:/usr/share/nginx/html:ro" \
-              -v "$source/apps/business-app/nginx.conf:/etc/nginx/conf.d/default.conf:ro" "$AG339_NGINX_IMAGE"
-            for port in 18083 18085; do
+            ports=()
+            containers=()
+            if [[ "$AG339_SCOPE" != negocio ]]; then
+              docker run -d --name ag315-tienda -p 127.0.0.1:18083:80 \
+                -v "$source/apps/buyer-app/dist:/usr/share/nginx/html:ro" \
+                -v "$source/apps/buyer-app/nginx.conf:/etc/nginx/conf.d/default.conf:ro" "$AG339_NGINX_IMAGE"
+              ports+=(18083)
+              containers+=(ag315-tienda)
+            fi
+            if [[ "$AG339_SCOPE" != tienda ]]; then
+              docker run -d --name ag315-negocio -p 127.0.0.1:18085:80 \
+                -v "$source/apps/business-app/dist:/usr/share/nginx/html:ro" \
+                -v "$source/apps/business-app/nginx.conf:/etc/nginx/conf.d/default.conf:ro" "$AG339_NGINX_IMAGE"
+              ports+=(18085)
+              containers+=(ag315-negocio)
+            fi
+            for port in "${ports[@]}"; do
               for i in $(seq 1 20); do
                 if curl -fsS "http://127.0.0.1:$port/healthz"; then break; fi
                 sleep 1
@@ -339,11 +363,12 @@ jobs:
                 EXPO_PUBLIC_MEDUSA_PUBLISHABLE_API_KEY="$EXPO_PUBLIC_MEDUSA_PUBLISHABLE_API_KEY" \
                 GITHUB_SHA="$revision" AG339_COMPARE=true AG339_VARIANT="$variant" \
                 AG339_BASELINE_SHA="$AG339_BASELINE_SHA" AG339_CANDIDATE_SHA="$AG339_CANDIDATE_SHA" \
+                AG339_SCOPE="$AG339_SCOPE" \
                 AG_PLAYWRIGHT_MODULE="$AG315_BROWSER_ROOT/pw/node_modules/playwright" \
                 PLAYWRIGHT_BROWSERS_PATH="$AG315_BROWSER_ROOT/pw-browsers" \
                 "$(command -v node)" "$session/web-pilot-session.mjs"
             )
-            docker rm -f ag315-tienda ag315-negocio
+            docker rm -f "${containers[@]}"
           done
       - name: Collect sanitized evidence only
         if: always()

@@ -164,6 +164,68 @@ export async function navigation(page, cdp, scenario, dir, label, capture) {
   }
 }
 
+/** Observe only the fixed synthetic catalog endpoint. Never persist raw URLs, IDs or response bodies. */
+function observeCatalogSearch(page, scenario) {
+  const evidence = { catalogRequests: 0, matchingRequests: 0, matchingResponses: [] };
+  const responses = [];
+  const classify = (raw) => {
+    try {
+      const url = new URL(raw);
+      if (url.origin !== "http://127.0.0.1:19182" || url.pathname !== "/store/agestyles/catalog")
+        return null;
+      return url.searchParams.get("q") === scenario.interaction.query;
+    } catch {
+      return null;
+    }
+  };
+  const onRequest = (request) => {
+    const matched = classify(request.url());
+    if (matched !== null) evidence.catalogRequests++;
+    if (matched === true) evidence.matchingRequests++;
+  };
+  const onResponse = (response) => {
+    if (classify(response.url()) === true && responses.length < 10) responses.push(response);
+  };
+  if (scenario.app === "tienda") {
+    page.on("request", onRequest);
+    page.on("response", onResponse);
+  }
+  return {
+    detach() {
+      if (scenario.app === "tienda") {
+        page.off("request", onRequest);
+        page.off("response", onResponse);
+      }
+    },
+    async diagnostic() {
+      for (const response of responses) {
+        const status = response.status();
+        const row = { status: Number.isInteger(status) ? status : null, bodyRead: false };
+        if (response.ok()) {
+          try {
+            // Read bounded synthetic response only after failure, outside all measurement timing.
+            const data = await Promise.race([
+              response.json(),
+              new Promise((resolve) => setTimeout(() => resolve(null), 500)),
+            ]);
+            const products = data?.products;
+            if (Array.isArray(products) && products.length <= 100) {
+              row.bodyRead = true;
+              row.productCount = products.length;
+              row.targetPresent = products.some((p) => p?.title === scenario.interaction.target);
+              row.excludedPresent = products.some((p) => p?.title === scenario.interaction.exclude);
+            }
+          } catch {
+            /* No raw response/error retained. */
+          }
+        }
+        evidence.matchingResponses.push(row);
+      }
+      return evidence;
+    },
+  };
+}
+
 /** Read-only frontend search, same fixed result and excluded item in both revisions. */
 export async function compareInteraction(
   page,
@@ -173,6 +235,7 @@ export async function compareInteraction(
   output,
   label,
   capture,
+  timeoutMs = 30000,
 ) {
   const x = scenario.interaction;
   const expectedReduced = reducedMotion === "reduce";
@@ -212,10 +275,19 @@ export async function compareInteraction(
     throw new ProfileFailure("interaction-precondition");
   }
   if (capture) await page.screenshot({ path: join(output, label + "-consented.png") });
+  const observer = observeCatalogSearch(page, scenario);
+  let inputAfterFillMatches = null;
   const started = performance.now();
   try {
     await search.fill(x.query, { timeout: 10000 });
-    const deadline = Date.now() + 30000;
+    if (scenario.app === "tienda") {
+      try {
+        inputAfterFillMatches = (await search.inputValue({ timeout: 1000 })) === x.query;
+      } catch {
+        /* Unknown, retain null. */
+      }
+    }
+    const deadline = Date.now() + timeoutMs;
     while (Date.now() < deadline) {
       if ((await target.isVisible()) && !(await exclude.isVisible())) {
         await new Promise((resolve) => setTimeout(resolve, 100));
@@ -242,11 +314,39 @@ export async function compareInteraction(
       }
       await new Promise((resolve) => setTimeout(resolve, 50));
     }
-  } catch (error) {
-    if (error instanceof ProfileFailure) throw error;
     throw new ProfileFailure("interaction-search");
+  } catch (error) {
+    if (error instanceof ProfileFailure && error.code !== "interaction-search") throw error;
+    const diagnostic = {
+      inputAfterFillMatches,
+      inputAtFailureMatches: null,
+      targetVisible: null,
+      excludedVisible: null,
+      ...(await observer.diagnostic()),
+    };
+    try {
+      diagnostic.inputAtFailureMatches = (await search.inputValue({ timeout: 1000 })) === x.query;
+    } catch {
+      /* unknown */
+    }
+    try {
+      diagnostic.targetVisible = await target.isVisible();
+    } catch {
+      /* unknown */
+    }
+    try {
+      diagnostic.excludedVisible = await exclude.isVisible();
+    } catch {
+      /* unknown */
+    }
+    if (capture)
+      await page
+        .screenshot({ path: join(output, label + "-search-incompatible.png") })
+        .catch(() => undefined);
+    throw new ProfileFailure("interaction-search", diagnostic);
+  } finally {
+    observer.detach();
   }
-  throw new ProfileFailure("interaction-search");
 }
 
 export async function run(config, output, chromium) {
@@ -305,7 +405,7 @@ export async function run(config, output, chromium) {
     errors: [],
   };
   try {
-    for (const scenario of config.scenarios) {
+    matrix: for (const scenario of config.scenarios) {
       for (const profile of chosenProfiles) {
         for (const colorScheme of colorSchemes) {
           for (const reducedMotion of motionModes) {
@@ -415,6 +515,8 @@ export async function run(config, output, chromium) {
                   blocked,
                   pageErrorCount: pageErrors,
                 });
+                // A single incompatible comparison profile invalidates A/B. Preserve diagnostic and stop.
+                if (ab) break matrix;
               } finally {
                 await context.close();
               }

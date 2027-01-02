@@ -68,7 +68,7 @@ function fixture(variant, repeats = 10) {
     synthetic: true,
     sha: variant === "baseline" ? a : b,
     fixtureRevision: "c".repeat(64),
-    comparison: { baselineSha: a, candidateSha: b, apiSha: b, variant },
+    comparison: { baselineSha: a, candidateSha: b, apiSha: b, variant, scope: "both" },
     repeats,
     scenarios,
     browser: "pinned",
@@ -115,4 +115,25 @@ test("comparison refuses mismatches and incomplete or duplicate samples", () => 
     assert.throws(() => compareFrontendReports(fixture("baseline"), candidate));
   }
   assert.throws(() => validateComparison({ ...fixture("baseline"), repeats: 1 }));
+});
+
+test("scoped comparison includes only the chosen app and refuses cross-domain mixtures", () => {
+  const scoped = (variant, scope) => {
+    const r = fixture(variant);
+    r.comparison.scope = scope;
+    r.scenarios = r.scenarios.filter((x) => x.app === scope);
+    r.samples = r.samples.filter((x) => x.app === scope);
+    return r;
+  };
+  const r = compareFrontendReports(scoped("baseline", "negocio"), scoped("candidate", "negocio"));
+  assert.equal(r.groups.length, 8);
+  assert.ok(r.groups.every((x) => x.group.startsWith("negocio")));
+  assert.throws(() =>
+    compareFrontendReports(scoped("baseline", "tienda"), scoped("candidate", "negocio")),
+  );
+  assert.throws(() => {
+    const r = fixture("baseline");
+    r.comparison.scope = "negocio";
+    validateComparison(r);
+  });
 });

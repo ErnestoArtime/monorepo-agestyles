@@ -25,6 +25,7 @@ export function validateComparison(config) {
     ab.baselineSha === ab.candidateSha ||
     ab.apiSha !== ab.candidateSha ||
     !["baseline", "candidate"].includes(ab.variant) ||
+    !["both", "tienda", "negocio"].includes(ab.scope) ||
     config.sha !== (ab.variant === "baseline" ? ab.baselineSha : ab.candidateSha) ||
     !FIXTURE.test(config.fixtureRevision) ||
     !Number.isInteger(config.repeats) ||
@@ -34,10 +35,11 @@ export function validateComparison(config) {
     throw new Error("Invalid frontend comparison identity");
   }
   const scenarios = config.scenarios;
+  const expectedApps = ab.scope === "both" ? ["tienda", "negocio"] : [ab.scope];
   if (
     !Array.isArray(scenarios) ||
-    scenarios.length !== 2 ||
-    new Set(scenarios.map((s) => s.app)).size !== 2 ||
+    scenarios.length !== expectedApps.length ||
+    !expectedApps.every((app) => scenarios.filter((s) => s.app === app).length === 1) ||
     !scenarios.every((s) => {
       const x = s.interaction;
       return (
@@ -148,10 +150,11 @@ export function compareFrontendReports(baseline, candidate) {
       throw new Error("Invalid or failed comparison report");
     }
   }
-  const comparisonIdentity = ({ baselineSha, candidateSha, apiSha }) => ({
+  const comparisonIdentity = ({ baselineSha, candidateSha, apiSha, scope }) => ({
     baselineSha,
     candidateSha,
     apiSha,
+    scope,
   });
   const a = comparisonIdentity(baseline.comparison);
   const b = comparisonIdentity(candidate.comparison);

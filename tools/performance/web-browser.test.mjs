@@ -207,6 +207,8 @@ test("comparison search rejects consent without analytics and requires stable ta
     ...extra,
   });
   const page = {
+    on: () => {},
+    off: () => {},
     evaluate: async (fn) => (fn.toString().includes("matchMedia") ? true : 0),
     url: () => "http://127.0.0.1:18081/",
     getByText: (text) =>
@@ -225,10 +227,12 @@ test("comparison search rejects consent without analytics and requires stable ta
           assert.equal(value, "A");
           filtered = true;
         },
+        inputValue: async () => (filtered ? "A" : ""),
       }),
     screenshot: async () => {},
   };
   const scenario = {
+    app: "tienda",
     origin: "http://127.0.0.1:18081",
     path: "/",
     interaction: {
@@ -262,4 +266,164 @@ test("comparison search rejects consent without analytics and requires stable ta
     compareInteraction(page, scenario, "warm-context", "no-preference", "/tmp", "fake", false),
     (error) => profileFailureDiagnostic(error).code === "reduced-motion",
   );
+});
+
+test("failed Tienda search preserves sanitized q/network/DOM diagnosis and still rejects wrong UI", async () => {
+  const listeners = new Map();
+  let searched = false;
+  const target = "Fixture A",
+    exclude = "Fixture B",
+    query = "A";
+  const locator = (visible, extra = {}) => ({
+    first() {
+      return this;
+    },
+    filter() {
+      return this;
+    },
+    isVisible: async () => visible(),
+    waitFor: async () => {},
+    ...extra,
+  });
+  const url = "http://127.0.0.1:19182/store/agestyles/catalog?q=A&region_id=private-id";
+  const page = {
+    on: (name, fn) => listeners.set(name, fn),
+    off: (name) => listeners.delete(name),
+    evaluate: async () => false,
+    url: () => "http://127.0.0.1:18081/",
+    getByText: () => locator(() => true),
+    getByPlaceholder: () =>
+      locator(() => true, {
+        inputValue: async () => (searched ? query : ""),
+        fill: async () => {
+          searched = true;
+          listeners.get("request")({ url: () => url });
+          listeners.get("response")({
+            url: () => url,
+            status: () => 200,
+            ok: () => true,
+            json: async () => ({ products: [{ id: "private-id", title: target }] }),
+          });
+        },
+      }),
+    screenshot: async () => {},
+  };
+  const scenario = {
+    app: "tienda",
+    origin: "http://127.0.0.1:18081",
+    path: "/",
+    interaction: { placeholder: "Buscar", query, target, exclude, consent: "none" },
+  };
+  await assert.rejects(
+    compareInteraction(page, scenario, "cold-context", "no-preference", "/tmp", "fake", false, 10),
+    (error) => {
+      const d = profileFailureDiagnostic(error);
+      assert.equal(d.code, "interaction-search");
+      assert.deepEqual(d.evidence, {
+        inputAfterFillMatches: true,
+        inputAtFailureMatches: true,
+        targetVisible: true,
+        excludedVisible: true,
+        catalogRequests: 1,
+        matchingRequests: 1,
+        matchingResponses: [
+          {
+            status: 200,
+            bodyRead: true,
+            productCount: 1,
+            targetPresent: true,
+            excludedPresent: false,
+          },
+        ],
+      });
+      assert.doesNotMatch(JSON.stringify(d), /private-id|http:|Fixture A|Fixture B/);
+      return true;
+    },
+  );
+  assert.equal(listeners.size, 0);
+});
+
+test("A/B incompatibility stops first profile and cannot create a falsely complete report", async () => {
+  const output = await mkdtemp(join(tmpdir(), "ag349-fail-fast-"));
+  let contexts = 0;
+  const page = {
+    goto: async () => ({ ok: () => true, status: () => 200 }),
+    getByText: (text) => ({
+      first() {
+        return this;
+      },
+      filter() {
+        return this;
+      },
+      waitFor: async () => {
+        if (text === "Rechazar") throw new Error("private raw error");
+      },
+    }),
+    evaluate: async (fn) =>
+      fn.toString().includes("matchMedia") ? false : { viewportOverflowPx: 0 },
+    url: () => "http://127.0.0.1:18081/",
+    on: () => {},
+    off: () => {},
+    screenshot: async () => {},
+  };
+  const chromium = {
+    launch: async () => ({
+      version: () => "fake",
+      close: async () => {},
+      newContext: async () => {
+        contexts++;
+        return {
+          route: async () => {},
+          routeWebSocket: async () => {},
+          addInitScript: async () => {},
+          newPage: async () => page,
+          newCDPSession: async () => ({
+            on: () => {},
+            off: () => {},
+            send: async () => ({ metrics: [] }),
+          }),
+          close: async () => {},
+        };
+      },
+    }),
+  };
+  try {
+    const a = "a".repeat(40),
+      b = "b".repeat(40);
+    const config = {
+      ...fixture,
+      sha: a,
+      fixtureRevision: "c".repeat(64),
+      repeats: 10,
+      comparison: {
+        baselineSha: a,
+        candidateSha: b,
+        apiSha: b,
+        variant: "baseline",
+        scope: "tienda",
+      },
+      scenarios: [
+        {
+          ...fixture.scenarios[0],
+          readyText: "Fixture A",
+          interaction: {
+            placeholder: "Buscar",
+            query: "A",
+            target: "Fixture A",
+            exclude: "Fixture B",
+            consent: "reject",
+          },
+        },
+      ],
+    };
+    const report = await run(config, output, chromium);
+    assert.equal(report.ok, false);
+    assert.equal(contexts, 1);
+    assert.equal(report.samples.length, 0);
+    assert.equal(report.errors.length, 1);
+    assert.equal(report.errors[0].code, "consent");
+    assert.doesNotMatch(JSON.stringify(report), /private raw error/);
+  } finally {
+    await rm(output, { recursive: true, force: true });
+  }
 });
