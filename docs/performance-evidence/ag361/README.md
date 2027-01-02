@@ -40,3 +40,11 @@ Medir consulta amplia/selectiva/ajena, facetas/totales/Excel y cambios de roles/
 fixtures PostgreSQL 300/1k con dos tiendas, comparar primera carga y búsqueda repetida,
 CPU/SQL/round trips/bytes/HTTP completos y p95. Si no hay paridad y beneficio real, continuar
 con la vista existente. No migración, endpoint público, despliegue ni OTA.
+
+## Exact integration and verification
+
+AG361 committed separately as `181c7f82`, then atomic fast-forward to combined exact `8346da1640267be7e135a12d389420c70705b71a`; six candidate blobs read back unchanged. Local Node 3/3 policy/fixture tests, strict helper TypeScript 0, TSX transpile diagnostics 0 and Prettier passed. Local environment lacked fflate, so the fourth actual workbook test was deferred to the normal CI rather than substituted.
+
+[CI 53319389822](https://github.com/ErnestoArtime/monorepo-agestyles/actions/runs/53319389822): `@agestyles/business-app:test` succeeded, test script `node --test test/*.test.mjs` includes AG361 fixture and real workbook; all 22 targets ran with 0/22 cache hits. Nx suppressed individual successful test output, so no independent per-test log count claimed. Mandatory typecheck, lint, Prettier and business web export passed. The aggregate workflow failed solely unrelated optional AG364 USD/native probes; AG359/355/363 actual gates passed. [Evidence](../ag359/ci-retry.txt).
+
+No actual browser or physical Android verification, production deployment or OTA. Legacy UI correction is integrated, not published; paginated lab backend remains disabled for users.
