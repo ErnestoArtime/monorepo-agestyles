@@ -2,6 +2,8 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
   checkSellerProducts,
+  fulfillSyntheticReleaseMetadata,
+  syntheticReleaseMetadata,
   classifyProductRoute,
   recordBlocked,
 } from "./web-pilot-checks.mjs";
@@ -111,8 +113,56 @@ test("blocked requests remain failed and preserve origin only", async () => {
   assert.equal(f.captured(), false);
 });
 test("unexpected routes do not leak query, raw URL or path", () => {
-  assert.deepEqual(
-    classifyProductRoute("https://other.test/user/private?token=secret", origin),
-    { expectedOrigin: false, pathClass: "other" },
-  );
+  assert.deepEqual(classifyProductRoute("https://other.test/user/private?token=secret", origin), {
+    expectedOrigin: false,
+    pathClass: "other",
+  });
+});
+
+test("synthetic release metadata fulfills exactly the selected GET locally", async () => {
+  const calls = [];
+  const route = {
+    request: () => ({
+      method: () => "GET",
+      url: () => syntheticReleaseMetadata.url,
+    }),
+    fulfill: async (response) => calls.push(response),
+  };
+  assert.equal(await fulfillSyntheticReleaseMetadata(route, true), true);
+  assert.deepEqual(calls, [
+    {
+      status: 200,
+      contentType: "application/json",
+      headers: {
+        "access-control-allow-origin": "http://127.0.0.1:18085",
+        "cache-control": "no-store",
+      },
+      body: '{"version":"0.0.0"}',
+    },
+  ]);
+});
+
+test("fixture cannot permit APK, query variants, other hosts, POST or implicit activation", async () => {
+  const url = syntheticReleaseMetadata.url;
+  const attempts = [
+    [url, "GET", undefined],
+    [url, "GET", false],
+    [url, "POST", true],
+    [url.replace(".apk.json", ".apk"), "GET", true],
+    [url + "?anything=1", "GET", true],
+    [url.replace("descargas.eav-labs.com", "other.test"), "GET", true],
+    [url.replace("negocio", "tienda"), "GET", true],
+  ];
+  for (const [target, method, enabled] of attempts) {
+    assert.equal(
+      await fulfillSyntheticReleaseMetadata(
+        {
+          request: () => ({ method: () => method, url: () => target }),
+          fulfill: async () => assert.fail("Unexpected fulfillment"),
+        },
+        enabled,
+      ),
+      false,
+    );
+  }
 });

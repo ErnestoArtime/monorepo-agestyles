@@ -4,6 +4,7 @@ import { resolve, join } from "node:path";
 import { cpus, totalmem, platform, release } from "node:os";
 import { performance } from "node:perf_hooks";
 import { pathToFileURL } from "node:url";
+import { fulfillSyntheticReleaseMetadata, syntheticReleaseMetadata } from "./web-pilot-checks.mjs";
 
 export function localOrigin(value) {
   const url = new URL(value);
@@ -28,12 +29,11 @@ export function validateConfig(config) {
   if (!config.fixtureRevision || typeof config.fixtureRevision !== "string") {
     throw new Error("Record the fixture revision");
   }
-  if (
-    !Number.isInteger(config.repeats) ||
-    config.repeats < 1 ||
-    config.repeats > 30
-  ) {
+  if (!Number.isInteger(config.repeats) || config.repeats < 1 || config.repeats > 30) {
     throw new Error("repeats must be 1..30");
+  }
+  if (config.syntheticReleaseMetadata !== undefined && config.syntheticReleaseMetadata !== true) {
+    throw new Error("Release metadata fixture requires explicit true");
   }
   const origins = new Set((config.allowedOrigins ?? []).map(localOrigin));
   if (!Array.isArray(config.scenarios) || !config.scenarios.length) {
@@ -45,14 +45,12 @@ export function validateConfig(config) {
       throw new Error("Invalid or duplicate scenario id");
     }
     ids.add(scenario.id);
-    if (!["tienda", "negocio"].includes(scenario.app))
-      throw new Error("Unknown app");
+    if (!["tienda", "negocio"].includes(scenario.app)) throw new Error("Unknown app");
     if (!/^\/(?!\/)/.test(scenario.path) || !scenario.readyText?.trim()) {
       throw new Error("A local path and nonempty readyText are required");
     }
     const origin = localOrigin(scenario.origin);
-    if (new URL(scenario.path, origin).origin !== origin)
-      throw new Error("Nonlocal route");
+    if (new URL(scenario.path, origin).origin !== origin) throw new Error("Nonlocal route");
     origins.add(origin);
   }
   return origins;
@@ -100,10 +98,7 @@ async function navigation(page, cdp, scenario, dir, label, capture) {
     });
     const readyMs = performance.now() - start;
     const final = new URL(page.url());
-    if (
-      final.origin !== requested.origin ||
-      final.pathname !== requested.pathname
-    ) {
+    if (final.origin !== requested.origin || final.pathname !== requested.pathname) {
       throw new Error("Unexpected route: possible auth redirect or fallback");
     }
     const browser = await page.evaluate(() => {
@@ -111,16 +106,12 @@ async function navigation(page, cdp, scenario, dir, label, capture) {
       return {
         domContentLoadedMs: navigation?.domContentLoadedEventEnd || null,
         responseStartMs: navigation?.responseStart ?? null,
-        viewportOverflowPx: Math.max(
-          0,
-          document.documentElement.scrollWidth - innerWidth,
-        ),
+        viewportOverflowPx: Math.max(0, document.documentElement.scrollWidth - innerWidth),
         lcpObservedMs: globalThis.__agestylesLcp ?? null,
       };
     });
     const metric = (await cdp.send("Performance.getMetrics")).metrics;
-    const heapBytes =
-      metric.find((item) => item.name === "JSHeapUsedSize")?.value ?? null;
+    const heapBytes = metric.find((item) => item.name === "JSHeapUsedSize")?.value ?? null;
     // Snapshot taken immediately after the expected visible UI, not after an arbitrary sleep.
     const row = {
       readyMs,
@@ -142,9 +133,7 @@ export async function run(config, output, chromium) {
   await mkdir(output, { recursive: true });
   const browser = await chromium.launch({
     headless: true,
-    ...(process.env.AG_CHROMIUM_PATH
-      ? { executablePath: process.env.AG_CHROMIUM_PATH }
-      : {}),
+    ...(process.env.AG_CHROMIUM_PATH ? { executablePath: process.env.AG_CHROMIUM_PATH } : {}),
   });
   const report = {
     schema: 1,
@@ -164,6 +153,10 @@ export async function run(config, output, chromium) {
     cachePolicy:
       "Playwright routing disables HTTP cache; warm means same browser context, not warm HTTP cache",
     repeats: config.repeats,
+    releaseMetadataFixture:
+      config.syntheticReleaseMetadata === true
+        ? { version: syntheticReleaseMetadata.version, hits: 0 }
+        : null,
     samples: [],
     errors: [],
   };
@@ -172,12 +165,7 @@ export async function run(config, output, chromium) {
       for (const profile of profiles) {
         for (const colorScheme of ["light", "dark"]) {
           for (let attempt = 0; attempt < config.repeats; attempt++) {
-            const label = [
-              scenario.id,
-              profile.width,
-              colorScheme,
-              attempt + 1,
-            ].join("-");
+            const label = [scenario.id, profile.width, colorScheme, attempt + 1].join("-");
             const context = await browser.newContext({
               viewport: { width: profile.width, height: profile.height },
               hasTouch: profile.touch,
@@ -185,18 +173,22 @@ export async function run(config, output, chromium) {
               colorScheme,
               reducedMotion: "no-preference",
               serviceWorkers: "block",
-              ...(scenario.storageState
-                ? { storageState: scenario.storageState }
-                : {}),
+              ...(scenario.storageState ? { storageState: scenario.storageState } : {}),
             });
             try {
               const blocked = [];
               await context.route("**/*", async (route) => {
                 const url = new URL(route.request().url());
                 if (
-                  origins.has(url.origin) ||
-                  ["data:", "blob:"].includes(url.protocol)
+                  await fulfillSyntheticReleaseMetadata(
+                    route,
+                    scenario.app === "negocio" && config.syntheticReleaseMetadata === true,
+                  )
                 ) {
+                  report.releaseMetadataFixture.hits++;
+                  return;
+                }
+                if (origins.has(url.origin) || ["data:", "blob:"].includes(url.protocol)) {
                   await route.continue();
                 } else {
                   blocked.push(url.origin);
@@ -254,9 +246,7 @@ export async function run(config, output, chromium) {
                 });
               }
               if (blocked.length || errors.length)
-                throw new Error(
-                  "Blocked external request or uncaught page error",
-                );
+                throw new Error("Blocked external request or uncaught page error");
             } catch (error) {
               report.errors.push({
                 label,
@@ -265,11 +255,9 @@ export async function run(config, output, chromium) {
               });
             } finally {
               if (attempt === 0)
-                await context.tracing
-                  .stop({ path: join(output, label + ".zip") })
-                  .catch(() => {
-                    report.errors.push({ label, code: "trace-failed" });
-                  });
+                await context.tracing.stop({ path: join(output, label + ".zip") }).catch(() => {
+                  report.errors.push({ label, code: "trace-failed" });
+                });
               await context.close();
             }
           }
@@ -287,32 +275,21 @@ export async function run(config, output, chromium) {
       report.summary.push({
         group,
         readyMs: summarize(rows.map((row) => row.readyMs)),
-        transferredBytesToReady: summarize(
-          rows.map((row) => row.transferredBytesToReady),
-        ),
+        transferredBytesToReady: summarize(rows.map((row) => row.transferredBytesToReady)),
         heapBytes: summarize(rows.map((row) => row.heapBytes)),
       });
     }
     report.ok = report.errors.length === 0;
-    await writeFile(
-      join(output, "report.json"),
-      JSON.stringify(report, null, 2) + "\n",
-    );
+    await writeFile(join(output, "report.json"), JSON.stringify(report, null, 2) + "\n");
   }
   return report;
 }
 
-if (
-  process.argv[1] &&
-  import.meta.url === pathToFileURL(resolve(process.argv[1])).href
-) {
+if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
   const [configPath, output] = process.argv.slice(2);
-  if (!configPath || !output)
-    throw new Error("Usage: node web-browser.mjs config.json output-dir");
+  if (!configPath || !output) throw new Error("Usage: node web-browser.mjs config.json output-dir");
   const require = createRequire(import.meta.url);
-  const { chromium } = require(
-    process.env.AG_PLAYWRIGHT_MODULE || "playwright",
-  );
+  const { chromium } = require(process.env.AG_PLAYWRIGHT_MODULE || "playwright");
   const config = JSON.parse(await readFile(configPath, "utf8"));
   const report = await run(config, resolve(output), chromium);
   if (!report.ok) process.exitCode = 1;

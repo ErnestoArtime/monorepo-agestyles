@@ -4,7 +4,12 @@ import { readFile, mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { performance } from "node:perf_hooks";
 import { run } from "./web-browser.mjs";
-import { checkSellerProducts, recordBlocked } from "./web-pilot-checks.mjs";
+import {
+  checkSellerProducts,
+  recordBlocked,
+  fulfillSyntheticReleaseMetadata,
+  syntheticReleaseMetadata,
+} from "./web-pilot-checks.mjs";
 
 process.umask(0o077);
 const root = process.env.AG315_WORK;
@@ -13,9 +18,7 @@ const password = process.env.AGESTYLES_LAB_SEEDED_PASSWORD;
 const sha = process.env.GITHUB_SHA;
 const repeats = Number(process.env.AG315_REPEATS || "1");
 assert(process.env.AGESTYLES_CI_DISPOSABLE === "true");
-assert(
-  root?.startsWith("/tmp/") || root?.startsWith("/home/runner/work/_temp/"),
-);
+assert(root?.startsWith("/tmp/") || root?.startsWith("/home/runner/work/_temp/"));
 assert(/^pk_[a-zA-Z0-9]+$/.test(key ?? ""));
 assert(password?.length >= 12 && /^[0-9a-f]{40}$/.test(sha ?? ""));
 assert(Number.isInteger(repeats) && repeats >= 1 && repeats <= 5);
@@ -34,13 +37,9 @@ const allowedOrigins = [
 
 // Only known names from the same checked-out synthetic seed count as ready.
 const seed = await readFile(join(root, "seed.ts"), "utf8");
-const titles = [...seed.matchAll(/^\s{4}title: "([^"]+)",$/gm)].map(
-  (match) => match[1],
-);
+const titles = [...seed.matchAll(/^\s{4}title: "([^"]+)",$/gm)].map((match) => match[1]);
 assert(titles.length >= 10, "Unexpected seed titles");
-const fixture = JSON.parse(
-  await readFile(join(root, "fixture-manifest.json"), "utf8"),
-);
+const fixture = JSON.parse(await readFile(join(root, "fixture-manifest.json"), "utf8"));
 assert(fixture.synthetic === true);
 assert(fixture.photos >= 1 && fixture.sellers >= 1);
 
@@ -57,14 +56,15 @@ async function titleVisible(page) {
   throw new Error("No synthetic product was rendered");
 }
 
-async function restrict(context) {
+async function restrict(context, syntheticMetadata = null) {
   const blocked = [];
   await context.route("**/*", async (route) => {
     const url = new URL(route.request().url());
-    if (
-      allowedOrigins.includes(url.origin) ||
-      ["data:", "blob:"].includes(url.protocol)
-    ) {
+    if (await fulfillSyntheticReleaseMetadata(route, syntheticMetadata !== null)) {
+      syntheticMetadata.count++;
+      return;
+    }
+    if (allowedOrigins.includes(url.origin) || ["data:", "blob:"].includes(url.protocol)) {
       await route.continue();
     } else {
       recordBlocked(blocked, url.href, "http", stage);
@@ -89,10 +89,7 @@ async function waitForSeller(page) {
   let selected = false;
   const deadline = Date.now() + 45000;
   while (Date.now() < deadline) {
-    if (
-      !selected &&
-      (await visibleText(page, "Elige una tienda").isVisible())
-    ) {
+    if (!selected && (await visibleText(page, "Elige una tienda").isVisible())) {
       await visibleText(page, "Sole Society").click({ timeout: 10000 });
       selected = true;
     }
@@ -126,6 +123,7 @@ let sellerMode = null;
 let loginPath = null;
 let sellerBlocked = [];
 const sellerProductEvidence = {};
+const metadataFixtureHits = { count: 0 };
 async function step(name, work) {
   stage = name;
   const started = performance.now();
@@ -141,10 +139,7 @@ async function step(name, work) {
 function recordResponse(url, method, status) {
   // Never retain headers, credentials, query, request/response bodies or unrecognized paths.
   const target = new URL(url);
-  if (
-    allowedOrigins.includes(target.origin) &&
-    responsePaths.has(target.pathname)
-  ) {
+  if (allowedOrigins.includes(target.origin) && responsePaths.has(target.pathname)) {
     responses.push({
       origin: target.origin,
       path: target.pathname,
@@ -167,11 +162,12 @@ async function saveDiagnostic(ok, error = null) {
     loginPath,
     sellerProductEvidence,
     sellerBlocked,
+    releaseMetadataFixture: {
+      version: syntheticReleaseMetadata.version,
+      hits: metadataFixtureHits.count,
+    },
   };
-  await writeFile(
-    join(results, "setup-diagnostic.json"),
-    JSON.stringify(payload, null, 2) + "\n",
-  );
+  await writeFile(join(results, "setup-diagnostic.json"), JSON.stringify(payload, null, 2) + "\n");
   if (!ok) {
     await writeFile(
       join(results, "setup-failure.json"),
@@ -208,19 +204,13 @@ try {
     serviceWorkers: "block",
   });
   try {
-    const blocked = await restrict(businessContext);
+    const blocked = await restrict(businessContext, metadataFixtureHits);
     sellerBlocked = blocked;
     const page = await businessContext.newPage();
     page.on("response", (response) => {
-      recordResponse(
-        response.url(),
-        response.request().method(),
-        response.status(),
-      );
+      recordResponse(response.url(), response.request().method(), response.status());
     });
-    page.on("requestfailed", (request) =>
-      recordResponse(request.url(), request.method(), null),
-    );
+    page.on("requestfailed", (request) => recordResponse(request.url(), request.method(), null));
 
     await step("seller-entry-route", async () => {
       // AG-202 gives login its own path: / also resolves the first tab.
@@ -240,23 +230,16 @@ try {
       .getByLabel("Correo del equipo", { exact: true })
       .filter({ visible: true })
       .first();
-    const secret = page
-      .getByLabel("Contraseña", { exact: true })
-      .filter({ visible: true })
-      .first();
+    const secret = page.getByLabel("Contraseña", { exact: true }).filter({ visible: true }).first();
     const submit = page
       .getByRole("button", { name: "Continuar", exact: true })
       .filter({ visible: true })
       .first();
-    await step("seller-email-visible", () =>
-      email.waitFor({ state: "visible", timeout: 15000 }),
-    );
+    await step("seller-email-visible", () => email.waitFor({ state: "visible", timeout: 15000 }));
     await step("seller-password-visible", () =>
       secret.waitFor({ state: "visible", timeout: 15000 }),
     );
-    await step("seller-submit-visible", () =>
-      submit.waitFor({ state: "visible", timeout: 15000 }),
-    );
+    await step("seller-submit-visible", () => submit.waitFor({ state: "visible", timeout: 15000 }));
     // Capture only the clean, logged-out screen before filling either field. No trace during login.
     await step("seller-entry-before-credentials", () =>
       page.screenshot({
@@ -266,9 +249,7 @@ try {
     await step("seller-fill-email", () => email.fill("seller@mercur.dev"));
     await step("seller-fill-password", () => secret.fill(password));
     await step("seller-submit", () => submit.click({ timeout: 15000 }));
-    sellerMode = await step("seller-membership-and-dashboard", () =>
-      waitForSeller(page),
-    );
+    sellerMode = await step("seller-membership-and-dashboard", () => waitForSeller(page));
     sellerTitle = await checkSellerProducts({
       page,
       expectedOrigin: negocio,
@@ -276,21 +257,16 @@ try {
       step,
       blocked,
       evidence: sellerProductEvidence,
-      capture: () =>
-        page.screenshot({ path: join(results, "seller-products-ready.png") }),
+      capture: () => page.screenshot({ path: join(results, "seller-products-ready.png") }),
     });
-    await step("seller-session-state", () =>
-      businessContext.storageState({ path: statePath }),
-    );
+    await step("seller-session-state", () => businessContext.storageState({ path: statePath }));
   } finally {
     await businessContext.close();
   }
   await saveDiagnostic(true);
 } catch (error) {
   await saveDiagnostic(false, error.name);
-  throw new Error(
-    "Synthetic UI readiness failed at " + stage + "; no valid baseline",
-  );
+  throw new Error("Synthetic UI readiness failed at " + stage + "; no valid baseline");
 } finally {
   await browser.close();
 }
@@ -301,6 +277,7 @@ const configuration = {
   fixtureRevision: process.env.AG315_FIXTURE_SHA,
   repeats,
   allowedOrigins,
+  syntheticReleaseMetadata: true,
   scenarios: [
     {
       id: "tienda-inicio",
