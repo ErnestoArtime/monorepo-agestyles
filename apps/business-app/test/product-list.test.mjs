@@ -180,3 +180,40 @@ test("an L selection uses only L prices of published products", () => {
   assert.deepEqual(sharePrice(shirt, prices, "L"), { amount: 8, from: true });
   assert.equal(sharePrice({ ...shirt, status: "draft" }, prices, "L"), undefined);
 });
+
+test("ordering retains the locale comparator, numeric labels, ties and missing values", () => {
+  const titles = [
+    "Pantalón 10",
+    "Pantalon 2",
+    "Pantalón 2",
+    "Ñandú",
+    "Nandu",
+    "Árbol",
+    "árbol",
+    "",
+    undefined,
+    "Pantalón 2",
+  ];
+  const list = titles.map((title, index) => ({
+    id: String(index),
+    title,
+    created_at: index % 2 ? "2026-12-25" : "2026-12-26",
+  }));
+  const facts = {
+    stock: new Map(list.filter((_, i) => i % 2).map((item, i) => [item.id, i % 2])),
+    prices: new Map(list.filter((_, i) => i % 3).map((item, i) => [item.id, { amount: i % 2 }])),
+  };
+  const compare = (a, b) => (a.title ?? "").localeCompare(b.title ?? "", "es", { numeric: true });
+  for (const sort of ["name", "new", "price", "stock"]) {
+    const rank = (item) =>
+      (sort === "price" ? facts.prices.get(item.id)?.amount : facts.stock.get(item.id)) ?? Infinity;
+    const expected = [...list].sort((a, b) => {
+      if (sort === "name") return compare(a, b);
+      if (sort === "new") return b.created_at.localeCompare(a.created_at) || compare(a, b);
+      const left = rank(a);
+      const right = rank(b);
+      return left === right ? compare(a, b) : left - right;
+    });
+    assert.deepEqual(sortProducts(list, sort, facts), expected);
+  }
+});

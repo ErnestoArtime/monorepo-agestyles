@@ -189,10 +189,10 @@ export function filterProducts(
     ? items.filter((item) => item.categories?.some(({ id }) => id === category))
     : items;
   // The same groups the row of kinds was made from.
-  const keyOf = kindKeys(inCategory);
+  const keyOf = kind ? kindKeys(inCategory) : undefined;
   return inCategory.filter(
     (item) =>
-      (!kind || keyOf(item) === kind) &&
+      (!kind || keyOf?.(item) === kind) &&
       (!option || optionsOf(item).some((label) => plain(label) === option)) &&
       (!stock || inStockFilter(item, stock, facts)),
   );
@@ -274,8 +274,9 @@ export function sortProducts(
     prices: ReadonlyMap<string, { amount: number }>;
   },
 ) {
-  const byName = (a: SellerProduct, b: SellerProduct) =>
-    (a.title ?? "").localeCompare(b.title ?? "", "es", { numeric: true });
+  // Reuse one locale comparator instead of constructing it for every comparison.
+  const compareNames = new Intl.Collator("es", { numeric: true }).compare;
+  const byName = (a: SellerProduct, b: SellerProduct) => compareNames(a.title ?? "", b.title ?? "");
   const rank = (item: SellerProduct) =>
     (sort === "price" ? facts.prices.get(item.id)?.amount : facts.stock.get(item.id)) ?? Infinity;
   return [...items].sort((a, b) => {
