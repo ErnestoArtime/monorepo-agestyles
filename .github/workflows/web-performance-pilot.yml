@@ -23,7 +23,7 @@ concurrency:
 
 jobs:
   lab:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 40
     services:
       postgres:
@@ -86,6 +86,12 @@ jobs:
             echo "AGESTYLES_LAB_SEEDED_PASSWORD=$password"
           } >> "$GITHUB_ENV"
           pnpm install --frozen-lockfile
+      - name: Preflight pinned browser before expensive builds
+        run: |
+          set -euo pipefail
+          npm install --prefix "$AG315_WORK/pw" --no-audit --no-fund --no-package-lock playwright@1.56.1
+          PLAYWRIGHT_BROWSERS_PATH="$AG315_WORK/pw-browsers" \
+            "$AG315_WORK/pw/node_modules/.bin/playwright" install --with-deps chromium
       - name: Build disposable API (no image push)
         run: |
           set -euo pipefail
@@ -200,9 +206,6 @@ jobs:
       - name: Prepare pinned browser outside the project
         run: |
           set -euo pipefail
-          npm install --prefix "$AG315_WORK/pw" --no-audit --no-fund --no-package-lock playwright@1.56.1
-          PLAYWRIGHT_BROWSERS_PATH="$AG315_WORK/pw-browsers" \
-            "$AG315_WORK/pw/node_modules/.bin/playwright" install --with-deps chromium
           mkdir -p "$AG315_WORK/browser/results"
           cp tools/performance/web-browser.mjs tools/performance/web-pilot-session.mjs "$AG315_WORK/browser/"
           cp apps/commerce-api/src/scripts/seed.ts "$AG315_WORK/browser/seed.ts"
