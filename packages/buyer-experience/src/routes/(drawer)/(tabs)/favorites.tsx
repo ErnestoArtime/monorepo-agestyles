@@ -144,37 +144,55 @@ function FavoriteProducts() {
   const colorScheme = useColorScheme();
   const colors = Colors[colorScheme ?? "light"];
   const { favoriteIds, ready, ownerScope, error: storageError, retryOwner } = useFavorites();
-  const { selectedRegion } = useRegion();
+  const { selectedRegion, loading: regionLoading, error: regionError, reloadRegions } = useRegion();
+  // A price/availability snapshot is meaningful only for the exact selected region and list.
+  // Equal region values (e.g. a background refresh returning a new object) keep the same snapshot.
+  const regionId = selectedRegion?.id;
+  const currency = selectedRegion?.currency_code;
+  const scopeKey = useMemo(
+    () =>
+      ready && regionId
+        ? JSON.stringify([ownerScope, regionId, currency ?? null, favoriteIds])
+        : null,
+    [ready, ownerScope, regionId, currency, favoriteIds],
+  );
   const [products, setProducts] = useState<HttpTypes.StoreProduct[]>([]);
-  const [loadedScope, setLoadedScope] = useState<number | null>(null);
-  // Quick view belongs to the owner that opened it.
-  const [sheet, setSheet] = useState<{ productId: string; scope: number } | null>(null);
-  const [loading, setLoading] = useState(false);
-  const [errorScope, setErrorScope] = useState<number | null>(null);
-  const error = ready && errorScope === ownerScope;
+  const [loadedScope, setLoadedScope] = useState<string | null>(null);
+  const [loadingScope, setLoadingScope] = useState<string | null>(null);
+  const [errorScope, setErrorScope] = useState<string | null>(null);
+  const error = scopeKey !== null && errorScope === scopeKey;
+  // A modal belongs to this visit of the logical scope, not an earlier visit of the same key.
+  const sheetScope = useMemo(() => ({ key: scopeKey }), [scopeKey]);
+  const [sheet, setSheet] = useState<{
+    productId: string;
+    scope: typeof sheetScope;
+    instance: number;
+    open: boolean;
+  } | null>(null);
+  const sheetSequence = useRef(0);
   const requestId = useRef(0);
   const loaderScope = useMemo(
-    () => ({ favoriteIds, ready, selectedRegion, ownerScope }),
-    [favoriteIds, ready, selectedRegion, ownerScope],
+    () => ({ favoriteIds, ready, selectedRegion, scopeKey }),
+    [favoriteIds, ready, selectedRegion, scopeKey],
   );
   const activeScope = useRef<typeof loaderScope | null>(null);
 
   const loadFavorites = useCallback(async (): Promise<void> => {
     // A retained retry handler from an old render must not replace the active request.
     if (activeScope.current !== loaderScope) return;
-    const { favoriteIds, ready, selectedRegion, ownerScope } = loaderScope;
+    const { favoriteIds, ready, selectedRegion, scopeKey } = loaderScope;
     const currentRequestId = ++requestId.current;
     const isCurrent = () =>
       activeScope.current === loaderScope && currentRequestId === requestId.current;
-    if (!ready || !selectedRegion || favoriteIds.length === 0) {
+    if (!ready || !selectedRegion || scopeKey === null || favoriteIds.length === 0) {
       setProducts([]);
-      setLoadedScope(ownerScope);
-      setLoading(false);
+      setLoadedScope(scopeKey);
+      setLoadingScope(null);
       setErrorScope(null);
       return;
     }
 
-    setLoading(true);
+    setLoadingScope(scopeKey);
     setErrorScope(null);
     try {
       const wanted = new Set(favoriteIds);
@@ -206,12 +224,12 @@ function FavoriteProducts() {
             }))
           : found,
       );
-      setLoadedScope(ownerScope);
+      setLoadedScope(scopeKey);
     } catch {
       if (!isCurrent()) return;
-      setErrorScope(ownerScope);
+      setErrorScope(scopeKey);
     } finally {
-      if (isCurrent()) setLoading(false);
+      if (isCurrent()) setLoadingScope(null);
     }
   }, [loaderScope]);
 
@@ -228,10 +246,20 @@ function FavoriteProducts() {
     void loadFavorites();
   }, [loadFavorites]);
 
-  // Even before the fetch effect clears state, do not paint a previous owner's products.
-  const visibleProducts = ready && loadedScope === ownerScope ? products : [];
-  const awaitingOwner = ready && favoriteIds.length > 0 && loadedScope !== ownerScope && !error;
-  const waiting = !storageError && (!ready || loading || awaitingOwner);
+  // Never relabel confirmed data from another region or favorite set using the new selection.
+  const visibleProducts = scopeKey !== null && loadedScope === scopeKey ? products : [];
+  const activeSheet = scopeKey !== null && sheet?.scope === sheetScope ? sheet : null;
+  const awaitingSnapshot =
+    scopeKey !== null && favoriteIds.length > 0 && loadedScope !== scopeKey && !error;
+  const needsRegion = ready && favoriteIds.length > 0 && !selectedRegion;
+  const regionUnavailable = needsRegion && !regionLoading;
+  const waiting =
+    !storageError &&
+    !regionUnavailable &&
+    (!ready ||
+      (needsRegion && regionLoading) ||
+      (scopeKey !== null && loadingScope === scopeKey) ||
+      awaitingSnapshot);
   const message = waiting
     ? "Cargando tus favoritos…"
     : error
@@ -240,6 +268,18 @@ function FavoriteProducts() {
         ? "Toca el corazón de un producto para encontrarlo aquí."
         : "Tus favoritos no están disponibles en esta región por ahora.";
 
+  const retry = (label: string, onPress: () => void) => (
+    <TouchableOpacity
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      onPress={() => {
+        if (activeScope.current === loaderScope) onPress();
+      }}
+      style={[styles.retryButton, { backgroundColor: colors.tint }]}
+    >
+      <Text style={[styles.retryText, { color: colors.onTint }]}>Reintentar</Text>
+    </TouchableOpacity>
+  );
   return (
     <View style={[styles.container, { backgroundColor: colors.background }]}>
       <FlatList
@@ -253,6 +293,16 @@ function FavoriteProducts() {
           visibleProducts.length ? styles.list : styles.emptyList,
           isWideWeb && styles.listWide,
         ]}
+        ListHeaderComponent={
+          visibleProducts.length > 0 && error ? (
+            <View style={[styles.retryPanel, isWideWeb && styles.wide]}>
+              <Text style={[styles.emptyText, { color: colors.text }]}>
+                No se pudieron actualizar tus favoritos. Se muestran los últimos datos.
+              </Text>
+              {retry("Volver a cargar favoritos", () => void loadFavorites())}
+            </View>
+          ) : null
+        }
         ListFooterComponent={isWideWeb ? <WebFooter /> : null}
         ListFooterComponentStyle={isWideWeb && styles.footer}
         ListEmptyComponent={
@@ -265,22 +315,22 @@ function FavoriteProducts() {
                 </Text>
               </>
             )}
-            {storageError || error ? (
+            {storageError || error || regionUnavailable ? (
               <>
                 <Text style={[styles.emptyText, { color: colors.text }]}>
-                  {storageError ?? "No se pudieron cargar tus favoritos."}
+                  {storageError ??
+                    (regionUnavailable
+                      ? (regionError ?? "No se pudieron cargar las regiones.")
+                      : "No se pudieron cargar tus favoritos.")}
                 </Text>
-                <TouchableOpacity
-                  accessibilityRole="button"
-                  accessibilityLabel="Volver a cargar favoritos"
-                  onPress={storageError ? retryOwner : () => void loadFavorites()}
-                  style={[styles.retryButton, { backgroundColor: colors.tint }]}
-                >
-                  <Text style={[styles.retryText, { color: colors.onTint }]}>Reintentar</Text>
-                </TouchableOpacity>
+                {storageError
+                  ? retry("Volver a cargar favoritos", retryOwner)
+                  : regionUnavailable
+                    ? retry("Volver a cargar regiones", () => void reloadRegions())
+                    : retry("Volver a cargar favoritos", () => void loadFavorites())}
               </>
             ) : null}
-            {!storageError && !error && ready && !waiting && (
+            {!storageError && !error && !regionUnavailable && ready && !waiting && (
               <>
                 <View style={[styles.emptyIcon, { backgroundColor: colors.surfaceMuted }]}>
                   <Icon name="heart" size={28} color={colors.tint} />
@@ -319,15 +369,38 @@ function FavoriteProducts() {
           <ProductCard
             product={item}
             columns={columns}
-            onOpen={(product) => setSheet({ productId: product.id, scope: ownerScope })}
+            onOpen={(product) => {
+              if (activeScope.current === loaderScope && scopeKey !== null)
+                setSheet({
+                  productId: product.id,
+                  scope: sheetScope,
+                  instance: ++sheetSequence.current,
+                  open: true,
+                });
+            }}
           />
         )}
       />
-      <ProductDetail
-        layout="sheet"
-        productId={ready && sheet?.scope === ownerScope ? sheet.productId : null}
-        onClose={() => setSheet(null)}
-      />
+      {activeSheet ? (
+        <ProductDetail
+          // Isolate asynchronous product/offer reads per explicit open. Keep the closed
+          // instance within this scope for its ordinary closing animation, but unmount on
+          // a scope change; no hidden detail is mounted just because the region changed.
+          key={`detail-${activeSheet.instance}`}
+          layout="sheet"
+          productId={activeSheet.open ? activeSheet.productId : null}
+          onClose={() => {
+            // A background refresh of the same logical region may replace loaderScope, but
+            // must not block an in-flight close of the still-open instance.
+            if (activeScope.current?.scopeKey !== scopeKey) return;
+            setSheet((current) =>
+              current?.scope === sheetScope && current.instance === activeSheet.instance
+                ? { ...current, open: false }
+                : current,
+            );
+          }}
+        />
+      ) : null}
     </View>
   );
 }
@@ -368,6 +441,7 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   emptyText: { maxWidth: 280, textAlign: "center", fontSize: 15, lineHeight: 22 },
+  retryPanel: { alignItems: "center", gap: 8, paddingVertical: 12 },
   retryButton: { minHeight: 44, paddingHorizontal: 20, borderRadius: 22, justifyContent: "center" },
   retryText: { fontSize: 15, fontWeight: "600" },
 });
