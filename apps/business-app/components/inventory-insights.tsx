@@ -11,6 +11,7 @@ import {
 } from "../lib/inventory-analysis";
 import type { ExportRow } from "../lib/inventory-workbook";
 import { shareInventory } from "../lib/share-inventory";
+import { inventoryPricePolicy, type PriceSource } from "../lib/inventory-price-source";
 
 export function InventoryInsights({
   rows,
@@ -19,7 +20,8 @@ export function InventoryInsights({
   analysis,
   setAnalysis,
   filtered,
-  prices,
+  priceSource,
+  retryPrices,
   partial,
   warning,
   activity,
@@ -31,7 +33,8 @@ export function InventoryInsights({
   analysis: boolean;
   setAnalysis: (v: boolean) => void;
   filtered: boolean;
-  prices: boolean;
+  priceSource: PriceSource;
+  retryPrices: () => void;
   partial: boolean;
   warning: string;
   activity: string;
@@ -42,6 +45,8 @@ export function InventoryInsights({
   const [exporting, setExporting] = useState(false);
   const [failed, setFailed] = useState(false);
   const [expanded, setExpanded] = useState(false);
+  const { prices, suspended, exportAllowed } = inventoryPricePolicy(priceSource, filters);
+  const canExport = rows.length > 0 && !partial && exportAllowed;
   const sum = totals(rows);
   const groups = analysis ? breakdown(rows, dimension) : [];
   const ink = { color: t.text },
@@ -80,6 +85,7 @@ export function InventoryInsights({
     </View>
   );
   async function download() {
+    if (!canExport || exporting) return;
     setExporting(true);
     setFailed(false);
     try {
@@ -97,7 +103,14 @@ export function InventoryInsights({
         {pill("Análisis", analysis, () => setAnalysis(true), true)}
       </View>
       <View style={[s.card, { borderColor: t.border, backgroundColor: t.surface }]}>
-        {filtered ? <Text style={muted}>Totales de la selección · {records}</Text> : null}
+        {filtered ? (
+          <Text style={muted}>
+            {suspended
+              ? "Existencias de la selección · precio sin aplicar"
+              : "Totales de la selección"}{" "}
+            · {records}
+          </Text>
+        ) : null}
         <View style={s.flex}>
           {metric("Físicas", count(sum.physical))}
           {metric("Reservadas", count(sum.reserved))}
@@ -109,6 +122,29 @@ export function InventoryInsights({
           </Text>
         ) : null}
         {warning ? <Text style={muted}>{warning}</Text> : null}
+        {priceSource === "pending" ? <Text style={muted}>Consultando precios…</Text> : null}
+        {priceSource === "unavailable" ? (
+          <>
+            <Text accessibilityRole="alert" style={{ color: t.warning }}>
+              No se pudieron verificar los precios. Solo se muestran existencias; no se calcula el
+              valor.
+            </Text>
+            <Button variant="secondary" title="Reintentar precios" onPress={retryPrices} />
+          </>
+        ) : null}
+        {suspended ? (
+          <>
+            <Text accessibilityRole="alert" style={{ color: t.warning }}>
+              El filtro de precio no está aplicado. No se puede exportar la selección hasta
+              verificar los precios o quitar ese filtro.
+            </Text>
+            <Button
+              variant="secondary"
+              title="Quitar filtro de precio"
+              onPress={() => change({ ...filters, min: undefined, max: undefined })}
+            />
+          </>
+        ) : null}
         {sum.unknown ? <Text style={muted}>Sin contar · {missing}.</Text> : null}
         {analysis ? (
           <>
@@ -261,8 +297,14 @@ export function InventoryInsights({
           <Button title={"Ver existencias (" + records + ")"} onPress={() => setAnalysis(false)} />
           <Button
             variant="secondary"
-            title={exporting ? "Preparando…" : "Exportar selección a Excel"}
-            disabled={!rows.length || exporting || partial}
+            title={
+              exporting
+                ? "Preparando…"
+                : prices
+                  ? "Exportar selección a Excel"
+                  : "Exportar existencias a Excel · sin precios"
+            }
+            disabled={!canExport || exporting}
             onPress={() => void download()}
           />
           {failed ? (

@@ -3,7 +3,10 @@ import { inventoryWorkbook, type ExportRow } from "./inventory-workbook";
 
 export async function shareInventory(rows: ExportRow[], prices: boolean) {
   const bytes = inventoryWorkbook(rows, prices);
-  const name = "inventario-" + new Date().toISOString().slice(0, 10) + ".xlsx";
+  const name =
+    (prices ? "inventario-" : "inventario-existencias-sin-precios-") +
+    new Date().toISOString().slice(0, 10) +
+    ".xlsx";
   const mimeType = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
   if (Platform.OS === "web") {
     const url = URL.createObjectURL(new Blob([new Uint8Array(bytes)], { type: mimeType }));

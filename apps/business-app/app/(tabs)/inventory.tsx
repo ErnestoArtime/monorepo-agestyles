@@ -42,6 +42,12 @@ import {
   type Level,
 } from "../../lib/inventory-analysis";
 import type { StoreOffer } from "../../lib/offer-skus";
+import {
+  inventoryPricePolicy,
+  priceSourceFor,
+  verifiedPriceOffers,
+  type PriceRead,
+} from "../../lib/inventory-price-source";
 
 type ItemName = ReturnType<ReturnType<typeof catalogIndex>>["name"];
 const fullName = (name?: ItemName) =>
@@ -79,9 +85,28 @@ export default function InventoryScreen() {
   const [moved, setMoved] = useState<Set<string>>();
   const generation = useRef(0);
   const canPrice = hasPermission(member, "offers");
+  const seesProducts = hasPermission(member, "products");
+  const priceScope = JSON.stringify([
+    seller?.id,
+    member?.id,
+    member?.member?.id,
+    canPrice,
+    seesProducts,
+  ]);
+  const [priceRead, setPriceRead] = useState<PriceRead | null>(null);
+  const [inventoryScope, setInventoryScope] = useState("");
+  const priceSource = priceSourceFor(canPrice, priceScope, priceRead);
+  const pricePolicy = useMemo(
+    () => inventoryPricePolicy(priceSource, filters),
+    [priceSource, filters],
+  );
   const identify = useMemo(
-    () => catalogIndex(catalog, canPrice ? offers : offers.map((o) => ({ ...o, price: null }))),
-    [catalog, offers, canPrice],
+    () =>
+      catalogIndex(
+        catalog,
+        pricePolicy.prices ? offers : offers.map((o) => ({ ...o, price: null })),
+      ),
+    [catalog, offers, pricePolicy.prices],
   );
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -109,7 +134,6 @@ export default function InventoryScreen() {
   const [quantity, setQuantity] = useState("");
   const [reason, setReason] = useState("");
   const editable = hasPermission(member, "inventory_items", "edit");
-  const seesProducts = hasPermission(member, "products");
   // «3 artículos agotados» opens it already filtered (AG-249).
   const { stock: asked } = useLocalSearchParams<{ stock?: string }>();
 
@@ -120,6 +144,8 @@ export default function InventoryScreen() {
     setStock(asked === "empty" || asked === "low" ? asked : "all");
     setCatalog([]);
     setOffers([]);
+    setPriceRead(null);
+    setInventoryScope("");
     setQuery("");
     setFilters({});
     setQuickOpen(false);
@@ -127,12 +153,13 @@ export default function InventoryScreen() {
     setShown(PAGE);
     setAnalysis(false);
     setUndo(null);
-  }, [seller?.id, asked]);
+  }, [priceScope, asked]);
 
   const load = useCallback(async () => {
     if (!seller) return;
     const rev = ++generation.current;
     setLoading(true);
+    setPriceRead({ scope: priceScope, source: canPrice ? "pending" : "not-authorized" });
     setError("");
     setActivity("");
     setMoved(undefined);
@@ -162,11 +189,12 @@ export default function InventoryScreen() {
       if (rev !== generation.current) return;
 
       const catalogRows = products?.rows ?? [];
-      const priceRows = prices?.offers ?? [];
+      const verified = canPrice ? verifiedPriceOffers(prices) : null;
+      const priceRows = verified ?? [];
       // Preserve the public name of an offer-only item for roles without catalog or price access.
       if (
         inventory.rows.some((i) => i.sku && !i.variants?.some((v) => v.product?.title)) &&
-        (!products || !prices?.offers)
+        (!products || !verified)
       ) {
         try {
           const { regions } = await request<{ regions: { id: string }[] }>("/store/regions");
@@ -183,6 +211,7 @@ export default function InventoryScreen() {
           );
           const known = new Map(catalogRows.map((p) => [p.id, p]));
           const skus = new Set(priceRows.map((o) => o.sku));
+          const knownVariants = new Set(priceRows.map((o) => o.variant_id));
           for (const o of publicOffers.rows) {
             if (!o.sku || !o.product?.title) continue;
             if (!known.has(o.product_id)) {
@@ -193,15 +222,18 @@ export default function InventoryScreen() {
             const v = o.product_variant;
             if (v && !known.get(o.product_id)?.variants?.some((variant) => variant.id === v.id))
               known.get(o.product_id)?.variants?.push(v);
-            if (!skus.has(o.sku))
+            // Public identity must never replace a verified private price for the same variant.
+            const variantId = v?.id ?? o.id;
+            if (!skus.has(o.sku) && !knownVariants.has(variantId)) {
               priceRows.push({
                 sku: o.sku,
-                variant_id: v?.id ?? o.id,
+                variant_id: variantId,
                 product_id: o.product_id,
                 price: null,
                 currency_code: "usd",
                 available: null,
               });
+            }
           }
         } catch {
           /* The inventory can still be managed by SKU. */
@@ -227,23 +259,26 @@ export default function InventoryScreen() {
       setTruncated(!inventory.complete);
       setCatalog(catalogRows);
       setOffers(priceRows);
+      setInventoryScope(priceScope);
+      setPriceRead({
+        scope: priceScope,
+        source: !canPrice ? "not-authorized" : verified ? "verified" : "unavailable",
+      });
       setWarning(
-        [
-          seesProducts && !products?.complete
-            ? "Catálogo incompleto. Pueden faltar atributos."
-            : "",
-          canPrice && !prices?.offers ? "No se pudieron consultar los precios." : "",
-        ]
+        [seesProducts && !products?.complete ? "Catálogo incompleto. Pueden faltar atributos." : ""]
           .filter(Boolean)
           .join(" "),
       );
     } catch (cause) {
-      if (rev === generation.current)
+      if (rev === generation.current) {
+        setPriceRead({ scope: priceScope, source: canPrice ? "unavailable" : "not-authorized" });
+        setTruncated(true);
         setError(explainError(cause, "No se pudo consultar el inventario de esta tienda."));
+      }
     } finally {
       if (rev === generation.current) setLoading(false);
     }
-  }, [request, seller, canPrice, seesProducts]);
+  }, [request, seller, canPrice, seesProducts, priceScope]);
   useEffect(() => {
     const invalidate = () => {
       generation.current++;
@@ -360,7 +395,7 @@ export default function InventoryScreen() {
 
   const rows = useMemo(
     () =>
-      items.flatMap((item) => {
+      (inventoryScope === priceScope ? items : []).flatMap((item) => {
         const { name, fields, sku } = identify(item);
         return (item.location_levels?.length ? item.location_levels : [{} as Level]).map(
           (level, index) => {
@@ -377,12 +412,12 @@ export default function InventoryScreen() {
           },
         );
       }),
-    [items, identify, moved],
+    [items, identify, moved, inventoryScope, priceScope],
   );
   const queryMatches = useMemo(() => rows.filter(inventorySearch(query)), [rows, query]);
   const matches = useMemo(
-    () => queryMatches.filter(({ fact }) => admits(fact, filters)),
-    [queryMatches, filters],
+    () => queryMatches.filter(({ fact }) => admits(fact, pricePolicy.effectiveFilters)),
+    [queryMatches, pricePolicy.effectiveFilters],
   );
   /** Amber only for what the store wants to be warned of: a single piece is normal in most. */
   const isShort = (level: Level) => {
@@ -398,11 +433,11 @@ export default function InventoryScreen() {
       quickOpen
         ? inventoryFacetChoices(
             queryMatches.filter((row) => stock === "all" || stockState(row.level) === stock),
-            filters,
+            pricePolicy.effectiveFilters,
             quickDimension,
           )
         : [],
-    [quickOpen, queryMatches, filters, stock, quickDimension],
+    [quickOpen, queryMatches, pricePolicy.effectiveFilters, stock, quickDimension],
   );
   const activeDimensions = (Object.keys(dimensions) as Dimension[]).filter((key) => filters[key]);
   const activeCount =
@@ -715,6 +750,7 @@ export default function InventoryScreen() {
           <View style={styles.searchResult}>
             <Text accessibilityLiveRegion="polite" style={styles.itemSub}>
               {visible.length} de {rows.length} registros cargados
+              {pricePolicy.suspended ? " · sin aplicar precio" : ""}
             </Text>
             <Pressable accessibilityRole="button" onPress={clear} style={styles.inlineLink}>
               <Text style={styles.linkText}>Limpiar filtros</Text>
@@ -728,8 +764,13 @@ export default function InventoryScreen() {
                 ),
               )}
               {filters.min || filters.max
-                ? removeChip((filters.min || "0") + " – " + (filters.max || "∞") + " USD", () =>
-                    changeFilters({ ...filters, min: undefined, max: undefined }),
+                ? removeChip(
+                    (filters.min || "0") +
+                      " – " +
+                      (filters.max || "∞") +
+                      " USD" +
+                      (pricePolicy.suspended ? " · no aplicado" : ""),
+                    () => changeFilters({ ...filters, min: undefined, max: undefined }),
                   )
                 : null}
               {stock !== "all" ? removeChip(stockLabels[stock], () => changeStock("all")) : null}
@@ -811,9 +852,10 @@ export default function InventoryScreen() {
           filters={filters}
           change={changeFilters}
           filtered={filtered}
-          prices={canPrice}
+          priceSource={priceSource}
+          retryPrices={() => void load()}
           warning={warning}
-          partial={truncated}
+          partial={truncated || loading}
           activity={activity}
           loadActivity={() => void loadActivity()}
         />
