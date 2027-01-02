@@ -1,5 +1,5 @@
 import unittest
-from metrics import startup, total_pss_kib, frames
+from metrics import startup, total_pss_kib, frames, frame_shape
 
 
 class Tests(unittest.TestCase):
@@ -35,6 +35,47 @@ class Tests(unittest.TestCase):
         small = frames("Total frames rendered: 1\nJanky frames: 0 (0%)\n"
                        "---PROFILEDATA---\nFlags,IntendedVsync,FrameCompleted\n"+row+"---PROFILEDATA---\n")
         self.assertIsNone(small["profile_p95_ms"])
+
+    def test_android16_global_and_window_summaries(self):
+        # Source-shaped from AOSP android16-release:
+        # ThreadedRenderer.handleDumpGfxInfo → dumpGlobalProfileInfo; then
+        # WindowManagerGlobal.dumpGfxInfo prints marker and CanvasContext.dumpFrames.
+        data = (
+            "** Graphics info for pid 123 [fixture] **\n"
+            "Stats since: 1000ns\nTotal frames rendered: 200\nJanky frames: 12 (6.00%)\n"
+            "Janky frames (legacy): 20 (10.00%)\nPipeline=Skia\n"
+            "Profile data in ms:\n"
+            "Window: fixture\nStats since: 1000ns\nTotal frames rendered: 160\nJanky frames: 10 (6.25%)\n"
+            "---PROFILEDATA---\nFlags,FrameTimelineVsyncId,IntendedVsync,Vsync,FrameCompleted,\n"
+            "0,4,100000000,100000000,110000000,\n---PROFILEDATA---\n"
+            "Window: popup\nTotal frames rendered: 40\nJanky frames: 2 (5.00%)\n"
+            "---PROFILEDATA---\nFlags,IntendedVsync,FrameCompleted,\n"
+            "0,200000000,225000000,\n---PROFILEDATA---\n"
+        )
+        r = frames(data)
+        self.assertEqual(r["total_rendered"], 200)
+        self.assertEqual(r["janky_frames"], 12)
+        self.assertEqual(r["profile_ms"], [10.0, 25.0])
+        self.assertEqual(r["summary_scope"], "process-global")
+        shape = frame_shape(data)
+        self.assertEqual(shape["total_fields_all"], 3)
+        self.assertEqual(shape["total_fields_process"], 1)
+        self.assertEqual(shape["profile_markers"], 4)
+        self.assertTrue(all(x["required_columns"] for x in shape["profile_tables"]))
+        self.assertNotIn("popup", str(shape))
+
+    def test_malformed_and_multiple_processes(self):
+        prefix = "Total frames rendered: 1\nJanky frames: 0 (0%)\n"
+        for data in [
+            prefix + prefix,
+            "** Graphics info for pid 1 [fixture] **\n" + prefix
+            + "** Graphics info for pid 2 [fixture] **\n" + prefix,
+            prefix + "---PROFILEDATA---\nFlags,IntendedVsync,FrameCompleted\n0,3,5\n",
+            prefix + "---PROFILEDATA---\nFlags,Other,FrameCompleted\n0,3,5\n---PROFILEDATA---\n",
+            prefix + "---PROFILEDATA---\nFlags,IntendedVsync,FrameCompleted\n0,not-a-number,5\n---PROFILEDATA---\n",
+        ]:
+            with self.assertRaises(ValueError):
+                frames(data)
 
     def test_invalid_counters(self):
         with self.assertRaises(ValueError):

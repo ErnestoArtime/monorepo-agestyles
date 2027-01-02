@@ -40,9 +40,40 @@ def percentile(samples, p):
     return values[max(0, math.ceil(p * len(values)) - 1)]
 
 
+def frame_shape(text):
+    """Sanitized structural diagnostics; never return window titles, IDs or raw output."""
+    separators = list(re.finditer(r"^\s*Profile data in ms:\s*$", text, flags=re.MULTILINE))
+    prefix = text[:separators[0].start()] if separators else text
+    tables = text.split("---PROFILEDATA---")[1::2]
+    required = {"Flags", "IntendedVsync", "FrameCompleted"}
+    return {
+        "process_headers": len(re.findall(r"Graphics info for pid \d+ ", text)),
+        "profile_sections": len(separators),
+        "total_fields_all": len(re.findall(r"^\s*Total frames rendered:", text, flags=re.MULTILINE)),
+        "total_fields_process": len(re.findall(r"^\s*Total frames rendered:", prefix, flags=re.MULTILINE)),
+        "janky_fields_all": len(re.findall(r"^\s*Janky frames:", text, flags=re.MULTILINE)),
+        "janky_fields_process": len(re.findall(r"^\s*Janky frames:", prefix, flags=re.MULTILINE)),
+        "profile_markers": text.count("---PROFILEDATA---"),
+        "profile_tables": [
+            {"rows": max(0, len(table.strip().splitlines()) - 1),
+             "required_columns": required <= set(table.strip().splitlines()[0].split(",")) if table.strip() else False}
+            for table in tables
+        ],
+    }
+
+
 def frames(text):
-    total = _number(r"^\s*Total frames rendered:\s*(\d+)\s*$", text)
-    janky = _number(r"^\s*Janky frames:\s*(\d+)\s*\(", text)
+    # Android 16 dumps global renderer data before WindowManagerGlobal's
+    # "Profile data in ms:" marker; each window emits another summary and CSV.
+    # Do not sum the overlapping process and window counts.
+    shape = frame_shape(text)
+    if shape["process_headers"] > 1 or shape["profile_sections"] > 1:
+        raise ValueError("multiple process or profile sections")
+    if shape["profile_markers"] % 2:
+        raise ValueError("unterminated frame profile")
+    prefix = re.split(r"^\s*Profile data in ms:\s*$", text, maxsplit=1, flags=re.MULTILINE)[0]
+    total = _number(r"^\s*Total frames rendered:\s*(\d+)\s*$", prefix)
+    janky = _number(r"^\s*Janky frames:\s*(\d+)\s*\(", prefix)
     if janky > total:
         raise ValueError("invalid frame counters")
     values = []
@@ -64,6 +95,8 @@ def frames(text):
                 continue
             values.append((end - start) / 1_000_000)
     return {
+        "summary_scope": "process-global",
+        "profile_scope": "window tables",
         "total_rendered": total,
         "janky_frames": janky,
         "profile_count": len(values),

@@ -9,7 +9,7 @@ import time
 import unicodedata
 from urllib.request import urlopen
 import xml.etree.ElementTree as ET
-from metrics import startup, total_pss_kib, frames
+from metrics import startup, total_pss_kib, frames, frame_shape
 
 ROOT = Path(os.environ["AG330_ROOT"])
 PKG = "com.eavlabs.agestyles.buyerlab"
@@ -117,28 +117,43 @@ def motion(profile, scale):
     for key in ("window_animation_scale", "transition_animation_scale", "animator_duration_scale"):
         sh("settings", "put", "global", key, scale)
         assert float(sh("settings", "get", "global", key)) == float(scale)
-    cold(profile)
-    screenshot(profile + "-catalog")
-    before = visible_products(labels())
-    before_net = traffic()
-    sh("dumpsys", "gfxinfo", PKG, "reset")
-    for _ in range(12):
-        sh("input", "swipe", 520, 1820, 520, 680, 430)
-        time.sleep(0.17)
-    time.sleep(1)
-    ns = labels()
-    after = visible_products(ns)
-    assert after and after != before, "catalog scroll did not expose different cards"
-    foreground()
-    rendered = frames(sh("dumpsys", "gfxinfo", PKG, "framestats"))
-    assert rendered["total_rendered"] > 0
-    after_net = traffic()
-    assert after_net["media"]["requests"] > 0, "fixture images not fetched"
-    screenshot(profile + "-scrolled")
-    report[profile] = {"frame_stats": rendered, "fixture_before": before_net,
-                       "fixture_after": after_net, "animation_scale": float(scale),
-                       "visible_product_changed": True}
+    stage(profile + "-cold", lambda: cold(profile))
+    stage(profile + "-catalog-capture", lambda: screenshot(profile + "-catalog"))
+    before = stage(profile + "-visible-before", lambda: visible_products(labels()))
+    before_net = stage(profile + "-fixture-before", traffic)
+    report[profile] = {"fixture_before": before_net, "animation_scale": float(scale)}
     save()
+
+    def scroll():
+        sh("dumpsys", "gfxinfo", PKG, "reset")
+        for _ in range(12):
+            sh("input", "swipe", 520, 1820, 520, 680, 430)
+            time.sleep(0.17)
+        time.sleep(1)
+        after = visible_products(labels())
+        assert after and after != before, "catalog scroll did not expose different cards"
+        foreground()
+        report[profile]["visible_product_changed"] = True
+        save()
+
+    stage(profile + "-scroll-visible", scroll)
+    # Capture after proving real scrolling, even if metric parsing later rejects a dump.
+    stage(profile + "-scroll-capture", lambda: screenshot(profile + "-scrolled"))
+    after_net = stage(profile + "-fixture-after", traffic)
+    assert after_net["media"]["requests"] > 0, "fixture images not fetched"
+    report[profile]["fixture_after"] = after_net
+    save()
+
+    def read_frames():
+        dump = sh("dumpsys", "gfxinfo", PKG, "framestats")
+        report[profile]["frame_shape"] = frame_shape(dump)
+        save()
+        rendered = frames(dump)
+        assert rendered["total_rendered"] > 0 and rendered["profile_count"] > 0
+        report[profile]["frame_stats"] = rendered
+        save()
+
+    stage(profile + "-frame-parse", read_frames)
 
 def main():
     guard()
