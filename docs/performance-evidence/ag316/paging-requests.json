@@ -1,0 +1,105 @@
+{
+  "scope": "Synthetic request counts; no real network, database, latency or browser. Full rights and no fallback branch; fake discounts payload is empty. Count scheduled promises, not HTTP concurrency.",
+  "sourceCommit": "deb523f9d61074952bba634e4731439559cb380a",
+  "versions": [
+    ["apps/business-app/lib/pages.ts", "a0ef98773251125bd7f560a1d927e7852f60f6ab"],
+    ["apps/business-app/lib/offer-skus.ts", "bfedf667e8f9970a01133cfd5e704754d1d65a8c"],
+    ["apps/business-app/app/(tabs)/products.tsx", "5ba46162113bc833b820d83c10c6543df13a0708"]
+  ],
+  "sourceMode": "verified connector bytes",
+  "node": "v24.24.0",
+  "typescript": "5.9.3",
+  "executedUtc": "2027-01-02T06:20:08.079Z",
+  "cases": [
+    {
+      "n": 300,
+      "syntheticOffersAndInventoryItems": 1800,
+      "products": {
+        "requests": {
+          "/vendor/products": 3,
+          "/store/regions": 1,
+          "/vendor/agestyles/discounts": 1,
+          "/store/offers": 18
+        },
+        "totalRequests": 23,
+        "maxScheduledRequests": 17,
+        "publicOfferRecords": 1800,
+        "productRecords": 300
+      },
+      "inventory": {
+        "requests": {
+          "/vendor/inventory-items": 18,
+          "/vendor/products": 3,
+          "/vendor/agestyles/discounts": 1,
+          "/vendor/stock-locations": 1
+        },
+        "totalRequests": 23,
+        "maxScheduledRequests": 4,
+        "stockRecords": 1800,
+        "stockComplete": true,
+        "productRecords": 300,
+        "productComplete": true
+      }
+    },
+    {
+      "n": 1000,
+      "syntheticOffersAndInventoryItems": 6000,
+      "products": {
+        "requests": {
+          "/vendor/products": 10,
+          "/store/regions": 1,
+          "/vendor/agestyles/discounts": 1,
+          "/store/offers": 50
+        },
+        "totalRequests": 62,
+        "maxScheduledRequests": 49,
+        "publicOfferRecords": 5000,
+        "productRecords": 1000
+      },
+      "inventory": {
+        "requests": {
+          "/vendor/inventory-items": 20,
+          "/vendor/products": 10,
+          "/vendor/agestyles/discounts": 1,
+          "/vendor/stock-locations": 1
+        },
+        "totalRequests": 32,
+        "maxScheduledRequests": 4,
+        "stockRecords": 2000,
+        "stockComplete": false,
+        "productRecords": 1000,
+        "productComplete": true
+      }
+    },
+    {
+      "n": 10000,
+      "syntheticOffersAndInventoryItems": 60000,
+      "products": {
+        "requests": {
+          "/vendor/products": 100,
+          "/store/regions": 1,
+          "/vendor/agestyles/discounts": 1,
+          "/store/offers": 50
+        },
+        "totalRequests": 152,
+        "maxScheduledRequests": 49,
+        "publicOfferRecords": 5000,
+        "productRecords": 10000
+      },
+      "inventory": {
+        "requests": {
+          "/vendor/inventory-items": 20,
+          "/vendor/products": 20,
+          "/vendor/agestyles/discounts": 1,
+          "/vendor/stock-locations": 1
+        },
+        "totalRequests": 42,
+        "maxScheduledRequests": 4,
+        "stockRecords": 2000,
+        "stockComplete": false,
+        "productRecords": 2000,
+        "productComplete": false
+      }
+    }
+  ]
+}
