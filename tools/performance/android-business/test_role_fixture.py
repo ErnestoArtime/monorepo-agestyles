@@ -6,12 +6,13 @@ from role_fixture import snapshot, GUARDED, OWNERS
 # Construct only shape/values used by the oracle, no real credentials or domains.
 class RoleProofTest(unittest.TestCase):
     def fixture(self):
-        a2,b2="synthetic-a","synthetic-b"
+        a2,b2,primary="synthetic-a","synthetic-b","synthetic-primary"
         products={a2:[{"id":"p1","title":"Fixture A","status":"published","variants":[]}],
-                  b2:[{"id":"p2","title":"Fixture B","status":"published","variants":[]}]}
+                  b2:[{"id":"p2","title":"Fixture B","status":"published","variants":[]}],
+                  primary:[{"id":"primary"+str(i),"title":"Fixture P"+str(i),"status":"published","variants":[]} for i in range(5)]}
         items={s:[{"id":s+"item"+str(i),"sku":s+"sku"+str(i),"location_levels":[
             {"id":s+"level"+str(i),"location_id":s+"warehouse","stocked_quantity":25,
-             "reserved_quantity":0}]} for i in range(2)] for s in (a2,b2)}
+             "reserved_quantity":0}]} for i in range(2)] for s in (a2,b2,primary)}
         calls=[]
         def request(base,path,status=200,headers=None,body=None,method="GET"):
             assert base==GUARDED
@@ -26,19 +27,21 @@ class RoleProofTest(unittest.TestCase):
             identity=identity.split()[1].rstrip("x")
             scope={"owner-a":a2,"owner-b":b2,"role":a2}[identity]
             if path.startswith("/vendor/sellers?"):
-                return {"seller_members":[{"seller":{"handle":"agestyles-lab-a2" if scope==a2 else "agestyles-lab-b2","id":scope}}]}
+                members=[{"seller":{"handle":"agestyles-lab-a2" if scope==a2 else "agestyles-lab-b2","id":scope}}]
+                if identity=="owner-a":members.append({"seller":{"name":"Sole Society","id":primary}})
+                return {"seller_members":members}
             if path.startswith("/vendor/members/me"):
                 assert identity=="role" and shop==a2
                 return {"seller_member":{"is_owner":False,"role_id":"role_seller_inventory",
                                           "permissions":{"inventory_items":"edit"}}}
             if path.startswith("/vendor/products?"):
-                if shop!=scope or identity=="role":
+                if shop!=scope and not (identity=="owner-a" and shop==primary) or identity=="role":
                     assert status==403
                     return {}
                 assert status==200
                 return {"products":products[shop],"count":len(products[shop])}
             if path.startswith("/vendor/inventory-items?"):
-                if shop!=scope:
+                if shop!=scope and not (identity=="owner-a" and shop==primary):
                     assert status==403
                     return {}
                 assert status==200
@@ -58,6 +61,11 @@ class RoleProofTest(unittest.TestCase):
             second=snapshot(role)
             self.assertNotEqual(first["ownerAHash"],second["ownerAHash"])
             self.assertEqual(first["ownerBHash"],second["ownerBHash"])
+            self.assertEqual(first["primaryHash"],second["primaryHash"])
+            items["synthetic-primary"][0]["location_levels"][0]["stocked_quantity"]=99
+            third=snapshot(role)
+            self.assertNotEqual(second["primaryHash"],third["primaryHash"])
+            self.assertEqual(second["ownerAHash"],third["ownerAHash"])
     def test_foreign_item_identity_rejected(self):
         fake,items,_=self.fixture()
         items["synthetic-b"][0]["id"]=items["synthetic-a"][0]["id"]

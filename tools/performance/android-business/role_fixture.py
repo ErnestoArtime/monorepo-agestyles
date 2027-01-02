@@ -84,10 +84,16 @@ def snapshot(creds):
     a2=membership(GUARDED,a,"agestyles-lab-a2")
     b2=membership(GUARDED,b,"agestyles-lab-b2")
     aa={**a,"x-seller-id":a2}; bb={**b,"x-seller-id":b2}
-    ia=inventory_rows(aa); ib=inventory_rows(bb)
-    pa=product_rows(aa); pb=product_rows(bb)
+    primary=[row["seller"]["id"] for row in request(GUARDED,"/vendor/sellers?limit=50",headers=a)["seller_members"]
+             if row["seller"].get("name")=="Sole Society"]
+    assert len(primary)==1 and primary[0] not in (a2,b2)
+    pp={**a,"x-seller-id":primary[0]}
+    ia=inventory_rows(aa); ib=inventory_rows(bb); ip=inventory_rows(pp)
+    pa=product_rows(aa); pb=product_rows(bb); primary_products=product_rows(pp)
+    assert ip and len(primary_products)>=5
     assert len(ia)>=2 and len(ib)>=2 and pa and pb
-    assert not ({i["id"] for i in ia}&{i["id"] for i in ib})
+    ids=[{i["id"] for i in items} for items in (ia,ib,ip)]
+    assert not (ids[0]&ids[1] or ids[0]&ids[2] or ids[1]&ids[2])
     managed_a=auth(GUARDED,creds["email"],creds["password"])
     rid=membership(GUARDED,managed_a,"agestyles-lab-a2")
     assert rid==a2 and a2!=b2
@@ -114,7 +120,9 @@ def snapshot(creds):
         return hashlib.sha256(json.dumps(normalized,sort_keys=True).encode()).hexdigest()
     return {"ownerAProducts":len(pa),"ownerBProducts":len(pb),"ownerAItems":len(ia),
             "ownerBItems":len(ib),"roleInventoryItems":len(ir),"roleProducts":403,
-            "foreignDenials":6,"ownerAHash":digest(ia,pa),"ownerBHash":digest(ib,pb)}
+            "foreignDenials":6,"ownerAHash":digest(ia,pa),"ownerBHash":digest(ib,pb),
+            "primaryProducts":len(primary_products),"primaryInventoryItems":len(ip),
+            "primaryHash":digest(ip,primary_products)}
 
 def prepare(root):
     owner=auth(DIRECT,OWNERS[0],os.environ["AGESTYLES_LAB_SEEDED_PASSWORD"])
