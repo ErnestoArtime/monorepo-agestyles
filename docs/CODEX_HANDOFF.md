@@ -4281,3 +4281,11 @@ GitHub Actions exacta [53255939423](https://github.com/ErnestoArtime/monorepo-ag
 ## 2 ene 2027 UTC · AG-315 CI normales verificadas
 
 Runs 53256150493, 53256959816 y 53257649091, todas completed/success. El piloto independiente sigue bloqueado por `seller-login` TimeoutError, no confundir con CI normal. Hipótesis `/entrada` y diagnóstico en registro precedente; no repetir build completo sin diagnóstico. Tablero 542fb5b1. Sin métricas/capturas web válidas, sin producción.
+
+## 2 ene 2027 · AG-303 · Punto privado, kilometraje y recorrido de Productos
+
+Reserva cdc3dd1e. Integrados 77ac4123 y 1e4e12fb. La tienda puede elegir la ruta en auto o la línea recta al configurar precios por distancia. Se preservan las tarifas existentes. Se usa el pin de la tienda, con opción privada también para entrega sin recogida. La ficha pública omite calle y pin privados. Verificado el cálculo Vedado–Miramar con Ruta Habana local, 6,6 km facturables y 4,30 con base 1 y 0,50/km. El límite de 6 km descarta el envío. El cambio entre fichas ya no actualiza la lista subyacente. El navegador móvil usa también la lista virtualizada.
+
+Atendidas las dos observaciones de la revisión. El barrio manual se conserva hasta aceptar otra dirección. Chromium aislado con la pasarela local confirmó las dos opciones. Se comparte la consulta del mismo par ordenado, con 15 minutos de vigencia y respaldo hasta una hora en caso de fallo temporal. Se reintenta una vez ante fallo de transporte o del servidor. Sin trayecto válido no se inventa una tarifa. La caché es local al proceso y no se conserva tras reiniciar la API.
+
+Verificados ESLint, Prettier, git diff --check, node --test (186 Negocio en la integración inicial, 20 pruebas dirigidas de API tras la revisión), reglas del dominio, TypeScript local 5.9.3 tras regenerar inventory-movements y Expo export Android con 1e4e12fb. Chromium aislado, 132 filas sintéticas y cuatro idas y vueltas, 15 montadas arriba y 21 abajo en cada ciclo. [CI completa de 1e4e12fb](https://github.com/ErnestoArtime/monorepo-agestyles/actions/runs/53258142217) concluida success, incluidas tarifas HTTP, auditoría y exports web. AG-302 publicada por AG-305. AG-303 sin despliegue ni escrituras productivas. Pendientes autorización expresa y medición en Android físico.
