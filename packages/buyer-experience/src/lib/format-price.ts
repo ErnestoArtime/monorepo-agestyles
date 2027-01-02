@@ -3,16 +3,32 @@
  * Note: Medusa stores prices in major units (e.g., dollars, euros)
  * so no conversion is needed
  */
+// Reusing ICU formatters avoids allocating one for each row and each animation frame.
+const FORMATTER_LIMIT = 16;
+const formatters = new Map<string, Intl.NumberFormat>();
+
+function priceFormatter(currency: string) {
+  const existing = formatters.get(currency);
+  if (existing) return existing;
+  const formatter = new Intl.NumberFormat("es-ES", {
+    style: "currency",
+    currencyDisplay: "code",
+    currency,
+  });
+  if (formatters.size >= FORMATTER_LIMIT) {
+    const oldest = formatters.keys().next().value;
+    if (oldest !== undefined) formatters.delete(oldest);
+  }
+  formatters.set(currency, formatter);
+  return formatter;
+}
+
 export function formatPrice(amount: number | undefined, currencyCode: string | undefined): string {
   if (amount === undefined || !currencyCode) {
     return "—";
   }
 
-  return new Intl.NumberFormat("es-ES", {
-    style: "currency",
-    currencyDisplay: "code",
-    currency: currencyCode.toUpperCase(),
-  }).format(amount);
+  return priceFormatter(currencyCode.toUpperCase()).format(amount);
 }
 
 /**
@@ -21,7 +37,12 @@ export function formatPrice(amount: number | undefined, currencyCode: string | u
  * the unit price times the quantity is the same amount before discounts.
  */
 export function lineAmount(
-  item: { subtotal?: unknown; total?: unknown; unit_price?: unknown; quantity?: unknown },
+  item: {
+    subtotal?: unknown;
+    total?: unknown;
+    unit_price?: unknown;
+    quantity?: unknown;
+  },
   field: "subtotal" | "total" = "subtotal",
 ): number {
   const computed = Number(item[field]);

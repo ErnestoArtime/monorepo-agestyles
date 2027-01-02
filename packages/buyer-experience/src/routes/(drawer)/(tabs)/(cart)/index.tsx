@@ -48,6 +48,23 @@ export default function CartScreen() {
   const { offers, check } = useCartOffers(cart);
   const [checking, setChecking] = React.useState(false);
   const order = React.useRef<string[]>([]);
+  const itemsForDisplay = cart?.items;
+  const model = React.useMemo(() => {
+    const items = itemsForDisplay ?? [];
+    const problems = cartProblems(items, offers);
+    const stores = linesByStore(keepLineOrder(items, order.current), offers);
+    return {
+      problems,
+      stores,
+      rows: stores.flatMap((group) => group.lines),
+      headings: new Map(stores.map((group) => [group.lines[0].id, group])),
+      units: items.reduce((sum, item) => sum + item.quantity, 0),
+    };
+  }, [itemsForDisplay, offers]);
+  // Remember the last visible ordering after commit, not from an abandoned render.
+  React.useEffect(() => {
+    if (model.rows.length) order.current = model.rows.map(({ id }) => id);
+  }, [model]);
   // Someone else may have bought the last one while the cart was not on screen.
   useFocusEffect(React.useCallback(() => void check(), [check]));
 
@@ -98,12 +115,7 @@ export default function CartScreen() {
       ? rateSourceLine({ base_currency: "usd", currency_code: "cup", ...platform })
       : null;
   const appliedCoupon = appliedCouponCode(cart.promotions);
-  const units = cart.items.reduce((sum, item) => sum + item.quantity, 0);
-
-  const problems = cartProblems(cart.items, offers);
-  const stores = linesByStore(keepLineOrder(items, order.current), offers);
-  order.current = stores.flatMap((group) => group.lines.map(({ id }) => id));
-  const headings = new Map(stores.map((group) => [group.lines[0].id, group]));
+  const { units, problems, stores, headings, rows } = model;
 
   const pay = async () => {
     setChecking(true);
@@ -133,7 +145,7 @@ export default function CartScreen() {
     <View style={[styles.screen, isWideWeb && styles.screenWide, { backgroundColor: canvas }]}>
       <FlatList
         style={isWideWeb ? styles.listWide : undefined}
-        data={stores.flatMap((group) => group.lines)}
+        data={rows}
         keyExtractor={(item) => item.id}
         contentContainerStyle={[styles.list, isWideWeb && styles.listInset]}
         ListHeaderComponent={
@@ -319,7 +331,13 @@ const styles = StyleSheet.create({
   cupSource: { fontSize: 11, textAlign: "right", marginBottom: 8 },
   actions: { flexDirection: "row", gap: 12, marginTop: 10 },
   action: { flex: 1 },
-  empty: { flex: 1, alignItems: "center", justifyContent: "center", padding: 24, gap: 12 },
+  empty: {
+    flex: 1,
+    alignItems: "center",
+    justifyContent: "center",
+    padding: 24,
+    gap: 12,
+  },
   emptyMark: {
     width: 72,
     height: 72,

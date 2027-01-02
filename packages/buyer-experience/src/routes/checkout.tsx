@@ -51,10 +51,12 @@ import { rememberPurchase } from "../lib/purchase-confirmation";
 import { rememberOrderWhatsAppLinks, snapshotCartBySeller } from "../lib/order-whatsapp";
 import type { HttpTypes } from "@medusajs/types";
 import { useFocusEffect, useNavigation, useRouter } from "expo-router";
-import React, { useCallback, useEffect, useRef, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { BackHandler, Platform, StyleSheet, Text, View } from "react-native";
 
 type CheckoutStep = "delivery" | "shipping" | "payment";
+
+const EMPTY_SHIPPING_OPTIONS: ShippingOptions = {};
 
 const STEP_ORDER: CheckoutStep[] = ["delivery", "shipping", "payment"];
 
@@ -121,10 +123,17 @@ export default function CheckoutScreen() {
   const [stores, setStores] = useState<{ id: string; name: string; choices: Receive[] }[]>([]);
   const [askingWays, setAskingWays] = useState(true);
   const [wanted, setWanted] = useState<Wanted>({ all: "delivery", byStore: {} });
-  const receiving = stores.map((store) => {
-    const way = wanted.byStore[store.id] ?? wanted.all;
-    return { ...store, receive: store.choices.includes(way) ? way : store.choices[0] };
-  });
+  const receiving = useMemo(
+    () =>
+      stores.map((store) => {
+        const way = wanted.byStore[store.id] ?? wanted.all;
+        return {
+          ...store,
+          receive: store.choices.includes(way) ? way : store.choices[0],
+        };
+      }),
+    [stores, wanted],
+  );
   // Only when every store's order is picked up is there no address to ask for.
   const pickup = receiving.length > 0 && receiving.every((store) => store.receive === "pickup");
 
@@ -167,16 +176,22 @@ export default function CheckoutScreen() {
   // exact address just submitted on this cart.
   const submittedPin = useRef<{ cartId: string; address: AddressFields } | null>(null);
   const cartId = cart?.id;
-  const shippingKey = JSON.stringify([
-    cartId,
-    cart?.shipping_address?.address_1,
-    cart?.shipping_address?.city,
-    cart?.shipping_address?.postal_code,
-    cart?.shipping_address?.country_code,
-    validPoint((cart?.shipping_address?.metadata as { location?: unknown } | null)?.location),
-    (cart?.items ?? []).map((item) => [item.id, item.quantity]),
-  ]);
-  const shippingOptions = shippingQuote?.key === shippingKey ? shippingQuote.options : {};
+  // The cart provider replaces the cart on updates; editing local form fields does not rebuild the quote key.
+  const shippingKey = useMemo(
+    () =>
+      JSON.stringify([
+        cartId,
+        cart?.shipping_address?.address_1,
+        cart?.shipping_address?.city,
+        cart?.shipping_address?.postal_code,
+        cart?.shipping_address?.country_code,
+        validPoint((cart?.shipping_address?.metadata as { location?: unknown } | null)?.location),
+        (cart?.items ?? []).map((item) => [item.id, item.quantity]),
+      ]),
+    [cart, cartId],
+  );
+  const shippingOptions =
+    shippingQuote?.key === shippingKey ? shippingQuote.options : EMPTY_SHIPPING_OPTIONS;
   const [selectedShipping, setSelectedShipping] = useState<Record<string, string>>({});
 
   const [shippingFailed, setShippingFailed] = useState(false);
@@ -320,7 +335,7 @@ export default function CheckoutScreen() {
 
   // Which ways the stores of this cart offer. Only a hint: if it cannot be asked, the address is
   // requested and the options are chosen in the next step, as before.
-  const itemsKey = (cart?.items ?? []).map((item) => item.id).join();
+  const itemsKey = useMemo(() => (cart?.items ?? []).map((item) => item.id).join(), [cart?.items]);
   useEffect(() => {
     if (!cartId || !itemsKey) return;
     let active = true;
@@ -344,11 +359,15 @@ export default function CheckoutScreen() {
     };
   }, [cartId, itemsKey]);
 
-  const offered = optionsFor(
-    Object.fromEntries(receiving.map(({ id, receive }) => [id, receive])),
-    shippingOptions,
+  const offered = useMemo(
+    () =>
+      optionsFor(
+        Object.fromEntries(receiving.map(({ id, receive }) => [id, receive])),
+        shippingOptions,
+      ),
+    [receiving, shippingOptions],
   );
-  const offeredKey = JSON.stringify(onlyChoices(offered));
+  const offeredKey = useMemo(() => JSON.stringify(onlyChoices(offered)), [offered]);
   // Where a store has a single way that fits, it is already chosen.
   useEffect(() => {
     setSelectedShipping((current) => ({ ...current, ...JSON.parse(offeredKey) }));
@@ -471,11 +490,10 @@ export default function CheckoutScreen() {
     }
   };
 
-  const selectedPlan = shippingPlan(
-    shippingQuote,
-    shippingKey,
-    shippingQuote?.revision ?? 0,
-    selectedShipping,
+  // Only the display projection is memoized; submit handlers still validate the live revision.
+  const selectedPlan = useMemo(
+    () => shippingPlan(shippingQuote, shippingKey, shippingQuote?.revision ?? 0, selectedShipping),
+    [shippingQuote, shippingKey, selectedShipping],
   );
   const shippingComplete = selectedPlan !== null;
 
