@@ -11,7 +11,7 @@ import {
   type LedgerEntry,
   type SalesCommissionsService,
 } from "@agestyles/sales-commissions";
-import { withProductStockLocks } from "./catalog-restock";
+import { withInventoryStockLocks } from "./catalog-restock";
 import { cancelManualSaleWorkflow } from "../workflows/cancel-manual-sale";
 import { parseOrderListQuery } from "./order-list-rules";
 import { plain } from "./order-list";
@@ -286,9 +286,9 @@ export async function cancelManualSale(
         agent_id: sale.agent_id,
         currency_code: sale.currency_code,
       }));
-      const { result } = await withProductStockLocks(
+      const { result } = await withInventoryStockLocks(
         scope,
-        lines.map((line) => line.product_id),
+        lines.map((line) => line.inventory_item_id),
         async () =>
           cancelManualSaleWorkflow(scope).run({
             input: {

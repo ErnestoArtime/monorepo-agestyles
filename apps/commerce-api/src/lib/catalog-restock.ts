@@ -170,11 +170,23 @@ export async function receiptRestockFields(scope: MedusaContainer, candidate?: R
 /** Manual sale/reversal uses the same product locks after holding its existing item locks. */
 export function withProductStockLocks<T>(
   scope: MedusaContainer,
-  productIds: (string | null | undefined)[],
+  productIds: unknown[],
   run: () => Promise<T>,
 ): Promise<T> {
-  const keys = [...new Set(productIds.filter((id): id is string => !!id))]
+  const keys = [...new Set(productIds.filter((id): id is string => typeof id === "string" && !!id))]
     .sort()
     .map((id) => `agestyles-restock-product:${id}`);
   return keys.length ? scope.resolve(Modules.LOCKING).execute(keys, run, { timeout: 15 }) : run();
+}
+
+/** Older manual-sale receipts retain inventory identity, not necessarily the product id. */
+export async function withInventoryStockLocks<T>(
+  scope: MedusaContainer,
+  itemIds: string[],
+  run: () => Promise<T>,
+): Promise<T> {
+  const products = await Promise.all(
+    [...new Set(itemIds)].map((item) => linkedProduct(scope, item).catch(() => null)),
+  );
+  return withProductStockLocks(scope, products, run);
 }
