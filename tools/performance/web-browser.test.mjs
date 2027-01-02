@@ -155,7 +155,7 @@ test("neither public nor authenticated browser profiles access raw tracing", asy
           close: async () => {},
           get tracing() {
             traceAccesses++;
-            assert.fail("Raw tracing must not be accessed");
+            return assert.fail("Raw tracing must not be accessed");
           },
         };
       },
