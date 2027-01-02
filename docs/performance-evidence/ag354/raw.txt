@@ -1,0 +1,10 @@
+2027-01-02T13:51:33.8418388Z       "label": "restored EUR base",
+2027-01-02T13:51:38.7686865Z AG331 draft cleanup verified
+2027-01-02T13:51:44.1373068Z AG331 draft cleanup verified
+2027-01-02T13:51:50.1131999Z AGESTYLES_INVENTORY_COMMERCIAL_EVIDENCE {"label":"USD base and ladder","baseUsd":40,"priceRows":3,"attributes":8,"categories":1,"activityLocations":1,"factsMatch":true,"masked":true,"actualAttributesExercised":true}
+2027-01-02T13:51:50.3181847Z AGESTYLES_INVENTORY_COMMERCIAL_EVIDENCE {"label":"USD active sale retains base","baseUsd":40,"priceRows":3,"attributes":8,"categories":1,"activityLocations":1,"factsMatch":true,"masked":true,"actualAttributesExercised":true}
+2027-01-02T13:51:50.5289498Z       "label": "restored EUR base",
+2027-01-02T13:51:55.5827659Z AGESTYLES_INVENTORY_DRAFT_EVIDENCE {"native":true,"attributes":1,"brandVerified":true,"unpriced":true,"physical":3,"available":3,"activityLocations":1,"legacySummary":true,"sharedGraph":true,"foreignDenied":true,"idempotent":true}
+2027-01-02T13:51:55.6613837Z AGESTYLES_INVENTORY_DRAFT_ZERO_CLEANUP {"verified":true}
+2027-01-02T13:51:55.8270946Z AGESTYLES_INVENTORY_DRAFT_ITEM_CLEANUP {"verified":true,"retainedOrphanRemoved":false}
+2027-01-02T13:51:55.8271932Z AG331 draft cleanup verified
