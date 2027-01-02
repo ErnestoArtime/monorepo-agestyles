@@ -4144,3 +4144,12 @@ Comprobaciones locales con salida 0: pnpm typecheck de Negocio, ESLint y Prettie
 - **Enlaces** · `SHARE_ORIGIN` es `tienda.eav-labs.com`; nginx de Tienda entrega `/productos/` y `/tiendas/` a `catalog-links`, que pasa a la red `agestyles-buyer-web_default`. Los enlaces antiguos siguen valiendo.
 - **Datos** · Marca Lefties puesta en 10 jeans (AS-J-001 a 009 y 012), autorizado por Ernesto.
 - **Comprobado** · API 400, Negocio 186, Tienda 104, tipos y ESLint. Pendiente Android físico.
+
+## 2 ene 2027 · Claude · AG-305 · Publicación de AG-301, AG-302 y AG-304
+
+- Autorizada por Ernesto. CI 53227478707 correcta sobre `511dccff`; la anterior falló en la auditoría del Catálogo retirado y pasó al repetirla sin cambios.
+- **API** `sha256:2ca65d3030d78c2e54f8ff7e6738c28d151731bbdba31b72955735346e40f873`, ensayada con copia del día. Sin migraciones; mismas cantidades antes y después.
+- **Webs** `vps-ag305` de `f5c8bd7a` (después solo cambian una prueba y documentos). **OTA** Tienda `b95c6d2a-194d-4b93-9284-62883721304e`, Negocio `d9f4aa19-d1cd-4b66-87cc-228abbafee6d`.
+- Pasarela de compra recreada y `catalog-links` en la red de Tienda.
+- **Vuelta atrás** · `~/.local/share/agestyles-deploy/ag305` (`compose.before`, `pre-ag305.dump`, `*.before.*`), imágenes `rollback-ag305`. OTA anteriores `37861527-d4b4-423f-8441-b921211da47b` y `1dad0526-f2c5-42a8-b284-a216560244f0`.
+- **Pendiente** · Android físico, avisos y correos reales. AG-302 (barrios y radio de entrega) sale también aquí: falta probarla en el teléfono.
