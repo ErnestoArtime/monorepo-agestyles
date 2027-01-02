@@ -8,6 +8,8 @@ const hooks = registerHooks({
     if (
       specifier.endsWith("/product-sale-rules") ||
       specifier.endsWith("/product-publication") ||
+      specifier.endsWith("/catalog-restock") ||
+      specifier.endsWith("/catalog-restock-rules") ||
       specifier.endsWith("/product-lifecycle-rules") ||
       specifier.endsWith("/storefront-catalog") ||
       specifier.endsWith("/catalog-search-rules") ||
