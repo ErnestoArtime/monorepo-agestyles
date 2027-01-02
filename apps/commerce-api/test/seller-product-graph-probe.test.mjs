@@ -1,8 +1,12 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import "./fixtures/relative-ts.mjs";
-const { readProductGraphPages, productContract } =
-  await import("../src/lib/seller-product-graph-probe.ts");
+const {
+  readProductGraphPages,
+  productContract,
+  PRODUCT_PUBLIC_OFFER_FIELDS,
+  computedProductOffer,
+} = await import("../src/lib/seller-product-graph-probe.ts");
 const data = [
   {
     id: "a",
@@ -63,4 +67,28 @@ test("contract normalizes only ordering and null SKU, not product identities", (
     productContract(data),
     productContract(data.map((x) => ({ ...x, id: x.id + "foreign" }))),
   );
+});
+
+test("explicit computed-price relation and quantities, not mixed plus-field defaults", () => {
+  const fields = PRODUCT_PUBLIC_OFFER_FIELDS.split(",");
+  for (const key of [
+    "product_variant.price_set.id",
+    "calculated_price",
+    "inventory_quantity",
+    "in_stock",
+    "sku",
+  ])
+    assert(fields.includes(key));
+  assert(fields.every((key) => !key.startsWith("+")));
+  const offer = {
+    product_variant: { price_set: { id: "ps" } },
+    calculated_price: { currency_code: "eur", calculated_amount: 49 },
+    inventory_quantity: 2,
+    in_stock: true,
+  };
+  assert(computedProductOffer(offer, "eur"));
+  assert(!computedProductOffer({ ...offer, product_variant: {} }, "eur"));
+  assert(!computedProductOffer({ ...offer, calculated_price: undefined }, "eur"));
+  assert(!computedProductOffer({ ...offer, inventory_quantity: null }, "eur"));
+  assert(!computedProductOffer(offer, "usd"));
 });

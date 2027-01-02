@@ -6,6 +6,8 @@ import {
   readProductGraphPages,
   VENDOR_PRODUCT_FIELDS,
   OWN_OFFER_FIELDS,
+  PRODUCT_PUBLIC_OFFER_FIELDS,
+  computedProductOffer,
   productContract,
   type ProductReadPort,
 } from "../lib/seller-product-graph-probe";
@@ -165,8 +167,7 @@ export default async function verifyProductGraph({ container }: ExecArgs) {
       seller_id: sellerId,
       region_id: region.id,
       id: common.id,
-      fields:
-        "id,seller_id,product_id,variant_id,sku,+in_stock,+inventory_quantity,+calculated_price",
+      fields: PRODUCT_PUBLIC_OFFER_FIELDS,
       limit: "1",
     });
     const publicPage = await request("/store/offers?" + qs, { "x-publishable-api-key": key! });
@@ -176,9 +177,15 @@ export default async function verifyProductGraph({ container }: ExecArgs) {
     );
     assert.equal(offer.variant_id, common.variant_id);
     assert.equal(offer.sku, f.sku);
-    assert.equal(offer.calculated_price?.currency_code, "eur");
-    assert.equal(typeof offer.in_stock, "boolean");
-    assert(Number.isFinite(Number(offer.inventory_quantity)));
+    assert(
+      computedProductOffer(offer, "eur"),
+      "Explicit regional computed price/stock/price-set required",
+    );
+    assert.equal(
+      Number(offer.calculated_price.calculated_amount),
+      49,
+      "Fixture EUR amount changed",
+    );
     await request(
       "/vendor/products?limit=1&fields=id",
       { ...headers, "x-seller-id": shops[1 - i]!.sellerId },
