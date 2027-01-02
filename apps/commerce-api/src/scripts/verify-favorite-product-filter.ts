@@ -1,0 +1,258 @@
+import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
+import type { ExecArgs } from "@medusajs/framework/types";
+import { ContainerRegistrationKeys } from "@medusajs/framework/utils";
+
+type Row = Record<string, any>;
+const BASE = "http://127.0.0.1:19081";
+const FIELDS = "*variants.calculated_price,+variants.inventory_quantity";
+
+export default async function verifyFavoriteProductFilter({ container }: ExecArgs) {
+  assert.equal(process.env.AGESTYLES_CI_DISPOSABLE, "true");
+  assert.equal(process.env.EXPO_PUBLIC_MEDUSA_URL, BASE);
+  const db = new URL(process.env.DATABASE_URL ?? "");
+  assert.equal(db.hostname, "127.0.0.1");
+  assert.equal(db.port, "15472");
+  assert.equal(db.pathname, "/agestyles_mercur_lab");
+  const key = process.env.EXPO_PUBLIC_MEDUSA_PUBLISHABLE_API_KEY;
+  const password = process.env.AGESTYLES_LAB_SEEDED_PASSWORD;
+  assert(key?.startsWith("pk_"));
+  assert(password && password.length >= 12);
+  const publicHeaders = { "x-publishable-api-key": key! };
+  let requests = 0;
+  let bytes = 0;
+  async function request(
+    path: string,
+    headers: Record<string, string>,
+    expected: number | number[] = 200,
+    body?: unknown,
+  ) {
+    assert(path.startsWith("/") && !path.startsWith("//"));
+    const response = await fetch(BASE + path, {
+      headers: { ...headers, ...(body ? { "content-type": "application/json" } : {}) },
+      method: body ? "POST" : "GET",
+      ...(body ? { body: JSON.stringify(body) } : {}),
+      signal: AbortSignal.timeout(15000),
+      redirect: "error",
+    });
+    const raw = await response.text();
+    requests++;
+    bytes += Buffer.byteLength(raw);
+    assert(
+      (Array.isArray(expected) ? expected : [expected]).includes(response.status),
+      "Unexpected disposable HTTP status " + response.status + " for " + path.split("?")[0],
+    );
+    return { status: response.status, json: (raw ? JSON.parse(raw) : {}) as Row };
+  }
+  const query = container.resolve(ContainerRegistrationKeys.QUERY);
+  const shops = await Promise.all(
+    [
+      { handle: "agestyles-lab-a2", email: "seller@mercur.dev" },
+      { handle: "agestyles-lab-b2", email: "kickz@mercur.dev" },
+    ].map(async (f) => {
+      const { data } = await query.graph({
+        entity: "seller",
+        fields: ["id", "handle", "metadata"],
+        filters: { handle: f.handle },
+      });
+      assert.equal(data.length, 1);
+      const seller = data[0] as Row;
+      assert.equal(seller.metadata?.agestyles_lab_fixture, "multi-store-v1");
+      const {
+        json: { token },
+      } = await request("/auth/member/emailpass", {}, 200, {
+        email: f.email,
+        password,
+      });
+      assert(typeof token === "string");
+      const headers = { authorization: "Bearer " + token, "x-seller-id": String(seller.id) };
+      const {
+        json: { seller_member },
+      } = await request("/vendor/members/me?fields=id,is_owner,permissions", headers);
+      assert(seller_member?.is_owner === true && seller_member.permissions?.products === "manage");
+      return { id: String(seller.id), headers };
+    }),
+  );
+  assert.notEqual(shops[0]!.id, shops[1]!.id);
+  const {
+    json: { regions },
+  } = await request("/store/regions?fields=id,currency_code", publicHeaders);
+  assert(Array.isArray(regions));
+  const distinct = new Map<string, Row>();
+  for (const region of regions as Row[]) distinct.set(region.currency_code, region);
+  assert(distinct.size >= 2, "Two distinct regional pricing currencies required");
+  const selectedRegions = [...distinct.values()].slice(0, 2);
+  const marker = randomUUID();
+  const title = "AG340 isolated draft " + marker;
+  const draftMark = shops[0]!.id + ":" + marker;
+  const unknown = "prod_ag340_missing_" + marker;
+  const findDraft = async () => {
+    const { data } = await query.graph({
+      entity: "product",
+      fields: ["id", "title", "status", "metadata"],
+      filters: { title },
+    });
+    assert(data.length <= 1);
+    const row = data[0] as Row | undefined;
+    if (row)
+      assert(
+        row.title === title &&
+          row.metadata?.agestyles_request_id === draftMark &&
+          row.status === "draft" &&
+          typeof row.id === "string",
+        "Refuse cleanup of another record",
+      );
+    return row;
+  };
+  assert.equal(await findDraft(), undefined);
+  const list = async (
+    region: Row,
+    ids?: string | string[],
+    offset = 0,
+    limit = 100,
+    order?: string,
+    headers: Record<string, string> = publicHeaders,
+    expected: number | number[] = 200,
+  ) => {
+    const qs = new URLSearchParams({
+      region_id: region.id,
+      offset: String(offset),
+      limit: String(limit),
+      fields: FIELDS,
+    });
+    if (typeof ids === "string") qs.set("id", ids);
+    else if (ids) for (const id of ids) qs.append("id[]", id);
+    if (order) qs.set("order", order);
+    const response = await request("/store/products?" + qs.toString(), headers, expected);
+    if (response.status !== 200) return { status: response.status, rows: [] as Row[], count: 0 };
+    assert(Array.isArray(response.json.products));
+    const rows = response.json.products as Row[];
+    assert(rows.every((row) => typeof row.id === "string"));
+    assert.equal(new Set(rows.map((row) => row.id)).size, rows.length, "Duplicate returned IDs");
+    const count = Number(response.json.count);
+    assert(Number.isFinite(count) && count >= rows.length);
+    return { status: response.status, rows, count };
+  };
+  const ids = (rows: Row[]) => rows.map((row) => String(row.id));
+  const projection = (rows: Row[]) =>
+    rows.map((row) => ({
+      id: row.id,
+      title: row.title,
+      status: row.status,
+      thumbnail: row.thumbnail,
+      variants: ((row.variants ?? []) as Row[])
+        .map((v) => ({
+          id: v.id,
+          inventory_quantity: v.inventory_quantity,
+          amount: v.calculated_price?.calculated_amount,
+          currency: v.calculated_price?.currency_code,
+          offer_id: v.offer_id,
+        }))
+        .sort((a, b) => String(a.id).localeCompare(String(b.id))),
+    }));
+  const evidence: Row[] = [];
+  let orderMatches = true;
+  let draftId: string | undefined;
+  try {
+    const {
+      json: { product, repeated },
+    } = await request("/vendor/agestyles/products", shops[0]!.headers, 201, {
+      title,
+      request_id: marker,
+      draft: true,
+      variants: [{ title: "Única" }],
+    });
+    assert.equal(repeated, false);
+    assert(product?.status === "draft" && typeof product.id === "string");
+    draftId = product.id;
+    assert.equal((await findDraft())?.id, draftId);
+    await request("/vendor/products/" + draftId + "?fields=id,status", shops[0]!.headers);
+    await request("/vendor/products/" + draftId + "?fields=id,status", shops[1]!.headers, 404);
+    for (const region of selectedRegions) {
+      const baseline: Row[] = [];
+      let count = 0;
+      for (let offset = 0; offset < 1000; offset += 100) {
+        const page = await list(region, undefined, offset);
+        count = page.count;
+        baseline.push(...page.rows);
+        if (!page.rows.length || baseline.length >= count) break;
+      }
+      assert.equal(
+        baseline.length,
+        count,
+        "Require bounded complete disposable baseline (<1000 rows)",
+      );
+      assert.equal(new Set(ids(baseline)).size, baseline.length);
+      assert(baseline.length >= 3 && !ids(baseline).includes(draftId!));
+      const desired = [baseline[baseline.length - 1]!.id, baseline[0]!.id, baseline[1]!.id];
+      const expected = baseline.filter((row) => desired.includes(row.id));
+      const single = await list(region, desired[0]);
+      assert.deepEqual(projection(single.rows), projection([expected[expected.length - 1]!]));
+      assert.equal(single.count, 1);
+      const arrays = await list(region, [...desired, desired[0], draftId!, unknown]);
+      assert.equal(arrays.count, expected.length);
+      const sorted = (items: Row[]) => projection(items).sort((a, b) => a.id.localeCompare(b.id));
+      assert.deepEqual(
+        sorted(arrays.rows),
+        sorted(expected),
+        "Filtered rows must retain exact regional card data",
+      );
+      const reversed = await list(region, [...desired].reverse());
+      assert.deepEqual(sorted(reversed.rows), sorted(expected));
+      const sameOrder =
+        JSON.stringify(ids(arrays.rows)) === JSON.stringify(ids(expected)) &&
+        JSON.stringify(ids(reversed.rows)) === JSON.stringify(ids(expected));
+      orderMatches &&= sameOrder;
+      // Explicit ID ordering is diagnostic only; it does not justify changing existing UI order.
+      const ordered = await list(region, desired, 0, 100, "id");
+      assert.deepEqual(sorted(ordered.rows), sorted(expected));
+      assert.equal((await list(region, draftId!)).rows.length, 0);
+      assert.equal((await list(region, unknown)).rows.length, 0);
+      assert.equal((await list(region, [draftId!, unknown])).count, 0);
+      for (const shop of shops) {
+        const foreign = await list(
+          region,
+          [draftId!, ...desired],
+          0,
+          100,
+          undefined,
+          { ...publicHeaders, ...shop.headers },
+          [200, 401, 403],
+        );
+        if (foreign.status === 200) assert.deepEqual(sorted(foreign.rows), sorted(expected));
+      }
+      evidence.push({
+        currency: region.currency_code,
+        baselineCount: count,
+        selected: desired.length,
+        filteredCount: arrays.count,
+        sameDefaultOrder: sameOrder,
+        explicitIdOrder:
+          JSON.stringify(ids(ordered.rows)) === JSON.stringify([...ids(ordered.rows)].sort()),
+        draftExcluded: true,
+        foreignRoleNoBypass: true,
+      });
+    }
+  } finally {
+    const row = await findDraft();
+    if (row) {
+      if (draftId) assert.equal(row.id, draftId);
+      const result = await request(
+        "/vendor/agestyles/products/" + row.id + "/changes",
+        shops[0]!.headers,
+        200,
+        { action: "delete" },
+      );
+      assert.equal(result.json.deleted, true);
+      assert.equal(await findDraft(), undefined);
+    }
+  }
+  console.log(JSON.stringify({ evidence, requests, responseBytes: bytes, orderMatches }, null, 2));
+  assert(
+    orderMatches,
+    "Default filter order differs from legacy scan; do not activate without preserving order",
+  );
+  console.log(
+    "PASS: pinned public filter preserves scope, regional card data and observed default order",
+  );
+}
