@@ -144,3 +144,28 @@ test("PostgreSQL Knex bindings never see regex question marks; aliases remain eq
   }
   assert(sql.includes("lower(trim(v.title)) not in ('default','default variant')"));
 });
+
+test("JIT plan evidence keeps only numeric plan metrics and excludes expressions", async () => {
+  const { sanitizeProductPlan } = await import("../src/lib/seller-product-sql-bench.ts");
+  const report = sanitizeProductPlan({
+    "Planning Time": 1.2,
+    "Execution Time": 40,
+    Settings: { jit: "on", secret: "private" },
+    JIT: { Functions: 4, Timing: { Total: 30, extra: "private" }, Options: { Inlining: true } },
+    Plan: {
+      "Node Type": "Nested Loop",
+      "Total Cost": 600000,
+      "Actual Rows": 3,
+      Filter: "private",
+      Plans: [{ "Node Type": "Index Scan", "Actual Loops": 5, "Relation Name": "private" }],
+    },
+  });
+  assert.equal(report.nodes.length, 2);
+  assert.equal(report.nodes[0]["Total Cost"], 600000);
+  assert.equal(report.nodes[1]["Actual Loops"], 5);
+  assert.equal(report.nodes[1].path, "0.0");
+  assert.equal(report.jit.timing.Total, 30);
+  assert.deepEqual(report.settings, { jit: "on" });
+  assert(!JSON.stringify(report).includes("private"));
+  assert.equal(sanitizeProductPlan({ Plan: {} }).jit, null);
+});

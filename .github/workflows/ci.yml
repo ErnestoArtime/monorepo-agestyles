@@ -244,6 +244,27 @@ jobs:
             agestyles/commerce-api:ci \
             pnpm exec medusa exec ./src/scripts/verify-inventory-reader.ts
 
+      - name: Probe inventory exact SQL identity on disposable data (AG-352, one-shot)
+        id: inventory_identity_probe
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && contains(github.event.head_commit.message, '[probe AG351/352]')
+        continue-on-error: true
+        env:
+          DATABASE_URL: postgres://agestyles_lab:0123456789abcdef@127.0.0.1:15472/agestyles_mercur_lab
+          REDIS_URL: redis://127.0.0.1:16392
+          JWT_SECRET: ci_jwt_0123456789abcdef0123456789abcdef
+          COOKIE_SECRET: ci_cookie_0123456789abcdef0123456789abcdef
+          EXPO_PUBLIC_MEDUSA_URL: http://127.0.0.1:19081
+          AGESTYLES_LAB_SEEDED_PASSWORD: ci_lab_password_0123456789
+          AGESTYLES_CI_DISPOSABLE: "true"
+          AGESTYLES_INVENTORY_SQL_IDENTITY_PROBE: "true"
+        run: |
+          docker run --rm --network host \
+            --env DATABASE_URL --env REDIS_URL --env JWT_SECRET --env COOKIE_SECRET \
+            --env EXPO_PUBLIC_MEDUSA_URL --env AGESTYLES_CI_DISPOSABLE \
+            --env AGESTYLES_LAB_SEEDED_PASSWORD --env AGESTYLES_INVENTORY_SQL_IDENTITY_PROBE \
+            agestyles/commerce-api:ci \
+            pnpm exec medusa exec ./src/scripts/verify-inventory-reader.ts
+
       - name: Probe stock SQL at isolated fixture scale (AG-347, one-shot)
         id: inventory_scale_probe
         if: github.event_name == 'push' && github.ref == 'refs/heads/main' && contains(github.event.head_commit.message, '[probe AG340/342/347]')
@@ -477,6 +498,29 @@ jobs:
             --env EXPO_PUBLIC_MEDUSA_URL --env EXPO_PUBLIC_MEDUSA_PUBLISHABLE_API_KEY \
             --env AGESTYLES_LAB_SEEDED_PASSWORD --env AGESTYLES_CI_DISPOSABLE \
             --env AGESTYLES_PRODUCT_SQL_PROBE \
+            agestyles/commerce-api:ci \
+            pnpm exec medusa exec ./src/scripts/verify-product-graph.ts
+
+      - name: Probe paired seller product JIT plans (AG-351, one-shot)
+        id: product_jit_probe
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && contains(github.event.head_commit.message, '[probe AG351/352]')
+        continue-on-error: true
+        env:
+          DATABASE_URL: postgres://agestyles_lab:0123456789abcdef@127.0.0.1:15472/agestyles_mercur_lab
+          REDIS_URL: redis://127.0.0.1:16392
+          JWT_SECRET: ci_jwt_0123456789abcdef0123456789abcdef
+          COOKIE_SECRET: ci_cookie_0123456789abcdef0123456789abcdef
+          EXPO_PUBLIC_MEDUSA_URL: http://127.0.0.1:19081
+          AGESTYLES_LAB_SEEDED_PASSWORD: ci_lab_password_0123456789
+          AGESTYLES_CI_DISPOSABLE: "true"
+          AGESTYLES_PRODUCT_SQL_PROBE: "true"
+          AGESTYLES_PRODUCT_JIT_PROBE: "true"
+        run: |
+          docker run --rm --network host \
+            --env DATABASE_URL --env REDIS_URL --env JWT_SECRET --env COOKIE_SECRET \
+            --env EXPO_PUBLIC_MEDUSA_URL --env EXPO_PUBLIC_MEDUSA_PUBLISHABLE_API_KEY \
+            --env AGESTYLES_LAB_SEEDED_PASSWORD --env AGESTYLES_CI_DISPOSABLE \
+            --env AGESTYLES_PRODUCT_SQL_PROBE --env AGESTYLES_PRODUCT_JIT_PROBE \
             agestyles/commerce-api:ci \
             pnpm exec medusa exec ./src/scripts/verify-product-graph.ts
 
@@ -769,6 +813,15 @@ jobs:
           EXPO_PUBLIC_MEDUSA_URL: https://ci.invalid
           EXPO_PUBLIC_MEDUSA_PUBLISHABLE_API_KEY: pk_ci_placeholder
         run: pnpm --filter @agestyles/business-app exec expo export --platform web --output-dir /tmp/agestyles-ci-business-web
+
+      - name: Check AG-351/352 disposable probe outcomes
+        if: always() && github.event_name == 'push' && github.ref == 'refs/heads/main' && contains(github.event.head_commit.message, '[probe AG351/352]')
+        env:
+          PRODUCT_JIT_OUTCOME: ${{ steps.product_jit_probe.outcome }}
+          INVENTORY_IDENTITY_OUTCOME: ${{ steps.inventory_identity_probe.outcome }}
+        run: |
+          printf 'AG-351 step=%s; AG-352 step=%s\n' "$PRODUCT_JIT_OUTCOME" "$INVENTORY_IDENTITY_OUTCOME"
+          test "$PRODUCT_JIT_OUTCOME" = success && test "$INVENTORY_IDENTITY_OUTCOME" = success
 
       - name: Check coordinated disposable probe outcomes (AG-340/342/347/348)
         if: always() && github.event_name == 'push' && github.ref == 'refs/heads/main' && contains(github.event.head_commit.message, '[probe AG340/342/347]')

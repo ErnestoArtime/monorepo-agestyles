@@ -5,6 +5,7 @@ import { ContainerRegistrationKeys } from "@medusajs/framework/utils";
 import { SellerRole } from "@mercurjs/types";
 import { readInventoryPage, type InventoryReaderPorts } from "../lib/inventory-page-reader";
 import { InventoryProjectionError, type InventoryPageQuery } from "../lib/inventory-page-rules";
+import { probeInventorySqlIdentity } from "../lib/inventory-sql-identity";
 import { readSqlStock, type StockDatabase, type StockSqlQuery } from "../lib/inventory-sql-stock";
 
 const handles = ["agestyles-lab-a2", "agestyles-lab-b2"] as const;
@@ -37,6 +38,10 @@ export default async function verifyInventoryReader({ container }: ExecArgs) {
   assert(password && password.length >= 12, "Missing fixture password");
   const native = container.resolve(ContainerRegistrationKeys.QUERY);
   const sqlEnabled = process.env.AGESTYLES_INVENTORY_SQL_PROBE === "true";
+  const identityEnabled = process.env.AGESTYLES_INVENTORY_SQL_IDENTITY_PROBE === "true";
+  const identityDb = identityEnabled
+    ? (container.resolve(ContainerRegistrationKeys.PG_CONNECTION) as unknown as StockDatabase)
+    : undefined;
   const sqlDb = sqlEnabled
     ? (container.resolve(ContainerRegistrationKeys.PG_CONNECTION) as unknown as StockDatabase)
     : undefined;
@@ -389,6 +394,76 @@ export default async function verifyInventoryReader({ container }: ExecArgs) {
     assert(out.rows.every((row) => !("name" in row) && !("price" in row)));
     assert(!("value" in out.totals));
   };
+  const identityCheck = async (
+    label: string,
+    ctx: Awaited<ReturnType<typeof ctxFrom>>,
+    index: number,
+  ) => {
+    if (!identityEnabled || !identityDb) return;
+    const result = await probeInventorySqlIdentity(ctx, ports.listSellerMembers, identityDb);
+    // Per-table log lines avoid truncated JSON; names/types only, no values or identifiers.
+    if (label === "owner-1") {
+      const tables = new Map<string, typeof result.metadata>();
+      for (const column of result.metadata)
+        tables.set(column.table_name, [...(tables.get(column.table_name) ?? []), column]);
+      for (const [table, columns] of tables)
+        console.log("AGESTYLES_INVENTORY_IDENTITY_SCHEMA " + JSON.stringify({ table, columns }));
+    }
+    if (result.capability !== "observed") {
+      console.log(
+        "AGESTYLES_INVENTORY_IDENTITY_EVIDENCE " +
+          JSON.stringify({ label, capability: result.capability }),
+      );
+      assert.fail("Exact inventory relation schema not verified");
+    }
+    assert(result.complete);
+    const rows = result.rows as Record<string, unknown>[];
+    const ownIds = new Set(original[index].items.map((item) => item.id));
+    const foreignIds = new Set(original[1 - index].items.map((item) => item.id));
+    assert.equal(rows.length, ownIds.size);
+    assert(rows.every((row) => ownIds.has(row.itemId) && !foreignIds.has(row.itemId)));
+    if (label === "inventory") {
+      assert(
+        rows.every(
+          (row) =>
+            row.state === "masked" &&
+            !Object.prototype.hasOwnProperty.call(row, "productId") &&
+            !Object.prototype.hasOwnProperty.call(row, "offerSku"),
+        ),
+      );
+    } else {
+      assert.equal(rows.filter((row) => row.state === "offer").length, expectedNames[index].size);
+      for (const row of rows) {
+        const expected = expectedNames[index].get(row.itemId as string);
+        if (!expected) continue;
+        assert.equal(row.productId, expected.id);
+        assert.equal(row.title, expected.product);
+        assert.equal(row.thumbnail ?? null, expected.thumbnail ?? null);
+        assert.equal(
+          !row.variant || /^default( variant| title)?$/i.test(String(row.variant))
+            ? null
+            : row.variant,
+          expected.variant,
+        );
+      }
+    }
+    console.log(
+      "AGESTYLES_INVENTORY_IDENTITY_EVIDENCE " +
+        JSON.stringify({
+          label,
+          capability: "verified-offer-links",
+          schema: result.schema,
+          items: rows.length,
+          offered: rows.filter((row) => row.state === "offer").length,
+          native: rows.filter((row) => row.state === "native").length,
+          draftCapability: rows.some((row) => row.state === "native" && row.status === "draft")
+            ? "observed"
+            : "not-exercised",
+          prices: "schema-only",
+          masked: label === "inventory",
+        }),
+    );
+  };
   const reports: Json[] = [];
   const read = async (label: string, ctx: Awaited<ReturnType<typeof ctxFrom>>, q = query) => {
     const start = now(),
@@ -454,6 +529,17 @@ export default async function verifyInventoryReader({ container }: ExecArgs) {
       const foreignIds = new Set(original[1 - i].items.map((row) => row.id));
       const returned = all.groups.flatMap((g) => g.rows);
       verifyNames(returned, i);
+      await identityCheck(`owner-${i + 1}`, ctx, i);
+      if (identityEnabled && identityDb)
+        await assert.rejects(
+          probeInventorySqlIdentity(
+            { ...ctx, sellerId: shops[1 - i] },
+            ports.listSellerMembers,
+            identityDb,
+          ),
+          (error: unknown) =>
+            error instanceof InventoryProjectionError && error.code === "forbidden",
+        );
       await sqlCheck(`owner-${i + 1}-verification`, async () => {
         const sql = await sqlRead(`owner-${i + 1}-stock`, ctx, sqlQuery, true);
         compareStock(sql, all);
@@ -547,12 +633,19 @@ export default async function verifyInventoryReader({ container }: ExecArgs) {
           );
           sqlReports.push({ label, denied: true });
         });
+        if (identityEnabled && identityDb)
+          await assert.rejects(
+            probeInventorySqlIdentity(ctx, ports.listSellerMembers, identityDb),
+            (error: unknown) =>
+              error instanceof InventoryProjectionError && error.code === "forbidden",
+          );
         reports.push({ label, denied: true });
         continue;
       }
       const out = await read(label, ctx, { ...query, limit: 40 });
       assert.equal(out.complete, true);
       assert.equal(out.totals.physical, original[0].physical);
+      await identityCheck(label, ctx, 0);
       await sqlCheck(label, async () => {
         const sql = await sqlRead(label, ctx, sqlQuery);
         compareStock(sql, out);

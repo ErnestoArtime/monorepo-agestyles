@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { createHash, randomUUID } from "node:crypto";
+import { gzipSync } from "node:zlib";
 import type { ExecArgs } from "@medusajs/framework/types";
 import { ContainerRegistrationKeys } from "@medusajs/framework/utils";
 import {
@@ -337,7 +338,21 @@ export default async function verifyProductGraph({ container }: ExecArgs) {
   );
   if (dbConnection) {
     const sqlBench = await syntheticProductSqlBench(dbConnection);
-    console.log("AGESTYLES_PRODUCT_SQL_EVIDENCE " + JSON.stringify(sqlBench));
+    if (process.env.AGESTYLES_PRODUCT_JIT_PROBE === "true") {
+      for (const record of sqlBench) {
+        const { plans, ...summary } = record;
+        console.log("AGESTYLES_PRODUCT_JIT_EVIDENCE " + JSON.stringify(summary));
+        if (plans) {
+          const encoded = gzipSync(JSON.stringify(plans)).toString("base64");
+          console.log(
+            "AGESTYLES_PRODUCT_JIT_PLANS " +
+              JSON.stringify({ n: record.n, raw: record.raw, encoding: "gzip+base64", encoded }),
+          );
+        }
+      }
+    } else {
+      console.log("AGESTYLES_PRODUCT_SQL_EVIDENCE " + JSON.stringify(sqlBench));
+    }
     console.log("PASS: SQL scope/text diagnostic and temporary benchmark");
   }
 }
