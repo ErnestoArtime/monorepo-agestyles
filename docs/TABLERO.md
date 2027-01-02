@@ -38,6 +38,7 @@ Estados: `pendiente` · `en curso` · `bloqueada` · `hecha · revisión pendien
 
 | ID | Tarea | Responsable | Estado | Siguiente paso |
 |---|---|---|---|---|
+| AG-308 | Reforma de rendimiento · fase 0: banco de medición reproducible | codex | en curso (2 ene 2027 UTC) | Archivos: `tools/performance/benchmark.mjs`, `tools/performance/benchmark.test.mjs`, `docs/PERFORMANCE_BASELINE.md`. Solo laboratorio aislado; sin VPS ni despliegue. |
 | AG-307 | Tienda · Novedades al regresar existencias tras agotarse un producto | codex | hecha · revisión pendiente (2 ene 2027 UTC) | 1e89aa9e, 74dbb836 y 4a68a17b; CI exacta 53241035634 verde (migración y recepción HTTP real, reintento, fecha, paginación, reposición ordinaria, audit/lint/unitarias/TypeScript/Lighthouse/exports). Alcance tienda y global conservador; 33 pruebas locales. Sin producción; falta autorización y prueba física. |
 | AG-306 | Tienda · ordenar «Más nuevos» por primera publicación efectiva | codex | hecha · revisión pendiente (2 ene 2027 UTC) | f679f1b4, 32d2c592 y 33f518d8. CI exacta 53238345603 verde completa; publicación/republicación real y moderación, auditoría de 203 IDs en 11 ms, 26 pruebas locales incl. regresión de concurrencia. Sin despliegue ni OTA. |
 | AG-303 | Origen privado y kilometraje por ruta, control de tarjetas al recorrer Productos | codex | en curso | Negocio, tarifas y cálculo interno. |
