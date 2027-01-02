@@ -4356,3 +4356,12 @@ AG-324 reservado `1ee0cd19` antes de modificar código; `669d55b4` aplica exclus
 ### 2 ene 2027 UTC · AG-323 corrección de CI
 
 CI exacta 53262000481 falló job 164942926964 Type-check: TS1479 `inventory-page-reader.ts(12,8)`, API CommonJS Node16 intentando importar domain ESM estáticamente. Cambio exclusivo `d5937d3a`: tipos con resolution-mode import y await import después de verificación de pertenencia, patrón ya usado por sales-mode/store-closure. Reproducido con las fuentes y package.json/tsconfig reales en host virtual TS 5.9.3: previo TS1479, corregido 0 diagnósticos. 20/20 regresiones local y 6/6 test nativo en fixture temporal con package link/export y loader relative-ts.mjs reales (MedusaError simulado, sin DB). Prettier, readback exacto. [CI corregida 53263710141](https://github.com/ErnestoArtime/monorepo-agestyles/actions/runs/53263710141) en curso. Sin alterar reglas, permisos, otros archivos, CI.yml ni producción/OTA. Gate Graph/HTTP aplazado hasta verde.
+
+## 2 ene 2027 · Claude · AG-321 · Publicación de AG-303, 306, 307, 311, 312 y 314
+
+- Autorizada por Ernesto. Commit `eeb328c1`, CI 53259466953 correcta. Ensayada con copia del día.
+- **Revisión previa** · AG-303, 306 y 307 conformes: las dos observaciones de AG-303 están corregidas en `1e4e12fb`; los bloqueos por producto de AG-307 se toman siempre después de los de artículo, y sin evidencia la entrada se registra igual, sin fecha.
+- **API** `sha256:3dc2370fcb472b2cf19579c17a58f1e3d38d05f6e248a8d99498eff11ab6069e`. `Migration20270102030200` aplicada antes de cambiar la API. Mismas cantidades antes y después; 0 errores en el registro.
+- **Webs** `vps-ag321`. **OTA** Tienda `b870bab2-8c2e-4839-bfbd-4c07de125411`, Negocio `b1a0172d-161a-4d93-9eae-0e53105ea917`.
+- **Vuelta atrás** · `~/.local/share/agestyles-deploy/ag321` (`compose.before`, `pre-ag321.dump`), imágenes `rollback-ag321`. OTA anteriores `b95c6d2a-194d-4b93-9284-62883721304e` y `d9f4aa19-d1cd-4b66-87cc-228abbafee6d`. Las columnas nuevas pueden quedarse: la API anterior respondió con ellas.
+- **Pendiente** · Android físico.
