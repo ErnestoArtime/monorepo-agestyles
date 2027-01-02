@@ -6,6 +6,7 @@ import React, {
   useCallback,
   useContext,
   useEffect,
+  useMemo,
   useRef,
   useState,
 } from "react";
@@ -81,10 +82,8 @@ export function FavoritesProvider({ children }: { children: ReactNode }) {
     [show],
   );
 
-  const isFavorite = useCallback(
-    (productId: string) => favoriteIds.includes(productId),
-    [favoriteIds],
-  );
+  const favorites = useMemo(() => new Set(favoriteIds), [favoriteIds]);
+  const isFavorite = useCallback((productId: string) => favorites.has(productId), [favorites]);
 
   const toggleFavorite = useCallback(
     async (productId: string) => {
@@ -109,11 +108,11 @@ export function FavoritesProvider({ children }: { children: ReactNode }) {
     [toast],
   );
 
-  return (
-    <FavoritesContext.Provider value={{ favoriteIds, isFavorite, toggleFavorite, ready, setOwner }}>
-      {children}
-    </FavoritesContext.Provider>
+  const value = useMemo<FavoritesContextValue>(
+    () => ({ favoriteIds, isFavorite, toggleFavorite, ready, setOwner }),
+    [favoriteIds, isFavorite, toggleFavorite, ready, setOwner],
   );
+  return <FavoritesContext.Provider value={value}>{children}</FavoritesContext.Provider>;
 }
 
 export function useFavorites() {

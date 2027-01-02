@@ -7,6 +7,7 @@ import React, {
   useCallback,
   useContext,
   useEffect,
+  useMemo,
   useRef,
   useState,
 } from "react";
@@ -95,28 +96,39 @@ export function RegionProvider({ children }: { children: ReactNode }) {
   }, [loadRegions, show]);
   useKeepTrying(failed, loadRegions);
 
-  const setSelectedRegion = async (region: HttpTypes.StoreRegion, countryCode: string) => {
-    setSelectedRegionState(region);
-    setSelectedCountryCode(countryCode);
-    await AsyncStorage.setItem(REGION_STORAGE_KEY, region.id);
-    await AsyncStorage.setItem(COUNTRY_STORAGE_KEY, countryCode);
-  };
-
-  return (
-    <RegionContext.Provider
-      value={{
-        regions,
-        selectedRegion,
-        selectedCountryCode,
-        setSelectedRegion,
-        reloadRegions: async () => void (await loadRegions()),
-        loading,
-        error,
-      }}
-    >
-      {children}
-    </RegionContext.Provider>
+  const setSelectedRegion = useCallback(
+    async (region: HttpTypes.StoreRegion, countryCode: string) => {
+      setSelectedRegionState(region);
+      setSelectedCountryCode(countryCode);
+      await AsyncStorage.setItem(REGION_STORAGE_KEY, region.id);
+      await AsyncStorage.setItem(COUNTRY_STORAGE_KEY, countryCode);
+    },
+    [],
   );
+  const reloadRegions = useCallback(async () => void (await loadRegions()), [loadRegions]);
+  // Navigation and unrelated parent state must not invalidate every region consumer.
+  const value = useMemo<RegionContextType>(
+    () => ({
+      regions,
+      selectedRegion,
+      selectedCountryCode,
+      setSelectedRegion,
+      reloadRegions,
+      loading,
+      error,
+    }),
+    [
+      regions,
+      selectedRegion,
+      selectedCountryCode,
+      setSelectedRegion,
+      reloadRegions,
+      loading,
+      error,
+    ],
+  );
+
+  return <RegionContext.Provider value={value}>{children}</RegionContext.Provider>;
 }
 
 export function useRegion() {
