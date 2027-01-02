@@ -33,7 +33,8 @@
     "./currency": "./src/currency.ts",
     "./discounts": "./src/discounts.ts",
     "./product-selection": "./src/product-selection.ts",
-    "./inventory-analysis": "./src/inventory-analysis.ts"
+    "./inventory-analysis": "./src/inventory-analysis.ts",
+    "./product-list": "./src/product-list.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit",
