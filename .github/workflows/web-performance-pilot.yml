@@ -86,12 +86,48 @@ jobs:
             echo "AGESTYLES_LAB_SEEDED_PASSWORD=$password"
           } >> "$GITHUB_ENV"
           pnpm install --frozen-lockfile
-      - name: Preflight pinned browser before expensive builds
+      - name: Preflight pinned browser and dedicated UID before expensive builds
         run: |
           set -euo pipefail
-          npm install --prefix "$AG315_WORK/pw" --no-audit --no-fund --no-package-lock playwright@1.56.1
-          PLAYWRIGHT_BROWSERS_PATH="$AG315_WORK/pw-browsers" \
-            "$AG315_WORK/pw/node_modules/.bin/playwright" install --with-deps chromium
+          BROWSER_ROOT="$(mktemp -d /tmp/ag315-browser.XXXXXX)"
+          chmod 755 "$BROWSER_ROOT"
+          echo "AG315_BROWSER_ROOT=$BROWSER_ROOT" >> "$GITHUB_ENV"
+          mkdir -p "$BROWSER_ROOT/session/results"
+          sudo useradd --system --home-dir "$BROWSER_ROOT/session" --shell /usr/sbin/nologin ag315
+
+          # Diagnose the original location without changing any permission under /home/runner.
+          touch "$AG315_WORK/browser-access-check"
+          namei -l "$AG315_WORK/browser-access-check"
+          if sudo -u ag315 test -r "$AG315_WORK/browser-access-check"; then
+            echo "Original RUNNER_TEMP is readable by the browser UID"
+          else
+            echo "Original RUNNER_TEMP is not readable by the browser UID"
+          fi
+
+          npm install --prefix "$BROWSER_ROOT/pw" --no-audit --no-fund --no-package-lock playwright@1.56.1
+          PLAYWRIGHT_BROWSERS_PATH="$BROWSER_ROOT/pw-browsers" \
+            "$BROWSER_ROOT/pw/node_modules/.bin/playwright" install --with-deps chromium
+          chmod -R a+rX "$BROWSER_ROOT/pw" "$BROWSER_ROOT/pw-browsers"
+          cp tools/performance/web-browser.mjs tools/performance/web-pilot-session.mjs "$BROWSER_ROOT/session/"
+          cp apps/commerce-api/src/scripts/seed.ts "$BROWSER_ROOT/session/seed.ts"
+          sudo chown -R ag315:ag315 "$BROWSER_ROOT/session"
+          sudo chmod 700 "$BROWSER_ROOT/session"
+          sudo -u ag315 test -r "$BROWSER_ROOT/session/web-pilot-session.mjs"
+          sudo -u ag315 "$(command -v node)" --check "$BROWSER_ROOT/session/web-pilot-session.mjs"
+
+          browser_uid="$(id -u ag315)"
+          remove_rules() {
+            sudo iptables --wait -D OUTPUT -m owner --uid-owner "$browser_uid" ! -o lo -j REJECT 2>/dev/null || true
+            sudo ip6tables --wait -D OUTPUT -m owner --uid-owner "$browser_uid" ! -o lo -j REJECT 2>/dev/null || true
+          }
+          trap remove_rules EXIT
+          sudo iptables --wait -I OUTPUT 1 -m owner --uid-owner "$browser_uid" ! -o lo -j REJECT
+          sudo ip6tables --wait -I OUTPUT 1 -m owner --uid-owner "$browser_uid" ! -o lo -j REJECT
+          cd "$BROWSER_ROOT"
+          sudo -u ag315 env HOME="$BROWSER_ROOT/session" \
+            AG_PLAYWRIGHT_MODULE="$BROWSER_ROOT/pw/node_modules/playwright" \
+            PLAYWRIGHT_BROWSERS_PATH="$BROWSER_ROOT/pw-browsers" \
+            "$(command -v node)" -e 'const {chromium}=require(process.env.AG_PLAYWRIGHT_MODULE); (async()=>{const browser=await chromium.launch({headless:true});try{const page=await browser.newPage();await page.goto("about:blank");console.log("Isolated Chromium",browser.version());}finally{await browser.close();}})().catch(e=>{console.error(e);process.exitCode=1;})'
       - name: Build disposable API (no image push)
         run: |
           set -euo pipefail
@@ -203,23 +239,20 @@ jobs:
             done
             curl -fsS "http://127.0.0.1:$port/healthz"
           done
-      - name: Prepare pinned browser outside the project
+      - name: Copy only synthetic fixture metadata to the isolated browser session
         run: |
           set -euo pipefail
-          mkdir -p "$AG315_WORK/browser/results"
-          cp tools/performance/web-browser.mjs tools/performance/web-pilot-session.mjs "$AG315_WORK/browser/"
-          cp apps/commerce-api/src/scripts/seed.ts "$AG315_WORK/browser/seed.ts"
-          cp "$AG315_WORK/fixture/manifest.json" "$AG315_WORK/browser/fixture-manifest.json"
-          cp "$AG315_WORK/fixture/manifest.json" "$AG315_WORK/browser/results/fixture-manifest.json"
-          cp "$AG315_WORK/nginx-image.txt" "$AG315_WORK/browser/results/nginx-image.txt"
+          session="$AG315_BROWSER_ROOT/session"
+          sudo install -o ag315 -g ag315 -m 0600 "$AG315_WORK/fixture/manifest.json" "$session/fixture-manifest.json"
+          sudo install -o ag315 -g ag315 -m 0600 "$AG315_WORK/fixture/manifest.json" "$session/results/fixture-manifest.json"
+          sudo install -o ag315 -g ag315 -m 0600 "$AG315_WORK/nginx-image.txt" "$session/results/nginx-image.txt"
           {
             node --version
             pnpm --version
-            "$AG315_WORK/pw/node_modules/.bin/playwright" --version
-          } > "$AG315_WORK/browser/results/tool-versions.txt"
-          sudo useradd --system --home-dir "$AG315_WORK/browser" --shell /usr/sbin/nologin ag315
-          sudo chown -R ag315:ag315 "$AG315_WORK/browser"
-          chmod -R a+rX "$AG315_WORK/pw" "$AG315_WORK/pw-browsers"
+            "$AG315_BROWSER_ROOT/pw/node_modules/.bin/playwright" --version
+          } > "$AG315_WORK/tool-versions.txt"
+          sudo install -o ag315 -g ag315 -m 0600 "$AG315_WORK/tool-versions.txt" "$session/results/tool-versions.txt"
+          sudo -u ag315 test -r "$session/fixture-manifest.json"
       - name: Measure synthetic Tienda and authenticated Negocio (no browser egress)
         env:
           DISPATCH_REPEATS: ${{ inputs.repeats }}
@@ -237,25 +270,35 @@ jobs:
           # Fail closed if either IPv4 or IPv6 rule cannot be installed.
           sudo iptables --wait -I OUTPUT 1 -m owner --uid-owner "$browser_uid" ! -o lo -j REJECT
           sudo ip6tables --wait -I OUTPUT 1 -m owner --uid-owner "$browser_uid" ! -o lo -j REJECT
+          cd "$AG315_BROWSER_ROOT"
           sudo -u ag315 env \
-            HOME="$AG315_WORK/browser" \
-            AG315_WORK="$AG315_WORK/browser" \
+            HOME="$AG315_BROWSER_ROOT/session" \
+            AG315_WORK="$AG315_BROWSER_ROOT/session" \
             AG315_REPEATS="$repeats" \
             AG315_FIXTURE_SHA="$AG315_FIXTURE_SHA" \
             AGESTYLES_CI_DISPOSABLE=true \
             AGESTYLES_LAB_SEEDED_PASSWORD="$AGESTYLES_LAB_SEEDED_PASSWORD" \
             EXPO_PUBLIC_MEDUSA_PUBLISHABLE_API_KEY="$EXPO_PUBLIC_MEDUSA_PUBLISHABLE_API_KEY" \
             GITHUB_SHA="$GITHUB_SHA" \
-            AG_PLAYWRIGHT_MODULE="$AG315_WORK/pw/node_modules/playwright" \
-            PLAYWRIGHT_BROWSERS_PATH="$AG315_WORK/pw-browsers" \
-            "$(command -v node)" "$AG315_WORK/browser/web-pilot-session.mjs"
+            AG_PLAYWRIGHT_MODULE="$AG315_BROWSER_ROOT/pw/node_modules/playwright" \
+            PLAYWRIGHT_BROWSERS_PATH="$AG315_BROWSER_ROOT/pw-browsers" \
+            "$(command -v node)" "$AG315_BROWSER_ROOT/session/web-pilot-session.mjs"
+      - name: Collect only synthetic results from the dedicated UID
+        if: always()
+        run: |
+          set -euo pipefail
+          if [ -n "${AG315_BROWSER_ROOT:-}" ] && sudo test -d "$AG315_BROWSER_ROOT/session/results"; then
+            mkdir -p "$AG315_WORK/results"
+            sudo cp -a "$AG315_BROWSER_ROOT/session/results/." "$AG315_WORK/results/"
+            sudo chown -R "$(id -u):$(id -g)" "$AG315_WORK/results"
+          fi
       - name: Save only synthetic reports, screenshots and traces
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: ag315-web-performance-${{ github.sha }}
           path: |
-            ${{ runner.temp }}/ag315/browser/results/
+            ${{ runner.temp }}/ag315/results/
           if-no-files-found: ignore
           retention-days: 7
       - name: Clean up only this disposable pilot
@@ -276,4 +319,4 @@ jobs:
             fi
           done
           rm -f "$RUNNER_TEMP/ag315/build.env" .env.buyer-web
-          sudo rm -f "$RUNNER_TEMP/ag315/browser/seller-state.json"
+          if [ -n "${AG315_BROWSER_ROOT:-}" ]; then sudo rm -f "$AG315_BROWSER_ROOT/session/seller-state.json"; fi
