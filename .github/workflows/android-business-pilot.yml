@@ -2,6 +2,10 @@ name: Negocio Android pilot (isolated)
 run-name: AG343 synthetic Negocio Android candidate
 
 on:
+  push:
+    branches: [main]
+    paths:
+      - .github/workflows/android-business-pilot.yml
   workflow_dispatch:
     inputs:
       candidate:
@@ -17,23 +21,30 @@ concurrency:
 
 jobs:
   lab:
+    if: github.event_name == 'push' && github.event.head_commit.message == 'AG363-NATIVE-NEGOCIO-ONCE-e0e190e2'
     runs-on: ubuntu-24.04
     timeout-minutes: 95
     env:
       AGESTYLES_CI_DISPOSABLE: "true"
       EXPO_NO_TELEMETRY: "1"
+      AG343_SOURCE_SHA: "8346da1640267be7e135a12d389420c70705b71a"
+      AG343_TRIGGER_PARENT: "e0e190e2eca357247158bc13f8dd3a7be8204bc6"
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+          fetch-depth: 0
+          ref: 8346da1640267be7e135a12d389420c70705b71a
       - name: Verify exact scope and lightweight policy before resources
-        env:
-          CANDIDATE_INPUT: ${{ inputs.candidate }}
         run: |
           set -euo pipefail
-          [[ "$CANDIDATE_INPUT" =~ ^[a-f0-9]{40}$ && "$CANDIDATE_INPUT" == "$GITHUB_SHA" ]]
-          [[ "$GITHUB_REF" == refs/heads/main && "$GITHUB_EVENT_NAME" == workflow_dispatch ]]
-          [[ "$(git rev-parse HEAD)" == "$GITHUB_SHA" ]]
+          [[ "$GITHUB_REF" == refs/heads/main && "$GITHUB_EVENT_NAME" == push ]]
+          [[ "$(git rev-parse HEAD)" == "$AG343_SOURCE_SHA" ]]
+          [[ "$(git rev-parse "$GITHUB_SHA^")" == "$AG343_TRIGGER_PARENT" ]]
+          [[ "$(git show -s --format=%B "$GITHUB_SHA")" == "AG363-NATIVE-NEGOCIO-ONCE-e0e190e2" ]]
+          git merge-base --is-ancestor "$AG343_SOURCE_SHA" "$AG343_TRIGGER_PARENT"
+          [[ "$(git diff --name-only "$AG343_TRIGGER_PARENT" "$GITHUB_SHA")" == ".github/workflows/android-business-pilot.yml" ]]
+          [[ -z "$(git status --porcelain)" ]]
           python3 -m unittest discover -s tools/performance/android-business -p 'test_*.py'
           python3 -m unittest discover -s tools/performance/android-pilot -p 'test_*.py'
           bash -n tools/performance/android-business/prepare_api.sh tools/performance/android-business/build-business.sh
@@ -45,6 +56,7 @@ jobs:
           chmod 755 "$ROOT"
           echo "AG330_ROOT=$ROOT" >> "$GITHUB_ENV"
           mkdir -p "$ROOT/sdk/cmdline-tools/latest" "$ROOT/home" "$ROOT/evidence"
+          printf '{"workflow_trigger_sha":"%s","app_api_source_sha":"%s","harness_sha":"%s","trigger_parent_sha":"%s","overlays":0}\n' "$GITHUB_SHA" "$(git rev-parse HEAD)" "$AG343_SOURCE_SHA" "$AG343_TRIGGER_PARENT" > "$ROOT/evidence/revisions.json"
           export ANDROID_HOME="$ROOT/sdk" ANDROID_SDK_ROOT="$ROOT/sdk"
           echo "ANDROID_HOME=$ANDROID_HOME" >> "$GITHUB_ENV"
           echo "ANDROID_SDK_ROOT=$ANDROID_SDK_ROOT" >> "$GITHUB_ENV"
@@ -91,7 +103,7 @@ jobs:
           adb exec-out screencap -p > "$AG330_ROOT/evidence/control.png"
           test -s "$AG330_ROOT/evidence/control.png"
           {
-            echo "sha=$GITHUB_SHA"
+            echo "sha=$AG343_SOURCE_SHA"
             echo "api=$(avd getprop ro.build.version.sdk)"
             echo "abi=$(avd getprop ro.product.cpu.abilist)"
             echo "isolation=verified"
@@ -125,10 +137,10 @@ jobs:
           java-version: "17"
       - name: Build and seed disposable API; prove role isolation before APK
         timeout-minutes: 33
-        run: bash tools/performance/android-business/prepare_api.sh
+        run: env GITHUB_SHA="$AG343_SOURCE_SHA" bash tools/performance/android-business/prepare_api.sh
       - name: Build private Negocio x86_64 lab APK
         timeout-minutes: 43
-        run: bash tools/performance/android-business/build-business.sh
+        run: env GITHUB_SHA="$AG343_SOURCE_SHA" bash tools/performance/android-business/build-business.sh
       - name: Restore isolated API and AVD after compilation
         run: |
           set -euo pipefail
@@ -147,7 +159,7 @@ jobs:
           from pathlib import Path
           root=Path(os.environ["AG330_ROOT"])
           data=json.loads((root/"evidence"/"business-build.json").read_text())
-          assert data["source_sha"]==os.environ["GITHUB_SHA"] and data["abi"]=="x86_64"
+          assert data["source_sha"]==os.environ["AG343_SOURCE_SHA"] and data["abi"]=="x86_64"
           assert hashlib.sha256((root/"business-lab.apk").read_bytes()).hexdigest()==data["apk_sha256"]
           PY
           adb reverse tcp:19184 tcp:19184
@@ -158,7 +170,7 @@ jobs:
             grep -F '"synthetic":true'
           adb install --no-incremental "$AG330_ROOT/business-lab.apk"
           outcome=0
-          PYTHONPATH=tools/performance/android-pilot python3 -u tools/performance/android-business/measure-business.py || outcome=$?
+          GITHUB_SHA="$AG343_SOURCE_SHA" PYTHONPATH=tools/performance/android-pilot python3 -u tools/performance/android-business/measure-business.py || outcome=$?
           isolated
           role_check=0
           python3 tools/performance/android-business/role_fixture.py verify || role_check=$?
