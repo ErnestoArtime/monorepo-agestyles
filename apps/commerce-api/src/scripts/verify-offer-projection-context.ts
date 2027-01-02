@@ -1,0 +1,446 @@
+import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
+import type { ExecArgs } from "@medusajs/framework/types";
+import {
+  ContainerRegistrationKeys,
+  Modules,
+  PriceListStatus,
+  PriceListType,
+} from "@medusajs/framework/utils";
+import {
+  createRegionsWorkflow,
+  createTaxRegionsWorkflow,
+  deletePriceListsWorkflow,
+  deleteRegionsWorkflow,
+  deleteTaxRegionsWorkflow,
+} from "@medusajs/medusa/core-flows";
+import { createSellerPriceListsWorkflow, updateOffersWorkflow } from "@mercurjs/core/workflows";
+
+const BASE = "http://127.0.0.1:19081";
+const WIDE = "+in_stock,+calculated_price,*seller";
+const NARROW =
+  "id,seller_id,product_id,variant_id,seller.id,seller.name,product_variant.price_set.id,prices.amount,prices.currency_code,prices.min_quantity,calculated_price,in_stock";
+type Price = {
+  id?: string;
+  amount: number | string;
+  currency_code: string;
+  min_quantity?: number | null;
+  max_quantity?: number | null;
+  price_rules?: { attribute: string; value: string }[];
+};
+type PublicOffer = {
+  id: string;
+  product_id: string;
+  variant_id: string;
+  seller_id: string;
+  seller?: { id?: string; name?: string } | null;
+  product_variant?: { price_set?: { id?: string } } | null;
+  prices?: Price[] | null;
+  calculated_price?: {
+    calculated_amount?: number | string;
+    original_amount?: number | string;
+    currency_code?: string;
+  } | null;
+  inventory_quantity?: number;
+  in_stock?: boolean;
+};
+type FixtureOffer = {
+  id: string;
+  sku: string;
+  variant_id: string;
+  seller_id: string;
+  prices: Price[];
+};
+type Region = {
+  id: string;
+  currency_code: string;
+  countries?: { iso_2: string }[];
+};
+
+const stable = (v: unknown): unknown =>
+  Array.isArray(v)
+    ? v.map(stable)
+    : v && typeof v === "object"
+      ? Object.fromEntries(
+          Object.keys(v)
+            .sort()
+            .map((k) => [k, stable((v as Record<string, unknown>)[k])]),
+        )
+      : v;
+const hash = (v: unknown) =>
+  createHash("sha256")
+    .update(JSON.stringify(stable(v)))
+    .digest("hex");
+function contract(o: PublicOffer) {
+  return {
+    id: o.id,
+    product_id: o.product_id,
+    variant_id: o.variant_id,
+    seller_id: o.seller_id,
+    seller: o.seller == null ? o.seller : { id: o.seller.id, name: o.seller.name },
+    price_set_id: o.product_variant?.price_set?.id,
+    in_stock: o.in_stock,
+    inventory_quantity: o.inventory_quantity,
+    calculated_price: o.calculated_price,
+    prices: o.prices?.map(({ amount, currency_code, min_quantity }) => ({
+      amount,
+      currency_code,
+      min_quantity,
+    })),
+  };
+}
+function priceInput(p: Price) {
+  assert(p.id, "Existing synthetic price identity required");
+  return {
+    id: p.id,
+    amount: Number(p.amount),
+    currency_code: p.currency_code,
+    ...(p.min_quantity != null ? { min_quantity: p.min_quantity } : {}),
+    ...(p.max_quantity != null ? { max_quantity: p.max_quantity } : {}),
+    rules: Object.fromEntries(
+      (p.price_rules ?? []).map(({ attribute, value }) => [attribute, value]),
+    ),
+  };
+}
+
+export default async function verifyOfferProjectionContext({ container }: ExecArgs) {
+  assert.equal(process.env.AGESTYLES_CI_DISPOSABLE, "true", "Only disposable CI data");
+  assert.equal(process.env.EXPO_PUBLIC_MEDUSA_URL, BASE, "Only the disposable API");
+  const db = new URL(process.env.DATABASE_URL || "");
+  assert.equal(db.hostname, "127.0.0.1");
+  assert.equal(db.port, "15472");
+  assert.equal(db.pathname, "/agestyles_mercur_lab");
+  const key = process.env.EXPO_PUBLIC_MEDUSA_PUBLISHABLE_API_KEY;
+  assert(key?.startsWith("pk_"), "Disposable publishable key required");
+  const query = container.resolve(ContainerRegistrationKeys.QUERY);
+  const { data: rawOffers } = await query.graph({
+    entity: "offer",
+    fields: [
+      "id",
+      "sku",
+      "variant_id",
+      "seller_id",
+      "prices.id",
+      "prices.amount",
+      "prices.currency_code",
+      "prices.min_quantity",
+      "prices.max_quantity",
+      "prices.price_rules.attribute",
+      "prices.price_rules.value",
+    ],
+    filters: {
+      sku: [
+        "AGESTYLES-LAB-A2-COMMON-01",
+        "AGESTYLES-LAB-A2-RESTOCK-01",
+        "AGESTYLES-LAB-B2-COMMON-01",
+      ],
+    },
+  });
+  const offers = rawOffers as unknown as FixtureOffer[];
+  const target = offers.find((o) => o.sku === "AGESTYLES-LAB-A2-COMMON-01");
+  const soldOut = offers.find((o) => o.sku === "AGESTYLES-LAB-A2-RESTOCK-01");
+  const other = offers.find((o) => o.sku === "AGESTYLES-LAB-B2-COMMON-01");
+  assert(
+    target &&
+      soldOut &&
+      other &&
+      target.seller_id === soldOut.seller_id &&
+      target.seller_id !== other.seller_id,
+    "Exact multi-store fixture required",
+  );
+  const { data: rawSeller } = await query.graph({
+    entity: "seller",
+    fields: ["id", "handle", "metadata"],
+    filters: { id: target.seller_id },
+  });
+  const seller = rawSeller[0] as unknown as { handle?: string; metadata?: Record<string, unknown> };
+  assert.equal(seller.handle, "agestyles-lab-a2");
+  assert.equal(seller.metadata?.agestyles_lab_fixture, "multi-store-v1");
+  assert(target.prices?.length === 1, "Expected the original fixture's sole EUR base price");
+  assert.equal(target.prices[0]?.currency_code, "eur");
+  assert.equal(Number(target.prices[0]?.amount), 49);
+  assert(target.prices[0]?.min_quantity == null, "Unexpected original ladder");
+  const original = target.prices.map(priceInput);
+  const { data: members } = await query.graph({
+    entity: "member",
+    fields: ["id"],
+    filters: { email: "seller@mercur.dev" },
+  });
+  assert(members[0]?.id, "Fixture owner member required");
+
+  async function read(regionId: string, offerId: string, fields: string) {
+    const qs = new URLSearchParams({ region_id: regionId, id: offerId, limit: "10", fields });
+    const response = await fetch(BASE + "/store/offers?" + qs, {
+      headers: { "x-publishable-api-key": key! },
+      signal: AbortSignal.timeout(15000),
+      redirect: "error",
+    });
+    assert(response.ok, "Disposable public offer GET HTTP " + response.status);
+    const raw = Buffer.from(await response.arrayBuffer());
+    const body = JSON.parse(raw.toString("utf8")) as { offers?: PublicOffer[] };
+    assert(
+      body.offers?.length === 1 && body.offers[0]?.id === offerId,
+      "Exact one-offer fixture required",
+    );
+    return { offer: body.offers[0]!, bytes: raw.length };
+  }
+  // Preserve raw price ordering and compare full computed prices/inventory, not only cheaper price.
+  const evidence: { label: string; hash: string; wideBytes: number; narrowBytes: number }[] = [];
+  async function compare(
+    label: string,
+    regionId: string,
+    offerId: string,
+    expected: {
+      currency: string;
+      amount?: number;
+      stock: boolean;
+      ladder?: boolean;
+      before?: number;
+      noPrice?: boolean;
+    },
+  ) {
+    const valid = (o: PublicOffer) => {
+      const amountOk =
+        expected.amount === undefined
+          ? !expected.noPrice || o.calculated_price == null
+          : o.calculated_price?.currency_code === expected.currency &&
+            Number(o.calculated_price?.calculated_amount) === expected.amount;
+      return (
+        amountOk &&
+        o.in_stock === expected.stock &&
+        (!expected.ladder ||
+          !!o.prices?.some(
+            (p) => p.currency_code === expected.currency && Number(p.min_quantity) === 3,
+          )) &&
+        (expected.before === undefined ||
+          Number(o.calculated_price?.original_amount) === expected.before)
+      );
+    };
+    let wide = await read(regionId, offerId, WIDE);
+    // Bounded wait only for publication of synthetic workflow updates, not for parity failures.
+    for (let attempt = 0; attempt < 5 && !valid(wide.offer); attempt++) {
+      await new Promise((resolve) => setTimeout(resolve, 500));
+      wide = await read(regionId, offerId, WIDE);
+    }
+    assert(valid(wide.offer), "Wide fixture not in expected pricing/stock state: " + label);
+    assert(typeof wide.offer.in_stock === "boolean", "Computed stock must be boolean");
+    assert(Number.isFinite(wide.offer.inventory_quantity), "Computed available quantity required");
+    assert(wide.offer.product_variant?.price_set?.id, "Price set dependency required");
+    const narrow = await read(regionId, offerId, NARROW);
+    assert.equal(
+      hash(contract(wide.offer)),
+      hash(contract(narrow.offer)),
+      "Projection changed public contract: " + label,
+    );
+    evidence.push({
+      label,
+      hash: hash(contract(wide.offer)),
+      wideBytes: wide.bytes,
+      narrowBytes: narrow.bytes,
+    });
+  }
+
+  const regionService = container.resolve(Modules.REGION);
+  const regions = (await regionService.listRegions(
+    {},
+    { relations: ["countries"] },
+  )) as unknown as Region[];
+  const eur = regions.find((r) => r.currency_code === "eur");
+  assert(eur?.id, "EUR region required");
+  let usd = regions.find((r) => r.currency_code === "usd");
+  let createdRegionId: string | undefined;
+  let createdTaxRegionId: string | undefined;
+  let priceListIds: string[] = [];
+  let pricesTouched = false;
+  try {
+    if (!usd) {
+      assert(
+        !regions.some((r) => r.countries?.some((c) => c.iso_2 === "us")),
+        "US already assigned to another fixture region",
+      );
+      const tax = container.resolve(Modules.TAX);
+      const taxRegions = await tax.listTaxRegions();
+      if (!taxRegions.some((r) => r.country_code === "us")) {
+        const created = await createTaxRegionsWorkflow(container).run({
+          input: [{ country_code: "us", provider_id: "tp_system" }],
+        });
+        createdTaxRegionId = created.result[0]?.id;
+        assert(createdTaxRegionId, "Synthetic US tax region not created");
+      }
+      const created = await createRegionsWorkflow(container).run({
+        input: {
+          regions: [
+            {
+              name: "AgeStyles projection lab USD",
+              currency_code: "usd",
+              countries: ["us"],
+              payment_providers: ["pp_system_default"],
+            },
+          ],
+        },
+      });
+      usd = created.result[0] as unknown as Region;
+      createdRegionId = usd?.id;
+      assert(createdRegionId, "Synthetic USD region not created");
+    }
+    assert(usd?.id);
+
+    // Preserve the existing EUR price ID and offer_id rules while adding only synthetic USD base/tier.
+    pricesTouched = true;
+    await updateOffersWorkflow(container).run({
+      input: {
+        offers: [
+          {
+            id: target.id,
+            prices: [
+              ...original,
+              { amount: 40, currency_code: "usd" },
+              { amount: 36, currency_code: "usd", min_quantity: 3 },
+            ],
+          },
+        ],
+        updated_by: members[0]!.id,
+      } as never,
+    });
+    await compare("EUR base unaffected", eur.id, target.id, {
+      currency: "eur",
+      amount: 49,
+      stock: true,
+    });
+    await compare("USD base + quantity ladder", usd.id, target.id, {
+      currency: "usd",
+      amount: 40,
+      stock: true,
+      ladder: true,
+    });
+    await compare("EUR zero stock", eur.id, soldOut.id, {
+      currency: "eur",
+      amount: 51,
+      stock: false,
+    });
+    await compare("EUR unaffected other seller", eur.id, other.id, {
+      currency: "eur",
+      amount: 49,
+      stock: true,
+    });
+    // The other seller has no USD fixture price. Do not invent one or claim it is purchasable.
+    await compare("USD other-seller price absence", usd.id, other.id, {
+      currency: "usd",
+      stock: true,
+      noPrice: true,
+    });
+
+    const created = await createSellerPriceListsWorkflow(container).run({
+      input: {
+        seller_id: target.seller_id,
+        price_lists_data: [
+          {
+            title: "AgeStyles projection lab sale",
+            description: "Disposable CI only",
+            type: PriceListType.SALE,
+            status: PriceListStatus.ACTIVE,
+            starts_at: new Date(Date.now() - 60_000).toISOString(),
+            ends_at: new Date(Date.now() + 600_000).toISOString(),
+            prices: [
+              {
+                variant_id: target.variant_id,
+                amount: 35,
+                currency_code: "usd",
+                rules: { offer_id: target.id },
+              },
+            ],
+          },
+        ],
+      } as never,
+    });
+    priceListIds = created.result.map((row) => row.id);
+    assert.equal(priceListIds.length, 1, "Expected one synthetic USD sale");
+    await compare("USD sale + tier", usd.id, target.id, {
+      currency: "usd",
+      amount: 35,
+      before: 40,
+      stock: true,
+      ladder: true,
+    });
+    await compare("EUR unchanged during USD sale", eur.id, target.id, {
+      currency: "eur",
+      amount: 49,
+      stock: true,
+    });
+    await compare("EUR other seller unaffected by sale", eur.id, other.id, {
+      currency: "eur",
+      amount: 49,
+      stock: true,
+    });
+  } finally {
+    const failures: string[] = [];
+    const restore = async (label: string, work: () => Promise<unknown>) => {
+      try {
+        await work();
+      } catch {
+        failures.push(label);
+      }
+    };
+    if (priceListIds.length)
+      await restore("sale", () =>
+        deletePriceListsWorkflow(container).run({ input: { ids: priceListIds } }),
+      );
+    if (pricesTouched)
+      await restore("prices", () =>
+        updateOffersWorkflow(container).run({
+          input: {
+            offers: [{ id: target.id, prices: original }],
+            updated_by: members[0]!.id,
+          } as never,
+        }),
+      );
+    if (createdRegionId)
+      await restore("region", () =>
+        deleteRegionsWorkflow(container).run({ input: { ids: [createdRegionId!] } }),
+      );
+    if (createdTaxRegionId)
+      await restore("tax region", () =>
+        deleteTaxRegionsWorkflow(container).run({ input: { ids: [createdTaxRegionId!] } }),
+      );
+    assert.equal(failures.length, 0, "Disposable fixture cleanup failed: " + failures.join(", "));
+  }
+  // Re-read original price IDs/rules to prove the synthetic price and ladder were removed.
+  const { data: restored } = await query.graph({
+    entity: "offer",
+    fields: [
+      "id",
+      "prices.id",
+      "prices.amount",
+      "prices.currency_code",
+      "prices.min_quantity",
+      "prices.max_quantity",
+      "prices.price_rules.attribute",
+      "prices.price_rules.value",
+    ],
+    filters: { id: target.id },
+  });
+  const restoredPrices = (restored[0] as unknown as { prices?: Price[] })?.prices?.map(priceInput);
+  assert.equal(
+    hash(restoredPrices),
+    hash(original),
+    "Original fixture prices and IDs were not restored",
+  );
+  // Re-read the original EUR offer after restoration in the same disposable API.
+  await compare("restored EUR base", eur.id, target.id, {
+    currency: "eur",
+    amount: 49,
+    stock: true,
+  });
+  console.log(
+    JSON.stringify(
+      {
+        evidence,
+        limitations:
+          "Pinned createOffersWorkflow rejects missing inventory links; stock helper returns boolean/0 for no links. No corruption created. All changes restored in disposable database only.",
+      },
+      null,
+      2,
+    ),
+  );
+  console.log("PASS: USD/ladder/sale/zero stock/ownership public projection contracts");
+}

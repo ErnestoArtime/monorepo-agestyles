@@ -1,0 +1,133 @@
+{
+  "comparisons": [
+    {
+      "regionCurrency": "eur",
+      "scope": "global",
+      "offset": 0,
+      "observed": {
+        "rows": 100,
+        "computed": 100,
+        "priced": 100,
+        "available": 100,
+        "soldOut": 0,
+        "unknownStock": 0,
+        "quantityLadders": 0
+      },
+      "publicHash": "8c28300b52e28940481a60f5dddf5965375de84a49f9674b5e54142522c0a65f",
+      "wide": {
+        "bytes": 228133,
+        "ms": 541,
+        "count": 248
+      },
+      "narrow": {
+        "bytes": 162851,
+        "ms": 329,
+        "count": 248
+      }
+    },
+    {
+      "regionCurrency": "eur",
+      "scope": "global page two",
+      "offset": 100,
+      "observed": {
+        "rows": 100,
+        "computed": 100,
+        "priced": 100,
+        "available": 100,
+        "soldOut": 0,
+        "unknownStock": 0,
+        "quantityLadders": 0
+      },
+      "publicHash": "f1f1fa8364406e6522460953a700f001e170380187a189852e1e13862acae394",
+      "wide": {
+        "bytes": 226862,
+        "ms": 296,
+        "count": 248
+      },
+      "narrow": {
+        "bytes": 162995,
+        "ms": 301,
+        "count": 248
+      }
+    },
+    {
+      "regionCurrency": "eur",
+      "scope": "A2",
+      "offset": 0,
+      "observed": {
+        "rows": 2,
+        "computed": 2,
+        "priced": 2,
+        "available": 1,
+        "soldOut": 1,
+        "unknownStock": 0,
+        "quantityLadders": 0
+      },
+      "publicHash": "1809dd0308ff8a68915e1d1c116ed08e466d4ee44251501f19f30e462bdbab82",
+      "wide": {
+        "bytes": 4296,
+        "ms": 34,
+        "count": 2
+      },
+      "narrow": {
+        "bytes": 3086,
+        "ms": 27,
+        "count": 2
+      }
+    },
+    {
+      "regionCurrency": "eur",
+      "scope": "B2",
+      "offset": 0,
+      "observed": {
+        "rows": 2,
+        "computed": 2,
+        "priced": 2,
+        "available": 2,
+        "soldOut": 0,
+        "unknownStock": 0,
+        "quantityLadders": 0
+      },
+      "publicHash": "4795d8b46254a371e8d05f7b4904c326412509cd2fca54c53d630256db630253",
+      "wide": {
+        "bytes": 4307,
+        "ms": 32,
+        "count": 2
+      },
+      "narrow": {
+        "bytes": 3087,
+        "ms": 26,
+        "count": 2
+      }
+    },
+    {
+      "regionCurrency": "eur",
+      "scope": "common product",
+      "offset": 0,
+      "observed": {
+        "rows": 30,
+        "computed": 30,
+        "priced": 30,
+        "available": 30,
+        "soldOut": 0,
+        "unknownStock": 0,
+        "quantityLadders": 0
+      },
+      "publicHash": "ce6b43adaa88587aa807478fa5e174e84a208fbac0323586ade66592ffda9006",
+      "wide": {
+        "bytes": 68586,
+        "ms": 111,
+        "count": 30
+      },
+      "narrow": {
+        "bytes": 48656,
+        "ms": 171,
+        "count": 30
+      }
+    }
+  ],
+  "wideBytes": 532184,
+  "narrowBytes": 380675,
+  "testedRegionCurrencies": ["eur"],
+  "limitation": "Observed disposable seed only; no production, no mutation, no global runtime benchmark. Unknown stock, quantity ladders and additional currencies are only covered if observed above."
+}

@@ -355,6 +355,22 @@ jobs:
             agestyles/commerce-api:ci \
             pnpm exec medusa exec ./src/scripts/verify-publication-moderation.ts
 
+      - name: Verify offer price projection with USD, quantity ladder and sale (AG-320)
+        env:
+          DATABASE_URL: postgres://agestyles_lab:0123456789abcdef@127.0.0.1:15472/agestyles_mercur_lab
+          REDIS_URL: redis://127.0.0.1:16392
+          JWT_SECRET: ci_jwt_0123456789abcdef0123456789abcdef
+          COOKIE_SECRET: ci_cookie_0123456789abcdef0123456789abcdef
+          EXPO_PUBLIC_MEDUSA_URL: http://127.0.0.1:19081
+          AGESTYLES_CI_DISPOSABLE: "true"
+        run: |
+          docker run --rm --network host \
+            --env DATABASE_URL --env REDIS_URL --env JWT_SECRET --env COOKIE_SECRET \
+            --env EXPO_PUBLIC_MEDUSA_URL --env EXPO_PUBLIC_MEDUSA_PUBLISHABLE_API_KEY \
+            --env AGESTYLES_CI_DISPOSABLE \
+            agestyles/commerce-api:ci \
+            pnpm exec medusa exec ./src/scripts/verify-offer-projection-context.ts
+
       - name: Verify seller gateway product routes and blocked stock writes
         run: |
           set -euo pipefail
