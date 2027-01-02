@@ -1,5 +1,5 @@
 name: Synthetic Expo web performance pilot
-run-name: AG-322 instrumented synthetic web readiness and measurement
+run-name: Synthetic web pilot AG327
 
 on:
   push:
@@ -109,12 +109,14 @@ jobs:
           PLAYWRIGHT_BROWSERS_PATH="$BROWSER_ROOT/pw-browsers" \
             "$BROWSER_ROOT/pw/node_modules/.bin/playwright" install --with-deps chromium
           chmod -R a+rX "$BROWSER_ROOT/pw" "$BROWSER_ROOT/pw-browsers"
-          cp tools/performance/web-browser.mjs tools/performance/web-pilot-session.mjs "$BROWSER_ROOT/session/"
+          node --test tools/performance/web-pilot-checks.test.mjs
+          cp tools/performance/web-browser.mjs tools/performance/web-pilot-session.mjs tools/performance/web-pilot-checks.mjs "$BROWSER_ROOT/session/"
           cp apps/commerce-api/src/scripts/seed.ts "$BROWSER_ROOT/session/seed.ts"
           sudo chown -R ag315:ag315 "$BROWSER_ROOT/session"
           sudo chmod 700 "$BROWSER_ROOT/session"
           sudo -u ag315 test -r "$BROWSER_ROOT/session/web-pilot-session.mjs"
           sudo -u ag315 "$(command -v node)" --check "$BROWSER_ROOT/session/web-pilot-session.mjs"
+          sudo -u ag315 "$(command -v node)" --check "$BROWSER_ROOT/session/web-pilot-checks.mjs"
 
           browser_uid="$(id -u ag315)"
           remove_rules() {

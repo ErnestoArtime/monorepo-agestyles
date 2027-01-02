@@ -4,6 +4,7 @@ import { readFile, mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { performance } from "node:perf_hooks";
 import { run } from "./web-browser.mjs";
+import { checkSellerProducts, recordBlocked } from "./web-pilot-checks.mjs";
 
 process.umask(0o077);
 const root = process.env.AG315_WORK;
@@ -66,13 +67,13 @@ async function restrict(context) {
     ) {
       await route.continue();
     } else {
-      blocked.push(url.origin);
+      recordBlocked(blocked, url.href, "http", stage);
       await route.abort();
     }
   });
   if (typeof context.routeWebSocket === "function") {
     await context.routeWebSocket("**/*", (route) => {
-      blocked.push(new URL(route.url()).origin);
+      recordBlocked(blocked, route.url(), "websocket", stage);
       route.close();
     });
   }
@@ -123,6 +124,8 @@ const timeline = [];
 const responses = [];
 let sellerMode = null;
 let loginPath = null;
+let sellerBlocked = [];
+const sellerProductEvidence = {};
 async function step(name, work) {
   stage = name;
   const started = performance.now();
@@ -162,6 +165,8 @@ async function saveDiagnostic(ok, error = null) {
     responses,
     sellerMode,
     loginPath,
+    sellerProductEvidence,
+    sellerBlocked,
   };
   await writeFile(
     join(results, "setup-diagnostic.json"),
@@ -204,6 +209,7 @@ try {
   });
   try {
     const blocked = await restrict(businessContext);
+    sellerBlocked = blocked;
     const page = await businessContext.newPage();
     page.on("response", (response) => {
       recordResponse(
@@ -230,12 +236,6 @@ try {
       assert.equal(loginPath, "/entrada", "Unexpected entry route");
     });
 
-    // Capture only the clean, logged-out screen before filling either field. No trace during login.
-    await step("seller-entry-before-credentials", () =>
-      page.screenshot({
-        path: join(results, "seller-entry-before-credentials.png"),
-      }),
-    );
     const email = page
       .getByLabel("Correo del equipo", { exact: true })
       .filter({ visible: true })
@@ -257,20 +257,27 @@ try {
     await step("seller-submit-visible", () =>
       submit.waitFor({ state: "visible", timeout: 15000 }),
     );
+    // Capture only the clean, logged-out screen before filling either field. No trace during login.
+    await step("seller-entry-before-credentials", () =>
+      page.screenshot({
+        path: join(results, "seller-entry-before-credentials.png"),
+      }),
+    );
     await step("seller-fill-email", () => email.fill("seller@mercur.dev"));
     await step("seller-fill-password", () => secret.fill(password));
     await step("seller-submit", () => submit.click({ timeout: 15000 }));
     sellerMode = await step("seller-membership-and-dashboard", () =>
       waitForSeller(page),
     );
-    await step("seller-products", async () => {
-      const response = await page.goto(negocio + "/products", {
-        waitUntil: "domcontentloaded",
-      });
-      assert(response?.ok());
-      sellerTitle = await titleVisible(page);
-      assert.equal(new URL(page.url()).pathname, "/products");
-      assert.equal(blocked.length, 0, "Seller requested external origins");
+    sellerTitle = await checkSellerProducts({
+      page,
+      expectedOrigin: negocio,
+      titleVisible,
+      step,
+      blocked,
+      evidence: sellerProductEvidence,
+      capture: () =>
+        page.screenshot({ path: join(results, "seller-products-ready.png") }),
     });
     await step("seller-session-state", () =>
       businessContext.storageState({ path: statePath }),
