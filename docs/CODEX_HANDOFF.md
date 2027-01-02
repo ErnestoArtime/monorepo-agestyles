@@ -4265,3 +4265,7 @@ Candidato Git `619c15f17ab804066af416ad1bec6de40f88cb56`, padre `c51c68a6a86059d
   1. Con tarifa por carretera, si Ruta Habana no responde, `calculatePrice` queda sin importe y `refreshCartShippingMethodsWorkflow` borra del carrito el envío ya elegido, también al cambiar una cantidad. Ruta Habana se despliega sola desde su `main`, así que puede pasar durante un reinicio. Propuesta: reintento corto y conservar más tiempo la última distancia válida del mismo par de puntos (ahora 60 s).
   2. `store-address-fields.tsx`: en modo no exacto, marcar el pin sustituye la zona escrita a mano si no acaba en el municipio («Vedado» pasa a «Plaza de la Revolución»). Antes se conservaba y se ofrecía la sugerencia.
   - Comprobado: la API llega a `127.0.0.1:3108` (red del host) y la ruta responde; la ficha conserva el producto al deslizar y se cierra al borrar.
+
+## 2 ene 2027 UTC · AG-314 cierre de CI
+
+GitHub Actions exacta [53255939423](https://github.com/ErnestoArtime/monorepo-agestyles/actions/runs/53255939423) sobre `4e39f34f` concluida success completa: audit, lint, formato, unitarias, tipos, API/PG/HTTP aislado, Lighthouse y exports. Complemento paginación candidato `619c15f1` no integrado, no reintento. Tablero `7286321c`; usuario informado. Pendientes navegador real/Android físico y autorización de publicación. Sin despliegue/OTA ni cambios de datos.
