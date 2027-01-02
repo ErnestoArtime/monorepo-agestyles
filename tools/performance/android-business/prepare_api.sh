@@ -10,8 +10,6 @@ set -euo pipefail
 umask 077
 free_kb="$(df -Pk "$PWD" | awk 'END{print $4}')"
 [[ "$free_kb" =~ ^[0-9]+$ ]] && (( free_kb >= 12582912 ))
-PG_IMAGE="public.ecr.aws/docker/library/postgres@sha256:af0fdbc877fc571fd90e131fc083cd84b6ab35e2123a34192592c016cffb8428"
-REDIS_IMAGE="public.ecr.aws/docker/library/redis@sha256:7f7d30b7fdd09467bac58198a1f166dd69789d348d4fe859cccb20e0cf287fbe"
 for name in ag343-db ag343-redis ag343-api; do
   if docker container inspect "$name" >/dev/null 2>&1; then echo "Existing lab container; stop"; exit 1; fi
 done
@@ -35,19 +33,35 @@ JWT_SECRET=$JWT_SECRET
 COOKIE_SECRET=$COOKIE_SECRET
 ENV
 # Public build/download only while the emulator is stopped.
-docker pull "$PG_IMAGE"
-docker pull "$REDIS_IMAGE"
+python3 tools/performance/android-business/registry_images.py \
+  --output "$AG330_ROOT/evidence/registry-images.json"
+# Only exact verified refs produced by the guard can enter Docker invocations.
+PG_IMAGE="$(python3 -c 'import json,sys;print(json.load(open(sys.argv[1]))["postgres"]["ref"])' "$AG330_ROOT/evidence/registry-images.json")"
+REDIS_IMAGE="$(python3 -c 'import json,sys;print(json.load(open(sys.argv[1]))["redis"]["ref"])' "$AG330_ROOT/evidence/registry-images.json")"
+NODE_IMAGE="$(python3 -c 'import json,sys;print(json.load(open(sys.argv[1]))["node"]["ref"])' "$AG330_ROOT/evidence/registry-images.json")"
+python3 - "$NODE_IMAGE" "$AG330_ROOT/Dockerfile.public.ag343" <<'PY'
+from pathlib import Path
+import sys
+original = Path("apps/commerce-api/Dockerfile.public").read_text()
+old = "FROM public.ecr.aws/docker/library/node@sha256:115c0283a4266dd3efe6c0cd3841738842d8fd66fb8b4fd2eebbaee2ff7d27b8"
+assert original.count(old)==1
+assert sys.argv[1] in (
+    old[5:],
+    "docker.io/library/node@sha256:115c0283a4266dd3efe6c0cd3841738842d8fd66fb8b4fd2eebbaee2ff7d27b8",
+)
+Path(sys.argv[2]).write_text(original.replace(old,"FROM "+sys.argv[1],1))
+PY
 docker buildx build --load --secret "id=lab_env,src=$AG330_ROOT/build.env" \
-  -t agestyles/commerce-api:ag343 -f apps/commerce-api/Dockerfile.public .
+  -t agestyles/commerce-api:ag343 -f "$AG330_ROOT/Dockerfile.public.ag343" .
 rm "$AG330_ROOT/build.env"
 docker network create --internal ag343-private >/dev/null
 [[ "$(docker network inspect -f '{{.Internal}}/{{.EnableIPv6}}' ag343-private)" == true/false ]]
 POSTGRES_USER=agestyles_lab POSTGRES_PASSWORD="$dbpass" POSTGRES_DB=agestyles_mercur_lab \
-  docker run -d --name ag343-db --network ag343-private \
+  docker run -d --pull never --name ag343-db --network ag343-private \
     --env POSTGRES_USER --env POSTGRES_PASSWORD --env POSTGRES_DB "$PG_IMAGE" \
     postgres -p 15472 >/dev/null
 # Share the private network namespace to preserve the checked-in loopback database guard.
-docker run -d --name ag343-redis --network container:ag343-db \
+docker run -d --pull never --name ag343-redis --network container:ag343-db \
   "$REDIS_IMAGE" redis-server --port 16392 >/dev/null
 for i in {1..60}; do
   if docker exec ag343-db pg_isready -h 127.0.0.1 -p 15472 -U agestyles_lab >/dev/null &&
@@ -61,7 +75,7 @@ docker exec ag343-db cat /proc/net/route | awk 'NR>1 && $2=="00000000"{exit 1}'
 # No published ports; database is private in the shared namespace.
 [[ -z "$(docker port ag343-db)" ]]
 run_api() {
-  docker run --rm --network container:ag343-db \
+  docker run --rm --pull never --network container:ag343-db \
     --env DATABASE_URL --env REDIS_URL --env JWT_SECRET --env COOKIE_SECRET \
     --env AGESTYLES_CI_DISPOSABLE --env AGESTYLES_LAB_SEEDED_PASSWORD \
     agestyles/commerce-api:ag343 "$@"
@@ -80,7 +94,7 @@ key="$(docker exec ag343-db psql "$DATABASE_URL" --no-psqlrc --tuples-only --no-
 [[ "$key" =~ ^pk_[a-zA-Z0-9]+$ ]]
 echo "::add-mask::$key"
 export EXPO_PUBLIC_MEDUSA_PUBLISHABLE_API_KEY="$key" EXPO_PUBLIC_MEDUSA_URL=http://127.0.0.1:19081
-docker run -d --name ag343-api --network container:ag343-db \
+docker run -d --pull never --name ag343-api --network container:ag343-db \
   --env DATABASE_URL --env REDIS_URL --env JWT_SECRET --env COOKIE_SECRET \
   --env ELTOQUE_WEB_SYNC=false --env AGESTYLES_EXPO_API_URL=http://127.0.0.1:19290/--/api/v2 \
   --env AGESTYLES_NOTIFICATIONS_QUIET_HOURS=off --env AGESTYLES_STOCK_ALERTS=off \
