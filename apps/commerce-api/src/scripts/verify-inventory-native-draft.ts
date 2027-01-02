@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import type { ExecArgs } from "@medusajs/framework/types";
 import { ContainerRegistrationKeys } from "@medusajs/framework/utils";
-import { deleteInventoryItemsWorkflow } from "@medusajs/medusa/core-flows";
+import { deleteInventoryItemWorkflow } from "@medusajs/medusa/core-flows";
 import { InventoryProjectionError } from "../lib/inventory-page-rules";
 import { probeSqlInventoryCommercial } from "../lib/inventory-sql-commercial";
 import { readInventoryPage, type InventoryReaderPorts } from "../lib/inventory-page-reader";
@@ -353,7 +353,7 @@ export async function verifyInventoryDraftItemCleanup(
             Number(level.stocked_quantity) === 0 && Number(level.reserved_quantity) === 0,
         ),
     );
-    await deleteInventoryItemsWorkflow(container).run({ input: { ids: [itemId] } });
+    await deleteInventoryItemWorkflow(container).run({ input: [itemId] });
   }
   const after = await read();
   assert.equal(after.item, 0);
