@@ -118,11 +118,20 @@ const publicationHistory = new Map<string, PublicationEvidence | null>();
 const MAX_PUBLICATION_HISTORY = 10_000;
 async function catalogPublicationEvidence(ids: string[], load: LoadPublications) {
   try {
-    const evidence = await load(ids);
+    const evidence = new Map(await load(ids));
     if (load !== noPublications) {
       for (const id of ids) {
+        const previous = publicationHistory.get(id);
+        const found = evidence.get(id);
+        // A slow lookup in another region can finish after a newer lookup found the date.
+        // Preserve evidence of first publication, never replace it with absence or a later restoration.
+        const retained =
+          previous?.date && (!found?.date || Date.parse(previous.date) <= Date.parse(found.date))
+            ? previous
+            : (found ?? previous ?? null);
+        if (retained) evidence.set(id, retained);
         publicationHistory.delete(id);
-        publicationHistory.set(id, evidence.get(id) ?? null);
+        publicationHistory.set(id, retained);
       }
       while (publicationHistory.size > MAX_PUBLICATION_HISTORY)
         publicationHistory.delete(publicationHistory.keys().next().value!);

@@ -655,3 +655,60 @@ test("audit outage keeps verified dates only, fresh price and stock, and signals
   assert.equal(otherSort.count, 3);
   assert.ok(otherSort.products.every(({ price }) => price === 8));
 });
+
+test("late absence cannot erase a first-publication date verified by another region", async (t) => {
+  const id = "race-publication-date";
+  let price = 10;
+  t.mock.method(globalThis, "fetch", async (url) => {
+    if (url.pathname === "/store/products")
+      return Response.json({ products: [{ id, title: id, created_at: "2026-01-01T00:00:00Z" }] });
+    if (url.pathname === "/store/product-categories")
+      return Response.json({ product_categories: [] });
+    if (url.pathname === "/store/sellers") return Response.json({ sellers: [] });
+    return Response.json({
+      offers: [
+        {
+          id: "offer-" + id,
+          seller_id: "sel_1",
+          product_id: id,
+          variant_id: id,
+          in_stock: true,
+          calculated_price: { calculated_amount: price, currency_code: "usd" },
+        },
+      ],
+    });
+  });
+  let releaseA;
+  let startedA;
+  const readyA = new Promise((resolve) => {
+    startedA = resolve;
+  });
+  const a = catalogIndex("race_region_A", "pk_race", undefined, undefined, async () => {
+    startedA();
+    return new Promise((resolve) => {
+      releaseA = resolve;
+    });
+  });
+  await readyA;
+  const early = "2026-12-01T00:00:00Z";
+  const known = async (date) => new Map([[id, { date, previouslyPublic: true }]]);
+  const b = await catalogIndex("race_region_B", "pk_race", undefined, undefined, () =>
+    known(early),
+  );
+  assert.equal(b[0].publication_at, early);
+  releaseA(new Map());
+  const late = await a;
+  clearCatalogCache();
+  price = 8;
+  const outage = await catalogIndex("race_region_B", "pk_race", undefined, undefined, async () => {
+    throw Error("audit unavailable");
+  });
+  assert.equal(outage[0].publication_at, early);
+  assert.equal(outage[0].price, 8);
+  assert.equal(late[0].publication_at, early);
+  clearCatalogCache();
+  const later = await catalogIndex("race_region_C", "pk_race", undefined, undefined, () =>
+    known("2026-12-31T00:00:00Z"),
+  );
+  assert.equal(later[0].publication_at, early, "A later restoration is not first publication");
+});
