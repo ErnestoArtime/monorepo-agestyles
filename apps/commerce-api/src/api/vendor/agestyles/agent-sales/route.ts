@@ -20,6 +20,7 @@ import {
   toNumber,
   type CommissionRequest,
 } from "../../../../lib/vendor-commissions";
+import { withProductStockLocks } from "../../../../lib/catalog-restock";
 import { recordAgentSaleWorkflow } from "../../../../workflows/record-agent-sale";
 
 import { saleTitle } from "../../../../lib/sale-title";
@@ -317,28 +318,33 @@ export async function POST(req: CommissionRequest, res: MedusaResponse) {
       const total = roundMoney(
         saleLines.reduce((sum, line) => sum + line.quantity * line.unit_price, 0),
       );
-      const { result: created } = await recordAgentSaleWorkflow(req.scope).run({
-        input: {
-          stock,
-          movements,
-          sale: {
-            seller_id: actor.sellerId,
-            agent_id: agentId,
-            source: "manual",
-            order_id: null,
-            payment_method: input.payment_method,
-            status: "paid",
-            currency_code: "usd",
-            total,
-            lines: saleLines,
-            note: input.note,
-            request_id: input.request_id,
-            buyer_key: await saleCustomer(req.scope, actor.sellerId, customer),
-            ...soldAt,
-          },
-          entries,
-        },
-      });
+      const { result: created } = await withProductStockLocks(
+        req.scope,
+        saleLines.map((line) => line.product_id),
+        async () =>
+          recordAgentSaleWorkflow(req.scope).run({
+            input: {
+              stock,
+              movements,
+              sale: {
+                seller_id: actor.sellerId,
+                agent_id: agentId,
+                source: "manual",
+                order_id: null,
+                payment_method: input.payment_method,
+                status: "paid",
+                currency_code: "usd",
+                total,
+                lines: saleLines,
+                note: input.note,
+                request_id: input.request_id,
+                buyer_key: await saleCustomer(req.scope, actor.sellerId, customer),
+                ...soldAt,
+              },
+              entries,
+            },
+          }),
+      );
       return {
         sale: created.sale,
         commission: roundMoney(entries.reduce((sum, entry) => sum + toNumber(entry.amount), 0)),

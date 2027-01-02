@@ -1,5 +1,6 @@
 import type { MedusaContainer } from "@medusajs/framework/types";
 import { ContainerRegistrationKeys, MedusaError, Modules } from "@medusajs/framework/utils";
+import { withProductStockLocks } from "./catalog-restock";
 import { productOrders } from "./product-orders";
 import { openOrdersProblem, type RetiredItem } from "./retired-stock-rules";
 import { saleTitle } from "./sale-title";
@@ -83,7 +84,18 @@ export async function withRetiredStock<T>(
     const parcels = (await productOrders(scope, variantIds)).filter((order) => order.on_its_way);
     const problem = openOrdersProblem(now, parcels);
     if (problem) throw new MedusaError(MedusaError.Types.NOT_ALLOWED, problem);
-    return run(now);
+    const { data: products } = await (
+      scope.resolve(ContainerRegistrationKeys.QUERY) as unknown as Graph
+    ).graph({
+      entity: "product_variant",
+      fields: ["product_id"],
+      filters: { id: variantIds },
+    });
+    return withProductStockLocks(
+      scope,
+      products.map((row) => row.product_id),
+      () => run(now),
+    );
   };
   const keys = items.flatMap((item) =>
     item.levels.map(

@@ -41,6 +41,8 @@ export type CatalogCard = {
   created_at: string | null;
   /** Known first publication; null for older records without evidence. */
   publication_at?: string | null;
+  /** Latest verified replenishment after complete depletion in the selected scope. */
+  restocked_at?: string | null;
   /** Lowest price among the available offers, in the region's currency. */
   price: number | null;
   currency_code: string | null;

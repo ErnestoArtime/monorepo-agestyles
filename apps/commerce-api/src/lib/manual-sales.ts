@@ -11,6 +11,7 @@ import {
   type LedgerEntry,
   type SalesCommissionsService,
 } from "@agestyles/sales-commissions";
+import { withProductStockLocks } from "./catalog-restock";
 import { cancelManualSaleWorkflow } from "../workflows/cancel-manual-sale";
 import { parseOrderListQuery } from "./order-list-rules";
 import { plain } from "./order-list";
@@ -285,30 +286,35 @@ export async function cancelManualSale(
         agent_id: sale.agent_id,
         currency_code: sale.currency_code,
       }));
-      const { result } = await cancelManualSaleWorkflow(scope).run({
-        input: {
-          sale_id: sale.id,
-          stock,
-          movements: history,
-          previous: {
-            status: sale.status,
-            note: sale.note,
-            reversed_by: null,
-            reversed_at: null,
-            restocked: false,
-          },
-          next: {
-            status: "reversed",
-            note: note
-              ? [sale.note, `Anulada: ${note}`].filter(Boolean).join(" · ").slice(0, 600)
-              : sale.note,
-            reversed_by: actor.id,
-            reversed_at: new Date(),
-            restocked: restock,
-          },
-          entries,
-        },
-      });
+      const { result } = await withProductStockLocks(
+        scope,
+        lines.map((line) => line.product_id),
+        async () =>
+          cancelManualSaleWorkflow(scope).run({
+            input: {
+              sale_id: sale.id,
+              stock,
+              movements: history,
+              previous: {
+                status: sale.status,
+                note: sale.note,
+                reversed_by: null,
+                reversed_at: null,
+                restocked: false,
+              },
+              next: {
+                status: "reversed",
+                note: note
+                  ? [sale.note, `Anulada: ${note}`].filter(Boolean).join(" · ").slice(0, 600)
+                  : sale.note,
+                reversed_by: actor.id,
+                reversed_at: new Date(),
+                restocked: restock,
+              },
+              entries,
+            },
+          }),
+      );
       return {
         sale: result as unknown as ManualSale,
         reversed: roundMoney(entries.reduce((sum, { amount }) => sum + amount, 0)),

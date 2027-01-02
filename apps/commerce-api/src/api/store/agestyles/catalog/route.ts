@@ -1,4 +1,8 @@
 import type { MedusaRequest, MedusaResponse } from "@medusajs/framework/http";
+import {
+  AGESTYLES_INVENTORY_MOVEMENTS_MODULE,
+  type InventoryMovementsService,
+} from "@agestyles/inventory-movements";
 import { MedusaError } from "@medusajs/framework/utils";
 import {
   loadSpecificationRules,
@@ -69,7 +73,28 @@ export async function GET(req: MedusaRequest, res: MedusaResponse) {
       : null;
   const outfit =
     outfitFor && sellerId ? outfitProducts(shownCards, outfitFor, sellerId) : undefined;
-  const cards = selection || outfitFor ? shownCards.filter((card) => !card.sold_out) : shownCards;
+  const cards =
+    selection || outfitFor ? shownCards.filter((card) => !card.sold_out) : [...shownCards];
+  try {
+    const dates = await req.scope
+      .resolve<InventoryMovementsService>(AGESTYLES_INVENTORY_MOVEMENTS_MODULE)
+      .catalogRestockDates(
+        cards.map((card) => card.id),
+        sellerId,
+      );
+    for (let i = 0; i < cards.length; i++) {
+      const at = dates.get(cards[i]!.id);
+      if (at) cards[i] = { ...cards[i]!, restocked_at: at };
+    }
+  } catch {
+    if (query.sort === "newest") {
+      res.setHeader("cache-control", "no-store");
+      res
+        .status(503)
+        .json({ message: "No pudimos comprobar las fechas de reingreso. Reinténtalo." });
+      return;
+    }
+  }
   if (query.section) {
     const section = sections.find((entry) => entry.id === query.section);
     query.product_ids = new Set(section?.product_ids ?? []);

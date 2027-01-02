@@ -23,8 +23,15 @@ const InventoryMovement = model
     location_name: model.text().nullable(),
     /** Attempt of the app that recorded it, so a repeated one is not a second movement (AG-195). */
     request_id: model.text().nullable(),
+    catalog_restock_product_id: model.text().nullable(),
+    catalog_restock_global: model.boolean().default(false),
   })
   .indexes([
+    {
+      name: "IDX_agestyles_inventory_movement_restock",
+      on: ["catalog_restock_product_id", "seller_id", "created_at"],
+      where: "deleted_at IS NULL AND catalog_restock_product_id IS NOT NULL",
+    },
     {
       name: "IDX_agestyles_inventory_movement_request",
       on: ["seller_id", "request_id"],

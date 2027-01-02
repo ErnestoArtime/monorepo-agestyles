@@ -4,6 +4,7 @@ import {
   AGESTYLES_INVENTORY_MOVEMENTS_MODULE,
   type InventoryMovementsService,
 } from "@agestyles/inventory-movements";
+import { withReceiptRestock } from "./catalog-restock";
 import { firstStockEntryWorkflow } from "../workflows/first-stock-entry";
 import { entryLocation, type FirstEntryInput } from "./first-stock-rules";
 import { saleTitle } from "./sale-title";
@@ -174,31 +175,38 @@ export async function recordFirstEntry(
         query.graph({ entity: "member", fields: ["email"], filters: { id: actor.memberId } }),
         query.graph({ entity: "stock_location", fields: ["name"], filters: { id: locationId } }),
       ]);
-      const { result } = await firstStockEntryWorkflow(scope).run({
-        input: {
-          inventory_item_id: now.itemId,
-          item: { sku: sku ?? wanted, title: now.title ?? "Artículo" },
-          link_variant_id: now.variantId,
-          link_offer_id: now.offerId,
-          link_seller: now.adopt,
-          movement: {
-            seller_id: actor.sellerId,
-            location_id: locationId,
-            type: "alta",
-            delta: input.quantity,
-            quantity_before: 0,
-            quantity_after: input.quantity,
-            reason: reason ?? "Primera entrada",
-            actor_id: actor.memberId,
-            actor_email: members[0]?.email ?? null,
-            title: now.title,
-            sku,
-            location_name: locations[0]?.name ?? null,
-            request_id: input.request_id,
-          },
+      const entry = {
+        inventory_item_id: now.itemId,
+        item: { sku: sku ?? wanted, title: now.title ?? "Artículo" },
+        link_variant_id: now.variantId,
+        link_offer_id: now.offerId,
+        link_seller: now.adopt,
+        movement: {
+          seller_id: actor.sellerId,
+          location_id: locationId,
+          type: "alta" as const,
+          delta: input.quantity,
+          quantity_before: 0,
+          quantity_after: input.quantity,
+          reason: reason ?? "Primera entrada",
+          actor_id: actor.memberId,
+          actor_email: members[0]?.email ?? null,
+          title: now.title,
+          sku,
+          location_name: locations[0]?.name ?? null,
+          request_id: input.request_id,
         },
-      });
-      return result;
+      };
+      return withReceiptRestock(
+        scope,
+        { ...entry.movement, inventory_item_id: now.itemId, first_entry: true },
+        async (restockCandidate) => {
+          const { result } = await firstStockEntryWorkflow(scope).run({
+            input: { ...entry, movement: { ...entry.movement, restockCandidate } },
+          });
+          return result;
+        },
+      );
     },
     { timeout: 15 },
   );

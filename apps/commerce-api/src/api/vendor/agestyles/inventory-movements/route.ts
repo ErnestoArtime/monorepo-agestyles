@@ -16,6 +16,8 @@ import {
   withCurrentSkus,
   type SellerRequest,
 } from "../../../../lib/vendor-inventory-movements";
+import { withReceiptRestock } from "../../../../lib/catalog-restock";
+import { clearCatalogCache } from "../../../../lib/storefront-catalog";
 import { recordFirstEntry } from "../../../../lib/first-stock";
 import { parseFirstEntry } from "../../../../lib/first-stock-rules";
 import { productOrders } from "../../../../lib/product-orders";
@@ -207,25 +209,29 @@ export async function POST(req: SellerRequest, res: MedusaResponse) {
           reserved: Number(level.reserved_quantity),
         }),
       );
-      const { result } = await recordInventoryMovementWorkflow(req.scope).run({
-        input: {
-          seller_id: sellerId,
-          inventory_item_id: input.inventory_item_id,
-          location_id: input.location_id,
-          type: input.type,
-          delta: effect.delta,
-          quantity_before: effect.before,
-          quantity_after: effect.after,
-          reason: input.reason,
-          actor_id: actorId,
-          actor_email: member?.email ?? null,
-          title,
-          sku: item.sku ?? null,
-          location_name: location.name ?? null,
-          request_id: input.request_id,
-        },
+      const entry = {
+        seller_id: sellerId,
+        inventory_item_id: input.inventory_item_id,
+        location_id: input.location_id,
+        type: input.type,
+        delta: effect.delta,
+        quantity_before: effect.before,
+        quantity_after: effect.after,
+        reason: input.reason,
+        actor_id: actorId,
+        actor_email: member?.email ?? null,
+        title,
+        sku: item.sku ?? null,
+        location_name: location.name ?? null,
+        request_id: input.request_id,
+      };
+      return withReceiptRestock(req.scope, entry, async (restockCandidate) => {
+        const { result } = await recordInventoryMovementWorkflow(req.scope).run({
+          input: { ...entry, restockCandidate },
+        });
+        clearCatalogCache();
+        return result;
       });
-      return result;
     },
     { timeout: 10 },
   );

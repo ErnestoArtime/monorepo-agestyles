@@ -23,6 +23,31 @@ export type InventoryMovementRecord = {
 
 class InventoryMovementsService extends MedusaService({ InventoryMovement }) {
   @InjectTransactionManager()
+  async catalogRestockDates(
+    ids: string[],
+    sellerId: string | null,
+    @MedusaContext() context: Context = {},
+  ) {
+    const db = context.transactionManager as {
+      execute<T>(sql: string, args: string[]): Promise<T[]>;
+    };
+    const result = new Map<string, string>();
+    for (let i = 0; i < ids.length; i += 200) {
+      const batch = ids.slice(i, i + 200);
+      const scope = sellerId ? "seller_id = ?" : "catalog_restock_global = true";
+      const rows = await db.execute<{ product_id: string; at: Date | string }>(
+        `select catalog_restock_product_id as product_id, max(created_at) as at
+        from agestyles_inventory_movement where deleted_at is null and ${scope}
+        and catalog_restock_product_id in (${batch.map(() => "?").join(",")})
+        group by catalog_restock_product_id`,
+        sellerId ? [sellerId, ...batch] : batch,
+      );
+      for (const row of rows) result.set(row.product_id, new Date(row.at).toISOString());
+    }
+    return result;
+  }
+
+  @InjectTransactionManager()
   async procurement(
     access: Parameters<typeof procurementStore>[1],
     actor: string,

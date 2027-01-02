@@ -24,6 +24,7 @@ import { firstPublicationPatch, readPublicationEvidence } from "./product-public
 import { clearCatalogCache } from "./storefront-catalog";
 import { requireSalesContact } from "./store-info";
 import { ensureStoreWarehouse } from "./store-warehouse";
+import { withReceiptRestock } from "./catalog-restock";
 import { recordInventoryMovementWorkflow } from "../workflows/record-inventory-movement";
 import {
   availableByLocation,
@@ -255,22 +256,25 @@ async function firstStock(
     filters: { id: memberId },
   });
   // Through the history like any other entry, so stock and movements never disagree.
-  await recordInventoryMovementWorkflow(scope as MedusaContainer).run({
-    input: {
-      seller_id: sellerId,
-      inventory_item_id: item.id,
-      location_id: location.id,
-      type: "alta",
-      delta: quantity,
-      quantity_before: 0,
-      quantity_after: quantity,
-      reason: "Existencias iniciales",
-      actor_id: memberId,
-      actor_email: label ?? members[0]?.email ?? null,
-      title: item.title,
-      sku: item.sku,
-      location_name: location.name,
-    },
+  const entry = {
+    seller_id: sellerId,
+    inventory_item_id: item.id,
+    location_id: location.id,
+    type: "alta" as const,
+    delta: quantity,
+    quantity_before: 0,
+    quantity_after: quantity,
+    reason: "Existencias iniciales",
+    actor_id: memberId,
+    actor_email: label ?? members[0]?.email ?? null,
+    title: item.title,
+    sku: item.sku,
+    location_name: location.name,
+  };
+  await withReceiptRestock(scope as MedusaContainer, entry, async (restockCandidate) => {
+    await recordInventoryMovementWorkflow(scope as MedusaContainer).run({
+      input: { ...entry, restockCandidate },
+    });
   });
 }
 

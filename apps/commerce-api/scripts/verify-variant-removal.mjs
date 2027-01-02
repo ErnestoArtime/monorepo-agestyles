@@ -368,6 +368,92 @@ try {
   console.log(
     "PASS: AG-306 first publication, retry, edit, protected date, re-listing and public catalog",
   );
+  // AG-307: receive a new unit after truly depleting a previously published product.
+  const { product: newer } = await expectStatus(
+    publicationPath,
+    {
+      method: "POST",
+      headers: ownerHeaders,
+      body: {
+        title: "Editado AG-306 " + runId + " comparador",
+        variants: [{ title: "Única" }],
+        sale: { price: 12, stock: 1 },
+      },
+    },
+    201,
+  );
+  const { product: withInventory } = await expectStatus(
+    "/vendor/products/" +
+      draft.id +
+      "?fields=id,variants.id,variants.inventory_items.inventory_item_id",
+    { headers: ownerHeaders },
+    200,
+  );
+  const itemId = withInventory.variants?.[0]?.inventory_items?.[0]?.inventory_item_id;
+  assert(itemId, "Draft's physical inventory item required for restock");
+  const { inventory_levels: levels } = await expectStatus(
+    "/vendor/inventory-items/" +
+      itemId +
+      "/location-levels?fields=location_id,stocked_quantity,reserved_quantity",
+    { headers: ownerHeaders },
+    200,
+  );
+  assert.equal(levels.length, 1, "Synthetic product uses just one warehouse");
+  assert.equal(Number(levels[0].stocked_quantity), 1);
+  const move = (type, quantity, attempt) =>
+    expectStatus(
+      "/vendor/agestyles/inventory-movements",
+      {
+        method: "POST",
+        headers: ownerHeaders,
+        body: {
+          inventory_item_id: itemId,
+          location_id: levels[0].location_id,
+          type,
+          quantity,
+          reason: "Recepción AG-307 CI",
+          request_id: attempt,
+        },
+      },
+      201,
+    );
+  const list = (offset = 0, limit = 20) =>
+    expectStatus(
+      "/store/agestyles/catalog?" +
+        new URLSearchParams({
+          sort: "newest",
+          region_id: regions[0].id,
+          seller_id: store.id,
+          q: "Editado AG-306 " + runId,
+          offset: String(offset),
+          limit: String(limit),
+        }),
+      { headers: storefrontHeaders },
+      200,
+    );
+  const initial = await list();
+  assert.equal(initial.products.find((p) => p.id === draft.id)?.restocked_at ?? null, null);
+  assert(
+    initial.products.findIndex((p) => p.id === newer.id) <
+      initial.products.findIndex((p) => p.id === draft.id),
+  );
+  await move("baja", 1, "ag307-out-" + runId);
+  const attempt = "ag307-in-" + runId;
+  const firstIn = await move("alta", 2, attempt);
+  const repeatedIn = await move("alta", 2, attempt);
+  assert.equal(firstIn.inventory_movement.id, repeatedIn.inventory_movement.id);
+  const stocked = await list();
+  const restored = stocked.products.find((p) => p.id === draft.id);
+  assert(Date.parse(restored?.restocked_at) >= Date.parse(date));
+  assert.equal(restored.publication_at, date);
+  assert.equal(stocked.products[0].id, draft.id);
+  assert.equal((await list(0, 1)).products[0].id, draft.id);
+  const restockDate = restored.restocked_at;
+  await move("alta", 1, "ag307-normal-" + runId);
+  assert.equal((await list()).products.find((p) => p.id === draft.id)?.restocked_at, restockDate);
+  console.log(
+    "PASS: AG-307 real receipt moves the older listing to the front, idempotent and paginated; ordinary replenishment preserves its date",
+  );
 } finally {
   for (const actor of actors.reverse()) {
     await expectStatus(

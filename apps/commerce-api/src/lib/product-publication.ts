@@ -150,10 +150,23 @@ const sortDate = (value: unknown) => {
 
 /** Stable before pagination even when two products share the same date or lack history. */
 export function newestFirst(
-  a: { id: string; publication_at?: string | null; created_at?: string | null },
-  b: { id: string; publication_at?: string | null; created_at?: string | null },
+  a: {
+    id: string;
+    publication_at?: string | null;
+    restocked_at?: string | null;
+    created_at?: string | null;
+  },
+  b: {
+    id: string;
+    publication_at?: string | null;
+    restocked_at?: string | null;
+    created_at?: string | null;
+  },
 ) {
   const time = (product: typeof a) =>
-    sortDate(product.publication_at) || sortDate(product.created_at);
+    Math.max(
+      sortDate(product.restocked_at),
+      sortDate(product.publication_at) || sortDate(product.created_at),
+    );
   return time(b) - time(a) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
 }

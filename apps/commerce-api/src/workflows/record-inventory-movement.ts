@@ -5,6 +5,7 @@ import {
   WorkflowResponse,
 } from "@medusajs/framework/workflows-sdk";
 import { updateInventoryLevelsStep } from "@medusajs/medusa/core-flows";
+import { receiptRestockFields, type RestockCandidate } from "../lib/catalog-restock";
 import type { InventoryMovementsService, MovementType } from "@agestyles/inventory-movements";
 import { AGESTYLES_INVENTORY_MOVEMENTS_MODULE } from "@agestyles/inventory-movements";
 
@@ -23,6 +24,7 @@ export type RecordInventoryMovementInput = {
   sku: string | null;
   location_name: string | null;
   request_id?: string | null;
+  restockCandidate?: RestockCandidate;
 };
 
 export const createMovementStep = createStep(
@@ -31,7 +33,9 @@ export const createMovementStep = createStep(
     const service = container.resolve<InventoryMovementsService>(
       AGESTYLES_INVENTORY_MOVEMENTS_MODULE,
     );
-    const movement = await service.createInventoryMovements(input);
+    const { restockCandidate, ...record } = input;
+    const evidence = await receiptRestockFields(container, restockCandidate);
+    const movement = await service.createInventoryMovements({ ...record, ...evidence });
     return new StepResponse(movement, movement.id);
   },
   async (movementId, { container }) => {
