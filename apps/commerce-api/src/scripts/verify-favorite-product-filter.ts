@@ -113,6 +113,7 @@ export default async function verifyFavoriteProductFilter({ container }: ExecArg
     order?: string,
     headers: Record<string, string> = publicHeaders,
     expected: number | number[] = 200,
+    encoding: "indexed" | "brackets" = "indexed",
   ) => {
     const qs = new URLSearchParams({
       region_id: region.id,
@@ -121,7 +122,8 @@ export default async function verifyFavoriteProductFilter({ container }: ExecArg
       fields: FIELDS,
     });
     if (typeof ids === "string") qs.set("id", ids);
-    else if (ids) for (const id of ids) qs.append("id[]", id);
+    else if (ids)
+      ids.forEach((id, index) => qs.append(encoding === "indexed" ? `id[${index}]` : "id[]", id));
     if (order) qs.set("order", order);
     const response = await request("/store/products?" + qs.toString(), headers, expected);
     if (response.status !== 200) return { status: response.status, rows: [] as Row[], count: 0 };
@@ -197,11 +199,24 @@ export default async function verifyFavoriteProductFilter({ container }: ExecArg
         sorted(expected),
         "Filtered rows must retain exact regional card data",
       );
+      const bracketArray = await list(
+        region,
+        [...desired, desired[0], draftId!, unknown],
+        0,
+        100,
+        undefined,
+        publicHeaders,
+        200,
+        "brackets",
+      );
+      assert.equal(bracketArray.count, expected.length);
+      assert.deepEqual(sorted(bracketArray.rows), sorted(expected));
       const reversed = await list(region, [...desired].reverse());
       assert.deepEqual(sorted(reversed.rows), sorted(expected));
       const sameOrder =
         JSON.stringify(ids(arrays.rows)) === JSON.stringify(ids(expected)) &&
-        JSON.stringify(ids(reversed.rows)) === JSON.stringify(ids(expected));
+        JSON.stringify(ids(reversed.rows)) === JSON.stringify(ids(expected)) &&
+        JSON.stringify(ids(bracketArray.rows)) === JSON.stringify(ids(expected));
       orderMatches &&= sameOrder;
       // Explicit ID ordering is diagnostic only; it does not justify changing existing UI order.
       const ordered = await list(region, desired, 0, 100, "id");
