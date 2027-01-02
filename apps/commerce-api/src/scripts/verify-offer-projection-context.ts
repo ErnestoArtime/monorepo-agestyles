@@ -15,6 +15,7 @@ import {
   deleteTaxRegionsWorkflow,
 } from "@medusajs/medusa/core-flows";
 import { createSellerPriceListsWorkflow, updateOffersWorkflow } from "@mercurjs/core/workflows";
+import { readInventoryPage, type InventoryReaderPorts } from "../lib/inventory-page-reader";
 
 const BASE = "http://127.0.0.1:19081";
 const WIDE = "+in_stock,+calculated_price,*seller";
@@ -313,6 +314,137 @@ export default async function verifyOfferProjectionContext({ container }: ExecAr
       stock: true,
       ladder: true,
     });
+    // Read-only verification of the actual private USD base price while the same fixture is active.
+    // Reuse the existing price lifecycle/finally; do not create a second fixture or write stock.
+    const sellerModule = container.resolve("seller") as unknown as {
+      listSellerMembers(filters: Record<string, unknown>): Promise<
+        {
+          id: string;
+          seller_id: string;
+          member_id: string;
+          is_owner: boolean;
+        }[]
+      >;
+    };
+    const memberId = members[0]!.id;
+    const owned = await sellerModule.listSellerMembers({
+      seller_id: target.seller_id,
+      member_id: memberId,
+    });
+    assert.equal(owned.length, 1);
+    assert(
+      owned[0].is_owner &&
+        owned[0].seller_id === target.seller_id &&
+        owned[0].member_id === memberId,
+    );
+    const { data: linked } = await query.graph({
+      entity: "offer",
+      fields: [
+        "id",
+        "seller_id",
+        "variant_id",
+        "product_id",
+        "sku",
+        "inventory_item_link.inventory_item_id",
+      ],
+      filters: { id: target.id, seller_id: target.seller_id },
+    });
+    assert.equal(linked.length, 1);
+    const own = linked[0] as unknown as {
+      id: string;
+      seller_id: string;
+      variant_id: string;
+      product_id: string;
+      sku: string;
+      inventory_item_link: { inventory_item_id: string } | { inventory_item_id: string }[];
+    };
+    assert(
+      own.id === target.id &&
+        own.seller_id === target.seller_id &&
+        own.variant_id === target.variant_id &&
+        own.sku === target.sku,
+    );
+    const links = Array.isArray(own.inventory_item_link)
+      ? own.inventory_item_link
+      : [own.inventory_item_link];
+    assert.equal(links.length, 1);
+    assert(typeof links[0]?.inventory_item_id === "string");
+    const itemId = links[0].inventory_item_id;
+    const ports: InventoryReaderPorts = {
+      listSellerMembers: (filters) => sellerModule.listSellerMembers(filters),
+      graph: async (input) =>
+        (await query.graph(input as Parameters<typeof query.graph>[0])) as unknown as Awaited<
+          ReturnType<InventoryReaderPorts["graph"]>
+        >,
+    };
+    const inventoryContext = {
+      actorType: "member",
+      actorId: memberId,
+      sellerId: target.seller_id,
+      sellerMemberId: owned[0].id,
+      permissionsEnforced: true,
+      permissions: { inventory_items: "view", products: "view", offers: "view" },
+    };
+    const inventoryQuery = {
+      q: "sku " + target.sku,
+      filters: {},
+      stock: "all" as const,
+      facet: "warehouse" as const,
+      breakdown: "warehouse" as const,
+      offset: 0,
+      limit: 40,
+    };
+    const priced = await readInventoryPage(inventoryContext, ports, inventoryQuery);
+    assert.equal(priced.complete, true, "Private inventory price source must be complete");
+    const pricedRows = priced.groups.flatMap((g) => g.rows);
+    assert(
+      pricedRows.length > 0 &&
+        pricedRows.every(
+          (row) =>
+            row.inventoryItemId === itemId &&
+            row.fact.productId === own.product_id &&
+            "price" in row.fact &&
+            row.fact.price === 40,
+        ),
+    );
+    assert(priced.totals.physical > 0);
+    assert("value" in priced.totals);
+    assert.equal(priced.totals.value, priced.totals.physical * 40);
+    const foreign = await readInventoryPage(inventoryContext, ports, {
+      ...inventoryQuery,
+      q: "sku " + other.sku,
+    });
+    assert.equal(foreign.matchedRecords, 0);
+    // The fixture owner is deliberately restricted to test the projection boundary; actual role
+    // enforcement is already independently verified via HTTP in verify-inventory-reader.
+    const masked = await readInventoryPage(
+      { ...inventoryContext, permissions: { inventory_items: "view" } },
+      ports,
+      { ...inventoryQuery, q: "" },
+    );
+    const maskedRows = masked.groups
+      .flatMap((g) => g.rows)
+      .filter((row) => row.inventoryItemId === itemId);
+    assert(
+      maskedRows.length > 0 &&
+        maskedRows.every(
+          (row) => !Object.prototype.hasOwnProperty.call(row.fact, "price") && !row.name,
+        ),
+    );
+    assert(!Object.prototype.hasOwnProperty.call(masked.totals, "value"));
+    console.log(
+      "AGESTYLES_INVENTORY_PRICE_EVIDENCE " +
+        JSON.stringify({
+          complete: priced.complete,
+          physical: priced.totals.physical,
+          baseUsd: 40,
+          value: priced.totals.value,
+          rows: pricedRows.length,
+          foreignMatched: foreign.matchedRecords,
+          masked: true,
+          ladderIgnored: true,
+        }),
+    );
     await compare("EUR zero stock", eur.id, soldOut.id, {
       currency: "eur",
       amount: 51,

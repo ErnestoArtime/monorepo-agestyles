@@ -135,17 +135,18 @@ export async function readInventoryPage(
     }
     return result;
   }
-  const owned = (links: Row[], key: string) =>
-    new Set(
-      links.flatMap((row) => {
-        const value = id(row[key]);
-        if (row.seller_id !== sellerId || !value) {
-          partial("inconsistent-source");
-          return [];
-        }
-        return [value];
-      }),
-    );
+  const owned = (links: Row[], key: string) => {
+    const result = new Set<string>();
+    for (const row of links) {
+      const value = id(row[key]);
+      if (row.seller_id !== sellerId || !value || result.has(value)) {
+        partial("inconsistent-source");
+        continue;
+      }
+      result.add(value);
+    }
+    return result;
+  };
   async function batches(entity: string, fields: string[], ids: ReadonlySet<string>) {
     const result: Row[] = [];
     const values = [...ids].sort();
@@ -200,6 +201,7 @@ export async function readInventoryPage(
             "inventory_item_link.required_quantity",
             ...(canView(offers)
               ? [
+                  "prices.id",
                   "prices.amount",
                   "prices.currency_code",
                   "prices.min_quantity",
@@ -228,6 +230,11 @@ export async function readInventoryPage(
   }
   // Offer alone must not associate an inventory item by SKU. Use its exact inventory link.
   const offerByItem = new Map<string, Row[]>();
+  const offerIdCounts = new Map<string, number>();
+  for (const row of offerRows) {
+    const offerId = id(row.id);
+    if (offerId) offerIdCounts.set(offerId, (offerIdCounts.get(offerId) ?? 0) + 1);
+  }
   for (const row of offerRows) {
     const links = Array.isArray(row.inventory_item_link)
       ? records(row.inventory_item_link)
@@ -237,6 +244,8 @@ export async function readInventoryPage(
     const itemId = links.length === 1 ? id(links[0].inventory_item_id) : undefined;
     if (
       row.seller_id !== sellerId ||
+      !id(row.id) ||
+      offerIdCounts.get(id(row.id)!) !== 1 ||
       !itemId ||
       !itemIds.has(itemId) ||
       Number(links[0]?.required_quantity ?? 1) !== 1 ||
@@ -280,19 +289,31 @@ export async function readInventoryPage(
   }
   if (variantById.size !== requestedVariants.size) partial("source-unavailable");
   const names = new Map<string, string>();
+  const ambiguousWarehouses = new Set<string>();
   for (const row of warehouses) {
     const warehouseId = id(row.id);
-    if (!warehouseId || !warehouseIds.has(warehouseId) || names.has(warehouseId)) {
+    if (!warehouseId || !warehouseIds.has(warehouseId)) {
+      partial("inconsistent-source");
+      continue;
+    }
+    if (names.has(warehouseId) || ambiguousWarehouses.has(warehouseId)) {
+      names.delete(warehouseId);
+      ambiguousWarehouses.add(warehouseId);
       partial("inconsistent-source");
       continue;
     }
     names.set(warehouseId, id(row.name) ?? "Almacén");
   }
   const explicitProductIds = new Set(productIds);
+  const itemCounts = new Map<string, number>();
+  for (const row of items) {
+    const itemId = id(row.id);
+    if (itemId) itemCounts.set(itemId, (itemCounts.get(itemId) ?? 0) + 1);
+  }
   const seenItems = new Set<string>();
   const safeItems = items.flatMap((row) => {
     const itemId = id(row.id);
-    if (!itemId || !itemIds.has(itemId) || seenItems.has(itemId)) {
+    if (!itemId || !itemIds.has(itemId) || itemCounts.get(itemId) !== 1 || seenItems.has(itemId)) {
       partial("inconsistent-source");
       return [];
     }
@@ -349,17 +370,43 @@ export async function readInventoryPage(
           }
         : {}),
     };
-    // Never take arbitrary graph price or private product data from a nested relation.
-    const price =
-      alignedOffer && canView(offers)
-        ? basePrice(records(alignedOffer.prices) as OfferPrice[])
-        : undefined;
+    // Graph projection is not an authorization boundary. Reject explicitly foreign offer_id
+    // rules and do not choose an arbitrary base price if several valid candidates survive.
+    const candidatesPrice: OfferPrice[] = [];
+    if (alignedOffer && canView(offers)) {
+      for (const raw of records(alignedOffer.prices)) {
+        if (raw.price_rules != null && !Array.isArray(raw.price_rules)) {
+          partial("inconsistent-source");
+          continue;
+        }
+        const rules = records(raw.price_rules);
+        if (Array.isArray(raw.price_rules) && raw.price_rules.length !== rules.length) {
+          partial("inconsistent-source");
+          continue;
+        }
+        if (rules.some((rule) => rule.attribute === "offer_id" && rule.value !== alignedOffer.id)) {
+          partial("inconsistent-source");
+          continue;
+        }
+        const base = basePrice([raw as OfferPrice]);
+        if (base) candidatesPrice.push(base);
+      }
+    }
+    if (candidatesPrice.length > 1) partial("inconsistent-source");
+    const price = candidatesPrice.length === 1 ? candidatesPrice[0] : undefined;
+    const rawAmount: unknown = price?.amount;
+    const parsedAmount =
+      typeof rawAmount === "number" || (typeof rawAmount === "string" && rawAmount.trim() !== "")
+        ? Number(rawAmount)
+        : NaN;
+    const amount = Number.isFinite(parsedAmount) && parsedAmount >= 0 ? parsedAmount : null;
+    if (price && amount === null) partial("inconsistent-source");
     const ownOffer: InventoryOffer | undefined = alignedOffer
       ? {
           product_id: id(alignedOffer.product_id)!,
           variant_id: id(alignedOffer.variant_id)!,
-          sku: id(alignedOffer.sku) ?? null,
-          price: price?.amount ?? null,
+          sku: canView(offers) ? (id(alignedOffer.sku) ?? null) : null,
+          price: amount,
           currency_code: price?.currency_code ?? "",
           available: null,
         }
@@ -388,9 +435,16 @@ export async function readInventoryPage(
     referenced,
   );
   const catalog = new Map<string, CatalogProduct>();
+  const ambiguousProducts = new Set<string>();
   for (const row of catalogRows) {
     const productId = id(row.id);
-    if (!productId || !referenced.has(productId) || catalog.has(productId)) {
+    if (!productId || !referenced.has(productId)) {
+      partial("inconsistent-source");
+      continue;
+    }
+    if (catalog.has(productId) || ambiguousProducts.has(productId)) {
+      catalog.delete(productId);
+      ambiguousProducts.add(productId);
       partial("inconsistent-source");
       continue;
     }

@@ -270,3 +270,105 @@ test("foreign, duplicate, missing and mismatched exact variants cannot enrich an
     );
   }
 });
+
+test("hostile over-return: duplicate ownership links cannot claim a complete selection", async () => {
+  const f = fixture({ extra: 1 });
+  f.sources.inventory_item_seller[2] = { seller_id: "a", inventory_item_id: "i-a" };
+  const out = await readInventoryPage(context(), f.ports, q);
+  assert.equal(out.complete, false);
+  assert.equal(out.partialReason, "inconsistent-source");
+  assert.equal(out.totals.physical, 4);
+  assert.equal(out.matchedRecords, 1);
+});
+
+test("hostile over-return: a foreign offer_id rule cannot set an authorized item's price", async () => {
+  const f = fixture();
+  f.sources.offer[0].prices = [
+    {
+      id: "foreign-price",
+      amount: 987,
+      currency_code: "usd",
+      price_rules: [{ attribute: "offer_id", value: "o-b" }],
+    },
+    {
+      id: "own-price",
+      amount: 7,
+      currency_code: "usd",
+      price_rules: [{ attribute: "offer_id", value: "o-a" }],
+    },
+  ];
+  const out = await readInventoryPage(context(), f.ports, q);
+  assert.equal(out.complete, false);
+  assert.equal(out.groups[0].rows[0].fact.price, 7);
+  assert.equal(out.totals.value, 28);
+  assert.doesNotMatch(JSON.stringify(out), /987|3948/);
+  f.sources.offer[0].prices.push({
+    id: "second-own-price",
+    amount: 8,
+    currency_code: "usd",
+    price_rules: [{ attribute: "offer_id", value: "o-a" }],
+  });
+  const ambiguous = await readInventoryPage(context(), f.ports, q);
+  assert.equal(ambiguous.complete, false);
+  assert.equal(ambiguous.groups[0].rows[0].fact.price, null);
+  assert.equal(ambiguous.totals.value, 0);
+});
+
+test("hostile over-return: product-only cannot read an offer-specific SKU or price", async () => {
+  const f = fixture();
+  f.sources.inventory_item[0].sku = undefined;
+  f.sources.inventory_item[0].variants[0].sku = undefined;
+  f.sources.product[0].variants[0].sku = undefined;
+  f.sources.product_variant[0].sku = undefined;
+  f.sources.offer[0].sku = "PRIVATE-OFFER-SKU";
+  const productOnly = context("a", { inventory_items: "view", products: "view" });
+  const out = await readInventoryPage(productOnly, f.ports, q);
+  assert.equal(out.complete, true);
+  assert.equal(out.groups[0].rows[0].name.id, "p-a");
+  assert.equal(out.groups[0].rows[0].sku, "");
+  assert(!Object.hasOwn(out.groups[0].rows[0].fact, "price"));
+  assert.doesNotMatch(JSON.stringify(out), /PRIVATE-OFFER-SKU/);
+  const searched = await readInventoryPage(productOnly, f.ports, {
+    ...q,
+    q: "sku PRIVATE-OFFER-SKU",
+  });
+  assert.equal(searched.matchedRecords, 0);
+});
+
+test("contradictory duplicate item/catalog/warehouse rows are not selected arbitrarily", async () => {
+  const duplicates = fixture();
+  duplicates.sources.inventory_item.push({ ...duplicates.sources.inventory_item[0] });
+  const out = await readInventoryPage(context(), duplicates.ports, q);
+  assert.equal(out.complete, false);
+  assert.equal(out.matchedRecords, 0);
+  const catalog = fixture();
+  catalog.sources.product.push({ ...catalog.sources.product[0], title: "Contradictory Name" });
+  const masked = await readInventoryPage(context(), catalog.ports, q);
+  assert.equal(masked.complete, false);
+  assert.equal(masked.groups[0].rows[0].name, undefined);
+  assert.equal(masked.groups[0].rows[0].fact.productId, undefined);
+  assert.doesNotMatch(JSON.stringify(masked), /Contradictory Name|Private a/);
+  const warehouse = fixture();
+  warehouse.sources.stock_location.push({
+    ...warehouse.sources.stock_location[0],
+    name: "Contradictory Warehouse",
+  });
+  const neutral = await readInventoryPage(context(), warehouse.ports, q);
+  assert.equal(neutral.complete, false);
+  assert.equal(neutral.groups[0].rows[0].fact.warehouse, "Almacén");
+  assert.doesNotMatch(JSON.stringify(neutral), /Contradictory Warehouse|Warehouse a/);
+});
+
+test("Graph monetary decimal text preserves old offer price semantics without coercing empty to zero", async () => {
+  const f = fixture();
+  f.sources.offer[0].prices[0].amount = "7.00";
+  const textPrice = await readInventoryPage(context(), f.ports, q);
+  assert.equal(textPrice.complete, true);
+  assert.equal(textPrice.groups[0].rows[0].fact.price, 7);
+  assert.equal(textPrice.totals.value, 28);
+  f.sources.offer[0].prices[0].amount = "";
+  const invalid = await readInventoryPage(context(), f.ports, q);
+  assert.equal(invalid.complete, false);
+  assert.equal(invalid.groups[0].rows[0].fact.price, null);
+  assert.equal(invalid.totals.unpriced, 4);
+});
