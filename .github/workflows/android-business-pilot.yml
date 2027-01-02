@@ -1,0 +1,217 @@
+name: Negocio Android pilot (isolated)
+run-name: AG343 synthetic Negocio Android candidate
+
+on:
+  workflow_dispatch:
+    inputs:
+      candidate:
+        description: "Exact reviewed main SHA (must equal workflow checkout)"
+        required: true
+        type: string
+
+permissions:
+  contents: read
+concurrency:
+  group: agestyles-android-performance-pilot
+  cancel-in-progress: false
+
+jobs:
+  lab:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 95
+    env:
+      AGESTYLES_CI_DISPOSABLE: "true"
+      EXPO_NO_TELEMETRY: "1"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Verify exact scope and lightweight policy before resources
+        env:
+          CANDIDATE_INPUT: ${{ inputs.candidate }}
+        run: |
+          set -euo pipefail
+          [[ "$CANDIDATE_INPUT" =~ ^[a-f0-9]{40}$ && "$CANDIDATE_INPUT" == "$GITHUB_SHA" ]]
+          [[ "$GITHUB_REF" == refs/heads/main && "$GITHUB_EVENT_NAME" == workflow_dispatch ]]
+          [[ "$(git rev-parse HEAD)" == "$GITHUB_SHA" ]]
+          python3 -m unittest discover -s tools/performance/android-business -p 'test_*.py'
+          python3 -m unittest discover -s tools/performance/android-pilot -p 'test_*.py'
+          bash -n tools/performance/android-business/prepare_api.sh tools/performance/android-business/build-business.sh
+      - name: Install pinned command line SDK and fresh AVD
+        run: |
+          set -euo pipefail
+          test -c /dev/kvm
+          ROOT="$(mktemp -d /tmp/ag330.XXXXXX)"
+          chmod 755 "$ROOT"
+          echo "AG330_ROOT=$ROOT" >> "$GITHUB_ENV"
+          mkdir -p "$ROOT/sdk/cmdline-tools/latest" "$ROOT/home" "$ROOT/evidence"
+          export ANDROID_HOME="$ROOT/sdk" ANDROID_SDK_ROOT="$ROOT/sdk"
+          echo "ANDROID_HOME=$ANDROID_HOME" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=$ANDROID_SDK_ROOT" >> "$GITHUB_ENV"
+          curl -fsS --proto '=https' --retry 2 --max-time 120 'https://dl.google.com/android/repository/commandlinetools-linux-17093898_latest.zip' -o "$ROOT/cmdline.zip"
+          echo "004febf4fc1c08a429c3a8bb9811ce5b48c69652  $ROOT/cmdline.zip" | sha1sum --check
+          unzip -q "$ROOT/cmdline.zip" -d "$ROOT/cmdline"
+          cp -a "$ROOT/cmdline/cmdline-tools/." "$ANDROID_HOME/cmdline-tools/latest/"
+          export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$PATH"
+          sdkmanager --licenses < <(yes) > /dev/null
+          sdkmanager --install emulator platform-tools 'system-images;android-36;google_apis;x86_64'
+          # The SDK distribution is public; only this fresh SDK gets read/execute access.
+          # Leave the dedicated account's HOME and all other locations private.
+          chmod -R a+rX "$ANDROID_HOME"
+          namei -l "$ANDROID_HOME/emulator/emulator"
+          sudo useradd --system --home-dir "$ROOT/home" --shell /usr/sbin/nologin ag330
+          sudo chown ag330:ag330 "$ROOT/home"
+          sudo chmod 700 "$ROOT/home"
+          sudo -u ag330 test -x "$ANDROID_HOME/emulator/emulator"
+          sudo -u ag330 test -x "$ANDROID_HOME/platform-tools/adb"
+          cd "$ROOT"
+          echo no | sudo -u ag330 env HOME="$ROOT/home" ANDROID_HOME="$ANDROID_HOME" ANDROID_SDK_ROOT="$ANDROID_HOME" \
+            "$ANDROID_HOME/cmdline-tools/latest/bin/avdmanager" create avd --name ag330 \
+            --package 'system-images;android-36;google_apis;x86_64' --device pixel_6 --force
+      - name: Fail closed before any APK build or install
+        run: bash tools/performance/android-pilot/preflight.sh
+      - name: Verify private ADB reverse and capture no-app control
+        run: |
+          set -euo pipefail
+          source tools/performance/android-pilot/preflight.sh
+          isolated
+          mkdir -p "$AG330_ROOT/fixture"
+          printf 'ag330-loopback-only\n' > "$AG330_ROOT/fixture/health"
+          python3 -m http.server 19081 --bind 127.0.0.1 --directory "$AG330_ROOT/fixture" > /dev/null 2>&1 &
+          server=$!
+          trap 'adb reverse --remove tcp:19081 || true; kill "$server" || true' EXIT
+          for i in {1..10}; do curl -fsS http://127.0.0.1:19081/health >/dev/null && break; sleep 1; done
+          curl -fsS http://127.0.0.1:19081/health | grep -Fx ag330-loopback-only
+          adb reverse tcp:19081 tcp:19081
+          isolated
+          { printf 'GET /health HTTP/1.0\r\nHost: 127.0.0.1\r\n\r\n'; sleep 2; } |
+            timeout 12 "$ANDROID_HOME/platform-tools/adb" -s emulator-5554 shell -T 'toybox nc -w 4 127.0.0.1 19081' |
+            grep -F ag330-loopback-only
+          isolated
+          adb exec-out screencap -p > "$AG330_ROOT/evidence/control.png"
+          test -s "$AG330_ROOT/evidence/control.png"
+          {
+            echo "sha=$GITHUB_SHA"
+            echo "api=$(avd getprop ro.build.version.sdk)"
+            echo "abi=$(avd getprop ro.product.cpu.abilist)"
+            echo "isolation=verified"
+            echo "loopback=verified"
+          } > "$AG330_ROOT/evidence/preflight.txt"
+      - name: Stop control AVD before compilation, keep UID firewall
+        run: |
+          set -euo pipefail
+          source tools/performance/android-pilot/preflight.sh
+          isolated
+          adb emu kill
+          sleep 3
+          sudo pkill -TERM -u ag330 || true
+          sleep 2
+          sudo pkill -KILL -u ag330 || true
+          for i in {1..15}; do
+            if ! sudo pgrep -u ag330 >/dev/null; then exit 0; fi
+            sleep 1
+          done
+          echo 'Emulator UID still running; refusing heavy build' >&2
+          exit 1
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10.34.9
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .node-version
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - name: Build and seed disposable API; prove role isolation before APK
+        timeout-minutes: 33
+        run: bash tools/performance/android-business/prepare_api.sh
+      - name: Build private Negocio x86_64 lab APK
+        timeout-minutes: 43
+        run: bash tools/performance/android-business/build-business.sh
+      - name: Restore isolated API and AVD after compilation
+        run: |
+          set -euo pipefail
+          docker start ag343-api >/dev/null
+          for i in {1..90}; do
+            if curl -fsS http://127.0.0.1:19081/health >/dev/null; then break; fi
+            sleep 2
+          done
+          curl -fsS http://127.0.0.1:19081/health >/dev/null
+          [[ "$(docker network inspect -f '{{.Internal}}/{{.EnableIPv6}}' ag343-private)" == true/false ]]
+          docker exec ag343-db cat /proc/net/route | awk 'NR>1 && $2=="00000000"{exit 1}'
+          bash tools/performance/android-pilot/preflight.sh
+      - name: Exercise actual Negocio UI and verify no commercial data changes
+        timeout-minutes: 17
+        run: |
+          set -euo pipefail
+          source tools/performance/android-pilot/preflight.sh
+          isolated
+          python3 - <<'PY'
+          import hashlib,json,os
+          from pathlib import Path
+          root=Path(os.environ["AG330_ROOT"])
+          data=json.loads((root/"evidence"/"business-build.json").read_text())
+          assert data["source_sha"]==os.environ["GITHUB_SHA"] and data["abi"]=="x86_64"
+          assert hashlib.sha256((root/"business-lab.apk").read_bytes()).hexdigest()==data["apk_sha256"]
+          PY
+          adb reverse tcp:19184 tcp:19184
+          adb reverse tcp:18084 tcp:18084
+          isolated
+          { printf 'GET /health HTTP/1.0\r\nHost: 127.0.0.1\r\n\r\n'; sleep 2; } |
+            timeout 12 "$ANDROID_HOME/platform-tools/adb" -s emulator-5554 shell -T 'toybox nc -w 4 127.0.0.1 19184' |
+            grep -F '"synthetic":true'
+          adb install --no-incremental "$AG330_ROOT/business-lab.apk"
+          outcome=0
+          PYTHONPATH=tools/performance/android-pilot python3 -u tools/performance/android-business/measure-business.py || outcome=$?
+          isolated
+          role_check=0
+          python3 tools/performance/android-business/role_fixture.py verify || role_check=$?
+          curl -fsS http://127.0.0.1:19184/__proof > "$AG330_ROOT/evidence/gate-after.json"
+          printf 'native_ui_exit=%s\nrole_and_stock_unchanged_exit=%s\n' "$outcome" "$role_check" > "$AG330_ROOT/evidence/outcome.txt"
+          rm -f "$AG330_ROOT/role-private.json"
+          adb reverse --remove tcp:19184
+          adb reverse --remove tcp:18084
+          test "$outcome" = 0
+          test "$role_check" = 0
+      - name: Save sanitized evidence only (no APK, credentials, XML, or logs)
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: ag343-negocio-android-evidence
+          path: |
+            ${{ env.AG330_ROOT }}/evidence/*.json
+            ${{ env.AG330_ROOT }}/evidence/*.txt
+            ${{ env.AG330_ROOT }}/evidence/*.png
+            ${{ env.AG330_ROOT }}/evidence/business/*.json
+            ${{ env.AG330_ROOT }}/evidence/business/*.png
+          if-no-files-found: warn
+          retention-days: 3
+      - name: Clean only disposable pilot resources
+        if: always()
+        run: |
+          set -euo pipefail
+          if [[ "${AG330_ROOT:-}" =~ ^/tmp/ag330\.[A-Za-z0-9]+$ ]]; then
+            if [ -x "$AG330_ROOT/sdk/platform-tools/adb" ]; then
+              "$AG330_ROOT/sdk/platform-tools/adb" -s emulator-5554 emu kill || true
+            fi
+            for svc in gate admin seller media relay; do
+              if [ -f "$AG330_ROOT/$svc.pid" ]; then
+                pid="$(cat "$AG330_ROOT/$svc.pid")"
+                [[ "$pid" =~ ^[0-9]+$ ]] && kill "$pid" 2>/dev/null || true
+              fi
+            done
+            rm -f "$AG330_ROOT/role-private.json" "$AG330_ROOT/build.env" "$AG330_ROOT/business-lab.apk"
+          fi
+          if id ag330 >/dev/null 2>&1; then
+            sudo pkill -TERM -u ag330 || true
+            sleep 2
+            sudo pkill -KILL -u ag330 || true
+            uid="$(id -u ag330)"
+            sudo iptables --wait -D OUTPUT -m owner --uid-owner "$uid" ! -o lo -j REJECT || true
+            sudo ip6tables --wait -D OUTPUT -m owner --uid-owner "$uid" ! -o lo -j REJECT || true
+          fi
+          if [[ "${AG330_ROOT:-}" =~ ^/tmp/ag330\.[A-Za-z0-9]+$ && -f "$AG330_ROOT/api-owned" ]]; then
+            docker rm -f ag343-api ag343-redis ag343-db || true
+            docker network rm ag343-private || true
+          fi
