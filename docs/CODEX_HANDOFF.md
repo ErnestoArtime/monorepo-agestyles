@@ -4182,3 +4182,32 @@ Comprobaciones locales con salida 0: pnpm typecheck de Negocio, ESLint y Prettie
 - Reserva `714563cf`; harness de navegación local `4248029d`, pruebas `c1d496ab`, guía `18ac6eee`. SHA completa, seed ficticio identificado, rutas/criterio de contenido visible, 360/768/1440 claro/oscuro, secuencial, par de contextos limpio/reutilizado, métricas de navegación y heap JS, PNG/traza y percentiles JSON. Intercepción de red excluye caché HTTP caliente; esto consta en el informe. No declarar RSS ni INP a partir de estas cifras.
 - Local: Node v24.24.0, `node --check web-browser.mjs`, `node --test web-browser.test.mjs` (2/2), Prettier 3.10.1 offline. Intento de navegador contra servidor HTML ficticio falló al lanzar Chromium: ejecutable de sistema enlazado a directorio sin binario. Sin checkout ni exports Expo/lab disponibles, no hay capturas ni mediciones AgeStyles. No se publican datos de la prueba ficticia como línea base.
 - CI AG-308 ejecuta su propio test explícito; añadir `tools/performance/web-browser.test.mjs` al comando cuando AG-308 libere CI.yml, coordinado con root. Sin cambios de dependencias, CI.yml, servidor, producción, migración ni OTA. Pendiente matriz real y CI exacto.
+
+## 2 ene 2027 · Codex · AG-312 · Negocio: filtro y orden sin trabajo repetido
+
+Reserva `029c1a44`; código y prueba `c07d7207` (solo helper y test). AG-303 `77ac4123` no toca los dos archivos; AG-258 `15bd72f` solo Commerce API. En `filterProducts` se omite `kindKeys` si no hay filtro por tipo; `sortProducts` construye un `Intl.Collator("es",{numeric:true})` por ordenación, conserva comparación previa, empates, acentos, números y títulos ausentes. Node 24.24.0: 10/10 tests originales, 11/11 candidato (añadida regresión contra `localeCompare`). Fuente previa blob `ff70a3fb017d6529c3cca8a6476b905124862443`. Cloud read-only, ejecución fuente y suite concatenadas por stdin `node --input-type=module-typescript` (solo se suprime import relativo de tests). Sin compilación Expo/Android ni Chromium.
+
+**CPU del helper**, x86_64 AMD EPYC 9V74, 9 CPU visibles, Node 24.24.0, mismo proceso; 300/1000/10000 productos sintéticos, 6 variantes/producto, títulos con acentos y números, 4 categorías, 10 clases nominales, mapas de stock/precio/rebaja con ausencias. Cada operación ejecutó `sortProducts(searchProducts(filterProducts(items, filters, facts), query), sort, facts).map(p=>p.id)` y `sheetChoices(items, filters, query, facts, inStatus)`; identidad completa de IDs y facetas en 18/18 casos. 4 calentamientos, 25 mediciones por versión/caso alternando orden, `performance.now()`, p50/p95 ms. No representa render, red, API ni FPS.
+
+| n | escenario | p50 antes→después | p95 antes→después |
+|---:|---|---:|---:|
+| 300 | inicial/novedades | 8.48→3.47 | 28.96→9.90 |
+| 300 | búsqueda pulóver talla L | 13.56→7.96 | 21.03→14.30 |
+| 300 | nombre | 15.59→2.72 | 63.62→8.06 |
+| 300 | precio | 5.37→1.15 | 15.43→4.30 |
+| 300 | categoría + agotados | 0.24→0.10 | 1.07→0.79 |
+| 300 | talla L + nombre | 14.63→4.10 | 32.81→9.77 |
+| 1000 | inicial/novedades | 35.55→8.23 | 49.11→29.99 |
+| 1000 | búsqueda pulóver talla L | 32.31→22.62 | 46.35→29.70 |
+| 1000 | nombre | 64.11→8.70 | 99.05→17.00 |
+| 1000 | precio | 38.91→10.31 | 81.72→32.02 |
+| 1000 | categoría + agotados | 1.74→0.50 | 3.34→1.32 |
+| 1000 | talla L + nombre | 57.97→18.66 | 72.62→22.43 |
+| 10000 | inicial/novedades | 680.17→138.89 | 1183.31→318.50 |
+| 10000 | búsqueda pulóver talla L | 472.43→245.37 | 712.00→411.31 |
+| 10000 | nombre | 858.71→145.71 | 1170.70→195.12 |
+| 10000 | precio | 560.98→135.85 | 766.49→187.66 |
+| 10000 | categoría + agotados | 41.67→24.35 | 65.76→37.22 |
+| 10000 | talla L + nombre | 731.04→225.79 | 943.46→338.11 |
+
+CI exacta [53252904545](https://github.com/ErnestoArtime/monorepo-agestyles/actions/runs/53252904545) iniciada, pendiente en este momento. Evaluación interfaz íntegra mediante AG-308/310 y Android físico. Siguiente: virtualizar CardGrid escritorio y paginar catálogo Negocio conservando selección/exportación/facetas; coordinar AG-303/258 primero. Sin desplegar ni OTA.
