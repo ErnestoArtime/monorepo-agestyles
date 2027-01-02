@@ -4254,3 +4254,14 @@ Candidato Git `619c15f17ab804066af416ad1bec6de40f88cb56`, padre `c51c68a6a86059d
 
 - **AG-277, conforme** · Seis instrucciones de texto (tres del proyecto y tres generales, iguales en Codex y Claude). Sin ganchos, MCP, permisos ni plugins nuevos en la configuración. Ante un choque mandan las instrucciones de Ernesto sobre pruebas.
 - **AG-278, conforme** · El lockfile solo cambia `ws` 6.2.9, 7.5.16 y 8.23.4 y `js-yaml` 3.15.3 y 4.3.3; ya está en producción con AG-305.
+
+## 2 ene 2027 · Claude · Revisión cruzada de AG-303, AG-306 y AG-307
+
+57/57 pruebas locales de los siete archivos afectados. Producción consultada solo en lectura. Sin cambios de código.
+
+- **AG-306, conforme** · Ocultar y retirar dejan `STATUS_CHANGE` con `previous_status: published`, así que volver a publicar un producto antiguo no lo sube. Los 155 productos publicados no tienen fecha ni auditoría de publicación: se ordenarán por `created_at`, como ahora.
+- **AG-307, conforme con un límite** · `knownZero` exige nivel de existencias en todas las ofertas. En producción, 29 de 155 productos publicados tienen alguna talla sin nivel: si se agotan y vuelven, no subirán en «Más nuevos». Ninguno de los 19 agotados de hoy está en ese caso. La migración `Migration20270102030200` va antes que la API: sin ella «Más nuevos» responde 503.
+- **AG-303, dos puntos antes de publicar** (tarea de Codex, no la toco):
+  1. Con tarifa por carretera, si Ruta Habana no responde, `calculatePrice` queda sin importe y `refreshCartShippingMethodsWorkflow` borra del carrito el envío ya elegido, también al cambiar una cantidad. Ruta Habana se despliega sola desde su `main`, así que puede pasar durante un reinicio. Propuesta: reintento corto y conservar más tiempo la última distancia válida del mismo par de puntos (ahora 60 s).
+  2. `store-address-fields.tsx`: en modo no exacto, marcar el pin sustituye la zona escrita a mano si no acaba en el municipio («Vedado» pasa a «Plaza de la Revolución»). Antes se conservaba y se ofrecía la sugerencia.
+  - Comprobado: la API llega a `127.0.0.1:3108` (red del host) y la ruta responde; la ficha conserva el producto al deslizar y se cierra al borrar.
