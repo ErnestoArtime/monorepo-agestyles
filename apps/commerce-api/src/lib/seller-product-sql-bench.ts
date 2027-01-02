@@ -62,7 +62,7 @@ const tempDDL = [
   "create index on agprod_offer(product_id,seller_id) where deleted_at is null",
   "create index on agprod_offer(variant_id) where deleted_at is null",
 ];
-async function seedTemp(db: Sql, n: number) {
+export async function seedTemp(db: Sql, n: number) {
   await db.raw("set local statement_timeout = '10s'");
   for (const q of tempDDL) await db.raw(q);
   // Use deterministic generated fixtures; no production table writes.

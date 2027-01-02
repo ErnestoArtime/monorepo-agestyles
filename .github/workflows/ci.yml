@@ -524,6 +524,70 @@ jobs:
             agestyles/commerce-api:ci \
             pnpm exec medusa exec ./src/scripts/verify-product-graph.ts
 
+      - name: Probe compact product structure and commercial parity (AG-353, one-shot)
+        id: product_compact_probe
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && contains(github.event.head_commit.message, '[probe AG353/354]')
+        continue-on-error: true
+        env:
+          DATABASE_URL: postgres://agestyles_lab:0123456789abcdef@127.0.0.1:15472/agestyles_mercur_lab
+          REDIS_URL: redis://127.0.0.1:16392
+          JWT_SECRET: ci_jwt_0123456789abcdef0123456789abcdef
+          COOKIE_SECRET: ci_cookie_0123456789abcdef0123456789abcdef
+          EXPO_PUBLIC_MEDUSA_URL: http://127.0.0.1:19081
+          AGESTYLES_LAB_SEEDED_PASSWORD: ci_lab_password_0123456789
+          AGESTYLES_CI_DISPOSABLE: "true"
+          AGESTYLES_PRODUCT_SQL_PROBE: "true"
+          AGESTYLES_PRODUCT_COMPACT_PROBE: "true"
+        run: |
+          docker run --rm --network host \
+            --env DATABASE_URL --env REDIS_URL --env JWT_SECRET --env COOKIE_SECRET \
+            --env EXPO_PUBLIC_MEDUSA_URL --env EXPO_PUBLIC_MEDUSA_PUBLISHABLE_API_KEY \
+            --env AGESTYLES_LAB_SEEDED_PASSWORD --env AGESTYLES_CI_DISPOSABLE \
+            --env AGESTYLES_PRODUCT_SQL_PROBE --env AGESTYLES_PRODUCT_COMPACT_PROBE \
+            agestyles/commerce-api:ci \
+            pnpm exec medusa exec ./src/scripts/verify-product-graph.ts
+
+      - name: Probe scoped inventory commercial facts during USD fixture (AG-354, one-shot)
+        id: inventory_commercial_probe
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && contains(github.event.head_commit.message, '[probe AG353/354]')
+        continue-on-error: true
+        env:
+          DATABASE_URL: postgres://agestyles_lab:0123456789abcdef@127.0.0.1:15472/agestyles_mercur_lab
+          REDIS_URL: redis://127.0.0.1:16392
+          JWT_SECRET: ci_jwt_0123456789abcdef0123456789abcdef
+          COOKIE_SECRET: ci_cookie_0123456789abcdef0123456789abcdef
+          EXPO_PUBLIC_MEDUSA_URL: http://127.0.0.1:19081
+          AGESTYLES_CI_DISPOSABLE: "true"
+          AGESTYLES_INVENTORY_COMMERCIAL_PROBE: "true"
+        run: |
+          docker run --rm --network host \
+            --env DATABASE_URL --env REDIS_URL --env JWT_SECRET --env COOKIE_SECRET \
+            --env EXPO_PUBLIC_MEDUSA_URL --env EXPO_PUBLIC_MEDUSA_PUBLISHABLE_API_KEY \
+            --env AGESTYLES_CI_DISPOSABLE --env AGESTYLES_INVENTORY_COMMERCIAL_PROBE \
+            agestyles/commerce-api:ci \
+            pnpm exec medusa exec ./src/scripts/verify-offer-projection-context.ts
+
+      - name: Probe native draft inventory identity and cleanup (AG-354, one-shot)
+        id: inventory_native_draft_probe
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && contains(github.event.head_commit.message, '[probe AG353/354]')
+        continue-on-error: true
+        env:
+          DATABASE_URL: postgres://agestyles_lab:0123456789abcdef@127.0.0.1:15472/agestyles_mercur_lab
+          REDIS_URL: redis://127.0.0.1:16392
+          JWT_SECRET: ci_jwt_0123456789abcdef0123456789abcdef
+          COOKIE_SECRET: ci_cookie_0123456789abcdef0123456789abcdef
+          EXPO_PUBLIC_MEDUSA_URL: http://127.0.0.1:19081
+          AGESTYLES_LAB_SEEDED_PASSWORD: ci_lab_password_0123456789
+          AGESTYLES_CI_DISPOSABLE: "true"
+          AGESTYLES_INVENTORY_COMMERCIAL_PROBE: "true"
+        run: |
+          docker run --rm --network host \
+            --env DATABASE_URL --env REDIS_URL --env JWT_SECRET --env COOKIE_SECRET \
+            --env EXPO_PUBLIC_MEDUSA_URL --env EXPO_PUBLIC_MEDUSA_PUBLISHABLE_API_KEY \
+            --env AGESTYLES_LAB_SEEDED_PASSWORD --env AGESTYLES_CI_DISPOSABLE --env AGESTYLES_INVENTORY_COMMERCIAL_PROBE \
+            agestyles/commerce-api:ci \
+            pnpm exec medusa exec ./src/scripts/verify-product-graph.ts
+
       - name: Verify seller gateway product routes and blocked stock writes
         run: |
           set -euo pipefail
@@ -813,6 +877,16 @@ jobs:
           EXPO_PUBLIC_MEDUSA_URL: https://ci.invalid
           EXPO_PUBLIC_MEDUSA_PUBLISHABLE_API_KEY: pk_ci_placeholder
         run: pnpm --filter @agestyles/business-app exec expo export --platform web --output-dir /tmp/agestyles-ci-business-web
+
+      - name: Check AG-353/354 disposable probe outcomes
+        if: always() && github.event_name == 'push' && github.ref == 'refs/heads/main' && contains(github.event.head_commit.message, '[probe AG353/354]')
+        env:
+          PRODUCT_COMPACT_OUTCOME: ${{ steps.product_compact_probe.outcome }}
+          INVENTORY_COMMERCIAL_OUTCOME: ${{ steps.inventory_commercial_probe.outcome }}
+          INVENTORY_NATIVE_DRAFT_OUTCOME: ${{ steps.inventory_native_draft_probe.outcome }}
+        run: |
+          printf 'AG-353 compact=%s; AG-354 commercial=%s; AG-354 draft=%s\n' "$PRODUCT_COMPACT_OUTCOME" "$INVENTORY_COMMERCIAL_OUTCOME" "$INVENTORY_NATIVE_DRAFT_OUTCOME"
+          test "$PRODUCT_COMPACT_OUTCOME" = success && test "$INVENTORY_COMMERCIAL_OUTCOME" = success && test "$INVENTORY_NATIVE_DRAFT_OUTCOME" = success
 
       - name: Check AG-351/352 disposable probe outcomes
         if: always() && github.event_name == 'push' && github.ref == 'refs/heads/main' && contains(github.event.head_commit.message, '[probe AG351/352]')

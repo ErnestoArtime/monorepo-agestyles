@@ -18,6 +18,14 @@ import {
   syntheticProductSqlBench,
 } from "../lib/seller-product-sql-bench";
 import { verifyActualSqlProductIds } from "../lib/seller-product-sql-actual";
+import {
+  verifyCompactAgainstGraph,
+  verifySyntheticCompact,
+} from "../lib/seller-product-compact-probe";
+import {
+  verifyInventoryNativeDraft,
+  verifyInventoryDraftItemCleanup,
+} from "./verify-inventory-native-draft";
 
 type Row = Record<string, any>;
 const BASE = "http://127.0.0.1:19081";
@@ -151,6 +159,7 @@ export default async function verifyProductGraph({ container }: ExecArgs) {
   };
   assert.equal(await findDraft(), undefined, "Unique disposable marker already exists");
   let draftId: string | undefined;
+  let draftInventoryItemId: string | undefined;
   const evidence: Row[] = [];
   try {
     // Use the existing authorized route, no stock, price, publication or direct SQL.
@@ -163,6 +172,18 @@ export default async function verifyProductGraph({ container }: ExecArgs) {
         request_id: draftRequest,
         draft: true,
         variants: [{ title: "Única" }],
+        ...(process.env.AGESTYLES_INVENTORY_COMMERCIAL_PROBE === "true"
+          ? {
+              attributes: [
+                {
+                  title: "Marca",
+                  type: "multi_select",
+                  is_variant_axis: false,
+                  values: ["AG354Lab"],
+                },
+              ],
+            }
+          : {}),
       },
     );
     assert.equal(repeated, false);
@@ -252,6 +273,60 @@ export default async function verifyProductGraph({ container }: ExecArgs) {
           ],
         );
         console.log(JSON.stringify({ fixture: f.handle, sqlDiagnostic: sqlEvidence }));
+        if (process.env.AGESTYLES_PRODUCT_COMPACT_PROBE === "true") {
+          const start = performance.now(),
+            requestStart = requests,
+            byteStart = bytes;
+          const publicRows: Row[] = [];
+          let publicCount: number | undefined;
+          for (let offset = 0; offset < 1000; offset += 100) {
+            const args = new URLSearchParams({
+              seller_id: sellerId,
+              region_id: region.id,
+              fields: PRODUCT_PUBLIC_OFFER_FIELDS,
+              limit: "100",
+              offset: String(offset),
+            });
+            const page = await request("/store/offers?" + args, { "x-publishable-api-key": key! });
+            assert(Number.isSafeInteger(page.count) && page.count >= 0 && page.count <= 1000);
+            assert(publicCount === undefined || publicCount === page.count);
+            publicCount = page.count;
+            assert(page.offers.length === Math.min(100, publicCount! - offset));
+            publicRows.push(...page.offers);
+            if (publicRows.length === publicCount) break;
+          }
+          assert.equal(publicRows.length, publicCount);
+          const discounts = await request("/vendor/agestyles/discounts", headers);
+          assert(Array.isArray(discounts.offers) && Array.isArray(discounts.sales));
+          const readMs = performance.now() - start;
+          const diagnostic = await verifyCompactAgainstGraph(
+            dbConnection,
+            sellerId,
+            graph.data,
+            own.data,
+            creationRows,
+            {
+              publicRows,
+              privateRows: discounts.offers,
+              sales: discounts.sales,
+              ownGraph: own.data,
+              nativeDraftVariantIds: new Set(),
+              currency: region.currency_code,
+              complete: true,
+            },
+          );
+          console.log(
+            "AGESTYLES_PRODUCT_COMPACT_REAL " +
+              JSON.stringify({
+                fixture: f.handle,
+                selectedCurrency: region.currency_code,
+                additionalHttp: requests - requestStart,
+                additionalBytes: bytes - byteStart,
+                commercialReadMs: readMs,
+                diagnostic,
+              }),
+          );
+        }
       }
       const common = own.data.find((o) => o.sku === f.sku) as Row;
       assert(common && idMap.has(common.product_id), "Shared master fixture missing");
@@ -310,6 +385,19 @@ export default async function verifyProductGraph({ container }: ExecArgs) {
       "The marked A2 draft must be visible in its full list",
     );
     assert(!verifiedProducts[1]!.has(draftId), "A2 draft must not appear in B2 list");
+    if (draftId)
+      await verifyInventoryNativeDraft(
+        container,
+        request,
+        shops[0]!,
+        shops[1]!,
+        draftId,
+        draftTitle,
+        draftMark,
+        (id) => {
+          draftInventoryItemId = id;
+        },
+      );
     console.log(
       JSON.stringify({ evidence, ownDraft: 1, graphTraces: traces, requests, bytes }, null, 2),
     );
@@ -331,12 +419,17 @@ export default async function verifyProductGraph({ container }: ExecArgs) {
     } else if (draftId !== undefined) {
       await request("/vendor/products/" + draftId + "?fields=id", shops[0]!.headers, 404);
     }
+    if (draftInventoryItemId)
+      await verifyInventoryDraftItemCleanup(container, shops[0]!, draftInventoryItemId);
     console.log("AG331 draft cleanup verified");
   }
   console.log(
     "PASS: pinned Mercur visibility and Graph paging match two authorized vendor HTTP lists",
   );
-  if (dbConnection) {
+  if (dbConnection && process.env.AGESTYLES_PRODUCT_COMPACT_PROBE === "true") {
+    for (const row of await verifySyntheticCompact(dbConnection))
+      console.log("AGESTYLES_PRODUCT_COMPACT_SCALE " + JSON.stringify(row));
+  } else if (dbConnection) {
     const sqlBench = await syntheticProductSqlBench(dbConnection);
     if (process.env.AGESTYLES_PRODUCT_JIT_PROBE === "true") {
       for (const record of sqlBench) {

@@ -146,3 +146,30 @@ export const productSqlPage = (shape: Shape = "actual") =>
 
 export const productSqlVisibilityIds = (shape: Shape = "actual") =>
   productFilterSql(shape) + 'select id from visible order by id collate "C"';
+
+/** Compact structural input, never full product metadata or image payload.
+ * Group variants/categories in sets; keep author and own-offer identity independent.
+ * Diagnostic cap is enforced on the returned count; cap+1 fails closed.
+ */
+export const productSqlCompact = (shape: Shape = "actual") =>
+  productFilterSql(shape) +
+  `
+, cv as (
+  select product_id,
+    jsonb_agg(jsonb_build_array(id,title,master_sku,own_sku,offer_count) order by id collate "C") variants
+  from scoped_variants group by product_id
+), cc as (
+  select product_id,jsonb_agg(jsonb_build_array(id,name) order by id collate "C") categories
+  from cats group by product_id
+)
+select p.id,p.title,p.status,p.created_at,
+  (p.status='draft' and coalesce(to_jsonb(p.metadata)->'agestyles_archived_at','null'::jsonb)
+    not in ('null'::jsonb,'false'::jsonb,'0'::jsonb,'""'::jsonb)) as archived,
+  coalesce(owner.authored_here,false) as authored,
+  coalesce(cv.variants,'[]'::jsonb) as variants,
+  coalesce(cc.categories,'[]'::jsonb) as categories,
+  count(*) over()::int as total
+from visible p left join master_owner owner on owner.product_id=p.id
+left join cv on cv.product_id=p.id left join cc on cc.product_id=p.id
+order by p.id collate "C" limit :compactLimit
+`;

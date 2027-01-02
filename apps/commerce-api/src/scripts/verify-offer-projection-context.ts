@@ -17,6 +17,8 @@ import {
 import { createSellerPriceListsWorkflow, updateOffersWorkflow } from "@mercurjs/core/workflows";
 import { readInventoryPage, type InventoryReaderPorts } from "../lib/inventory-page-reader";
 import verifyFavoriteProductFilter from "./verify-favorite-product-filter";
+import { probeSqlInventoryCommercial } from "../lib/inventory-sql-commercial";
+import type { StockDatabase } from "../lib/inventory-sql-stock";
 
 const BASE = "http://127.0.0.1:19081";
 const WIDE = "+in_stock,+calculated_price,*seller";
@@ -464,6 +466,164 @@ export default async function verifyOfferProjectionContext(execArgs: ExecArgs) {
           ladderIgnored: true,
         }),
     );
+    const inventoryCommercialProbe = async (label: string) => {
+      if (process.env.AGESTYLES_INVENTORY_COMMERCIAL_PROBE !== "true") return;
+      const dbConn = container.resolve(
+        ContainerRegistrationKeys.PG_CONNECTION,
+      ) as unknown as StockDatabase;
+      const asOf = Date.now();
+      const fact = await probeSqlInventoryCommercial(
+        inventoryContext,
+        ports.listSellerMembers,
+        dbConn,
+        itemId,
+        asOf,
+      );
+      assert.equal(fact.price, 40);
+      const identity = fact.identity as Record<string, unknown>;
+      assert.equal(identity.productId, own.product_id);
+      assert.equal(identity.variantId, own.variant_id);
+      const { data: current } = await query.graph({
+        entity: "offer",
+        fields: [
+          "id",
+          "prices.id",
+          "prices.amount",
+          "prices.currency_code",
+          "prices.min_quantity",
+          "prices.max_quantity",
+          "prices.price_rules.attribute",
+          "prices.price_rules.value",
+        ],
+        filters: { id: target.id, seller_id: target.seller_id },
+      });
+      assert.equal(current.length, 1);
+      const normalized = (rows: Record<string, unknown>[]) =>
+        rows
+          .map((row) => ({
+            id: row.id,
+            amount: Number(row.amount),
+            currency_code: row.currency_code,
+            min_quantity: row.min_quantity == null ? null : Number(row.min_quantity),
+            max_quantity: row.max_quantity == null ? null : Number(row.max_quantity),
+            rules: (Array.isArray(row.price_rules) ? row.price_rules : [])
+              .map((rule) => [rule.attribute, rule.value])
+              .sort((a, b) => JSON.stringify(a).localeCompare(JSON.stringify(b))),
+          }))
+          .sort((a, b) => String(a.id).localeCompare(String(b.id)));
+      assert.deepEqual(
+        normalized(fact.priceRows ?? []),
+        normalized((current[0] as unknown as { prices: Record<string, unknown>[] }).prices),
+      );
+      const { data: products } = await query.graph({
+        entity: "product",
+        fields: [
+          "id",
+          "categories.id",
+          "categories.name",
+          "product_attribute_values.id",
+          "product_attribute_values.name",
+          "product_attribute_values.attribute.name",
+        ],
+        filters: { id: own.product_id },
+      });
+      assert.equal(products.length, 1);
+      const p = products[0] as unknown as {
+        categories?: { id: string; name: string }[];
+        product_attribute_values?: { id: string; name: string; attribute?: { name: string } }[];
+      };
+      const order = (rows: unknown[]) => rows.map((row) => JSON.stringify(row)).sort();
+      assert.deepEqual(
+        order((fact.attrs ?? []).map((row) => [row.id, row.name, row.attribute_name])),
+        order(
+          (p.product_attribute_values ?? []).map((row) => [row.id, row.name, row.attribute?.name]),
+        ),
+      );
+      assert.deepEqual(
+        order((fact.categories ?? []).map((row) => [row.id, row.name])),
+        order((p.categories ?? []).map((row) => [row.id, row.name])),
+      );
+      const { catalogIndex } = await import("@agestyles/domain/inventory-analysis");
+      const sku = typeof identity.variantSku === "string" ? identity.variantSku : undefined;
+      const sqlFacts = catalogIndex(
+        [
+          {
+            id: own.product_id,
+            title: String(identity.title),
+            thumbnail: identity.thumbnail as string | null,
+            status: String(identity.status),
+            variants: [{ id: own.variant_id, title: String(identity.variant ?? ""), sku }],
+            categories: (fact.categories ?? []).map((row) => ({ name: String(row.name) })),
+            product_attribute_values: (fact.attrs ?? []).map((row) => ({
+              name: String(row.name),
+              attribute: { name: String(row.attribute_name) },
+            })),
+          },
+        ],
+        [
+          {
+            product_id: own.product_id,
+            variant_id: own.variant_id,
+            sku: own.sku,
+            price: fact.price ?? null,
+            currency_code: "usd",
+            available: null,
+          },
+        ],
+      )({
+        id: itemId,
+        variants: [
+          {
+            id: own.variant_id,
+            title: String(identity.variant ?? ""),
+            sku,
+            product: { id: own.product_id },
+          },
+        ],
+      });
+      for (const row of pricedRows)
+        for (const dim of [
+          "kind",
+          "size",
+          "brand",
+          "color",
+          "category",
+          "status",
+          "price",
+        ] as const)
+          assert.equal(
+            (row.fact as Record<string, unknown>)[dim],
+            sqlFacts.fields[dim],
+            dim + " differs from shared Inventory",
+          );
+      const noPrivate = await probeSqlInventoryCommercial(
+        { ...inventoryContext, permissions: { inventory_items: "view" } },
+        ports.listSellerMembers,
+        dbConn,
+        itemId,
+        asOf,
+      );
+      assert(
+        !Object.prototype.hasOwnProperty.call(noPrivate, "priceRows") &&
+          !Object.prototype.hasOwnProperty.call(noPrivate, "attrs") &&
+          !noPrivate.identity,
+      );
+      console.log(
+        "AGESTYLES_INVENTORY_COMMERCIAL_EVIDENCE " +
+          JSON.stringify({
+            label,
+            baseUsd: fact.price,
+            priceRows: fact.priceRows?.length,
+            attributes: fact.attrs?.length,
+            categories: fact.categories?.length,
+            activityLocations: fact.activity.length,
+            factsMatch: true,
+            masked: true,
+            actualAttributesExercised: (fact.attrs?.length ?? 0) > 0,
+          }),
+      );
+    };
+    await inventoryCommercialProbe("USD base and ladder");
     await compare("EUR zero stock", eur.id, soldOut.id, {
       currency: "eur",
       amount: 51,
@@ -513,6 +673,7 @@ export default async function verifyOfferProjectionContext(execArgs: ExecArgs) {
       stock: true,
       ladder: true,
     });
+    await inventoryCommercialProbe("USD active sale retains base");
     await compare("EUR unchanged during USD sale", eur.id, target.id, {
       currency: "eur",
       amount: 49,
