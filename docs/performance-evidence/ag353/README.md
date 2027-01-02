@@ -23,3 +23,30 @@ Comparación A/B de codificación estructural SQL en la misma semilla, objetos�
 ## Gate real pendiente
 
 Un único CI efímero coordinado con AG354: repetir AG331 con región EUR explícita, Graph y HTTP autorizados, comparar compacta/Graph, hechos públicos/privados y oráculo legado, medir solicitudes/bytes+tiempos; 300/1k SQL temporal con datos comerciales sintéticos. AG354 prueba contexto USD/ladder y borrador nativo oficial por separado. Sin inferir paridad USD de esta sonda EUR. Ante resultado correcto, aún se requiere alcance 10k, USD real, roles, hidratación exacta de página, selección/Excel/atributos y control de snapshots/invalidation para evitar una lectura global por cada pulsación. No despliegue ni OTA.
+
+## Resultado real · 2 ene 2027 UTC
+
+CI inicial [53303203667](https://github.com/ErnestoArtime/monorepo-agestyles/actions/runs/53303203667) no llegó a ejecutar las sondas por TS2724 ajeno AG354 (nombre plural incorrecto del workflow de limpieza). Corregido exactamente con el workflow singular ya fijado en el proyecto. Descendiente `2614b92d60026dbb6767157d83fc180967f021d3`, CI [53305167287](https://github.com/ErnestoArtime/monorepo-agestyles/actions/runs/53305167287) **SUCCESS completo**, job165079660258: AG353 compact, AG354 USD comercial y borrador nativo, y agregado success; todas las comprobaciones obligatorias conservadas.
+
+### Datos efímeros reales EUR
+
+| Vendedor | Productos | SQL compacto ms / B | Graph estructural B | Comercio adicional HTTP / ms / B | Precios exactos legado | Stock completo | Desconocido vs parcial |
+| -------- | --------: | ------------------: | ------------------: | -------------------------------: | ---------------------: | -------------: | ---------------------: |
+| A2       |        15 |        8,27 / 8.284 |              11.747 |                2 / 49,37 / 7.078 |                     15 |              2 |                      2 |
+| B2       |        12 |        8,12 / 7.348 |              10.795 |                2 / 42,13 / 3.548 |                     12 |              0 |                      1 |
+
+- 54 proyecciones exactas (2×9 estructurales enmascaradas + 2×18 comerciales), identidad propia y fixture borrador limpiados. JIT original on, local off, misma conexión posterior on en ambos. Disponibilidad por variante desconocida71/70, no se equipara a agotado. Las 27 coincidencias de precios comparan el oráculo de presentación previo, no un nuevo motor de cálculo.
+- Los 2 HTTP son lecturas públicas/privadas adicionales tras la fuente Graph/visibilidad ya obtenida por el diagnóstico. No son el coste total de una futura ruta. SQL incluye transacción y normalización estructural; la comparación comercial ambas proyecciones fue12,67/9,07 ms. No sumar o extrapolar una latencia completa de API donde se reutilizaron lecturas previas.
+
+### Escala PostgreSQL sintético
+
+| Fixture | Productos visibles |      SQL ms / B | Proyección ambas 18×2 consultas (ms) | Precio legado exacto | Stock completo | Desconocido vs parcial |
+| ------- | -----------------: | --------------: | -----------------------------------: | -------------------: | -------------: | ---------------------: |
+| 300 A   |                173 |  12,25 / 80.198 |                                70,51 |                  173 |             39 |                    134 |
+| 300 B   |                174 |  12,20 / 80.585 |                                63,78 |                  174 |             42 |                    132 |
+| 1k A    |                577 | 28,94 / 269.759 |                               160,96 |                  577 |            130 |                    447 |
+| 1k B    |                577 | 27,06 / 269.654 |                               173,59 |                  577 |            131 |                    446 |
+
+72/72 hashes exactos también frente al laboratorio PGlite, cuatro conjuntos. Hechos comerciales de esa escala siguen sintéticos; por ejemplo 1k A las fuentes públicas/privadas serializadas son426.820/382.111 B, no se han realizado esos HTTP a Medusa ni se mide el motor real de pricing. La lectura de toda la estructura sigue O(N), la futura ruta exige coste completo, 10k, USD real, permisos y consistencia de páginas.
+
+[postgres.json](./postgres.json) conserva la evidencia saneada de logs, SHA256 `d1a12757616aa05a6526b76bc7bcff9f0b6559103b9e8ff6eb8bf54025a6377c`. Ninguna activación, producción ni OTA.

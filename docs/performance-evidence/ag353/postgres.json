@@ -1,0 +1,1146 @@
+{
+  "runId": 53305167287,
+  "jobId": 165079660258,
+  "commit": "2614b92d60026dbb6767157d83fc180967f021d3",
+  "initialRun": 53303203667,
+  "initialFailure": "AG354 singular workflow TS2724 fixed before any optional probes",
+  "workflowConclusion": "success",
+  "scope": "Disposable real PostgreSQL and HTTP selected EUR A2/B2, synthetic temp 300/1000 both sellers; no production",
+  "cleanupVerified": true,
+  "real": [
+    {
+      "fixture": "agestyles-lab-a2",
+      "selectedCurrency": "eur",
+      "additionalHttp": 2,
+      "additionalBytes": 7078,
+      "commercialReadMs": 49.37387499999977,
+      "diagnostic": {
+        "count": 15,
+        "sqlBytes": 8284,
+        "elapsedMs": 8.274291999999605,
+        "originalJit": "on",
+        "restoration": {
+          "sameBackend": true,
+          "jit": "on"
+        },
+        "compactHash": "8624f6630b897878a60c85234282fde4e2a896c21c7f4e6651fb076cfb576f99",
+        "graphBytes": 11747,
+        "report": [
+          {
+            "queryKind": [],
+            "count": 15,
+            "hash": "a70a2a4f8744af34216c2b9d115e6da78d25772b1fc81a74c57028d3158d1090",
+            "bytes": 9022
+          },
+          {
+            "queryKind": ["q"],
+            "count": 0,
+            "hash": "08f16c71e878fa3bcb7ad55341e1b3b83978ea7d1c804065d85d119f59ca883a",
+            "bytes": 651
+          },
+          {
+            "queryKind": ["status"],
+            "count": 1,
+            "hash": "f81117c4015a779bbebf032b691160c0118371d357be314776bada55b11a96c4",
+            "bytes": 920
+          },
+          {
+            "queryKind": ["status"],
+            "count": 14,
+            "hash": "0f57f467c3f5e2a143cda62f7e7ec0f6089c4906fdb0d6b351d7813f0376be37",
+            "bytes": 8754
+          },
+          {
+            "queryKind": ["status"],
+            "count": 0,
+            "hash": "ab7860db756dcad9ceb21865e1b459d7bcff7485fa02ea8aeac2c684181b4992",
+            "bytes": 293
+          },
+          {
+            "queryKind": ["sort"],
+            "count": 15,
+            "hash": "6134fa56a19731ade1f1d24fd3090a4bd9ed8246b291ab16beb517d338f47a09",
+            "bytes": 9022
+          },
+          {
+            "queryKind": ["sort"],
+            "count": 15,
+            "hash": "a70a2a4f8744af34216c2b9d115e6da78d25772b1fc81a74c57028d3158d1090",
+            "bytes": 9022
+          },
+          {
+            "queryKind": ["offset", "limit"],
+            "count": 15,
+            "hash": "73108c9d6a275e9b6a247a0a30a8fcb443bedd87ff11b83153dc00fa0096e38d",
+            "bytes": 1561
+          },
+          {
+            "queryKind": ["q"],
+            "count": 1,
+            "hash": "1d2d66231326a3a93b9487fcb3a96075ef01ec8054c083832178b08b7071fedf",
+            "bytes": 1551
+          }
+        ],
+        "commercialReport": [
+          {
+            "query": {},
+            "count": 15,
+            "hash": "c4fb51bb664e2d27dceb84f2610a6cacb98e87df4f7f8acf18385bdf9226e742",
+            "pageBytes": 15536
+          },
+          {
+            "query": {
+              "q": "Talla M pullover"
+            },
+            "count": 0,
+            "hash": "05f28856b88d7976adeb4b77d0ac2060d97f179cb49ccb375e0767d61d816eb0",
+            "pageBytes": 646
+          },
+          {
+            "query": {
+              "q": "A-SKU-1-1"
+            },
+            "count": 0,
+            "hash": "05f28856b88d7976adeb4b77d0ac2060d97f179cb49ccb375e0767d61d816eb0",
+            "pageBytes": 646
+          },
+          {
+            "query": {
+              "q": "B-SKU"
+            },
+            "count": 0,
+            "hash": "05f28856b88d7976adeb4b77d0ac2060d97f179cb49ccb375e0767d61d816eb0",
+            "pageBytes": 646
+          },
+          {
+            "query": {
+              "category": "cat0",
+              "kind": "pantalon",
+              "option": "l"
+            },
+            "count": 0,
+            "hash": "173eb53eada0d666c474eb13007487ec14762cae848d459db98d6fa072b2bf6e",
+            "pageBytes": 681
+          },
+          {
+            "query": {
+              "status": "draft"
+            },
+            "count": 1,
+            "hash": "109c1ab08d80a5284d417478f2af986b3fcac7e78875284de320137079f76a11",
+            "pageBytes": 1111
+          },
+          {
+            "query": {
+              "status": "archived"
+            },
+            "count": 0,
+            "hash": "c23521fc8c9c4069894af4e9b7a9a0304f9879cee44b3d4cce8fe5081ac3b1ab",
+            "pageBytes": 288
+          },
+          {
+            "query": {
+              "status": "published"
+            },
+            "count": 14,
+            "hash": "c60ffb5c2672e636a148f0e481abe5359978ae180c7a033d84924139e507591e",
+            "pageBytes": 15123
+          },
+          {
+            "query": {
+              "sort": "name"
+            },
+            "count": 15,
+            "hash": "8c131fcb8a2ffd769badd348b6a0be362f66c2c11c735eeb8892254b7cc8814a",
+            "pageBytes": 15536
+          },
+          {
+            "query": {
+              "sort": "new"
+            },
+            "count": 15,
+            "hash": "c4fb51bb664e2d27dceb84f2610a6cacb98e87df4f7f8acf18385bdf9226e742",
+            "pageBytes": 15536
+          },
+          {
+            "query": {
+              "sort": "price"
+            },
+            "count": 15,
+            "hash": "d24e8c64ab1ded1c4b6f719e3b7606ddaf92225ed378e2f422f830b67d3bef9f",
+            "pageBytes": 15536
+          },
+          {
+            "query": {
+              "sort": "stock"
+            },
+            "count": 15,
+            "hash": "8c131fcb8a2ffd769badd348b6a0be362f66c2c11c735eeb8892254b7cc8814a",
+            "pageBytes": 15536
+          },
+          {
+            "query": {
+              "stock": "out"
+            },
+            "count": 0,
+            "hash": "3b9afa4fd2f7599be719ac51d6a58b966d45cb9a1da782cf134c82c8a1bdff42",
+            "pageBytes": 796
+          },
+          {
+            "query": {
+              "stock": "low"
+            },
+            "count": 2,
+            "hash": "5c364001cc12a3c541ac268f138c855f4e8e33fa63dfc97000e90bb64c9da981",
+            "pageBytes": 1756
+          },
+          {
+            "query": {
+              "stock": "unpriced"
+            },
+            "count": 11,
+            "hash": "85b026a6b96e55f008dc102a505771e7c77e9ea3e4eabfd1983320a41833fdb5",
+            "pageBytes": 12259
+          },
+          {
+            "query": {
+              "stock": "sale"
+            },
+            "count": 0,
+            "hash": "74a1ea2f1494a785bb4f44782f98192a621e4605e449a820cb50d7cab3acb452",
+            "pageBytes": 799
+          },
+          {
+            "query": {
+              "offset": "40",
+              "limit": "40"
+            },
+            "count": 15,
+            "hash": "16731e82164dfb302e26e3407177cc04c0dc7a55bcaf6c288c702a951654227e",
+            "pageBytes": 1069
+          },
+          {
+            "query": {
+              "option": "m",
+              "stock": "low",
+              "q": "camiseta"
+            },
+            "count": 0,
+            "hash": "1ebacb40ceb1ea60106287a67e7f9ff4b6d373dfbc3612e589fa440f3ab006d1",
+            "pageBytes": 733
+          },
+          {
+            "projectionBothMs": 12.670696000000135,
+            "publicCount": 4,
+            "privateCount": 4,
+            "currency": "eur",
+            "unknownVariantCount": 71,
+            "legacy": {
+              "exactPrices": 15,
+              "exactKnownStock": 2,
+              "unknownVsPartial": 2
+            }
+          }
+        ]
+      }
+    },
+    {
+      "fixture": "agestyles-lab-b2",
+      "selectedCurrency": "eur",
+      "additionalHttp": 2,
+      "additionalBytes": 3548,
+      "commercialReadMs": 42.125622999999905,
+      "diagnostic": {
+        "count": 12,
+        "sqlBytes": 7348,
+        "elapsedMs": 8.123929999999746,
+        "originalJit": "on",
+        "restoration": {
+          "sameBackend": true,
+          "jit": "on"
+        },
+        "compactHash": "4b87571ba38f1d4bbe0f9b4f0a021a5fc3d2ce782228d69d9e8a9836c3bf265a",
+        "graphBytes": 10795,
+        "report": [
+          {
+            "queryKind": [],
+            "count": 12,
+            "hash": "1d11883c2b4fbc952f7c5faaf0788be12cc9cceb7a183759cb01da7a1076476b",
+            "bytes": 8112
+          },
+          {
+            "queryKind": ["q"],
+            "count": 0,
+            "hash": "08f16c71e878fa3bcb7ad55341e1b3b83978ea7d1c804065d85d119f59ca883a",
+            "bytes": 651
+          },
+          {
+            "queryKind": ["status"],
+            "count": 0,
+            "hash": "1d3368428cd810b5c012a09bf2c2b7cd62b2ffa72cb997c5546edc45f6cf5bd3",
+            "bytes": 653
+          },
+          {
+            "queryKind": ["status"],
+            "count": 12,
+            "hash": "1d11883c2b4fbc952f7c5faaf0788be12cc9cceb7a183759cb01da7a1076476b",
+            "bytes": 8112
+          },
+          {
+            "queryKind": ["status"],
+            "count": 0,
+            "hash": "b8192335baddcbe097b8083d3dfb2d5d19c36f6ebf533dfbe0bfdd5748a731fe",
+            "bytes": 293
+          },
+          {
+            "queryKind": ["sort"],
+            "count": 12,
+            "hash": "1d11883c2b4fbc952f7c5faaf0788be12cc9cceb7a183759cb01da7a1076476b",
+            "bytes": 8112
+          },
+          {
+            "queryKind": ["sort"],
+            "count": 12,
+            "hash": "1d11883c2b4fbc952f7c5faaf0788be12cc9cceb7a183759cb01da7a1076476b",
+            "bytes": 8112
+          },
+          {
+            "queryKind": ["offset", "limit"],
+            "count": 12,
+            "hash": "8df512782dc566a2b9a54eb2e44b7f83bf746d338de864484b9217f5927930e1",
+            "bytes": 2107
+          },
+          {
+            "queryKind": ["q"],
+            "count": 1,
+            "hash": "8d2e4c6b60fc8746e6603e2195fc802f7b746bd8a6654d3c5bbfcd099fd24970",
+            "bytes": 1586
+          }
+        ],
+        "commercialReport": [
+          {
+            "query": {},
+            "count": 12,
+            "hash": "d829530690ef73a113dba0344ff2385190755795bf1038e41ed3315cc5a9148f",
+            "pageBytes": 14018
+          },
+          {
+            "query": {
+              "q": "Talla M pullover"
+            },
+            "count": 0,
+            "hash": "05f28856b88d7976adeb4b77d0ac2060d97f179cb49ccb375e0767d61d816eb0",
+            "pageBytes": 646
+          },
+          {
+            "query": {
+              "q": "A-SKU-1-1"
+            },
+            "count": 0,
+            "hash": "05f28856b88d7976adeb4b77d0ac2060d97f179cb49ccb375e0767d61d816eb0",
+            "pageBytes": 646
+          },
+          {
+            "query": {
+              "q": "B-SKU"
+            },
+            "count": 0,
+            "hash": "05f28856b88d7976adeb4b77d0ac2060d97f179cb49ccb375e0767d61d816eb0",
+            "pageBytes": 646
+          },
+          {
+            "query": {
+              "category": "cat0",
+              "kind": "pantalon",
+              "option": "l"
+            },
+            "count": 0,
+            "hash": "173eb53eada0d666c474eb13007487ec14762cae848d459db98d6fa072b2bf6e",
+            "pageBytes": 681
+          },
+          {
+            "query": {
+              "status": "draft"
+            },
+            "count": 0,
+            "hash": "62bb36bc5e63bd9787a0ca166aa4dc59b60d3994ad9335a0c24306a896a3ea98",
+            "pageBytes": 648
+          },
+          {
+            "query": {
+              "status": "archived"
+            },
+            "count": 0,
+            "hash": "6eb4e9faca86d891d171bf16360eb35c8ca46c6563ab2610b3897a18a6e60be7",
+            "pageBytes": 288
+          },
+          {
+            "query": {
+              "status": "published"
+            },
+            "count": 12,
+            "hash": "d829530690ef73a113dba0344ff2385190755795bf1038e41ed3315cc5a9148f",
+            "pageBytes": 14018
+          },
+          {
+            "query": {
+              "sort": "name"
+            },
+            "count": 12,
+            "hash": "d829530690ef73a113dba0344ff2385190755795bf1038e41ed3315cc5a9148f",
+            "pageBytes": 14018
+          },
+          {
+            "query": {
+              "sort": "new"
+            },
+            "count": 12,
+            "hash": "d829530690ef73a113dba0344ff2385190755795bf1038e41ed3315cc5a9148f",
+            "pageBytes": 14018
+          },
+          {
+            "query": {
+              "sort": "price"
+            },
+            "count": 12,
+            "hash": "00a0a10b498bf044d34cf8dd3fed0cfcb0e4eda7f31f43e7cce0471cb1b90a81",
+            "pageBytes": 14018
+          },
+          {
+            "query": {
+              "sort": "stock"
+            },
+            "count": 12,
+            "hash": "d829530690ef73a113dba0344ff2385190755795bf1038e41ed3315cc5a9148f",
+            "pageBytes": 14018
+          },
+          {
+            "query": {
+              "stock": "out"
+            },
+            "count": 0,
+            "hash": "eb1e85ba1b6503a7377d8db23c3343adcc7b3f55099ccbbb7706fb273a0127fa",
+            "pageBytes": 743
+          },
+          {
+            "query": {
+              "stock": "low"
+            },
+            "count": 0,
+            "hash": "d6b50662f4280a4e4b955390242496b24d36d6ca596388ebbac825ac0b61a0f0",
+            "pageBytes": 751
+          },
+          {
+            "query": {
+              "stock": "unpriced"
+            },
+            "count": 11,
+            "hash": "bdf5215c15c09ee5ae33fde34b5810a38b7739a248f6f0e3c1da829d93499230",
+            "pageBytes": 12821
+          },
+          {
+            "query": {
+              "stock": "sale"
+            },
+            "count": 0,
+            "hash": "9a6e3280868c7965d2c5806c397f46a2cfb272db6a899d34be3eb79befd2933b",
+            "pageBytes": 746
+          },
+          {
+            "query": {
+              "offset": "40",
+              "limit": "40"
+            },
+            "count": 12,
+            "hash": "acc32e4824127cf9e16f0b205a9fdc865fea96149cf6ef75a7451929eee55264",
+            "pageBytes": 971
+          },
+          {
+            "query": {
+              "option": "m",
+              "stock": "low",
+              "q": "camiseta"
+            },
+            "count": 0,
+            "hash": "1ebacb40ceb1ea60106287a67e7f9ff4b6d373dfbc3612e589fa440f3ab006d1",
+            "pageBytes": 733
+          },
+          {
+            "projectionBothMs": 9.06748400000015,
+            "publicCount": 2,
+            "privateCount": 2,
+            "currency": "eur",
+            "unknownVariantCount": 70,
+            "legacy": {
+              "exactPrices": 12,
+              "exactKnownStock": 0,
+              "unknownVsPartial": 1
+            }
+          }
+        ]
+      }
+    }
+  ],
+  "scale": [
+    {
+      "n": 300,
+      "seller": "A",
+      "count": 173,
+      "sqlMs": 12.247951999999714,
+      "projectionBothMs": 70.51026100000036,
+      "legacy": {
+        "exactPrices": 173,
+        "exactKnownStock": 39,
+        "unknownVsPartial": 134
+      },
+      "sqlBytes": 80198,
+      "sourceGraphBytes": 87530,
+      "sourcePublicBytes": 128005,
+      "sourcePrivateBytes": 113851,
+      "queries": [
+        {
+          "query": {},
+          "count": 166,
+          "hash": "4a13e17a7c9da692526418b6ce44a4615e600ac48e87876d0cb2feee03b60eb9",
+          "pageBytes": 35822
+        },
+        {
+          "query": {
+            "q": "Talla M pullover"
+          },
+          "count": 41,
+          "hash": "8b167d7d586280a9290fb51f4f32777256fa1f6ff46c83c38cb46ec88942e124",
+          "pageBytes": 34516
+        },
+        {
+          "query": {
+            "q": "A-SKU-1-1"
+          },
+          "count": 1,
+          "hash": "b226061dbc97cae7b1e079257e1afce12cc5b70dc58c9ac5070953e215c74481",
+          "pageBytes": 1494
+        },
+        {
+          "query": {
+            "q": "B-SKU"
+          },
+          "count": 0,
+          "hash": "263881152e864e4c62bfa002c0c52c8cbe77d98a3159205dfc28f1246a597965",
+          "pageBytes": 374
+        },
+        {
+          "query": {
+            "category": "cat0",
+            "kind": "pantalon",
+            "option": "l"
+          },
+          "count": 42,
+          "hash": "8f8a20257aac9ca6653d4697d3a5a60b916e20c03482966a35c9893b92539831",
+          "pageBytes": 35145
+        },
+        {
+          "query": {
+            "status": "draft"
+          },
+          "count": 45,
+          "hash": "23558bdb53641f9579f4cc618b8b43d90eb67b0d225e00b375ceafa324a23db6",
+          "pageBytes": 34558
+        },
+        {
+          "query": {
+            "status": "archived"
+          },
+          "count": 7,
+          "hash": "667dce5ae8491c415c8fa4b0da25eb546bf307c493d86a0a075a029364ea7397",
+          "pageBytes": 6845
+        },
+        {
+          "query": {
+            "status": "published"
+          },
+          "count": 121,
+          "hash": "b2d8335477050d13be3de5e7e64a7c6d604405d88e6371ef14d82317c17f102b",
+          "pageBytes": 36193
+        },
+        {
+          "query": {
+            "sort": "name"
+          },
+          "count": 166,
+          "hash": "94d3bff53a38e008b51ebce762f265a3cd6d0c1eb64f55f98fa8f5384ff53901",
+          "pageBytes": 35490
+        },
+        {
+          "query": {
+            "sort": "new"
+          },
+          "count": 166,
+          "hash": "4a13e17a7c9da692526418b6ce44a4615e600ac48e87876d0cb2feee03b60eb9",
+          "pageBytes": 35822
+        },
+        {
+          "query": {
+            "sort": "price"
+          },
+          "count": 166,
+          "hash": "10ea840c155d4cd28f41927f38f0bef86e78fb48e7e14f5b4da5ccf064acf3ec",
+          "pageBytes": 36004
+        },
+        {
+          "query": {
+            "sort": "stock"
+          },
+          "count": 166,
+          "hash": "345e02fc351a8b0bbd4ba5d47a3253187fe01df3156dfade7bac804dd168d117",
+          "pageBytes": 35293
+        },
+        {
+          "query": {
+            "stock": "out"
+          },
+          "count": 8,
+          "hash": "ff832900e6df6f7d890f4a1fd0db6a5c5e9ed091ceccea49a23c582bd98b0c54",
+          "pageBytes": 7488
+        },
+        {
+          "query": {
+            "stock": "low"
+          },
+          "count": 7,
+          "hash": "5ee8b4f0b13a22cd14a2890bf495c1c7afbab4bd7907c32cdb57f3a2464106d3",
+          "pageBytes": 6924
+        },
+        {
+          "query": {
+            "stock": "unpriced"
+          },
+          "count": 17,
+          "hash": "839e53e6b81da4185c8eb7cdef3303da522e9fd1b6dd24e1eb094abca6f6cd6c",
+          "pageBytes": 14425
+        },
+        {
+          "query": {
+            "stock": "sale"
+          },
+          "count": 13,
+          "hash": "c2a8e5200e56f86e6e032a400b28ab001d6e281c2c77892790964f2c5e76c8f0",
+          "pageBytes": 13166
+        },
+        {
+          "query": {
+            "offset": "40",
+            "limit": "40"
+          },
+          "count": 166,
+          "hash": "8e911c0e1edb992422dcaf8509555b95a8927f0b7d16cddf5ffe92a875dd2fe5",
+          "pageBytes": 35839
+        },
+        {
+          "query": {
+            "option": "m",
+            "stock": "low",
+            "q": "camiseta"
+          },
+          "count": 2,
+          "hash": "be1fd1a74def12f97d6bc5a4fb84d7cb0a8e0c123acb827854ceb136ad10778a",
+          "pageBytes": 2524
+        }
+      ]
+    },
+    {
+      "n": 300,
+      "seller": "B",
+      "count": 174,
+      "sqlMs": 12.202885000000606,
+      "projectionBothMs": 63.77891700000055,
+      "legacy": {
+        "exactPrices": 174,
+        "exactKnownStock": 42,
+        "unknownVsPartial": 132
+      },
+      "sqlBytes": 80585,
+      "sourceGraphBytes": 87718,
+      "sourcePublicBytes": 129187,
+      "sourcePrivateBytes": 114355,
+      "queries": [
+        {
+          "query": {},
+          "count": 174,
+          "hash": "a71658d4dbc85d0605d956730a6d44492f9f9775df7aee5994035929a21a0c0b",
+          "pageBytes": 35788
+        },
+        {
+          "query": {
+            "q": "Talla M pullover"
+          },
+          "count": 45,
+          "hash": "daf310988755443aabc3c03828d83b0a9643a8ac9f360a4fea55fe98f5d32570",
+          "pageBytes": 34398
+        },
+        {
+          "query": {
+            "q": "A-SKU-1-1"
+          },
+          "count": 1,
+          "hash": "3641918cd20f538847babf241edc5bb81c835a2cc6d03e69b097017f8c81afda",
+          "pageBytes": 1497
+        },
+        {
+          "query": {
+            "q": "B-SKU"
+          },
+          "count": 122,
+          "hash": "6334c69df3acd6361f26799454b84901b15c2879ea5ee42ad8c91b91d77bc0f6",
+          "pageBytes": 36227
+        },
+        {
+          "query": {
+            "category": "cat0",
+            "kind": "pantalon",
+            "option": "l"
+          },
+          "count": 41,
+          "hash": "1c31c44cd1ff6561196e74d740cdf8933234319b69f39b01ef6a274020c74a1b",
+          "pageBytes": 35009
+        },
+        {
+          "query": {
+            "status": "draft"
+          },
+          "count": 52,
+          "hash": "efe7dfb76d428db6255af3e50daa8061f1a556866a1ff7d2c98cd389b232ff93",
+          "pageBytes": 34571
+        },
+        {
+          "query": {
+            "status": "archived"
+          },
+          "count": 0,
+          "hash": "60da51f1bcc9b5f39f2efffa36fdbdbb07c56b68524ec1eeda3cc478adad50b7",
+          "pageBytes": 291
+        },
+        {
+          "query": {
+            "status": "published"
+          },
+          "count": 122,
+          "hash": "e46375de3ea26c01ef6974dfd6bb9924888fdf59823aa966bd65b1cd0aea31eb",
+          "pageBytes": 36228
+        },
+        {
+          "query": {
+            "sort": "name"
+          },
+          "count": 174,
+          "hash": "d5c84ab119ea18dc2cff04184fa534679fa9bcd37b9d3f0482c5bc59ec73adf8",
+          "pageBytes": 35417
+        },
+        {
+          "query": {
+            "sort": "new"
+          },
+          "count": 174,
+          "hash": "a71658d4dbc85d0605d956730a6d44492f9f9775df7aee5994035929a21a0c0b",
+          "pageBytes": 35788
+        },
+        {
+          "query": {
+            "sort": "price"
+          },
+          "count": 174,
+          "hash": "d51b0b00100e143194796e014bf7d00c7be6174b1acd0ac3033ecfa4eae616e0",
+          "pageBytes": 36006
+        },
+        {
+          "query": {
+            "sort": "stock"
+          },
+          "count": 174,
+          "hash": "000dd31ddb38e5dc87ad824992620f26d5fce4c33b36ff152c6896eddf10c662",
+          "pageBytes": 35036
+        },
+        {
+          "query": {
+            "stock": "out"
+          },
+          "count": 12,
+          "hash": "6d3e0435d0f5ce5116379cea2369fb30c0ab005547d2eb5a7ee983e5659b6707",
+          "pageBytes": 10947
+        },
+        {
+          "query": {
+            "stock": "low"
+          },
+          "count": 6,
+          "hash": "e943173e05ca3cdf6e5c123a21fc7091f8387cd9f5ed71bebd40ae8355d67b09",
+          "pageBytes": 6040
+        },
+        {
+          "query": {
+            "stock": "unpriced"
+          },
+          "count": 17,
+          "hash": "c88c0bc6a8960a18c7689ba045d5a14bb8e6f3a71f327ec8bc9773b27fcee00f",
+          "pageBytes": 14440
+        },
+        {
+          "query": {
+            "stock": "sale"
+          },
+          "count": 15,
+          "hash": "79c4c8ce48e8f09a4ae4e3d24aa36af136d53c81b37892d700af03beedf92577",
+          "pageBytes": 15005
+        },
+        {
+          "query": {
+            "offset": "40",
+            "limit": "40"
+          },
+          "count": 174,
+          "hash": "08c3ce06387da6c11081f3fd4838149ebea7ad2006622b7292f6db20e3176e1d",
+          "pageBytes": 35629
+        },
+        {
+          "query": {
+            "option": "m",
+            "stock": "low",
+            "q": "camiseta"
+          },
+          "count": 1,
+          "hash": "06f745a71e837d13e96cf6c8e92faf9d32064886747e64be9ca2b8fff241cc35",
+          "pageBytes": 1683
+        }
+      ]
+    },
+    {
+      "n": 1000,
+      "seller": "A",
+      "count": 577,
+      "sqlMs": 28.936612000000423,
+      "projectionBothMs": 160.95595700000013,
+      "legacy": {
+        "exactPrices": 577,
+        "exactKnownStock": 130,
+        "unknownVsPartial": 447
+      },
+      "sqlBytes": 269759,
+      "sourceGraphBytes": 293863,
+      "sourcePublicBytes": 426820,
+      "sourcePrivateBytes": 382111,
+      "queries": [
+        {
+          "query": {},
+          "count": 553,
+          "hash": "dba947b9daa660befdbba9fc48b73fb52a3e8f8da732aceb8b105280e019bcc7",
+          "pageBytes": 35930
+        },
+        {
+          "query": {
+            "q": "Talla M pullover"
+          },
+          "count": 138,
+          "hash": "0d112bcbb021b576eedc588d8e8e33493d082f817aca72d1c6a17829cb7dcd77",
+          "pageBytes": 34853
+        },
+        {
+          "query": {
+            "q": "A-SKU-1-1"
+          },
+          "count": 1,
+          "hash": "2a0df05bcd455112390c5a2709e2e95b34eb671597e1b0b8c6f6dab59d978fce",
+          "pageBytes": 1496
+        },
+        {
+          "query": {
+            "q": "B-SKU"
+          },
+          "count": 0,
+          "hash": "a02cc70b27d6930c5062a343a1703aa5ac965ec17747c360e9a584746337565a",
+          "pageBytes": 376
+        },
+        {
+          "query": {
+            "category": "cat0",
+            "kind": "pantalon",
+            "option": "l"
+          },
+          "count": 140,
+          "hash": "67ca39beefa496869c788cbeea7e739c21988ed3ef456f06f856d59b4a1d2938",
+          "pageBytes": 35480
+        },
+        {
+          "query": {
+            "status": "draft"
+          },
+          "count": 151,
+          "hash": "6b22dd714d94e14333224ec844a6c0507fb3e8253dd93b4fd7b20b2d4645aa8f",
+          "pageBytes": 34903
+        },
+        {
+          "query": {
+            "status": "archived"
+          },
+          "count": 24,
+          "hash": "39e21427e6878535d42999996c587d8f7ce073ec61b5255ffe7b809a8c85473c",
+          "pageBytes": 21999
+        },
+        {
+          "query": {
+            "status": "published"
+          },
+          "count": 402,
+          "hash": "b56a146c7b698001c788f29c3376c7b9663c9b9a33c30900720b3a87eb140e10",
+          "pageBytes": 36071
+        },
+        {
+          "query": {
+            "sort": "name"
+          },
+          "count": 553,
+          "hash": "57f5e6ee27cc14973d60664bd9ecfeb403ffb625dd06626d6198ee72667cc51f",
+          "pageBytes": 35496
+        },
+        {
+          "query": {
+            "sort": "new"
+          },
+          "count": 553,
+          "hash": "dba947b9daa660befdbba9fc48b73fb52a3e8f8da732aceb8b105280e019bcc7",
+          "pageBytes": 35930
+        },
+        {
+          "query": {
+            "sort": "price"
+          },
+          "count": 553,
+          "hash": "89bbc9a058774b345921ed06aa5582f4ef9dd15977a1ead4e0745ce588340e0f",
+          "pageBytes": 36523
+        },
+        {
+          "query": {
+            "sort": "stock"
+          },
+          "count": 553,
+          "hash": "b57cafc398a8aee5773998abe35cb5cc474f0ed1f70e46eb6c87e387b8d7d6cd",
+          "pageBytes": 34874
+        },
+        {
+          "query": {
+            "stock": "out"
+          },
+          "count": 32,
+          "hash": "42e95f81fee6b64791235f7f6e2c1096022d8c2d8edd974becea3be32d489fea",
+          "pageBytes": 27879
+        },
+        {
+          "query": {
+            "stock": "low"
+          },
+          "count": 20,
+          "hash": "a3f626e7cc076eab8403b94d5fc4bab4328b4f7c2cb0b4428cbb3bf207638bcf",
+          "pageBytes": 18455
+        },
+        {
+          "query": {
+            "stock": "unpriced"
+          },
+          "count": 55,
+          "hash": "4c052a75486470d42d8e4445e9b6232df6e4a85e7bc5dd81b12522b18ad9829c",
+          "pageBytes": 32881
+        },
+        {
+          "query": {
+            "stock": "sale"
+          },
+          "count": 45,
+          "hash": "c7a0dfe67dff612fc9b905b6305b192b211afb899f84f0801415f9872a4efbb8",
+          "pageBytes": 38893
+        },
+        {
+          "query": {
+            "offset": "40",
+            "limit": "40"
+          },
+          "count": 553,
+          "hash": "e8bb8cc06a6c4361bb795d831a5ec072256f8374769b8e073b5ebe8bc1e1ae83",
+          "pageBytes": 35681
+        },
+        {
+          "query": {
+            "option": "m",
+            "stock": "low",
+            "q": "camiseta"
+          },
+          "count": 4,
+          "hash": "95f7d9c2766886294f24e0c76965f14ead9af029cea36fa1e961f9bd53a729dd",
+          "pageBytes": 4213
+        }
+      ]
+    },
+    {
+      "n": 1000,
+      "seller": "B",
+      "count": 577,
+      "sqlMs": 27.059578999999758,
+      "projectionBothMs": 173.59153100000003,
+      "legacy": {
+        "exactPrices": 577,
+        "exactKnownStock": 131,
+        "unknownVsPartial": 446
+      },
+      "sqlBytes": 269654,
+      "sourceGraphBytes": 292797,
+      "sourcePublicBytes": 425387,
+      "sourcePrivateBytes": 381738,
+      "queries": [
+        {
+          "query": {},
+          "count": 577,
+          "hash": "c8b20ac399577712009bb4d555f4f3a40057fe3bab55e11d3e8dadc3569a0c73",
+          "pageBytes": 35744
+        },
+        {
+          "query": {
+            "q": "Talla M pullover"
+          },
+          "count": 144,
+          "hash": "e9bb0009fba514f9f91c398eb0f89e6466657732c5a6db95e60e87416cb1b9dd",
+          "pageBytes": 34727
+        },
+        {
+          "query": {
+            "q": "A-SKU-1-1"
+          },
+          "count": 1,
+          "hash": "3812c0b0a5093a1dbe67f71a07055850db0806ed50cb565830609fd95d040ebc",
+          "pageBytes": 1499
+        },
+        {
+          "query": {
+            "q": "B-SKU"
+          },
+          "count": 401,
+          "hash": "33fac96da6c799378ff580d6d562aab5029a91a08ae35da8e38be31447e6ba57",
+          "pageBytes": 36167
+        },
+        {
+          "query": {
+            "category": "cat0",
+            "kind": "pantalon",
+            "option": "l"
+          },
+          "count": 144,
+          "hash": "fc5c3a7c823a7c21e8d28ab778bcbcc1a1699b4e771fe112ad826698af620bef",
+          "pageBytes": 35372
+        },
+        {
+          "query": {
+            "status": "draft"
+          },
+          "count": 176,
+          "hash": "69f06390caf0550ff00e39cda890cc7b2de8c5307d654ad43e2f5fd481b14892",
+          "pageBytes": 34776
+        },
+        {
+          "query": {
+            "status": "archived"
+          },
+          "count": 0,
+          "hash": "e9085eccc84bd8c3ec037047c538073f16fce752a722b5a7ce6f2a2911be1daf",
+          "pageBytes": 292
+        },
+        {
+          "query": {
+            "status": "published"
+          },
+          "count": 401,
+          "hash": "552c4640eb6a39958b1f7f915a1285a3faa1c1ab028c67ab4bf5624e07b03ce7",
+          "pageBytes": 36169
+        },
+        {
+          "query": {
+            "sort": "name"
+          },
+          "count": 577,
+          "hash": "411e7ecf4f3c74db33bc7d4758cceb273824d718d88dae3e153f498b6aebbd15",
+          "pageBytes": 35421
+        },
+        {
+          "query": {
+            "sort": "new"
+          },
+          "count": 577,
+          "hash": "c8b20ac399577712009bb4d555f4f3a40057fe3bab55e11d3e8dadc3569a0c73",
+          "pageBytes": 35744
+        },
+        {
+          "query": {
+            "sort": "price"
+          },
+          "count": 577,
+          "hash": "97d9baa05db6f688dd3f450e11405b70f1006995714695aba5593f7a83ae761e",
+          "pageBytes": 36522
+        },
+        {
+          "query": {
+            "sort": "stock"
+          },
+          "count": 577,
+          "hash": "a765a1e97d9600cbb0f8aaa3e2f810e5e6d519017a92a0112a0013916c423529",
+          "pageBytes": 34816
+        },
+        {
+          "query": {
+            "stock": "out"
+          },
+          "count": 33,
+          "hash": "c22e67d073296fbb11b01e5b1ae01bd912245e8e1e4c25d1a600800387df198a",
+          "pageBytes": 28633
+        },
+        {
+          "query": {
+            "stock": "low"
+          },
+          "count": 21,
+          "hash": "0b0d20e5ddf5f0d3c879ec60df51c23cddd55d0eddf0e0678893f672ad9efecd",
+          "pageBytes": 19346
+        },
+        {
+          "query": {
+            "stock": "unpriced"
+          },
+          "count": 57,
+          "hash": "a3571f4bd63187f2725ddd7ddbc2edc98108cb9b163d05d75e55b9bf4897fd72",
+          "pageBytes": 32873
+        },
+        {
+          "query": {
+            "stock": "sale"
+          },
+          "count": 48,
+          "hash": "2f7f152dae55ed24c02a3df39118a4ff1439651b79aaa0c2929384760e0fa0de",
+          "pageBytes": 38606
+        },
+        {
+          "query": {
+            "offset": "40",
+            "limit": "40"
+          },
+          "count": 577,
+          "hash": "4624d05237a987983e0dee22c24613e8c1cf62364fb57962530e147d3e9de5f9",
+          "pageBytes": 35841
+        },
+        {
+          "query": {
+            "option": "m",
+            "stock": "low",
+            "q": "camiseta"
+          },
+          "count": 5,
+          "hash": "9815f4968621a98c727c5a92fe6622deda26a878549817457798ce465d354bda",
+          "pageBytes": 5057
+        }
+      ]
+    }
+  ]
+}
