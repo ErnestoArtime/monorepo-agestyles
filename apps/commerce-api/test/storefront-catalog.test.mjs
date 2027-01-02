@@ -4,6 +4,7 @@ import "./fixtures/relative-ts.mjs";
 
 const {
   catalogCardImages,
+  clearCatalogCache,
   publicOffers,
   catalogGallery,
   outfitProducts,
@@ -605,4 +606,52 @@ test("public index reads first-publication metadata and approved audit, not upda
   assert.equal(cards.find(({ id }) => id === "recently-created").publication_at, null);
   await read();
   assert.equal(calls, 1);
+});
+
+test("audit outage keeps verified dates only, fresh price and stock, and signals unknown first dates", async (t) => {
+  let failed = false;
+  let more = false;
+  const known = ["outage-known", "outage-fallback"];
+  t.mock.method(globalThis, "fetch", async (url) => {
+    const ids = more ? [...known, "outage-new"] : known;
+    if (url.pathname === "/store/products")
+      return Response.json({
+        products: ids.map((id) => ({ id, title: id, created_at: "2026-01-01T00:00:00Z" })),
+      });
+    if (url.pathname === "/store/product-categories")
+      return Response.json({ product_categories: [] });
+    if (url.pathname === "/store/sellers") return Response.json({ sellers: [] });
+    return Response.json({
+      offers: ids.map((id) => ({
+        id: "offer-" + id,
+        seller_id: "sel_1",
+        product_id: id,
+        variant_id: id,
+        in_stock: true,
+        calculated_price: { calculated_amount: failed ? 8 : 9, currency_code: "usd" },
+      })),
+    });
+  });
+  const dates = async () => {
+    if (failed) throw Error("Temporary audit connection failure");
+    return new Map([["outage-known", { date: "2026-12-01T00:00:00Z", previouslyPublic: true }]]);
+  };
+  const read = () => catalogIndex("reg_outage", "pk_outage", undefined, undefined, dates);
+  const query = parseCatalogQuery({ sort: "newest" });
+  const initial = queryCatalog(await read(), query);
+  assert.equal(initial.products[0].publication_at, "2026-12-01T00:00:00Z");
+  failed = true;
+  clearCatalogCache();
+  const retained = queryCatalog(await read(), query);
+  assert.equal(retained.publication_history_unavailable, undefined);
+  assert.equal(retained.products[0].publication_at, "2026-12-01T00:00:00Z");
+  assert.equal(retained.products[0].price, 8);
+  more = true;
+  clearCatalogCache();
+  const unknown = queryCatalog(await read(), query);
+  assert.equal(unknown.publication_history_unavailable, true);
+  assert.equal(unknown.products.find(({ id }) => id === "outage-new").publication_at, null);
+  const otherSort = queryCatalog(await read(), parseCatalogQuery({ sort: "price_asc" }));
+  assert.equal(otherSort.count, 3);
+  assert.ok(otherSort.products.every(({ price }) => price === 8));
 });

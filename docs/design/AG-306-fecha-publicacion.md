@@ -8,3 +8,9 @@
 - Pruebas: casos de primera publicación, recuperación de un borrador antiguo, auditoría confirmada/pendiente, metadatos inválidos, filtro por tienda, agotados, empate/paginación, actualización sin cambiar fecha y lectura del índice. El verificador HTTP de CI trabaja en el marketplace desechable y añade controles de creación/edición/publicación/reintento/ocultar/republicar y rechazo de fecha enviada por vendedor, además del endpoint público.
 
 Sin despliegue ni OTA. Revisión cruzada y autorización del usuario antes de publicar API o storefront.
+
+## Disponibilidad durante una incidencia de auditoría
+
+La caché de fechas guarda como máximo 10.000 identidades públicas (incluida la ausencia de evidencia ya comprobada) y no guarda ni reutiliza precios o stock. Si falla el lector, se conservan las fechas comprobadas; los productos sin evidencia previa se marcan como no comprobados. El catálogo normal sigue disponible con ofertas frescas. «Más nuevos» devuelve 503 con mensaje de reintento cuando algún resultado relevante no pudo comprobarse, en lugar de fingir la fecha; la caché se renueva en cinco segundos. El API informa `publication_history_unavailable` en los otros órdenes si se recurrió al respaldo temporal.
+
+Se añade, además, una prueba Medusa/PostgreSQL desechable que crea dos fichas, confirma la primera por el flujo nativo de moderación y verifica que el endpoint público la coloca delante de la segunda, creada posteriormente. Comprueba la evidencia mediante Query sobre 203 identificadores (dos reales más 201 inexistentes para validar los lotes sin inflar el catálogo). El lector no aplica paginación HTTP; [Query.graph sin paginación](https://docs.medusajs.com/learn/fundamentals/query) lee todos los resultados de los filtros.

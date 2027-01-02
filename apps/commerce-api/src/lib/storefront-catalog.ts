@@ -25,10 +25,13 @@ const outfitPhotos = Symbol("outfitPhotos");
 const searchNames = Symbol("searchNames");
 // Needed to recompute availability when a card is narrowed to a particular seller.
 const variantNames = Symbol("variantNames");
+// The audit was unavailable and this product has no last verified publication evidence.
+const publicationUnknown = Symbol("publicationUnknown");
 export type CatalogCard = {
   [searchNames]?: string[];
   [outfitPhotos]?: string[];
   [variantNames]?: NonNullable<StoreProduct["variants"]>;
+  [publicationUnknown]?: true;
   id: string;
   title: string;
   handle: string | null;
@@ -108,6 +111,34 @@ type StoreOffer = {
 const noRatings: LoadRatings = async () => new Map();
 type LoadPublications = (ids: string[]) => Promise<Map<string, PublicationEvidence>>;
 const noPublications: LoadPublications = async () => new Map();
+
+// Publication dates are independent of prices and stock. Preserve only the last verified
+// evidence (including verified absence) across cache refreshes, never yesterday's offers.
+const publicationHistory = new Map<string, PublicationEvidence | null>();
+const MAX_PUBLICATION_HISTORY = 10_000;
+async function catalogPublicationEvidence(ids: string[], load: LoadPublications) {
+  try {
+    const evidence = await load(ids);
+    if (load !== noPublications) {
+      for (const id of ids) {
+        publicationHistory.delete(id);
+        publicationHistory.set(id, evidence.get(id) ?? null);
+      }
+      while (publicationHistory.size > MAX_PUBLICATION_HISTORY)
+        publicationHistory.delete(publicationHistory.keys().next().value!);
+    }
+    return { evidence, unknown: new Set<string>(), failed: false };
+  } catch {
+    const evidence = new Map<string, PublicationEvidence>();
+    const unknown = new Set<string>();
+    for (const id of ids) {
+      const previous = publicationHistory.get(id);
+      if (previous) evidence.set(id, previous);
+      else if (previous === undefined) unknown.add(id);
+    }
+    return { evidence, unknown, failed: true };
+  }
+}
 /** A store's sale (AG-225), running or still to start; see lib/offer-discounts. */
 export type CatalogSale = {
   offer_id: string;
@@ -388,8 +419,9 @@ async function buildIndex(
       fields: "id,name,parent_category_id",
     }).catch((): StoreCategory[] => []),
   ]);
-  const publications = await loadPublications(
+  const publications = await catalogPublicationEvidence(
     products.filter((product) => !recordedPublicationDate(product)).map(({ id }) => id),
+    loadPublications,
   );
   const tree = new Map(categories.map((category) => [category.id, category]));
   const catalogOnly = new Set(
@@ -449,7 +481,11 @@ async function buildIndex(
     });
     group.set(offer.product_id, rows);
   }
-  const index: Index = { until, available: [], products: [] };
+  const index: Index = {
+    until: publications.failed ? Math.min(until, startedAt + 5_000) : until,
+    available: [],
+    products: [],
+  };
   for (const product of products) {
     const soldOut = !available.has(product.id);
     // A sold-out product keeps the price and the store it had.
@@ -480,7 +516,8 @@ async function buildIndex(
         ),
       ],
       created_at: product.created_at ?? null,
-      publication_at: publicationDate(product, publications.get(product.id)),
+      publication_at: publicationDate(product, publications.evidence.get(product.id)),
+      ...(publications.unknown.has(product.id) ? { [publicationUnknown]: true as const } : {}),
 
       categories: (product.categories ?? []).map((category) => ({
         id: category.id,
@@ -930,6 +967,9 @@ export function queryCatalog(
             ...(featured.length ? { featured } : {}),
           },
         }
+      : {}),
+    ...(colored.some((card) => card[publicationUnknown])
+      ? { publication_history_unavailable: true as const }
       : {}),
     products: sorted.slice(query.offset, query.offset + query.limit),
     count: sorted.length,

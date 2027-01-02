@@ -84,6 +84,13 @@ export async function GET(req: MedusaRequest, res: MedusaResponse) {
   );
   if (specifications.matchingIds) query.specification_ids = specifications.matchingIds;
   const result = queryCatalog(cards, query, selection ?? home.featured_product_ids, search);
+  if (query.sort === "newest" && result.publication_history_unavailable) {
+    res.setHeader("cache-control", "no-store");
+    res
+      .status(503)
+      .json({ message: "No pudimos comprobar las fechas de publicación. Reinténtalo." });
+    return;
+  }
   res.setHeader("cache-control", `public, max-age=${catalogMaxAge(regionId, key)}`);
   res.json({
     ...result,
