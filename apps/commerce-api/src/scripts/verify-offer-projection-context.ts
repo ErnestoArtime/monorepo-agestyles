@@ -16,6 +16,7 @@ import {
 } from "@medusajs/medusa/core-flows";
 import { createSellerPriceListsWorkflow, updateOffersWorkflow } from "@mercurjs/core/workflows";
 import { readInventoryPage, type InventoryReaderPorts } from "../lib/inventory-page-reader";
+import verifyFavoriteProductFilter from "./verify-favorite-product-filter";
 
 const BASE = "http://127.0.0.1:19081";
 const WIDE = "+in_stock,+calculated_price,*seller";
@@ -104,7 +105,8 @@ function priceInput(p: Price) {
   };
 }
 
-export default async function verifyOfferProjectionContext({ container }: ExecArgs) {
+export default async function verifyOfferProjectionContext(execArgs: ExecArgs) {
+  const { container } = execArgs;
   assert.equal(process.env.AGESTYLES_CI_DISPOSABLE, "true", "Only disposable CI data");
   assert.equal(process.env.EXPO_PUBLIC_MEDUSA_URL, BASE, "Only the disposable API");
   const db = new URL(process.env.DATABASE_URL || "");
@@ -253,6 +255,7 @@ export default async function verifyOfferProjectionContext({ container }: ExecAr
   let createdTaxRegionId: string | undefined;
   let priceListIds: string[] = [];
   let pricesTouched = false;
+  let favoriteProbeFailure: { error: unknown } | undefined;
   try {
     if (!usd) {
       assert(
@@ -314,6 +317,22 @@ export default async function verifyOfferProjectionContext({ container }: ExecAr
       stock: true,
       ladder: true,
     });
+    // Optional coordinated AG340 probe only: reuse the exact paid-price context before any sale.
+    // A failed probe still passes through the outer restoration, including the USD region.
+    if (process.env.AGESTYLES_FAVORITE_FILTER_PROBE === "true") {
+      try {
+        await verifyFavoriteProductFilter(execArgs, {
+          variantId: target.variant_id,
+          regions: [
+            { id: eur.id, currency: "eur", amount: 49 },
+            { id: usd.id, currency: "usd", amount: 40 },
+          ],
+        });
+      } catch (error) {
+        // Keep the failure for the caller, but let the existing cleanup and re-read prove restoration.
+        favoriteProbeFailure = { error };
+      }
+    }
     // Read-only verification of the actual private USD base price while the same fixture is active.
     // Reuse the existing price lifecycle/finally; do not create a second fixture or write stock.
     const sellerModule = container.resolve("seller") as unknown as {
@@ -563,6 +582,24 @@ export default async function verifyOfferProjectionContext({ container }: ExecAr
     amount: 49,
     stock: true,
   });
+  if (process.env.AGESTYLES_FAVORITE_FILTER_PROBE === "true") {
+    if (createdRegionId) {
+      const restoredRegions = await regionService.listRegions({});
+      assert(
+        !restoredRegions.some((region) => region.id === createdRegionId),
+        "USD fixture region remained",
+      );
+    }
+    if (createdTaxRegionId) {
+      const restoredTax = await container.resolve(Modules.TAX).listTaxRegions();
+      assert(
+        !restoredTax.some((region) => region.id === createdTaxRegionId),
+        "US fixture tax region remained",
+      );
+    }
+    console.log("AG340_AG320_RESTORATION_VERIFIED");
+    if (favoriteProbeFailure) throw favoriteProbeFailure.error;
+  }
   console.log(
     JSON.stringify(
       {

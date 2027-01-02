@@ -97,7 +97,7 @@ with visible as materialized (
 ), options as materialized (
   select distinct v.product_id, ${norm("trim(opt)")} as label
   from scoped_variants v cross join lateral unnest(string_to_array(v.title,'/')) opt
-  where trim(coalesce(v.title,''))<>'' and lower(trim(v.title)) !~ '^default( variant)?$' and trim(opt)<>''
+  where trim(coalesce(v.title,''))<>'' and lower(trim(v.title)) not in ('default','default variant') and trim(opt)<>''
 ), vt as (
   select product_id,string_agg(concat_ws(' ',title,coalesce(master_sku,own_sku)), ' ' order by id) val
   from scoped_variants group by product_id
@@ -128,7 +128,7 @@ with visible as materialized (
       select 1 from jsonb_array_elements(cast(:words as jsonb)) word
       where not (case word->>'kind'
         when 'size' then exists(select 1 from options o where o.product_id=b.id and o.label=word->>'value')
-        when 'alias' then b.searchable ~ '(^|[^a-z0-9_])(pullover|pulover)(es|s)?([^a-z0-9_]|$)' or b.searchable ~ '(^|[^a-z0-9_])camisetas?([^a-z0-9_]|$)'
+        when 'alias' then b.searchable ~ '(^|[^a-z0-9_])(pullover|pullovers|pulloveres|pulover|pulovers|puloveres)([^a-z0-9_]|$)' or b.searchable ~ '(^|[^a-z0-9_])(camiseta|camisetas)([^a-z0-9_]|$)'
         else strpos(b.searchable,word->>'value')>0
       end)
     )

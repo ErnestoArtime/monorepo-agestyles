@@ -1,0 +1,355 @@
+{
+  "scope": "synthetic PostgreSQL WASM local only; no production/CI server; actual Knex positional binding",
+  "knex": "3.2.10",
+  "pglite": "0.6.4",
+  "pgAdapter": "8.23.1",
+  "binder": {
+    "old": {
+      "max": 18,
+      "bindings": 15
+    },
+    "fixed": {
+      "max": 15,
+      "bindings": 15
+    }
+  },
+  "version": "PostgreSQL 19.0 (PGlite 0.6.4) on wasm32-unknown-emscripten, compiled by emcc (Emscripten gcc/clang-like replacement + linker emulating GNU ld) 6.0.13 (e13ee988ce3d87a738dd8f3661d02223308c412a), 32-bit",
+  "data": [
+    {
+      "n": 300,
+      "raw": {},
+      "match": 166,
+      "hash": "b4e22fe25b463920ebed1a21aa5175819bc7a86f7e737ccd462550fc275e2fe1",
+      "bytes": 308,
+      "p50": 37.76519199999984,
+      "p95": 75.21032699999978,
+      "times": [
+        37.76519199999984,
+        54.33144100000027,
+        65.10399099999995,
+        75.21032699999978,
+        48.24727999999959,
+        20.93655200000012,
+        26.345156999999745,
+        29.80743699999948,
+        20.570275000000038,
+        37.76938900000005
+      ],
+      "executionMs": 38.865,
+      "localHit": 56,
+      "localRead": 0
+    },
+    {
+      "n": 300,
+      "raw": {
+        "q": "Talla M pullover"
+      },
+      "match": 41,
+      "hash": "529f358bf0b03557b7312c12904bcc5ae2686529cb4ccd5a37c27c75ec4bb60e",
+      "bytes": 301,
+      "p50": 44.727200000000266,
+      "p95": 54.443452000000434,
+      "times": [
+        31.345949000000473,
+        54.443452000000434,
+        47.35238599999957,
+        51.947783999999956,
+        47.36830099999952,
+        44.727200000000266,
+        40.326045999999224,
+        44.98774200000025,
+        26.65012099999967,
+        43.42505799999981
+      ],
+      "executionMs": 71.531,
+      "localHit": 56,
+      "localRead": 0
+    },
+    {
+      "n": 300,
+      "raw": {
+        "q": "A-SKU"
+      },
+      "match": 121,
+      "hash": "aeb15ffe4c682604b1af1b7520832b52439be4f649698ca6329d87dbce681212",
+      "bytes": 309,
+      "parityOnly": true
+    },
+    {
+      "n": 300,
+      "raw": {
+        "q": "A-SKU-1-1"
+      },
+      "match": 1,
+      "hash": "a49ba8bb2e513b949be40d114a144ced7ad3852164005c4ad1878e10049b787a",
+      "bytes": 38,
+      "parityOnly": true
+    },
+    {
+      "n": 300,
+      "raw": {
+        "q": "B-SKU"
+      },
+      "match": 0,
+      "hash": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+      "bytes": 34,
+      "parityOnly": true
+    },
+    {
+      "n": 300,
+      "raw": {
+        "category": "cat0",
+        "kind": "pantalon",
+        "option": "l"
+      },
+      "match": 42,
+      "hash": "d17c2f260c4932016807b08975505ad6c7831c7224066f42ea28cb4147c1c1a0",
+      "bytes": 299,
+      "parityOnly": true
+    },
+    {
+      "n": 300,
+      "raw": {
+        "status": "draft"
+      },
+      "match": 45,
+      "hash": "c2c4bfb034f4203e2c32c9db1e807ccbefb3e890a623c641f6344348c849fafe",
+      "bytes": 304,
+      "parityOnly": true
+    },
+    {
+      "n": 300,
+      "raw": {
+        "status": "archived"
+      },
+      "match": 7,
+      "hash": "b0d05c2f1a6140defb3b39457274e631538355a0fb15d48a39bbab0c36eb3aa6",
+      "bytes": 79,
+      "parityOnly": true
+    },
+    {
+      "n": 1000,
+      "raw": {},
+      "match": 553,
+      "hash": "ee4b3f8dc932bc55a2c5e6d8a3dfac64998cc0533e9dc3bfe0c27e1d9ab9d2b1",
+      "bytes": 310,
+      "p50": 46.35716300000058,
+      "p95": 164.85263399999894,
+      "times": [
+        40.96251800000027,
+        45.89802299999974,
+        57.41757900000084,
+        164.85263399999894,
+        55.311313000000155,
+        44.91060900000048,
+        52.85210899999947,
+        46.35716300000058,
+        47.549786999999924,
+        44.81850800000029
+      ],
+      "executionMs": 78.861,
+      "localHit": 180,
+      "localRead": 0
+    },
+    {
+      "n": 1000,
+      "raw": {
+        "q": "Talla M pullover"
+      },
+      "match": 138,
+      "hash": "763197f48fbc906d32d3a8851f5a57950f1a75987700e43c2ca911398ed3ccaa",
+      "bytes": 311,
+      "p50": 63.317911000000095,
+      "p95": 80.68420000000151,
+      "times": [
+        63.68076399999882,
+        58.678578999999445,
+        78.05970400000115,
+        69.11567800000012,
+        56.570128999999724,
+        62.8494699999992,
+        63.317911000000095,
+        63.47865599999932,
+        62.98384299999998,
+        80.68420000000151
+      ],
+      "executionMs": 127.76,
+      "localHit": 180,
+      "localRead": 0
+    },
+    {
+      "n": 1000,
+      "raw": {
+        "q": "A-SKU"
+      },
+      "match": 402,
+      "hash": "01906d283e1f00337d2b86bf836bc65f81110fc94755037930336342a3a8d0f3",
+      "bytes": 310,
+      "parityOnly": true
+    },
+    {
+      "n": 1000,
+      "raw": {
+        "q": "A-SKU-1-1"
+      },
+      "match": 1,
+      "hash": "a49ba8bb2e513b949be40d114a144ced7ad3852164005c4ad1878e10049b787a",
+      "bytes": 38,
+      "parityOnly": true
+    },
+    {
+      "n": 1000,
+      "raw": {
+        "q": "B-SKU"
+      },
+      "match": 0,
+      "hash": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+      "bytes": 34,
+      "parityOnly": true
+    },
+    {
+      "n": 1000,
+      "raw": {
+        "category": "cat0",
+        "kind": "pantalon",
+        "option": "l"
+      },
+      "match": 140,
+      "hash": "eee15b7dc7579d8f1dda8b11c2d7e123d1a10f9a358fb7312832e3d7a1c12b0e",
+      "bytes": 311,
+      "parityOnly": true
+    },
+    {
+      "n": 1000,
+      "raw": {
+        "status": "draft"
+      },
+      "match": 151,
+      "hash": "1ba99da57c6c17ba77130302dc8fa07dbb04df0ddef19f8f1e256edbdd3c2178",
+      "bytes": 310,
+      "parityOnly": true
+    },
+    {
+      "n": 1000,
+      "raw": {
+        "status": "archived"
+      },
+      "match": 24,
+      "hash": "590da145e839fa03ee0248d57bd4beb53df394bd1905bf75943a248ef3fb81d1",
+      "bytes": 199,
+      "parityOnly": true
+    },
+    {
+      "n": 10000,
+      "raw": {},
+      "match": 5523,
+      "hash": "43a2edd1a98203ca1a4fd78566e07af9b3eea523cb42908079fdd6f659b523c0",
+      "bytes": 348,
+      "p50": 433.6323369999991,
+      "p95": 495.24818999999843,
+      "times": [
+        487.74647600000026,
+        436.6810939999996,
+        380.33390399999917,
+        391.1687750000019,
+        411.63857700000153,
+        473.6673359999986,
+        433.6323369999991,
+        470.4758619999993,
+        495.24818999999843,
+        374.38002600000254
+      ],
+      "executionMs": 824.684,
+      "localHit": 69,
+      "localRead": 1713
+    },
+    {
+      "n": 10000,
+      "raw": {
+        "q": "Talla M pullover"
+      },
+      "match": 1380,
+      "hash": "fa158e03cd531c4ebc509ed6f542479596ce4031598340c092867d7053c7dbb0",
+      "bytes": 351,
+      "p50": 821.0726080000022,
+      "p95": 1057.1242679999996,
+      "times": [
+        1045.4741749999994,
+        1057.1242679999996,
+        855.1961529999971,
+        907.6954069999992,
+        716.2742849999995,
+        785.8220369999981,
+        821.0726080000022,
+        814.8906989999996,
+        885.804709,
+        756.9775479999989
+      ],
+      "executionMs": 1194.412,
+      "localHit": 69,
+      "localRead": 1713
+    },
+    {
+      "n": 10000,
+      "raw": {
+        "q": "A-SKU"
+      },
+      "match": 4020,
+      "hash": "ff87cf7c0a1fd20838bb0054457d29f9286006b476ab2d756e7c71d590d09176",
+      "bytes": 348,
+      "parityOnly": true
+    },
+    {
+      "n": 10000,
+      "raw": {
+        "q": "A-SKU-1-1"
+      },
+      "match": 1,
+      "hash": "a49ba8bb2e513b949be40d114a144ced7ad3852164005c4ad1878e10049b787a",
+      "bytes": 38,
+      "parityOnly": true
+    },
+    {
+      "n": 10000,
+      "raw": {
+        "q": "B-SKU"
+      },
+      "match": 0,
+      "hash": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+      "bytes": 34,
+      "parityOnly": true
+    },
+    {
+      "n": 10000,
+      "raw": {
+        "category": "cat0",
+        "kind": "pantalon",
+        "option": "l"
+      },
+      "match": 1379,
+      "hash": "d155a5beba447767ac4099455f894da9a8e1caeaa28c15e5490927212d6e996e",
+      "bytes": 350,
+      "parityOnly": true
+    },
+    {
+      "n": 10000,
+      "raw": {
+        "status": "draft"
+      },
+      "match": 1503,
+      "hash": "7d6f9a0596dfd1d2cb1cded536e54358066088924f2e2392a7935ac967caed00",
+      "bytes": 351,
+      "parityOnly": true
+    },
+    {
+      "n": 10000,
+      "raw": {
+        "status": "archived"
+      },
+      "match": 251,
+      "hash": "b43587607c26c9d9a9ff04f37544df356a230a13a772a991add014801243219f",
+      "bytes": 352,
+      "parityOnly": true
+    }
+  ]
+}

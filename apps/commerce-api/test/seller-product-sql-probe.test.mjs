@@ -104,3 +104,43 @@ test("optional synthetic SQL benchmark refuses default and non-disposable origin
     assert.throws(() => assertDisposableProductSqlEnv({ ...env, ...change }));
   }
 });
+
+test("PostgreSQL Knex bindings never see regex question marks; aliases remain equivalent", () => {
+  const sql = productSqlIds();
+  assert(
+    !sql.includes("?"),
+    "Knex PostgreSQL positionBindings rewrites unescaped question marks even inside string literals",
+  );
+  const patterns = [...sql.matchAll(/b\.searchable ~ '([^']+)'/g)].map(
+    (match) => new RegExp(match[1]),
+  );
+  assert.equal(patterns.length, 2);
+  const prior = /\b(pullover|pulover)(es|s)?\b|\bcamisetas?\b/;
+  for (const word of [
+    "pullover",
+    "pulloveres",
+    "pullovers",
+    "pulover",
+    "puloveres",
+    "pulovers",
+    "camiseta",
+    "camisetas",
+    "camiseta2",
+    "camisetass",
+    "pulp",
+    "pullovere",
+    "_camiseta",
+    "camiseta_",
+    "xcamiseta",
+    "camiseta-azul",
+    "(camiseta)",
+    "a pullover m",
+  ]) {
+    assert.equal(
+      patterns.some((pattern) => pattern.test(word)),
+      prior.test(word),
+      word,
+    );
+  }
+  assert(sql.includes("lower(trim(v.title)) not in ('default','default variant')"));
+});

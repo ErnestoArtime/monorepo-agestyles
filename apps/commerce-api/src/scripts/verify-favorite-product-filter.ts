@@ -16,7 +16,18 @@ class UnsupportedFilterEncoding extends Error {
   }
 }
 
-export default async function verifyFavoriteProductFilter({ container }: ExecArgs) {
+type FavoriteFilterFixture = {
+  variantId: string;
+  regions: readonly [
+    { id: string; currency: "eur"; amount: number },
+    { id: string; currency: "usd"; amount: number },
+  ];
+};
+
+export default async function verifyFavoriteProductFilter(
+  { container }: ExecArgs,
+  fixture?: FavoriteFilterFixture,
+) {
   assert.equal(process.env.AGESTYLES_CI_DISPOSABLE, "true");
   assert.equal(process.env.EXPO_PUBLIC_MEDUSA_URL, BASE);
   const db = new URL(process.env.DATABASE_URL ?? "");
@@ -83,14 +94,24 @@ export default async function verifyFavoriteProductFilter({ container }: ExecArg
     }),
   );
   assert.notEqual(shops[0]!.id, shops[1]!.id);
-  const {
-    json: { regions },
-  } = await request("/store/regions?fields=id,currency_code", publicHeaders);
-  assert(Array.isArray(regions));
-  const distinct = new Map<string, Row>();
-  for (const region of regions as Row[]) distinct.set(region.currency_code, region);
-  assert(distinct.size >= 2, "Two distinct regional pricing currencies required");
-  const selectedRegions = [...distinct.values()].slice(0, 2);
+  assert(fixture, "Invoke only during the AG320 temporary EUR/USD priced fixture");
+  assert(fixture.variantId && fixture.regions[0].id !== fixture.regions[1].id);
+  const selectedRegions: Row[] = [];
+  for (const expected of fixture.regions) {
+    const {
+      json: { region },
+    } = await request(
+      "/store/regions/" + encodeURIComponent(expected.id) + "?fields=id,currency_code",
+      publicHeaders,
+    );
+    assert.equal(region?.id, expected.id);
+    assert.equal(region?.currency_code, expected.currency);
+    selectedRegions.push({
+      id: region.id,
+      currency_code: region.currency_code,
+      expectedAmount: expected.amount,
+    });
+  }
   const marker = randomUUID();
   const title = "AG340 isolated draft " + marker;
   const draftMark = shops[0]!.id + ":" + marker;
@@ -206,10 +227,31 @@ export default async function verifyFavoriteProductFilter({ container }: ExecArg
       );
       assert.equal(new Set(ids(baseline)).size, baseline.length);
       assert(baseline.length >= 3 && !ids(baseline).includes(draftId!));
-      const desired = [baseline[baseline.length - 1]!.id, baseline[0]!.id, baseline[1]!.id];
+      const pricedProduct = baseline.find((row) =>
+        ((row.variants ?? []) as Row[]).some((variant) => variant.id === fixture.variantId),
+      );
+      assert(pricedProduct, "The AG320 priced variant must be public in this region");
+      const pricedVariant = (pricedProduct.variants as Row[]).find(
+        (variant) => variant.id === fixture.variantId,
+      );
+      assert.equal(pricedVariant?.calculated_price?.currency_code, region.currency_code);
+      assert.equal(
+        Number(pricedVariant?.calculated_price?.calculated_amount),
+        region.expectedAmount,
+      );
+      const desired = [
+        ...new Set([
+          pricedProduct.id,
+          baseline[baseline.length - 1]!.id,
+          baseline[0]!.id,
+          baseline[1]!.id,
+          baseline[2]!.id,
+        ]),
+      ].slice(0, 3);
+      assert.equal(desired.length, 3);
       const expected = baseline.filter((row) => desired.includes(row.id));
       const single = await list(region, desired[0]);
-      assert.deepEqual(projection(single.rows), projection([expected[expected.length - 1]!]));
+      assert.deepEqual(projection(single.rows), projection([pricedProduct]));
       assert.equal(single.count, 1);
       const arrays = await list(region, [...desired, desired[0], draftId!, unknown]);
       assert.equal(arrays.count, expected.length);
@@ -261,6 +303,8 @@ export default async function verifyFavoriteProductFilter({ container }: ExecArg
         baselineCount: count,
         selected: desired.length,
         filteredCount: arrays.count,
+        pricedFixtureObserved: true,
+        computedFixtureAmount: region.expectedAmount,
         sameDefaultOrder: sameOrder,
         explicitIdOrder:
           JSON.stringify(ids(ordered.rows)) === JSON.stringify([...ids(ordered.rows)].sort()),

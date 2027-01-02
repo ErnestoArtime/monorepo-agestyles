@@ -188,6 +188,15 @@ jobs:
           fi
           exit 0
 
+      - name: Probe storefront search contract on untouched disposable seed (AG-348, one-shot)
+        id: storefront_q_probe
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && contains(github.event.head_commit.message, '[probe AG340/342/347]')
+        continue-on-error: true
+        env:
+          EXPO_PUBLIC_MEDUSA_URL: http://127.0.0.1:19081
+          AGESTYLES_CI_DISPOSABLE: "true"
+        run: node --test tools/performance/storefront-search-probe.test.mjs && node tools/performance/storefront-search-probe.mjs
+
       - name: Create isolated multi-store role fixtures over HTTP
         env:
           EXPO_PUBLIC_MEDUSA_URL: http://127.0.0.1:19081
@@ -235,9 +244,9 @@ jobs:
             agestyles/commerce-api:ci \
             pnpm exec medusa exec ./src/scripts/verify-inventory-reader.ts
 
-      - name: Probe inventory stock SQL on disposable data (AG-341, one-shot)
-        id: inventory_sql_probe
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && contains(github.event.head_commit.message, '[probe AG340/341/342]')
+      - name: Probe stock SQL at isolated fixture scale (AG-347, one-shot)
+        id: inventory_scale_probe
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && contains(github.event.head_commit.message, '[probe AG340/342/347]')
         continue-on-error: true
         env:
           DATABASE_URL: postgres://agestyles_lab:0123456789abcdef@127.0.0.1:15472/agestyles_mercur_lab
@@ -247,15 +256,15 @@ jobs:
           EXPO_PUBLIC_MEDUSA_URL: http://127.0.0.1:19081
           AGESTYLES_LAB_SEEDED_PASSWORD: ci_lab_password_0123456789
           AGESTYLES_CI_DISPOSABLE: "true"
-          AGESTYLES_INVENTORY_SQL_PROBE: "true"
+          AGESTYLES_INVENTORY_SQL_SCALE_PROBE: "true"
         run: |
           docker run --rm --network host \
             --env DATABASE_URL --env REDIS_URL --env JWT_SECRET --env COOKIE_SECRET \
             --env EXPO_PUBLIC_MEDUSA_URL --env AGESTYLES_CI_DISPOSABLE \
             --env AGESTYLES_LAB_SEEDED_PASSWORD \
-            --env AGESTYLES_INVENTORY_SQL_PROBE \
+            --env AGESTYLES_INVENTORY_SQL_SCALE_PROBE \
             agestyles/commerce-api:ci \
-            pnpm exec medusa exec ./src/scripts/verify-inventory-reader.ts
+            pnpm exec medusa exec ./src/scripts/verify-inventory-stock-scale.ts
 
       - name: Verify public offer field projection on disposable data (AG-317)
         env:
@@ -427,9 +436,9 @@ jobs:
             agestyles/commerce-api:ci \
             pnpm exec medusa exec ./src/scripts/verify-product-graph.ts
 
-      - name: Probe favorite product filter (AG-340, one-shot capability diagnostic)
+      - name: Probe favorite product filter during temporary EUR/USD price fixture (AG-340, one-shot)
         id: favorite_filter_probe
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && contains(github.event.head_commit.message, '[probe AG340/341/342]')
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && contains(github.event.head_commit.message, '[probe AG340/342/347]')
         continue-on-error: true
         env:
           DATABASE_URL: postgres://agestyles_lab:0123456789abcdef@127.0.0.1:15472/agestyles_mercur_lab
@@ -439,17 +448,19 @@ jobs:
           EXPO_PUBLIC_MEDUSA_URL: http://127.0.0.1:19081
           AGESTYLES_LAB_SEEDED_PASSWORD: ci_lab_password_0123456789
           AGESTYLES_CI_DISPOSABLE: "true"
+          AGESTYLES_FAVORITE_FILTER_PROBE: "true"
         run: |
           docker run --rm --network host \
             --env DATABASE_URL --env REDIS_URL --env JWT_SECRET --env COOKIE_SECRET \
             --env EXPO_PUBLIC_MEDUSA_URL --env EXPO_PUBLIC_MEDUSA_PUBLISHABLE_API_KEY \
             --env AGESTYLES_LAB_SEEDED_PASSWORD --env AGESTYLES_CI_DISPOSABLE \
+            --env AGESTYLES_FAVORITE_FILTER_PROBE \
             agestyles/commerce-api:ci \
-            pnpm exec medusa exec ./src/scripts/verify-favorite-product-filter.ts
+            pnpm exec medusa exec ./src/scripts/verify-offer-projection-context.ts
 
       - name: Probe seller product SQL on disposable data (AG-342, one-shot)
         id: product_sql_probe
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && contains(github.event.head_commit.message, '[probe AG340/341/342]')
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && contains(github.event.head_commit.message, '[probe AG340/342/347]')
         continue-on-error: true
         env:
           DATABASE_URL: postgres://agestyles_lab:0123456789abcdef@127.0.0.1:15472/agestyles_mercur_lab
@@ -759,14 +770,15 @@ jobs:
           EXPO_PUBLIC_MEDUSA_PUBLISHABLE_API_KEY: pk_ci_placeholder
         run: pnpm --filter @agestyles/business-app exec expo export --platform web --output-dir /tmp/agestyles-ci-business-web
 
-      - name: Check coordinated disposable probe outcomes (AG-340/341/342)
-        if: always() && github.event_name == 'push' && github.ref == 'refs/heads/main' && contains(github.event.head_commit.message, '[probe AG340/341/342]')
+      - name: Check coordinated disposable probe outcomes (AG-340/342/347/348)
+        if: always() && github.event_name == 'push' && github.ref == 'refs/heads/main' && contains(github.event.head_commit.message, '[probe AG340/342/347]')
         env:
           FAVORITE_FILTER_OUTCOME: ${{ steps.favorite_filter_probe.outcome }}
-          INVENTORY_SQL_OUTCOME: ${{ steps.inventory_sql_probe.outcome }}
           PRODUCT_SQL_OUTCOME: ${{ steps.product_sql_probe.outcome }}
+          INVENTORY_SCALE_OUTCOME: ${{ steps.inventory_scale_probe.outcome }}
+          STOREFRONT_Q_OUTCOME: ${{ steps.storefront_q_probe.outcome }}
         run: |
-          printf 'AG-340 step=%s; AG-341 step=%s; AG-342 step=%s\n' "$FAVORITE_FILTER_OUTCOME" "$INVENTORY_SQL_OUTCOME" "$PRODUCT_SQL_OUTCOME"
+          printf 'AG-340 step=%s; AG-342 step=%s; AG-347 step=%s; AG-348 step=%s\n' "$FAVORITE_FILTER_OUTCOME" "$PRODUCT_SQL_OUTCOME" "$INVENTORY_SCALE_OUTCOME" "$STOREFRONT_Q_OUTCOME"
           # AG-340 success here means diagnostic completed, not capability supported.
-          # AG-341/342 report explicitly negative capabilities with a failed optional step.
-          test "$FAVORITE_FILTER_OUTCOME" = success && test "$INVENTORY_SQL_OUTCOME" = success && test "$PRODUCT_SQL_OUTCOME" = success
+          # AG-342/347 report explicitly negative capabilities with a failed optional step.
+          test "$FAVORITE_FILTER_OUTCOME" = success && test "$PRODUCT_SQL_OUTCOME" = success && test "$INVENTORY_SCALE_OUTCOME" = success && test "$STOREFRONT_Q_OUTCOME" = success
