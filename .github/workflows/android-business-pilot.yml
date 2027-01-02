@@ -133,13 +133,8 @@ jobs:
         run: |
           set -euo pipefail
           docker start ag343-api >/dev/null
-          for i in {1..90}; do
-            if curl -fsS http://127.0.0.1:19081/health >/dev/null; then break; fi
-            sleep 2
-          done
-          curl -fsS http://127.0.0.1:19081/health >/dev/null
-          [[ "$(docker network inspect -f '{{.Internal}}/{{.EnableIPv6}}' ag343-private)" == true/false ]]
-          docker exec ag343-db cat /proc/net/route | awk 'NR>1 && $2=="00000000"{exit 1}'
+          python3 tools/performance/android-business/network_health.py --phase both \
+            --output "$AG330_ROOT/evidence/api-health-after-apk-build.json"
           bash tools/performance/android-pilot/preflight.sh
       - name: Exercise actual Negocio UI and verify no commercial data changes
         timeout-minutes: 17

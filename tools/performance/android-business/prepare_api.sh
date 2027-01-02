@@ -94,19 +94,21 @@ key="$(docker exec ag343-db psql "$DATABASE_URL" --no-psqlrc --tuples-only --no-
 [[ "$key" =~ ^pk_[a-zA-Z0-9]+$ ]]
 echo "::add-mask::$key"
 export EXPO_PUBLIC_MEDUSA_PUBLISHABLE_API_KEY="$key" EXPO_PUBLIC_MEDUSA_URL=http://127.0.0.1:19081
+# The application normally binds namespace loopback. The host relay must instead
+# reach the one verified private interface; never wildcard or publish a port.
+node -e 'if(require("./apps/commerce-api/package.json").scripts.start !== "medusa start --host 127.0.0.1 --port 19081") process.exit(1)'
+ip="$(python3 tools/performance/android-business/network_health.py --print-ip)"
 docker run -d --pull never --name ag343-api --network container:ag343-db \
   --env DATABASE_URL --env REDIS_URL --env JWT_SECRET --env COOKIE_SECRET \
   --env ELTOQUE_WEB_SYNC=false --env AGESTYLES_EXPO_API_URL=http://127.0.0.1:19290/--/api/v2 \
   --env AGESTYLES_NOTIFICATIONS_QUIET_HOURS=off --env AGESTYLES_STOCK_ALERTS=off \
-  agestyles/commerce-api:ag343 >/dev/null
-ip="$(docker inspect -f '{{(index .NetworkSettings.Networks "ag343-private").IPAddress}}' ag343-db)"
+  agestyles/commerce-api:ag343 pnpm exec medusa start --host "$ip" --port 19081 >/dev/null
+python3 tools/performance/android-business/network_health.py --phase container \
+  --output "$AG330_ROOT/evidence/api-health-private.json"
 python3 -u tools/performance/android-business/relay.py "$ip" > "$AG330_ROOT/relay.log" 2>&1 &
 echo "$!" > "$AG330_ROOT/relay.pid"
-for i in {1..90}; do
-  if curl -fsS http://127.0.0.1:19081/health >/dev/null; then break; fi
-  sleep 2
-done
-curl -fsS http://127.0.0.1:19081/health >/dev/null
+python3 tools/performance/android-business/network_health.py --phase both \
+  --output "$AG330_ROOT/evidence/api-health-relay.json"
 node tools/scripts/verify-multistore-memberships.mjs > "$AG330_ROOT/multistore.log" 2>&1
 run_api pnpm exec medusa exec ./src/scripts/approve-lab-sellers.ts > "$AG330_ROOT/approve.log" 2>&1
 run_api pnpm exec medusa exec ./src/scripts/seed-lab-multistore-offers.ts > "$AG330_ROOT/offers.log" 2>&1
