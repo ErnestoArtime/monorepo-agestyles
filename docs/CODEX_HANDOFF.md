@@ -4365,3 +4365,8 @@ CI exacta 53262000481 falló job 164942926964 Type-check: TS1479 `inventory-page
 - **Webs** `vps-ag321`. **OTA** Tienda `b870bab2-8c2e-4839-bfbd-4c07de125411`, Negocio `b1a0172d-161a-4d93-9eae-0e53105ea917`.
 - **Vuelta atrás** · `~/.local/share/agestyles-deploy/ag321` (`compose.before`, `pre-ag321.dump`), imágenes `rollback-ag321`. OTA anteriores `b95c6d2a-194d-4b93-9284-62883721304e` y `d9f4aa19-d1cd-4b66-87cc-228abbafee6d`. Las columnas nuevas pueden quedarse: la API anterior respondió con ellas.
 - **Pendiente** · Android físico.
+
+
+### Cierre de CI AG-324
+
+La CI original [53263644976](https://github.com/ErnestoArtime/monorepo-agestyles/actions/runs/53263644976), job 164948051714, falló por TS1479 de `inventory-page-reader.ts` (AG323 heredado) y no es una validación verde del SHA original. El descendiente `d5937d3a571bb248a62e3d24cd2a90ba76a364c6` corrige solo el lector AG323 y contiene los mismos archivos de catálogo de AG324; comparación Git: ahead 2, behind 0, cambios únicamente lector y tablero. [CI 53263710141](https://github.com/ErnestoArtime/monorepo-agestyles/actions/runs/53263710141), job 164948252712, estado completo success, log confirma PASS de proyección HTTP real wide/narrow, AG306 publicación/orden y moderación, AG307 reingreso real/idempotencia/paginación y USD/ladder/sale/stock cero/ownership. Sin rerun adicional, sin cambios productivos ni OTA. AG324 queda hecha · revisión pendiente; medir beneficio en entorno real controlado antes de afirmar reducción global.
