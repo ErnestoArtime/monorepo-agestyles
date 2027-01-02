@@ -42,6 +42,8 @@ export default async function verifyInventoryReader({ container }: ExecArgs) {
   const sqlEnabled = process.env.AGESTYLES_INVENTORY_SQL_PROBE === "true";
   const identityEnabled = process.env.AGESTYLES_INVENTORY_SQL_IDENTITY_PROBE === "true";
   const compactEnabled = process.env.AGESTYLES_INVENTORY_COMPACT_PROBE === "true";
+  const labEnabled = process.env.AGESTYLES_INVENTORY_PAGE_HTTP_PROBE === "true";
+  const productLab = process.env.AGESTYLES_PRODUCT_LAB_HTTP === "true";
   const compactDb = compactEnabled
     ? (container.resolve(ContainerRegistrationKeys.PG_CONNECTION) as unknown as StockDatabase)
     : undefined;
@@ -557,6 +559,169 @@ export default async function verifyInventoryReader({ container }: ExecArgs) {
         }),
     );
   };
+  const labPath = "/vendor/agestyles/inventory-page-lab/v1";
+  const labBody = { ...query, priceMode: "full", operation: "page" };
+  const labOwner = async (
+    index: number,
+    ctx: Awaited<ReturnType<typeof ctxFrom>>,
+    expected: Awaited<ReturnType<typeof readInventoryPage>>,
+  ) => {
+    if (!labEnabled) return;
+    const response = await request(labPath, 200, owners[index], labBody, "POST");
+    assert(
+      response.complete &&
+        response.priceSource === "verified" &&
+        /^inv1:[0-9a-f]{64}$/.test(response.revision),
+    );
+    const norm = (value: unknown) =>
+      JSON.parse(JSON.stringify(value), (key, v) =>
+        key === "priceState" || (key === "thumbnail" && v === null) ? undefined : v,
+      );
+    assert.deepEqual(norm(response.page), norm(expected));
+    const exp = await request(
+      labPath,
+      200,
+      owners[index],
+      { ...labBody, operation: "export", revision: response.revision },
+      "POST",
+    );
+    assert(
+      exp.export.selection === "global" &&
+        exp.export.pricesIncluded &&
+        exp.export.rows.length === expected.matchedRecords,
+    );
+    if (expected.nextOffset !== null) {
+      const second = await request(
+        labPath,
+        200,
+        owners[index],
+        { ...labBody, offset: expected.nextOffset, revision: response.revision },
+        "POST",
+      );
+      const oracle = await readInventoryPage(ctx, ports, { ...query, offset: expected.nextOffset });
+      assert.deepEqual(norm(second.page), norm(oracle));
+    }
+    const other = await request(
+      labPath,
+      409,
+      owners[1 - index],
+      { ...labBody, revision: response.revision },
+      "POST",
+    );
+    assert(other.code === "stale-revision" && !other.page && !other.export);
+    const otherMembership = await (
+      container.resolve("seller") as unknown as {
+        listSellerMembers(filters: {
+          seller_id: string;
+          member_id: string;
+        }): ReturnType<InventoryReaderPorts["listSellerMembers"]>;
+      }
+    ).listSellerMembers({
+      seller_id: shops[1 - index],
+      member_id: ctx.actorId,
+    });
+    if (otherMembership.length === 0) {
+      const forged = await request(
+        labPath,
+        403,
+        { ...owners[index], "x-seller-id": shops[1 - index] },
+        labBody,
+        "POST",
+      );
+      assert(!forged.page && !forged.export);
+    }
+    const malformed = await request(
+      labPath,
+      400,
+      owners[index],
+      { ...labBody, sellerId: shops[1 - index] },
+      "POST",
+    );
+    assert(!malformed.page && !malformed.export);
+
+    console.log(
+      "AGESTYLES_INVENTORY_LAB_HTTP " +
+        JSON.stringify({
+          label: "owner-" + (index + 1),
+          page: true,
+          globalExport: exp.export.rows.length,
+          crossRevisionDenied: true,
+          priceSource: response.priceSource,
+        }),
+    );
+  };
+  const labRole = async (
+    label: string,
+    ctx: Awaited<ReturnType<typeof ctxFrom>>,
+    headers: Headers,
+  ) => {
+    const allows = (key: string) =>
+      ["view", "edit", "manage"].includes(ctx.permissions?.[key] ?? "");
+    if (productLab && !(allows("products") && allows("offers") && allows("inventory_items"))) {
+      const key = process.env.EXPO_PUBLIC_MEDUSA_PUBLISHABLE_API_KEY;
+      assert(typeof key === "string" && key.startsWith("pk_"));
+      const regions = await request("/store/regions?fields=id,currency_code", 200, {
+        "x-publishable-api-key": key,
+      });
+      const eur = regions.regions.find((r: Json) => r.currency_code === "eur");
+      assert(eur?.id);
+      const denied = await request(
+        "/vendor/agestyles/products/page?region_id=" + encodeURIComponent(eur.id) + "&limit=1",
+        403,
+        { ...headers, "x-publishable-api-key": key },
+      );
+      assert(!denied.page && !denied.rows);
+      console.log("AGESTYLES_PRODUCT_LAB_MIXED_ROLE " + JSON.stringify({ label, denied: true }));
+    }
+    if (!labEnabled) return;
+    if (!allows("inventory_items")) {
+      const denied = await request(labPath, 403, headers, labBody, "POST");
+      assert(!denied.page && !denied.export);
+      return;
+    }
+    if (!allows("offers")) {
+      const denied = await request(labPath, 403, headers, labBody, "POST");
+      assert(!denied.page && !denied.export);
+      const stockBody = { ...labBody, priceMode: "stock-only" };
+      const stock = await request(labPath, 200, headers, stockBody, "POST");
+      assert(
+        stock.priceSource === "not-authorized" &&
+          stock.page.groups
+            .flatMap((g: Json) => g.rows)
+            .every((r: Json) => !Object.prototype.hasOwnProperty.call(r.fact, "price")),
+      );
+      const exp = await request(
+        labPath,
+        200,
+        headers,
+        { ...stockBody, operation: "export", revision: stock.revision },
+        "POST",
+      );
+      assert(
+        exp.export.mode === "stock-only" &&
+          !exp.export.pricesIncluded &&
+          exp.export.rows.length === stock.page.matchedRecords,
+      );
+      await request(labPath, 403, headers, { ...stockBody, filters: { min: "0" } }, "POST");
+      console.log(
+        "AGESTYLES_INVENTORY_LAB_HTTP " +
+          JSON.stringify({
+            label,
+            fullDenied: true,
+            stockOnly: true,
+            globalExport: exp.export.rows.length,
+            priceFilterDenied: true,
+          }),
+      );
+    } else {
+      const full = await request(labPath, 200, headers, labBody, "POST");
+      assert(full.complete && full.priceSource === "verified");
+      console.log(
+        "AGESTYLES_INVENTORY_LAB_HTTP " +
+          JSON.stringify({ label, full: true, priceSource: full.priceSource }),
+      );
+    }
+  };
   const reports: Json[] = [];
   const read = async (label: string, ctx: Awaited<ReturnType<typeof ctxFrom>>, q = query) => {
     const start = now(),
@@ -622,6 +787,7 @@ export default async function verifyInventoryReader({ container }: ExecArgs) {
       const foreignIds = new Set(original[1 - i].items.map((row) => row.id));
       const returned = all.groups.flatMap((g) => g.rows);
       verifyNames(returned, i);
+      await labOwner(i, ctx, first);
       await compareCompact(`owner-${i + 1}-all`, ctx, { ...query, limit: 40 }, all, owners[i]);
       await compareCompact(`owner-${i + 1}-page`, ctx, query, first);
       await compareCompact(`owner-${i + 1}-sku`, ctx, { ...query, q: "sku " + sku }, filtered);
@@ -737,6 +903,7 @@ export default async function verifyInventoryReader({ container }: ExecArgs) {
       );
       const headers = { ...(await authenticate(email, pass)), "x-seller-id": shops[0] };
       const ctx = await ctxFrom(headers, shops[0], email);
+      await labRole(label, ctx, headers);
       if (label === "accounting") {
         const count = traces.length;
         await assert.rejects(

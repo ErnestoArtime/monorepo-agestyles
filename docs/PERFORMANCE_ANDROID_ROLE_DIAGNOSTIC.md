@@ -21,3 +21,10 @@ Each step records fixed phase, allowlisted endpoint category, method, channel, e
 ## Shared optional CI gate
 
 Use one coordinated [probe AG355/356/357] normal CI build with an already-running disposable API after AG319 or common multistore fixture. The API agent owns CI marker wiring and artifact handling. Run the tests and `python3 tools/performance/android-business/role_diagnostic.py` with `AG355_OUTPUT_DIR=$RUNNER_TEMP/ag355-role`, exact CI disposable env and actual installed Mercur INVENTORY_MANAGEMENT constant. Preserve only `$RUNNER_TEMP/ag355-role/*.json` and report optional gate success/failure separately. No KVM/Gradle. No production, OTA, APK publication, or live role/account changes. This gate remains pending until actual CI executes.
+
+## Primera ejecución (CI 53309839686)
+
+- Fuente exacta b0ad434cbc902e1f3c5fc28c05641ce260329ec5. 10 pruebas locales/CI pasan. El gate común normal, AG356 y AG357 pasaron; el resultado agregado falló exclusivamente por AG355.
+- Artefacto 18470292735, SHA256 89042cc87be330daa5457fcaf5a45d72712f83bb5d79d4c3b5c9348e85a8ae34: únicamente role-diagnostic.json, fase common-ci-local-gates, OSError, cleanup nothing-created. No se llegó a consultar ni crear roles; no se demostró fallo de permisos ni de paginación.
+- AG319 inmediatamente anterior ejecuta su gateway en 127.0.0.1:19183 y lo cierra. Reproducción real local Linux: listener activo rechaza bind tanto sin reuse como con SO_REUSEADDR (EADDRINUSE); tras cerrar conexión en TIME_WAIT, bind normal EADDRINUSE y SO_REUSEADDR correcto. Es explicación probable del OSError, no errno observado del runner.
+- Corrección exclusivamente en wrapper: SO_REUSEADDR, nunca SO_REUSEPORT; listener activo sigue rechazado. Fase por spawn/health, errno/puerto sanitizados, comprueba hijo propio vivo antes y después de health. 12/12 pruebas locales incluidas conexión real y rechazo de proceso muerto. No cambia roles, 403, API ni paginación. Solo siguiente probe común; no emulador/APK.

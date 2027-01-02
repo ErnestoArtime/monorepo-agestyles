@@ -154,6 +154,35 @@ class DiagnosticWrapperTest(unittest.TestCase):
                 self.assertEqual(role_diagnostic.check_environment(),pathlib.Path(root)/"ag355-role")
                 with patch.dict("os.environ",{"EXPO_PUBLIC_MEDUSA_URL":"https://invalid.example"}):
                     with self.assertRaises(AssertionError):role_diagnostic.check_environment()
+    def test_loopback_reuse_does_not_accept_active_listener(self):
+        import socket,role_diagnostic
+        with socket.socket() as listener:
+            listener.setsockopt(socket.SOL_SOCKET,socket.SO_REUSEADDR,1)
+            listener.bind(("127.0.0.1",0));listener.listen()
+            port=listener.getsockname()[1]
+            with self.assertRaises(OSError):role_diagnostic.assert_free(port)
+            with socket.create_connection(("127.0.0.1",port)) as client:
+                peer,_=listener.accept()
+                with peer:
+                    peer.shutdown(socket.SHUT_WR)
+                    self.assertEqual(client.recv(1),b"")
+                    client.shutdown(socket.SHUT_WR)
+                    self.assertEqual(peer.recv(1),b"")
+        # A prior gateway closed cleanly but its socket may be TIME_WAIT.
+        role_diagnostic.assert_free(port)
+        # New listener must still be able to claim the original loopback port.
+        with socket.socket() as replacement:
+            replacement.setsockopt(socket.SOL_SOCKET,socket.SO_REUSEADDR,1)
+            replacement.bind(("127.0.0.1",port));replacement.listen()
+            with self.assertRaises(OSError):role_diagnostic.assert_free(port)
+    def test_readiness_rejects_dead_child_even_if_http_available(self):
+        import role_diagnostic
+        from unittest.mock import Mock
+        child=Mock();child.poll.return_value=1
+        with patch.object(role_diagnostic.role.OPENER,"open") as opening:
+            with self.assertRaisesRegex(RuntimeError,"local-child-exited"):
+                role_diagnostic.service_ready("http://127.0.0.1:19183/healthz",child)
+            opening.assert_not_called()
     def test_cleanup_exact_role_only(self):
         import tempfile,pathlib,json,role_diagnostic
         with tempfile.TemporaryDirectory() as root:

@@ -14,6 +14,7 @@ import {
 } from "./inventory-page-rules";
 import { projectInventoryIdentities } from "./inventory-sql-identity";
 import { sqlOwnedBasePrice } from "./inventory-sql-commercial";
+import { inventorySourceRevision, assertInventoryRevision } from "./inventory-page-session";
 import type { StockContext, StockDatabase, StockMembershipPort } from "./inventory-sql-stock";
 type Row = Record<string, unknown>;
 type Source = {
@@ -59,7 +60,7 @@ const columns = {
     "status",
     "explicit_owner",
   ],
-  products: ["id", "title", "status", "categories", "product_attribute_values"],
+  products: ["id", "title", "status", "categories", "product_attribute_values", "photo_revision"],
   prices: [
     "offer_id",
     "id",
@@ -123,6 +124,7 @@ export function compactInventorySql(
   offers: boolean,
   activity: boolean,
   format: "tuple" | "object" = "tuple",
+  revision = false,
 ) {
   const enabled = (name: string) =>
     name === "offered"
@@ -171,7 +173,7 @@ export function compactInventorySql(
  product_ids as materialized(${products ? "select product_id from offered where variant_product_id=product_id and verified_product_id=product_id and link_count=1 and required_quantity::numeric=1 union select product_id from native where explicit_owner" : "select null::text product_id where false"}),
  products as materialized(${
    products
-     ? `select p.id,p.title,p.status::text as status,
+     ? `select p.id,p.title,p.status::text as status,${revision ? "md5(case when p.thumbnail is null then 'N' else 'V'||p.thumbnail end)" : "null"} as photo_revision,
  coalesce((select jsonb_agg(jsonb_build_object('name',c.name) order by c.id) from public.product_category_product l join public.product_category c on c.id=l.product_category_id and c.deleted_at is null where l.product_id=p.id),'[]'::jsonb) as categories,
  coalesce((select jsonb_agg(jsonb_build_object('name',av.name,'attribute',jsonb_build_object('name',a.name)) order by av.id) from public.product_attribute_value_link l join public.product_attribute_value av on av.id=l.product_attribute_value_id and av.deleted_at is null join public.product_attribute a on a.id=av.attribute_id and a.deleted_at is null where l.product_id=p.id and l.deleted_at is null),'[]'::jsonb) as product_attribute_values
  from product_ids x join public.product p on p.id=x.product_id and p.deleted_at is null`
@@ -429,6 +431,7 @@ export async function readCompactInventory(
   query: InventoryPageQuery,
   asOf?: number,
   exportSelection = false,
+  revisionOptions?: { key: string; expected?: string },
 ) {
   if (ctx.actorType !== "member" || !ctx.actorId || !ctx.sellerId || !ctx.sellerMemberId)
     throw new InventoryProjectionError("unauthorized");
@@ -458,6 +461,8 @@ export async function readCompactInventory(
         can(ctx.permissions?.products),
         can(ctx.permissions?.offers),
         asOf !== undefined,
+        "tuple",
+        !!revisionOptions,
       ),
       {
         seller: ctx.sellerId,
@@ -468,6 +473,10 @@ export async function readCompactInventory(
     if (result.rows.length !== 1) throw new InventoryProjectionError("invalid-source");
     const wire = result.rows[0].result;
     const source = decodeCompactInventory(wire);
+    const revision = revisionOptions
+      ? inventorySourceRevision(wire, revisionOptions.key)
+      : undefined;
+    if (revision) assertInventoryRevision(revisionOptions?.expected, revision);
     const sqlMs = performance.now() - start,
       bytes = Buffer.byteLength(JSON.stringify(wire));
     const at = performance.now(),
@@ -492,6 +501,7 @@ export async function readCompactInventory(
     }
     return {
       ...out,
+      ...(revision ? { revision } : {}),
       diagnostic: {
         sqlMs,
         projectionAndHydrationMs: performance.now() - at,

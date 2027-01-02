@@ -140,6 +140,9 @@ export async function verifyInventoryNativeDraft(
     const level = inventory_levels[0];
     return { itemId, level };
   };
+  const labPath = "/vendor/agestyles/inventory-page-lab/v1";
+  const labBody = { priceMode: "full", q: title, limit: 1, activity: true };
+  let labRevision: { revision: string; asOf: number } | undefined;
   const initial = await locate();
   assert(!initial?.level, "Synthetic draft must not have prior stock");
   const exactBody = {
@@ -291,6 +294,62 @@ export async function verifyInventoryNativeDraft(
           }),
       );
     }
+    if (process.env.AGESTYLES_INVENTORY_PAGE_HTTP_PROBE === "true") {
+      const page = await request(labPath, own.headers, 200, labBody);
+      const row = page.page.groups
+        .flatMap((g: Row) => g.rows)
+        .find((r: Row) => r.inventoryItemId === itemId);
+      assert(
+        page.priceSource === "verified" &&
+          row?.priceState === "verified-absence" &&
+          row.fact.price === null &&
+          row.fact.physical === 3 &&
+          row.fact.brand === "AG354Lab" &&
+          row.fact.activity === "Con movimientos",
+      );
+      assert(typeof page.revision === "string" && typeof page.asOf === "number");
+      labRevision = { revision: page.revision, asOf: page.asOf };
+      const exportPage = await request(labPath, own.headers, 200, {
+        ...labBody,
+        ...labRevision,
+        operation: "export",
+      });
+      assert(
+        exportPage.export.pricesIncluded &&
+          exportPage.export.rows.length === 1 &&
+          exportPage.export.rows[0].priceState === "verified-absence",
+      );
+    }
+    if (process.env.AGESTYLES_PRODUCT_LAB_HTTP === "true") {
+      const key = process.env.EXPO_PUBLIC_MEDUSA_PUBLISHABLE_API_KEY;
+      assert(typeof key === "string" && key.startsWith("pk_"));
+      const regions = await request(
+        "/store/regions?fields=id,currency_code",
+        { "x-publishable-api-key": key },
+        200,
+      );
+      const eur = regions.regions.find((r: Row) => r.currency_code === "eur");
+      assert(eur?.id);
+      const params = new URLSearchParams({ region_id: eur.id, status: "draft", q: title });
+      const page = await request(
+        "/vendor/agestyles/products/page?" + params,
+        { ...own.headers, "x-publishable-api-key": key },
+        200,
+      );
+      const row = page.page.rows.find((r: Row) => r.product.id === draftId);
+      assert(
+        row &&
+          row.available === 3 &&
+          row.price === null &&
+          row.sharePrice === null &&
+          row.variantStock[0].available === 3 &&
+          row.product.variants[0].id === variantId,
+      );
+      console.log(
+        "AGESTYLES_PRODUCT_LAB_NATIVE_DRAFT " +
+          JSON.stringify({ verified: true, available: 3, unpriced: true }),
+      );
+    }
     const params = new URLSearchParams({
       inventory_item_id: itemId,
       from: new Date(asOf - 30 * 86400000).toISOString(),
@@ -346,6 +405,32 @@ export async function verifyInventoryNativeDraft(
         zero?.level &&
           Number(zero.level.stocked_quantity) === 0 &&
           Number(zero.level.reserved_quantity) === 0,
+      );
+    }
+    if (labRevision) {
+      const stale = await request(labPath, own.headers, 409, {
+        ...labBody,
+        ...labRevision,
+        operation: "export",
+      });
+      assert(stale.code === "stale-revision" && !stale.export && !stale.page);
+      const updated = await request(labPath, own.headers, 200, labBody);
+      const row = updated.page.groups
+        .flatMap((g: Row) => g.rows)
+        .find((r: Row) => r.name?.id === draftId);
+      assert(
+        updated.revision !== labRevision.revision &&
+          row?.fact.physical === 0 &&
+          row.fact.price === null,
+      );
+      console.log(
+        "AGESTYLES_INVENTORY_LAB_MUTATION " +
+          JSON.stringify({
+            stale409: true,
+            exportRefused: true,
+            refreshZero: true,
+            unpriced: true,
+          }),
       );
     }
     console.log("AGESTYLES_INVENTORY_DRAFT_ZERO_CLEANUP " + JSON.stringify({ verified: true }));

@@ -3,6 +3,7 @@ No emulator, APK, production endpoint, token trace, or commercial mutation.
 """
 from contextlib import ExitStack
 import json
+import errno
 import os
 from pathlib import Path
 import re
@@ -34,12 +35,27 @@ def check_environment():
     return out
 
 def assert_free(port):
-    with socket.socket() as sock:sock.bind(("127.0.0.1",port))
-def service_ready(url):
+    # AG319 closes a Node listener immediately before this probe. On Linux its
+    # accepted connections may remain TIME_WAIT. Reuse allows that only; an
+    # active listener still makes bind fail. Never enable SO_REUSEPORT.
+    with socket.socket() as sock:
+        sock.setsockopt(socket.SOL_SOCKET,socket.SO_REUSEADDR,1)
+        try:sock.bind(("127.0.0.1",port))
+        except OSError as exc:
+            role.event("local-port-check",port=port,available=False,
+                       errno=errno.errorcode.get(exc.errno,"UNKNOWN"))
+            raise
+    role.event("local-port-check",port=port,available=True)
+def service_ready(url,process=None):
     for _ in range(40):
+        if process is not None and process.poll() is not None:
+            raise RuntimeError("local-child-exited")
         try:
             with role.OPENER.open(url,timeout=2) as res:
-                if res.status==200:return
+                if res.status==200:
+                    if process is not None and process.poll() is not None:
+                        raise RuntimeError("local-child-exited")
+                    return
         except OSError:pass
         time.sleep(.2)
     raise RuntimeError("local-service-not-ready")
@@ -94,15 +110,20 @@ def main():
             minimal={key:os.environ[key] for key in ("PATH","HOME","LANG") if key in os.environ}
             env={**minimal,"GATEWAY_PREFIX":"/negocio","GATEWAY_PORT":"19183",
                  "UPSTREAM_PORT":"19081","ALLOWED_ORIGINS":"http://127.0.0.1:19184"}
+            role.stage("common-ci-seller-gateway-spawn")
             seller=subprocess.Popen(["node","tools/scripts/seller-lab-gateway.mjs"],env=env,
                                     stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
             stack.callback(stop,seller)
+            role.stage("common-ci-readonly-gate-spawn")
             gate=subprocess.Popen(["python3","-u","tools/performance/android-business/read_only_gateway.py"],env=minimal,
                                   stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
             stack.callback(stop,gate)
+            role.stage("common-ci-upstream-health")
             service_ready("http://127.0.0.1:19081/health")
-            service_ready("http://127.0.0.1:19183/healthz")
-            service_ready("http://127.0.0.1:19184/health")
+            role.stage("common-ci-seller-gateway-health")
+            service_ready("http://127.0.0.1:19183/healthz",seller)
+            role.stage("common-ci-readonly-gate-health")
+            service_ready("http://127.0.0.1:19184/health",gate)
             role.stage("common-ci-original-role-prepare")
             role.prepare(work)
             role.stage("common-ci-write-denial")

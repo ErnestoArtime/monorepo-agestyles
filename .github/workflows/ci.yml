@@ -155,10 +155,23 @@ jobs:
           echo "EXPO_PUBLIC_MEDUSA_PUBLISHABLE_API_KEY=${key}" >> "${GITHUB_ENV}"
 
       - name: Start API and verify health and tracking authentication
+        env:
+          LAB_HTTP_PROBES: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && contains(github.event.head_commit.message, '[probe AG355/358/359]') }}
         run: |
           set -euo pipefail
+          lab_env=()
+          if [[ "$LAB_HTTP_PROBES" == "true" ]]; then
+            lab_env=(
+              --env AGESTYLES_CI_DISPOSABLE=true
+              --env EXPO_PUBLIC_MEDUSA_URL=http://127.0.0.1:19081
+              --env AGESTYLES_PRODUCT_LAB_HTTP=true
+              --env AGESTYLES_PRODUCT_DIRECT_PROBE=true
+              --env AGESTYLES_PRODUCT_COMPACT_PROBE=true
+              --env AGESTYLES_INVENTORY_PAGE_LAB=true
+            )
+          fi
           # Keep the half-hourly low-stock job out of the order inbox assertions.
-          docker run -d --name agestyles-commerce-api-ci --network host \
+          docker run -d --name agestyles-commerce-api-ci --network host "${lab_env[@]}" \
             --env DATABASE_URL=postgres://agestyles_lab:0123456789abcdef@127.0.0.1:15472/agestyles_mercur_lab \
             --env REDIS_URL=redis://127.0.0.1:16392 \
             --env JWT_SECRET=ci_jwt_0123456789abcdef0123456789abcdef \
@@ -322,7 +335,7 @@ jobs:
 
       - name: Probe Android role fixture on common disposable API (AG-355, one-shot)
         id: android_role_probe
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && contains(github.event.head_commit.message, '[probe AG355/356/357]')
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && (contains(github.event.head_commit.message, '[probe AG355/356/357]') || contains(github.event.head_commit.message, '[probe AG355/358/359]'))
         continue-on-error: true
         env:
           AGESTYLES_CI_DISPOSABLE: "true"
@@ -337,7 +350,7 @@ jobs:
           python3 tools/performance/android-business/role_diagnostic.py
 
       - name: Preserve sanitized AG-355 role evidence
-        if: always() && github.event_name == 'push' && github.ref == 'refs/heads/main' && contains(github.event.head_commit.message, '[probe AG355/356/357]')
+        if: always() && github.event_name == 'push' && github.ref == 'refs/heads/main' && (contains(github.event.head_commit.message, '[probe AG355/356/357]') || contains(github.event.head_commit.message, '[probe AG355/358/359]'))
         uses: actions/upload-artifact@v4
         with:
           name: ag355-role-${{ github.run_id }}
@@ -682,6 +695,83 @@ jobs:
             agestyles/commerce-api:ci \
             pnpm exec medusa exec ./src/scripts/verify-product-graph.ts
 
+      - name: Probe versioned Products HTTP page and export (AG-358, one-shot)
+        id: product_page_http_probe
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && contains(github.event.head_commit.message, '[probe AG355/358/359]')
+        continue-on-error: true
+        env:
+          DATABASE_URL: postgres://agestyles_lab:0123456789abcdef@127.0.0.1:15472/agestyles_mercur_lab
+          REDIS_URL: redis://127.0.0.1:16392
+          JWT_SECRET: ci_jwt_0123456789abcdef0123456789abcdef
+          COOKIE_SECRET: ci_cookie_0123456789abcdef0123456789abcdef
+          EXPO_PUBLIC_MEDUSA_URL: http://127.0.0.1:19081
+          AGESTYLES_LAB_SEEDED_PASSWORD: ci_lab_password_0123456789
+          AGESTYLES_CI_DISPOSABLE: "true"
+          AGESTYLES_PRODUCT_LAB_HTTP: "true"
+          AGESTYLES_INVENTORY_PAGE_LAB: "true"
+          AGESTYLES_PRODUCT_DIRECT_PROBE: "true"
+          AGESTYLES_PRODUCT_COMPACT_PROBE: "true"
+        run: |
+          docker run --rm --network host \
+            --env DATABASE_URL --env REDIS_URL --env JWT_SECRET --env COOKIE_SECRET \
+            --env EXPO_PUBLIC_MEDUSA_URL --env EXPO_PUBLIC_MEDUSA_PUBLISHABLE_API_KEY \
+            --env AGESTYLES_LAB_SEEDED_PASSWORD --env AGESTYLES_CI_DISPOSABLE \
+            --env AGESTYLES_PRODUCT_LAB_HTTP --env AGESTYLES_INVENTORY_PAGE_LAB \
+            --env AGESTYLES_PRODUCT_DIRECT_PROBE --env AGESTYLES_PRODUCT_COMPACT_PROBE \
+            agestyles/commerce-api:ci \
+            pnpm exec medusa exec ./src/scripts/verify-product-page-http.ts
+
+      - name: Probe versioned Inventory HTTP page, export and roles (AG-359, one-shot)
+        id: inventory_page_http_probe
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && contains(github.event.head_commit.message, '[probe AG355/358/359]')
+        continue-on-error: true
+        env:
+          DATABASE_URL: postgres://agestyles_lab:0123456789abcdef@127.0.0.1:15472/agestyles_mercur_lab
+          REDIS_URL: redis://127.0.0.1:16392
+          JWT_SECRET: ci_jwt_0123456789abcdef0123456789abcdef
+          COOKIE_SECRET: ci_cookie_0123456789abcdef0123456789abcdef
+          EXPO_PUBLIC_MEDUSA_URL: http://127.0.0.1:19081
+          AGESTYLES_LAB_SEEDED_PASSWORD: ci_lab_password_0123456789
+          AGESTYLES_CI_DISPOSABLE: "true"
+          AGESTYLES_PRODUCT_LAB_HTTP: "true"
+          AGESTYLES_INVENTORY_PAGE_LAB: "true"
+          AGESTYLES_INVENTORY_PAGE_HTTP_PROBE: "true"
+        run: |
+          docker run --rm --network host \
+            --env DATABASE_URL --env REDIS_URL --env JWT_SECRET --env COOKIE_SECRET \
+            --env EXPO_PUBLIC_MEDUSA_URL --env EXPO_PUBLIC_MEDUSA_PUBLISHABLE_API_KEY \
+            --env AGESTYLES_LAB_SEEDED_PASSWORD --env AGESTYLES_CI_DISPOSABLE \
+            --env AGESTYLES_PRODUCT_LAB_HTTP --env AGESTYLES_INVENTORY_PAGE_LAB \
+            --env AGESTYLES_INVENTORY_PAGE_HTTP_PROBE \
+            agestyles/commerce-api:ci \
+            pnpm exec medusa exec ./src/scripts/verify-inventory-reader.ts
+
+      - name: Probe native draft version and stock through lab HTTP pages (AG-358/359, one-shot)
+        id: native_page_http_probe
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && contains(github.event.head_commit.message, '[probe AG355/358/359]')
+        continue-on-error: true
+        env:
+          DATABASE_URL: postgres://agestyles_lab:0123456789abcdef@127.0.0.1:15472/agestyles_mercur_lab
+          REDIS_URL: redis://127.0.0.1:16392
+          JWT_SECRET: ci_jwt_0123456789abcdef0123456789abcdef
+          COOKIE_SECRET: ci_cookie_0123456789abcdef0123456789abcdef
+          EXPO_PUBLIC_MEDUSA_URL: http://127.0.0.1:19081
+          AGESTYLES_LAB_SEEDED_PASSWORD: ci_lab_password_0123456789
+          AGESTYLES_CI_DISPOSABLE: "true"
+          AGESTYLES_PRODUCT_LAB_HTTP: "true"
+          AGESTYLES_INVENTORY_PAGE_LAB: "true"
+          AGESTYLES_INVENTORY_PAGE_HTTP_PROBE: "true"
+          AGESTYLES_INVENTORY_COMMERCIAL_PROBE: "true"
+        run: |
+          docker run --rm --network host \
+            --env DATABASE_URL --env REDIS_URL --env JWT_SECRET --env COOKIE_SECRET \
+            --env EXPO_PUBLIC_MEDUSA_URL --env EXPO_PUBLIC_MEDUSA_PUBLISHABLE_API_KEY \
+            --env AGESTYLES_LAB_SEEDED_PASSWORD --env AGESTYLES_CI_DISPOSABLE \
+            --env AGESTYLES_PRODUCT_LAB_HTTP --env AGESTYLES_INVENTORY_PAGE_LAB \
+            --env AGESTYLES_INVENTORY_PAGE_HTTP_PROBE --env AGESTYLES_INVENTORY_COMMERCIAL_PROBE \
+            agestyles/commerce-api:ci \
+            pnpm exec medusa exec ./src/scripts/verify-product-graph.ts
+
       - name: Verify seller gateway product routes and blocked stock writes
         run: |
           set -euo pipefail
@@ -971,6 +1061,17 @@ jobs:
           EXPO_PUBLIC_MEDUSA_URL: https://ci.invalid
           EXPO_PUBLIC_MEDUSA_PUBLISHABLE_API_KEY: pk_ci_placeholder
         run: pnpm --filter @agestyles/business-app exec expo export --platform web --output-dir /tmp/agestyles-ci-business-web
+
+      - name: Check AG-355/358/359 disposable HTTP probe outcomes
+        if: always() && github.event_name == 'push' && github.ref == 'refs/heads/main' && contains(github.event.head_commit.message, '[probe AG355/358/359]')
+        env:
+          ROLE_OUTCOME: ${{ steps.android_role_probe.outcome }}
+          PRODUCT_OUTCOME: ${{ steps.product_page_http_probe.outcome }}
+          INVENTORY_OUTCOME: ${{ steps.inventory_page_http_probe.outcome }}
+          NATIVE_OUTCOME: ${{ steps.native_page_http_probe.outcome }}
+        run: |
+          printf 'AG-355 role=%s; AG-358 product=%s; AG-359 inventory=%s; AG-358/359 native=%s\n' "$ROLE_OUTCOME" "$PRODUCT_OUTCOME" "$INVENTORY_OUTCOME" "$NATIVE_OUTCOME"
+          test "$ROLE_OUTCOME" = success && test "$PRODUCT_OUTCOME" = success && test "$INVENTORY_OUTCOME" = success && test "$NATIVE_OUTCOME" = success
 
       - name: Check AG-355/356/357 disposable probe outcomes
         if: always() && github.event_name == 'push' && github.ref == 'refs/heads/main' && contains(github.event.head_commit.message, '[probe AG355/356/357]')
