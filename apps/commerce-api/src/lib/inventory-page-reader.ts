@@ -1,15 +1,8 @@
-import {
-  catalogIndex,
-  levelFact,
-  inventorySearch,
-  admits,
-  totals,
-  inventoryFacetChoices,
-  breakdown,
-  type CatalogProduct,
-  type InventoryItem,
-  type InventoryOffer,
-} from "@agestyles/domain/inventory-analysis";
+import type {
+  CatalogProduct,
+  InventoryItem,
+  InventoryOffer,
+} from "@agestyles/domain/inventory-analysis" with { "resolution-mode": "import" };
 import { basePrice, type OfferPrice } from "./product-sale-rules";
 import {
   inventoryPage,
@@ -83,6 +76,16 @@ export async function readInventoryPage(
     memberships[0].member_id !== actorId
   )
     throw new InventoryProjectionError("forbidden");
+  // Medusa's API compiles to CommonJS; the shared domain is ESM.
+  const {
+    catalogIndex,
+    levelFact,
+    inventorySearch,
+    admits,
+    totals,
+    inventoryFacetChoices,
+    breakdown,
+  } = await import("@agestyles/domain/inventory-analysis");
   const reason: { value?: "limit" | "source-unavailable" | "inconsistent-source" } = {};
   const partial = (value: NonNullable<typeof reason.value>) => {
     // Incomplete data is not represented as an exact store total.
