@@ -38,7 +38,14 @@ const invalid = (): never => {
   throw new ProductPageError("invalid-query");
 };
 function parseString(value: unknown, max: number) {
-  if (typeof value !== "string" || value.length > max || /[\u0000-\u001f\u007f]/.test(value))
+  if (
+    typeof value !== "string" ||
+    value.length > max ||
+    [...value].some((character) => {
+      const code = character.charCodeAt(0);
+      return code < 32 || code === 127;
+    })
+  )
     return invalid();
   return value.trim();
 }
