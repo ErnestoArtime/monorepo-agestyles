@@ -553,7 +553,7 @@ try {
   const stages = {
     order_preparing: "Pedido en preparación",
     order_ready: "Pedido listo",
-    order_dispatched: "Pedido despachado",
+    order_dispatched: "Pedido enviado",
     order_delivered: "Pedido entregado",
   };
   const afterStages = await waitFor(
@@ -575,7 +575,7 @@ try {
     ({ event_code }) => event_code === "order_delivered",
   );
   assert(
-    delivered.body.startsWith("Tu pedido de ") &&
+    /^Tu pedido #\d+ de /.test(delivered.body) &&
       delivered.body.endsWith(" se ha entregado. ¿Qué te ha parecido? Deja tu opinión."),
     delivered.body,
   );
