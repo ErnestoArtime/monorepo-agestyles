@@ -1,4 +1,4 @@
-import { mediaVariant } from "@agestyles/api-client/media";
+import { cardImageUrls } from "../lib/card-image-urls";
 import { saleIsLive, saleNote } from "@agestyles/api-client/offer-discounts";
 import { ratingLabel, ratingNumber, type Rating } from "@agestyles/api-client/reviews";
 import { useCart } from "../context/cart-context";
@@ -73,13 +73,7 @@ export const ProductCard = React.memo(function ProductCard({
   const rating = product.metadata?.rating as Rating | undefined;
 
   // Cards are small: the 400 px variant is enough even on dense screens (AG-36).
-  const imageUrls = [
-    ...new Set(
-      [product.thumbnail, ...(product.images ?? []).map((image) => image.url)]
-        .map((url) => mediaVariant(url?.trim(), 400))
-        .filter((url): url is string => Boolean(url)),
-    ),
-  ].slice(0, 12);
+  const imageUrls = cardImageUrls(product.thumbnail, product.images);
   const charged = product.variants?.[0]?.calculated_price?.calculated_amount ?? undefined;
   // A list kept on screen (or read from a copy) past the end of a sale goes back to the normal price.
   const listed = product.metadata?.sale as

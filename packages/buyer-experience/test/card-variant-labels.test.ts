@@ -56,3 +56,12 @@ test("la ficha ordena tallas y medidas, y respeta el orden de lo demás", () => 
   assert.deepEqual(order("Rojo", "Azul"), ["Rojo", "Azul"]);
   assert.deepEqual(order("1 kg", "500 ml"), ["1 kg", "500 ml"]);
 });
+
+test("ordena colores y etiquetas con acentos y números de forma estable", () => {
+  const values = ["Café 10", "Café 2", "Café 1", "Ámbar", "ámbar", "Verde", "Rojo", "Azul"];
+  assert.equal(cardVariantSummary(values), "Disponibles: ámbar · Azul · Café 1 · Café 2 +3");
+  assert.equal(
+    cardVariantSummary(["Azul 10", "Azul 2", "Azul 1"]),
+    "Disponibles: Azul 1 · Azul 2 · Azul 10",
+  );
+});

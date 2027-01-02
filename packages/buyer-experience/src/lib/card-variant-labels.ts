@@ -35,6 +35,8 @@ export function inSizeOrder<T>(values: T[], label: (value: T) => string): T[] {
   return measured.sort((a, b) => a.found!.amount - b.found!.amount).map(({ value }) => value);
 }
 
+let labelCollator: Intl.Collator | undefined;
+
 function cleanLabels(input: unknown): string[] {
   if (!Array.isArray(input)) return [];
   const labels = new Map<string, string>();
@@ -49,7 +51,7 @@ function cleanLabels(input: unknown): string[] {
     if (ai !== -1 || bi !== -1) return (ai === -1 ? 99 : ai) - (bi === -1 ? 99 : bi);
     if (numericSize.test(a) && numericSize.test(b))
       return Number(a.replace(",", ".")) - Number(b.replace(",", "."));
-    return a.localeCompare(b, "es", { numeric: true });
+    return (labelCollator ??= new Intl.Collator("es", { numeric: true })).compare(a, b);
   });
 }
 
